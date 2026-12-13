@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tax details required</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-solid:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --border-strong:#C9C2D6; --control:#A9A1B8; --overlay:rgba(60,45,90,.40); --shadow:0 12px 40px rgba(60,45,90,.18);
+  --hot:#795DBA; --ring1:#E89960;
+  --font:"IBM Plex Sans Arabic", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+    --border-strong:#5E5570; --control:#7D748F; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5);
+    --hot:#BCA9F7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --border-strong:#5E5570; --control:#7D748F; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5);
+  --hot:#BCA9F7; color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font:16px/1.5 var(--font);overflow-x:hidden}
+button{font:inherit;color:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.wrap{max-width:1640px;margin:0 auto;padding:16px}
+/* control bar */
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:12px}
+.ctl h1{font-size:20px;margin:0 0 0 auto;font-weight:700}
+.ctl h1 small{font-weight:400;color:var(--ink2);font-size:13px;margin-inline-start:8px}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grp>span{font-size:13px;color:var(--ink2)}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:500}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px;display:grid;gap:4px}
+.thesis b{font-weight:700}
+.thesis .meta{font-size:13px;color:var(--ink2)}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;font-size:12px;padding:1px 10px;margin-inline-start:8px;font-weight:500}
+.flows{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.flows button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:44px;text-align:start}
+.flows button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:500}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px}
+.stepper .cap{flex:1 1 320px;font-size:15px}
+.stepper .cap small{display:block;color:var(--ink2);font-size:13px}
+.dots{display:flex;gap:6px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line);display:block}
+.dots i.on{background:var(--primary)}
+.sbtn{border:1px solid var(--border-strong);background:var(--surface);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer}
+.sbtn:disabled{opacity:.4;cursor:default}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:20px;align-items:start}
+@media (max-width:1400px){.stage{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figcaption{font-size:13px;color:var(--ink2);margin-bottom:6px}
+.fw{position:relative;width:100%;overflow:hidden}
+.fw>.fi{transform-origin:top left;position:absolute;top:0;left:0}
+.notes{margin-top:18px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.notes section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
+.notes h2{font-size:16px;margin:0 0 6px}
+.notes ul{margin:0;padding-inline-start:18px;font-size:14px}
+.notes li{margin:3px 0}
+
+/* ---------- shared UI inside frames ---------- */
+.frame{background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-size:15px}
+.hot{outline:2px dashed var(--hot);outline-offset:2px;cursor:pointer;animation:hotp 1.6s ease-in-out infinite}
+@keyframes hotp{50%{outline-color:transparent}}
+@media (prefers-reduced-motion: reduce){.hot{animation:none}}
+.d-ico{display:inline-flex;align-items:center;justify-content:center;border:1px dashed currentColor;border-radius:6px;font-size:9px;line-height:1.1;padding:1px 3px;opacity:.75;white-space:nowrap;vertical-align:middle}
+.btn{border:0;border-radius:999px;padding:0 18px;min-height:44px;cursor:pointer;font-weight:500;background:var(--primary-solid);color:var(--on-primary);white-space:nowrap}
+:root[data-theme="dark"] .btn{color:var(--on-primary)}
+.btn.sec{background:transparent;border:1px solid var(--border-strong);color:var(--ink)}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:default}
+.lnk{background:none;border:0;color:var(--primary-solid);padding:0;cursor:pointer;font-size:14px;min-height:32px;text-decoration:none}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld label{font-size:13px;color:var(--ink2)}
+.fld .in{background:var(--field);border:1px solid var(--control);border-radius:12px;min-height:44px;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.fld .in.ltr{direction:ltr;justify-content:flex-end}
+[dir="ltr"] .fld .in.ltr{justify-content:flex-start}
+.fld .in.focus{box-shadow:inset 0 0 0 2px var(--primary)}
+.fld .in.err{border-color:var(--rose-ink);box-shadow:inset 0 0 0 1px var(--rose-ink)}
+.fld .in .ph{color:var(--ink2);opacity:.7}
+.fld .in .caret{width:1px;height:18px;background:var(--ink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.fld .hint{font-size:13px;color:var(--ink2)}
+.fld .err-t{font-size:13px;color:var(--rose-ink)}
+.fld .ok-t{font-size:13px;color:var(--mint-ink)}
+.fld.ro .in{background:transparent;border-style:dashed}
+.segc{display:inline-flex;background:var(--field);border-radius:12px;padding:3px;gap:2px;margin-bottom:12px}
+.segc span{padding:6px 14px;border-radius:10px;font-size:14px}
+.segc span.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{border:1px solid var(--border-strong);border-radius:999px;padding:5px 12px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+.chips span.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:500}
+.chips.err span{border-color:var(--rose-ink)}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;padding:1px 9px;font-weight:500;white-space:nowrap}
+.badge.warn{background:var(--butter);color:var(--butter-ink)}
+.badge.ok{background:var(--mint);color:var(--mint-ink)}
+.badge.err{background:var(--rose);color:var(--rose-ink)}
+.badge.neu{background:var(--field);color:var(--ink2)}
+.banner{border-radius:14px;padding:10px 12px;font-size:15px;margin-bottom:12px;display:flex;gap:8px;align-items:flex-start}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.card{background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;padding:12px;margin-bottom:12px}
+.card.attn{border-color:var(--butter-ink);border-inline-start-width:4px}
+.card h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:6px}
+.muted{color:var(--ink2);font-size:13px}
+.rows{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .nm{flex:1;min-width:0}
+.row .nm b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm small{color:var(--ink2);font-size:13px}
+.row.dim .nm b{color:var(--ink2)}
+.row.flash{background:var(--lav)}
+.row .chev{color:var(--ink2)}
+.toast{position:absolute;inset-block-end:18px;inset-inline-start:18px;background:var(--ink);color:var(--canvas);border-radius:12px;padding:10px 14px;font-size:14px;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow);z-index:9}
+.toast .lnk{color:var(--canvas);text-decoration:underline}
+.tot{display:grid;gap:2px;font-size:14px;margin:6px 0 12px}
+.tot div{display:flex;justify-content:space-between}
+.tot .g{font-weight:700;font-size:16px}
+.pick{border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);margin-top:-6px;margin-bottom:12px;overflow:hidden}
+.pick .row{min-height:46px}
+
+/* ---------- desktop portal ---------- */
+.dk{width:1100px;height:690px}
+.dk-chrome{position:absolute;top:12px;inset-inline:16px;display:flex;align-items:center;gap:10px;z-index:2}
+.pchip{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;font-weight:500;font-size:15px}
+.pchip i{width:10px;height:10px;border-radius:50%;background:var(--ring1);display:block}
+.pill{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.pill span{padding:7px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lav-ink);font-weight:500}
+.you{margin-inline-start:auto;width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;font-weight:700}
+.dk-main{position:absolute;top:72px;inset-inline:24px;bottom:0;overflow:hidden}
+.dk-main h2{font-size:20px;margin:6px 0 12px;font-weight:700;display:flex;align-items:center;gap:10px}
+.dk-main h2 .sp{flex:1}
+.tbl .row{min-height:48px}
+.tbl .row .amt{width:140px;text-align:end}
+.tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.tabs span{padding:6px 12px;border-radius:999px;font-size:14px;border:1px solid var(--line)}
+.tabs span.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:500}
+.dk-scrim{position:absolute;inset:0;background:var(--overlay);z-index:3}
+.dk-drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:4;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.dr-h{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}
+.dr-h .x{margin-inline-start:auto;color:var(--ink2);font-weight:400}
+.dr-b{flex:1;overflow:hidden;padding:16px 18px}
+.dr-f{background:var(--canvas);border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.dr-f .fin{flex:1;font-size:12px;color:var(--ink2)}
+.settings{display:grid;grid-template-columns:260px 1fr;gap:24px;height:100%}
+.settings .list .row{min-height:46px}
+.settings .list .row.cur{background:var(--lav);color:var(--lav-ink)}
+.pane{max-width:560px}
+.home-card{max-width:620px}
+
+/* ---------- phone ---------- */
+.ph{width:390px;height:844px;border-radius:44px;border:10px solid #1c1726;}
+.ph-in{position:absolute;inset:0;display:flex;flex-direction:column}
+.ph-st{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:14px;font-weight:500;direction:ltr}
+.ph-top{display:flex;align-items:center;gap:8px;padding:6px 16px}
+.ph-top .pchip{height:38px;font-size:14px;padding:0 12px}
+.ph-top h3{margin:0;font-size:17px;flex:1}
+.ph-b{flex:1;overflow:hidden;padding:8px 16px}
+.ph-b h2{font-size:22px;margin:4px 0 12px;font-weight:700;display:flex;align-items:center}
+.ph-b h2 .sp{flex:1}
+.ph-bar{height:84px;border-top:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-around;align-items:flex-start;padding-top:8px;font-size:11px}
+.ph-bar span{display:grid;justify-items:center;gap:2px;color:var(--ink2);min-width:60px}
+.ph-bar span.on{color:var(--primary-solid);font-weight:500}
+.ph-scrim{position:absolute;inset:0;background:var(--overlay);z-index:3}
+.ph-sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;z-index:4;padding:8px 16px 28px;max-height:88%;overflow:hidden;display:flex;flex-direction:column}
+.ph-sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.ph-sheet h3{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
+.ph-sheet h3 .x{margin-inline-start:auto;color:var(--ink2);font-weight:400}
+.ph-sheet .sb{flex:1;overflow:hidden}
+.ph-act{display:flex;gap:8px;padding-top:10px}
+.ph-act .btn{flex:1}
+.ph-full{position:absolute;inset:0;background:var(--canvas);z-index:5;display:flex;flex-direction:column}
+.ph-full .hd{display:flex;align-items:center;gap:10px;padding:52px 16px 10px;font-weight:700;font-size:17px;border-bottom:1px solid var(--line)}
+.ph-full .hd .x{color:var(--ink2);font-weight:400}
+.ph-full .bd{flex:1;overflow:hidden;padding:14px 16px}
+.ph-full .ft{padding:12px 16px 30px;border-top:1px solid var(--line);background:var(--surface)}
+.ph-full .ft .btn{width:100%}
+.ph .toast{inset-inline:16px;inset-block-end:100px}
+.prop{outline:1px dashed var(--butter-ink);outline-offset:3px;border-radius:6px}
+.proptag{font-size:10px;color:var(--butter-ink);margin-inline-start:6px}
+/* ---------- A refined (after Basel's pick) ---------- */
+.panel{border:1px solid var(--border-strong);border-radius:14px;background:var(--surface);padding:12px;margin:-4px 0 12px}
+.panel h5{margin:0 0 8px;font-size:15px;font-weight:700}
+.panel .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.panel .links{display:flex;justify-content:flex-start;margin:-6px 0 10px}
+.picked{display:flex;align-items:center;gap:8px}
+.picked .meta{color:var(--ink2);font-size:13px;margin-inline-start:auto}
+.fold{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin-bottom:10px}
+.fold .fh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.fold .fv{font-size:15px;font-weight:500;margin-top:2px;display:flex;gap:8px;align-items:center}
+.fold .fv .meta{font-weight:400;color:var(--ink2);font-size:13px;margin-inline-start:auto}
+.fold.attn{border-color:var(--butter-ink);border-inline-start-width:4px}
+.lock{position:absolute;inset:0;background:linear-gradient(160deg,var(--lav),var(--canvas));display:flex;flex-direction:column;align-items:center;padding-top:110px;z-index:6}
+.lock .clock{font-size:72px;font-weight:300;font-family:var(--mono);direction:ltr}
+.lock .date{font-size:16px;margin-bottom:28px}
+.notif{width:350px;background:var(--surface);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow);font-size:14px}
+.notif .app{display:flex;gap:6px;align-items:center;color:var(--ink2);font-size:12px;margin-bottom:4px}
+.mail{position:absolute;inset:0;background:var(--canvas);padding:28px 40px;z-index:6}
+.mail .msg{max-width:620px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 26px}
+.mail .from{color:var(--ink2);font-size:13px;margin-bottom:6px}
+.grpd{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-bottom:12px;overflow:hidden}
+.grpd .gh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.grpd .gh b{font-weight:700;flex:1}
+.grpd .confirm{padding:12px 14px;background:var(--field)}
+.hist{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 16px;font-size:14px}
+.hist summary{cursor:pointer;font-weight:500;min-height:32px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="ctl">
+    <h1 id="ttl"></h1>
+    <div class="grp"><span id="l-lang"></span><div class="seg" data-k="lang"><button data-v="ar">عربي</button><button data-v="en">EN</button><button data-v="he">עב</button></div></div>
+    <div class="grp"><span id="l-theme"></span><div class="seg" data-k="theme"><button data-v="auto">Auto</button><button data-v="light">☀︎</button><button data-v="dark">☾</button></div></div>
+    <div class="grp"><span id="l-role"></span><div class="seg" data-k="role"><button data-v="owner"></button><button data-v="bookkeeper"></button></div></div>
+    <div class="grp"><span id="l-state"></span><div class="seg" data-k="net"><button data-v="online"></button><button data-v="offline"></button><button data-v="conflict"></button></div></div>
+  </div>
+  <div class="thesis" id="thesis"></div>
+  <div class="flows" id="flows"></div>
+  <div class="stepper">
+    <div class="dots" id="dots"></div>
+    <div class="cap" id="cap"></div>
+    <button class="sbtn" id="back"></button>
+    <button class="sbtn" id="next"></button>
+    <button class="sbtn" id="restart"></button>
+  </div>
+  <div class="stage">
+    <figure><figcaption id="fc-d"></figcaption><div class="fw" id="fw-d" data-w="1100" data-h="690"><div class="fi" id="desk"></div></div></figure>
+    <figure><figcaption id="fc-p"></figcaption><div class="fw" id="fw-p" data-w="390" data-h="844"><div class="fi" id="phone"></div></div></figure>
+  </div>
+  <div class="notes" id="notes"></div>
+  <details class="hist"><summary id="hist-s"></summary><div id="hist"></div></details>
+</div>
+<script>
+(function () {
+  'use strict';
+  var S = { lang: 'ar', theme: 'auto', role: 'owner', net: 'online', flow: 1, step: 0 };
+  try { var saved = JSON.parse(window.localStorage.getItem('mut1853-wf-a') || 'null'); if (saved) for (var k in saved) if (k in S) S[k] = saved[k]; } catch (e) { /* sandboxed */ }
+  function persist() { try { window.localStorage.setItem('mut1853-wf-a', JSON.stringify(S)); } catch (e) { /* sandboxed */ } }
+
+  // ar / en / he; he falls back to en where a seed string has no Hebrew.
+  function L(ar, en, he) { return S.lang === 'ar' ? ar : S.lang === 'he' ? (he || en) : en; }
+  function RTL() { return S.lang !== 'en'; }
+  function D(label) { return '<span class="d-ico" aria-hidden="true">[' + label + ']</span>'; }
+  function num(s) { return '<span class="num">' + s + '</span>'; }
+  function money(v) { return num('₪ ' + v); }
+  function chev() { return RTL() ? '‹' : '›'; }
+
+  // ---------- seed ----------
+  function P() { return L('استوديو نور للتصميم', 'Nour Design Studio', 'סטודיו נור לעיצוב'); }
+  function G() { return L('مطبعة الجليل', 'Galilee Print House', 'דפוס הגליל'); }
+  function GR() { return L('مطبعة الجليل م.ض.', 'Galilee Print House Ltd.', 'דפוס הגליל בע״מ'); }
+  function K() { return L('شركة الكرمل للبرمجيات م.ض.', 'Carmel Software Ltd.', 'כרמל תוכנה בע״מ'); }
+  function SM() { return L('سامر خوري', 'Samer Khoury', 'סאמר ח׳ורי'); }
+  function FA() { return L('جمعية الفنون الشعبية', 'Folk Arts Association', 'עמותת האמנויות העממיות'); }
+  function OWNER() { return L('نور حداد', 'Nour Haddad', 'נור חדאד'); }
+  var KRAFT = 'Kraft Studio GmbH';
+  var TAXG = '514488626', TAXG_BAD = '514488625', TAXK = '515234565', OWNER_ID = '312584063';
+
+  // ---------- copy ----------
+  var T = {
+    taxId: function () { return L('رقم المشتغل أو رقم الشركة', 'VAT file or company number', 'מספר עוסק או ח.פ.'); },
+    taxHint: function () { return L('تسعة أرقام.', '9 digits.', '9 ספרות.'); },
+    taxRequired: function () { return L('أدخل الرقم.', 'Enter the number.', 'הזינו את המספר.'); },
+    taxInvalid: function () { return L('هذا الرقم غير صحيح. يُرجى التحقق من الأرقام.', 'This number is not valid. Check the digits.', 'המספר אינו תקין. בדקו את הספרות.'); },
+    found: function () { return L('مسجّل الشركات: ', 'Registrar of Companies: ', 'רשם החברות: ') + GR(); },
+    abroad: function () { return L('مصلحة خارج البلاد', 'Business abroad', 'עסק בחו״ל'); },
+    inIL: function () { return L('مصلحة في البلاد', 'Business in Israel', 'עסק בישראל'); },
+    country: function () { return L('الدولة', 'Country', 'מדינה'); },
+    foreignTax: function () { return L('الرقم الضريبي (اختياري)', 'Tax number (optional)', 'מספר מס (לא חובה)'); },
+    saveCont: function () { return L('حفظ ومتابعة', 'Save and continue', 'שמירה והמשך'); },
+    details: function () { return L('تفاصيل المصلحة', 'Business details', 'פרטי העסק'); },
+    type: function () { return L('نوع المصلحة', 'Business type', 'סוג העסק'); },
+    legal: function () { return L('الاسم القانوني', 'Legal name', 'שם משפטי'); },
+    idNum: function () { return L('رقم الهوية', 'ID number (ת.ז.)', 'מספר זהות'); },
+    reqBill: function () { return L('مطلوب للفوترة', 'Required to issue', 'נדרש להפקה'); },
+    missing: function (items) { return L('ناقص: ', 'Missing: ', 'חסר: ') + items; },
+    ownerFills: function () { return L('يُكملها مالك الملف: ', 'An owner fills these: ', 'הבעלים ממלאים: ') + OWNER(); },
+    remind: function () { return L('تذكير المالك', 'Remind the owner', 'תזכורת לבעלים'); },
+    remindedAt: function () { return L('أُرسل التذكير · ', 'Reminder sent · ', 'התזכורת נשלחה · ') + num('09:41'); },
+    push: function () { return P() + L(': أكمِل تفاصيل المصلحة للإصدار', ': complete the business details to issue', ': השלימו את פרטי העסק כדי להפיק'); },
+    mailCta: function () { return L('فتح تفاصيل المصلحة', 'Open business details', 'פתיחת פרטי העסק'); },
+    needsNum: function () { return L('ينقصه الرقم', 'Needs the number', 'חסר מספר'); },
+    later: function () { return L('لاحقًا', 'Later', 'אחר כך'); },
+    save: function () { return L('حفظ', 'Save', 'שמירה'); },
+    cancel: function () { return L('إلغاء', 'Cancel', 'ביטול'); },
+    saved: function () { return L('تم الحفظ', 'Saved', 'נשמר'); },
+    offline: function () { return L('غير متصل', 'Offline', 'לא מחובר'); },
+    changed: function () { return L('تغيّر في مكان آخر.', 'Changed elsewhere.', 'השתנה במקום אחר.'); },
+    issueTitle: function () { return L('إصدار مستند', 'Issue a document', 'הפקת מסמך'); },
+    issueTI: function () { return L('إصدار فاتورة ضريبية', 'Issue the Tax invoice', 'הפקת חשבונית מס'); },
+    issueR: function () { return L('إصدار إيصال', 'Issue the Receipt', 'הפקת קבלה'); },
+    preview: function () { return L('معاينة ملف PDF', 'Preview the PDF', 'תצוגה מקדימה של PDF'); },
+    issued: function (doc, n) { return L('صدر ', '', '') + doc + ' ' + num(n) + L('.', ' issued.', ' הופק.'); },
+    show: function () { return L('عرض', 'Show', 'הצגה'); },
+    client: function () { return L('الزبون', 'Client', 'לקוח'); },
+    clients: function () { return L('الزبائن', 'Clients', 'לקוחות'); },
+    addClient: function () { return L('إضافة زبون', 'Add client', 'הוספת לקוח'); },
+    addNamed: function (n) { return L('إضافة زبون «', 'Add client “', 'הוספת לקוח “') + n + L('»', '”', '”'); },
+    addNew: function () { return L('إضافة زبون جديد', 'Add a new customer', 'הוספת לקוח חדש'); },
+    newClient: function () { return L('زبون جديد', 'New client', 'לקוח חדש'); },
+    person: function () { return L('شخص', 'Person', 'אדם'); },
+    business: function () { return L('مصلحة', 'Business', 'עסק'); },
+    bizName: function () { return L('اسم المصلحة', 'Business name', 'שם העסק'); },
+    tTI: function () { return L('فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'); },
+    tTIR: function () { return L('فاتورة وإيصال', 'Invoice-receipt', 'חשבונית מס קבלה'); },
+    tR: function () { return L('إيصال', 'Receipt', 'קבלה'); },
+    search: function () { return L('ابحث بالاسم أو بالرقم', 'Search by name or number', 'חיפוש לפי שם או מספר'); }
+  };
+  function TYPES() { return [L('مشتغل مرخّص', 'Licensed dealer', 'עוסק מורשה'), L('مشتغل معفى', 'Exempt dealer', 'עוסק פטור'), L('شركة', 'Company', 'חברה'), L('شراكة', 'Partnership', 'שותפות'), L('جمعية', 'Nonprofit', 'עמותה')]; }
+
+  // ---------- builders ----------
+  function h(act, cls) { return (cls || act ? ' class="' + (cls || '') + (act ? ' hot' : '') + '"' : '') + (act ? ' data-act="' + act + '"' : ''); }
+  function btn(label, o) {
+    o = o || {};
+    var dis = o.disabled || (!o.sec && S.net === 'offline' && !o.keep);
+    return '<button type="button"' + h(dis ? null : o.act, 'btn' + (o.sec ? ' sec' : '') + (o.sm ? ' sm' : '')) + (dis ? ' disabled' : '') + '>' + label + '</button>';
+  }
+  function lnk(label, act) { return '<button type="button"' + h(act, 'lnk') + '>' + label + '</button>'; }
+  function field(label, o) {
+    o = o || {};
+    var v = o.value ? (o.ltr ? num(o.value) : o.value) : (o.ph ? '<span class="ph">' + o.ph + '</span>' : '');
+    var inner = o.focus ? v + '<span class="caret"></span>' : v;
+    return '<div class="fld">' + '<label>' + label + '</label>' +
+      '<div' + h(o.act, 'in' + (o.ltr ? ' ltr' : '') + (o.focus ? ' focus' : '') + (o.err ? ' err' : '')) + '>' + inner + (o.select ? '<span style="margin-inline-start:auto" class="muted">▾</span>' : '') + '</div>' +
+      (o.err ? '<div class="err-t" role="alert">' + o.err + '</div>' : o.ok ? '<div class="ok-t">' + o.ok + '</div>' : o.hint ? '<div class="hint">' + o.hint + '</div>' : '') + '</div>';
+  }
+  function segc(opts, on) { return '<div class="segc">' + opts.map(function (x, i) { return '<span class="' + (i === on ? 'on' : '') + '">' + x + '</span>'; }).join('') + '</div>'; }
+  function chips(opts, on, o) { o = o || {}; return '<div class="chips' + (o.err ? ' err' : '') + '">' + opts.map(function (x, i) { return '<span' + h(i === 0 && o.act ? o.act : null, i === on ? 'on' : '') + '>' + x + '</span>'; }).join('') + '</div>'; }
+  function row(name, o) {
+    o = o || {};
+    return '<div' + h(o.act, 'row' + (o.dim ? ' dim' : '') + (o.flash ? ' flash' : '')) + '><div class="nm"><b>' + name + '</b>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</div>' + (o.chip || '') + (o.amt ? '<span class="amt">' + o.amt + '</span>' : '') + (o.trail || '') + '</div>';
+  }
+  function badge(t, tone) { return '<span class="badge ' + tone + '">' + t + '</span>'; }
+  function netBanner() {
+    if (S.net === 'offline') return '<div class="banner warn" role="status">' + D('icon: offline') + ' ' + T.offline() + '</div>';
+    if (S.net === 'conflict') return '<div class="banner err" role="alert">' + D('icon: alert') + ' ' + T.changed() + '</div>';
+    return '';
+  }
+  function toast(html) { return '<div class="toast" role="status">' + html + '</div>'; }
+  function dirAttr() { return RTL() ? 'rtl' : 'ltr'; }
+
+  // ---------- shells ----------
+  function desk(o) {
+    var pill = [L('الرئيسية', 'Home', 'בית'), L('الدخل', 'Income', 'הכנסות'), L('المصاريف', 'Expenses', 'הוצאות'), T.clients()];
+    var cur = o.nav == null ? 1 : o.nav;
+    return '<div class="frame dk" dir="' + dirAttr() + '">' +
+      '<div class="dk-chrome"><span class="pchip"><i></i>' + P() + ' ▾</span><span class="pill">' + pill.map(function (x, i) { return '<span class="' + (i === cur ? 'on' : '') + '">' + x + '</span>'; }).join('') + '</span><span class="you">' + (o.asOwner || S.role === 'owner' ? L('ن', 'N', 'נ') : L('ر', 'R', 'ר')) + '</span></div>' +
+      '<div class="dk-main">' + (o.page || '') + '</div>' +
+      (o.drawer ? '<div class="dk-scrim"></div><aside class="dk-drawer" role="dialog">' + o.drawer + '</aside>' : '') +
+      (o.mail ? '<div class="mail">' + o.mail + '</div>' : '') +
+      (o.toast ? toast(o.toast) : '') + '</div>';
+  }
+  function drawer(title, body, footer) {
+    return '<div class="dr-h"><span>' + title + '</span><span class="x">✕</span></div><div class="dr-b">' + netBanner() + body + '</div>' + (footer ? '<div class="dr-f">' + footer + '</div>' : '');
+  }
+  function phone(o) {
+    var bar = [[L('الرئيسية', 'Home', 'בית'), 'home'], [L('الدخل', 'Income', 'הכנסות'), 'income'], [L('المصاريف', 'Expenses', 'הוצאות'), 'expenses'], [T.clients(), 'clients']];
+    var cur = o.nav == null ? 1 : o.nav;
+    return '<div class="frame ph" dir="' + dirAttr() + '"><div class="ph-in">' +
+      '<div class="ph-st"><span>09:41</span><span>' + D('status') + '</span></div>' +
+      '<div class="ph-top"><span class="pchip"><i></i>' + P() + ' ▾</span></div>' +
+      '<div class="ph-b">' + (o.body || '') + '</div>' +
+      '<nav class="ph-bar">' + bar.map(function (b, i) { return '<span class="' + (i === cur ? 'on' : '') + '">' + D('icon: ' + b[1]) + b[0] + '</span>'; }).join('') + '</nav>' +
+      (o.sheet ? '<div class="ph-scrim"></div><div class="ph-sheet" role="dialog"><div class="grab"></div>' + o.sheet + '</div>' : '') +
+      (o.full ? '<div class="ph-full" role="dialog">' + o.full + '</div>' : '') +
+      (o.lock ? '<div class="lock">' + o.lock + '</div>' : '') +
+      (o.toast ? toast(o.toast) : '') + '</div></div>';
+  }
+  function sheet(title, body, actions) { return '<h3>' + title + '<span class="x">✕</span></h3>' + netBanner() + '<div class="sb">' + body + '</div>' + (actions ? '<div class="ph-act">' + actions + '</div>' : ''); }
+  function full(title, body, foot, back) { return '<div class="hd"><span class="x">' + (back ? (RTL() ? '›' : '‹') : '✕') + '</span>' + title + '</div><div class="bd">' + netBanner() + body + '</div>' + (foot ? '<div class="ft">' + foot + '</div>' : ''); }
+
+  // ---------- the one inline customer panel (new customer = missing number) ----------
+  // o: { title, kind (0 person / 1 business), name, num, err, ok, focus, numAct, abroad, abroadAct, saveAct, cancel }
+  function panelBody(o) {
+    var b = segc([T.person(), T.business()], o.kind == null ? 1 : o.kind);
+    if (o.abroad) {
+      b += field(T.country(), { value: L('ألمانيا', 'Germany', 'גרמניה'), select: true }) + field(T.foreignTax(), { ltr: true, value: 'DE811234567' }) +
+        '<div class="links">' + lnk(T.inIL()) + '</div>';
+    } else {
+      b += field(T.taxId(), { ltr: true, value: o.num, ph: '000000000', focus: o.focus, err: o.err, ok: o.ok ? T.found() : null, hint: T.taxHint(), act: o.numAct }) +
+        '<div class="links">' + lnk(T.abroad(), o.abroadAct) + '</div>';
+    }
+    b += field(T.bizName(), { value: o.name });
+    return b;
+  }
+  function panel(o) {
+    return '<div class="panel"><h5>' + o.title + '</h5>' + panelBody(o) + '<div class="acts">' + btn(T.cancel(), { sec: true }) + btn(T.saveCont(), { act: o.saveAct, sm: true }) + '</div></div>';
+  }
+  function phonePanel(o) {
+    return '<div class="fold"><div class="fh">' + T.client() + '</div><div style="margin-top:8px">' + panelBody(o) + btn(T.saveCont(), { act: o.saveAct }) + '</div></div>';
+  }
+
+  // ---------- issue drawer (portal) ----------
+  // o: { doc: 'TI'|'R', top, customer: {name, meta}, picking: {query, rows}, panel, lines }
+  function pickerField(o) {
+    if (o.customer) return '<div class="fld"><label>' + T.client() + '</label><div class="in picked">' + o.customer.name + (o.customer.meta ? '<span class="meta">' + o.customer.meta + '</span>' : '') + '</div></div>';
+    var q = o.picking && o.picking.query;
+    return '<div class="fld"><label>' + T.client() + '</label><div class="in' + (o.picking ? ' focus' : '') + '">' + (q ? q + '<span class="caret"></span>' : '<span class="ph">' + T.search() + '</span>') + '</div></div>' +
+      (o.picking ? '<div class="pick">' + o.picking.rows.join('') + '</div>' : '');
+  }
+  function totals() {
+    return '<div class="fld"><label>' + L('البند', 'Line', 'שורה') + '</label><div class="in"><span style="flex:1">' + L('تصميم هوية بصرية', 'Brand identity design', 'עיצוב זהות חזותית') + '</span>' + money('3,966.10') + '</div></div>' +
+      '<div class="tot"><div><span>' + L('المجموع قبل الضريبة', 'Total before VAT', 'סה״כ לפני מע״מ') + '</span>' + money('3,966.10') + '</div><div><span>' + L('ضريبة القيمة المضافة 18%', 'VAT 18%', 'מע״מ 18%') + '</span>' + money('713.90') + '</div><div class="g"><span>' + L('المجموع', 'Total', 'סה״כ') + '</span>' + money('4,680.00') + '</div></div>';
+  }
+  function issueBody(o) {
+    var docIdx = o.doc === 'R' ? 2 : 0;
+    var body = (o.top || '') + segc([T.tTI(), T.tTIR(), T.tR()], docIdx) + pickerField(o) + (o.panel ? panel(o.panel) : '');
+    if (o.customer && !o.panel) body += field(L('التاريخ', 'Date', 'תאריך'), { ltr: true, value: '12/12/2026' }) + (o.doc === 'R' ? field(L('المبلغ المقبوض', 'Amount received', 'סכום שהתקבל'), { value: money('1,200.00') }) : totals());
+    return body;
+  }
+  function issueFoot(o) {
+    o = o || {};
+    return '<span class="fin">' + L('لا يمكن تعديل المستند بعد إصداره، ويُصحَّح بإشعار دائن.', 'An issued document cannot be edited; it is corrected by a credit note.', 'לא ניתן לערוך מסמך לאחר הפקתו; מתקנים אותו בחשבונית זיכוי.') + '</span>' + btn(T.preview(), { sec: true }) + btn(o.doc === 'R' ? T.issueR() : T.issueTI(), { act: o.act, disabled: o.disabled });
+  }
+  // ---------- issue screen (phone): fold cards ----------
+  function phoneIssue(o) {
+    var cards = (o.top || '');
+    cards += '<div class="fold"><div class="fh">' + L('النوع', 'Type', 'סוג') + '</div><div class="fv">' + (o.doc === 'R' ? T.tR() : T.tTI()) + '</div></div>';
+    if (o.panel) cards += phonePanel(o.panel);
+    else if (o.picking) cards += '<div class="fold"><div class="fh">' + T.client() + '</div><div style="margin-top:6px">' + field('', { value: o.picking.query, ph: T.search(), focus: true }) + '<div class="rows">' + o.picking.rows.join('') + '</div></div></div>';
+    else cards += '<div class="fold"><div class="fh">' + T.client() + '</div><div class="fv">' + (o.customer ? o.customer.name + (o.customer.meta ? '<span class="meta">' + o.customer.meta + '</span>' : '') : '<span class="muted">—</span>') + '</div></div>';
+    if (!o.panel && !o.picking) cards += '<div class="fold"><div class="fh">' + L('البنود', 'Lines', 'שורות') + '</div><div class="fv">' + (o.doc === 'R' ? money('1,200.00') : L('تصميم هوية بصرية', 'Brand identity design', 'עיצוב זהות חזותית') + '<span class="meta">' + money('4,680.00') + '</span>') + '</div></div>';
+    return cards;
+  }
+  function phoneFoot(o) { o = o || {}; return btn(o.doc === 'R' ? T.issueR() : T.issueTI(), { act: o.act, disabled: o.disabled }); }
+
+  // ---------- pages ----------
+  function docsPage(o) {
+    o = o || {};
+    var tabs = [L('المستحق', 'Owed', 'חוב'), L('الفواتير', 'Invoices', 'חשבוניות'), L('المقبوض', 'Received', 'התקבל'), L('للإصدار', 'To issue', 'להפקה'), L('المستندات', 'Documents', 'מסמכים')];
+    var rows = [
+      row(K(), { sub: T.tTI() + ' ' + num('0041') + ' · ' + num('03/12/2026'), amt: money('12,870.00') }),
+      row(FA(), { sub: L('فاتورة ضريبية وإيصال', 'Tax invoice-receipt', 'חשבונית מס קבלה') + ' ' + num('0040') + ' · ' + num('28/11/2026'), amt: money('3,510.00') }),
+      row(SM(), { sub: T.tR() + ' ' + num('0017') + ' · ' + num('21/11/2026'), amt: money('1,200.00') })
+    ];
+    if (o.newRow) rows.unshift(row(o.newRow.name, { sub: o.newRow.doc + ' ' + num(o.newRow.n) + ' · ' + num('12/12/2026'), amt: money(o.newRow.amt), flash: true }));
+    return '<h2>' + L('الدخل', 'Income', 'הכנסות') + '<span class="sp"></span>' + btn(T.issueTitle(), { act: o.issueAct, sm: true }) + '</h2><div class="tabs">' + tabs.map(function (t, i) { return '<span class="' + (i === 4 ? 'on' : '') + '">' + t + '</span>'; }).join('') + '</div><div class="rows tbl">' + rows.join('') + '</div>';
+  }
+  function docsPhone(o) {
+    o = o || {};
+    var rows = [row(K(), { sub: T.tTI() + ' ' + num('0041'), amt: money('12,870.00') }), row(FA(), { sub: num('0040'), amt: money('3,510.00') }), row(SM(), { sub: T.tR() + ' ' + num('0017'), amt: money('1,200.00') })];
+    if (o.newRow) rows.unshift(row(o.newRow.name, { sub: o.newRow.doc + ' ' + num(o.newRow.n), amt: money(o.newRow.amt), flash: true }));
+    return '<h2>' + L('الدخل', 'Income', 'הכנסות') + '<span class="sp"></span>' + btn(L('إصدار', 'Issue', 'הפקה'), { act: o.issueAct, sm: true }) + '</h2><div class="rows">' + rows.join('') + '</div>';
+  }
+  function custPage(o) {
+    o = o || {};
+    var list = [[K(), '12,870.00'], [G(), '—'], [SM(), '1,200.00'], [FA(), '3,510.00']];
+    return '<h2>' + T.clients() + '<span class="sp"></span>' + btn(T.addClient(), { act: o.addAct, sm: true, keep: true }) + '</h2><div class="rows tbl">' + list.map(function (c) { return row(c[0], { amt: c[1] === '—' ? '<span class="muted">—</span>' : money(c[1]) }); }).join('') + '</div>';
+  }
+  function custPhone() {
+    var list = [[K(), '12,870.00'], [G(), '—'], [SM(), '1,200.00'], [FA(), '3,510.00']];
+    return '<h2>' + T.clients() + '<span class="sp"></span><button type="button" class="btn sm">+</button></h2><div class="rows">' + list.map(function (c) { return row(c[0], { amt: c[1] === '—' ? '<span class="muted">—</span>' : money(c[1]) }); }).join('') + '</div>';
+  }
+  function custForm(o) {
+    return segc([T.person(), T.business()], 1) + field(T.taxId(), { ltr: true, ph: '000000000', focus: o.focus, err: o.err, hint: T.taxHint() }) + '<div class="links" style="display:flex;margin:-6px 0 10px">' + lnk(T.abroad()) + '</div>' +
+      field(T.bizName(), { value: G() }) + field(L('اسم جهة الاتصال', 'Contact name', 'איש קשר'), { value: L('وسيم عودة', 'Wassim Odeh', 'וסים עודה') }) + field(L('الهاتف', 'Phone', 'טלפון'), { ltr: true, value: '04-8512 337' });
+  }
+
+  // ---------- profile details ----------
+  function detailsCard(o) {
+    o = o || {};
+    if (S.role === 'bookkeeper' && !o.asOwner) {
+      return '<div class="card attn"><h4>' + D('D1 icon: missing') + ' ' + T.details() + '</h4><div>' + T.missing(T.type() + ' · ' + T.idNum() + ' · ' + T.legal()) + '</div><div class="muted" style="margin:4px 0 8px">' + T.ownerFills() + '</div>' +
+        (o.reminded ? '<span' + h(o.sentAct, 'badge ok') + '>' + T.remindedAt() + '</span>' : btn(T.remind(), { act: o.remindAct, sm: true, sec: true })) + '</div>';
+    }
+    var f = o.filled;
+    return '<div class="card attn"><h4>' + D('D1 icon: missing') + ' ' + T.details() + '</h4>' +
+      '<div class="fld"><label>' + T.type() + '</label>' + chips(TYPES(), f ? 0 : -1, { err: o.err, act: f ? null : o.chipAct }) + (o.err ? '<div class="err-t">' + T.reqBill() + '</div>' : '') + '</div>' +
+      field(T.idNum(), { ltr: true, value: f ? OWNER_ID : null, ph: '000000000', err: o.err ? T.reqBill() : null }) +
+      field(T.legal(), { value: f ? OWNER() : null, ph: OWNER(), err: o.err ? T.reqBill() : null }) + '</div>';
+  }
+  function phoneDetailsFold(o) {
+    // the same card as a fold card at the top of the phone's issue screen
+    return detailsCard(o).replace('class="card attn"', 'class="fold attn"');
+  }
+  function detailsForm(o) {
+    var f = o.filled;
+    return '<div class="fld"><label>' + T.type() + '</label>' + chips(TYPES(), f ? 0 : -1, { err: !f }) + (!f ? '<div class="err-t">' + T.reqBill() + '</div>' : '') + '</div>' +
+      field(T.idNum(), { ltr: true, value: f ? '•••••4063' : null, ph: '000000000', err: !f ? T.reqBill() : null }) +
+      field(T.legal(), { value: f ? OWNER() : null, err: !f ? T.reqBill() : null }) +
+      field(L('العنوان', 'Address', 'כתובת'), { value: L('شارع هرتسل 21', '21 Herzl St', 'הרצל 21') }) + field(L('المدينة', 'City', 'עיר'), { value: L('حيفا', 'Haifa', 'חיפה') });
+  }
+  function settingsPage(o) {
+    var secs = [L('التفاصيل', 'Details', 'פרטים'), T.details(), L('المالكون', 'Owners', 'בעלים'), L('المحاسب', 'Accountant', 'רואה חשבון'), L('الفوترة', 'Invoicing', 'חשבוניות')];
+    return '<div class="settings"><div class="list"><h2 style="margin-top:0">' + P() + '</h2><div class="rows">' +
+      secs.map(function (s, i) { return '<div class="row' + (i === 1 ? ' cur' : '') + '"><div class="nm"><b>' + s + '</b></div>' + (i === 1 && !o.filled ? D('D1 icon: missing') : '') + '</div>'; }).join('') + '</div></div>' +
+      '<div class="pane"><h2 style="margin-top:0">' + T.details() + '</h2>' + netBanner() + detailsForm(o) + '<div style="display:flex;gap:8px">' + (o.filled ? badge(T.saved(), 'ok') : btn(T.save(), { act: o.saveAct })) + '</div></div></div>';
+  }
+
+  // ---------- Documents due (portal Issue all) ----------
+  function duePage(o) {
+    o = o || {};
+    var gk = '<div class="grpd"><div class="gh"><b>' + K() + '</b>' + btn(L('إصدار الكل', 'Issue all', 'הפקת הכול'), { sm: true, sec: true }) + '</div>' + row(T.tTI(), { sub: L('للمستحق', 'For Owed', 'לחוב') + ' ' + num('#118'), amt: money('2,340.00') }) + row(T.tTI(), { sub: num('#121'), amt: money('5,850.00') }) + '</div>';
+    var gHead = '<div class="gh"><b>' + G() + '</b>' + (o.done ? badge(L('صدر مستندان', '2 documents issued', 'הופקו 2 מסמכים'), 'ok') : badge(T.needsNum(), 'warn') + (o.confirm ? '' : btn(L('إصدار الكل', 'Issue all', 'הפקת הכול'), { sm: true, sec: true, act: o.allAct }))) + '</div>';
+    var confirm = o.confirm ? '<div class="confirm"><div style="margin-bottom:8px">' + L('إصدار مستندين لـ ', 'Issue 2 documents to ', 'להפיק 2 מסמכים ל') + G() + L('؟ الإصدار نهائي.', '? Issuing is final.', '? ההפקה סופית.') + '</div>' +
+      field(T.taxId(), { ltr: true, value: o.confirm.num, ph: '000000000', focus: !o.confirm.num, err: o.confirm.err, ok: o.confirm.num ? T.found() : null, act: o.confirm.numAct }) +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' + btn(T.cancel(), { sec: true, sm: true }) + btn(L('إصدار اثنين', 'Issue 2', 'הפקת 2'), { sm: true, act: o.confirm.issueAct }) + '</div></div>' : '';
+    var gg = '<div class="grpd">' + gHead + confirm + (o.done ? '' : row(T.tTI(), { sub: num('#124'), amt: money('4,680.00') }) + row(T.tTI(), { sub: num('#127'), amt: money('1,170.00') })) + '</div>';
+    return '<h2>' + L('للإصدار', 'To issue', 'להפקה') + '</h2>' + gk + gg;
+  }
+  function duePhone(o) {
+    o = o || {};
+    return '<h2>' + L('للإصدار', 'To issue', 'להפקה') + '</h2><div class="rows">' + row(K(), { sub: T.tTI() + ' · ' + num('#118'), amt: money('2,340.00') }) +
+      row(G(), { sub: T.tTI() + ' · ' + num('#124'), amt: money('4,680.00'), act: o.act, flash: o.done }) + row(G(), { sub: num('#127'), amt: money('1,170.00') }) + '</div>';
+  }
+
+  // ---------- flows ----------
+  function withNet(n, fn) { var o = S.net; S.net = n; try { return fn(); } finally { S.net = o; } }
+  function issuedToast(name, doc, n) { return T.issued(doc, n) + ' ' + lnk(T.show()); }
+  function galRows(act) { return [row(K(), { sub: num(TAXK) }), row(G(), { act: act }), row(SM(), { sub: T.person() })]; }
+
+  function stepsFor(flow, role) {
+    var s = [];
+    function step(c, d, p) { s.push({ c: c, d: d, p: p }); }
+    function D_issue(body, foot, extra) { extra = extra || {}; return desk({ page: docsPage(), drawer: drawer(T.issueTitle(), issueBody(body), issueFoot(foot)), toast: extra.toast }); }
+    function P_issue(body, foot, extra) { extra = extra || {}; return phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue(body), phoneFoot(foot)), toast: extra.toast }); }
+
+    if (flow === 1) { // new business client while issuing: the reference pattern
+      step(['الدخل: «إصدار مستند».', 'Income: Issue a document.'], desk({ page: docsPage({ issueAct: 'next' }) }), phone({ body: docsPhone({ issueAct: 'next' }) }));
+      var q = G();
+      var rowsD = [row(T.addNamed(q), { act: 'next' })], rowsP = [row(T.addNew(), { act: 'next' })];
+      step(['زبون غير موجود: «إضافة زبون «…»». (على الهاتف: «إضافة زبون جديد».)', 'A client who isn’t there yet: Add client “…”. (Phone: Add a new customer.)'], D_issue({ picking: { query: q, rows: rowsD } }, { disabled: true }), P_issue({ picking: { query: q, rows: rowsP } }, { disabled: true }));
+      var p1 = { title: T.newClient(), name: q, focus: true, saveAct: 'next' };
+      step(['يُفتح نموذج الزبون في مكانه تحت الحقل: مصلحة، الرقم أولًا، الاسم كما كُتب. «حفظ ومتابعة».', 'The client form opens in place under the field: Business, the number first, the name as typed. Save and continue.'], D_issue({ picking: { query: q, rows: [] }, panel: p1 }, { disabled: true }), P_issue({ panel: p1 }, { disabled: true }));
+      var p2 = { title: T.newClient(), name: q, focus: true, err: T.taxRequired(), numAct: 'next' };
+      step(['لا يُحفظ: الخطأ على الحقل والمؤشّر فيه.', 'Not saved: the error is on the field, focus is in it.'], D_issue({ picking: { query: q, rows: [] }, panel: p2 }, { disabled: true }), P_issue({ panel: p2 }, { disabled: true }));
+      var p2b = { title: T.newClient(), name: q, num: TAXG_BAD, err: T.taxInvalid(), numAct: 'next' };
+      step(['الرقم التاسع يُفحص فورًا: خانة التحقق خاطئة.', 'The 9th digit is checked at once: wrong check digit.'], D_issue({ picking: { query: q, rows: [] }, panel: p2b }, { disabled: true }), P_issue({ panel: p2b }, { disabled: true }));
+      var p3 = { title: T.newClient(), name: GR(), num: TAXG, ok: true, saveAct: 'next' };
+      step(['صحيح، والسجل يؤكّده. «حفظ ومتابعة».', 'Valid, and the registry confirms it. Save and continue.'], D_issue({ picking: { query: q, rows: [] }, panel: p3 }, { disabled: true }), P_issue({ panel: p3 }, { disabled: true }));
+      var c4 = { customer: { name: GR(), meta: num(TAXG) } };
+      step(['النموذج يُطوى في الحقل: الاسم والرقم. «إصدار».', 'The form folds back into the field: name and number. Issue.'], D_issue(c4, { act: 'next' }), P_issue(c4, { act: 'next' }));
+      var nr = { name: GR(), doc: T.tTI(), n: '0042', amt: '4,680.00' };
+      var hotRow = function (html) { return html.replace('class="row flash"', 'class="row flash hot" data-act="next"'); };
+      step(['صدرت. (اضغط الصف: القاعدة نفسها خارج الإصدار.)', 'Issued. (Press the row: the same rule outside issuing.)'], hotRow(desk({ page: docsPage({ newRow: nr }), toast: issuedToast(GR(), T.tTI(), '0042') })), hotRow(phone({ body: docsPhone({ newRow: nr }), toast: T.issued(T.tTI(), '0042') })));
+      step(['القاعدة نفسها في «إضافة زبون» وبطاقة تفاصيل الزبون: مصلحة جديدة، أو تحويل شخص إلى مصلحة.', 'The same rule in Add client and the client’s Details card: a new business, or a person switched to business.'], desk({ nav: 3, page: custPage(), drawer: drawer(T.newClient(), custForm({ focus: true, err: T.taxRequired() }), btn(T.cancel(), { sec: true }) + btn(T.save())) }), phone({ nav: 3, body: custPhone(), sheet: sheet(T.newClient(), custForm({ focus: true, err: T.taxRequired() }), btn(T.save())) }));
+      return s;
+    }
+    if (flow === 2) { // existing business client with no number
+      step(['الدخل: «إصدار مستند».', 'Income: Issue a document.'], desk({ page: docsPage({ issueAct: 'next' }) }), phone({ body: docsPhone({ issueAct: 'next' }) }));
+      step(['«مطبعة الجليل»: زبون قديم، مصلحة، بلا رقم. لا علامة عليه في القائمة.', 'Galilee Print House: an existing business client with no number. No mark in the list.'], D_issue({ picking: { query: '', rows: galRows('next') } }, { disabled: true }), P_issue({ picking: { query: '', rows: galRows('next') } }, { disabled: true }));
+      var p1 = { title: G(), name: G(), focus: true, saveAct: 'next' };
+      step(['المستند فاتورة ضريبية، فيُفتح نموذج الزبون نفسه، معبّأً بما عنده، والمؤشّر في الرقم. «حفظ ومتابعة».', 'A tax invoice, so the same client form opens, filled with what the client has, focus in the number. Save and continue.'], D_issue({ picking: { query: G(), rows: [] }, panel: p1 }, { disabled: true }), P_issue({ panel: p1 }, { disabled: true }));
+      var p2 = { title: G(), name: G(), focus: true, err: T.taxRequired(), numAct: 'next' };
+      step(['لا يُحفظ بلا رقم.', 'Not saved without the number.'], D_issue({ picking: { query: G(), rows: [] }, panel: p2 }, { disabled: true }), P_issue({ panel: p2 }, { disabled: true }));
+      var p3 = { title: G(), name: G(), num: TAXG, ok: true, saveAct: 'next' };
+      step(['صحيح. «حفظ ومتابعة» يحفظ الرقم للزبون.', 'Valid. Save and continue saves the number to the client.'], D_issue({ picking: { query: G(), rows: [] }, panel: p3 }, { disabled: true }), P_issue({ panel: p3 }, { disabled: true }));
+      var c4 = { customer: { name: G(), meta: num(TAXG) } };
+      step(['«إصدار».', 'Issue.'], D_issue(c4, { act: 'next' }), P_issue(c4, { act: 'next' }));
+      var nr = { name: G(), doc: T.tTI(), n: '0042', amt: '4,680.00' };
+      step(['صدرت. لن يُسأل عن الرقم مرة أخرى.', 'Issued. The number is never asked again.'], desk({ page: docsPage({ newRow: nr }), toast: issuedToast(G(), T.tTI(), '0042') }), phone({ body: docsPhone({ newRow: nr }), toast: T.issued(T.tTI(), '0042') }));
+      return s;
+    }
+    if (flow === 3) { // business abroad
+      var p0 = { title: T.newClient(), name: KRAFT, focus: true, abroadAct: 'next' };
+      step(['زبون جديد خارج البلاد: «مصلحة خارج البلاد».', 'A new client abroad: Business abroad.'], D_issue({ picking: { query: KRAFT, rows: [] }, panel: p0 }, { disabled: true }), P_issue({ panel: p0 }, { disabled: true }));
+      var p1 = { title: T.newClient(), name: KRAFT, abroad: true, saveAct: 'next' };
+      step(['الدولة بدل الرقم الإسرائيلي، والرقم الضريبي هناك اختياري. «حفظ ومتابعة».', 'Country instead of the Israeli number; its tax number is optional. Save and continue.'], D_issue({ picking: { query: KRAFT, rows: [] }, panel: p1 }, { disabled: true }), P_issue({ panel: p1 }, { disabled: true }));
+      var c2 = { customer: { name: KRAFT, meta: L('ألمانيا', 'Germany', 'גרמניה') } };
+      step(['«إصدار».', 'Issue.'], D_issue(c2, { act: 'next' }), P_issue(c2, { act: 'next' }));
+      var nr = { name: KRAFT, doc: T.tTI(), n: '0043', amt: '4,680.00' };
+      step(['صدرت.', 'Issued.'], desk({ page: docsPage({ newRow: nr }), toast: issuedToast(KRAFT, T.tTI(), '0043') }), phone({ body: docsPhone({ newRow: nr }), toast: T.issued(T.tTI(), '0043') }));
+      return s;
+    }
+    if (flow === 4) { // receipts
+      var r1 = { doc: 'R', customer: { name: K(), meta: num(TAXK) } };
+      step(['إيصال لزبون عنده رقم: الرقم يظهر بجانب الاسم ويُطبع. اختيار زبون آخر.', 'A receipt to a client with a number: it shows beside the name and prints. Pick another client.'],
+        desk({ page: docsPage(), drawer: drawer(T.issueTitle(), issueBody(r1).replace('class="in picked"', 'class="in picked hot" data-act="next"'), issueFoot({ doc: 'R' })) }),
+        phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue(r1).replace('<div class="fold"><div class="fh">' + T.client(), '<div class="fold hot" data-act="next"><div class="fh">' + T.client()), phoneFoot({ doc: 'R' })) }));
+      var r2 = { doc: 'R', customer: { name: G() } };
+      step(['إيصال لـ«مطبعة الجليل» بلا رقم: لا يُسأل عنه.', 'A receipt to Galilee, which has no number: nothing is asked.'], D_issue(r2, { doc: 'R', act: 'next' }), P_issue(r2, { doc: 'R', act: 'next' }));
+      var nr = { name: G(), doc: T.tR(), n: '0018', amt: '1,200.00' };
+      step(['صدر الإيصال.', 'Receipt issued.'], desk({ page: docsPage({ newRow: nr }), toast: issuedToast(G(), T.tR(), '0018') }), phone({ body: docsPhone({ newRow: nr }), toast: T.issued(T.tR(), '0018') }));
+      return s;
+    }
+    if (flow === 5) { // profile details missing
+      var kc = { name: K(), meta: num(TAXK) };
+      if (role === 'owner') {
+        var a1 = { customer: kc, top: detailsCard({}) };
+        step(['فوق المسودة: بطاقة بالحقول الناقصة فقط. «إصدار».', 'Above the draft: a card with only the missing fields. Issue.'], D_issue(a1, { act: 'next' }), phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue({ customer: kc, top: phoneDetailsFold({}) }), phoneFoot({ act: 'next' })) }));
+        var a2 = { customer: kc, top: detailsCard({ err: true, chipAct: 'next' }) };
+        step(['لم يصدر: الناقص مُعلَّم في مكانه.', 'Not issued: what’s missing is flagged in place.'], D_issue(a2, {}), phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue({ customer: kc, top: phoneDetailsFold({ err: true, chipAct: 'next' }) }), phoneFoot({})) }));
+        var a3 = { customer: kc, top: detailsCard({ filled: true }) };
+        step(['مملوءة. «إصدار» يحفظها في تفاصيل المصلحة ثم يصدر.', 'Filled. Issue saves them to Business details, then issues.'], D_issue(a3, { act: 'next' }), phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue({ customer: kc, top: phoneDetailsFold({ filled: true }) }), phoneFoot({ act: 'next' })) }));
+        var nr = { name: K(), doc: T.tTI(), n: '0042', amt: '4,680.00' };
+        step(['صدرت. البطاقة لا تعود.', 'Issued. The card doesn’t come back.'], desk({ page: docsPage({ newRow: nr }), toast: issuedToast(K(), T.tTI(), '0042') }), phone({ body: docsPhone({ newRow: nr }), toast: T.issued(T.tTI(), '0042') }));
+        return s;
+      }
+      var k1 = { customer: kc, top: detailsCard({ remindAct: 'next' }) };
+      step(['المحاسب الداخلي لا يعدّل تفاصيل المصلحة: يرى الناقص ومن يكمله. «إصدار» معطّل، والمعاينة تعمل.', 'A bookkeeper can’t edit Business details: sees what’s missing and who fills it. Issue is disabled; Preview works.'], D_issue(k1, { disabled: true }), phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue({ customer: kc, top: phoneDetailsFold({ remindAct: 'next' }) }), phoneFoot({ disabled: true })) }));
+      var k2 = { customer: kc, top: detailsCard({ reminded: true, sentAct: 'next' }) };
+      step(['أُرسل مع الوقت. مرة في اليوم: من يفتحها اليوم يرى الحالة نفسها، والزر يعود غدًا. المسودة محفوظة.', 'Sent, with the time. Once a day: anyone opening it today sees the same; the button returns tomorrow. The draft is kept.'], D_issue(k2, { disabled: true }), phone({ body: docsPhone(), full: full(T.issueTitle(), phoneIssue({ customer: kc, top: phoneDetailsFold({ reminded: true, sentAct: 'next' }) }), phoneFoot({ disabled: true })) }));
+      var mail = '<div class="msg"><div class="from">MTB3A · ' + num('09:41') + '</div><h3 style="margin:0 0 12px">' + T.push() + '</h3>' + btn(T.mailCta(), { act: 'next', keep: true }) + '</div>';
+      var lock = '<div class="clock">09:42</div><div class="date">' + L('السبت 12/12', 'Sat 12/12', 'שבת 12/12') + '</div><div' + h('next', 'notif') + '><div class="app">' + D('app icon') + ' MTB3A</div>' + T.push() + '</div>';
+      step(['عند المالك: إشعار وبريد. اسم الملف فقط، بلا اسم شخص. يفتح تفاصيل المصلحة مباشرة.', 'The owner gets a push and a mail: the profile name only, no person’s name. Opens Business details directly.'], desk({ asOwner: true, mail: mail }), phone({ lock: lock }));
+      step(['تفاصيل المصلحة، الناقص مُعلَّم. «حفظ».', 'Business details, the missing fields flagged. Save.'], desk({ asOwner: true, nav: -1, page: settingsPage({ saveAct: 'next' }) }), phone({ nav: -1, full: full(T.details(), detailsForm({}), btn(T.save(), { act: 'next' }), true) }));
+      step(['حُفظت. مسودة المحاسب الداخلي تصدر الآن.', 'Saved. The bookkeeper’s draft can issue now.'], desk({ asOwner: true, nav: -1, page: settingsPage({ filled: true }) }), phone({ nav: -1, full: full(T.details(), detailsForm({ filled: true }), badge(T.saved(), 'ok'), true) }));
+      return s;
+    }
+    if (flow === 6) { // Issue all
+      step(['للإصدار: مجموعة «مطبعة الجليل» تحمل «ينقصه الرقم». «إصدار الكل». (الهاتف: لا «إصدار الكل»؛ البند يفتح شاشة الإصدار.)', 'To issue: the Galilee group carries “Needs the number”. Issue all. (Phone: no Issue all; the item opens the issue screen.)'], desk({ page: duePage({ allAct: 'next' }) }), phone({ body: duePhone({ act: 'next' }) }));
+      var pp = { title: G(), name: G(), focus: true, saveAct: 'next' };
+      step(['التأكيد في مكانه يضم حقل الرقم.', 'The in-place confirm carries the number field.'], desk({ page: duePage({ confirm: { numAct: 'next' } }) }), P_issue({ panel: pp }, { disabled: true }));
+      var pp2 = { title: G(), name: G(), num: TAXG, ok: true, saveAct: 'next' };
+      step(['صحيح. «إصدار اثنين».', 'Valid. Issue 2.'], desk({ page: duePage({ confirm: { num: TAXG, issueAct: 'next' } }) }), P_issue({ panel: pp2 }, { disabled: true }));
+      step(['صدر المستندان، والرقم محفوظ للزبون.', 'Both issued; the number is saved to the client.'], desk({ page: duePage({ done: true }), toast: L('صدر مستندان لـ ', '2 documents issued for ', 'הופקו 2 מסמכים עבור ') + G() + '.' }), phone({ body: duePhone({ done: true }), toast: T.issued(T.tTI(), '0042') }));
+      return s;
+    }
+    // flow 7: offline
+    var po = { title: G(), name: G(), num: TAXG };
+    step(['بلا اتصال: المكتوب يبقى، «حفظ ومتابعة» و«إصدار» معطّلان. (اضغط الشريط: عاد الاتصال.)', 'Offline: what was typed stays; Save and continue and Issue are disabled. (Press the banner: back online.)'],
+      withNet('offline', function () { return D_issue({ picking: { query: G(), rows: [] }, panel: po }, { disabled: true }).replace('class="banner warn"', 'class="banner warn hot" data-act="next"'); }),
+      withNet('offline', function () { return P_issue({ panel: po }, { disabled: true }).replace('class="banner warn"', 'class="banner warn hot" data-act="next"'); }));
+    var po2 = { title: G(), name: G(), num: TAXG, ok: true, saveAct: 'next' };
+    step(['عاد الاتصال: السجل يؤكّد الرقم. «حفظ ومتابعة».', 'Back online: the registry confirms. Save and continue.'], withNet('online', function () { return D_issue({ picking: { query: G(), rows: [] }, panel: po2 }, { disabled: true }); }), withNet('online', function () { return P_issue({ panel: po2 }, { disabled: true }); }));
+    step(['تابع كالمعتاد.', 'Carries on as usual.'], withNet('online', function () { return D_issue({ customer: { name: G(), meta: num(TAXG) } }, {}); }), withNet('online', function () { return P_issue({ customer: { name: G(), meta: num(TAXG) } }, {}); }));
+    return s;
+  }
+
+  var FLOWS = [
+    ['1 · زبون مصلحة جديد أثناء الإصدار', '1 · New business client while issuing', '1 · לקוח עסקי חדש בזמן הפקה'],
+    ['2 · زبون قديم بلا رقم', '2 · Existing client with no number', '2 · לקוח קיים ללא מספר'],
+    ['3 · مصلحة خارج البلاد', '3 · Business abroad', '3 · עסק בחו״ל'],
+    ['4 · إيصال', '4 · Receipt', '4 · קבלה'],
+    ['5 · تفاصيل المصلحة ناقصة', '5 · Business details missing', '5 · פרטי העסק חסרים'],
+    ['6 · إصدار الكل', '6 · Issue all', '6 · הפקת הכול'],
+    ['7 · بلا اتصال', '7 · Offline', '7 · לא מחובר']
+  ];
+  function li(i) { return S.lang === 'ar' ? 0 : S.lang === 'he' ? 2 : 1; }
+  function notesHtml() {
+    var ar = S.lang === 'ar';
+    var n = ar ? [
+      ['تغيّر عمّا رآه باسل', ['الحقل الواحد صار نموذج الزبون نفسه الذي يُفتح لزبون جديد (طلبه).', 'في البوابة اليوم «إضافة زبون «…»» ينشئ الزبون بالاسم فقط؛ صار يفتح النموذج نفسه بتفاصيله.', 'الرقم يُحفظ بـ«حفظ ومتابعة» قبل «إصدار»، لا مع «إصدار».', 'مصلحة خارج البلاد: الدولة، والرقم هناك اختياري.', 'الإيصال يُظهر رقمًا محفوظًا ولا يطلبه.', 'التذكير مرة في اليوم ومعه الوقت.', '«إصدار الكل» في البوابة فقط: الرقم داخل التأكيد.', 'لا منع عند الحفظ التالي لزبون قديم.']],
+      ['ما لم يُرسم', ['نص البريد كاملًا.', 'شركة يديرها Malafat: صفوف Malafat داخل البطاقة.', 'صفحة «التفاصيل الكاملة» عند المحاسب.', 'البوابة دون تسجيل دخول (السجل غير متاح).']],
+      ['مواضع الرسوم', ['[D1 icon: missing] على البطاقة وقسم الإعدادات.', '[app icon] أيقونة التطبيق في الإشعار.']]
+    ] : [
+      ['Changed from what Basel saw', ['The single field became the same client form that opens for a new client (his note).', 'On the portal today Add client “…” creates the client by name only; it now opens that form with its details.', 'The number is saved by Save and continue before Issue, not by Issue.', 'Business abroad: country; its number optional.', 'Receipts show a saved number and never ask.', 'Remind: once a day, with the time.', 'Issue all is portal-only: the number sits inside its confirm.', 'No next-save block on existing clients.']],
+      ['Not drawn', ['The full mail body.', 'A Malafat-managed firm: Malafat rows inside the card.', 'The accountant’s Full details page.', 'Signed-out portal (no registry).']],
+      ['Art placeholders', ['[D1 icon: missing] on the card and the settings section.', '[app icon] in the push.']]
+    ];
+    return n.map(function (sec) { return '<section><h2>' + sec[0] + '</h2><ul>' + sec[1].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></section>'; }).join('');
+  }
+
+  // ---------- render ----------
+  var $ = function (id) { return document.getElementById(id); };
+  function setSeg() {
+    var segs = document.querySelectorAll('.seg');
+    for (var i = 0; i < segs.length; i++) {
+      var k = segs[i].getAttribute('data-k'), bs = segs[i].querySelectorAll('button');
+      for (var j = 0; j < bs.length; j++) bs[j].setAttribute('aria-pressed', String(bs[j].getAttribute('data-v') === S[k]));
+    }
+  }
+  function render() {
+    var root = document.documentElement;
+    root.lang = S.lang; root.dir = RTL() ? 'rtl' : 'ltr';
+    if (S.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.theme);
+    $('ttl').innerHTML = L('تفاصيل الضريبة مطلوبة', 'Tax details required', 'פרטי מס נדרשים') + '<small>MUT-1853 · A · ' + L('مسودة', 'draft', 'טיוטה') + ' · 12/12/2026</small>';
+    $('l-lang').textContent = L('اللغة', 'Language', 'שפה');
+    $('l-theme').textContent = L('المظهر', 'Theme', 'ערכת נושא');
+    $('l-role').textContent = L('الدور', 'Role', 'תפקיד');
+    $('l-state').textContent = L('الحالة', 'State', 'מצב');
+    var rb = document.querySelectorAll('[data-k="role"] button'); rb[0].textContent = L('مالك', 'Owner', 'בעלים'); rb[1].textContent = L('محاسب داخلي', 'Bookkeeper', 'מנהל/ת חשבונות');
+    var nb = document.querySelectorAll('[data-k="net"] button'); nb[0].textContent = L('متصل', 'Online', 'מחובר'); nb[1].textContent = T.offline(); nb[2].textContent = L('تعارض', 'Conflict', 'התנגשות');
+    setSeg();
+    $('thesis').innerHTML = '<div><b>' + L('A · أصلِحه حيث أنت', 'A · Fix it where you are', 'A · לתקן במקום') + '</b><span class="rec">' + L('اختيار باسل 12/12/2026', 'Basel’s pick 12/12/2026', 'הבחירה של באסל 12/12/2026') + '</span></div><div>' +
+      L('الرقم الناقص يُكمَل بنموذج الزبون نفسه الذي يُفتح لزبون جديد أثناء الإصدار. تفاصيل المصلحة الناقصة تُكمَل في بطاقة فوق المسودة.', 'A missing number is filled with the same client form that opens for a new client while issuing. Missing business details are filled in a card above the draft.', 'מספר חסר ממולא באותו טופס לקוח שנפתח ללקוח חדש בזמן הפקה. פרטי עסק חסרים ממולאים בכרטיס מעל הטיוטה.') + '</div>';
+    var i = li();
+    $('flows').innerHTML = FLOWS.map(function (f, n) { return '<button type="button" data-flow="' + (n + 1) + '" aria-pressed="' + (S.flow === n + 1) + '">' + f[i] + '</button>'; }).join('');
+    var steps = stepsFor(S.flow, S.role);
+    if (S.step >= steps.length) S.step = steps.length - 1;
+    if (S.step < 0) S.step = 0;
+    var st = steps[S.step];
+    $('dots').innerHTML = steps.map(function (_, n) { return '<i class="' + (n === S.step ? 'on' : '') + '"></i>'; }).join('');
+    var roleNote = S.flow === 5 ? '' : '<small>' + L('الدور لا يغيّر هذا المسار: المحاسب الداخلي يعدّل الزبائن.', 'Role doesn’t change this flow: bookkeepers edit clients.', 'התפקיד לא משנה את המסלול: מנהלי חשבונות עורכים לקוחות.') + '</small>';
+    $('cap').innerHTML = (S.step + 1) + '/' + steps.length + ' · ' + (S.lang === 'ar' ? st.c[0] : st.c[1]) + roleNote + '<small>' + L('اضغط المنطقة المنقّطة للمتابعة.', 'Press the dashed area to continue.', 'לחצו על האזור המקווקו כדי להמשיך.') + '</small>';
+    $('back').textContent = L('السابق', 'Back', 'הקודם'); $('next').textContent = L('التالي', 'Next', 'הבא'); $('restart').textContent = L('من البداية', 'Restart', 'מההתחלה');
+    $('back').disabled = S.step === 0; $('next').disabled = S.step === steps.length - 1;
+    $('fc-d').textContent = L('البوابة على سطح المكتب: الصفحة ولوحة جانبية', 'Desktop portal: page and drawer', 'הפורטל במחשב: דף ומגירה');
+    $('fc-p').textContent = L('الهاتف بالحجم الحقيقي 390×844', 'Phone at real size 390×844', 'הטלפון בגודל אמיתי 390×844');
+    $('desk').innerHTML = st.d;
+    $('phone').innerHTML = st.p;
+    $('notes').innerHTML = notesHtml();
+    $('hist-s').textContent = L('سجل: B وC (لم يُخترا)', 'History: B and C (not picked)', 'היסטוריה: B ו-C (לא נבחרו)');
+    $('hist').innerHTML = '<p>' + L('B · محطة واحدة قبل الإصدار: «إصدار» يفتح قائمة بما ينقص، وكل بند يفتح الشاشة التي تصلحه ثم يعود.', 'B · One stop before issuing: Issue opens a list of what’s missing; each item opens the screen that fixes it, then returns.', 'B · עצירה אחת לפני הפקה.') + '</p><p>' +
+      L('C · مسبقًا: طلب عند فتح الملف، «إصدار» معطّل، ومُرشِّح «بلا رقم» للزبائن.', 'C · Ahead of time: a prompt on opening the profile, Issue disabled, a No number filter on Clients.', 'C · מראש.') + '</p>';
+    fit();
+    persist();
+  }
+  function fit() {
+    var ws = [$('fw-d'), $('fw-p')];
+    for (var n = 0; n < ws.length; n++) {
+      var w = ws[n], fw = +w.getAttribute('data-w'), fh = +w.getAttribute('data-h');
+      var cw = w.clientWidth || fw;
+      var sc = Math.min(1, cw / fw);
+      var inner = w.firstElementChild;
+      inner.style.width = fw + 'px';
+      inner.style.transform = 'scale(' + sc + ')';
+      if (document.documentElement.dir === 'rtl') { inner.style.left = 'auto'; inner.style.right = '0'; inner.style.transformOrigin = 'top right'; }
+      else { inner.style.right = 'auto'; inner.style.left = '0'; inner.style.transformOrigin = 'top left'; }
+      w.style.height = Math.ceil(fh * sc) + 'px';
+    }
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t.closest) return;
+    var segBtn = t.closest('.seg button');
+    if (segBtn) {
+      var k = segBtn.parentNode.getAttribute('data-k');
+      S[k] = segBtn.getAttribute('data-v');
+      if (k === 'role') S.step = 0;
+      render(); return;
+    }
+    var fb = t.closest('[data-flow]');
+    if (fb) { S.flow = +fb.getAttribute('data-flow'); S.step = 0; render(); return; }
+    var a = t.closest('[data-act]');
+    if (a) {
+      var act = a.getAttribute('data-act');
+      if (act === 'next') S.step += 1; else if (act === 'prev') S.step -= 1;
+      render();
+    }
+  });
+  $('back').addEventListener('click', function () { S.step -= 1; render(); });
+  $('next').addEventListener('click', function () { S.step += 1; render(); });
+  $('restart').addEventListener('click', function () { S.step = 0; render(); });
+  window.addEventListener('resize', fit);
+  render();
+})();
+</script>
+</body>
+</html>

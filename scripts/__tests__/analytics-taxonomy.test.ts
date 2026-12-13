@@ -295,6 +295,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.138.0': '928a229e5e2758c6429ffb3e8ebc062243d8c51b4562b535a00eb1e891942b22',
   // MUT-1866 (epic MUT-566, ADR-544): document_issued and document_issue_refused gain vat_treatment; the refusal codes gain zero_rated_needs_foreign_customer and vat_treatment_not_applicable; customer_saved gains foreign.
   '2.139.0': '300a0c32f49774193d5e4293fc4cc536e3ac17aea22d61556df126df3d35a3c4',
+  // MUT-1853 (epic MUT-1401, ADR-541): tax details required: document_issue_refused.code += customer_tax_id_required, profile_tax_details_required; customer_saved += tax_id_added, abroad, where; tax_identity_answered.at += issue; customer_tax_id_required_shown, tax_details_required_shown, tax_details_owner_reminded, tax_details_reminder_opened; serverEvents.issuing_refused.reason += customer_tax_id_required. Renumbered onto MUT-1866's 2.139.0; `abroad` dropped, customer_saved.foreign (MUT-1866) says it.
+  '2.140.0': 'e4257e7b5eeffe448df9b51090b56b4f9d6ae8b15d9dc8b12d858be981fae933',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -547,6 +549,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
       expenses_place_opened: ['ios', 'android'],
       customer_statement_opened: ['ios', 'android'],
+      customer_tax_id_required_shown: ['portal', 'ios', 'android'],
+      tax_details_required_shown: ['portal', 'ios', 'android'],
+      tax_details_owner_reminded: ['portal', 'ios', 'android'],
+      tax_details_reminder_opened: ['portal', 'ios', 'android'],
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],

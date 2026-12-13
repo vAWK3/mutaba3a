@@ -423,6 +423,8 @@ const app = createApp({
   reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
+  // MUT-1853 (ADR-541): tax details required, dark unless TAX_DETAILS_REQUIRED.
+  taxDetailsRequired: config.TAX_DETAILS_REQUIRED,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },

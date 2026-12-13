@@ -1,6 +1,7 @@
 import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
+import { HOME_COUNTRY } from '../../../issuing/export.js';
 import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
 import { customerAccount, customerKeyOf, RETAINED, WALK_IN_NAME, type BookAccount } from './accounts.js';
 import { encodeLine, FieldOverflowError, isoDate } from './format.js';
@@ -206,6 +207,8 @@ export function israelTime(at: Date): IsraelTime {
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
 const nineDigits = (value: unknown): string | null => (typeof value === 'string' && /^\d{9}$/.test(value) ? value : null);
+/** MUT-1853 (Q5): the customer's Israeli number only; a client abroad's (`country` on the snapshot, not IL) is never reported. */
+const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['country'] && customer['country'] !== HOME_COUNTRY ? null : nineDigits(customer['taxId']));
 
 const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
 
@@ -277,7 +280,7 @@ function buildAccounts(documents: readonly UniformFileDocument[]): Map<string, C
   return new Map(
     [...latest].map(([key, doc]) => [
       key,
-      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: nineDigits(doc.customer.taxId) },
+      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: homeTaxId(doc.customer) },
     ]),
   );
 }
@@ -404,7 +407,7 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
     'C100',
     {
       1200: 'C100', 1202: vat, 1203: type, 1204: number, 1205: issued.date, 1206: issued.time,
-      1207: text(doc.customer.name) ?? WALK_IN_NAME, 1208: text(doc.customer.address), 1215: nineDigits(doc.customer.taxId),
+      1207: text(doc.customer.name) ?? WALK_IN_NAME, 1208: text(doc.customer.address), 1215: homeTaxId(doc.customer),
       1216: payment ? isoDate(payment.receivedOn) : null,
       // MUT-1867 (MUT-1866): a client abroad: the country's name (Hebrew) and ISO code.
       ...(abroad ? { 1212: countryName(abroad, 'he'), 1213: abroad } : {}),

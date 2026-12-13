@@ -502,6 +502,13 @@ const envSchema = z.object({
    */
   BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1853 (epic MUT-1401, ADR-541): tax details are required. On, /v1/me names `tax_details_required`; a business
+   * customer is created (or switched to Business) only with its number, and gets a tax invoice, invoice-receipt or credit
+   * note only with it; a business profile issues only once its tax identity is complete; a bookkeeper may remind the
+   * owners. Off (the default): none of it. Turn on only after the phone build with MUT-1857/1858 is live (before-release.md).
+   */
+  TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).

@@ -62,6 +62,22 @@ export interface JurisdictionPack {
     /** MUT-1406 (ADR-474 d2): the dealer type a profile's business type issues and files VAT as (Israel: a partnership as licensed). */
     readonly vatTypeOf: (businessType: BusinessType) => DealerType;
   };
+  /**
+   * MUT-1853 (ADR-541): what issuing asks of the parties, read only while TAX_DETAILS_REQUIRED is on. Data, so a decision
+   * changes one line here, never the core.
+   */
+  readonly issuing: {
+    /** The document types a BUSINESS customer of this country gets only with its number (Israel: the tax documents). */
+    readonly customerTaxIdRequiredFor: readonly IssuedDocType[];
+  };
+  readonly taxIdentity: {
+    /**
+     * What a business profile's tax identity must hold before it issues: the `fields` always, and the registration number
+     * its business type carries (`numberByType`: `idNumber` is met by the sealed ID or the VAT file number). The income-tax
+     * track is not one of them (Basel, MUT-1853 Q3).
+     */
+    readonly requiredForIssuing: TaxIdentityIssuingRule;
+  };
   /** MUT-1407: the client numbers an accountant starts with, per business category; each accountant may edit their own. */
   readonly clientNumbering: { readonly defaults: NumberingRanges };
   readonly vat: {
@@ -128,6 +144,15 @@ export interface JurisdictionPack {
       books?: UniformFileBooks | null;
     }) => { file: UniformFile; zip: Uint8Array };
   };
+}
+
+/** MUT-1853: a tax identity field a pack may require before issuing (the names the 409's `taxIdentityFields` carries). */
+export type TaxIdentityIssuingField = 'businessType' | 'legalName' | 'companyNumber' | 'idNumber';
+
+/** MUT-1853 (ADR-541): the tax identity a business profile needs to issue, per the pack. */
+export interface TaxIdentityIssuingRule {
+  readonly fields: readonly Extract<TaxIdentityIssuingField, 'businessType' | 'legalName'>[];
+  readonly numberByType: Readonly<Record<BusinessType, Extract<TaxIdentityIssuingField, 'companyNumber' | 'idNumber'>>>;
 }
 
 /** One core document type under a country's law (MUT-741), and what its form asks of the person (MUT-743). */

@@ -131,6 +131,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The Tax Authority's registration number → `uniform_file_registration_number` (MUT-567, the MUT-569 item).
 - [ ] The signing certificate, three releases (the MUT-641 item).
 - [ ] Malafat's MAL-1539 and MAL-1541, then Stage 6.
+- [ ] MUT-1853 `tax_details_required` on: only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (steps in the server section).
 - [ ] MUT-780's server push values (FCM_PROJECT_ID = mtb3a-barmajiyat, and the API's access to it): the exact steps come with MUT-780's merge.
 - [x] The AI fallback on invoices (MUT-507), decided: Basel, 2026-12-06: invoices reuse the receipts AI consent wording, with no new consent version and no new privacy text; the existing `receipt_ai` agreement and its `RECEIPT_AI_CONSENT_VERSION` opt-in cover the AI fallback on invoices.
 
@@ -1074,3 +1075,20 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - **MUT-1825 (API 1.409.0-mut1825, analytics 2.130.0, epic MUT-1401, ADR-535): cheques received follow-ups.** Apply migration `20261212180000_mut1825_cheque_bank_name` first (additive: one nullable column `cheques.bankName`; merging it restarts the shared dev API). Behind `CHEQUES`. Deploy the API before the portal.
 - **MUT-1662 (API 1.415.0-mut1662, ADR-537, epic MUT-1401, analytics 2.135.0): Won't be paid.** Apply migration `20261212200000_mut1662_receivable_write_off` first (additive: four columns on `receivables`, `writtenOffMinor` defaults 0; merging it restarts the shared dev API). Flag `WRITE_OFF`, default **on**, set by Terraform `write_off` (true in `production.tfvars`); `write_off = false` makes the routes answer 404 and hides it in the portal and phone. API before web: the portal calls `POST /v1/receivables/{id}/write-off`, `…/undo-write-off` and `GET /v1/receivables/written-off`; the Books check R14 (engine version 5, re-emits findings once) and the desk's `writtenOffInvoiced` come with the API. Phone: the iPhone and Android releases that follow.
 - **MUT-1158 (API 1.416.0-mut1158, analytics 2.136.0, epic MUT-432, ADR-539): connecting your own AI is on for everyone.** No migration. Set `agent_access_for_all = true` in `production.tfvars` (Terraform sets `AGENT_ACCESS_FOR_ALL=true` on the API; off by default, so merging changes nobody's access) and apply with the API release; people who hold the `agent_access` grant stay connected either way, and `npm run feature:grant --feature agent_access` is no longer needed. Server before web: the portal reads `/v1/me`'s `agentAccess` and calls `PUT /v1/me/agent-access` (an older API leaves the row showing the old `agent_access` feature). The pen test scope (MUT-710) includes `/oauth` and `/mcp`. Arabic strings of `hosted.connect.*` are drafts until Basel or a native reviewer approves them.
+- **MUT-1853 (API 1.419.0-mut1853, analytics 2.140.0, epic MUT-1401, ADR-541): tax details required (server).** Apply migration `20261213140000_mut1853_tax_details_required` first (additive: `profile_tax_identities.ownerRemindedAt`, nullable, no backfill; merging it restarts the shared dev API). Flag `TAX_DETAILS_REQUIRED` (Terraform `tax_details_required`, default **false**; the portal build's `VITE_TAX_DETAILS_REQUIRED` with it, deploy.sh default false). The API can ship with the flag off: nothing changes but the additive fields (the setup's optional fields). **Turn it on only after all of:**
+  1. MUT-1855, MUT-1856, MUT-1857 and MUT-1858 are merged, and the phone build with MUT-1857/1858 is live on both stores (an older phone shows a generic refusal for `TAX_IDENTITY` and `CUSTOMER_TAX_ID_REQUIRED`).
+  2. Re-run the ID backfill (idempotent, counts only): `curl -fsS -X POST -H "x-job-token: $JOB_TOKEN" "$API/jobs/v1/tax-identity/backfill-ids"`, so licensed and exempt dealers whose issuer number is their ID pass.
+  3. The read-only counts (counts only, never names; through `npm run db:proxy`):
+     ```sql
+     -- business customers at home without a number (refused only when invoiced a tax document, Q6)
+     SELECT count(*) FROM customers WHERE kind = 'BUSINESS' AND "taxId" IS NULL AND (country IS NULL OR country = 'IL') AND status = 'ACTIVE';
+     -- invoicing business profiles whose tax identity would stop issuing
+     SELECT count(*) FROM organizations o JOIN issuer_details i ON i."organizationId" = o.id
+     LEFT JOIN profile_tax_identities t ON t."organizationId" = o.id
+     WHERE o."personalOwnerUserId" IS NULL AND o."profileType" IS DISTINCT FROM 'PERSONAL'
+       AND (t."businessType" IS NULL OR btrim(coalesce(t."legalName", '')) = ''
+         OR (t."businessType" IN ('COMPANY', 'NONPROFIT', 'PARTNERSHIP') AND t."companyNumber" IS NULL)
+         OR (t."businessType" IN ('LICENSED', 'EXEMPT') AND t."idNumberSealed" IS NULL AND t."vatFileNumber" IS NULL));
+     ```
+     Companies whose number is only in their issuer details (`vatId`) count here: they type their company number once in Business details. Tell Basel the counts before the flip.
+  4. Then `tax_details_required = true` and the web build with `VITE_TAX_DETAILS_REQUIRED=true` in the same release. The bookkeeper's reminder mail copy must be approved first (Review Desk, MUT-1853).

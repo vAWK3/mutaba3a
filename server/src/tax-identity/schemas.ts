@@ -62,3 +62,11 @@ export const TaxIdentityBackfillSummarySchema = z
     skipped: z.number().int().openapi({ description: 'Rows left as they were (the number is not a valid ID, or the row changed meanwhile).' }),
   })
   .openapi('TaxIdentityBackfillSummary');
+
+/** MUT-1853 (ADR-541, Q4): the answer of a bookkeeper's reminder to the owners. */
+export const TaxDetailsReminderSchema = z
+  .object({
+    remindedAt: z.string().datetime().openapi({ description: 'When the owners were reminded: now, or the earlier reminder of the last 24 hours (then nothing new was sent).' }),
+    sent: z.boolean().openapi({ description: 'true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent.' }),
+  })
+  .openapi('TaxDetailsReminder', { description: 'MUT-1853 (ADR-541). Since 1.419.0-mut1853.' });

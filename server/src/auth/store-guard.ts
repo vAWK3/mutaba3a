@@ -1088,6 +1088,10 @@ export const STORE_ACCESS: StoreAccess = {
     put: 'sessionOnly',
     markLater: 'sessionOnly',
     markOwnerSeen: 'sessionOnly',
+    // MUT-1853 (ADR-541): issuing reads whether the profile's identity is complete (never a number), for whoever issues there.
+    issuingFactsOf: 'read',
+    // MUT-1853 (Q4): a bookkeeper's reminder to the owners; the route checks the role.
+    claimOwnerReminder: 'sessionOnly',
     listIdBackfill: 'operator',
     setBackfilledId: 'operator',
   },
