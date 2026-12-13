@@ -313,6 +313,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.147.0': 'c3ed4d9cf38dda83a7fd9c74755f85e8de5c2c723f5938edfecee0bad0935a89',
   // MUT-574 (epic MUT-566): allocation_number_checked (result, reason, entry, trigger, mismatch_*) and allocation_number_filled (entry, read_differed); never the number, a VAT number or an amount.
   '2.148.0': '83d4a4cda9c6189d046be92459ca7ad23e103786355ba195faca7fec0e72c0ec',
+  // MUT-1929 (epic MUT-1928): more_item_opened.item gains the seven quick-entry tiles (issue_document, invoice, cheque_in, cheque_out, expense, statement, shortcuts); new phone event quick_entry_completed (item, outcome saved | cancelled).
+  '2.149.0': '9803184438cb182cd7007047c32836236e400ce30bb4a953e360f48792a25aaf',
+  // MUT-1936, MUT-1937 (epic MUT-1928): issue_document_started.from gains more and capture; expenses_place_opened gains from (expenses | more); cheques_to_clear_opened.from gains more.
+  '2.150.0': 'e3218dd3f8e2871cda8d09bce048a2c1f18633951440ebc92ccfb3ab259ae892',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -774,6 +778,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
       more_item_opened: ['portal', 'ios', 'android'],
+      quick_entry_completed: ['ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

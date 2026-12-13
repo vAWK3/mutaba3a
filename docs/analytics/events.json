@@ -1,5 +1,5 @@
 {
-  "version": "2.148.0",
+  "version": "2.150.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -567,7 +567,8 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount.",
       "properties": {
-        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." }
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." },
+        "from": { "type": "enum", "values": ["expenses", "more"], "description": "MUT-1937 (contract 2.150.0): the Expenses page's places block, or the Open block of the ✦ More sheet, where Books check, Needs receipt and Bills moved on the phone." }
       }
     },
     "customer_statement_opened": {
@@ -593,7 +594,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person tapped Income's Issue document action on the phone to start a new document. Once per tap; nothing about the document.",
       "properties": {
-        "from": { "type": "enum", "values": ["income_page"], "description": "Where issuing started. One value today." }
+        "from": { "type": "enum", "values": ["income_page", "more", "capture"], "description": "Where issuing started. `more` (the ✦ More sheet's Issue document tile) and `capture` (the Issue document pill on Capture's Received/Owed line) are MUT-1936, contract 2.150.0." }
       }
     },
     "special_sheet_opened": {
@@ -1672,7 +1673,15 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's." }
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block, phone only." }
+      }
+    },
+    "quick_entry_completed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. Never a name, an amount or an id.",
+      "properties": {
+        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block." },
+        "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." }
       }
     },
     "setting_info_opened": {
@@ -1963,7 +1972,7 @@
       "description": "MUT-1443: the To clear list was opened.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "from": { "type": "enum", "values": ["in", "out", "home", "client"], "description": "Where it was opened from." }
+        "from": { "type": "enum", "values": ["in", "out", "home", "client", "more"], "description": "Where it was opened from. `more` (MUT-1937, contract 2.150.0): the Open block of the phone's ✦ More sheet." }
       }
     },
     "receipt_kind_corrected": {
