@@ -11,7 +11,7 @@ import { PERSON_OR_MALAFAT } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
 /**
- * MUT-574 (ADR-552): check an allocation number with the Tax Authority and answer the fill. Two doors over one check:
+ * MUT-574 (ADR-553): check an allocation number with the Tax Authority and answer the fill. Two doors over one check:
  * a draft (the standalone tool in More, the expense drawer before saving, To review) and a saved expense. Neither
  * writes the expense; each writes one audit line with the outcome and never the number. A profile that isn't connected
  * (none, expired, or suspended on a plan without the connection) sends nothing: 409 TAX_AUTHORITY_NOT_CONNECTED.

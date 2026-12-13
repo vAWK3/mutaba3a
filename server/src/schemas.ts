@@ -7634,7 +7634,7 @@ export const AllocationDecisionRequestSchema = z
     choice: z.enum(['CANCEL', 'FURTHER_OBJECTION']),
   })
   .openapi('AllocationDecisionRequest');
-/** MUT-574 (ADR-552): an allocation-number check, as a draft (the More tool, the drawer, To review) or a saved expense. */
+/** MUT-574 (ADR-553): an allocation-number check, as a draft (the More tool, the drawer, To review) or a saved expense. */
 const AllocationMinorSchema = z.string().regex(/^-?[0-9]{1,15}$/).openapi({ description: 'Minor units of the currency, as an integer string (ADR-004).' });
 export const AllocationCheckEntrySchema = z.enum(['more', 'expense', 'review']).openapi({ description: 'Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.' });
 export const AllocationCheckRequestSchema = z

@@ -2184,7 +2184,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   if (issuedPdf) registerPdfRoutes(issuedPdf.render);
   registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, invoiceInbox: external.issuedElsewhereLinks ?? false, issuingProfile: ownerWritable, audit });
 
-  // MUT-574 (ADR-552): check a received allocation number over the profile's own connection (expense scopes, any writer).
+  // MUT-574 (ADR-553): check a received allocation number over the profile's own connection (expense scopes, any writer).
   registerAllocationCheckRoutes(app, { store, taxAuthority: tax.deps, planOf: taxPlanOf });
 
   registerTaxAuthorityRoutes(app, { store, taxAuthority: tax.deps, issuingProfile: ownerWritable, setupProfile: (c) => issuingProfile(c, 'setup'), audit, portalOrigin: tax.portalOrigin, servesPortal: tax.servesPortal ?? false, planOf: taxPlanOf, canUpgrade: tax.canUpgrade ?? false, vatNumberOf: async (id) => {

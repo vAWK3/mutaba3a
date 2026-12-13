@@ -1,4 +1,4 @@
-## 2026-12-13 — Check a received allocation number with the Tax Authority (MUT-574, epic MUT-566; ADR-552), server only
+## 2026-12-13 — Check a received allocation number with the Tax Authority (MUT-574, epic MUT-566; ADR-553), server only
 - Why: MUT-557 keeps a supplier invoice's allocation number but can't say whether it is real, and the person types the rest. Basel wants a standalone check in More first.
 - Server: `HttpTaxAuthorityClient.invoiceDetails` and `confirmationNumberFor` (Invoice Information v1, the sandbox subscription; the v2 shape read too); `tax-authority/invoice-check.ts` (`normalizeLookupNumber`, `compareAllocation`, `fillOf`, `checkAllocation`); routes `POST /v1/allocation-numbers/check` and `POST /v1/expenses/{expenseId}/allocation-check` (`routes/allocation-check.ts`, mounted with the issuing routes). Nothing is written; one `expense.allocation_checked` audit line, never the number. 409 `TAX_AUTHORITY_NOT_CONNECTED` sends nothing. API 1.425.0-mut574; `src/hosted/api/schema.d.ts` regenerated.
 - Analytics 2.148.0: `allocation_number_checked` and `allocation_number_filled` (entry more | expense | review), for the UI to send.

@@ -10370,7 +10370,7 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 **Consequences.** A new reader of notes (an export, a phone sync) must be added to the scan's allowlist on purpose. **Reversible:** drop the routes and the table.
 
 
-## ADR-552: A received allocation number is checked over the profile's own Tax Authority connection, never written by the check (MUT-574, epic MUT-566; builds on ADR-264, ADR-246), 2026-12-13
+## ADR-553: A received allocation number is checked over the profile's own Tax Authority connection, never written by the check (MUT-574, epic MUT-566; builds on ADR-264, ADR-246), 2026-12-13
 
 **Context.** MUT-557 keeps a supplier invoice's allocation number but can't tell whether it is real, and the person types the rest. The Tax Authority's Invoice Information service answers an invoice's details for a number. Basel wants a standalone check in More first (2026-12-13), with in-context checks optional.
 

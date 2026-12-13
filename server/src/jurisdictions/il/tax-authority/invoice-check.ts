@@ -3,7 +3,7 @@ import type { InvoiceDetailsAnswer, ReportedInvoice } from './client.js';
 import { accessTokenFor, type TaxAuthorityDeps } from './service.js';
 
 /**
- * MUT-574 (ADR-552): check a received allocation number with the Tax Authority's Invoice Information service, and the
+ * MUT-574 (ADR-553): check a received allocation number with the Tax Authority's Invoice Information service, and the
  * fill it answers. The profile is the customer (its own consent reads only invoices issued to it). Nothing here writes:
  * a mismatch is answered next to the reported values, never applied.
  */

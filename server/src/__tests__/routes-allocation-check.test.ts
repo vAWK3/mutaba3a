@@ -5,7 +5,7 @@ import type { ReportedInvoice } from '../jurisdictions/il/tax-authority/client.j
 import { ADMIN, ORIGIN, issuingHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
- * MUT-574 (ADR-552): checking a received allocation number with the Tax Authority (a scripted fake) and the fill it
+ * MUT-574 (ADR-553): checking a received allocation number with the Tax Authority (a scripted fake) and the fill it
  * answers. The profile is the customer: its own VAT number goes as Customer_VAT_Number.
  */
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');

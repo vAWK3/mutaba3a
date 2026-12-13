@@ -1,6 +1,6 @@
 # MUT-574: Check a received allocation number with the Tax Authority, and fill the expense from it
 
-Status: **In Progress 2026-12-13** (server built; UI waits on Basel's wireframe pick) · Epic MUT-566 · absorbs MUT-653 · needs MUT-571 (Done) · production waits on MUT-638 · ADR-552
+Status: **In Progress 2026-12-13** (server built; UI waits on Basel's wireframe pick) · Epic MUT-566 · absorbs MUT-653 · needs MUT-571 (Done) · production waits on MUT-638 · ADR-553
 
 ## Problem
 
