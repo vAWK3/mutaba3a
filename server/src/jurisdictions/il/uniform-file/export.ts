@@ -8,6 +8,14 @@ import { encodeLine, FieldOverflowError, isoDate } from './format.js';
 import { buildJournal, type Journal, type JournalEntry, type JournalRefund, type UniformFileExpense } from './journal.js';
 import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
 import { linesOfDocument } from '../../../issuing/payment-lines.js';
+import { legalDocumentOf } from '../../../issuing/legal-amounts.js';
+import { countryName } from '../../../issuing/pdf/model.js';
+
+/** An amount in `currency`'s minor units as the file's two implied decimals (JOD's third rounded half up). */
+function twoDecimals(minor: bigint, currency: string): bigint {
+  const exponent = currency === 'JOD' ? 3 : 2;
+  return exponent === 2 ? minor : roundHalfUpDiv(minor, 10n ** BigInt(exponent - 2));
+}
 
 /**
  * MUT-569 (ADR-272): issued documents → the uniform file (מבנה אחיד 1.31): INI.TXT and BKMVDATA.TXT. Pure: the route
@@ -62,10 +70,23 @@ export type UniformFileDocument = Pick<
   IssuedDocumentRecord,
   | 'id' | 'docType' | 'number' | 'documentDate' | 'issuedAt' | 'subtotalMinor' | 'discountMinor' | 'netMinor'
   | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines' | 'paymentLines' | 'paymentId'
-> & {
+> &
+  // MUT-1867 (MUT-667): a foreign-currency document's frozen shekel figures (absent on documents built by hand).
+  Partial<Pick<IssuedDocumentRecord, 'currency' | 'baseCurrency' | 'fxRate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>> & {
   /** MUT-1156: a credit note's refund, whose money went back. */
   refundId?: string | null;
+  /** MUT-1867: set by `legalDocumentOf` on a foreign-currency document: its own currency and gross (C100 1217/1218). */
+  foreign?: { currency: string; grossMinor: bigint };
 };
+
+/**
+ * MUT-1867 (MUT-667, ADR-544, T9): the file speaks shekels. A foreign-currency document is written with its frozen
+ * shekel figures (`legalDocumentOf`), and its own total and currency go in C100 1217/1218.
+ */
+function inShekels(doc: UniformFileDocument): UniformFileDocument {
+  if (!doc.currency || !doc.baseCurrency) return doc;
+  return legalDocumentOf(doc as UniformFileDocument & { currency: string; lines: UniformFileDocument['lines'] });
+}
 
 export interface UniformFileSoftware {
   /** A000 1006: the registration certificate's number (8 digits; zeros until MUT-567). */
@@ -292,8 +313,9 @@ function bookkeeping(input: UniformFileInput, documents: readonly UniformFileDoc
   const books = input.books ?? null;
   const shared = { dealerType: input.issuer.dealerType, originals: input.originals, categories: books?.categories ?? new Map<string, string>(), settled: books?.settled ?? new Set<string>(), refunds: books?.refunds ?? new Map<string, JournalRefund>() };
   const journal = buildJournal({ ...shared, documents: books ? documents : [], expenses: books?.expenses ?? [] });
-  const history = buildJournal({ ...shared, documents: books?.historyDocuments ?? [], expenses: books?.historyExpenses ?? [] });
-  const customers = buildAccounts([...(books?.historyDocuments ?? []), ...documents]);
+  const historyDocuments = (books?.historyDocuments ?? []).map(inShekels);
+  const history = buildJournal({ ...shared, documents: historyDocuments, expenses: books?.historyExpenses ?? [] });
+  const customers = buildAccounts([...historyDocuments, ...documents]);
   const rangeCustomers = new Set(documents.map(customerKey));
 
   const yearStart = `${input.range.from.slice(0, 4)}-01-01`;
@@ -379,12 +401,19 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
   // MUT-1481: line 0 is the payment the header dates (paymentDetails mirrors it).
   const paymentLines = linesOfDocument(doc);
   const payment = paymentLines[0] ?? null;
+  const country = text(doc.customer['country']);
+  const abroad = country && country !== 'IL' ? country : null;
   out.add(
     'C100',
     {
       1200: 'C100', 1202: vat, 1203: type, 1204: number, 1205: issued.date, 1206: issued.time,
       1207: text(doc.customer.name) ?? WALK_IN_NAME, 1208: text(doc.customer.address), 1215: homeTaxId(doc.customer),
       1216: payment ? isoDate(payment.receivedOn) : null,
+      // MUT-1867 (MUT-1866): a client abroad: the country's name (Hebrew) and ISO code.
+      ...(abroad ? { 1212: countryName(abroad, 'he'), 1213: abroad } : {}),
+      // MUT-1867 (MUT-667): a foreign-currency document's own total (two implied decimals) and its ISO code; the shekel
+      // fields below hold the frozen shekel figures. [unverified against the 1.31 PDF: the simulator run is the proof]
+      ...(doc.foreign ? { 1217: twoDecimals(doc.foreign.grossMinor, doc.foreign.currency), 1218: doc.foreign.currency } : {}),
       1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: 0n,
       1225: customerKey(doc), 1230: date,
     },
@@ -452,7 +481,7 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
   const { issuer, software, primaryId } = input;
   const produced = israelTime(input.producedAt);
   const folder = `OPENFRMT/${issuer.vatId.slice(0, 8)}.${produced.yy}/${produced.mmddhhmm}`;
-  const documents = [...input.documents].sort(byCodeThenNumber);
+  const documents = [...input.documents].map(inShekels).sort(byCodeThenNumber);
   const catalog = buildCatalog(documents);
 
   const out = new Writer();
