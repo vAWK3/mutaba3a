@@ -5,7 +5,7 @@ import { ALL_GA_LOOKUP_KEYS, catalogFrom, planCatalogsFrom } from './checkout.js
 import { comebackOfferOf, percentComebackOfferOf, type ComebackFacts, type ComebackOffer } from './comeback.js';
 import { ALL_PLAN_LOOKUP_KEYS, type PlanName } from './plans.js';
 import type { CheckoutGateway } from './stripe/checkout-gateway.js';
-import { StripeGatewayError } from './stripe/gateway.js';
+import { StripeGatewayError } from './stripe/errors.js';
 import { entitlementsFor, memberProfilesForBilling } from './coverage.js';
 import { grantSource, profilePlanSubscriptions } from './entitlement.js';
 import { comebackEntryFor, comebackIdsOf, LEGACY_OFFER_PLAN, OFFERS, type OfferEntry } from './offer.js';

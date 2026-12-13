@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
 import pino from 'pino';
-import type { DocumentSigner } from '../issuing/pdf/sign/index.js';
+import { devDocumentSigner, type DocumentSigner } from '../issuing/pdf/sign/index.js';
 import { checkSignedPdf } from '../issuing/pdf/sign/verify.js';
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
@@ -98,6 +98,20 @@ describe('issued-document PDFs are signed (MUT-641, ADR-265)', () => {
     const preview = await h.app.request('/v1/issued-documents/preview/pdf', json(w.body, w.on));
     expect(preview.status).toBe(200);
     expect(signedWhole(await bytesOf(preview)).problems).toEqual(['not signed']);
+  });
+
+  it('MUT-855: files leave as PAdES B-LT, and only the kept original is signed as the original (AC1, AC4)', async () => {
+    const dev = devDocumentSigner();
+    const asked: Array<boolean | undefined> = [];
+    const spy: DocumentSigner = { kind: 'dev', sign: (pdf, details, options) => (asked.push(options?.original), dev.sign(pdf, details, options)) };
+    const h = issuingHarness({ documentSigner: spy });
+    const w = await invoicing(h);
+    const doc = await read(await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })));
+    const original = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...w.on, ...idem() }));
+    const copy = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...w.on, ...idem() }));
+    const viewed = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, { headers: w.on });
+    for (const res of [original, copy, viewed]) expect(signedWhole(await bytesOf(res))).toMatchObject({ intact: true, level: 'B-LT' });
+    expect(asked).toEqual([true, false, false]);
   });
 
   it('the signed original is kept: a retry gets the very same bytes, later copies are signed afresh', async () => {

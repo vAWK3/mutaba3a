@@ -895,6 +895,12 @@ const envSchema = z.object({
     .refine((value) => /^https?:\/\//.test(value), 'must be an http(s) URL')
     .optional(),
   ISSUING_SIGNING_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
+  /**
+   * MUT-855 (PAdES, design D1): the level issued-document signatures leave at. B-LT (default) adds a DSS with the
+   * revocation data of the signer's and the time-stamp authority's chains, read from the URLs in the certificates;
+   * B-T is the kill switch (MUT-641's signature and time-stamp only) if a revocation source misbehaves.
+   */
+  ISSUING_SIGNATURE_LEVEL: z.enum(['B-T', 'B-LT']).default('B-LT'),
 });
 
 const APP_ASSOCIATION_KEYS = ['APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'ANDROID_PACKAGE_NAME', 'ANDROID_SHA256_FINGERPRINTS'] as const;

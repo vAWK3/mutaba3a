@@ -2,6 +2,7 @@ import { createPublicKey, generateKeyPair, sign as signBytes, X509Certificate, t
 import { promisify } from 'node:util';
 import { GoogleAuth } from 'google-auth-library';
 import { certificateRequest, issueCertificate } from './certificates.js';
+import { answerOcspRequest } from './revocation-authority.js';
 import { pemCertificates, sha256, toPem, type SigningKey } from './cms.js';
 import { SigningSetupError, withOneRetry } from './retry.js';
 
@@ -19,9 +20,16 @@ const generate = promisify(generateKeyPair);
 export interface DevAuthority {
   signer: SigningKey;
   timestampAuthority: SigningKey;
+  /** MUT-855: the root's own key (it answers OCSP for what it issued, and tests issue responders and CRLs with it). */
+  root: SigningKey;
   /** Issues a document-signing certificate under the development root for another key (tests stand KMS in with it). */
   certify(publicKey: KeyObject): Promise<Uint8Array[]>;
+  /** MUT-855 (design D7): the development OCSP responder at DEV_OCSP_URL: the root answers "good" for everything. */
+  ocsp(request: Uint8Array): Promise<Uint8Array>;
 }
+
+/** MUT-855: the OCSP URL in the development certificates; `.invalid` never resolves, the dev revocation source answers it. */
+export const DEV_OCSP_URL = 'http://mtb3a-dev-ocsp.invalid/';
 
 const DEV_ORGANIZATION = 'MTB3A development (not for production)';
 const spkiOf = (key: KeyObject) => new Uint8Array(key.export({ type: 'spki', format: 'der' }));
@@ -34,11 +42,16 @@ async function makeDevAuthority(): Promise<DevAuthority> {
   const rsa = () => generate('rsa', { modulusLength: 2048 });
   const [root, signer, tsa] = await Promise.all([rsa(), rsa(), rsa()]);
   // Wide on purpose: tests sign at fixed clocks in the past. Throwaway, and refused in production.
-  const validFrom = new Date(Date.now() - 10 * 365 * 24 * 60 * 60 * 1000);
-  const validTo = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+  const validFrom = new Date(Date.now() - 10 * YEAR_MS);
+  const validTo = new Date(Date.now() + YEAR_MS);
+  // MUT-855: the time-stamp authority outlives the signer (as real ones do), so a B-LT file still validates after the
+  // signer's certificate ends; the root outlives both.
+  const tsaValidTo = new Date(Date.now() + 3 * YEAR_MS);
+  const rootValidTo = new Date(Date.now() + 5 * YEAR_MS);
   const rootName = { commonName: 'MTB3A development root', organization: DEV_ORGANIZATION };
   const signWithRoot = async (tbs: Uint8Array) => new Uint8Array(signBytes('sha256', tbs, root.privateKey));
-  const rootCert = await issueCertificate({ subject: rootName, publicKey: spkiOf(root.publicKey), issuer: null, kind: 'root', validFrom, validTo, issuerKeyAlgorithm: 'RSA', sign: signWithRoot });
+  const rootCert = await issueCertificate({ subject: rootName, publicKey: spkiOf(root.publicKey), issuer: null, kind: 'root', validFrom, validTo: rootValidTo, issuerKeyAlgorithm: 'RSA', sign: signWithRoot });
   const issuer = { name: rootName, publicKey: spkiOf(root.publicKey) };
   const certify = async (publicKey: KeyObject, kind: 'signer' | 'timestamp' = 'signer') => [
     await issueCertificate({
@@ -47,16 +60,20 @@ async function makeDevAuthority(): Promise<DevAuthority> {
       issuer,
       kind,
       validFrom,
-      validTo,
+      validTo: kind === 'timestamp' ? tsaValidTo : validTo,
       issuerKeyAlgorithm: 'RSA',
       sign: signWithRoot,
+      revocation: { ocspUrl: DEV_OCSP_URL },
     }),
     rootCert,
   ];
+  const rootKey = localKey(root.privateKey, [rootCert]);
   return {
     signer: localKey(signer.privateKey, await certify(signer.publicKey)),
     timestampAuthority: localKey(tsa.privateKey, await certify(tsa.publicKey, 'timestamp')),
+    root: rootKey,
     certify: (publicKey) => certify(publicKey),
+    ocsp: (request) => answerOcspRequest(request, { responder: rootKey }),
   };
 }
 

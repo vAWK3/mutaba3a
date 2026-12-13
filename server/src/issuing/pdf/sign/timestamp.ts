@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
 import { buildSignedData, der, OID, sha256, toArrayBuffer, type SigningKey } from './cms.js';
+import { fetchBinary, type BinaryPost } from './http.js';
 import { withOneRetry } from './retry.js';
 import { checkTimestampToken } from './verify.js';
 
@@ -42,7 +43,7 @@ export function localTimestamper(authority: () => Promise<SigningKey>, now: () =
   };
 }
 
-export type BinaryPost = (url: string, body: Uint8Array, contentType: string) => Promise<{ status: number; contentType: string | null; body: Uint8Array }>;
+export type { BinaryPost } from './http.js';
 
 /** A time-stamp reply is a few KB; anything far larger is not one, and isn't read into memory. */
 export const MAX_TSA_REPLY_BYTES = 256 * 1024;
@@ -51,22 +52,8 @@ export const MAX_TSA_CLOCK_SKEW_MS = 10 * 60 * 1000;
 
 const fetchPost =
   (timeoutMs: number): BinaryPost =>
-  async (url, body, contentType) => {
-    const controller = new AbortController();
-    const response = await fetch(url, { method: 'POST', headers: { 'content-type': contentType }, body: Buffer.from(body), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) });
-    // Read as it arrives and stop past the cap, chunked or not: a reply that size isn't a time-stamp.
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of response.body ?? []) {
-      size += chunk.length;
-      if (size > MAX_TSA_REPLY_BYTES) {
-        controller.abort();
-        throw new Error('The time-stamp reply is too large');
-      }
-      chunks.push(chunk);
-    }
-    return { status: response.status, contentType: response.headers.get('content-type'), body: new Uint8Array(Buffer.concat(chunks)) };
-  };
+  (url, body, contentType) =>
+    fetchBinary(url, { method: 'POST', body, contentType }, { timeoutMs, maxBytes: MAX_TSA_REPLY_BYTES, what: 'time-stamp' });
 
 /**
  * Production: an RFC 3161 authority over HTTP: the certifying authority's own, or a public one (Sectigo over https by default)

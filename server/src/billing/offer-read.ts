@@ -4,7 +4,7 @@ import { ALL_GA_LOOKUP_KEYS, catalogFrom, planCatalogsFrom, type BillingInterval
 import { LEGACY_OFFER_PLAN, resolveOffer, resolvePilotOffer, type Offer, type OfferCatalogs, type OfferEntry, type OfferPlan, type PilotOfferWindow } from './offer.js';
 import { ALL_PLAN_LOOKUP_KEYS } from './plans.js';
 import type { CheckoutGateway } from './stripe/checkout-gateway.js';
-import { StripeGatewayError } from './stripe/gateway.js';
+import { StripeGatewayError } from './stripe/errors.js';
 
 /**
  * MUT-525 (D6, R7): the running offer, or null. GET reads the coupon through the gateway's cache; Checkout reads it
