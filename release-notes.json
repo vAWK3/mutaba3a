@@ -1,4 +1,18 @@
 {
+  "0.17.0": {
+    "en": [
+      "Issued documents show their history, and you can add internal notes that are never printed or sent.",
+      "Messages and notifications between you and your accountant name who wrote them.",
+      "Reports: a category whose net is below zero now shows in Where it went.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "يعرض المستند الصادر سجلّه، ويمكنك إضافة ملاحظات داخلية لا تُطبع ولا تُرسل.",
+      "الرسائل والإشعارات بينك وبين محاسبك تذكر اسم من كتبها.",
+      "التقارير: التصنيف الذي صافيه أقل من صفر يظهر الآن في «أين ذهب المال».",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.16.1": {
     "en": [
       "Improvements and fixes."
