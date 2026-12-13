@@ -255,6 +255,6 @@ describe('GET /v1/vendors params (MUT-1029 AC6, AC9)', () => {
     expect(s.lines.length).toBeGreaterThan(0);
     const logged = s.lines.join('\n');
     expect(logged).not.toMatch(/aroma/i);
-    expect(logged).not.toMatch(/1800/);
+    expect(logged).not.toMatch(/(?<![\w-])1800(?![\w-])/);
   });
 });

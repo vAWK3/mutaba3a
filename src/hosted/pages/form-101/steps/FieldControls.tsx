@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ChangeEvent } from 'react';
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import type { Language } from '../../../../lib/i18n/types';
@@ -116,24 +116,22 @@ export function Control(props: ControlProps) {
 
   const text = value === undefined || value === null ? '' : String(value);
   const numeric = spec.type === 'count' || spec.type === 'amount';
-  return (
-    <Input
-      id={id}
-      label={label}
-      type={spec.type === 'date' ? 'date' : spec.type === 'email' ? 'email' : 'text'}
-      inputMode={INPUT_MODE[spec.type]}
-      dir={LTR_TYPES.has(spec.type) ? 'ltr' : undefined}
-      autoComplete="off"
-      value={text}
-      error={error}
-      onChange={(e) => {
-        const raw = e.target.value;
-        if (numeric) onChange(path, raw === '' || Number.isNaN(toNumber(raw)) ? undefined : toNumber(raw));
-        else onChange(path, spec.type === 'passport' ? raw.toUpperCase() : raw);
-      }}
-      onBlur={onBlur}
-    />
-  );
+  const inputProps = {
+    id,
+    label,
+    type: (spec.type === 'date' ? 'date' : spec.type === 'email' ? 'email' : 'text') as 'date' | 'email' | 'text',
+    inputMode: INPUT_MODE[spec.type],
+    autoComplete: 'off',
+    value: text,
+    error,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value;
+      if (numeric) onChange(path, raw === '' || Number.isNaN(toNumber(raw)) ? undefined : toNumber(raw));
+      else onChange(path, spec.type === 'passport' ? raw.toUpperCase() : raw);
+    },
+    onBlur,
+  };
+  return LTR_TYPES.has(spec.type) ? <Input {...inputProps} dir="ltr" /> : <Input {...inputProps} />;
 }
 
 /** The fields of one repeated part (children, the other incomes of part ט): a block per row, add and remove. */

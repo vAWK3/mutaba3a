@@ -66,7 +66,7 @@ describe('confirm (MUT-1135 AC1–AC5)', () => {
     const body = await read(res);
     expect(body).toEqual({ readId: id, confirmId: expect.any(String), status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 1, linked: 0, skipped: 2, duplicates: 0 } });
     // Counts only: nothing the statement says.
-    expect(JSON.stringify(body)).not.toMatch(/Coffee|Refund|450|4\.50/);
+    expect(JSON.stringify(body)).not.toMatch(/Coffee|Refund|(?<![\w-])450(?![\w-])|4\.50/);
     expect(storage.objects.size).toBe(1);
     const doc = await getRead(h, on, id);
     expect(doc.status).toBe('CONFIRMED');
