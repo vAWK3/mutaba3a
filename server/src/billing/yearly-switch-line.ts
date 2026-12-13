@@ -5,7 +5,7 @@ import { catalogFor, LEGACY_OFFER_PLAN, type OfferCatalogs } from './offer.js';
 import { ALL_PLAN_LOOKUP_KEYS } from './plans.js';
 import { listPriceOf, SWITCH_AFTER_PAID_INVOICES, yearlySwitchOf } from './retention.js';
 import type { CheckoutGateway } from './stripe/checkout-gateway.js';
-import { StripeGatewayError } from './stripe/gateway.js';
+import { StripeGatewayError } from './stripe/errors.js';
 import type { PlanGateway } from './stripe/plan-gateway.js';
 
 /**
