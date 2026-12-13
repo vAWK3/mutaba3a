@@ -43,6 +43,14 @@ with optional `IssueStart`). The entry opens it for Capture's target profile; wh
 tile is hidden. "A main entry point on the capture screen": that is a separate ask from More (a Capture button);
 this epic puts it in More first; whether Capture also gets a button is open question 6.
 
+## Revision 3: Basel's decisions (2026-12-13), all open questions closed
+
+1. Open queues move into More (Books check, Needs receipt, Cheques to clear, Bills), **with one dot on the ✦** when any is non-zero.
+2. **Issue document also gets a button on Capture** (not only the More tile).
+3. **To review stays on its own Capture button.** To file and To issue: not decided, move with the second batch.
+4. Add grid: **all seven tiles** (Issue document, Invoice, Cheque in, Cheque out, Expense, Statement, Shortcuts); cheque in and out are **two tiles**; Shortcuts is **a tile that opens the screen**.
+5. Still open: the Arabic/Hebrew/English tile names (arabic-copy-pass in MUT-1929), the Capture button's place and look (needs its own wireframe, MUT-1936).
+
 ## 1. What exists today (verified in code, 2026-12-13)
 
 - **Phone ✦ More** is a bottom sheet over Capture (`lib/presentation/screens/shell/special_sheet.dart`, MUT-1441).
