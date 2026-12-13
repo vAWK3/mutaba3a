@@ -26038,7 +26038,7 @@ export interface paths {
         };
         /**
          * A document's log
-         * @description MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641.
+         * @description MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), WRITTEN_OFF and WRITE_OFF_UNDONE (written off as not to be paid, and its undo, on its own Owed), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Each entry carries `actor` (id and display name), `isSelf` (the caller did it) and, on sends, shares and downloads, `copyMark` (ORIGINAL or COPY). Accountants (read grant) get it with every `to` null and the names. Since 1.362.0-mut1641; names, isSelf, copyMark and write-offs since 1.423.0-mut1598.
          */
         get: {
             parameters: {
@@ -69529,7 +69529,7 @@ export interface components {
                 count: number;
             }[];
         };
-        /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
+        /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
             items: components["schemas"]["IssuedDocumentEvent"][];
         };
@@ -69537,19 +69537,37 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "CREDITED" | "CANCELLED";
+            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED";
             /**
              * Format: uuid
-             * @description Who did it; null when no person did (a Malafat-fed payment).
+             * @description Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment).
              */
             actorUserId: string | null;
+            /** @description MUT-1598: who did it, with the display name (accountants see names too). Null when no person did it or the account is gone. Since 1.423.0-mut1598. */
+            actor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** @description MUT-1598: the caller did it; the clients print "You" in place of the name. Since 1.423.0-mut1598. */
+            isSelf: boolean;
             /** @enum {string|null} */
             channel: "EMAIL" | "SMS" | "SHARE" | null;
             /** @description The address or number sent to (SENT, SEND_FAILED, BOUNCED); always null for an accountant. */
             to: string | null;
             /** @description The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED. */
             copyIndex: number | null;
-            /** @description PAYMENT, PAYMENT_REVERSED and CREDITED, in the document's own currency. */
+            /**
+             * @description MUT-1598: the mark the paper carries (ADR-261: the original, then every copy reads Copy), on the same kinds as `copyIndex`. Since 1.423.0-mut1598.
+             * @enum {string|null}
+             */
+            copyMark: "ORIGINAL" | "COPY" | null;
+            /**
+             * @description MUT-1598: WRITE_OFF_UNDONE only: undone by the person, or reopened by a payment. Since 1.423.0-mut1598.
+             * @enum {string|null}
+             */
+            source: "undo" | "payment" | null;
+            /** @description PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document's own currency. */
             amount: string | null;
             /** @description ISSUED: the document's number; CREDITED: the credit note's; PAYMENT on a payment request: the 320/400's; CANCELLED: the cancellation's. */
             number: number | null;

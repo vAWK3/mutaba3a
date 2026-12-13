@@ -1,4 +1,4 @@
-## 2026-12-13 — Internal notes on issued documents, never printed or sent (MUT-1599, epic MUT-1586; ADR-550, numbered at merge)
+## 2026-12-13 — Internal notes on issued documents, never printed or sent (MUT-1599, epic MUT-1586; ADR-550)
 - Why: the people who work on the books (owner, members, accountants) need to leave a note on an issued document ("called, pays Sunday") that the customer never sees. Basel, 2026-12-13, answer A: everyone who can open the document, accountant included, reads and adds notes; only the author edits and deletes.
 - Data: `issued_document_notes` (migration `20261213180000_mut1599_issued_document_notes`, additive, no backfill): body 1-2000 chars, author, `editedAt`, soft `deletedAt`, `requestKey` unique per document (idempotent add). Not `issued_documents.notes` (the printed note). Kept 7 years with its document and swept with it (`RETAINED_ISSUING_DOCUMENT_TABLES`); the account purge keeps the note without its author (`PURGE_UNKEYED_USER_COLUMNS`).
 - Port `documentNotes` (`list`, `add`, `edit`, `remove`, `restore`); each write appends its audit row (`issued_document.note_added|note_edited|note_deleted|note_restored`, ids only) in the same transaction. Files: `server/src/repositories/{ports,memory,memory-document-notes,prisma,prisma-document-notes,prisma-purge-tables}.ts`.
@@ -7,6 +7,16 @@
 - Never to the customer: `document-notes-never-leave.test.ts` (only the notes routes, the stores and the guard name the port; PDF, send, SMS, share, zip, uniform file, records file don't) and `routes-issued-document-notes.test.ts` (original, copy, share copy, view copy, draft preview, the document JSON, the log and the emailed mail carry no note).
 - Deviations from the plan: writes tagged `issuing:read` and a notes-only accountant gate instead of `issuing:write` + `ACCOUNTANT_WRITE_ROUTES` (that list only serves writing offices; a read grant would have been refused); idempotency through the table's `requestKey`, not the idempotency middleware (its `control` claims are closed to accountants); a top-level `documentNotes` port, not `issuing.notes`. AC6 (records file) not built: issued documents are not in the records file at all (no issuing signed out), so their notes have nothing to travel with.
 - `src/hosted/api/schema.d.ts` regenerated (also picks up MUT-1881's `provider` query that main's copy was missing).
+
+## 2026-12-13 — Analytics 2.146.0: quick_surface_opened (MUT-1913, epic MUT-1261)
+- Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
+- `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.
+
+## 2026-12-13 — Document log: write-offs, names, "You", original/copy; copy mark rule pinned (MUT-1598, MUT-1600, epic MUT-1586)
+- Why: the log missed write-offs and showed ids only; Basel confirmed ADR-261's copy mark rule and wants own entries to read "You".
+- Server (no migration): `GET /v1/issued-documents/{id}/events` gains WRITTEN_OFF and WRITE_OFF_UNDONE (from the Owed's audit rows), `actor {id,name}`, `isSelf`, `copyMark`, `source`; API 1.423.0. Files: `issuing/document-events.ts`, `issuing/actor-names.ts`, `repositories/prisma.ts` and `memory.ts` (`documentEvents`), `serializers.ts`, `schemas.ts`, `routes/issuing.ts`.
+- Analytics 2.145.0: `document_history_opened`, `document_note_added`, `document_note_edited`, `document_note_deleted` (apps; no text, names or amounts). The phone repo's copy of `events.json` follows with its ticket.
+- Tests: unit (`document-events.test.ts`), route (`routes-issuing-states.test.ts`), store contract (write-off, undo, write-off), taxonomy pin; MUT-1600: `issuing/pdf/__tests__/copy-mark.test.ts`, view copy in ar/en. ADR-261 "Confirmed" note and ADR-549 in DECISIONS.
 
 ## 2026-12-13 — The accountant push and mail name the sender, both sides (MUT-1815, epic MUT-1403; ADR-548)
 - Why: Basel, 2026-12-12 (option A): «رسالة جديدة من محاسبك» didn't say which office wrote, and the accountant saw no client. Overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981 / MUT-1732 push copy for these kinds (override logged in ADR-548).

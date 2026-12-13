@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { documentEventsOf, type DocumentEventFacts } from '../document-events.js';
+import { documentEventsOf, writeOffOfAudit, type DocumentEventFacts } from '../document-events.js';
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 10, h));
 
@@ -93,5 +94,40 @@ describe('documentEventsOf (MUT-1641, M5)', () => {
       }),
     );
     expect(events.map((e) => e.kind)).toEqual(['ISSUED', 'SENT', 'PAYMENT']);
+  });
+
+  it('write-offs and their undo read from the audit rows, after a reversal at the same time and before a credit note (MUT-1598)', () => {
+    const events = documentEventsOf(
+      facts({
+        creditNotes: [{ number: 3, grossMinor: 5_000n, issuedAt: at(5), createdByUserId: 'u2' }],
+        writeOffs: [
+          { at: at(5), action: 'written_off', actorUserId: 'u1', amountMinor: 7_000n },
+          { at: at(6), action: 'undone', actorUserId: 'u2', amountMinor: 7_000n, source: 'payment' },
+        ],
+      }),
+    );
+    expect(events.map((e) => e.kind)).toEqual(['ISSUED', 'WRITTEN_OFF', 'CREDITED', 'WRITE_OFF_UNDONE']);
+    expect(events[1]).toEqual({ at: at(5), kind: 'WRITTEN_OFF', actorUserId: 'u1', amountMinor: 7_000n, currency: 'ILS' });
+    expect(events[3]).toMatchObject({ source: 'payment', actorUserId: 'u2' });
+  });
+
+  it('writeOffOfAudit parses the decimal text the audit row carries and skips rows it cannot read', () => {
+    const row = (action: string, metadata: unknown) => ({ action, actorId: 'u1', createdAt: at(2), metadata });
+    expect(writeOffOfAudit(row('receivable.written_off', { amount: '1180.50' }), 'ILS')).toEqual({ at: at(2), action: 'written_off', actorUserId: 'u1', amountMinor: 118_050n });
+    expect(writeOffOfAudit(row('receivable.write_off_undone', { amount: '10.00', source: 'payment' }), 'ILS')).toMatchObject({ action: 'undone', source: 'payment' });
+    expect(writeOffOfAudit(row('receivable.write_off_undone', { amount: '10.00' }), 'ILS')).toMatchObject({ source: 'undo' });
+    expect(writeOffOfAudit(row('receivable.written_off', { minor: '5' }), 'ILS')).toBeNull();
+    expect(writeOffOfAudit(row('receivable.written_off', { amount: 'x' }), 'ILS')).toBeNull();
+    expect(writeOffOfAudit(row('receivable.written_off', undefined), 'ILS')).toBeNull();
+  });
+
+  it('the retention sweep and the erasure never touch audit rows, so a kept document keeps its write-off entries (MUT-1598, AC6)', () => {
+    const source = readFileSync(new URL('../../repositories/prisma.ts', import.meta.url), 'utf8');
+    const start = source.indexOf('sweep: (organizationId, dueBefore, at) =>');
+    const end = source.indexOf('\n    },\n', source.indexOf('erase', start));
+    expect(start).toBeGreaterThan(0);
+    const block = source.slice(start, end > start ? end : start + 6000);
+    expect(block.length).toBeGreaterThan(500);
+    expect(block).not.toMatch(/auditEvent|audit_events/);
   });
 });

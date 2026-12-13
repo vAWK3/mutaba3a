@@ -117,6 +117,45 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
   });
 });
 
+describe('the log completes (MUT-1598)', () => {
+  const eventsOf = async (h: AccountantHarness, w: World, id: string, headers = w.on) => (await read(await h.app.request(`/v1/issued-documents/${id}/events`, { headers }))).items as Array<Record<string, unknown>>;
+
+  it('write-off and undo appear with the person, the amount and the copy mark; "You" is the caller, an accountant sees the name', async () => {
+    const h = harness();
+    const w = await world(h);
+    const doc = await w.issue();
+    expect((await sendEmail(h, w, doc.id)).status).toBe(200);
+    const off = (path: string, body: unknown = {}) => h.app.request(`/v1/receivables/${doc.receivableId}/${path}`, json(body, { ...w.on, ...idem() }));
+    h.setNow(new Date('2026-11-06T10:00:00Z'));
+    expect((await off('write-off', { date: '2026-11-06', reason: 'Client closed' })).status).toBe(200);
+    h.setNow(new Date('2026-11-06T11:00:00Z'));
+    expect((await off('undo-write-off')).status).toBe(200);
+    h.setNow(new Date('2026-11-06T12:00:00Z'));
+    expect((await off('write-off')).status).toBe(200);
+
+    const log = await eventsOf(h, w, doc.id);
+    expect(log.map((e) => e.kind)).toEqual(['ISSUED', 'SENT', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'WRITTEN_OFF']);
+    expect(log[2]).toMatchObject({ amount: '1180.00', actorUserId: w.owner.userId, isSelf: true, actor: { id: w.owner.userId, name: expect.any(String) }, copyMark: null });
+    expect(log[3]).toMatchObject({ amount: '1180.00', source: 'undo' });
+    expect(log[1]).toMatchObject({ copyIndex: 0, copyMark: 'ORIGINAL', isSelf: true });
+    expect((await sendEmail(h, w, doc.id)).status).toBe(200);
+    expect((await eventsOf(h, w, doc.id)).find((e) => e.copyIndex === 1)).toMatchObject({ kind: 'SENT', copyMark: 'COPY' });
+
+    const acc = await shared(h, w.owner, w.profileId);
+    const theirs = await eventsOf(h, w, doc.id, acc.on(w.profileId));
+    expect(theirs.filter((e) => e.kind === 'WRITTEN_OFF')).toHaveLength(2);
+    expect(theirs.every((e) => e.to === null)).toBe(true);
+    expect(theirs.find((e) => e.kind === 'WRITTEN_OFF')).toMatchObject({ isSelf: false, actor: { id: w.owner.userId, name: log[2]!.actor && (log[2]!.actor as { name: string }).name } });
+  });
+
+  it('a payment request gets no write-off entries', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
+    expect((await eventsOf(h, w, request.id)).map((e) => e.kind)).toEqual(['ISSUED']);
+  });
+});
+
 describe('issued documents: search, sort and month over the routes (MUT-1635)', () => {
   const page = async (h: AccountantHarness, w: World, query: string, headers = w.on) => read(await h.app.request(`/v1/issued-documents?${query}`, { headers })) as Promise<{ items: Array<{ id: string; number: number; documentDate: string }>; nextCursor: string | null }>;
 

@@ -1,3 +1,4 @@
+import { parseMoney, type Currency } from '../money.js';
 import type { IssuedDocType } from './types.js';
 
 /**
@@ -14,10 +15,12 @@ import type { IssuedDocType } from './types.js';
  * | DOWNLOADED       | a DOWNLOAD or PRINT copy (copyIndex 0 is the original)                  |
  * | PAYMENT          | an allocation to its Owed; for a payment request, a 320/400 referring to it |
  * | PAYMENT_REVERSED | that allocation's payment reversed (a bounced cheque) or the allocation released |
+ * | WRITTEN_OFF      | the Owed's `receivable.written_off` audit row (MUT-1598: the fact is a mutable column, the trail is insert-only) |
+ * | WRITE_OFF_UNDONE | its `receivable.write_off_undone` audit row (source undo, or payment reopening it) |
  * | CREDITED         | a credit note on it                                                    |
  * | CANCELLED        | a payment request's cancellation record                                |
  */
-export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'CREDITED', 'CANCELLED'] as const;
+export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'CREDITED', 'CANCELLED'] as const;
 export type DocumentEventKind = (typeof DOCUMENT_EVENT_KINDS)[number];
 
 export interface DocumentEvent {
@@ -28,6 +31,8 @@ export interface DocumentEvent {
   /** The address or number sent to; never given to an accountant (M6). */
   to?: string | null;
   copyIndex?: number;
+  /** WRITE_OFF_UNDONE: how the write-off was undone. */
+  source?: 'undo' | 'payment';
   amountMinor?: bigint;
   currency?: string;
   /** The document's own number on ISSUED; the credit note's, the referring 320/400's or the cancellation's otherwise. */
@@ -52,6 +57,15 @@ export interface DocumentEventAllocation {
   paymentReversedAt: Date | null;
 }
 
+/** One audit row of the document's own Owed: a write-off or its undo (MUT-1598). */
+export interface DocumentEventWriteOff {
+  at: Date;
+  action: 'written_off' | 'undone';
+  actorUserId: string | null;
+  amountMinor: bigint;
+  source?: 'undo' | 'payment';
+}
+
 export interface DocumentEventFacts {
   document: { docType: IssuedDocType; number: number; issuedAt: Date; createdByUserId: string; currency: string };
   copies: readonly DocumentEventCopy[];
@@ -59,6 +73,8 @@ export interface DocumentEventFacts {
   allocations: readonly DocumentEventAllocation[];
   /** A payment request's 320s and 400s. */
   referring: ReadonlyArray<{ docType: IssuedDocType; number: number; grossMinor: bigint; issuedAt: Date; createdByUserId: string }>;
+  /** The write-off and undo rows of the document's own Owed, oldest first; empty for a payment request. */
+  writeOffs?: readonly DocumentEventWriteOff[];
   creditNotes: ReadonlyArray<{ number: number; grossMinor: bigint; issuedAt: Date; createdByUserId: string }>;
   cancellation: { number: number; cancelledAt: Date; createdByUserId: string } | null;
 }
@@ -98,9 +114,30 @@ export function documentEventsOf(f: DocumentEventFacts): DocumentEvent[] {
     { at: d.issuedAt, kind: 'ISSUED', actorUserId: d.createdByUserId, number: d.number },
     ...f.copies.flatMap(copyEvents),
     ...paymentEvents(f),
+    ...(f.writeOffs ?? []).map((w): DocumentEvent => w.action === 'written_off'
+      ? { at: w.at, kind: 'WRITTEN_OFF', actorUserId: w.actorUserId, amountMinor: w.amountMinor, currency: d.currency }
+      : { at: w.at, kind: 'WRITE_OFF_UNDONE', actorUserId: w.actorUserId, amountMinor: w.amountMinor, currency: d.currency, source: w.source ?? 'undo' }),
     ...f.creditNotes.map((n): DocumentEvent => ({ at: n.issuedAt, kind: 'CREDITED', actorUserId: n.createdByUserId, number: n.number, amountMinor: n.grossMinor, currency: d.currency })),
     ...(f.cancellation ? [{ at: f.cancellation.cancelledAt, kind: 'CANCELLED' as const, actorUserId: f.cancellation.createdByUserId, number: f.cancellation.number }] : []),
   ];
   // Stable: rows of one kind keep their read order (copies by index, allocations by time).
   return events.sort((a, b) => a.at.getTime() - b.at.getTime() || RANK.get(a.kind)! - RANK.get(b.kind)!);
+}
+
+/** The audit actions a document's write-off entries read. */
+export const WRITE_OFF_AUDIT_ACTIONS = ['receivable.written_off', 'receivable.write_off_undone'] as const;
+
+/** An audit row of the Owed as a log fact; null for a row with no readable amount. `metadata.amount` is the decimal text `formatMoney` wrote. */
+export function writeOffOfAudit(row: { action: string; actorId: string | null; createdAt: Date; metadata?: unknown }, currency: Currency): DocumentEventWriteOff | null {
+  const meta = (row.metadata ?? {}) as { amount?: unknown; source?: unknown };
+  if (typeof meta.amount !== 'string') return null;
+  let amountMinor: bigint;
+  try {
+    amountMinor = parseMoney(meta.amount, currency).minor;
+  } catch {
+    return null;
+  }
+  if (row.action === 'receivable.written_off') return { at: row.createdAt, action: 'written_off', actorUserId: row.actorId, amountMinor };
+  if (row.action === 'receivable.write_off_undone') return { at: row.createdAt, action: 'undone', actorUserId: row.actorId, amountMinor, source: meta.source === 'payment' ? 'payment' : 'undo' };
+  return null;
 }

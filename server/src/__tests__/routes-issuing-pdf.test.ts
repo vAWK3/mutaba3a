@@ -54,6 +54,18 @@ describe('issued-document PDF routes (MUT-640)', () => {
     expect(await text(await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'EMAIL' }, { ...w.on, ...idem() })))).toContain('מקור');
   });
 
+  it.each([
+    ['ar', 'نسخة', 'أصل'],
+    ['en', 'Copy', 'Original'],
+  ] as const)('GET is a view copy in %s too: the copy mark, never the original mark (MUT-1600)', async (language, copy, original) => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    const doc = await read(await h.app.request('/v1/issued-documents', json({ ...w.body, language }, { ...w.on, ...idem() })));
+    const viewed = await text(await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, { headers: w.on }));
+    expect(viewed).toContain(copy);
+    expect(viewed).not.toContain(original);
+  });
+
   it('the preview PDF is a draft with the next number, and writes nothing', async () => {
     const h = issuingHarness();
     const w = await invoicing(h);

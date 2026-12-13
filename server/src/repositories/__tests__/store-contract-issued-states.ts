@@ -321,5 +321,21 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
         expect(times).toEqual([...times].sort((x, y) => x - y));
       }
     });
+
+    it('the log reads write-off, undo and write-off again from the audit trail of the document\'s own Owed, never another document\'s (MUT-1598)', async () => {
+      const store = await makeStore();
+      const { org, userId, docs } = await seedStatusFixtures(store);
+      const doc = (await store.issuing.getById(org.id, docs.invPaid!.id))!;
+      const row = (_n: number, action: string, metadata: Record<string, string>, entityId = doc.receivableId) =>
+        store.audit.append({ organizationId: org.id, actorType: 'USER', actorId: userId, action, entityType: 'receivable', entityId, metadata, requestId: null });
+      await row(1, 'receivable.written_off', { amount: '118.00', currency: 'ILS' });
+      await row(2, 'receivable.write_off_undone', { source: 'undo', amount: '118.00' });
+      await row(3, 'receivable.written_off', { amount: '118.00', currency: 'ILS' });
+      await row(4, 'receivable.written_off', { amount: '9.00' }, doc.id);
+      const events = (await store.issuing.documentEvents(org.id, doc.id))!.filter((e) => e.kind === 'WRITTEN_OFF' || e.kind === 'WRITE_OFF_UNDONE');
+      expect(events.map((e) => e.kind)).toEqual(['WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'WRITTEN_OFF']);
+      expect(events[0]).toMatchObject({ actorUserId: userId, amountMinor: 11_800n, currency: 'ILS' });
+      expect(events[1]).toMatchObject({ source: 'undo' });
+    });
   });
 }
