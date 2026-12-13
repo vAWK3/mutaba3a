@@ -1,0 +1,92 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>More: quick entries, wireframes (draft)</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f4f1ea;margin:0;padding:24px;color:#222}
+h1{font-size:20px}h2{font-size:15px;margin:0 0 8px}p.n{font-size:12px;color:#666;max-width:760px;direction:ltr}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin:18px 0}
+.col{width:300px}.cap{font-size:12px;color:#555;direction:ltr;margin-top:6px}
+.phone{width:300px;height:560px;border:2px solid #333;border-radius:28px;background:#ddd;position:relative;overflow:hidden}
+.sheet{position:absolute;inset:auto 0 0 0;background:#fff;border-radius:20px 20px 0 0;padding:8px 0 14px}
+.grab{width:36px;height:4px;background:#bbb;border-radius:2px;margin:0 auto 8px}
+.t{font-weight:600;font-size:17px;padding:2px 20px 6px}
+.r{display:flex;align-items:center;gap:12px;padding:0 20px;height:44px;font-size:15px}
+.r i{width:22px;height:22px;border:1.5px solid #555;border-radius:6px;display:inline-block;flex:none}
+.r b{margin-inline-start:auto;font-weight:400;color:#999}
+.sep{height:1px;background:#e5e5e5;margin:6px 20px}
+.seg{display:flex;margin:4px 20px 8px;background:#eee;border-radius:8px;padding:2px}.seg span{flex:1;text-align:center;padding:6px;border-radius:6px;font-size:13px}.seg .on{background:#fff;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 6px}.tile{border:1px solid #ddd;border-radius:12px;padding:12px 8px;text-align:center;font-size:13px}
+.tile i{display:block;width:22px;height:22px;border:1.5px solid #555;border-radius:6px;margin:0 auto 6px}
+.rec{outline:2px solid #c8a400;outline-offset:2px}
+.desk{width:640px;height:300px;background:#fff;border:2px solid #333;border-radius:10px;position:relative;direction:rtl}
+.pop{position:absolute;top:44px;inset-inline-start:16px;width:260px;background:#fff;border:1px solid #ccc;border-radius:12px;box-shadow:0 6px 20px #0003;padding:6px 0}
+.pop .r{height:38px;font-size:14px}.pop small{display:block;padding:2px 20px;color:#888;font-size:11px;direction:ltr}
+.corner{position:absolute;top:10px;inset-inline-start:16px;background:#f3d36b;border-radius:14px;padding:4px 12px;font-size:13px}
+</style></head><body>
+<h1>More: quick entries (DRAFT for Basel's approval, Arabic is draft pending arabic-copy-pass)</h1>
+<p class="n">Phone sheet over Capture. Icons are boxes: real ones from the custom set (MTaxInvoiceIcon, MChequeIcon, MReceiptIcon, MStatementIcon, MPinIcon). No subtitles. Gold outline = recommended.</p>
+
+<div class="row">
+<div class="col"><div class="phone rec"><div class="sheet"><div class="grab"></div>
+<div class="t">المزيد</div>
+<div class="r"><i></i>فاتورة<b>‹</b></div>
+<div class="r"><i></i>شيك وارد<b>‹</b></div>
+<div class="r"><i></i>شيك صادر<b>‹</b></div>
+<div class="r"><i></i>إيصال<b>‹</b></div>
+<div class="r"><i></i>كشف حساب<b>‹</b></div>
+<div class="r"><i></i>الاختصارات<b>‹</b></div>
+<div class="sep"></div>
+<div class="r"><i></i>الدخل<b>‹</b></div>
+<div class="r"><i></i>الزبائن<b>‹</b></div>
+<div class="r"><i></i>التقارير<b>‹</b></div>
+<div class="r"><i></i>صرف العملات<b>‹</b></div>
+<div class="r"><i></i>المجموعات<b>‹</b></div>
+</div></div><div class="cap">A (recommended): quick entries above the existing rows; one scroll. Phone is taller than screen at big text: sheet scrolls.</div></div>
+
+<div class="col"><div class="phone"><div class="sheet"><div class="grab"></div>
+<div class="t">المزيد</div>
+<div class="seg"><span class="on">إضافة</span><span>انتقال</span></div>
+<div class="r"><i></i>فاتورة<b>‹</b></div>
+<div class="r"><i></i>شيك وارد<b>‹</b></div>
+<div class="r"><i></i>شيك صادر<b>‹</b></div>
+<div class="r"><i></i>إيصال<b>‹</b></div>
+<div class="r"><i></i>كشف حساب<b>‹</b></div>
+<div class="r"><i></i>الاختصارات<b>‹</b></div>
+</div></div><div class="cap">B: two segments. Shorter per view, but Reports and Exchange are one more tap away.</div></div>
+
+<div class="col"><div class="phone"><div class="sheet"><div class="grab"></div>
+<div class="t">المزيد</div>
+<div class="grid">
+<div class="tile"><i></i>فاتورة</div><div class="tile"><i></i>شيك وارد</div>
+<div class="tile"><i></i>شيك صادر</div><div class="tile"><i></i>إيصال</div>
+<div class="tile"><i></i>كشف حساب</div><div class="tile"><i></i>الاختصارات</div></div>
+<div class="sep"></div>
+<div class="r"><i></i>التقارير<b>‹</b></div>
+<div class="r"><i></i>صرف العملات<b>‹</b></div>
+<div class="r"><i></i>المجموعات<b>‹</b></div>
+</div></div><div class="cap">C: tile grid. Compact, but tiles wrap badly at the largest text size and break Hebrew/Arabic name lengths.</div></div>
+</div>
+
+<h2>Flow after a tap (reuses what exists)</h2>
+<div class="row">
+<div class="col" style="width:640px;font-size:13px;direction:ltr;line-height:1.7">
+Invoice → system scanner (or Choose file) → add sheet (existing) → review 1 of N (existing) → approve → income registered<br>
+Cheque in → scanner, all pages = cheque → cheque review (client, Owed, maturity) → income, cheque to clear<br>
+Cheque out → scanner → cheque review, direction ISSUED, payee → "What does it pay?" → expense or bill<br>
+Receipt → scanner → Receipts tab, reading row → review → expense<br>
+Statement → file picker → reading screen<br>
+Shortcuts → Shortcuts screen (empty state gets Add via MUT-1927)<br>
+Target Unsorted → existing profile picker first.</div></div>
+
+<h2>Portal (after the phone): ✦ corner menu, entries open drawers</h2>
+<div class="desk"><div class="corner">✦ المزيد</div>
+<div class="pop">
+<div class="r"><i></i>فاتورة<b>‹</b></div>
+<div class="r"><i></i>شيك وارد<b>‹</b></div>
+<div class="r"><i></i>شيك صادر<b>‹</b></div>
+<div class="r"><i></i>إيصال<b>‹</b></div>
+<div class="r"><i></i>كشف حساب<b>‹</b></div>
+<div class="sep"></div>
+<div class="r"><i></i>التقارير<b>‹</b></div>
+<div class="r"><i></i>صرف العملات<b>‹</b></div>
+</div></div>
+<div class="cap">Same block; no Shortcuts row (no pins in the portal). Each opens its existing drawer with a file drop.</div>
+</body></html>
