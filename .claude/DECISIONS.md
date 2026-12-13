@@ -10237,3 +10237,9 @@ Renumber at merge if another branch took 538.
 7. **Gating and limits.** The directory sits behind the payroll flag because it holds the ID-number vault. Key-door creates are not plan-limited: the key door stamps plan `malafat`, never capped. Follow-up ticket if a limit is wanted.
 
 **Why:** one set of people for every app, no second copy of national IDs, nothing lost in the move. **Reversible:** the split is reversible by a migration copying position back; the feed contract is the costly part once Mthool consumes it. **Cost:** one more table pair, one more door to test.
+
+**Amendment to ADR-544 (2026-12-13, Mthool session's gaps):**
+8. **`X-Tenant-Id` is part of the contract** on every `/partner/v1/{provider}/people/...` route: required header in the route schemas and the OpenAPI spec.
+9. **Partner entitlements read:** `GET /partner/v1/{provider}/entitlements?profileId=&key=` on the same service-token door, for a profile the app is CONNECTED to (anything else 404). The path is the people routes' shape, not ADR-514 d4's `/v1/partner/entitlements`: `/v1/*` runs the person-and-key authentication, which a service token cannot satisfy, and the token names the app, so the app belongs in the path. Answer: `{profileId, entitlements: [{key, granted}]}`, every known key (`hr.work_hours` first) or just `key`; an unknown key is `granted: false`.
+10. **What is missing: MUT-1751's catalog has no tables on this server.** Nothing can grant a key yet, so every key answers `granted: false`. Nothing was invented to fill it (no flag, no tier-to-key rule); `grantedKeys` in `server/src/platform/entitlements/read.ts` is the one function that reads the catalog when it lands. Also not built: expiry and source per key, the billing state in the answer, add-on billing (MUT-1748). The firm-identity route is MUT-1883 and is not part of this.
+

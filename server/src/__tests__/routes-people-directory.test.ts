@@ -195,3 +195,19 @@ describe('payroll and the directory are one set of people', () => {
     expect((await h.store.directory.listEvents(profileId, { afterSeq: 0, limit: 10 })).map((e) => e.type)).toEqual(['EMPLOYEE_CREATED', 'EMPLOYEE_CREATED']);
   });
 });
+
+describe('the contract', () => {
+  it('documents X-Tenant-Id (required) on every partner people route and not on the key routes', async () => {
+    const h = payrollHarness({ partnerServiceTokens: { MTHOOL: SERVICE } });
+    const spec = (await read(await h.app.request('/openapi.json'))) as { paths: Record<string, Record<string, { parameters?: Array<{ name: string; in: string; required?: boolean }> }>> };
+    const tenantOf = (path: string, method: string) => (spec.paths[path]?.[method]?.parameters ?? []).find((p) => p.name.toLowerCase() === 'x-tenant-id');
+    for (const [path, methods] of [
+      ['/partner/v1/{provider}/people/employees', ['get', 'post']],
+      ['/partner/v1/{provider}/people/employees/{employeeId}', ['get', 'patch']],
+      ['/partner/v1/{provider}/people/events', ['get']],
+    ] as const) {
+      for (const method of methods) expect(tenantOf(path, method), `${method} ${path}`).toMatchObject({ in: 'header', required: true });
+    }
+    expect(tenantOf('/v1/people/employees', 'get')).toBeUndefined();
+  });
+});

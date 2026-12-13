@@ -47,6 +47,9 @@ const IdempotencyHeader = z.object({ 'idempotency-key': z.string().min(8).max(12
  */
 export const PEOPLE_PARTNER_ENDPOINTS: ReadonlySet<string> = new Set([...PEOPLE_ENDPOINTS].map((e) => e.replace(' /v1/people', ' /partner/v1/:provider/people')));
 
+/** The tenant a partner app's call names (partnerTenant reads it); documented so the contract carries it. Required on the app's door only. */
+const TenantHeader = z.object({ 'x-tenant-id': z.string().min(1).max(128).openapi({ description: 'The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.' }) });
+
 type Door = 'key' | 'partner';
 
 export function peopleRoutes(options: { store: LedgerStore; service: PeopleService; door?: Door }): OpenAPIHono<AppEnv> {
@@ -77,7 +80,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       summary: 'The people directory: who works for this business (MUT-1882)',
       security: KEY,
       middleware: guard('people:read') as never,
-      request: { params: z.object(params), query: DirectoryListQuerySchema },
+      request: { params: z.object(params), ...(door === 'partner' ? { headers: TenantHeader } : {}), query: DirectoryListQuerySchema },
       responses: { 200: { description: 'A page', content: { 'application/json': { schema: DirectoryEmployeePageSchema } } }, ...errors },
     }),
     async (c) => c.json(await service.list(requestOf(c as never), c.req.valid('query')), 200),
@@ -92,7 +95,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       description: 'The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.',
       security: KEY,
       middleware: [...guard('people:write'), ...(door === 'key' ? [idempotent(store, 'people.employee.create')] : [])] as never,
-      request: { params: z.object(params), headers: door === 'key' ? IdempotencyHeader : z.object({}), body: { required: true, content: { 'application/json': { schema: CreateDirectoryEmployeeRequestSchema } } } },
+      request: { params: z.object(params), headers: door === 'key' ? IdempotencyHeader : TenantHeader, body: { required: true, content: { 'application/json': { schema: CreateDirectoryEmployeeRequestSchema } } } },
       responses: {
         201: { description: 'Added', content: { 'application/json': { schema: DirectoryEmployeeSchema } } },
         409: errorResponse('CONFLICT reason ID_NUMBER_TAKEN'),
@@ -111,7 +114,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       summary: 'One employee (MUT-1882)',
       security: KEY,
       middleware: guard('people:read') as never,
-      request: { params: DirectoryEmployeeParamSchema.extend(params) },
+      request: { params: DirectoryEmployeeParamSchema.extend(params), ...(door === 'partner' ? { headers: TenantHeader } : {}) },
       responses: { 200: { description: 'The employee', content: { 'application/json': { schema: DirectoryEmployeeSchema } } }, 404: errorResponse('Not found'), ...errors },
     }),
     async (c) => c.json(await service.get(requestOf(c as never), c.req.valid('param').employeeId), 200),
@@ -126,7 +129,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       description: 'An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).',
       security: KEY,
       middleware: guard('people:write') as never,
-      request: { params: DirectoryEmployeeParamSchema.extend(params), body: { required: true, content: { 'application/json': { schema: UpdateDirectoryEmployeeRequestSchema } } } },
+      request: { params: DirectoryEmployeeParamSchema.extend(params), ...(door === 'partner' ? { headers: TenantHeader } : {}), body: { required: true, content: { 'application/json': { schema: UpdateDirectoryEmployeeRequestSchema } } } },
       responses: {
         200: { description: 'Updated', content: { 'application/json': { schema: DirectoryEmployeeSchema } } },
         404: errorResponse('Not found'),
@@ -147,7 +150,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       description: 'employee.created, employee.updated and employee.ended, oldest first, after the `seq` you last handled. Ids and a type only: fetch the employee by id. An app keeps its own copy of the fields it shows.',
       security: KEY,
       middleware: guard('people:read') as never,
-      request: { params: z.object(params), query: PeopleEventListQuerySchema },
+      request: { params: z.object(params), ...(door === 'partner' ? { headers: TenantHeader } : {}), query: PeopleEventListQuerySchema },
       responses: { 200: { description: 'The events', content: { 'application/json': { schema: PeopleEventPageSchema } } }, ...errors },
     }),
     async (c) => c.json(await service.events(requestOf(c as never), c.req.valid('query')), 200),

@@ -28529,6 +28529,27 @@ components:
       required:
         - externalTenantId
         - displayName
+    PartnerEntitlements:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        entitlements:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              granted:
+                type: boolean
+            required:
+              - key
+              - granted
+      required:
+        - profileId
+        - entitlements
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -66337,6 +66358,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/entitlements:
+    get:
+      tags:
+        - Partner apps
+      summary: What a profile is entitled to, by key, for a partner app (ADR-514 d4)
+      description: "The profile must be connected to this app. A key nothing grants (or an unknown one) is `granted: false`. Apps may cache the answer; this server wins on conflict."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile (the business id the app maps its tenant to).
+          required: true
+          description: The MTB3A profile (the business id the app maps its tenant to).
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: "Ask for one key. An unknown key answers `granted: false`."
+          required: false
+          description: "Ask for one key. An unknown key answers `granted: false`."
+          name: key
+          in: query
+      responses:
+        "200":
+          description: The keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEntitlements"
+        "401":
+          description: SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The profile is not connected to this app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/signup-reviews:
     get:
       tags:
@@ -75451,6 +75529,15 @@ paths:
           description: The `nextCursor` of the previous page.
           name: cursor
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
       responses:
         "200":
           description: A page
@@ -75484,6 +75571,15 @@ paths:
           description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
           name: provider
           in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
       requestBody:
         required: true
         content:
@@ -75541,6 +75637,15 @@ paths:
           description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
           name: provider
           in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
       responses:
         "200":
           description: The employee
@@ -75586,6 +75691,15 @@ paths:
           description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
           name: provider
           in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
       requestBody:
         required: true
         content:
@@ -75662,6 +75776,15 @@ paths:
           required: false
           name: limit
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
       responses:
         "200":
           description: The events
