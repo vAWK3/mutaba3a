@@ -8712,6 +8712,11 @@
       "vatOrCompany": "رقم المشتغل أو رقم الشركة",
       "changedByAccountant": "غيّره المحاسب",
       "notSaved": "لم يُحفَظ.",
+      "neededToIssue": "مطلوب للفوترة",
+      "missing": "ناقص: {items}",
+      "ownerFills": "يُكملها مالك الملف: {names}",
+      "remind": "تذكير المالك",
+      "remindedAt": "أُرسل التذكير · {time}",
       "changedElsewhere": "تغيّر في مكان آخر.",
       "saved": "تم الحفظ",
       "errors": {

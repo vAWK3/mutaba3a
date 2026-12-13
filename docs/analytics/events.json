@@ -1,5 +1,5 @@
 {
-  "version": "2.142.0",
+  "version": "2.144.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1337,6 +1337,28 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-995 / MUT-999: an upload link was made for an employee (the server answered 201). Never the link or the employee."
     },
+    "form101_invited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): the owner or the accountant made an employee's Form 101 invitation (the server answered 201). Never the contact, the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "contact_kind": { "type": "enum", "values": ["mobile", "email"], "description": "Where the employee's code goes." }
+      }
+    },
+    "form101_review_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1903 (story MUT-1887; contract 2.143.0): the owner or the accountant opened a sent Form 101 to review it. Never the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." }
+      }
+    },
+    "form101_defective_seen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1903 (story MUT-1887; contract 2.143.0): the Defective chip was drawn for the first time this tax year on this profile (an employee with no accepted Form 101 for the year). Never the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." }
+      }
+    },
     "payroll_link_revoked": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-995 / MUT-999: an upload link was revoked (the server answered 204). Never the employee."
@@ -2362,6 +2384,60 @@
     "client_charge_added": {
       "description": "MUT-1727 (contract 2.113.0): an accountant office charged a client for a one-off service, as owed income on its own books. Sent only from a production API (ADR-236). Never an amount, a label, a name or an id.",
       "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_started": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. A new Form 101 draft was started for the invitation's year (first open, a change after acceptance, or a new version after a rejection).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_part_confirmed": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee actively confirmed part ב, ג or ו.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "part": { "type": "enum", "values": ["employee", "children", "spouse"], "description": "The part confirmed: employee ב, children ג, spouse ו." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_sent": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee sent the form (declaration and passcode): it is locked, waiting for the employer.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_signin_locked": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. Wrong codes or passcodes stopped sign-in on the invitation for a while (the third time revokes it).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_pdf_downloaded": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee downloaded a version's PDF (their copy, or the signed form once accepted).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_accepted": {
+      "description": "MUT-1903 (story MUT-1887, ADR-546; contract 2.143.0): sent by the API after the decision is stored (U: after the uploaded signature is verified; A: after MTB3A signed), only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile, the reason or a field of the form. The employer accepted an employee's Form 101 with an approved electronic signature.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "method": { "type": "enum", "values": ["upload", "in_app"], "description": "How the employer signed: their own certificate (upload) or MTB3A on their behalf (in_app)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_rejected": {
+      "description": "MUT-1903 (story MUT-1887, ADR-546; contract 2.143.0): sent by the API after the decision is stored (U: after the uploaded signature is verified; A: after MTB3A signed), only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile, the reason or a field of the form. The employer rejected an employee's Form 101.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     }

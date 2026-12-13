@@ -1076,6 +1076,33 @@ export const STORE_ACCESS: StoreAccess = {
     listFileKeys: 'operator',
     purgeEmployee: 'operator',
   },
+  // MUT-1901 (epic MUT-1884): Form 101. The owner's and the accountant's reads are session only (their doors check payroll
+  // access first); the employee's writes (MUT-1902) run beneath the guard with the invitation standing in, so every guard
+  // refuses them.
+  form101: {
+    getVersion: 'sessionOnly',
+    listVersions: 'sessionOnly',
+    listAttachments: 'sessionOnly',
+    lastAccepted: 'operator',
+    createVersion: 'operator',
+    updateDraft: 'operator',
+    lock: 'operator',
+    // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
+    decide: 'sessionOnly',
+    listQueue: 'sessionOnly',
+    // MUT-1903: the Books check's MISSING_FORM_101 reads which years are covered, under whatever guard runs the check.
+    acceptedYears: 'read',
+    putAttachment: 'operator',
+    // MUT-1903: the review keeps the signed PDF through the session's guard as well as the employee's door.
+    completeFiles: 'sessionOnly',
+    // MUT-1902: the owner's and the accountant's invitation writes and read; the employee's door beneath the guard.
+    createInvitation: 'sessionOnly',
+    currentInvitation: 'sessionOnly',
+    revokeInvitations: 'sessionOnly',
+    findInvitationByDigest: 'operator',
+    getInvitation: 'operator',
+    updateInvitation: 'operator',
+  },
   // MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Session only, whoever's door: the owner's
   // (/v1/profiles/{id}/tax-identity, ownedProfileOf) and the accountant's (MUT-1410) check who may act before any call.
   // The ID backfill is a job on the store beneath the guard (no person), refused under every guard.

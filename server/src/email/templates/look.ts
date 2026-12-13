@@ -193,6 +193,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.
   'tax-authority-reconnect': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'form101-decision': { mood: 'hello', header: 'spot-pending', chip: 'pending' },
   // MUT-734: a plan change on a day. Header: Claude Design, 2026-11-27.
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
   // MUT-1410: the accountant changed the business details; the existing art only (no new picture).

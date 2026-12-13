@@ -7,7 +7,7 @@ import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
-import { loadConfig, readOidcAudience, twoFactorSealKeys } from './config.js';
+import { loadConfig, readOidcAudience, registrationNumberWarning, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
 import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
@@ -35,6 +35,9 @@ import { apiRelease, createSentryReporter, serverPackageVersion } from './observ
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
+import { posthogForm101Events } from './payroll/form101/events.js';
+import { Form101Sealer } from './payroll/form101/seal.js';
+import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -325,6 +328,8 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
+  // MUT-1902: the employee's Form 101 events, behind the same gate.
+  ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
@@ -383,7 +388,10 @@ const app = createApp({
       }
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
-  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
+  // MUT-1901: electronic Form 101 under it, dark unless FORM_101 (config refuses FORM_101 without PAYROLL).
+  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101, form101Sealer: new Form101Sealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`), form101Signing: { kind: config.FORM_101_SIGNER, trustAnchors: trustAnchorsFrom(config.FORM_101_TRUST_ANCHORS) } } : null,
+  // MUT-1902: the employee's Form 101 codes by SMS (the MUT-1436 transport, log in development), only while FORM_101 is on.
+  form101Sms: config.FORM_101 ? { transport: smsTransport, senderId: config.SMS_SENDER_ID } : null,
   // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).
   clientIdentity: config.CLIENT_IDENTITY ? { vault: profileIdVault(config.PROFILE_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
@@ -553,6 +561,8 @@ const app = createApp({
 if (localAttachments) logger.warn({ dir: config.ATTACHMENTS_DIR }, 'ATTACHMENTS_DRIVER=local: attachments are stored on this machine (dev and QA only)');
 else if (!config.ATTACHMENTS_BUCKET) logger.warn('ATTACHMENTS_BUCKET is not set (nor ATTACHMENTS_DRIVER=local); attachments routes answer 503');
 if (!stripe) logger.warn('STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET are not set; the Stripe webhook, reconcile and billing sessions answer 503');
+const registrationWarning = registrationNumberWarning(config);
+if (registrationWarning) logger.warn(registrationWarning);
 if (!config.MUTABA3A_JOB_TOKEN) logger.warn('MUTABA3A_JOB_TOKEN is not set; /jobs/* answers 503');
 if (receiptReading) logger.info({ dispatch: config.READ_QUEUE ? 'cloud-tasks' : 'inline' }, 'SERVER_OCR is on; every uploader\'s receipts are read');
 if (!receiptReadVerifier) logger.info('READ_OIDC_AUDIENCE/API_ORIGIN or READ_INVOKER_SA/SWEEP_INVOKER_SA are not set; POST /jobs/v1/receipts/read answers 503');

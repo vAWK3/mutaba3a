@@ -3168,3 +3168,6 @@ A count on the pill or a subtab (`.hp-count-badge`) comes from the same cached q
 
 ## Append to a signed PDF with an incremental update (MUT-855)
 Never re-save a signed PDF with pdf-lib: it rewrites every byte and breaks the signature. Add objects with `appendRevision(pdf, ({ doc, add, update }) => …)` from `server/src/issuing/pdf/sign/incremental.ts` (new objects via `add`, a new catalog or page via `update`), and check the result with `checkSignedPdf`, which refuses later revisions that change anything but the DSS, signature fields and signature widgets.
+
+## Field-table-driven rules engine (MUT-1901, ADR-546)
+When a regulator's form defines which fields are mandatory, forbidden or need a document under which conditions (Form 101's Appendix A), encode it as **one data table** of `FieldSpec` rows (`part`, `key` path with `[]` for repeated rows, `type`, `presence`, `mandatoryWhen`, `forbiddenWhen`, `values`, `only`, `carry`, `sensitive`, `verify`) plus group rows ("at least one of") and attachment rows, with every condition a named predicate. One pure `validate(data, ctx)` reads the table; carry-over, sealing and the spec document read the same table. No scattered `if`s; a rules update is a diff in the table. Example: `server/src/payroll/form101/fields.ts`, `rules.ts`.

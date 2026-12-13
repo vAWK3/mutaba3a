@@ -8100,6 +8100,11 @@
       "vatOrCompany": "VAT file or company number",
       "changedByAccountant": "Changed by your accountant",
       "notSaved": "Not saved.",
+      "neededToIssue": "Needed to issue",
+      "missing": "Missing: {items}",
+      "ownerFills": "An owner fills these: {names}",
+      "remind": "Remind the owner",
+      "remindedAt": "Reminder sent · {time}",
       "changedElsewhere": "Changed elsewhere.",
       "saved": "Saved",
       "errors": {

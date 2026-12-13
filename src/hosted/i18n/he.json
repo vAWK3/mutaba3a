@@ -8252,6 +8252,11 @@
       "vatOrCompany": "מספר עוסק או ח.פ.",
       "changedByAccountant": "שונה ע״י רואה החשבון",
       "notSaved": "לא נשמר.",
+      "neededToIssue": "נדרש להפקה",
+      "missing": "חסר: {items}",
+      "ownerFills": "הבעלים ממלאים: {names}",
+      "remind": "תזכורת לבעלים",
+      "remindedAt": "התזכורת נשלחה · {time}",
       "changedElsewhere": "השתנה במקום אחר.",
       "saved": "נשמר",
       "errors": {

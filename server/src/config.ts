@@ -1,5 +1,5 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
-import { BOI_RATES_DEFAULT_URL } from './jurisdictions/il/representative-rate.js';
+import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -621,6 +621,21 @@ const envSchema = z.object({
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees fill and sign Form 101 in MTB3A, under payroll. Off
+   * until the Tax Authority lists the system and the data-protection review is done; refused without PAYROLL. Off:
+   * every Form 101 route answers 404 and /v1/me never names `form_101`. Only "true" turns it on.
+   */
+  FORM_101: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1903 (ADR-546 d6): how the employer signs an accepted Form 101. `upload` (default): with their own approved
+   * certificate, the server verifying the file; `inApp`: MTB3A's issuing certificate on their behalf, which needs
+   * FORM_101_SIGNER_A (off until the Tax Authority confirms it). One per deployment.
+   */
+  FORM_101_SIGNER: z.enum(['upload', 'inApp']).default('upload'),
+  FORM_101_SIGNER_A: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1903: PEM bundle of the Israeli licensed certification authorities an uploaded signature must chain to (U). */
+  FORM_101_TRUST_ANCHORS: z.string().optional(),
   /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
   CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -1102,6 +1117,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
+  if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
+  if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }
@@ -1122,6 +1140,13 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.READ_QUEUE) {
     for (const name of ['API_ORIGIN', 'READ_INVOKER_SA'] as const) if (!config[name]) refuse(name, 'READ_QUEUE needs it: read tasks POST to API_ORIGIN with an OIDC token for READ_INVOKER_SA');
   }
+}
+
+/** MUT-1886: the registration certificate number is still the placeholder while the Tax Authority's production connection is on. */
+export const UNREGISTERED_SOFTWARE_NUMBER = '00000000';
+export function registrationNumberWarning(config: Pick<Config, 'TAX_AUTHORITY_ENV' | 'UNIFORM_FILE_REGISTRATION_NUMBER'>): string | undefined {
+  if (config.TAX_AUTHORITY_ENV !== 'production' || config.UNIFORM_FILE_REGISTRATION_NUMBER !== UNREGISTERED_SOFTWARE_NUMBER) return undefined;
+  return 'UNIFORM_FILE_REGISTRATION_NUMBER is 00000000 while TAX_AUTHORITY_ENV=production: set the certificate number when it arrives (A000 1006)';
 }
 
 /** MUT-441 (R8): the read job's audience; unset = the API's own origin. */

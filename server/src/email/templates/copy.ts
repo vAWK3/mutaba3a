@@ -1808,6 +1808,28 @@ const monthlySummary: Copy<'monthly-summary'> = {
  * MUT-571 AC3: the Tax Authority asks the business owner to approve the connection again every 90 days. Ten days
  * before it ends, then once it has ended. Formal Arabic (MSA). The day count only: no date (ADR-159 §5).
  */
+/** MUT-1903 (ux.md Messages, draft copy until the Arabic copy pass): the decision and the employer's name only. */
+const form101Decision: Copy<'form101-decision'> = {
+  en: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted` : `${employerName}: your Form 101 for ${taxYear} was rejected`,
+    preheader: 'Open the link your employer sent you.',
+    headline: decision === 'accepted' ? 'Form 101 accepted' : 'Form 101 rejected',
+    intro: [[decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted.` : `${employerName}: your Form 101 for ${taxYear} was rejected.`], ['Open the link your employer sent you to see it.']],
+  }),
+  ar: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض`,
+    preheader: 'افتح الرابط الذي أرسله لك صاحب العمل.',
+    headline: decision === 'accepted' ? 'قُبل نموذج 101' : 'رُفض نموذج 101',
+    intro: [[decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل.` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض.`], ['افتح الرابط الذي أرسله لك صاحب العمل.']],
+  }),
+  he: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה`,
+    preheader: 'פתחו את הקישור שקיבלתם מהמעסיק.',
+    headline: decision === 'accepted' ? 'טופס 101 התקבל' : 'טופס 101 נדחה',
+    intro: [[decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל.` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה.`], ['פתחו את הקישור שקיבלתם מהמעסיק.']],
+  }),
+};
+
 const taxAuthorityReconnect: Copy<'tax-authority-reconnect'> = {
   en: ({ stage, daysLeft, profileName, link }) =>
     stage === 'soon'
@@ -2648,6 +2670,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'security-alert': securityAlert,
   'monthly-summary': monthlySummary,
   'tax-authority-reconnect': taxAuthorityReconnect,
+  'form101-decision': form101Decision,
   'plan-change-scheduled': planChangeScheduled,
   'customer-setup': customerSetup,
   'customer-setup-cancelled': customerSetupCancelled,

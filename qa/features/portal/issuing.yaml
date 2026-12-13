@@ -13,6 +13,9 @@ paths:
   - src/hosted/components/AddClientDrawer.tsx
   - src/hosted/data/issuingRules.ts
   - src/hosted/pages/views/issueStartForDue.ts
+  - src/hosted/components/MissingTaxDetailsCard.tsx
+  - src/hosted/data/useTaxDetailsCard.ts
+  - src/hosted/data/taxDetailsGap.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -69,3 +72,28 @@ features:
       - The country list shows Israel first; with Germany chosen the tax number reads Tax number (optional) and accepts DE 123456789 with no Israeli check and no registry lookup
       - POST /v1/customers carries country DE and taxId as typed
       - The drawer asks Where is the client based? and waits for the answer; Abroad and Germany save PATCH /v1/customers/{id} with country DE and the chip appears
+  - id: issue-profile-tax-identity-missing-owner
+    title: An owner fills the business's missing tax details in the issue drawer, and Issue saves them and issues
+    tier: secondary
+    tickets: [MUT-1856]
+    steps:
+      - Open To issue and choose Issue on an owed of a business whose tax details are empty
+      - Read the card at the top of the drawer
+      - Press Issue with the fields empty
+      - Choose Company, type the legal name and a company number, then choose Issue the tax invoice
+    expect:
+      - The card holds only the missing fields, Business type and Legal name; no dead end and no link out
+      - Nothing is sent; each empty field reads Needed to issue
+      - Choosing a type adds its number field; a wrong check digit reads Not a valid number on the field
+      - The tax details are saved first (PUT tax-identity with only those fields), then the document is issued with nothing re-entered, and its page opens
+  - id: issue-profile-tax-identity-missing-bookkeeper
+    title: A bookkeeper sees what is missing and who fills it, cannot issue, and reminds the owner once a day
+    tier: secondary
+    tickets: [MUT-1856]
+    steps:
+      - Open To issue as a bookkeeper and choose Issue on an owed of a business whose tax details are empty
+      - Read the card
+      - Choose Remind the owner
+    expect:
+      - The card reads Missing: Business type · Legal name, has no input, and Issue the tax invoice is disabled while Preview the PDF stays
+      - The reminder is sent once (POST tax-identity/remind) and the button gives way to Reminder sent · HH:mm (24-hour)

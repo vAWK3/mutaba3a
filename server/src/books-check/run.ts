@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import type { Form101Source } from './snapshot.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
@@ -35,6 +36,8 @@ export interface BooksCheckRunDeps {
   paidWithSince?: string | null;
   /** MUT-1662 (WRITE_OFF on): R14 reads the written-off owed items that carry a tax invoice. Absent = off. */
   writeOff?: boolean;
+  /** MUT-1903 (FORM_101 on): R15 reads the employees and their accepted Form 101 years. Absent = off. */
+  form101?: Form101Source | null;
   /** Historical FX (MUT-1093) on the store beneath the guard (`fxDaily` is the server's, never a person's); null = no FX candidates. */
   fx: FxHistoryDeps | null;
   logger: Logger;
@@ -68,7 +71,7 @@ export function beginRun(deps: BooksCheckRunDeps, organization: Organization, in
 export async function executeRun(deps: BooksCheckRunDeps, organization: Organization, run: BooksCheckRunRecord): Promise<BooksCheckRunRecord> {
   const started = deps.now();
   try {
-    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null, deps.writeOff ?? false);
+    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null, deps.writeOff ?? false, deps.form101 ?? null);
     const { findings, suppressed } = runBooksCheck(snapshot);
     // MUT-1654 (D11): the run keeps every finding of the widest window; its counts (Home, the reminder) are the default window's.
     const counts = countsOf(filterByWindow(findings, snapshot.today, DEFAULT_BOOKS_CHECK_WINDOW), fxSkipped);

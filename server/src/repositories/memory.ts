@@ -19,6 +19,7 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
+import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
@@ -7651,7 +7652,11 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
     },
     () => this.events,
+    (employeeId) => this.form101.dropEmployee(employeeId),
   );
+
+  /** MUT-1901 (epic MUT-1884): Form 101 versions, children, attachments (hosted only: never in `snapshot()`). */
+  readonly form101: MemoryForm101 = new MemoryForm101(async (organizationId, employeeId) => (await this.payroll.getEmployee(organizationId, employeeId)) !== null, this.files);
 
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
   readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query), () => this.custs.values());
@@ -8492,6 +8497,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
       this.payroll.forgetUser(userId);
+      // MUT-1901: who started or reviewed a Form 101, on profiles that survive (plain ids).
+      this.form101.forgetUser(userId);
       // MUT-507: who uploaded or approved an inbox item, on profiles that survive (SET NULL).
       this.incomeInvoices.forgetUser(userId);
       // MUT-1297: the copies addresses they own, on profiles that survive (SET NULL).
@@ -8681,6 +8688,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    // MUT-1901: their Form 101 versions (ON DELETE CASCADE).
+    this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
     // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).

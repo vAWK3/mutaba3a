@@ -649,6 +649,8 @@ export interface FakeApiSeed {
   issuedDocs?: Record<string, StubIssuedSeed[]>;
   /** MUT-1585: the person's `document_send` feature (Not sent, Delivery, bulk Send) and `document_actions` (the document page). */
   documentFeatures?: { send?: boolean; actions?: boolean };
+  /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
+  taxDetailsRequired?: boolean;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
   /**
@@ -1180,6 +1182,7 @@ export class FakeApi {
   private readonly issuedZips = new Map<string, Record<string, Json>[]>();
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
+  private readonly taxDetailsRequired: boolean;
   /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
   private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
@@ -1358,6 +1361,7 @@ export class FakeApi {
     this.documentFeatures = seed.documentFeatures;
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
+    this.taxDetailsRequired = seed.taxDetailsRequired === true;
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
@@ -2786,7 +2790,7 @@ export class FakeApi {
       return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
     };
     const managed = this.malafatMissing;
-    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])]);
+    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...(this.taxDetailsRequired && this.identity && this.identity.gapsOf(profileId!).length > 0 ? ['TAX_IDENTITY'] : [])]);
     // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
     const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
     const missingItems = () =>
@@ -2799,6 +2803,7 @@ export class FakeApi {
         canIssue: missing.length === 0,
         missing,
         fields: gapsOf(),
+        ...(missing.includes('TAX_IDENTITY') ? { taxIdentityFields: this.identity!.gapsOf(profileId!), ownerRemindedAt: this.identity!.remindedAt(profileId!) } : {}),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
         hasSignature: !!state.signImages.signature,

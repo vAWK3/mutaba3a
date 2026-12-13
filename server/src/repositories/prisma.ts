@@ -19,6 +19,7 @@ import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
+import { prismaForm101 } from './prisma-form101.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
@@ -6748,6 +6749,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantMessages = prismaAccountantMessages(() => this.prisma);
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
+  /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
+  readonly form101 = prismaForm101(() => this.prisma);
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
   /** MUT-507 (epic MUT-1294): the invoice inbox. */
   readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
