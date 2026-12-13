@@ -163,3 +163,80 @@ test('a client has a country; abroad the tax number is free text; a client with 
     expect(api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))?.body).toMatchObject({ country: 'DE' });
   });
 });
+
+/** MUT-1856 (epic MUT-1401, ADR-541): a business profile fills its own tax details before it issues. Written with the build, not run yet. */
+const taxWorld = (role?: 'BOOKKEEPER') =>
+  new FakeApi({
+    profiles: [role ? { ...office(OFFICE_A, 'Nour Studio'), owned: false, firm: true, role } : office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    identity: { [OFFICE_A]: {} },
+    taxDetailsRequired: true,
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '4250.00', currency: 'ILS', date: daysAgo(1) }],
+  });
+
+test('an owner fills the missing tax details in the issue drawer and Issue saves them and issues', { tag: '@portal.issuing.issue-profile-tax-identity-missing-owner' }, async ({ page, step }) => {
+  const api = taxWorld();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open To issue and choose Issue on an owed of a business whose tax details are empty', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Read the card at the top of the drawer', async () => {
+    const card = drawer.getByTestId('tax-details-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Business type')).toBeVisible();
+    await expect(card.getByTestId('tax-details-legalName')).toBeVisible();
+    await expect(drawer.getByTestId('issue-blocked')).toHaveCount(0);
+  });
+
+  await step('Press Issue with the fields empty', async () => {
+    await drawer.getByTestId('issue-submit').click();
+    await expect(drawer.getByText('Needed to issue').first()).toBeVisible();
+    expect(api.last('POST', /^\/v1\/issued-documents$/)).toBeUndefined();
+    expect(api.last('PUT', /tax-identity$/)).toBeUndefined();
+  });
+
+  await step('Choose Company, type the legal name and a company number, then choose Issue the tax invoice', async () => {
+    const card = drawer.getByTestId('tax-details-card');
+    await card.getByLabel('Company', { exact: true }).check();
+    await card.getByTestId('tax-details-legalName').fill('Nour Studio Ltd');
+    await card.getByTestId('tax-details-companyNumber').fill('515234566');
+    await expect(card.getByText('Not a valid number')).toBeVisible();
+    await card.getByTestId('tax-details-companyNumber').fill('515234565');
+    await drawer.getByTestId('issue-submit').click();
+    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    expect(api.last('PUT', /tax-identity$/)?.body).toEqual({ businessType: 'COMPANY', legalName: 'Nour Studio Ltd', companyNumber: '515234565' });
+    expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE' });
+  });
+});
+
+test('a bookkeeper sees what is missing, cannot issue, and reminds the owner once', { tag: '@portal.issuing.issue-profile-tax-identity-missing-bookkeeper' }, async ({ page, step }) => {
+  const api = taxWorld('BOOKKEEPER');
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  const card = drawer.getByTestId('tax-details-card');
+
+  await step('Open To issue as a bookkeeper and choose Issue on an owed of a business whose tax details are empty', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Read the card', async () => {
+    await expect(card.getByTestId('tax-details-missing')).toContainText('Missing: Business type · Legal name');
+    await expect(card.getByRole('textbox')).toHaveCount(0);
+    await expect(drawer.getByTestId('issue-submit')).toBeDisabled();
+    await expect(drawer.getByRole('button', { name: 'Preview the PDF' })).toBeVisible();
+  });
+
+  await step('Choose Remind the owner', async () => {
+    await card.getByTestId('tax-details-remind').click();
+    await expect(card.getByTestId('tax-details-reminded')).toContainText(/Reminder sent · \d\d:\d\d/);
+    await expect(card.getByTestId('tax-details-remind')).toHaveCount(0);
+    expect(api.log.filter((l) => l.method === 'POST' && /tax-identity\/remind$/.test(l.path))).toHaveLength(1);
+  });
+});

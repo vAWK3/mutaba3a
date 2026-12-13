@@ -32,6 +32,10 @@ import { ProjectPicker } from './ProjectPicker';
 import { MalafatFixLink } from './MalafatFix';
 import { useMalafatReturn } from '../data/malafatReturn';
 import { MalafatMissing } from './MalafatMissing';
+import { MissingTaxDetailsCard } from './MissingTaxDetailsCard';
+import { useTaxDetailsCard } from '../data/useTaxDetailsCard';
+import { onlyTaxIdentityMissing, taxDetailsRoleOf, taxIdentityRefusal } from '../data/taxDetailsGap';
+import { profilePagePath } from '../shell/youRoutes';
 import { firstFix, isManagedInMalafat } from '../data/malafatFirm';
 import { useProjectDirectory } from '../data/queries';
 import { allocationDigits } from './expenseForm/useHostedExpenseForm';
@@ -312,7 +316,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
   // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
   const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
-  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat || fxUnavailable ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
+  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat || taxIdentityRefusal(refusal) || fxUnavailable ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
 
   // MUT-711 (ADR-273): the preview says the invoice needs an allocation number MTB3A can't request. Issue waits for a
   // well-formed number, sent with the invoice number it was requested for (a preview, never a reservation).
@@ -360,10 +364,31 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     return saved.id;
   };
 
+  // MUT-1856 (ADR-541, wireframe A): a business profile whose tax details are incomplete fills them in the card at the top; Issue writes them, then issues.
+  const taxRole = taxDetailsRoleOf(profile, me?.user.id ?? null);
+  const taxCardOn = !managed && !!setup.data && !setup.data.canIssue && onlyTaxIdentityMissing(setup.data) && taxRole !== null;
+  const taxFixer = taxCardOn && taxRole !== 'bookkeeper';
+  const taxCard = useTaxDetailsCard(profile, setup.data!, taxFixer);
+  const cardShown = useRef(false);
+  useEffect(() => {
+    if (!taxCardOn || cardShown.current || !taxRole) return;
+    cardShown.current = true;
+    void trackPortal('tax_details_required_shown', { role: taxRole, missing_count: setup.data?.taxIdentityFields?.length ?? 0, malafat: false });
+  }, [taxCardOn, taxRole, setup.data?.taxIdentityFields?.length]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
+    if (taxCardOn && taxRole === 'bookkeeper') return;
+    if (taxFixer) {
+      if (!taxCard.ready) {
+        taxCard.flag();
+        return;
+      }
+      if (!body) return;
+    }
     if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || (needsMatter && !matterId)) return;
+    if (taxFixer && !(await taxCard.save())) return;
     let chosen = withPaidPart(body);
     const writesAccount = lineShown && ((transferChoice.kind === 'other' && transferChoice.printNext) || (transferChoice.kind === 'added' && transferChoice.saveNext));
     if (writesAccount) {
@@ -409,8 +434,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           onIssued(doc);
         },
         onError: (error) => {
-          if (managed && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
-          if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(apiErrorReason(error) ?? error.code), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
+          if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
+          if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
             setAllocationInput('');
@@ -455,7 +480,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-727 (ux F4): what a Malafat firm lacks is fixed in Malafat: the form stays usable under the banner, and the footer offers the fix.
   const missingInMalafat = managed && blocked;
   const fix = missingInMalafat ? firstFix(setup.data?.missingItems) : null;
-  const closed = blocked && !managed;
+  const closed = blocked && !managed && !taxCardOn;
 
   return (
     <Drawer
@@ -519,9 +544,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <Button
                 type="submit"
                 form={formId}
-                isLoading={issue.isPending}
+                isLoading={issue.isPending || taxCard.saving}
                 keepLabelWhileLoading
-                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate}
+                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || (taxCardOn && taxRole === 'bookkeeper')}
                 aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : undefined}
                 data-testid="issue-submit"
               >
@@ -535,13 +560,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     >
       {closed ? (
         <div className="hp-issue-blocked" role="status" data-testid="issue-blocked">
-          <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => t(`hosted.invoicing.steps.${m === 'DETAILS' ? 'details' : 'numbering'}`)).join(' · ') })}</p>
+          <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => m === 'TAX_IDENTITY' ? t('hosted.taxIdentity.title') : t(`hosted.invoicing.steps.${m === 'DETAILS' ? 'details' : 'numbering'}`)).join(' · ') })}</p>
           <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`}>
             {t('hosted.issue.openSetup')}
           </Link>
+          {setup.data!.missing.includes('TAX_IDENTITY') && taxRole !== null && taxRole !== 'bookkeeper' && (
+            <Link className="hp-link" to={profilePagePath(profile.id, profile.id, 'business')} data-testid="open-business-details">
+              {t('hosted.taxIdentity.title')}
+            </Link>
+          )}
         </div>
       ) : (
         <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined}>
+          {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
@@ -817,7 +848,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </p>
           )}
           {/* MUT-1617: the details the server still lacks (`fields`) are flagged on the Details step it opens. */}
-          {!managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
+          {!managed && !taxIdentityRefusal(refusal) && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
             <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`} search={{ step: 'details' }} onClick={() => void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) })}>
               {t('hosted.issue.openSetup')}
             </Link>

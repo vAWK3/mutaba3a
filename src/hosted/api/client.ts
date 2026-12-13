@@ -424,6 +424,8 @@ export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
 export type ProfileActivity = Schemas['ProfileActivity'];
 export type TaxIdentityField = Schemas['TaxIdentityField'];
+export type TaxIdentityIssuingField = Schemas['TaxIdentityIssuingField'];
+export type TaxDetailsReminder = Schemas['TaxDetailsReminder'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];
 export type ProfileTypeChange = Schemas['ProfileTypeChange'];
@@ -1736,6 +1738,8 @@ export const api = {
   taxIdentityIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/id-number`),
   taxIdentityLater: (profileId: string) => request<TaxIdentity>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/later`),
   taxIdentitySeen: (profileId: string) => request<void>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/seen`),
+  /** MUT-1853 (Q4): a bookkeeper reminds the owners to complete the tax details; once a day per profile, the second call sends nothing. */
+  remindTaxDetailsOwner: (profileId: string) => request<TaxDetailsReminder>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/remind`),
   profileTypeChangePreview: (profileId: string, to: ProfileType) =>
     request<ProfileTypeChange>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/type-change`, { query: { to } }),
   // MUT-373: yourself to leave a profile you co-own, a co-owner to remove them (the creator only); attempt-scoped key.

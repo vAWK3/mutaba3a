@@ -89,7 +89,8 @@ export function issueRefusalCode(reason: string | undefined): string {
 export type AllocationStepEvent = 'allocation_manual_entered' | 'allocation_step_abandoned';
 export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
-export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
+export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later' | 'tax_details_required_shown' | 'tax_details_owner_reminded';
+/* MUT-1856 (contract 2.140.0): `tax_details_required_shown` (role, missing_count, malafat) and `tax_details_owner_reminded` (missing_count); never a number or a name. */
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
 export type ClientSearchEvent = 'client_search_used';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
