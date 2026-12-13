@@ -38,6 +38,10 @@
         "title": "Received? Two taps.",
         "body": "The amount left and today's date are filled in. Tap {action}."
       },
+      "cheques": {
+        "title": "Every cheque, to the end.",
+        "body": "Scan or type the cheques you receive and pay with. Follow each to deposited, cleared or bounced; a bounced one reopens what's owed."
+      },
       "businesses": {
         "title": "Every business you run.",
         "body": "Each business its own profile, your personal one kept apart. Switch in one tap."
