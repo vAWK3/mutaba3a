@@ -5672,6 +5672,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-835 — Malafat link with two-step sign-in on (2026-12-04, run: memory + Postgres)
 - `server/src/__tests__/routes-malafat-sign-in.test.ts` (MUT-835 cases), `server/src/repositories/__tests__/store-malafat-link-second-step.test.ts`, `src/hosted/pages/auth/malafat/__tests__/MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
 
+## MUT-710 gap 3 addendum (2026-12-13)
+- `server/src/__tests__/routes-tax-authority-attack.test.ts`: a forged callback state writes one `connect_failed`/`bad_state` line with no person, code or state; a burst from one IP opens one high incident and one `attack_suspected` (`callback:3`); another IP and a bare visit are not counted.
+- Store contract: `callback` counter scope is separate from `ip`/`site`.
+
 ## MUT-1151 — attack alerts and the incident register (2026-12-04, run: memory + Postgres + terraform test)
 - `server/src/__tests__/routes-security-alerts.test.ts`: new device mailed and shown once (first and known quiet), one mail per kind an hour, lockout alert + low incident, 3 wrong second steps + second-step lockout (medium), operator reset in-app only + incident, seen-through never marks the future, IP and site bursts at the threshold (one log line, no raw IP in the record), new window counts again, admin list/close, two-step coverage.
 - `server/src/security/__tests__/device.test.ts`: families, labels, digest stability across versions.
