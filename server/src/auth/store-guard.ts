@@ -723,6 +723,7 @@ export const STORE_ACCESS: StoreAccess = {
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    inRangePage: { read: 'issuing' },
     countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-1184: SEND copies and the consent log.

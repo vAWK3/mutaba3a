@@ -74,7 +74,7 @@ export interface JournalInput {
   /** A credit note's tax invoice: id → type and number. */
   originals: ReadonlyMap<string, { docType: string; number: number }>;
   /** Tax invoices (ids) whose Owed is settled by payments and credit notes; a tax invoice not listed posts nothing. */
-  settled: ReadonlySet<string>;
+  settled: { has(id: string): boolean };
   /** Refund id → what went back to the client. */
   refunds: ReadonlyMap<string, JournalRefund>;
 }

@@ -6604,3 +6604,14 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Guards: `server/src/auth/__tests__/document-notes-guard.test.ts` (member session, API key, read and write grant, share link, period download, agent); `accountant-store-guard.test.ts`, `accountant-route-matrix.test.ts`, `route-security.test.ts` updated.
 - Store contract: `server/src/repositories/__tests__/store-contract-document-notes.ts` on memory and Postgres (`store-prisma-document-notes.test.ts`, test:db); the retention contract sweeps a note with its document and the purge keeps it without its author.
 - Release-QA: none in this ticket (server only); recorded with the portal and phone tickets (`portal.income.document-notes`, MUT-1909/1910).
+
+## MUT-875 — the uniform file streamed (2026-12-13, TD-323)
+
+| Layer | File | Covers |
+|---|---|---|
+| Golden | `server/src/jurisdictions/il/uniform-file/__tests__/stream.golden.test.ts` | the streamed INI and BKMVDATA are byte for byte `reference-export.ts` (the builder as it was) over a generated range (every type, history, expenses, credit notes of open invoices, walk-in and foreign customers): pages of 1, 7, 64, 500 and 10,000; documents only; an exempt dealer; a range from the first day; an empty range; 3,000 documents; BKMVDATA in chunks under 130 KB; a too-wide document named before any byte |
+| Route golden | `server/src/__tests__/uniform-file-fixture.test.ts`, `…-fixture-fx.test.ts` | the real route's zip (a year of every type; the foreign-currency fixture) against the frozen builder over the same store, INI and BKMVDATA byte for byte, and a later range whose opening balances come from the history |
+| Source | `server/src/__tests__/uniform-file-source.test.ts` | pages of 3 on the memory store and on Postgres (test:db): file order, journal order (a merge of the types by date), whole documents equal to `inRange`, history, a credit note's original; the route's file equals the frozen builder for three ranges |
+| Store contract | `store-contract-issuing.ts` (`inRangePage`) | by number and by date, keyset, pages of 1, 2, 6, 100, the range's bounds, one type, another profile's documents left out; memory and Postgres |
+| Package | `…/__tests__/package.test.ts` | the zip stream: INI.TXT, BKMVDATA.zip (BKMVDATA.TXT) and report.html |
+| Memory | `server/src/__tests__/bench/uniform-file-memory.ts` | peak heap and RSS of the streamed path and of the old in-memory path over 10k, 50k and 100k generated documents in a scratch Postgres database (numbers in the CHANGELOG) |

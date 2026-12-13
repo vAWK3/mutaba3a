@@ -3063,3 +3063,12 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### Form 101 employer parts (MUT-1905)
 `pages/employees/Form101Part.tsx` (the employee drawer's part: invite pane, versions), `Form101Waiting.tsx` (the group at the top of Employees), `Form101ReviewDrawer.tsx` (wide review: U/A, reject, read-only), `useForm101Chips.tsx` (problem chips), `form101Rules.ts`, `data/form101Queries.ts`. The phone (MUT-1907) mirrors them natively over the same API.
+
+## MUT-875 — the uniform file streamed
+| Where | Exports | Used by |
+|---|---|---|
+| `server/src/issuing/uniform-file-source.ts` | `storeUniformFileSource(store, orgId, range, pageSize?)`, `EARLIEST_ISSUING_DATE` | `routes/issuing.ts` (`uniformFileOf`: the download, the Tax Authority send, the closed profile's archive) |
+| `server/src/jurisdictions/il/uniform-file/stream.ts` | `prepareUniformFile`, `memoryUniformFileSource`, types `UniformFileSource`, `UniformFilePage`, `UniformFileStreamBooks`, `PreparedUniformFile` | `il/uniform-file/statutory-file.ts` (`build`), tests |
+| `server/src/jurisdictions/il/uniform-file/zip.ts` | `uniformFileZipStream` (the zip as chunks) | `statutory-file.ts` |
+| `server/src/http/collect-bytes.ts` | `collectBytes` (chunks to one array) | the Tax Authority send (BKMVDATA whole), the archive |
+| `IssuingRepository.inRangePage` | one page of one type, by number or by date, keyset | `storeUniformFileSource` |

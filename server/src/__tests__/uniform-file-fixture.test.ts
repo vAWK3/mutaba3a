@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { UNIFORM_FILE_HOUSE_PLACEHOLDER } from '../jurisdictions/il/uniform-file/export.js';
+import { expectStreamedFile } from './helpers/uniform-reference.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -150,6 +151,12 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
     const total = (start: number) => b110.reduce((sum, r) => sum + BigInt(r.slice(start, start + 15)), 0n);
     expect(total(292)).toBe(total(307));
     expect(total(277)).toBe(0n);
+
+    // MUT-875: byte for byte the file the in-memory builder makes of the same documents, and again for a later range, whose opening balances come from the history.
+    await expectStreamedFile(h.store, profileId, { zip, range: { from: day(0), to: day(DAYS - 1) }, producedAt: h.now(), house: HOUSE });
+    const later = new Uint8Array(await (await h.app.request(`/v1/issuing/uniform-file?from=${day(200)}&to=${day(DAYS - 1)}&lang=he`, { headers: on })).arrayBuffer());
+    const laterFile = await expectStreamedFile(h.store, profileId, { zip: later, range: { from: day(200), to: day(DAYS - 1) }, producedAt: h.now(), house: HOUSE });
+    expect(laterFile.reference.trialBalance?.rows.some((r) => r.opening !== 0n)).toBe(true);
 
     if (OUT) {
       mkdirSync(OUT, { recursive: true });
