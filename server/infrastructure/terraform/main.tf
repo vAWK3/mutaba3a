@@ -53,6 +53,8 @@ locals {
   trial_mail_job = "mutaba3a-trial-mail${local.suffix}"
   # MUT-735 (ADR-281 §12): the daily usage retention (events 13 months, counters 25, route statistics 90 days).
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
+  # MUT-1962 (ADR-554): the daily business identity drift count.
+  business_identity_drift_job = "mutaba3a-business-identity-drift${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
   # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
@@ -1215,6 +1217,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1962 (ADR-554): one business identity; off = nothing changes. On only after the MUT-1963 reconcile has run.
+        dynamic "env" {
+          for_each = var.one_business_identity ? { ONE_BUSINESS_IDENTITY = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1853 (ADR-541): tax details required; off = nothing changes. On only after the phone build with MUT-1857/1858 is live.
         dynamic "env" {
           for_each = var.tax_details_required ? { TAX_DETAILS_REQUIRED = "true" } : {}
@@ -2025,6 +2035,36 @@ resource "google_cloud_scheduler_job" "usage_prune" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/usage/prune"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1962 (ADR-554): the daily drift count, 03:50 Jerusalem: business profiles whose printed identity (issuer details)
+# differs from Business details and the profile address. Read-only, counts only; a warning in the log when any differ.
+# Created only while one_business_identity is on (the route answers 404 otherwise).
+resource "google_cloud_scheduler_job" "business_identity_drift" {
+  count            = var.one_business_identity ? 1 : 0
+  project          = var.project_id
+  name             = local.business_identity_drift_job
+  region           = var.region
+  description      = "Daily business identity drift count (MUT-1962)."
+  schedule         = "50 3 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "120s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-identity/drift"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

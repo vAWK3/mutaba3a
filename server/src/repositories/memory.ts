@@ -1,3 +1,4 @@
+import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -109,6 +110,7 @@ import type {
   VatSweepPerson,
   VatSweepTarget,
   IssuingRepository,
+  IssuerIdentityRow,
   JsonObject,
   IssuingRetentionAction,
   IssuingRetentionEventRecord,
@@ -776,7 +778,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((o) => profileOwnerOf(o) === userId)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
         .map((o) => ({ ...o })),
-    updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit) => {
+    updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit, issuerCopy) => {
       const org = this.orgs.get(id);
       // MUT-373 (OV2): the creator, or a co-owner — ownsProfile, the same rule the Postgres query spells out.
       if (!org || !ownsProfile(org, ownerUserId, this.members.get(membershipKey(ownerUserId, id))?.role ?? null)) return { kind: 'not_found' };
@@ -799,6 +801,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
       const payByTransfer = payByTransferWrite(org, patch.profileType ?? from, patch.customersPayByTransfer);
       if (payByTransfer === 'refuse') return { kind: 'not_business' };
+      // MUT-1962: so is its address (Business details own it, ADR-554).
+      if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
@@ -809,7 +813,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
       if (payByTransfer === null) delete org.customersPayByTransfer;
       else if (payByTransfer !== undefined) org.customersPayByTransfer = payByTransfer;
+      if (patch.address !== undefined) Object.assign(org, patch.address);
       org.version += 1;
+      if (issuerCopy) this.applyIssuerCopy(id, issuerCopy, at);
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
       return { kind: 'updated', record: { ...org }, typeChange: typeChange?.impact ?? null };
@@ -2316,6 +2322,15 @@ export class MemoryLedgerStore implements LedgerStore {
     return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
   }
 
+  /** MUT-1962 (ADR-554): the owners' copy onto the issuer details, as Postgres' `applyIssuerCopy` (version + 1 on a change). */
+  private applyIssuerCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void {
+    const issuer = this.issuerMap.get(organizationId);
+    const changed = copyChanges(issuer ?? null, copy);
+    if (!issuer || changed.length === 0) return;
+    for (const f of changed) Object.assign(issuer, { [f]: copy[f] });
+    Object.assign(issuer, { version: issuer.version + 1, updatedAt: at });
+  }
+
   /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
   private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, at: Date): void {
     const org = this.orgs.get(organizationId);
@@ -2324,6 +2339,17 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly issuing: IssuingRepository = {
+    identityRows: async (after, limit) => {
+      const ids = [...this.issuerMap.keys()].filter((id) => after === null || id > after).sort();
+      const out: IssuerIdentityRow[] = [];
+      for (const organizationId of ids.slice(0, limit)) {
+        const org = this.orgs.get(organizationId);
+        const issuer = this.issuerMap.get(organizationId)!;
+        const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
+        out.push({ organizationId, business, issuer: { legalName: issuer.legalName, dealerType: issuer.dealerType, vatId: issuer.vatId, address: issuer.address, city: issuer.city, country: issuer.country, updatedAt: issuer.updatedAt }, identity: await this.taxIdentities.get(organizationId), address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null } });
+      }
+      return out;
+    },
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);
       return r ? { ...r } : null;
@@ -7975,6 +8001,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!issuer || (issuer.legalName === legalName && issuer.dealerType === dealerType)) return;
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
+    applyCopy: (organizationId, copy, at) => this.applyIssuerCopy(organizationId, copy, at),
   });
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));

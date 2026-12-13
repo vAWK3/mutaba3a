@@ -824,6 +824,9 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited), `POST …/seen`: the owner's write with `by: ACCOUNTANT`, plus `changedByClient` per accountant. No approve step.
 - Each accountant save that changed something mails every owner once (`tax-identity-changed`, field names only, accountant-notices); in the app the owner sees «غيّره المحاسب» on those fields until they open Business details. Screens: MUT-1412 (portal), MUT-1438 (phone), MUT-1409/1437 (owner).
 
+## MUT-1962 — One business identity (2026-12-13, ADR-554, MUT-1949, epic MUT-566), dark behind `ONE_BUSINESS_IDENTITY`
+- Business details (`profile_tax_identities`) own the legal name, type and printed number; the profile owns its address (`PATCH /v1/profiles` `address`). `issuer_details.legalName/dealerType/vatId/address/city` are a copy every owner write sets in the same transaction (`business-identity/compose.ts`, `applyIssuerCopy`). `PUT /v1/issuer` writes an old client's values through to the owners. The setup read carries `identity` for the Invoicing step's done rows. A change to what prints needs the second step once invoicing is set up. Daily drift count `POST /jobs/v1/business-identity/drift`. Screens: MUT-1964 (portal), MUT-1965 (phone); reconcile: MUT-1963.
+
 ## MUT-1853 — Tax details required (2026-12-12, ADR-541, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
 - A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
 

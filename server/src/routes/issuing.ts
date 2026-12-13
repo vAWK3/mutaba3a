@@ -61,7 +61,11 @@ import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import { customerTaxIdRequiredToIssue, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
+import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
+import { issuerCopyOf, printedNumberOf } from '../business-identity/compose.js';
+import { addressFromIssuer, asIssuerFieldError, identityPatchFromIssuer } from '../business-identity/write-through.js';
+import { openIdNumber, writeTaxIdentity } from '../tax-identity/service.js';
+import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
@@ -82,6 +86,7 @@ import {
   IssuedDocumentSchema,
   IssuerDefaultsRequestSchema,
   IssuerDetailsRequestSchema,
+  type IssuerDetailsRequest,
   IssuerDetailsSchema,
   IssuingCounterSchema,
   IssuingGapsSchema,
@@ -522,7 +527,7 @@ export interface IssuingFx {
   logger?: Pick<Logger, 'warn'>;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null): OpenAPIHono<AppEnv> {
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-667 (ADR-544): the official rates a foreign-currency document is issued at; no `fx` = the stored rates only.
   const rateDeps: RepresentativeRateDeps = { store, url: fx?.url ?? null, timeoutMs: fx?.timeoutMs ?? 5000, attempts: new Map(), ...(fx?.fetch ? { fetch: fx.fetch } : {}), ...(fx?.logger ? { logger: fx.logger } : {}), ...(fx?.now ? { now: fx.now } : {}) };
@@ -781,13 +786,98 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * TAX_DETAILS_REQUIRED is on (`on` false: nothing is read and nothing is added to any answer). A personal profile has none.
    */
   async function taxIdentityOf(c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null): Promise<{ on: boolean; gaps: TaxIdentityField[]; ownerRemindedAt: Date | null }> {
-    if (!c.get('taxDetailsRequired') || !c.get('clientIdentity') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
+    // MUT-1962 (ADR-554): with one business identity the name, type and number print from it, so they gate issuing too.
+    if (!(c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) || !c.get('clientIdentity') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
     const facts = await store.taxIdentities.issuingFactsOf(organization.id);
     const pack = issuer ? packFor(issuer.country) : defaultPack();
     return { on: true, gaps: taxIdentityGaps(facts, pack.taxIdentity.requiredForIssuing), ownerRemindedAt: facts?.ownerRemindedAt ?? null };
   }
 
   const taxIdentityGapsOf = async (c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null) => (await taxIdentityOf(c, organization, issuer)).gaps;
+
+  /** MUT-1962 (ADR-554): one business identity applies here: the flag, a vault, and a profile whose setup Malafat does not manage. */
+  function oneIdentityOn(c: Context<AppEnv>, organization: Organization): boolean {
+    return c.get('oneBusinessIdentity') && identityVault !== null && isBusinessProfile(organization) && !managedByOf(organization, c.get('malafatFirmIssuing'));
+  }
+
+  /**
+   * MUT-1962 (ADR-554, D8): PUT /v1/issuer while Business details own the identity. What the body holds that differs from
+   * the owners is written to them first (their rules and refusals, named by the issuer field); the details then save
+   * with the owners' copy and the body's contacts. A body without the identity (a new client) takes it from the owners;
+   * without a printable name and number yet, 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.
+   */
+  async function saveIssuerFromOwners(c: Context<AppEnv>, organization: Organization, body: IssuerDetailsRequest, expectedVersion: number | null): Promise<IssuerDetailsRecord> {
+    const vault = identityVault!;
+    const { user } = c.get('identity');
+    const now = c.get('now')();
+    const current = await store.issuing.getIssuer(organization.id);
+    if (expectedVersion === null && current) throw versionMismatch(current.version);
+    if (expectedVersion !== null && !current) throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
+    if (current && current.version !== expectedVersion) throw versionMismatch(current.version);
+    const country = body.country ?? current?.country ?? DEFAULT_COUNTRY;
+    assertLive(c.get('invoicingJurisdictions'), country);
+    if (current && country !== current.country && (await store.issuing.counters(organization.id)).some((k) => k.next > k.start)) {
+      throw new ApiError('CONFLICT', 'The country cannot be changed after the first document', { reason: 'COUNTRY_LOCKED', field: 'country' });
+    }
+    const pack = packFor(country);
+    const vatId = body.vatId === undefined ? undefined : pack.taxId.normalize(body.vatId);
+    if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
+    const identity = await store.taxIdentities.get(organization.id);
+    const patch = identityPatchFromIssuer({ legalName: body.legalName, vatId, dealerType: body.dealerType }, identity, openIdNumber(vault, identity));
+    if (Object.keys(patch).length > 0) {
+      const written = await writeTaxIdentity(store, vault, { organization, userId: user.id, by: 'OWNER', patch, expectedVersion: identity?.version ?? null, now, copy: {} }).catch((err: unknown) => {
+        throw asIssuerFieldError(err);
+      });
+      if (written.changedFields.length > 0) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields: written.changedFields, as: 'issuer' }, requestId: c.get('requestId') });
+    }
+    const address = addressFromIssuer(body, organization, country);
+    if (address) {
+      const moved = await store.organizations.updateOwned(organization.id, user.id, organization.version, { address }, null, now, { actorId: user.id, requestId: c.get('requestId'), fields: ['address'], preset: null }, { address: address.addressLine1!, city: address.city! });
+      if (moved.kind === 'stale') throw versionMismatch(moved.record.version);
+      if (moved.kind !== 'updated') throw new ApiError('NOT_FOUND', 'Profile not found');
+    }
+    const owners = await store.taxIdentities.get(organization.id);
+    const profile = address ? ((await store.organizations.getById(organization.id)) ?? organization) : organization;
+    const copy = issuerCopyOf(owners, openIdNumber(vault, owners), profile, country);
+    const legalName = copy.legalName ?? current?.legalName;
+    const printed = copy.vatId ?? current?.vatId;
+    const dealerType = copy.dealerType ?? current?.dealerType;
+    if (!legalName || !printed || !dealerType) {
+      const fields = taxIdentityGaps(issuingFactsOf(owners), pack.taxIdentity.requiredForIssuing);
+      throw new ApiError('CONFLICT', 'Complete the business details first', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: ['TAX_IDENTITY'], fields: [], taxIdentityFields: fields });
+    }
+    const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference, accent: current.accent, signLine: current.signLine, signerName: current.signerName } : DEFAULTS;
+    const place = copy.address !== undefined ? { address: copy.address, city: copy.city ?? null } : { address: body.address !== undefined ? body.address : (current?.address ?? null), city: body.city !== undefined ? body.city : (current?.city ?? null) };
+    const input: IssuerDetailsInput = { ...kept, legalName, vatId: printed, vatIdScheme: pack.taxId.scheme, country, dealerType, ...place, phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
+    // The owners' write may have moved the details' version on: the If-Match was checked above, before it.
+    const fresh = await store.issuing.getIssuer(organization.id);
+    const result = await store.issuing.putIssuer(organization.id, input, fresh ? fresh.version : null, now);
+    if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
+    if (result.kind === 'stale') throw versionMismatch(result.record.version);
+    await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
+    return result.record;
+  }
+
+  /**
+   * MUT-1962 (ADR-554): what Business details hold, for the Invoicing step to show as done (the setup read, flag on).
+   * The ID number is never here: a dealer's printed ID shows as its last 4.
+   */
+  async function identityBlockOf(organization: Organization, issuer: IssuerDetailsRecord | null) {
+    const record = await store.taxIdentities.get(organization.id);
+    const pack = issuer ? packFor(issuer.country) : defaultPack();
+    const gaps = taxIdentityGaps(issuingFactsOf(record), pack.taxIdentity.requiredForIssuing);
+    const number = printedNumberOf(record, record?.idNumberSealed ? (record.idNumberLast4 ?? '') : null);
+    const address = organization.addressLine1 && organization.city ? { line1: organization.addressLine1, city: organization.city } : null;
+    return {
+      legalName: record?.legalName ?? null,
+      businessType: record?.businessType ?? null,
+      number: number ? { kind: number.kind, value: number.kind === 'idNumber' ? null : number.value, last4: number.kind === 'idNumber' ? (record?.idNumberLast4 ?? '') : number.value.slice(-4) } : null,
+      address,
+      gaps,
+      addressMissing: address === null,
+      complete: gaps.length === 0 && address !== null,
+    };
+  }
 
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {
     const issuer = await store.issuing.getIssuer(organizationId);
@@ -1011,6 +1101,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'setup');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
+      // MUT-1962 (ADR-554): Business details own the identity; this save writes through to them (old phone builds, D8).
+      if (oneIdentityOn(c, organization)) return c.json(serializeIssuer(await saveIssuerFromOwners(c, organization, body, expectedVersion)), 200);
+      if (body.vatId === undefined) throw new ApiError('VALIDATION_FAILED', 'vatId is required', { field: 'vatId' });
+      if (body.dealerType === undefined) throw new ApiError('VALIDATION_FAILED', 'dealerType is required', { field: 'dealerType' });
       // MUT-646: the defaults have their own step (PUT /v1/issuer/defaults); saving the details keeps them.
       const current = expectedVersion === null ? null : await store.issuing.getIssuer(organization.id);
       // MUT-740 (ADR-287 D1, D4): the country is chosen here, live, locked after the first document; an Israeli number's check digit counts.
@@ -1289,6 +1383,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       fields: required ? [] : detailsGaps(issuer),
       ...taxIdentityFieldsOf(identity.gaps),
       ...(identity.on ? { ownerRemindedAt: identity.ownerRemindedAt?.toISOString() ?? null } : {}),
+      ...(!brand && oneIdentityOn(c, organization) ? { identity: await identityBlockOf(organization, issuer) } : {}),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
       hasSignature: !!setup?.signatureId,

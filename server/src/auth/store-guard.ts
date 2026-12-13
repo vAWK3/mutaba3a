@@ -676,6 +676,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-161; MUT-194 (ADR-075) adds the optimistic update and the soft delete.
   // MUT-568 (ADR-260): the issuing core. `issue` posts its own Owed/Received/credit inside the issuing domain's write.
   issuing: {
+    // MUT-1962 (ADR-554): the drift count's scan, a job beneath the guard.
+    identityRows: 'operator',
     getIssuer: { read: 'issuing' },
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.

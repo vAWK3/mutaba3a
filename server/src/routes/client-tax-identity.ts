@@ -104,7 +104,7 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
     async (c) => {
       const { organization, grant, userId } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
-      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'ACCOUNTANT', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now });
+      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'ACCOUNTANT', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now, ...(c.get('oneBusinessIdentity') ? { copy: {} } : {}) });
       if (written.changedFields.length > 0) {
         await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields });
         await mailOwners(c, organization, userId, written.changedFields as TaxIdentityMailField[], written.record.version);

@@ -1,3 +1,4 @@
+import type { IssuerIdentityCopy } from '../business-identity/compose.js';
 import type { SealedIdNumber } from '../repositories/ports.js';
 import type { FieldChanges } from './business-type.js';
 import type { TaxIdentityPlainValues } from './plan-write.js';
@@ -54,9 +55,10 @@ export interface TaxIdentityRepository {
   /**
    * `expectedVersion` null creates the row (stale when one exists); otherwise the write applies only at that version.
    * In the same transaction, when the profile has issuer details, their legal name and dealer type (`dealerTypeOf`) are
-   * set to the identity's and their version goes up (ADR-474 d2).
+   * set to the identity's and their version goes up (ADR-474 d2). MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY): with
+   * `issuerCopy`, that copy is written instead (every field it holds that differs; version + 1 once).
    */
-  put(organizationId: string, write: TaxIdentityWrite, expectedVersion: number | null, at: Date): Promise<TaxIdentityPutResult>;
+  put(organizationId: string, write: TaxIdentityWrite, expectedVersion: number | null, at: Date, issuerCopy?: IssuerIdentityCopy): Promise<TaxIdentityPutResult>;
   /** The owner chose Later: stamps `laterAt` (the row is created when absent). The version stays. */
   markLater(organizationId: string, at: Date): Promise<TaxIdentityRecord>;
   /** The owner opened Business details: stamps `ownerSeenAt` (the row is created when absent). The version stays. */

@@ -516,6 +516,13 @@ const envSchema = z.object({
    */
   TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
+   * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
+   * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the
+   * owners; the setup read carries `identity`. Off (the default): none of it. Needs CLIENT_IDENTITY.
+   */
+  ONE_BUSINESS_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
@@ -1126,6 +1133,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
   if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');

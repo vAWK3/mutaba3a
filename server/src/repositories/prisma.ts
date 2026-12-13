@@ -38,7 +38,7 @@ import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
-import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
+import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
@@ -529,7 +529,7 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     countOwnedBy: (userId) => this.prisma.organization.count({ where: ownedBy(userId) }),
     listOwnedBy: (userId) => this.prisma.organization.findMany({ where: ownedBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit) =>
+    updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit, issuerCopy) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           // MUT-182, in order (eng review D3/D4): hold the row, check owner and version, retype (uncategorize, delete,
@@ -555,6 +555,8 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
           const payByTransfer = payByTransferWrite(current, patch.profileType ?? from, patch.customersPayByTransfer);
           if (payByTransfer === 'refuse') return { kind: 'not_business' as const };
+          // MUT-1962: so is its address (Business details own it, ADR-554).
+          if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
@@ -565,7 +567,9 @@ export class PrismaLedgerStore implements LedgerStore {
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
           if (payByTransfer !== undefined) data.customersPayByTransfer = payByTransfer;
+          if (patch.address !== undefined) Object.assign(data, patch.address);
           const record = await tx.organization.update({ where: { id }, data });
+          if (issuerCopy) await applyIssuerCopy(tx, id, issuerCopy, at);
           const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
           return { kind: 'updated' as const, record, typeChange: typeChange?.impact ?? null };
@@ -2221,6 +2225,21 @@ export class PrismaLedgerStore implements LedgerStore {
    * document. A refusal throws IssueRefused so the whole transaction, counter increment included, rolls back: no gap.
    */
   readonly issuing: IssuingRepository = {
+    identityRows: async (after, limit) => {
+      const issuers = await this.prisma.issuerDetails.findMany({ where: after ? { organizationId: { gt: after } } : {}, orderBy: { organizationId: 'asc' }, take: limit, select: { organizationId: true, legalName: true, dealerType: true, vatId: true, address: true, city: true, country: true, updatedAt: true } });
+      const ids = issuers.map((i) => i.organizationId);
+      const [orgs, identities] = await Promise.all([
+        this.prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, personalOwnerUserId: true, profileType: true, addressLine1: true, city: true, postalCode: true, addressCountry: true } }),
+        this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids } } }),
+      ]);
+      const orgOf = new Map(orgs.map((o) => [o.id, o]));
+      const identityOf = new Map(identities.map((t) => [t.organizationId, toTaxIdentity(t)]));
+      return issuers.map(({ organizationId, ...issuer }) => {
+        const org = orgOf.get(organizationId);
+        const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
+        return { organizationId, business, issuer, identity: identityOf.get(organizationId) ?? null, address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null } };
+      });
+    },
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
     // MUT-1406 (ADR-474 d2): the save and the tax identity's sync (legal name, business type) are one transaction.
     putIssuer: async (organizationId, input, expectedVersion, at) => {
