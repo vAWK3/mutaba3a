@@ -78,5 +78,5 @@ features:
     expect:
       - Download a period offers Excel report, Receipts (zip) and Detailed VAT report (PCN874)
       - The ticket asks for vat-detailed over October whatever the From and To selects say, and the row reads "Detailed VAT report for October 2026, 3 sales · 2 purchases · 1 expense left out, no supplier number"
-      - The browser saves PCN874-514713288-202610.txt; period_downloaded counts place owner, file vat-detailed and 1 month
+      - The browser saves PCN874-514713288-202610.txt; period_downloaded counts place owner, file vat_detailed and 1 month
       - In Arabic the label reads «تقرير ضريبة القيمة المضافة المفصّل (PCN874)», right to left, with no horizontal overflow at 375 px

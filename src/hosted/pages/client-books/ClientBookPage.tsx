@@ -268,7 +268,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             key={`${period.from}…${period.to}…${vatOffer?.key ?? ''}`}
             mint={(type, asOf) => api.periodDownloadTicket(profileId, { type, from: period.from, to: period.to, lang: language, asOf })}
             vatDetailed={vatOffer ? { label: periodLabel(vatOffer.from, vatOffer.to, language), mint: (asOf) => api.periodDownloadTicket(profileId, { type: 'vat-detailed', from: vatOffer.from, to: vatOffer.to, lang: language, asOf }) } : null}
-            onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file, months: file === 'vat-detailed' && vatOffer ? monthsBetween(vatOffer.from, vatOffer.to) : monthsBetween(period.from, period.to) })}
+            onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file: file === 'vat-detailed' ? 'vat_detailed' : file, months: file === 'vat-detailed' && vatOffer ? monthsBetween(vatOffer.from, vatOffer.to) : monthsBetween(period.from, period.to) })}
           />
         </aside>
 

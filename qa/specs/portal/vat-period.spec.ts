@@ -183,7 +183,7 @@ test('The owner downloads the detailed VAT report of the VAT period that ended',
     await section.getByRole('button', { name: 'Download', exact: true }).click();
     expect((await download).suggestedFilename()).toBe('PCN874-514713288-202610.txt');
     await expect.poll(() => analytics.events().some((e) => e.event === 'period_downloaded'), { timeout: 15_000 }).toBe(true);
-    expect(analytics.events().find((e) => e.event === 'period_downloaded')!.properties).toMatchObject({ place: 'owner', file: 'vat-detailed', months: 1 });
+    expect(analytics.events().find((e) => e.event === 'period_downloaded')!.properties).toMatchObject({ place: 'owner', file: 'vat_detailed', months: 1 });
   });
 
   await step('In Arabic at 375 px', async () => {

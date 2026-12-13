@@ -8712,7 +8712,8 @@ export const ClientVatPeriodsResponseSchema = z
         /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
         recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
-        vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323.' }),
+        /** MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323. */
+        vatDetailed: VatDetailedPeriodSchema.nullable().optional(),
       }),
     ),
   })
@@ -8853,7 +8854,8 @@ export const PeriodStatusResponseSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443.' }),
-    vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323.' }),
+    /** MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323. */
+    vatDetailed: VatDetailedPeriodSchema.nullable().optional(),
   })
   .openapi('PeriodStatusResponse');
 

@@ -114,10 +114,14 @@ describe('MUT-1323: the detailed VAT report download', () => {
     // Made on the same day (the header's generation date), so the files agree byte for byte.
     expect(theirs).toBe(owner);
     const rows = (await h.store.audit.listByOrganization(d.profileId, 100)).filter((e) => e.action === 'period.vat_detailed_downloaded');
-    expect(rows.map((r) => r.metadata)).toEqual([
-      { type: 'vat-detailed', kind: 'member', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
-      { type: 'vat-detailed', kind: 'accountant', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
-    ]);
+    // Both rows carry the same clock time, so their order is not the test's to pin.
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.metadata)).toEqual(
+      expect.arrayContaining([
+        { type: 'vat-detailed', kind: 'member', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
+        { type: 'vat-detailed', kind: 'accountant', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
+      ]),
+    );
     for (const kind of ['member', 'accountant'] as const) {
       const guard = periodDownloadStoreGuard(kind);
       for (const [repo, method] of [['issuing', 'getIssuer'], ['issuing', 'inRange'], ['vatPeriods', 'viewsOf'], ['vendors', 'listByIds'], ['expenses', 'list']] as const) expect(() => guard.assertCanCall(repo, method)).not.toThrow();

@@ -297,8 +297,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.139.0': '300a0c32f49774193d5e4293fc4cc536e3ac17aea22d61556df126df3d35a3c4',
   // MUT-1853 (epic MUT-1401, ADR-541): tax details required: document_issue_refused.code += customer_tax_id_required, profile_tax_details_required; customer_saved += tax_id_added, abroad, where; tax_identity_answered.at += issue; customer_tax_id_required_shown, tax_details_required_shown, tax_details_owner_reminded, tax_details_reminder_opened; serverEvents.issuing_refused.reason += customer_tax_id_required. Renumbered onto MUT-1866's 2.139.0; `abroad` dropped, customer_saved.foreign (MUT-1866) says it.
   '2.140.0': 'e4257e7b5eeffe448df9b51090b56b4f9d6ae8b15d9dc8b12d858be981fae933',
-  // MUT-1323 (epic MUT-566): period_download.file gains vat-detailed (the detailed VAT report, PCN874).
-  '2.141.0': '7b1556d11ac06fdf7177a97699691cd810e634a638ad3665a6d2bc23041225cd',
+  // MUT-1323 (epic MUT-566): period_downloaded.file gains vat_detailed (the detailed VAT report, PCN874).
+  '2.141.0': 'e4feb28629721b5ab54788ca38adbce1c0af0ff8e29c1412ec676c32a24f32d7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -841,7 +841,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {

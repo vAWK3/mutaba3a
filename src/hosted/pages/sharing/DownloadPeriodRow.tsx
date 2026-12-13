@@ -118,7 +118,7 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
     }
     notePressed(OWNER_SLOT);
     postDownload(ticket.ticket);
-    void trackPortal('period_downloaded', { place: 'owner', file: type, months: monthSpan(prepared.from, prepared.to) });
+    void trackPortal('period_downloaded', { place: 'owner', file: type === 'vat-detailed' ? 'vat_detailed' : type, months: monthSpan(prepared.from, prepared.to) });
     setPrepared(null);
     setMessage({ line: { key: 'hosted.sharing.download.started' }, error: false });
   };
