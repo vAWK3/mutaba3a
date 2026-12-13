@@ -1,7 +1,7 @@
-# Form 511 (טופס נילווה לבקשה לרישום תוכנה): draft answers, Narabnd Studio Ltd
+# Form 511 (טופס נילווה לבקשה לרישום תוכנה): draft answers, Basel Sader (individual software house)
 
 Source form: `~/Downloads/טופס-נלווה-לבקשה-טופס-511-מונגש-1.pdf` (accessible version, updated 1.2024; flat PDF, no form fields).
-Copy each answer into the form. **⚠ = Basel fills in or confirms.** Prepared 2026-12-03 (MUT-567).
+Copy each answer into the form. **⚠ = Basel fills in or confirms.** Prepared 2026-12-03 (MUT-567); rewritten 2026-12-13 for Basel as the applicant, not Narabnd Studio Ltd (decision 2026-12-08, MUT-700). Applicant facts match `../filing-pack/applicant.md`; `⚠[id_number]` is Basel's ID number (it is also his VAT and income-tax file number).
 
 **File it after MUT-1156 (B100 journal) is merged and the simulator re-run**, because section ה declares double-entry
 books and the attachments must come from that run.
@@ -22,27 +22,27 @@ books and the attachments must come from that run.
 
 | שדה | תשובה |
 |---|---|
-| שם בית התוכנה | נאראבנד סטודיו בע"מ (Narabnd Studio Ltd) |
-| מספר העוסק לצורך מע"מ | 517108775 |
-| מספר התיק במס הכנסה | ⚠ |
-| כתובת (כפי שמופיעה בתוספת 1): רחוב | א-זהרא |
-| מספר בית | 18 |
+| שם בית התוכנה | באסל סאדר (Basel Sader), an individual |
+| מספר העוסק לצורך מע"מ | ⚠[id_number] |
+| מספר התיק במס הכנסה | ⚠[id_number] |
+| כתובת (כפי שמופיעה בתוספת 1): רחוב | הארון אל-רשיד |
+| מספר בית | 10 |
 | עיר | ירושלים |
-| מיקוד | ⚠ |
-| כתובת למשלוח דואר | ⚠ same as above, or a P.O. box |
-| כתובת אתר בית התוכנה | ⚠ WWW.MTB3A.COM (Narabnd has no site of its own; confirm) |
+| מיקוד | 9591310 |
+| כתובת למשלוח דואר | the same address |
+| כתובת אתר בית התוכנה | ⚠ WWW.MTB3A.COM (confirm) |
 
 ## ג. פרטי אנשי קשר
 
 | | אחראי מטעם בית התוכנה | חותם התצהיר (תוספת 1) | איש קשר נוסף |
 |---|---|---|---|
-| שם | ⚠ | ⚠ (Basel is Narabnd's named signatory on the Tax Authority forms; whether he is also its sole director is not confirmed) | ⚠ |
-| תפקיד | ⚠ | ⚠ | ⚠ |
-| טלפון | ⚠ | ⚠ | ⚠ |
-| טלפון נוסף | | | |
+| שם | באסל סאדר | באסל סאדר | הית'ם ג'ראר |
+| תפקיד | בעלים ומפתח | בעלים | רואה חשבון |
+| טלפון | 054-7979595 | 054-7979595 | 054-6269981 |
+| טלפון נוסף | אין | אין | אין |
 | פקס | — | — | — |
 
-דוא"ל להתקשרות: ⚠ INFO@MTB3A.COM (or a Narabnd address)
+דוא"ל להתקשרות: INFO@MTB3A.COM (the applicant's address; the two contacts' addresses are in `../filing-pack/applicant.md`)
 
 ## ד. חומר מצורף
 
@@ -85,10 +85,10 @@ books and the attachments must come from that run.
 
 | שדה | תשובה |
 |---|---|
-| תוכנה מגויירת | לא (developed for Israel; owned by Barmajiyat Ltd, UK, under licence to Narabnd: legal-prompt.md Q4 on how to describe this) |
+| תוכנה מגויירת | לא (developed for Israel by Barmajiyat Ltd, UK, which owns it; Basel registers it personally: legal-prompt.md Q4 and MUT-748 on how to describe this) |
 | מסופונים | ☑ לא |
 | קופה רושמת ממוחשבת (POS) | ☑ לא |
-| משלוח מסמכים ממוחשבים | ☑ כן. 1: all issued documents (חשבונית עסקה, חשבונית מס, חשבונית מס/קבלה, חשבונית מס/זיכוי, קבלה), as a PDF by email and by link. 2: ☑ כן, electronic signature of the issued PDF (MUT-641; the production certificate is in Narabnd's name) |
+| משלוח מסמכים ממוחשבים | ☑ כן. 1: all issued documents (חשבונית עסקה, חשבונית מס, חשבונית מס/קבלה, חשבונית מס/זיכוי, קבלה), as a PDF by email and by link. 2: ☑ כן, electronic signature of the issued PDF (MUT-641; whose name the production certificate carries is open, MUT-700) |
 | תוכנה אינטרנטית (WEB) | ☑ כן |
 | התוכנה חינמית / לניסיון | ☑ כן. Condition: the free Starter plan issues up to 3 documents a month and has no Tax Authority connection; allocation numbers need a paid plan (MUT-731, MUT-736) |
 
@@ -98,4 +98,4 @@ books and the attachments must come from that run.
 
 ## Signature block
 
-תאריך / שם החותם / תפקיד / חתימה: ⚠ a Narabnd signatory, with the company stamp (MUT-710 item 7).
+תאריך / שם החותם / תפקיד / חתימה: ⚠ date; באסל סאדר, בעלים; his signature. No company stamp: an individual signs (whether an individual stamp is needed is MUT-710 gap 7).
