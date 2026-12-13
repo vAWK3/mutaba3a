@@ -5,6 +5,7 @@
 - `dir` attributes: `MissingTaxDetailsCard` and Form 101 `FieldControls` render literal `dir` branches instead of `dir={…}`; `DIR_SITES` lists the Form 101 and tax-details sites.
 - CSS: Stepper, Form 101 and the rate row use tokens (no literals, no undefined `--primary`, mono for the rate figures, bold for the Form 101 greeting).
 - Drawer guard allows `RateOverridePopover` (a popover, not a drawer). The Form 101 employee host comment no longer names the host. The credit-note test's fixture date is now relative to the run.
+- Server suite: the expense-operations count is 27 (MUT-574's `POST /v1/expenses/{expenseId}/allocation-check`) and the VAT-periods client row carries `vatDetailed: null` (MUT-1323). Tests only.
 - Files: `docs/observability/sentry-{rules,fixtures}.json`, `server/src/observability/sentry-rules.ts`, `scripts/__tests__/sentry-rules.test.ts`, `src/hosted/api/serverErrorCodes.ts`, `src/hosted/components/MissingTaxDetailsCard.tsx`, `src/hosted/pages/form-101/steps/FieldControls.tsx`, `src/styles/__tests__/direction.test.ts`, `src/components/ui/Stepper.css`, `src/hosted/pages/form-101/Form101Page.css`, `src/hosted/hosted.css`, `src/hosted/components/__tests__/Drawer.test.tsx`, `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`, `server/src/payroll/form101/employee.ts`.
 
 ## 2026-12-13 — Live SHAAM sandbox run with Basel: allocation numbers end to end, and the received-number check (MUT-1922, MUT-574, epic MUT-566)
