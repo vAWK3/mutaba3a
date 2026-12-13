@@ -10238,3 +10238,17 @@ Renumber at merge if another branch took 538.
 **Overrides.** ADR-260 d7 (issuing is ILS only) for the IL pack. `CURRENCY_NOT_ILS` stays in the API (installed phones parse it), produced only where the pack can't issue the currency.
 
 **Why:** the person issues from the income they recorded, in its currency, without looking up a rate. **Reversible:** the gate; the columns are additive. **Cost:** at most one Bank of Israel call per currency per 15 minutes for a recent date, none for a stored older one.
+
+## ADR-545: Issued-document signatures are PAdES B-LT: revocation data in a DSS, added in an incremental update (MUT-855, epic MUT-566; builds on ADR-265)
+
+**Status:** Accepted (planner decisions D1-D12, `.claude/designs/mut-566/mut-855-pades-long-term.md`; Basel asked for it planned 2026-12-12).
+
+**Decision.**
+1. **Level** is configuration: `ISSUING_SIGNATURE_LEVEL` `B-T | B-LT` (B-LTA with MUT-1865). Default B-LT; B-T is the kill switch.
+2. **DSS after the signature** in an incremental update written by `sign/incremental.ts` (pdf-lib reads but can't write updates); signed bytes never change. Holds every certificate, OCSP response and CRL once, plus a `/VRI` entry per signature (SHA-1 of the whole `/Contents`, padding included, as iText and Acrobat compute it).
+3. **Revocation source** is CA-agnostic: URLs come from the certificates (AIA OCSP, CRL distribution point, caIssuers). OCSP first (SHA-1 CertID, no nonce), CRL fallback, one retry each, replies capped (64 KB OCSP, 10 MB CRL), answers verified (issuer or delegated responder with id-kp-OCSPSigning; CRL signed by its issuer) and cached up to min(nextUpdate, 1 h). A certificate with no URL is skipped and named once at boot.
+4. **Freshness (deviation from D4's wording):** an answer must have been current at the signature time-stamp: its nextUpdate after it, or, without nextUpdate, made no earlier than it minus 10 minutes. D4 asked for thisUpdate ≥ genTime − 10 min, which pre-produced responses (Sectigo-class responders refresh every few hours) would fail on every original, refusing every legal original in production. Validators (Acrobat, EU DSS) accept an answer whose validity window covers the signing time.
+5. **Failure policy:** the original (copy 0, kept 7 years) refuses with SIGNING_UNAVAILABLE; a copy degrades to B-T and logs `signature_ltv_degraded`; a revoked signer chain refuses every copy (SIGNING_NOT_CONFIGURED, CERTIFICATE_REVOKED).
+6. **Verification:** `checkSignedPdf` checks every signature and allows after a signature only new objects, the catalog's /DSS, /Extensions and added signature fields, and signature widgets added to a page's /Annots. `checkLongTermValidation` validates offline from the DSS at a later date.
+
+**Why:** the originals are kept 7 tax years; without revocation data they stop validating when the certificates end. **Reversible:** the kill switch; no schema change. **Cost:** up to ~4 OCSP calls per cold signature, none when warm; ~10-20 KB per PDF.
