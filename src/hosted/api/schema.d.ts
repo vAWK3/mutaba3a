@@ -9552,7 +9552,10 @@ export interface paths {
         /** Validate the API key and describe its organization, scopes and binding */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881. */
+                    provider?: components["schemas"]["IntegrationProvider"] & unknown;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9996,7 +9999,10 @@ export interface paths {
          */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881. */
+                    provider?: components["schemas"]["IntegrationProvider"] & unknown;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -29244,6 +29250,416 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/{documentId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document's internal notes
+         * @description MUT-1599: the live internal notes, oldest first, each with its author, `mine` and `editedAt`. Whoever opens the document reads them, an accountant with a grant included. Never printed, sent or shared. Since 1.424.0-mut1599.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The notes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocumentNotes"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an internal note
+         * @description MUT-1599: whoever opens the document adds a note (an accountant with a read or write grant included). 1-2000 characters after trimming (422 NOTE_BODY_LENGTH). The same Idempotency-Key returns the same note. Since 1.424.0-mut1599.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssuedDocumentNoteInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocumentNote"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/notes/{noteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an internal note
+         * @description MUT-1599: the note leaves the list; POST …/restore brings it back (Undo). Only the author; anyone else answers 403 NOT_NOTE_AUTHOR. 404 for a note not on this document (or, for edit and delete, already deleted). Since 1.424.0-mut1599.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    noteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Edit an internal note
+         * @description MUT-1599: a new body; sets editedAt. Only the author; anyone else answers 403 NOT_NOTE_AUTHOR. 404 for a note not on this document (or, for edit and delete, already deleted). Since 1.424.0-mut1599.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    noteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssuedDocumentNoteInput"];
+                };
+            };
+            responses: {
+                /** @description Edited */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocumentNote"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/notes/{noteId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted internal note
+         * @description MUT-1599: Undo of a delete; the note returns as it was. Only the author (403 NOT_NOTE_AUTHOR); 404 for a note that isn't deleted. Since 1.424.0-mut1599.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    noteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Restored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocumentNote"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/fx-rates": {
         parameters: {
             query?: never;
@@ -42225,6 +42641,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/v1/{provider}/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
+         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProvisionPartnerProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description The tenant already had a profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProvisionPartnerProfileResponse"];
+                    };
+                };
+                /** @description A profile was created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProvisionPartnerProfileResponse"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ORGANIZATION_MISMATCH: the tenant is connected to a profile that was disconnected, or a concurrent call made it */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a profile is entitled to, by key, for a partner app (ADR-514 d4)
+         * @description The profile must be connected to this app. A key nothing grants (or an unknown one) is `granted: false`. Apps may cache the answer; this server wins on conflict.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The MTB3A profile (the business id the app maps its tenant to). */
+                    profileId: string;
+                    /** @description Ask for one key. An unknown key answers `granted: false`. */
+                    key?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The keys */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerEntitlements"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The profile is not connected to this app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/signup-reviews": {
         parameters: {
             query?: never;
@@ -43565,6 +44146,190 @@ export interface paths {
                     };
                 };
                 /** @description CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organizations/{organizationId}/integrations/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect a profile to a partner app’s tenant (MUT-1881, ADR-543)
+         * @description The operator-run service connection: no partner key is involved. Idempotent for the same tenant; a different tenant on a connected profile, or a tenant held by another profile, is 409 ORGANIZATION_MISMATCH. A Personal profile is 409 PERSONAL_PROFILE. Audited.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorConnectPartnerRequest"];
+                };
+            };
+            responses: {
+                /** @description Already connected to this tenant */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorConnectPartnerResponse"];
+                    };
+                };
+                /** @description Connected */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorConnectPartnerResponse"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ORGANIZATION_MISMATCH or PERSONAL_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organizations/{organizationId}/integrations/{provider}/delegation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a partner app act for each member of a connected firm, or stop it (MUT-1881)
+         * @description The per-firm switch of ADR-254 for any partner app; the Malafat route above is its older twin. Off ends every member’s connection for this firm at once. Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorMalafatDelegationRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMalafatDelegation"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason NOT_PARTNER_CONNECTED: no CONNECTED integration of this app on the profile */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -55955,6 +56720,681 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people directory: who works for this business (MUT-1882) */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description The `nextCursor` of the previous page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployeePage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an employee to the directory (MUT-1882)
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectoryEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed (an ID number, a day, END_BEFORE_START, LINKED_USER_NOT_MEMBER) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/employees/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One employee (MUT-1882) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The employee */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, end or reopen an employee (MUT-1882)
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDirectoryEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/people/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The directory’s change feed (MUT-1882)
+         * @description employee.created, employee.updated and employee.ended, oldest first, after the `seq` you last handled. Ids and a type only: fetch the employee by id. An app keeps its own copy of the fields it shows.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The `seq` of the last event you handled; 0 from the start. */
+                    after?: number | null;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeopleEventPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/people/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people directory: who works for this business (MUT-1882) */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description The `nextCursor` of the previous page. */
+                    cursor?: string;
+                };
+                header: {
+                    /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
+                    "x-tenant-id": string;
+                };
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployeePage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an employee to the directory (MUT-1882)
+         * @description The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
+                    "x-tenant-id": string;
+                };
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectoryEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed (an ID number, a day, END_BEFORE_START, LINKED_USER_NOT_MEMBER) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/people/employees/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One employee (MUT-1882) */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
+                    "x-tenant-id": string;
+                };
+                path: {
+                    employeeId: string;
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The employee */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, end or reopen an employee (MUT-1882)
+         * @description An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
+                    "x-tenant-id": string;
+                };
+                path: {
+                    employeeId: string;
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDirectoryEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryEmployee"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/partner/v1/{provider}/people/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The directory’s change feed (MUT-1882)
+         * @description employee.created, employee.updated and employee.ended, oldest first, after the `seq` you last handled. Ids and a type only: fetch the employee by id. An app keeps its own copy of the fields it shows.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The `seq` of the last event you handled; 0 from the start. */
+                    after?: number | null;
+                    limit?: number;
+                };
+                header: {
+                    /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
+                    "x-tenant-id": string;
+                };
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeopleEventPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked or expired key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The key lacks the scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/tax-identity": {
         parameters: {
             query?: never;
@@ -62648,12 +64088,11 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write" | "people:read" | "people:write";
         Integration: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            provider: "MALAFAT";
+            provider: components["schemas"]["IntegrationProvider"];
             externalTenantId: string;
             displayName: string;
             /** @enum {string} */
@@ -62663,6 +64102,11 @@ export interface components {
             /** Format: date-time */
             disconnectedAt: string | null;
         } | null;
+        /**
+         * @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881).
+         * @enum {string}
+         */
+        IntegrationProvider: "MALAFAT" | "MTHOOL";
         SyncMembersResponse: {
             added: number;
             changed: number;
@@ -62689,8 +64133,7 @@ export interface components {
             created: boolean;
         };
         BindIntegrationRequest: {
-            /** @enum {string} */
-            provider: "MALAFAT";
+            provider: components["schemas"]["IntegrationProvider"];
             externalTenantId: string;
             displayName: string;
         };
@@ -62810,7 +64253,7 @@ export interface components {
             rows: components["schemas"]["ImportRow"][];
         };
         /** @enum {string} */
-        Provider: "MALAFAT";
+        Provider: "MALAFAT" | "MTHOOL";
         ImportRow: {
             /** @enum {string} */
             entityType: "CUSTOMER";
@@ -68675,6 +70118,32 @@ export interface components {
                 history: components["schemas"]["DigitalConsent"][];
             }[];
         };
+        /** @description MUT-1599: a document's live internal notes, oldest first. Since 1.424.0-mut1599. */
+        IssuedDocumentNotes: {
+            items: components["schemas"]["IssuedDocumentNote"][];
+        };
+        /** @description MUT-1599: an internal note on an issued document. Never printed, sent, shared or put in any file that leaves MTB3A. Not the printed note (`notes` on the document). Since 1.424.0-mut1599. */
+        IssuedDocumentNote: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            /** @description Who wrote it; null once their account is gone. */
+            author: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** @description The caller wrote it: only they edit, delete or restore it. */
+            mine: boolean;
+        };
+        IssuedDocumentNoteInput: {
+            /** @description The note, plain text: 1-2000 characters after trimming; newlines kept. */
+            body: string;
+        };
         FxRatesResponse: {
             base: components["schemas"]["Currency"];
             /**
@@ -71942,6 +73411,33 @@ export interface components {
             /** @enum {string} */
             mail: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed";
         };
+        ProvisionPartnerProfileResponse: {
+            /**
+             * Format: uuid
+             * @description The business id every app maps its tenant to (ADR-543 d1).
+             */
+            profileId: string;
+            /** @description True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it). */
+            created: boolean;
+            integration: components["schemas"]["Integration"];
+        };
+        ProvisionPartnerProfileRequest: {
+            /** @description The app’s own tenant id for this business; the key the profile is found by on every later call. */
+            externalTenantId: string;
+            /** @description The business name, used only when a profile is created. */
+            displayName: string;
+            defaultCurrency?: components["schemas"]["Currency"];
+            /** @default Asia/Jerusalem */
+            timezone: string;
+        };
+        PartnerEntitlements: {
+            /** Format: uuid */
+            profileId: string;
+            entitlements: {
+                key: string;
+                granted: boolean;
+            }[];
+        };
         OperatorSignupReviewList: components["schemas"]["SignupReviewList"] & {
             /** Format: date-time */
             stepUpUntil: string | null;
@@ -72105,6 +73601,16 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
+        };
+        OperatorConnectPartnerResponse: {
+            integration: components["schemas"]["Integration"];
+            /** @description False when this tenant was already connected (idempotent). */
+            created: boolean;
+        };
+        OperatorConnectPartnerRequest: {
+            /** @description The partner app’s own tenant id. Stable; never a hostname. */
+            externalTenantId: string;
+            displayName: string;
         };
         OperatorUsageOverview: {
             month: string;
@@ -74894,6 +76400,93 @@ export interface components {
                 active: number;
                 withPayslip: number;
             }[];
+        };
+        DirectoryEmployeePage: {
+            items: components["schemas"]["DirectoryEmployee"][];
+            nextCursor: string | null;
+        };
+        DirectoryEmployee: {
+            /**
+             * Format: uuid
+             * @description The employee id every app keys its own data by; the id payroll already uses.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The MTB3A profile the person works for.
+             */
+            businessId: string;
+            firstName: string;
+            lastName: string;
+            idNumberLast4: string | null;
+            /** @example 2026-12-01 */
+            startOn: string;
+            /** @example 2026-12-01 */
+            endOn: string | null;
+            /**
+             * @description ENDED once the end day has passed on the business’s calendar.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "ENDED";
+            /**
+             * Format: uuid
+             * @description The person’s MTB3A account, when they have one.
+             */
+            linkedUserId: string | null;
+            /** @example IL */
+            jurisdiction: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateDirectoryEmployeeRequest: {
+            firstName: string;
+            lastName: string;
+            /** @description An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Sealed on arrival; never returned, logged or sent in an event. */
+            idNumber?: string | null;
+            idNumberType?: components["schemas"]["IdNumberType"];
+            /** @example 2026-12-01 */
+            startOn: string;
+            /** @example 2026-12-01 */
+            endOn?: string | null;
+            /** @default IL */
+            jurisdiction: string;
+            /**
+             * Format: uuid
+             * @description Must be a member of the profile.
+             */
+            linkedUserId?: string | null;
+        };
+        UpdateDirectoryEmployeeRequest: {
+            firstName?: string;
+            lastName?: string;
+            /** @description An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Sealed on arrival; never returned, logged or sent in an event. */
+            idNumber?: string | null;
+            idNumberType?: components["schemas"]["IdNumberType"];
+            /** @example 2026-12-01 */
+            startOn?: string;
+            /** @example 2026-12-01 */
+            endOn?: string | null;
+            /** Format: uuid */
+            linkedUserId?: string | null;
+        };
+        PeopleEventPage: {
+            items: components["schemas"]["PeopleEvent"][];
+            /** @description Pass as `after` to continue; equals `after` when nothing is new. */
+            next: number;
+        };
+        PeopleEvent: {
+            /** @description Orders the feed; pass the last one you handled as `after`. */
+            seq: number;
+            /** @enum {string} */
+            type: "employee.created" | "employee.updated" | "employee.ended";
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: uuid */
+            businessId: string;
+            /** Format: date-time */
+            occurredAt: string;
         };
         TaxIdentity: {
             legalName: string | null;

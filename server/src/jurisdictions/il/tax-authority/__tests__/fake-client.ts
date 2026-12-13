@@ -1,4 +1,4 @@
-import type { ApprovalAnswer, ApprovalRequest, DecisionChoice, FileStatusAnswer, TaxAuthorityClient, TaxAuthorityTokens, UploadAnswer, UploadLink, UploadLinksAnswer, UploadLinksRequest } from '../client.js';
+import type { ApprovalAnswer, ApprovalRequest, DecisionAnswer, DecisionChoice, FileStatusAnswer, TaxAuthorityClient, TaxAuthorityTokens, UploadAnswer, UploadLink, UploadLinksAnswer, UploadLinksRequest } from '../client.js';
 
 /**
  * MUT-571/572: a Tax Authority that answers from a script. Each token it hands out is unique and recorded, so a test can
@@ -7,11 +7,13 @@ import type { ApprovalAnswer, ApprovalRequest, DecisionChoice, FileStatusAnswer,
 export class FakeTaxAuthority implements TaxAuthorityClient {
   readonly environment = 'sandbox';
   readonly approvals: { token: string; request: ApprovalRequest }[] = [];
-  readonly decisions: { choice: DecisionChoice; invoiceId: string }[] = [];
+  readonly decisions: { choice: DecisionChoice; invoiceId: string; userName: string }[] = [];
   readonly refreshesSent: string[] = [];
   readonly issuedTokens: string[] = [];
   /** What the next Approval calls answer, in order; then `approved` with a 26-digit confirmation. */
   answers: (ApprovalAnswer | 'throw')[] = [];
+  /** What the next decision answers, instead of accepting it. */
+  decisionRefusal: DecisionAnswer | null = null;
   /** Seconds a new access token lives. */
   accessSeconds = 600;
   private serial = 0;
@@ -40,9 +42,11 @@ export class FakeTaxAuthority implements TaxAuthorityClient {
     return next ?? { kind: 'approved', confirmationNumber: `2026112212000000000${String(100000 + this.approvals.length).padStart(7, '0')}` };
   }
 
-  async decide(_token: string, choice: DecisionChoice, request: { invoiceId: string }) {
-    this.decisions.push({ choice, invoiceId: request.invoiceId });
-    return { ok: true, message: null };
+  async decide(_token: string, choice: DecisionChoice, request: { invoiceId: string; userName: string }) {
+    this.decisions.push({ choice, invoiceId: request.invoiceId, userName: request.userName });
+    const refusal = this.decisionRefusal;
+    this.decisionRefusal = null;
+    return refusal ?? { ok: true, message: null, errors: [] };
   }
 
   /** MUT-1321: what the next calls answer, in order; the defaults are a happy path. */

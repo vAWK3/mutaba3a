@@ -13,7 +13,7 @@ file from the Tax Authority's simulator. This folder holds what you upload and, 
 | `fixture/report.html` | the summary MTB3A prints after producing the file |
 | `simulator-report-<date>.*` | **you add this:** the simulator's result file |
 
-The fixture is a made-up business, "סטודיו לדוגמה בע״מ", VAT 515151512, with a year of documents. Its software house (A000 1009/1010) is the registering owner, Narabnd Studio Ltd, 517108775 (MUT-700), passed in through config. It covers:
+The fixture is a made-up business, "סטודיו לדוגמה בע״מ", VAT 515151512, with a year of documents. Its software house (A000 1009/1010) is made-up test data (517108775 is Narabnd Studio Ltd's number from before the 2026-12-08 decision; Narabnd is no longer the software house), passed in through config. It covers:
 
 - customers and lines in Hebrew, Arabic and English (Arabic is written in Hebrew letters, decision D2);
 - discounts, VAT-inclusive prices and exempt lines;
@@ -41,7 +41,7 @@ Add `UNIFORM_FILE_REGISTRATION_NUMBER=<8 digits>` once MUT-567 issues the certif
 ## Before the real registration
 
 - **The registration number (A000 1006)** is `00000000` in the fixture. Set `UNIFORM_FILE_REGISTRATION_NUMBER` once MUT-567 issues the certificate.
-- **The software house (A000 1009/1010)** is Narabnd Studio Ltd, 517108775 (MUT-700), in the fixture and, once `production.tfvars` sets `software_house_vat_id` and `software_house_name`, in production. See `docs/operations/before-release.md`.
+- **The software house (A000 1009/1010)** is the registering owner, Basel Sader personally (MUT-700): in production once `production.tfvars` sets `software_house_vat_id` (his ID number) and `software_house_name` (`production.tfvars` still carries Narabnd's values and must change, MUT-1885); the fixture and tests keep the old made-up value. See `docs/operations/before-release.md`.
 - **Simulator re-run, 2026-12-03 12:30 (receipt 031220261230):** every check passes (structure, BKMVDATA, completeness, totals) except A000 1006, the registration number, which only the registration gives. Screens: `simulator-report-2026-12-03-*.png`.
 - **Simulator, 2026-12-03 (receipt 031220261216):** לקוי with three errors: no B110, no M100 (fixed in MUT-1155: B110 per customer, M100 per item with D110 1259 pointing to it) and A000 1006 zero (needs the registration number, or the Tax Authority's word on testing before one exists).
 - **MUT-1156 (ADR-422):** the file now carries the B100 journal (double entry, cash basis), B110 balances and the trial balance in `report.html`.

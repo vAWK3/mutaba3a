@@ -27,7 +27,7 @@ File: `wireframes.html` (open in a browser; self-contained). Source: `.claude/de
 - Part ז is not a screen: it is the rule "new form at start, yearly, and on change", i.e. the versions.
 - "Needs review" is the row's action button, not a chip. Chips are only for problem states: Missing form, Defective, Rejected, a required attachment missing.
 - Part ג is hidden for passport holders; ח is shown to ID holders only; ו only when married (S5, S6, S8 notes).
-- The signer is invisible on screen: S15's "accept and sign" calls the `Form101Signer` port. Q1 (whether Narabnd's certificate may sign for the employer) changes only the adapter, not any screen.
+- The signer is invisible on screen: S15's "accept and sign" calls the `Form101Signer` port. Q1 (whether the software house's certificate may sign for the employer) changes only the adapter, not any screen.
 - Sample data is masked (last four digits). Dates use Levantine months and Western digits; times 24-hour. Sample tax year 2027, carried from 2026 (no link to the MUT-1888 filing year decision).
 - Part ח's item numbering and the phone/mobile mandatory flags are placeholders until Q4 is checked against the printed Appendix A.
 
