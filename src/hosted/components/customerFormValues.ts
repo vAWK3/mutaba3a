@@ -34,6 +34,12 @@ export const customerFormOf = (c: Customer): CustomerFormValues => ({
   originalCountry: formCountryOf(c.country),
 });
 
+/**
+ * MUT-1958: the form shows the home country (Israel) as the empty option. Where the country field is shown, the person
+ * saw Israel, so the save says IL; sending nothing or null left the client "with no country", and the issue drawer asked.
+ */
+export const withHomeCountry = (values: CustomerFormValues, home: string): CustomerFormValues => (values.country === '' ? { ...values, country: home } : values);
+
 /** What the form saves: kind, the cleaned fields (empty = cleared), and the contact only on a business. */
 export function customerBodyOf(values: CustomerFormValues, number: string | null) {
   return {

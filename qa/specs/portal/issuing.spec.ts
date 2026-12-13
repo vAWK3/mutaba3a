@@ -135,7 +135,7 @@ test('a client has a country; abroad the tax number is free text; a client with 
 
   await step('Open Add a client, choose Business, type Northwind Labs and choose Germany in Country', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await page.getByRole('button', { name: /^Add a client/ }).first().click();
+    await page.getByRole('button', { name: /^Add client/ }).first().click();
     const form = page.getByRole('dialog');
     await form.getByRole('radio', { name: 'Business' }).click();
     await form.getByLabel('Business name').fill('Northwind Labs GmbH');
@@ -156,9 +156,11 @@ test('a client has a country; abroad the tax number is free text; a client with 
     await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
   });
 
-  await step('Choose Abroad and Germany', async () => {
+  await step('Choose Abroad, pick Germany and choose Save', async () => {
     await drawer.getByTestId('country-abroad').click();
     await drawer.getByTestId('country-select').selectOption('DE');
+    expect(api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))).toBeUndefined();
+    await drawer.getByTestId('country-save').click();
     await expect(drawer.getByRole('button', { name: /Germany · / })).toBeVisible();
     expect(api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))?.body).toMatchObject({ country: 'DE' });
   });
@@ -238,5 +240,46 @@ test('a bookkeeper sees what is missing, cannot issue, and reminds the owner onc
     await expect(card.getByTestId('tax-details-reminded')).toContainText(/Reminder sent · \d\d:\d\d/);
     await expect(card.getByTestId('tax-details-remind')).toHaveCount(0);
     expect(api.log.filter((l) => l.method === 'POST' && /tax-identity\/remind$/.test(l.path))).toHaveLength(1);
+  });
+});
+
+/** MUT-1959: the printed notes label has its own key (hosted.issue.printedNotes); the internal notes keep hosted.issue.notes.*. */
+test('the issue drawer labels its Notes field in Arabic with no missing-translation warning', { tag: '@portal.issuing.drawer-notes-label' }, async ({ page, step }) => {
+  const api = world('IL');
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (/Translation not a string/.test(message.text())) warnings.push(message.text());
+  });
+
+  await step('Open the portal in Arabic, then To issue, and choose Issue on an owed', async () => {
+    await api.open(page, toIssue, 'ar');
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Read the label of the notes field in the drawer', async () => {
+    await expect(page.getByRole('dialog').getByLabel('ملاحظات', { exact: true })).toBeVisible();
+    expect(warnings).toEqual([]);
+  });
+});
+
+/** MUT-1958: Israel chosen in the client's details saves as IL (null is "no country", which the drawer asks about). */
+test('a country set in the client details is not asked again on the invoice', { tag: '@portal.issuing.client-country-set-in-details' }, async ({ page, step }) => {
+  const api = world('AU');
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the page of a client whose country is Australia, choose Add details, choose Israel in Country and Save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`);
+    await page.getByRole('button', { name: 'Add details' }).click();
+    await page.getByLabel('Country').selectOption({ label: 'Israel' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))?.body).toMatchObject({ country: 'IL' });
+  });
+
+  await step('Open To issue and choose Issue on a USD owed of that client', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
+    await expect(drawer.getByTestId('country-ask')).toHaveCount(0);
   });
 });

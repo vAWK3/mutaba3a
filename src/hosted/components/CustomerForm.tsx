@@ -9,7 +9,7 @@ import { countryOptions } from '../data/countries';
 import { completeNumber, useBusinessLookup } from '../data/customerQueries';
 import { foreignCurrenciesOf, homeCountryOf, useIssuingRules } from '../data/issuingRules';
 import { useIsLocalMode } from '../session/mode';
-import type { CustomerFormValues } from './customerFormValues';
+import { withHomeCountry, type CustomerFormValues } from './customerFormValues';
 
 /**
  * MUT-1582 (server MUT-1621): the one customer form, in the Add customer drawer and the customer page's Details card.
@@ -68,7 +68,7 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
       setMissingName(true);
       return;
     }
-    void onSubmit(values, number, rename && useRegisteredName ? rename : null);
+    void onSubmit(countryShown ? withHomeCountry(values, home) : values, number, rename && useRegisteredName ? rename : null);
   };
 
   return (

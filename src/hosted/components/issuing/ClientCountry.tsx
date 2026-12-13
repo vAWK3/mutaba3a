@@ -10,13 +10,14 @@ import { MoreActionsMenu } from '../MoreActionsMenu';
 /**
  * MUT-1868 (ux E4/E5, AC 4-5): a client's country, on the issue drawer. A client with no country is asked once, inline,
  * when a foreign-currency document meets them: Israel, or Abroad with a country list; the answer is saved on the
- * client (never asked again). A client abroad shows the chip "Germany · 0% VAT · export of services ▾" whose two-item
+ * client (never asked again). Abroad is a pick, then Save (MUT-1958: one tap on a list must not set the VAT treatment). A client abroad shows the chip "Germany · 0% VAT · export of services ▾" whose two-item
  * menu switches the treatment on this document only. A client in Israel never sees the chip.
  */
 export function ClientCountryAsk({ profileId, customer, home }: { profileId: string; customer: Pick<Customer, 'id' | 'name' | 'version'>; home: string }) {
   const { t, language } = useLanguage();
   const save = useUpdateCustomer(profileId, customer.id);
   const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState('');
   const answer = (country: string) => save.mutate({ version: customer.version, body: { country } });
   const abroad = countryOptions(language).filter((option) => option.code !== home);
   return (
@@ -31,14 +32,19 @@ export function ClientCountryAsk({ profileId, customer, home }: { profileId: str
         </Button>
       </div>
       {choosing && (
-        <Select label={t('hosted.issue.fx.countryAbroad')} id="issue-country-abroad" value="" disabled={save.isPending} onChange={(event) => event.target.value && answer(event.target.value)} data-testid="country-select">
-          <option value="">{t('hosted.client.business.countrySearch')}</option>
-          {abroad.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.name}
-            </option>
-          ))}
-        </Select>
+        <div className="hp-rate-actions">
+          <Select label={t('hosted.issue.fx.countryAbroad')} id="issue-country-abroad" value={picked} disabled={save.isPending} onChange={(event) => setPicked(event.target.value)} data-testid="country-select">
+            <option value="">{t('hosted.client.business.countrySearch')}</option>
+            {abroad.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.name}
+              </option>
+            ))}
+          </Select>
+          <Button type="button" size="sm" variant="primary" disabled={!picked || save.isPending} onClick={() => answer(picked)} data-testid="country-save">
+            {t('common.save')}
+          </Button>
+        </div>
       )}
       {save.isError && <p className="input-error-message" role="alert">{t('hosted.client.business.saveFailed')}</p>}
     </div>
