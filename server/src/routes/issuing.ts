@@ -50,6 +50,7 @@ import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './docu
 import { rulesFor } from '../issuing/rules.js';
 import { fxColumnsOf, legalAmountsOfComposed, lineBaseOf } from '../issuing/legal-amounts.js';
 import { foreignCurrencyOn, withIssuingCurrencies } from '../issuing/foreign-currency.js';
+import { isForeignCustomer, resolveVatTreatment, type DocumentVatTreatment } from '../issuing/export.js';
 import { canonicalRate, farFromProposed, ISSUER_RATE_SOURCE, parseOverrideRate, type FxRateChoice } from '../issuing/fx.js';
 import type { RepresentativeRateDeps } from '../jurisdictions/il/representative-rate.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
@@ -115,8 +116,17 @@ const DUE_HISTORY_LIMIT = 20;
 const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISSUING_CORE_VERSION, jurisdiction: pack.country, packVersion: pack.version });
 
 /** MUT-642: the customer printed on a document (name, VAT/company number, address), frozen on it at issue. */
+/** MUT-1866: with the client's country when it has one (absent = the issuer's), written at insert. */
 const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
-  customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}), ...(customer.contactName ? { contactName: customer.contactName } : {}) } : {};
+  customer
+    ? {
+        name: customer.name,
+        ...(customer.taxId ? { taxId: customer.taxId } : {}),
+        ...(customer.address ? { address: customer.address } : {}),
+        ...(customer.contactName ? { contactName: customer.contactName } : {}),
+        ...(customer.country ? { country: customer.country } : {}),
+      }
+    : {};
 
 /**
  * The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). MUT-1633
@@ -550,7 +560,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
-      const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // I1-a: a document for a captured Received prints how that money came in.
@@ -583,6 +593,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         appliesToDocumentId: body.appliesToDocumentId ?? null,
         fromEntry: body.fromEntry ? { kind: body.fromEntry.kind === 'owed' ? 'receivable' : 'payment', id: body.fromEntry.id, ...(body.fromEntry.shareOf ? { shareOf: body.fromEntry.shareOf } : {}) } : null,
         allocationNumber: null,
+        vatTreatment,
         titlePrefix: DOC_TYPE_TITLES[body.language][body.docType],
         coreVersion: ISSUING_CORE_VERSION,
         jurisdiction: issuer.country,
@@ -621,7 +632,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
           input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
-            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: customer!.taxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
+            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: customer!.taxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, ...(customer && isForeignCustomer(customer, issuer.country) ? { customerCountryCode: customer.country! } : {}), accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
         }
       }
@@ -843,11 +854,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function composeIssue(organization: Organization, body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null) {
     const foreignOn = await foreignCurrencyOn(store, organization);
     const documentDate = pastMoneyDate(body.documentDate, today, 'documentDate');
-    const fx = await fxChoiceFor(body, packFor(issuer.country), foreignOn, documentDate, original);
-    return composeFrom(body, issuer, today, original, foreignOn, fx);
+    const pack = packFor(issuer.country);
+    const fx = await fxChoiceFor(body, pack, foreignOn, documentDate, original);
+    // MUT-1866 (T6): zero-rated export for a client abroad, by default once the gate is on.
+    const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
+    const vatApplies = pack.documentTypes[body.docType].vatBearing && !pack.dealer.exemptFromVat(issuer.dealerType);
+    const vatTreatment = resolveVatTreatment({ requested: body.vatTreatment, foreignOn, vatApplies, customer, issuerCountry: issuer.country, original });
+    return { ...composeFrom(body, issuer, today, original, foreignOn, fx, vatTreatment), vatTreatment };
   }
 
-  function composeFrom(body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null, foreignOn: boolean, fx: FxRateChoice | null) {
+  function composeFrom(body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null, foreignOn: boolean, fx: FxRateChoice | null, vatTreatment: DocumentVatTreatment | null) {
     const documentDate = pastMoneyDate(body.documentDate, today, 'documentDate');
     if (original && documentDate < original.documentDate) {
       throw new ApiError('VALIDATION_FAILED', `A credit note can't be dated before its tax invoice (${original.documentDate})`, { field: 'documentDate', reason: 'DATE_BEFORE_ORIGINAL', originalDate: original.documentDate });
@@ -878,6 +894,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const input: ComposeInput = {
       pack,
       fx,
+      ...(vatTreatment === 'ZERO_RATED_EXPORT' ? { zeroRated: true } : {}),
       docType: body.docType,
       currency: body.currency,
       documentDate,
@@ -1428,7 +1445,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-1607: a transfer that would be refused at issue is refused here too.
       await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
-      const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
+      const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, customer, now);
       // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
@@ -1441,7 +1458,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const own = (isSupportedCurrency(body.currency) ? body.currency : packFor(issuer.country).currency.base) as Currency;
       const shown = (minor: bigint) => formatMoney({ minor, currency: own });
       const creditNote = facts ? { outstanding: shown(facts.outstandingMinor), paid: shown(facts.paidMinor), maximum: shown(facts.maximumMinor) } : null;
-      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: 'STANDARD' as const, allocation, creditNote, warnings }, 200);
+      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: (vatTreatment ?? 'STANDARD') as DocumentVatTreatment, allocation, creditNote, warnings }, 200);
     },
   );
 
@@ -1747,7 +1764,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const body = splitBundle(c.req.valid('json'));
         const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
-        const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, c.get('now')()), original);
+        const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
         // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
@@ -1792,7 +1809,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           requestKey: '',
           dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
           // MUT-667: the draft prints the shekel equivalent the issue would freeze.
-          ...fxColumnsOf(composed, null),
+          ...fxColumnsOf(composed, vatTreatment),
           lines: composed.lines.map((l, i) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: lineBaseOf(composed, i) })),
         };
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;

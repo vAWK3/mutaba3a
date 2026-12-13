@@ -6,13 +6,14 @@ import { rulesFor } from '../rules.js';
 describe('rulesFor', () => {
   it('an Israeli profile gets Israel\'s rules, with the pack version', () => {
     const rules = rulesFor('IL', ['IL']);
-    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.1.0' });
+    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.2.0' });
     expect(rules.rules).toMatchObject({
       currency: { base: 'ILS', issuing: ['ILS'], foreign: [], rateSource: null },
       languages: { available: ['he', 'ar', 'en'], default: 'he' },
       taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
       vat: { perLineExemption: true },
       clearance: { kind: 'IL_ALLOCATION' },
+      vatTreatments: [{ value: 'STANDARD', legendKey: null }],
     });
     expect(rules.rules!.documentTypes.map((t) => t.type)).toEqual(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']);
     expect(rules.rules!.documentTypes.find((t) => t.type === 'PAYMENT_REQUEST')).toEqual({ type: 'PAYMENT_REQUEST', vatBearing: true, takesPayment: false, hasDueDate: true, needsCustomer: true });
@@ -21,6 +22,8 @@ describe('rulesFor', () => {
 
   it('MUT-667: with the owner\'s issuing_foreign_currency gate on, USD, EUR and JOD are issued too, at the Bank of Israel rate', () => {
     expect(rulesFor('IL', ['IL'], undefined, true).rules!.currency).toEqual({ base: 'ILS', issuing: ['ILS', 'USD', 'EUR', 'JOD'], foreign: ['USD', 'EUR', 'JOD'], rateSource: 'BOI' });
+    // MUT-1866: and export at 0% VAT, with its legend.
+    expect(rulesFor('IL', ['IL'], undefined, true).rules!.vatTreatments).toEqual([{ value: 'STANDARD', legendKey: null }, { value: 'ZERO_RATED_EXPORT', legendKey: 'IL.ZERO_RATED_EXPORT' }]);
   });
 
   it('a country that is not live, or has no pack, is "not available yet": no rules, no version', () => {

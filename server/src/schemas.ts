@@ -3666,9 +3666,13 @@ export const CustomerSchema = z
     notes: z.string().nullable(),
     /** Default VAT treatment for this customer's items (e.g. OUT_OF_SCOPE for a foreign client). */
     vatTreatment: VatTreatmentSchema.nullable(),
-    /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. */
+    /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
     taxId: z.string().nullable(),
     address: z.string().nullable(),
+    /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). Since 1.418.0-mut1866. */
+    country: z.string().length(2).nullable(),
+    /** MUT-1866: how `taxId` is read: IL_TAX_ID (the Israeli number with its check digit) or FOREIGN (free text, a client abroad). Since 1.418.0-mut1866. */
+    taxIdScheme: z.enum(['IL_TAX_ID', 'FOREIGN']),
     /** MUT-660: null follows the profile default (issuer details’ defaultDocumentsPreference, else ON_PAYMENT). */
     documentsPreference: DocumentsPreferenceSchema.nullable(),
     /** MUT-1621: a person or a business (customers before this read PERSON, or BUSINESS when their number is a company number). Additive since the MUT-1621 contract. */
@@ -3696,9 +3700,11 @@ export const CreateCustomerRequestSchema = z
     phone: phone.optional(),
     notes: notes.optional(),
     vatTreatment: VatTreatmentSchema.optional(),
-    /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. */
-    taxId: z.string().max(20).optional(),
+    /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. MUT-1866: a client abroad (`country` not IL): free text up to 32 characters, kept as typed (trimmed). */
+    taxId: z.string().max(32).optional(),
     address: z.string().trim().max(300).optional(),
+    /** MUT-1866: ISO 3166-1 alpha-2 (upper or lower case); else 422 COUNTRY_INVALID. Omitted = the issuer's country. */
+    country: z.string().max(2).optional(),
     /** MUT-1621: PERSON when omitted. */
     kind: CustomerKindSchema.optional(),
     /** MUT-1621: a business's contact person (1..120); refused with 422 FIELD_NOT_FOR_KIND on a PERSON. */
@@ -3715,8 +3721,11 @@ export const UpdateCustomerRequestSchema = z
     phone: phone.nullable().optional(),
     notes: notes.nullable().optional(),
     vatTreatment: VatTreatmentSchema.nullable().optional(),
-    taxId: z.string().max(20).nullable().optional(),
+    /** MUT-1866: checked against the country the client has after this update (its own, or `country` here). */
+    taxId: z.string().max(32).nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
+    /** MUT-1866: ISO 3166-1 alpha-2, else 422 COUNTRY_INVALID; null = the issuer's country. Moving a client to Israel with a tax number that is not an Israeli one is 422 TAX_ID_INVALID. */
+    country: z.string().max(2).nullable().optional(),
     /** MUT-660: invoicing profiles only, from a person (404 elsewhere); null = the profile default. */
     documentsPreference: DocumentsPreferenceSchema.nullable().optional(),
     /** MUT-1621: switching to PERSON clears the contact name. */
@@ -7705,6 +7714,9 @@ export const IssuingRulesSchema = z
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
         clearance: z.object({ kind: z.string() }).nullable().openapi({ description: 'The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none.' }),
+        vatTreatments: z
+          .array(z.object({ value: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']), legendKey: z.string().nullable() }))
+          .openapi({ description: 'MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.' }),
       })
       .nullable(),
   })
@@ -7811,6 +7823,13 @@ export const IssueDocumentRequestSchema = z
       description:
         'The document\'s currency. ILS; MUT-667 (ADR-544): also the issuing rules\' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original\'s currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667.',
     }),
+    vatTreatment: z
+      .enum(['STANDARD', 'ZERO_RATED_EXPORT'])
+      .optional()
+      .openapi({
+        description:
+          'MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack\'s export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server\'s default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer\'s, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original\'s), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.',
+      }),
     fxRateOverride: z
       .object({ rate: z.string().max(16).openapi({ description: 'Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)', example: '3.6512' }) })
       .optional()

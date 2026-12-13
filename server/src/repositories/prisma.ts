@@ -4164,6 +4164,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.vatTreatment !== undefined) data.vatTreatment = patch.vatTreatment;
       if (patch.taxId !== undefined) data.taxId = patch.taxId;
       if (patch.address !== undefined) data.address = patch.address;
+      if (patch.country !== undefined) data.country = patch.country;
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) data.kind = patch.kind;
       if (patch.contactName !== undefined) data.contactName = patch.contactName;
