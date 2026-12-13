@@ -364,7 +364,7 @@ describe('an accountant who also owns the book gets no «from your accountant» 
     expect(d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
     const client = d.sender.deliveries.filter((p) => p.token === 'owner-phone');
     expect(client).toHaveLength(1);
-    expect(client[0]!.body).toBe('New message from your accountant');
+    expect(client[0]!.body).toBe('New message from Hadi Khatib');
   });
 
   it("another accountant of the book who also owns it gets neither push nor mail for the first accountant's message", async () => {

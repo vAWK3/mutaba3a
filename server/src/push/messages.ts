@@ -4,8 +4,8 @@ import { SUPPORT_CATEGORY_LABEL } from '../email/templates/support-copy.js';
 import type { PushKind } from './ports.js';
 
 /**
- * MUT-780 (ADR-352): the words of each push, Arabic, English and Hebrew, minimal. Counts only: a lock screen must not show a
- * client's name or address (ADR-300 d3).
+ * MUT-780 (ADR-352): the words of each push, Arabic, English and Hebrew, minimal. Never an address or an amount. Names only
+ * where Basel allowed them (MUT-1815 and MUT-1853 override ADR-352 / ADR-300 d3 for the accountant's and the client's name).
  */
 export interface PushCopy {
   title: string;
@@ -64,20 +64,26 @@ const supportReplyCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: RE
 type Names = Readonly<Record<string, string>>;
 /** MUT-1853: "‹profile›: " before the line, or nothing when no name was given. */
 const profileLead = (n: Names) => (n.profile?.trim() ? `${n.profile.trim()}: ` : '');
+/** MUT-1815: the sender's name, or the generic word when there is none (never an empty «من»). */
+const senderOf = (n: Names) => n.sender?.trim() ?? '';
+const senderOr = (n: Names, generic: string) => senderOf(n) || generic;
+/** Arabic and Hebrew: the name in a bidi isolate, so a Latin name's punctuation stays with it. */
+const rtlSender = (n: Names) => (senderOf(n) ? `\u2068${senderOf(n)}\u2069` : '');
 
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
-  // MUT-981 (epic MUT-977, copy deck MUT-979): a lock screen shows only that a message came; never its text or a name.
+  // MUT-981 (epic MUT-977, copy deck MUT-979); MUT-1815 (Basel, 2026-12-12, overrides ADR-352): the office or accountant
+  // by name, `names.sender`; never the text or an amount. No name: the generic line.
   accountant_message: {
-    ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من محاسبك' }),
-    en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
-    he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
+    ar: (_v, n) => ({ title: AR_TITLE, body: `رسالة جديدة من ${rtlSender(n) || 'محاسبك'}` }),
+    en: (_v, n) => ({ title: EN_TITLE, body: `New message from ${senderOr(n, 'your accountant')}` }),
+    he: (_v, n) => ({ title: HE_TITLE, body: senderOf(n) ? `הודעה חדשה מ-${rtlSender(n)}` : 'הודעה חדשה מרואה החשבון' }),
   },
-  // MUT-1732 (draft until approved, arabic-copy-pass): a client wrote; a lock screen never shows the client, the text or an amount.
+  // MUT-1732; MUT-1815: the client's business name (or the client's own), `names.sender`; never the text or an amount.
   accountant_thread_reply: {
-    ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من عميل' }),
-    en: () => ({ title: EN_TITLE, body: 'New message from a client' }),
-    he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מלקוח' }),
+    ar: (_v, n) => ({ title: AR_TITLE, body: `رسالة جديدة من ${rtlSender(n) || 'عميل'}` }),
+    en: (_v, n) => ({ title: EN_TITLE, body: `New message from ${senderOr(n, 'a client')}` }),
+    he: (_v, n) => ({ title: HE_TITLE, body: senderOf(n) ? `הודעה חדשה מ-${rtlSender(n)}` : 'הודעה חדשה מלקוח' }),
   },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
   accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },

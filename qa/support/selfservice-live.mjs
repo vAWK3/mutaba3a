@@ -214,6 +214,9 @@ async function main() {
       SHARE_LINKS: 'true',
       // MUT-314: period downloads (the Excel report and receipts zip buttons, MUT-561..564).
       PERIOD_DOWNLOADS: 'true',
+      // MUT-1815: accountant messages and their conversations, so the push-and-mail copy that names the sender is read from the outbox.
+      ACCOUNTANT_MESSAGES: 'true',
+      ACCOUNTANT_THREADS: 'true',
       // MUT-596: Sign in with Malafat against the QA stub office (qa/stubs/malafat-oauth.mjs, http://sader.lvh.me:3939).
       MALAFAT_SIGN_IN: 'true',
       MALAFAT_ORIGIN_TEMPLATE: `http://{slug}.lvh.me:${MALAFAT_STUB_PORT}`,

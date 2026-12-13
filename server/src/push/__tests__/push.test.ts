@@ -36,6 +36,30 @@ describe('renderPush for the operator test push (MUT-1251)', () => {
   });
 });
 
+describe('renderPush names the sender of an accountant message (MUT-1815)', () => {
+  it('the client reads the office or accountant; the accountant reads the client; per locale', () => {
+    const office = { sender: 'Khatib & Co' };
+    expect(renderPush('accountant_message', {}, 'ar', office)).toEqual({ title: 'متابعة', body: 'رسالة جديدة من \u2068Khatib & Co\u2069' });
+    expect(renderPush('accountant_message', {}, 'en', office)).toEqual({ title: 'MTB3A', body: 'New message from Khatib & Co' });
+    expect(renderPush('accountant_message', {}, 'he', office)).toEqual({ title: 'MTB3A', body: 'הודעה חדשה מ-\u2068Khatib & Co\u2069' });
+    const client = { sender: 'Sader Studio' };
+    expect(renderPush('accountant_thread_reply', {}, 'ar', client).body).toBe('رسالة جديدة من \u2068Sader Studio\u2069');
+    expect(renderPush('accountant_thread_reply', {}, 'en', client).body).toBe('New message from Sader Studio');
+    expect(renderPush('accountant_thread_reply', {}, 'he', client).body).toBe('הודעה חדשה מ-\u2068Sader Studio\u2069');
+  });
+
+  it('no name (or only spaces): the generic line, never an empty «من»', () => {
+    for (const names of [{}, { sender: '' }, { sender: '   ' }]) {
+      expect(renderPush('accountant_message', {}, 'ar', names).body).toBe('رسالة جديدة من محاسبك');
+      expect(renderPush('accountant_message', {}, 'en', names).body).toBe('New message from your accountant');
+      expect(renderPush('accountant_message', {}, 'he', names).body).toBe('הודעה חדשה מרואה החשבון');
+      expect(renderPush('accountant_thread_reply', {}, 'ar', names).body).toBe('رسالة جديدة من عميل');
+      expect(renderPush('accountant_thread_reply', {}, 'en', names).body).toBe('New message from a client');
+      expect(renderPush('accountant_thread_reply', {}, 'he', names).body).toBe('הודעה חדשה מלקוח');
+    }
+  });
+});
+
 describe('createPushService (MUT-780)', () => {
   async function seeded() {
     const store = new MemoryLedgerStore();

@@ -289,10 +289,10 @@ describe('delivery per client', () => {
     // MUT-1712: a mute stops push too.
     expect(row(2).deliveries.map((x: Loose) => `${x.channel} ${x.status} ${x.reason}`)).toEqual(['app SENT null', 'push SKIPPED MUTED', 'email SKIPPED MUTED']);
 
-    // The lock screen: the deck line and the message id, never the text or a name.
+    // The lock screen: the sender's name (MUT-1815) and the message id, never the text or the reader's name.
     expect(d.sender.deliveries).toHaveLength(1);
-    expect(d.sender.deliveries[0]).toMatchObject({ token: 'tok-0', title: 'MTB3A', body: 'New message from your accountant', data: { messageId: row(0).messageId, kind: 'accountant_message' } });
-    expect(JSON.stringify(d.sender.deliveries[0])).not.toMatch(/Owner|Hadi|receipts/);
+    expect(d.sender.deliveries[0]).toMatchObject({ token: 'tok-0', title: 'MTB3A', body: 'New message from Hadi Khatib', data: { messageId: row(0).messageId, kind: 'accountant_message' } });
+    expect(JSON.stringify(d.sender.deliveries[0])).not.toMatch(/Owner|receipts/);
 
     const [mail] = d.h.transport.list({ to: d.owners[1]!.email }).filter((m) => m.template === 'accountant-message');
     expect(mail).toMatchObject({ subject: 'A message from Hadi Khatib', replyTo: d.accountant.email });
@@ -576,6 +576,22 @@ describe('a broadcast to a book the accountant also owns (MUT-1814)', () => {
     await drain(d);
     expect(d.sender.deliveries.filter((p) => p.token === 'acct-phone')).toHaveLength(0);
     expect(d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
-    expect(d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => p.body)).toEqual(['New message from your accountant']);
+    expect(d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => p.body)).toEqual(['New message from Hadi Khatib']);
+  });
+});
+
+// MUT-1815: the client's push and mail name the office (here the office name set for messages) instead of the accountant.
+describe('the client reads the office by name (MUT-1815)', () => {
+  it('an office name set for messages names the push and the mail; never the text', async () => {
+    const d = await desk(2);
+    expect((await call(d, 'PUT', '/v1/clients/message-settings', d.accountant, { officeName: 'Khatib & Co' })).status).toBe(200);
+    await registerPhone(d, d.owners[0]!, 'owner-phone');
+    await sendNow(d);
+    await drain(d);
+    const [push] = d.sender.deliveries.filter((p) => p.token === 'owner-phone');
+    expect(push!.body).toBe('New message from Khatib & Co');
+    expect(push!.body).not.toMatch(/receipts/);
+    const [mail] = d.h.transport.list({ to: d.owners[1]!.email }).filter((m) => m.template === 'accountant-message');
+    expect(mail!.subject).toBe('A message from Khatib & Co');
   });
 });

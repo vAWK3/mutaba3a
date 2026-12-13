@@ -1,3 +1,10 @@
+## 2026-12-13 — The accountant push and mail name the sender, both sides (MUT-1815, epic MUT-1403; ADR-548)
+- Why: Basel, 2026-12-12 (option A): «رسالة جديدة من محاسبك» didn't say which office wrote, and the accountant saw no client. Overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981 / MUT-1732 push copy for these kinds (override logged in ADR-548).
+- Server: `server/src/accountant-messages/sender-name.ts` (client reads the grant's office, else the office name set for messages, else the accountant; accountant reads the business name, else the client who wrote; one line, ≤ 60 characters); `dispatch.ts` passes `names.sender` to the push and the name to both mails, read at delivery.
+- Copy: `push/messages.ts` «رسالة جديدة من {name}» / "New message from {name}" / «הודעה חדשה מ-{name}», generic line when no name; mails `accountant-message` and `client-message` fall back the same way. Arabic and Hebrew isolate the name (U+2068/2069). arabic-copy-pass: checker clean, second model unchanged; Basel approved the ar and he lines 2026-12-13.
+- Release-QA: `qa/features/portal-selfservice/accountant-mail.yaml` + `qa/specs/portal-selfservice/accountant-mail.spec.ts` (client mail names the office in en/ar; accountant mail names the business, never the text or amount), helper `qa/support/accountantMessagesApi.ts`; the live harness now turns ACCOUNTANT_MESSAGES and ACCOUNTANT_THREADS on. 2 passed; `release-qa lint` clean. The push itself has no page to record (unit-tested).
+- No phone change (the server writes the push's words). No API contract change.
+
 ## 2026-12-13 — `partner:connect` script, and the standing of a Mthool-provisioned profile (MUT-1881 follow-up, ADR-547 amendment 11–12)
 
 - `npm --prefix server run partner:connect -- --org <profileId> --provider MTHOOL --tenant <uuid> [--delegation on|off] [--apply]`: connects an existing profile to a tenant the operator chooses, optionally flips the delegation switch. Dry run unless `--apply`; same actions and refusals as the operator route (`partnerConnectionActions` gained `inspect`, which `connect` now calls first); idempotent; ids and states only in the output.
@@ -25,6 +32,7 @@
 - Files: `assets/icons/source/missing*.svg`, `src/components/icons/generated/*`, `src/hosted/components/{MissingMark,MissingTaxDetailsCard}.tsx`, `src/hosted/pages/profile/ProfilePage.tsx`, `src/hosted/hosted.css`, `.claude/designs/mut-335-icon-inventory.md`.
 - Tests: new `ProfilePageMissingMark.test.tsx` (mark while missing, none when ready), `IssueTaxDetails.test.tsx` asserts the mark on the card; profile and tax details suites green, tsc and eslint clean. `no-hardcoded-hosts` fails on `server/src/payroll/form101/employee.ts:46`, not this change.
 - QA: the existing tax-details flow is unchanged in steps; not re-run (a decorative mark beside existing text).
+
 ## 2026-12-13 — Form 101 system spec document, generated from the field table (MUT-1906, epic MUT-1884)
 - Why: the Tax Authority asks for a system spec with the 0101/130 א registration; the field table must not drift from it.
 - Script: `scripts/form101-spec.ts` (`npm run form101:spec`, `--check`) renders `server/src/payroll/form101/fields.ts` into the Hebrew generated section of `docs/operations/tax-authority/filing-pack/spec/form-101-system-spec.md` (every field, presence, conditions, values, forbidden-when, attachments, the Q4 rows), with the rules reference and a table version. The rest of the document (rules ב.2 mapped to endpoints, identity and lock, signing U/A, archive and retention, data protection) is hand-written, a draft for review; portal screens wait for MUT-1905.
