@@ -897,6 +897,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
       currency_kind: ['base', 'foreign'],
       rate_source: ['official', 'issuer'],
+      // MUT-1866 (2.139.0): export at 0% VAT.
+      vat_treatment: ['standard', 'zero_rated_export'],
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);

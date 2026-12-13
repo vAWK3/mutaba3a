@@ -7774,7 +7774,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     let createdCustomerId: string | null = null;
     const newCustomer = (fields: Omit<CreateCustomerInput, 'organizationId'>): string => {
-      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, documentsPreference: null, kind: fields.kind ?? 'PERSON', contactName: fields.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, country: fields.country ?? null, documentsPreference: null, kind: fields.kind ?? 'PERSON', contactName: fields.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.custs.set(record.id, record);
       createdCustomerId = record.id;
       return record.id;
