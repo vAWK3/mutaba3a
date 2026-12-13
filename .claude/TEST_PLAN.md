@@ -4903,6 +4903,18 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 
 The simulator pass itself (AC1) is Basel's step: `docs/operations/tax-authority/uniform-file/README.md`.
 
+## MUT-855 — PAdES B-LT, DSS with revocation data (2026-12-13, ADR-545)
+
+| Layer | File | Covers |
+|---|---|---|
+| Incremental writer | `server/src/issuing/pdf/sign/__tests__/incremental.test.ts` | original bytes are the prefix; every xref entry points at its object; `/Prev` chains; pdf-lib re-reads; two revisions chain; junk after %%EOF refused; DSS: each value once, Flate, VRI entry, ESIC extension; a second DSS update keeps and reuses what is there |
+| Revocation | `revocation.test.ts` | OCSP good / revoked / unknown; forged response; delegated responder with and without id-kp-OCSPSigning; answer not current at signing time; one retry then CRL fallback; CRL listing the certificate; CRL signed by another key; no URL skipped; issuer fetched from caIssuers; 1-hour cache; oversized reply refused while streaming |
+| Levels and policy | `pades.test.ts` | AC1 DSS revision with certs, OCSPs, VRI; AC5 LTV passes after the signer's end with the dev root, fails without anchor, without DSS, after the TSA's end; AC4 original refuses, copy degrades and logs, revoked signer refused (both), boot status error/info; AC8 B-T kill switch makes no revocation call; a later revision changing a page or the catalog is reported, a DSS-only one is not |
+| Routes | `server/src/__tests__/routes-issuing-pdf.test.ts` | original, copy and view copy are B-LT; only the kept original is signed with `original: true` |
+| Evidence | `server/src/scripts/__tests__/signing-check.test.ts` | `signing:check` prints `level B-LT; LTV: ok` |
+
+Not yet: AC6 EU DSS validator report (local Docker, heavy queue) and AC7 Acrobat "LTV enabled" (waits for the CA chain). No release-qa flow: nothing a person sees changes.
+
 ## MUT-641 — signed issued-document PDFs (2026-11-22, ADR-265)
 
 | Layer | File | Covers |
