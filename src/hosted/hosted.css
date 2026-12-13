@@ -3651,6 +3651,9 @@ div.hp-msg-row-main { cursor: default; }
 .hp-mf-logo img { display: block; max-height: 32px; max-width: 120px; }
 .hp-mf-banner-body { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
 .hp-mf-banner-body p { margin: 0; }
+.hp-tax-details-card { display: block; }
+.hp-tax-details-body { display: grid; gap: var(--space-2); min-width: 0; }
+.hp-tax-details-body p { margin: 0; }
 .hp-mf-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .hp-mf-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
 .hp-mf-fix { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }

@@ -42,9 +42,11 @@ export interface TaxIdentityFormProps {
   onSubmit: (patch: UpdateTaxIdentityRequest) => void;
   /** The patch has something to save (so Save can stay disabled until then). */
   onDirty?: (dirty: boolean) => void;
+  /** MUT-1856: the fields issuing still needs (the setup's `taxIdentityFields`); each one still empty carries «needed to issue». */
+  needed?: ReadonlySet<string>;
 }
 
-export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, reveal, problem, busy, offline, onSubmit, onDirty }: TaxIdentityFormProps) {
+export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, reveal, problem, busy, offline, onSubmit, onDirty, needed }: TaxIdentityFormProps) {
   const t = useT();
   const ids = useId();
   const read = draftOf(identity, null);
@@ -88,6 +90,13 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
     fields.some((f) => changed.has(f)) ? (
       <span className="hp-changed-mark" data-testid={`changed-${fields[0]}`}>
         {t(changedLabelKey)}
+      </span>
+    ) : null;
+
+  const neededMark = (field: string, empty: boolean) =>
+    needed?.has(field) && empty ? (
+      <span className="hp-changed-mark" data-testid={`needed-${field}`}>
+        {t('hosted.taxIdentity.neededToIssue')}
       </span>
     ) : null;
 
@@ -141,7 +150,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
           {t('hosted.taxIdentity.notSaved')}
         </p>
       )}
-      {text('legalName', t('hosted.taxIdentity.legalName'), markFor('legalName'))}
+      {text('legalName', t('hosted.taxIdentity.legalName'), <>{markFor('legalName')}{neededMark('legalName', draft.legalName.trim() === '')}</>)}
       {text('tradeName', t('hosted.taxIdentity.tradeName'))}
       <div>
         <BusinessTypeChoice
@@ -151,6 +160,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
           disabled={busy}
         />
         {markFor('businessType')}
+        {neededMark('businessType', draft.businessType === '')}
         {serverKey('businessType') && <p className="form-error">{t(serverKey('businessType')!)}</p>}
       </div>
       {asksTrack(draft.businessType || null) && (
@@ -177,6 +187,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
         <>
           {number('companyNumber', t('hosted.taxIdentity.companyNumber'))}
           {markFor('companyNumber')}
+          {neededMark('companyNumber', draft.companyNumber.trim() === '')}
         </>
       )}
       {takesIdNumber(draft.businessType) && (
@@ -196,6 +207,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
               })
             : number('idNumber', t('hosted.taxIdentity.idNumber'))}
           {markFor('idNumber')}
+          {neededMark('idNumber', !hasId && draft.idNumber.trim() === '')}
         </>
       )}
       {number('withholdingFileNumber', t('hosted.taxIdentity.withholdingFile'))}

@@ -6566,3 +6566,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Portal foreign-currency issuing (MUT-1868, 2026-12-13)
 `src/hosted/components/__tests__/IssueForeignCurrency.test.tsx` (currency sent, Total (USD), shekel group and rate row from the preview, chip and switch to VAT, no chip for a client in Israel, country asked once, Change/Done/override event, Use the official rate, FX_RATE_UNAVAILABLE banner, document_issued properties, gate off); `src/hosted/data/__tests__/issuingRules.test.ts` (rate display, validity, exact 10% distance, issuable currencies). QA specs `qa/specs/portal/{issuing,documents-due}.spec.ts` written, not run.
+
+## Portal tax details card (MUT-1856, 2026-12-13)
+`src/hosted/data/__tests__/taxDetailsGap.test.ts` (number by type, card fields, check digit, PUT body, roles, reminder window, 409 told apart); `src/hosted/components/__tests__/IssueTaxDetails.test.tsx` (owner saves then issues, empty Issue flags and sends nothing, wrong check digit, bookkeeper read-only with Remind once, complete = no card, address missing too = setup list). QA `portal.issuing.issue-profile-tax-identity-missing-owner` and `...-bookkeeper` written, not run.
