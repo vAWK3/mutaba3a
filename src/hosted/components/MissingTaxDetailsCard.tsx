@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
@@ -36,24 +36,31 @@ export function TaxDetailsFields({ state, busy }: { state: TaxDetailsCardState; 
   const text = (field: 'legalName' | 'companyNumber' | 'idNumber') => {
     const error = message(field);
     const number = field !== 'legalName';
+    const inputProps = {
+      id: `${ids}-${field}`,
+      autoComplete: 'off',
+      value: draft[field],
+      disabled: busy,
+      onChange: (e: ChangeEvent<HTMLInputElement>) => set(field, e.target.value),
+      'aria-invalid': error !== null || undefined,
+      'aria-describedby': error ? `${ids}-${field}-error` : undefined,
+      'data-testid': `tax-details-${field}`,
+    };
     return (
       <div className="form-group" key={field}>
         <label className="form-label" htmlFor={`${ids}-${field}`}>
           {t(fieldLabelKeyOf(field))}
         </label>
-        <input
-          id={`${ids}-${field}`}
-          className={number ? 'input hp-number-input' : 'input'}
-          dir={number ? 'ltr' : 'auto'}
-          inputMode={number ? 'numeric' : undefined}
-          autoComplete="off"
-          value={draft[field]}
-          disabled={busy}
-          onChange={(e) => set(field, e.target.value)}
-          aria-invalid={error !== null || undefined}
-          aria-describedby={error ? `${ids}-${field}-error` : undefined}
-          data-testid={`tax-details-${field}`}
-        />
+        {number ? (
+          <input
+            {...inputProps}
+            className="input hp-number-input"
+            dir="ltr"
+            inputMode="numeric"
+          />
+        ) : (
+          <input {...inputProps} className="input" dir="auto" />
+        )}
         {error && (
           <p className="form-error" id={`${ids}-${field}-error`} role="alert">
             {error}

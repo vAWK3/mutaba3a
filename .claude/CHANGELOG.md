@@ -1,3 +1,12 @@
+## 2026-12-13 — Release gate: stale guards from the unrun sprint merges (web 0.17.0 / API 0.33.0)
+- Why: the sprint merged Form 101, foreign-currency issuing, MUT-1881 and the credit-note work without a full suite; `make release web` failed on seven files. No behaviour change.
+- Sentry contract 1.6.0 → 1.7.0: `serverIgnoredCodes` gains `PARTNER_SERVICE_NOT_CONFIGURED` (the server already ignored it; the contract file had not caught up), pin row, test list.
+- The portal's copy of the server error codes gains `PARTNER_SERVICE_NOT_CONFIGURED` and `SERVICE_UNAUTHORIZED`.
+- `dir` attributes: `MissingTaxDetailsCard` and Form 101 `FieldControls` render literal `dir` branches instead of `dir={…}`; `DIR_SITES` lists the Form 101 and tax-details sites.
+- CSS: Stepper, Form 101 and the rate row use tokens (no literals, no undefined `--primary`, mono for the rate figures, bold for the Form 101 greeting).
+- Drawer guard allows `RateOverridePopover` (a popover, not a drawer). The Form 101 employee host comment no longer names the host. The credit-note test's fixture date is now relative to the run.
+- Files: `docs/observability/sentry-{rules,fixtures}.json`, `server/src/observability/sentry-rules.ts`, `scripts/__tests__/sentry-rules.test.ts`, `src/hosted/api/serverErrorCodes.ts`, `src/hosted/components/MissingTaxDetailsCard.tsx`, `src/hosted/pages/form-101/steps/FieldControls.tsx`, `src/styles/__tests__/direction.test.ts`, `src/components/ui/Stepper.css`, `src/hosted/pages/form-101/Form101Page.css`, `src/hosted/hosted.css`, `src/hosted/components/__tests__/Drawer.test.tsx`, `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`, `server/src/payroll/form101/employee.ts`.
+
 ## 2026-12-13 — Live SHAAM sandbox run with Basel: allocation numbers end to end, and the received-number check (MUT-1922, MUT-574, epic MUT-566)
 - Why: MUT-1922's approved case had never run on the real sandbox (headless consent fails). Basel connected the profile in his own browser.
 - Setup: local API on :8787 from main bc7ebf98b-era code with production's feature flags (derived from `production.tfvars`; MUT-1950 makes this the default), TAX_AUTHORITY_ENV=sandbox, software number 987654321. The local portal ran on :5175. Business profile with VAT number 199999996 (sandbox test user, one-time code 123456); customer 777777715.

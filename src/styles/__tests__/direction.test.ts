@@ -247,6 +247,17 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/ClientDetailPage.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)
+  // MUT-1853 / MUT-1904 / MUT-1905: tax details and the electronic Form 101: ID, tax and passport numbers read left to right (B); names and addresses are text the person typed (D); the declaration and result carry Hebrew form text whichever language the page is in (rtl)
+  'src/hosted/components/MissingTaxDetailsCard.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/pages/employees/Form101Part.tsx': { auto: 2, ltr: 1 },
+  'src/hosted/pages/employees/Form101ReviewDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/employees/Form101Waiting.tsx': { auto: 1 },
+  'src/hosted/pages/form-101/ResultScreen.tsx': { auto: 3, rtl: 1 },
+  'src/hosted/pages/form-101/SignIn.tsx': { auto: 2, ltr: 4 },
+  'src/hosted/pages/form-101/steps/AttachmentRows.tsx': { auto: 1 },
+  'src/hosted/pages/form-101/steps/DeclarationStep.tsx': { auto: 1, ltr: 1, rtl: 1 },
+  'src/hosted/pages/form-101/steps/FieldControls.tsx': { ltr: 1 },
+  'src/hosted/pages/form-101/steps/RenderedPart.tsx': { auto: 1 },
 };
 
 /**
