@@ -85,3 +85,21 @@ describe('a held number (sandbox dealer 777777723)', () => {
     expect(HELD_ERROR_CODES.has(460)).toBe(true);
   });
 });
+
+describe('a decision (sandbox error 446, 2026-12-13)', () => {
+  const decision = { invoiceId: 'abc', vatNumber: 777777723, accountingSoftwareNumber: 987654321, userName: 'Basel Sader, Barmajiyat Software Ltd.' };
+
+  it('names who decides, cut to the same 25 characters as the Approval', async () => {
+    const { c, calls } = client(() => ok({ status: 200, message: 'Decision accepted' }));
+    expect(await c.decide('tok', 'FURTHER_OBJECTION', decision)).toEqual({ ok: true, message: 'Decision accepted', errors: [] });
+    expect(calls[0]!.url).toBe('https://openapi.taxes.gov.il/shaam/tsandbox/InvoiceDecisionApi/v1/FurtherObjection');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ invoice_id: 'abc', vat_number: 777777723, accounting_software_number: 987654321, user_name: 'Basel Sader, Barmajiyat S' });
+  });
+
+  it("keeps the Tax Authority's errors when it refuses, not a null message", async () => {
+    const { c } = client(() => ok({ status: 400, message: { errors: [{ code: 446, message: 'Requeried one of the two fields: user ID or user name', param: 'user_id / user_name', location: 'request' }] } }, 400));
+    const answer = await c.decide('tok', 'CANCEL', decision);
+    expect(answer.ok).toBe(false);
+    expect(answer.errors).toEqual([{ code: 446, message: 'Requeried one of the two fields: user ID or user name', param: 'user_id / user_name' }]);
+  });
+});

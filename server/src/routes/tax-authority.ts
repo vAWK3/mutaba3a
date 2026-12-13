@@ -4,7 +4,7 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { ApiError } from '../errors.js';
-import { TaxAuthorityError, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
+import { TaxAuthorityError, type DecisionAnswer, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
 import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
 import type { JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
@@ -233,7 +233,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       const organization = await deps.issuingProfile(c, true);
       await requirePlan(organization, c.get('now')());
       const { heldKey, choice } = c.req.valid('json');
-      await reportDecision(ta, deps, organization.id, heldKey, choice, c.get('now')());
+      await reportDecision(ta, deps, organization.id, heldKey, choice, userNameOf(sessionAuth(c).user), c.get('now')());
       await deps.audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice });
       return c.body(null, 204);
     },
@@ -318,19 +318,22 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
   );
 }
 
+/** Who the Tax Authority is told decided or issued: the person's name, else their email (as on the Approval). */
+const userNameOf = (user: { displayName?: string | null; email: string }) => user.displayName?.trim() || user.email;
+
 /** Reports a held invoice's choice to the Tax Authority (InvoiceDecision); throws when it isn't heard. */
-export async function reportDecision(ta: TaxAuthorityDeps, deps: Pick<TaxAuthorityRouteDeps, 'vatNumberOf'>, organizationId: string, heldKey: string, choice: DecisionChoice, now: Date): Promise<void> {
+export async function reportDecision(ta: TaxAuthorityDeps, deps: Pick<TaxAuthorityRouteDeps, 'vatNumberOf'>, organizationId: string, heldKey: string, choice: DecisionChoice, userName: string, now: Date): Promise<void> {
   const token = await accessTokenFor(ta, organizationId, now);
   if (!token) throw new ApiError('CONFLICT', 'Connect this profile to the Tax Authority first', { reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
   const vatNumber = await deps.vatNumberOf(organizationId);
   if (vatNumber === null) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
-  let answer: { ok: boolean; message: string | null };
+  let answer: DecisionAnswer;
   try {
-    answer = await ta.client.decide(token, choice, { invoiceId: allocationInvoiceId(organizationId, heldKey), vatNumber, accountingSoftwareNumber: ta.accountingSoftwareNumber });
+    answer = await ta.client.decide(token, choice, { invoiceId: allocationInvoiceId(organizationId, heldKey), vatNumber, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName });
   } catch {
     throw new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; try again shortly');
   }
-  if (!answer.ok) throw new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the choice', { reason: 'ALLOCATION_DECISION_REFUSED', message: answer.message });
+  if (!answer.ok) throw new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the choice', { reason: 'ALLOCATION_DECISION_REFUSED', message: answer.message, errors: answer.errors });
 }
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;

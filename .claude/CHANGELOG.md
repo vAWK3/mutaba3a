@@ -1,3 +1,9 @@
+## 2026-12-13 — Allocation decisions name who decides; the Tax Authority's refusal reasons are kept (MUT-572)
+- Why: on the sandbox the CANCEL and FURTHER_OBJECTION calls (and the CONTINUE sent when issuing without a number) were refused with an empty reason. The Tax Authority answered 400, error 446 "one of user ID or user name is required", the same error the Approval gave on 2026-11-22; `decide()` never sent `user_name`. The route also hid the reason because it read `message` only as a string.
+- `jurisdictions/il/tax-authority/client.ts`: `decide()` takes a `DecisionRequest` with `userName` (sent as `user_name`, cut to 25) and answers a `DecisionAnswer` with `errors` (same reader as the Approval). `routes/tax-authority.ts`: `reportDecision()` takes the person's name; the refusal's `details` carry `errors`. `routes/issuing.ts`: the CONTINUE call passes the issuing person's name. No API contract change (an added `errors` list in an existing 422's `details`).
+- Tests: `client.test.ts` (user_name sent and cut; errors kept), `routes-tax-authority.test.ts` (every decision carries the person's name; a refused decision shows its errors). Live on the sandbox (dealer 777777723): FURTHER_OBJECTION and CANCEL accepted, CONTINUE issues without a number.
+- Not changed: error 461 ("the unapproved invoice exists", dealer 777777731) is still a refusal, not a held state; open question on MUT-572.
+
 ## 2026-12-13 — Analytics 2.146.0: quick_surface_opened (MUT-1913, epic MUT-1261)
 - Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
 - `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.
