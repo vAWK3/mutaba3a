@@ -1,3 +1,8 @@
+## 2026-12-13 — The Stripe SDK is out of the portal bundle (MUT-1870, tech debt MUT-804)
+- Why: the local (signed-out) app shares `server/src/app.ts`; its static graph reached the SDK through `card-trial-mail` and through value imports from the gateway files (error classes, catalog TTLs), putting the SDK's strings (docs.stripe.com, stripe.com, nodejs.org) in the portal chunk.
+- `card-trial-mail` loads by dynamic import in `app.ts`; `StripeGatewayError` and `InvalidStripeSignature` moved to `billing/stripe/errors.ts`, the catalog TTLs to `billing/stripe/catalog-ttl.ts` (both re-exported from the gateway files); routes and billing modules import from them. `dist-hosted` index chunk 1,176 kB to 949 kB.
+- `scripts/bundle-origins.json`: dropped docs.stripe.com, stripe.com and nodejs.org; `https://host` stays (an OpenAPI description string, MUT-726). `check-bundles` passes.
+
 ## 2026-12-13 — Reports "Where it went" lists a category whose net is below zero (MUT-1854, bug, Basel's pick A)
 - Why: `shareRows` dropped rows with `minor <= 0`, so a category netted below zero by a supplier credit (Food −₪200) vanished while Spent showed it.
 - `shareRows` keeps non-zero rows: positives and Uncategorized first, net-below-zero rows last with their negative amount, share 0 and `credit: true`; shares are computed on the positive total. `CategoryBars` draws no bar and no percent for a `credit` row.

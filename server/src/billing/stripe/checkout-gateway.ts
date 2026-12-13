@@ -79,10 +79,8 @@ export interface CheckoutGateway {
 
 /** A person is waiting: one retry, which the SDK makes safe with the same idempotency key. */
 export const CHECKOUT_BUDGET = { timeoutMs: 8_000, maxNetworkRetries: 1 } as const;
-/** A price changed in the dashboard shows within ten minutes, or at once on a new revision. */
-export const CATALOG_TTL_MS = 10 * 60 * 1000;
-/** A failed lookup answers again for a minute: a person polling during a Stripe outage must not pile calls up. */
-export const CATALOG_FAILURE_TTL_MS = 60 * 1000;
+export { CATALOG_TTL_MS, CATALOG_FAILURE_TTL_MS } from './catalog-ttl.js';
+import { CATALOG_TTL_MS, CATALOG_FAILURE_TTL_MS } from './catalog-ttl.js';
 /** The invoice field a Checkout business tax number goes into (Stripe allows 40 characters for the name). */
 export const INVOICE_TAX_NUMBER_FIELD = 'Business tax number';
 
