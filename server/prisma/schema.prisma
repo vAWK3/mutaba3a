@@ -1267,6 +1267,9 @@ model Customer {
   taxId               String?              @db.VarChar(32)
   /// MUT-642: the address printed on issued documents.
   address             String?
+  /// MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). A client abroad holds a free-text
+  /// tax number (scheme FOREIGN) and is invoiced at 0% VAT as export by default.
+  country             String?              @db.VarChar(2)
   /// MUT-660: which documents this client is due; null follows the profile default (IssuerDetails.defaultDocumentsPreference).
   documentsPreference DocumentsPreference?
   /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).

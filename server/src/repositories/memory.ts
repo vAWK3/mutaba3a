@@ -445,8 +445,9 @@ import { pickOffice } from '../accountants/office.js';
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
+ * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 40;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 41;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -4723,7 +4724,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly customers: CustomerRepository = {
     create: async (input: CreateCustomerInput, at, reference?: ExternalReferenceInput) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('customers.organizationId');
-      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, documentsPreference: null, kind: input.kind ?? 'PERSON', contactName: input.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, country: input.country ?? null, documentsPreference: null, kind: input.kind ?? 'PERSON', contactName: input.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       if (reference) {
         // "atomic": the reference is checked before the customer is stored
         await this.externalReferences.link({ organizationId: input.organizationId, entityType: 'CUSTOMER', entityId: record.id, ...reference }, at);
@@ -4765,6 +4766,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.vatTreatment !== undefined) c.vatTreatment = patch.vatTreatment;
       if (patch.taxId !== undefined) c.taxId = patch.taxId;
       if (patch.address !== undefined) c.address = patch.address;
+      if (patch.country !== undefined) c.country = patch.country;
       if (patch.documentsPreference !== undefined) c.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) c.kind = patch.kind;
       if (patch.contactName !== undefined) c.contactName = patch.contactName;

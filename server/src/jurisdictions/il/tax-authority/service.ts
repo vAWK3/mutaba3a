@@ -166,7 +166,8 @@ export function refreshOutcomeOf(err: unknown): string {
 /** MUT-572: does this document need an allocation number? A 305/320 to a customer with a VAT number, at or over the threshold. */
 export function needsAllocation(doc: { docType: IssuedDocType; currency: string; documentDate: string; composed: ComposedDocument; customerTaxId: string | null }): boolean {
   if (doc.docType !== 'TAX_INVOICE' && doc.docType !== 'TAX_INVOICE_RECEIPT') return false;
-  if (!doc.customerTaxId) return false;
+  // MUT-1866: only an Israeli tax number (nine digits) claims the VAT back; a client abroad's free-text number never does.
+  if (!doc.customerTaxId || !/^\d{9}$/.test(doc.customerTaxId)) return false;
   // MUT-667 (ADR-544): a foreign-currency document is measured by its frozen shekel figures (whichever rate they took).
   const legal = legalAmountsOfComposed(doc.currency, doc.composed);
   return aboveAllocationThreshold({ currency: legal.currency, occurredOn: doc.documentDate, netMinor: legal.netMinor, vatMinor: legal.vatMinor });
@@ -193,6 +194,8 @@ export function approvalRequest(input: {
   userName: string;
   /** MUT-667: the document's currency; a foreign one is sent in shekels at its frozen rate (the API has no currency field). */
   currency?: string;
+  /** MUT-1866: a client abroad (ISO 3166-1 alpha-2), sent as customer_country_code. */
+  customerCountryCode?: string;
 }): ApprovalRequest {
   const c = input.composed;
   const fx = c.fx ?? null;
@@ -226,6 +229,7 @@ export function approvalRequest(input: {
     paymentAmount: shekels(legal.netMinor),
     vatAmount: shekels(legal.vatMinor),
     paymentAmountIncludingVat: shekels(legal.grossMinor),
+    ...(input.customerCountryCode ? { customerCountryCode: input.customerCountryCode } : {}),
     items,
   };
 }

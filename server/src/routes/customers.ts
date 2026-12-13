@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { isCountryCode } from '../countries.js';
+import { isForeignCustomer } from '../issuing/export.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
@@ -56,6 +58,26 @@ function validTaxId(raw: string): string {
   const taxId = defaultPack().taxId.normalize(raw);
   if (!taxId) throw new ApiError('VALIDATION_FAILED', 'Not a valid VAT, company or ID number (9 digits with the check digit)', { field: 'taxId', reason: 'TAX_ID_INVALID' });
   return taxId;
+}
+
+/** MUT-1866: a client's country, ISO 3166-1 alpha-2 upper case; empty = none (the issuer's); else 422 COUNTRY_INVALID. */
+function validCountry(raw: string | null | undefined): string | null {
+  const code = raw?.trim().toUpperCase() ?? '';
+  if (!code) return null;
+  if (!isCountryCode(code)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
+  return code;
+}
+
+/** MUT-1866 (ADR-262 for the home country only): a client abroad keeps their tax number as typed; at home it is the checked Israeli one. */
+function taxIdFor(raw: string | null | undefined, country: string | null): string | null {
+  const text = raw?.trim() ?? '';
+  if (!text) return null;
+  return isForeignCustomer({ country }) ? text : validTaxId(text);
+}
+
+function countryAndTaxId(rawCountry: string | undefined, rawTaxId: string | undefined): { country: string | null; taxId: string | null } {
+  const country = validCountry(rawCountry);
+  return { country, taxId: taxIdFor(rawTaxId, country) };
 }
 
 /** MUT-1621: a contact name belongs to a business only (422 FIELD_NOT_FOR_KIND). */
@@ -117,7 +139,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let customer: CustomerRecord;
       try {
         customer = await store.customers.create(
-          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, taxId: body.taxId?.trim() ? validTaxId(body.taxId) : null, address: body.address?.trim() || null, ...customerKindFields(body.kind ?? 'PERSON', body.contactName) },
+          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, ...countryAndTaxId(body.country, body.taxId), address: body.address?.trim() || null, ...customerKindFields(body.kind ?? 'PERSON', body.contactName) },
           now,
           reference,
         );
@@ -211,7 +233,15 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.phone !== undefined) patch.phone = body.phone;
       if (body.notes !== undefined) patch.notes = body.notes;
       if (body.vatTreatment !== undefined) patch.vatTreatment = body.vatTreatment;
-      if (body.taxId !== undefined) patch.taxId = body.taxId?.trim() ? validTaxId(body.taxId) : null;
+      // MUT-1866: the tax number is read by the country the client has after this update; a client moving home keeps a
+      // number only if it is a valid Israeli one.
+      if (body.taxId !== undefined || body.country !== undefined) {
+        const current = await store.customers.getById(organization.id, c.req.valid('param').customerId);
+        const country = body.country !== undefined ? validCountry(body.country) : (current?.country ?? null);
+        if (body.country !== undefined) patch.country = country;
+        if (body.taxId !== undefined) patch.taxId = taxIdFor(body.taxId, country);
+        else if (current?.taxId && body.country !== undefined) patch.taxId = taxIdFor(current.taxId, country);
+      }
       if (body.address !== undefined) patch.address = body.address?.trim() || null;
       // MUT-1621: the kind and the contact name; the result must be valid (a contact name only on a business), and a
       // switch to PERSON clears it. A missing customer falls through to the update's 404.

@@ -43,6 +43,8 @@ export interface ComposeInput {
   lines: ComposeLineInput[];
   /** MUT-667 (ADR-544): a document in a foreign currency: the rate its shekel (base) equivalent is taken at. */
   fx?: FxRateChoice | null;
+  /** MUT-1866: zero-rated export: every line at 0% VAT (the price typed is the price; nothing is taken out for VAT). */
+  zeroRated?: boolean;
 }
 
 /**
@@ -103,7 +105,7 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   assertWhoMayIssue(input);
   assertLines(input.lines);
   // MUT-662: an exempt dealer's payment request carries no VAT (it is the only VAT-bearing type they may issue).
-  const rate = input.pack.documentTypes[input.docType].vatBearing && !input.pack.dealer.exemptFromVat(input.dealerType) ? (input.vatRateBasisPoints ?? input.pack.vat.rateOn(input.documentDate)) : 0;
+  const rate = input.zeroRated !== true && input.pack.documentTypes[input.docType].vatBearing && !input.pack.dealer.exemptFromVat(input.dealerType) ? (input.vatRateBasisPoints ?? input.pack.vat.rateOn(input.documentDate)) : 0;
   const documentInclusive = input.pricesIncludeVat && rate > 0;
   const lines = input.lines.map((line) => {
     const vatExempt = rate > 0 && line.vatExempt === true;
