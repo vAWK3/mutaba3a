@@ -29,8 +29,8 @@ const DAY_MS = 86_400_000;
 const serialHexOf = (serial: asn1js.Integer) => Buffer.from(serial.valueBlock.valueHexView).toString('hex').toUpperCase().replace(/^(00)+(?=.)/, '');
 
 function statusBlock(status: OcspStatus, revokedAt: Date): asn1js.BaseBlock {
-  if (status === 'good') return new asn1js.Primitive({ idBlock: { tagClass: 3, tagNumber: 0 }, lenBlockLength: 1 });
-  if (status === 'unknown') return new asn1js.Primitive({ idBlock: { tagClass: 3, tagNumber: 2 }, lenBlockLength: 1 });
+  if (status === 'good') return new asn1js.Primitive({ idBlock: { tagClass: 3, tagNumber: 0 } });
+  if (status === 'unknown') return new asn1js.Primitive({ idBlock: { tagClass: 3, tagNumber: 2 } });
   return new asn1js.Constructed({ idBlock: { tagClass: 3, tagNumber: 1 }, value: [new asn1js.GeneralizedTime({ valueDate: revokedAt })] });
 }
 
@@ -80,7 +80,7 @@ export async function issueCrl(issuer: SigningKey, options: { revoked?: readonly
     nextUpdate: new pkijs.Time({ type: 1, value: options.nextUpdate ?? new Date(thisUpdate.getTime() + DAY_MS) }),
     ...(options.revoked?.length ? { revokedCertificates: options.revoked.map((serial) => new pkijs.RevokedCertificate({ userCertificate: serial, revocationDate: new pkijs.Time({ type: 1, value: thisUpdate }) })) } : {}),
   });
-  crl.tbsView = der(crl.encodeTBS());
+  crl.tbsView = der((crl as unknown as { encodeTBS(): asn1js.Sequence }).encodeTBS());
   crl.signatureAlgorithm = SHA256_WITH_RSA;
   crl.signatureValue = new asn1js.BitString({ valueHex: toArrayBuffer(await issuer.sign(crl.tbsView)) });
   return der(crl.toSchema());

@@ -328,7 +328,7 @@ export function checkSignedPdf(pdf: Uint8Array): SignatureCheck {
   const all = signaturesOf(pdf, text, reader, revisions);
   const document = all.find((s) => s.kind === 'signature');
   if (!document) return { ...result, problems: ['not signed'] };
-  result.signatures = all.map(({ subFilter: _s, reason: _r, ...entry }) => entry);
+  result.signatures = all.map((s) => ({ kind: s.kind, problems: s.problems, coveredTo: s.coveredTo, contents: s.contents, certificate: s.certificate, certificates: s.certificates, timestamp: s.timestamp }));
   result.subFilter = document.subFilter;
   result.reason = document.reason;
   result.signer = subjectOf(document.certificate);

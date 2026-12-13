@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFRef, type PDFObject } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFRef, type PDFDict, type PDFObject } from 'pdf-lib';
 
 /**
  * MUT-855 (design D2): an incremental update (ISO 32000-1 §7.5.6): new and changed objects appended after the file's

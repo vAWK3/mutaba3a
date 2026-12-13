@@ -303,7 +303,7 @@ export function revocationSource(options: RevocationSourceOptions): RevocationSo
     if (known) return known;
     for (const url of caIssuersUrlsOf(cert.pki)) {
       try {
-        const candidate = certOf(certificateFrom(okBody(await retry(() => options.http.getCertificate(url)), 'CA issuers URL')));
+        const candidate = certOf(certificateFrom(await retry(async () => okBody(await options.http.getCertificate(url), 'CA issuers URL'))));
         if (issued(candidate, cert)) return candidate;
       } catch {
         // Try the next URL; with none left, the certificate's status can't be asked (below).
@@ -327,7 +327,7 @@ export function revocationSource(options: RevocationSourceOptions): RevocationSo
     const problems: string[] = [];
     for (const url of ocspUrlsOf(cert.pki)) {
       try {
-        const bytes = okBody(await retry(() => options.http.post(url, ocspRequestFor(cert.pki, issuer.pki), 'application/ocsp-request')), 'OCSP responder');
+        const bytes = await retry(async () => okBody(await options.http.post(url, ocspRequestFor(cert.pki, issuer.pki), 'application/ocsp-request'), 'OCSP responder'));
         return remember({ kind: 'ocsp', bytes, status: verifyOcspResponse(bytes, cert.der, issuer.der, { signedAt, now: at }) });
       } catch (error) {
         if (error instanceof RevocationError && error.revoked) throw error;
@@ -336,7 +336,7 @@ export function revocationSource(options: RevocationSourceOptions): RevocationSo
     }
     for (const url of crlUrlsOf(cert.pki)) {
       try {
-        const bytes = okBody(await retry(() => options.http.getCrl(url)), 'CRL distribution point');
+        const bytes = await retry(async () => okBody(await options.http.getCrl(url), 'CRL distribution point'));
         return remember({ kind: 'crl', bytes, status: verifyCrl(bytes, cert.der, issuer.der, { signedAt, now: at }) });
       } catch (error) {
         if (error instanceof RevocationError && error.revoked) throw error;

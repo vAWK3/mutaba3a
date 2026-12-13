@@ -46,16 +46,17 @@ export function appendDss(pdf: Uint8Array, entries: readonly DssEntry[]): Promis
     for (const [key, value] of old?.lookupMaybe(PDFName.of('VRI'), PDFDict)?.entries() ?? []) vri.set(key, value);
 
     const stored: Record<Kind, Map<string, PDFRef>> = { Certs: existing(doc, old, 'Certs'), OCSPs: existing(doc, old, 'OCSPs'), CRLs: existing(doc, old, 'CRLs') };
-    const refsOf = (kind: Kind, values: readonly Uint8Array[]) =>
-      values.map((bytes) => {
-        const hash = sha(bytes);
-        let ref = stored[kind].get(hash);
-        if (!ref) {
-          ref = add(doc.context.flateStream(bytes));
-          stored[kind].set(hash, ref);
-        }
-        return ref;
-      });
+    const refOf = (kind: Kind, bytes: Uint8Array) => {
+      const hash = sha(bytes);
+      let ref = stored[kind].get(hash);
+      if (!ref) {
+        ref = add(doc.context.flateStream(bytes));
+        stored[kind].set(hash, ref);
+      }
+      return ref;
+    };
+    // PDFRef.of returns one instance per object, so a Set keeps each reference once.
+    const refsOf = (kind: Kind, values: readonly Uint8Array[]) => [...new Set(values.map((bytes) => refOf(kind, bytes)))];
 
     for (const entry of entries) {
       const lists: Record<Kind, PDFRef[]> = { Certs: refsOf('Certs', entry.certificates), OCSPs: refsOf('OCSPs', entry.ocspResponses), CRLs: refsOf('CRLs', entry.crls) };

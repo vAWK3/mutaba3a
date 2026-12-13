@@ -1,5 +1,5 @@
 import { X509Certificate } from 'node:crypto';
-import { PDFArray, PDFName } from 'pdf-lib';
+import { PDFName, type PDFArray } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { printPdf } from '../../../../pdf/print.js';
 import { vriKeyOf } from '../dss.js';
