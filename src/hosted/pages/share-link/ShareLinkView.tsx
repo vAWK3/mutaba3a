@@ -108,7 +108,8 @@ export function ShareLinkView({ digest, unlock, onViewFailed }: ShareLinkViewPro
                 throw error;
               }
             }}
-            onDownloaded={(file) => countPublicPage({ event: 'period_downloaded', properties: { place: 'link_page', file, ...(firstMonth ? { months: monthsBetween(firstMonth, lastMonth) } : {}) } })}
+            // MUT-1323: a link never has the detailed VAT report (no `vatDetailed` here).
+            onDownloaded={(file) => file !== 'vat-detailed' && countPublicPage({ event: 'period_downloaded', properties: { place: 'link_page', file, ...(firstMonth ? { months: monthsBetween(firstMonth, lastMonth) } : {}) } })}
           />
         </section>
 

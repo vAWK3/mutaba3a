@@ -643,6 +643,8 @@ export interface FakeApiSeed {
   shareLinks?: Record<string, StubShareLink[]>;
   /** MUT-561 + MUT-314: period downloads on (the ticket and the stream answer); absent = off, every call 404. */
   periodDownloads?: boolean;
+  /** MUT-1323: period status names this latest ended VAT period for the detailed VAT report (PCN874); the ticket mints `vat-detailed` for its months. */
+  vatDetailed?: { key: string; from: string; to: string };
   /** MUT-1585: issued documents already on a profile's Documents list (by profile id), newest first, as the server would hold them. */
   issuedDocs?: Record<string, StubIssuedSeed[]>;
   /** MUT-1585: the person's `document_send` feature (Not sent, Delivery, bulk Send) and `document_actions` (the document page). */
@@ -1161,6 +1163,8 @@ export class FakeApi {
   readonly shareLinks: Map<string, StubShareLink[]> | null;
   /** MUT-561 + MUT-314: period downloads on or off. */
   readonly periodDownloads: boolean;
+  /** MUT-1323: the VAT period the detailed VAT report is offered for; null = not offered. */
+  readonly vatDetailed: { key: string; from: string; to: string } | null;
   /** MUT-646: per profile; null = issuing off. */
   readonly issuing: Map<string, StubIssuing> | null;
   private readonly issuedSeeds: Record<string, StubIssuedSeed[]>;
@@ -1341,6 +1345,7 @@ export class FakeApi {
     this.accountantAccess = seed.accountantAccess ?? true;
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
+    this.vatDetailed = seed.vatDetailed ?? null;
     this.issuing = seed.invoicing ? new Map() : null;
     this.issuedSeeds = seed.issuedDocs ?? {};
     this.documentFeatures = seed.documentFeatures;
@@ -2110,7 +2115,8 @@ export class FakeApi {
       }
     }
     // MUT-604 (MUT-601): the owner's period status, rhythm, its soft ask, Done on the status's period, and the reminder switches.
-    if (this.reminders && resource === 'profiles' && sub === 'period-status' && method === 'GET') return json(this.periodStatus(String(id)));
+    // MUT-1323: period status also answers for the detailed VAT report alone (reminders off: the status says so).
+    if ((this.reminders || this.vatDetailed) && resource === 'profiles' && sub === 'period-status' && method === 'GET') return json(this.periodStatus(String(id)));
     if (this.reminders && resource === 'profiles' && sub === 'reporting-rhythm' && method === 'PUT') {
       const body = (e.body ?? {}) as { kind: string; recordsDueDay?: number };
       this.reminders.rhythm = { kind: body.kind, recordsDueDay: body.recordsDueDay ?? 15, setBy: body.kind === 'UNSURE' ? 'OWNER_UNSURE' : 'OWNER' };
@@ -2709,7 +2715,7 @@ export class FakeApi {
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
   /** MUT-604: GET /v1/profiles/{id}/period-status for the seeded reminders. */
   private periodStatus(profileId: string) {
-    const state = this.reminders!;
+    const state = this.reminders ?? { rhythm: null, previous: null, accountant: 'none' as const, askAnswered: true };
     const unset = state.rhythm === null;
     return {
       profileId,
@@ -2720,7 +2726,8 @@ export class FakeApi {
       accountant: { state: state.accountant },
       prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: this.inviteOffer?.answer ?? null, stoppedAt: this.inviteOffer?.answer === 'stop' || this.inviteOffer?.answer === 'accept' ? '2026-11-27T09:00:00.000Z' : null, due: this.inviteOffer ? this.inviteOffer.answer === null : true } },
       schedulesReminders: true,
-      reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
+      reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: this.reminders !== null, dailyCheckin: true } },
+      vatDetailed: this.vatDetailed,
     };
   }
 
@@ -3257,6 +3264,11 @@ export class FakeApi {
     if (!this.periodDownloads) return notFound();
     if (e.method === 'GET' && id === 'ticket') {
       const type = q('type');
+      if (type === 'vat-detailed' && this.vatDetailed && q('from') === this.vatDetailed.from && q('to') === this.vatDetailed.to) {
+        const vatId = '514713288';
+        const month = this.vatDetailed.from.replace('-', '');
+        return json({ type, ticket: `qa-ticket-vat-detailed-${month}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: `PCN874-${vatId}-${month}.txt`, estimate: { expenses: 2, income: 0, receipts: 0, receiptBytes: 0, issued: 3 }, vatDetailed: { period: this.vatDetailed.key, sales: 3, inputs: 2, excluded: 1 } });
+      }
       if (type !== 'report' && type !== 'receipts') return json({ error: { code: 'VALIDATION_FAILED', message: 'type', details: [{ path: ['type'] }] } }, 422);
       const ticket = `qa-ticket-${type}-${q('from')}-${q('to')}`;
       const filename = type === 'report' ? `mtb3a-${q('from')}-${q('to')}.xlsx` : `mtb3a-receipts-${q('from')}-${q('to')}.zip`;
@@ -3265,6 +3277,10 @@ export class FakeApi {
     if (e.method === 'POST' && id === 'stream') {
       const ticket = new URLSearchParams(String(e.body ?? '')).get('ticket') ?? (e.body as { ticket?: string } | null)?.ticket ?? '';
       const report = ticket.startsWith('qa-ticket-report');
+      if (ticket.startsWith('qa-ticket-vat-detailed-')) {
+        const month = ticket.slice('qa-ticket-vat-detailed-'.length);
+        return { status: 200, contentType: 'text/plain; charset=us-ascii', headers: { 'Content-Disposition': `attachment; filename="PCN874-514713288-${month}.txt"`, 'X-Excluded-Expenses': '1' }, body: `O514713288${month}\r\nX514713288\r\n` };
+      }
       const filename = report ? 'mtb3a-report.xlsx' : 'mtb3a-receipts.zip';
       return { status: 200, contentType: report ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/zip', headers: { 'Content-Disposition': `attachment; filename="${filename}"` }, body: 'PK qa' };
     }

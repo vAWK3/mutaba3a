@@ -32,6 +32,9 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1323: the detailed VAT report (PCN874).** Ships with `vat_detailed_report = false`. Basel runs
+      `docs/operations/tax-authority/pcn874/fixture/PCN874.TXT` through Sha'am's PCN874 checker and saves the result next to the
+      fixture; only then set `vat_detailed_report = true` in `production.tfvars`. No migration.
 - [ ] **MUT-1239 (epic MUT-1238): the shared support mailbox, the one-working-day rule and the contact log. No code, nothing in the
       release.** Basel's steps, in order, are in `docs/operations/support-mailbox.md` §6: share `info@mtb3a.com` with the assistant (Read
       and manage + Send as), create the P1/P2/P3/Owner/Done categories, add the four saved replies

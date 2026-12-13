@@ -30551,13 +30551,13 @@ export interface paths {
         };
         /**
          * Start a period download: its size, and a ticket for the stream
-         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
+         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads. Since 1.417.0 (MUT-1323, VAT_DETAILED_REPORT) `type=vat-detailed`: the detailed VAT report (PCN874) of the one VAT period of the profile whose months are `from`…`to` (one month, two for a bimonthly filer), once it has ended, for an Israeli licensed dealer or company that issues in MTB3A, to someone who reads its issued documents (owners, bookkeepers, accountants; never a submitter or a link). 422 NOT_AVAILABLE with details.reason NOT_LICENSED_DEALER, ISSUES_ELSEWHERE, PERIOD_OPEN or NOT_A_VAT_PERIOD otherwise; `vatDetailed` says what the file holds.
          */
         get: {
             parameters: {
                 query: {
-                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know. */
-                    type: "report" | "receipts" | "documents";
+                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. `vat-detailed` (since 1.417.0, MUT-1323): the detailed VAT report (PCN874, `PCN874-<vat id>-<YYYYMM>.txt`) of the one VAT period whose months are `from`…`to`. Clients skip a type they don't know. */
+                    type: "report" | "receipts" | "documents" | "vat-detailed";
                     /** @description First month, YYYY-MM (inclusive). */
                     from: string;
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
@@ -30591,7 +30591,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE */
+                /** @description VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE; NOT_AVAILABLE (vat-detailed) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -30700,7 +30700,7 @@ export interface paths {
         put?: never;
         /**
          * Download a period: the file a ticket names
-         * @description MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed `missing` in index.csv. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.
+         * @description MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed `missing` in index.csv. The detailed VAT report (MUT-1323): text/plain; charset=us-ascii with Content-Length and X-Excluded-Expenses, audited as period.vat_detailed_downloaded. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.
          */
         post: {
             parameters: {
@@ -30724,6 +30724,7 @@ export interface paths {
                     content: {
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                         "application/zip": string;
+                        "text/plain; charset=us-ascii": string;
                     };
                 };
                 /** @description A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578) */
@@ -58995,10 +58996,26 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
+                vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };
         /** @enum {string} */
         VatPeriodKind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+        /** @description Null when not offered: VAT_DETAILED_REPORT off, not an Israeli licensed dealer or company issuing in MTB3A, or no ended period. */
+        VatDetailedPeriod: {
+            /** @example 2026-B5 */
+            key: string;
+            /**
+             * @description First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.
+             * @example 2026-09
+             */
+            from: string;
+            /**
+             * @description Last month, YYYY-MM.
+             * @example 2026-10
+             */
+            to: string;
+        } | null;
         SetVatPeriodKindResponse: {
             kind: components["schemas"]["VatPeriodKind"];
         };
@@ -59486,6 +59503,7 @@ export interface components {
                     count: number;
                 }[];
             } | null;
+            vatDetailed?: components["schemas"]["VatDetailedPeriod"];
         };
         PeriodStatusPeriod: {
             /** @example 2026-B5 */
@@ -66038,10 +66056,10 @@ export interface components {
         };
         PeriodDownloadTicket: {
             /**
-             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know.
+             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. `vat-detailed` (since 1.417.0, MUT-1323): the detailed VAT report (PCN874, `PCN874-<vat id>-<YYYYMM>.txt`) of the one VAT period whose months are `from`…`to`. Clients skip a type they don't know.
              * @enum {string}
              */
-            type: "report" | "receipts" | "documents";
+            type: "report" | "receipts" | "documents" | "vat-detailed";
             /** @description POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL. */
             ticket: string;
             /** Format: date-time */
@@ -66057,6 +66075,20 @@ export interface components {
                 receiptBytes: number;
                 /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
                 issued: number;
+            };
+            /** @description Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds. */
+            vatDetailed?: {
+                /**
+                 * @description The VAT period key, e.g. `2026-B5` (September and October 2026).
+                 * @example 2026-B5
+                 */
+                period: string;
+                /** @description Sales lines (tax invoices, invoice-receipts and credit notes dated in the period). */
+                sales: number;
+                /** @description Input lines (approved expenses with VAT and the supplier's VAT number). */
+                inputs: number;
+                /** @description Expenses with VAT left out: no supplier VAT number, or not in shekels. */
+                excluded: number;
             };
         };
         IssuedZipTicket: {

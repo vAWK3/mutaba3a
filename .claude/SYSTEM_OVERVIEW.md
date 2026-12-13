@@ -424,6 +424,11 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   the OPENFRMT zip for a date range (`GET /v1/issuing/uniform-file`; INI.TXT, BKMVDATA, a printable report). Documents
   only (C100/D110/D120), ISO-8859-8 with Arabic in Hebrew letters; the simulator fixture is in
   `docs/operations/tax-authority/uniform-file/`.
+- MUT-1323 (ADR-542, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
+  period download `type=vat-detailed` (the months of one VAT period). Israeli licensed dealers and companies issuing in
+  MTB3A; owners (Sharing › Download a period), bookkeepers and accountants (a client book's Download). Built by the pack
+  (`jurisdictions/il/pcn874/`, spec and fixture in `docs/operations/tax-authority/pcn874/`); `vatDetailed` on period status
+  and the desk's VAT periods names the period it is offered for.
 - MUT-644 (ADR-277, amended 2026-11-25): a closed profile's issued documents (the purge left them) are deleted by the
   hourly purge job one by one, each the day after its 7th anniversary (`ISSUING_RETENTION_YEARS`, `issuing/retention.ts`),
   with its lines, copies, original and cancellation; the business details, logos and numbering go with the last. One

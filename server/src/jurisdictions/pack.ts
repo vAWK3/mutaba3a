@@ -6,6 +6,7 @@ import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAlloc
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
 import type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
+import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
 import type { RepresentativeRateDeps } from './il/representative-rate.js';
 
 
@@ -143,6 +144,14 @@ export interface JurisdictionPack {
       /** MUT-1156: the bookkeeping module's records (the journal); absent = documents only. */
       books?: UniformFileBooks | null;
     }) => { file: UniformFile; zip: Uint8Array };
+  };
+  /**
+   * MUT-1323: the detailed VAT report for one VAT period, for the accountant (Israel: PCN874, דוח מע"מ מפורט). Who may
+   * have it (`availability`) and the file (`build`). Absent where the country has none (the download is then never offered).
+   */
+  readonly vatDetailedReport?: {
+    readonly availability: typeof vatDetailedAvailability;
+    readonly build: typeof buildPcn874;
   };
 }
 

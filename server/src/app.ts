@@ -528,6 +528,8 @@ export interface AppDependencies {
   push?: PushService;
   /** MUT-782 (VAT_PERIOD_REMINDERS): VAT period reminders and "all receipts sent". Absent or false = every route and the daily job answer 404. */
   vatPeriodReminders?: boolean;
+  /** MUT-1323 (VAT_DETAILED_REPORT): the detailed VAT report (PCN874) as a period download. Absent or false = never offered, the type refused. */
+  vatDetailedReport?: boolean;
   /** MUT-980/981 (ACCOUNTANT_MESSAGES): accountant message templates, preview, sending, the client's messages and the dispatch job. Absent or false = every route answers 404. */
   accountantMessages?: boolean;
   /**
@@ -838,7 +840,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.419.0-mut1853';
+export const API_VERSION = '1.420.0-mut1323';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1208,7 +1210,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
-  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
+  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
   app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
   // MUT-981 (epic MUT-977): sending and scheduling, the client's messages and mutes, the mail's mute doors and the minute job.
@@ -1247,7 +1249,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
-  app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
+  app.route('/', periodStatusRoutes({ store, vatDetailed: deps.vatDetailedReport ?? false, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null, moments: momentSettings, momentSwitches }));
   // MUT-1224 (ADR-441, ADR-442): the moments arbiter, ledger and push plan.
   app.route('/', momentRoutes({ store, settings: momentSettings, switches: momentSwitches, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
@@ -1330,6 +1332,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       shareLinks: deps.shareLinks ?? false,
       // MUT-1170: the documents zip's signed copies, the same renderer and signer as the issuing routes.
       issuedPdf: portalRouteDeps.issuedPdf ?? null,
+      vatDetailed: deps.vatDetailedReport ?? false,
       logger: deps.logger,
     }),
   );

@@ -4014,6 +4014,8 @@
           "two": "{count} רשומות"
         },
         "noReceipts": "אין קבלות בתקופה הזו",
+        "vatDetailed": "דוח מע\"מ מפורט (PCN874)",
+        "vatExcluded": {"one": "הוצאה אחת לא נכללה: אין מספר ספק", "two": "{count} הוצאות לא נכללו: אין מספר ספק", "other": "{count} הוצאות לא נכללו: אין מספר ספק"},
         "about": "בערך {size}",
         "tooLarge": "גדול מכדי להורדה אחת. בחרו תקופה קצרה יותר.",
         "rateLimited": {
@@ -4404,6 +4406,8 @@
         "receipts": "קבלות (zip)",
         "reportEstimate": "דוח Excel לתקופה {months}: {expenses} הוצאות · {income} הכנסות",
         "receiptsEstimate": "קבלות לתקופה {months}: {count} · בערך {size}",
+        "vatDetailed": "דוח מע\"מ מפורט (PCN874)",
+        "vatEstimate": "דוח מע\"מ מפורט לתקופה {months}: {sales} מכירות · {inputs} רכישות",
         "download": "הורדה",
         "cancel": "ביטול",
         "started": "ההורדה החלה.",

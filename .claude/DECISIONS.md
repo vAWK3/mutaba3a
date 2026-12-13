@@ -10156,6 +10156,13 @@ Renumber at merge if another branch took 538.
 - **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
 - **Gate:** `EARLIER_MAIL_APPROVED`; `--apply` refuses while false. Basel approved the wording and the receipts block 2026-12-12, so it is true (Hebrew a draft until MUT-689).
 
+## ADR-542: The detailed VAT report (PCN874) is a period download of one VAT period, built by the jurisdiction pack (MUT-1323, epic MUT-566; builds on ADR-248, ADR-287, ADR-343), 2026-12-12
+
+- **A period download type, not a route:** `type=vat-detailed` on the MUT-314 ticket and stream, so access re-checks, single use, the store guard and the busy slots are the existing ones. The months must be exactly one VAT period of the profile's effective kind; the ticket carries the period key.
+- **Offered to** an Israeli LICENSED dealer or COMPANY whose issuer details are in MTB3A, not "issues elsewhere" (read as the profile's current switch; no history kept), for an ended period, to someone who reads its issued documents (owners, bookkeepers, accountants). Never a share link, a submitter or a delegated grant.
+- **Inputs are approved expenses with a READY receipt, in ILS, with the vendor's registration number.** One file whoever downloads it (an accountant only sees receipted expenses). Those with VAT but no supplier number or another currency are counted in `X-Excluded-Expenses`. Basel's inbox asks whether receipt-less expenses should appear in the owner's file (built as "no").
+- **Spec over plan:** whole shekels rounded half up per line, header totals from the rounded lines; the allocation number in T9; a bimonthly report month is the first month; T5 zeros for inputs (expenses keep no invoice number).
+- **Behind `VAT_DETAILED_REPORT`** (off in production) until the Tax Authority's checker accepts the fixture (AC6, Basel runs it).
 
 ## ADR-541: Tax details are required: a business customer at home carries its number for tax documents, and a business profile's tax identity gates issuing (MUT-1853, epic MUT-1401; builds on ADR-474, ADR-492), 2026-12-12
 

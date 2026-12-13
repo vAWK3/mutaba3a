@@ -5,6 +5,7 @@ import { aboveAllocationThreshold, ALLOCATION_THRESHOLDS, allocationNumberRequir
 import { IL_DOCUMENT_TYPES } from './documents.js';
 import { allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCATION_URL, manualAllocator, needsAllocation, statusOf } from './tax-authority/service.js';
 import { IL_STATUTORY_FILE } from './uniform-file/statutory-file.js';
+import { buildPcn874, vatDetailedAvailability } from './pcn874/index.js';
 import { normalizeTaxId } from './tax-id.js';
 import { representativeRateOn } from './representative-rate.js';
 import { ISRAEL_STANDARD_VAT_RATES, standardVatRateOn } from './vat.js';
@@ -69,4 +70,5 @@ export const IL_PACK: JurisdictionPack = {
   cashLimits: IL_CASH_LIMITS,
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,
+  vatDetailedReport: { availability: vatDetailedAvailability, build: buildPcn874 },
 };

@@ -1687,9 +1687,10 @@ export const SHARE_LINK_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_F
 /**
  * MUT-314 (ADR-248): the guard a period download's stream runs under, whoever asked, so nothing it reaches can write.
  * A share link's stream keeps the link's own guard; an owner's or an accountant's reads like an accountant's, plus the
- * entries feed (sessionOnly: it reads across a person's profiles; the download reads it for its one profile).
+ * entries feed (sessionOnly: it reads across a person's profiles; the download reads it for its one profile). MUT-1323: the
+ * detailed VAT report also reads the profile's VAT period view (`vatPeriods.viewsOf`, a read).
  */
-export const PERIOD_DOWNLOAD_SESSION_READS: ReadonlySet<string> = new Set(['entries.list', 'features.activeFor']);
+export const PERIOD_DOWNLOAD_SESSION_READS: ReadonlySet<string> = new Set(['entries.list', 'features.activeFor', 'vatPeriods.viewsOf']);
 
 export function periodDownloadStoreGuard(kind: 'member' | 'accountant' | 'link'): StoreGuard {
   if (kind === 'link') return shareLinkStoreGuard();
