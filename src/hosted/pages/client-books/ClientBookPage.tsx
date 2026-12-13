@@ -17,6 +17,7 @@ import { ReceiptEmailDrawer } from '../../components/ReceiptEmailDrawer';
 import { markEmailDoor } from '../../data/receiptEmailDoor';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
 import { ClientPayroll } from '../employees/ClientPayroll';
+import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
@@ -136,6 +137,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const step = stepOf(order, profileId);
   const [travel] = useState<BookTravel>(takeBookTravel);
   const refresh = useRefreshClientBook(profileId);
+  // MUT-1323: the client's latest ended VAT period whose detailed VAT report the desk offers (null: not offered).
+  const vatOffer = useClientVatPeriods().data?.items.find((item) => item.profileId === profileId)?.vatDetailed ?? null;
   const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
   const closeDrawer = () => {
     setDrawer(null);
@@ -262,9 +265,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           <ClientWithoutReceipt client={client} categoryNames={categories.data} />
           {/* AW3/SL3 + Basel 13244: the downloads follow the period only (both sheets whatever the type filter) */}
           <PeriodDownloads
-            key={`${period.from}…${period.to}`}
+            key={`${period.from}…${period.to}…${vatOffer?.key ?? ''}`}
             mint={(type, asOf) => api.periodDownloadTicket(profileId, { type, from: period.from, to: period.to, lang: language, asOf })}
-            onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file, months: monthsBetween(period.from, period.to) })}
+            vatDetailed={vatOffer ? { label: periodLabel(vatOffer.from, vatOffer.to, language), mint: (asOf) => api.periodDownloadTicket(profileId, { type: 'vat-detailed', from: vatOffer.from, to: vatOffer.to, lang: language, asOf }) } : null}
+            onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file: file === 'vat-detailed' ? 'vat_detailed' : file, months: file === 'vat-detailed' && vatOffer ? monthsBetween(vatOffer.from, vatOffer.to) : monthsBetween(period.from, period.to) })}
           />
         </aside>
 

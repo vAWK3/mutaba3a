@@ -12,6 +12,7 @@ import type { VatPeriod } from '../vat-periods/types.js';
 import type { z } from '@hono/zod-openapi';
 import { rhythmView } from './reporting-rhythm.js';
 import { effectiveKind } from './vat-periods.js';
+import { latestVatDetailed } from '../vat-periods/detailed-report.js';
 
 /**
  * MUT-603 (plan TD-3): the one read the phone schedules its reminders from and the portal draws its period card from.
@@ -34,7 +35,7 @@ type PeriodOut = NonNullable<NonNullable<PeriodBlock>['current']>;
 
 /** MUT-1443: how far ahead the deposit reminders are planned. */
 const CHEQUE_REMINDER_DAYS = 60;
-export function periodStatusRoutes(options: { store: LedgerStore; reminders?: ReminderServerSettings }): OpenAPIHono<AppEnv> {
+export function periodStatusRoutes(options: { store: LedgerStore; reminders?: ReminderServerSettings; vatDetailed?: boolean }): OpenAPIHono<AppEnv> {
   const { store } = options;
   const settings = options.reminders ?? REMINDERS_OFF;
   const app = new OpenAPIHono<AppEnv>();
@@ -107,6 +108,8 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
         };
         period = { current: out(current), previous: out(previous) };
       }
+      // MUT-1323: the latest ended period whose detailed VAT report the owner may download (the Sharing page's row).
+      const vatDetailed = options.vatDetailed && kind !== 'NONE' ? latestVatDetailed({ organization, issuer: await store.issuing.getIssuer(organization.id), kind }, today) : null;
 
       const live = grants.filter((g) => g.status === 'ACTIVE' || (g.status === 'PENDING' && g.inviteExpiresAt.getTime() > now.getTime()));
       const accountant = live.some((g) => g.status === 'ACTIVE') ? 'active' : live.length > 0 ? 'pending' : 'none';
@@ -125,6 +128,7 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
           reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled, dailyCheckin: settings.dailyCheckin } },
           // MUT-1443 AC 7: cheques in hand by deposit day, for the phone's reminder engine (MUT-601 caps).
           cheques: c.get('cheques') ? { toDeposit: await store.cheques.toDepositByDay(organization.id, today, addDays(today, CHEQUE_REMINDER_DAYS)) } : null,
+          vatDetailed,
         } as const,
         200,
       );

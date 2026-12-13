@@ -125,7 +125,8 @@ export function downloadProblem(error: unknown): DownloadProblem {
   // The panel's asOf is too old for the server (more than 24 hours back): mint again with a new one
   if (error.status === 422 && apiErrorReason(error) === 'AS_OF') return { kind: 'asOf' };
   if (error.status === 429) return { kind: 'rateLimited', minutes: retryMinutes(error) };
-  if (error.status === 404) return { kind: 'unavailable' };
+  // MUT-1323: the detailed VAT report is no longer offered for the period (the profile changed since the row was drawn).
+  if (error.status === 404 || (error.status === 422 && error.code === 'NOT_AVAILABLE')) return { kind: 'unavailable' };
   return { kind: 'unreachable' };
 }
 

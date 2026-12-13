@@ -314,6 +314,8 @@ model Organization {
   /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
   employeeUploadLinks EmployeeUploadLink[]
   payslips           Payslip[]
+  form101Versions    Form101Version[]
+  form101Invitations Form101Invitation[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
@@ -1270,11 +1272,16 @@ model Customer {
   taxId               String?              @db.VarChar(32)
   /// MUT-642: the address printed on issued documents.
   address             String?
+  /// MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). A client abroad holds a free-text
+  /// tax number (scheme FOREIGN) and is invoiced at 0% VAT as export by default.
+  country             String?              @db.VarChar(2)
   /// MUT-660: which documents this client is due; null follows the profile default (IssuerDetails.defaultDocumentsPreference).
   documentsPreference DocumentsPreference?
   /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).
   kind                CustomerKind         @default(PERSON)
   contactName         String?              @db.VarChar(120)
+  /// MUT-1853 (ADR-541, Q5): the country of taxId (ISO 3166-1 alpha-2) for a business abroad; null = home (Israel). A
+  /// foreign number is free-form, never required and never sent to the Tax Authority.
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
@@ -3371,6 +3378,8 @@ model ProfileTaxIdentity {
   laterAt               DateTime?
   /// The owner last opened Business details: an accountant's change after this is marked for them (MUT-1406 AC 11).
   ownerSeenAt           DateTime?
+  /// MUT-1853 (ADR-541, Q4): a bookkeeper last reminded the owners to complete these details (at most once a day).
+  ownerRemindedAt       DateTime?
   version               Int             @default(1)
   createdAt             DateTime
   updatedAt             DateTime
@@ -3681,6 +3690,23 @@ model IssuedDocument {
   dueDate                 String?       @db.VarChar(10)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
+  /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
+  /// document in the base currency (and on every document before). `fxRate` is base per 1 unit of `currency`.
+  baseCurrency            String?       @db.VarChar(3)
+  fxRate                  Decimal?      @db.Decimal(18, 8)
+  /// YYYY-MM-DD: the day the rate was published (BOI), or the document date (ISSUER: the person's own rate).
+  fxRateDate              String?       @db.VarChar(10)
+  /// BOI | ISSUER
+  fxRateSource            String?       @db.VarChar(16)
+  /// Set only when the person set their own rate: the rate proposed to them, its source and date (null when none was available).
+  fxRateProposed          Decimal?      @db.Decimal(18, 8)
+  fxRateProposedSource    String?       @db.VarChar(16)
+  fxRateProposedDate      String?       @db.VarChar(10)
+  netBaseMinor            BigInt?
+  vatBaseMinor            BigInt?
+  grossBaseMinor          BigInt?
+  /// MUT-667/MUT-1866: STANDARD | ZERO_RATED_EXPORT (the pack's vocabulary); null = standard (documents before).
+  vatTreatment            String?       @db.VarChar(24)
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])
@@ -3737,6 +3763,9 @@ model IssuedDocumentLine {
   pricesIncludeVat   Boolean
   vatRateBasisPoints Int
   vatMinor           BigInt
+  /// MUT-667 (ADR-544): the line's net in the base currency (shekels) on a foreign-currency document; the lines add up
+  /// to the document's subtotal in shekels (largest remainder). Null on a base-currency document.
+  netBaseMinor       BigInt?
 
   @@id([documentId, index])
   @@index([organizationId])
@@ -4367,6 +4396,20 @@ model FxDailyRate {
   @@map("fx_daily_rates")
 }
 
+/// MUT-667 (ADR-544): the Bank of Israel representative rate, shekels per 1 unit of `currency`, as published on a day.
+/// Kept for ever (a published rate never changes, and any document can be reproduced). Public reference data: no profile, no person.
+model RepresentativeRate {
+  currency    String   @db.VarChar(3)
+  publishedOn String   @db.VarChar(10)
+  rate        Decimal  @db.Decimal(18, 8)
+  /// `BOI`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([currency, publishedOn])
+  @@map("representative_rates")
+}
+
 /// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
 /// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
 /// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
@@ -4757,6 +4800,8 @@ model DirectoryEmployee {
   items           EmployeeChecklistItem[]
   uploadLinks     EmployeeUploadLink[]
   payslips        Payslip[]
+  form101Versions    Form101Version[]
+  form101Invitations Form101Invitation[]
 
   @@unique([organizationId, idNumberDigest])
   @@index([organizationId, deletedAt])
@@ -4869,6 +4914,125 @@ model Payslip {
   @@index([employeeId, month])
   @@index([organizationId, month])
   @@map("payslips")
+}
+
+/// MUT-1901 (epic MUT-1884, story MUT-1887): one electronic Form 101 (the Tax Authority's 2026 rules, ref 2026-000058).
+/// A row per version: every change is a new form and all versions are kept (rule ב.2.י); the current one is the latest
+/// ACCEPTED (derived, never stored, nor is SUPERSEDED). `status` DRAFT | EMPLOYEE_SIGNED | ACCEPTED | REJECTED (CHECK in
+/// the migration); a locked row (any status but DRAFT) keeps its data, declaration and parts: a trigger in the migration
+/// refuses the change. `data` = `{ plain, sealed }`: each personal field sealed on its own (PAYROLL_PII_KEY, context
+/// mutaba3a/payroll-form101/v1), never logged.
+model Form101Version {
+  id                      String              @id @db.Uuid
+  organizationId          String              @db.Uuid
+  organization            Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId              String              @db.Uuid
+  employee                DirectoryEmployee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  taxYear                 Int
+  versionNo               Int
+  /// The version this one replaces; a plain id (the versions go together with the employee).
+  supersedesId            String?             @db.Uuid
+  status                  String              @db.VarChar(16)
+  rulesVersion            String              @db.VarChar(20)
+  data                    Json
+  /// Parts ב/ג/ו ('B', 'C', 'F') carried over, and the ones the employee confirmed (rule ב.2.ב).
+  carriedParts            String[]
+  confirmedParts          String[]
+  declarationText         String?
+  declarationLocale       String?             @db.VarChar(5)
+  declarationHash         String?             @db.VarChar(64)
+  employeeConfirmedAt     DateTime?
+  lockedAt                DateTime?
+  /// MUT-1902: the employee's copy and the to-sign PDF rendered at lock; plain attachment ids.
+  employeePdfAttachmentId String?             @db.Uuid
+  toSignPdfAttachmentId   String?             @db.Uuid
+  acceptedAt              DateTime?
+  rejectedAt              DateTime?
+  rejectedReason          String?             @db.VarChar(500)
+  /// Who accepted or rejected (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  reviewedByUserId        String?             @db.Uuid
+  signedPdfAttachmentId   String?             @db.Uuid
+  signedAt                DateTime?
+  /// UPLOAD | IN_APP (MUT-1903).
+  signatureMethod         String?             @db.VarChar(8)
+  signatureValidationAt   DateTime?
+  /// Who started the draft (owner or accountant), null when the employee did; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId         String?             @db.Uuid
+  createdAt               DateTime
+  updatedAt               DateTime
+  children                Form101Child[]
+  attachments             Form101Attachment[]
+
+  @@unique([employeeId, taxYear, versionNo])
+  @@index([organizationId, status])
+  @@map("form101_versions")
+}
+
+/// MUT-1901: one part-ג row (a child under 19 in the tax year): name, ID and birth date sealed together.
+model Form101Child {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  versionId      String         @db.Uuid
+  version        Form101Version @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  position       Int
+  sealed         String
+  inCustody      Boolean?
+  childAllowance Boolean?
+
+  @@unique([versionId, position])
+  @@map("form101_children")
+}
+
+/// MUT-1901: a document attached to a version (Appendix A's kind; `row` for a per-row kind such as a part-ט payslip).
+/// The file is a row of `attachments` (kind EMPLOYEE_DOCUMENT, under the profile's payroll prefix); a plain id. One per
+/// version, kind and row: a unique index on COALESCE(row, -1) in the migration.
+model Form101Attachment {
+  id             String         @id @db.Uuid
+  organizationId String         @db.Uuid
+  versionId      String         @db.Uuid
+  version        Form101Version @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  kind           String         @db.VarChar(32)
+  row            Int?
+  attachmentId   String         @db.Uuid
+  createdAt      DateTime
+
+  @@index([versionId])
+  @@map("form101_attachments")
+}
+
+/// MUT-1901 (for MUT-1902): the employee's door to their Form 101, with no account. Only the token's digest is stored;
+/// the mobile or e-mail the code goes to is sealed; the personal passcode is a hash. One live invitation per employee
+/// and tax year: a partial unique index in the migration (WHERE revokedAt IS NULL).
+model Form101Invitation {
+  id              String       @id @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String       @db.Uuid
+  employee        DirectoryEmployee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  taxYear         Int
+  tokenDigest     String       @unique @db.VarChar(64)
+  /// MOBILE | EMAIL.
+  contactKind     String       @db.VarChar(8)
+  contactSealed   String
+  locale          String       @db.VarChar(5)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// Who sent it (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  passcodeHash    String?
+  passcodeSetAt   DateTime?
+  failedAttempts  Int          @default(0)
+  lockedUntil     DateTime?
+  codeDigest      String?      @db.VarChar(64)
+  codeExpiresAt   DateTime?
+  codeAttempts    Int          @default(0)
+  lastSignInAt    DateTime?
+  usesCount       Int          @default(0)
+
+  @@index([employeeId, taxYear])
+  @@index([organizationId])
+  @@map("form101_invitations")
 }
 
 /// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,

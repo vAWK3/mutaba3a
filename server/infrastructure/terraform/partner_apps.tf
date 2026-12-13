@@ -1,4 +1,4 @@
-# MUT-1881 (ADR-544): the service token Mthool's server sends to /partner/v1/MTHOOL/* (provisioning, people directory,
+# MUT-1881 (ADR-547): the service token Mthool's server sends to /partner/v1/MTHOOL/* (provisioning, people directory,
 # entitlements). The secret is created by hand and only referenced here (data, never a resource, never imported), like
 # the front door's token in domain.tf. Unset = nothing mounted and the door answers 503.
 

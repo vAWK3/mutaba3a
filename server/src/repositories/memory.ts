@@ -1,4 +1,5 @@
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -19,6 +20,7 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryPeople } from './memory-people.js';
+import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
@@ -91,6 +93,8 @@ import type {
   IssuerDetailsRecord,
   VatClientView,
   FxDailyRateRecord,
+  RepresentativeRateRecord,
+  RepresentativeRateRepository,
   FxDailyRateRepository,
   VatRhythm,
   ReminderRepository,
@@ -443,8 +447,9 @@ import { pickOffice } from '../accountants/office.js';
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
+ * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 40;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 41;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -1788,6 +1793,20 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     put: async (record) => {
       this.fxDailyRows.set(`${record.date}|${record.base}|${record.quote}`, { ...record });
+    },
+  };
+
+  private readonly representativeRateRows = new Map<string, RepresentativeRateRecord>();
+
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates. */
+  readonly representativeRates: RepresentativeRateRepository = {
+    latestOnOrBefore: async (currency, date) => {
+      let best: RepresentativeRateRecord | null = null;
+      for (const row of this.representativeRateRows.values()) if (row.currency === currency && row.publishedOn <= date && (!best || row.publishedOn > best.publishedOn)) best = row;
+      return best ? { ...best } : null;
+    },
+    putMany: async (records) => {
+      for (const r of records) if (!this.representativeRateRows.has(`${r.currency}|${r.publishedOn}`)) this.representativeRateRows.set(`${r.currency}|${r.publishedOn}`, { ...r });
     },
   };
 
@@ -3190,7 +3209,8 @@ export class MemoryLedgerStore implements LedgerStore {
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
-      lines: composed.lines.map((l) => ({
+      ...fxColumnsOf(composed, input.vatTreatment),
+      lines: composed.lines.map((l, i) => ({
         index: l.index,
         description: l.description.trim(),
         kind: l.kind,
@@ -3201,6 +3221,7 @@ export class MemoryLedgerStore implements LedgerStore {
         pricesIncludeVat: l.pricesIncludeVat,
         vatRateBasisPoints: l.vatRateBasisPoints,
         vatMinor: l.vatMinor,
+        netBaseMinor: lineBaseOf(composed, i),
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
@@ -4705,7 +4726,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly customers: CustomerRepository = {
     create: async (input: CreateCustomerInput, at, reference?: ExternalReferenceInput) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('customers.organizationId');
-      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, documentsPreference: null, kind: input.kind ?? 'PERSON', contactName: input.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, country: input.country ?? null, documentsPreference: null, kind: input.kind ?? 'PERSON', contactName: input.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       if (reference) {
         // "atomic": the reference is checked before the customer is stored
         await this.externalReferences.link({ organizationId: input.organizationId, entityType: 'CUSTOMER', entityId: record.id, ...reference }, at);
@@ -4747,6 +4768,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.vatTreatment !== undefined) c.vatTreatment = patch.vatTreatment;
       if (patch.taxId !== undefined) c.taxId = patch.taxId;
       if (patch.address !== undefined) c.address = patch.address;
+      if (patch.country !== undefined) c.country = patch.country;
       if (patch.documentsPreference !== undefined) c.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) c.kind = patch.kind;
       if (patch.contactName !== undefined) c.contactName = patch.contactName;
@@ -7636,7 +7658,11 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     () => this.events,
     this.directory,
+    (employeeId) => this.form101.dropEmployee(employeeId),
   );
+
+  /** MUT-1901 (epic MUT-1884): Form 101 versions, children, attachments (hosted only: never in `snapshot()`). */
+  readonly form101: MemoryForm101 = new MemoryForm101(async (organizationId, employeeId) => (await this.payroll.getEmployee(organizationId, employeeId)) !== null, this.files);
 
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
   readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query), () => this.custs.values());
@@ -7759,7 +7785,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     let createdCustomerId: string | null = null;
     const newCustomer = (fields: Omit<CreateCustomerInput, 'organizationId'>): string => {
-      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, documentsPreference: null, kind: fields.kind ?? 'PERSON', contactName: fields.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, country: fields.country ?? null, documentsPreference: null, kind: fields.kind ?? 'PERSON', contactName: fields.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.custs.set(record.id, record);
       createdCustomerId = record.id;
       return record.id;
@@ -8477,6 +8503,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
       this.payroll.forgetUser(userId);
+      // MUT-1901: who started or reviewed a Form 101, on profiles that survive (plain ids).
+      this.form101.forgetUser(userId);
       // MUT-507: who uploaded or approved an inbox item, on profiles that survive (SET NULL).
       this.incomeInvoices.forgetUser(userId);
       // MUT-1297: the copies addresses they own, on profiles that survive (SET NULL).
@@ -8666,6 +8694,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    // MUT-1901: their Form 101 versions (ON DELETE CASCADE).
+    this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
     // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type TaxIdentity, type UpdateTaxIdentityRequest } from '../api/client';
 import { ME_KEY, profileKey } from '../session/me';
+import { setupKey } from './issuingQueries';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): the owner's reads and writes of a business profile's tax identity. The identity is
@@ -22,6 +23,8 @@ export function useUpdateTaxIdentity(profileId: string) {
     onSuccess: (identity: TaxIdentity) => {
       queryClient.setQueryData(taxIdentityKey(profileId), identity);
       void queryClient.invalidateQueries({ queryKey: ME_KEY });
+      // MUT-1856: the setup says whether the tax details still block issuing.
+      void queryClient.invalidateQueries({ queryKey: setupKey(profileId) });
     },
   });
 }

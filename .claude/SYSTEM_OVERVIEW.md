@@ -424,6 +424,11 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   the OPENFRMT zip for a date range (`GET /v1/issuing/uniform-file`; INI.TXT, BKMVDATA, a printable report). Documents
   only (C100/D110/D120), ISO-8859-8 with Arabic in Hebrew letters; the simulator fixture is in
   `docs/operations/tax-authority/uniform-file/`.
+- MUT-1323 (ADR-542, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
+  period download `type=vat-detailed` (the months of one VAT period). Israeli licensed dealers and companies issuing in
+  MTB3A; owners (Sharing › Download a period), bookkeepers and accountants (a client book's Download). Built by the pack
+  (`jurisdictions/il/pcn874/`, spec and fixture in `docs/operations/tax-authority/pcn874/`); `vatDetailed` on period status
+  and the desk's VAT periods names the period it is offered for.
 - MUT-644 (ADR-277, amended 2026-11-25): a closed profile's issued documents (the purge left them) are deleted by the
   hourly purge job one by one, each the day after its 7th anniversary (`ISSUING_RETENTION_YEARS`, `issuing/retention.ts`),
   with its lines, copies, original and cancellation; the business details, logos and numbering go with the last. One
@@ -682,6 +687,7 @@ mini-crm/
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-13 | 1.417.0-mut667 (API) | MUT-667 (ADR-544): documents in USD, EUR and JOD with their shekel equivalent at the Bank of Israel representative rate on or before their date (or the person's own rate), frozen on the INSERT-only row; `representative_rates` (BOI SDMX, `BOI_RATES_URL`); `legalAmountsOf` is the one reader of legal figures; behind `issuing_foreign_currency`; IL pack 1.1.0 |
 | 2026-10-26 | 0.2.2 | MUT-445 (ADR-203): the desktop apps, their release pipeline and update check, and the free web app at /app retired; the website is the landing, privacy and terms |
 | 2026-10-20 | 0.3.15 | MUT-327: pilot operator runbook (`docs/operations/pilot-runbook.md`), restore drill script and the one-profile export, restore and purge tool (ADR-157); drill against production pending Basel |
 | 2026-10-16 | 0.1.6 | MUT-24: locale files split by feature + key check (121 orphans removed, 2 raw-key bugs fixed); What's new after an update from `release-notes.json`, with a release gate (ADR-151) |
@@ -817,6 +823,9 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited), `POST …/seen`: the owner's write with `by: ACCOUNTANT`, plus `changedByClient` per accountant. No approve step.
 - Each accountant save that changed something mails every owner once (`tax-identity-changed`, field names only, accountant-notices); in the app the owner sees «غيّره المحاسب» on those fields until they open Business details. Screens: MUT-1412 (portal), MUT-1438 (phone), MUT-1409/1437 (owner).
 
+## MUT-1853 — Tax details required (2026-12-12, ADR-541, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
+- A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
+
 ## MUT-1657 — One settings page per profile (2026-12-10, ADR-499, epic MUT-1404)
 - `/p/<work>/profiles/<id>[/<section>]`: Details, Business details, Owners, Accountant (was You › Sharing, with the books schedule), Invoicing, Employees, Categories, the firm link, Members, by role and switch. Opening another profile's page does not switch the open profile; the page has no chip.
 - `/you/sharing|invoicing|employees` and the `?editProfile`/`?schedule`/`?businessDetails` drawers redirect into it. Adding a partner with owner invites off opens Ask with the subject written.
@@ -825,5 +834,5 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 Conversations between a client profile and its accountant are `support_threads` of kind `accountant` (one per profile and accountant), with `support_messages` and per-person reads (`support_thread_reads`); the support desk reads `kind = support` only. Owners and co-owners read and write; the accountant while their grant is ACTIVE and the book readable (`accountantSideOf`); after the grant ends the client keeps it read-only. Accountant messages are written in the thread at once, with push and email as accountant sends go (quiet hours 21:00–08:30); a client's message reaches the accountant in the app only until MUT-1712. MUT-977's messages were moved onto the threads by the backfill migration; while the switch is on each send also lands in its thread and the old client routes read the threads. Routes in `server/src/routes/threads.ts`. Portal and phone: MUT-1712, MUT-1713; the contract step dropping `accountant_messages`: MUT-1715.
 MUT-1732: a client starts the conversation by grant (`POST /v1/threads`, `startable` on the list; the portal's door opens it empty with the composer); a client's message sends the accountant push (`accountant_thread_reply`) and mail (`client-message`) at most once per 15 minutes per conversation, held in quiet hours; Your data carries the conversations beside the records file's maps.
 
-### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-544)
+### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-547)
 Mthool joins Malafat as an `IntegrationProvider` with its own scope set; an operator connects a profile to a partner tenant, and a partner app provisions or finds its profile through `/partner/v1/{provider}/profiles`. The people directory (`server/src/platform/people`, tables `directory_employees`, `employee_payroll`, `people_events`) holds who works where, reachable by a `people:*` key or by the app's service-token door; payroll keeps its paperwork on the same ids.

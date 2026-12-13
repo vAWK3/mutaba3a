@@ -17,6 +17,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | 7 | For tax year 2027 (deadline 2026-08-31, passed): what is the late-application procedure and what must be attached? | MUT-1888 | Basel's decision between late acceptance for 2027 and 2028; the filing |
 | 8 | Can Barmajiyat Ltd (UK) open an Israeli VAT file (עוסק / תיק מע"מ), and what does that require? | MUT-700 (no own ticket yet) | Who invoices Israeli clients and in whose VAT file |
 | 9 | Reseller or agent model, the cost-plus-5% licence and its VAT, who issues the Israeli tax document, and licence wording under the SHAAM no-sub-licensing rule | MUT-700, MUT-748 | The licence agreement and the entity switch |
+| 10 | Which annual reports and appendices (Instruction 6/2002) should MTB3A produce first for the clients you file for? | MUT-1891 | The annual-reports scope; the list in the 6/2002 application (MUT-1892) |
 
 ## A. Software registration (MUT-567, Instruction 36, Appendix E)
 
@@ -37,6 +38,11 @@ This is the one question list for the accountant. Answers go to the register (`f
    *Why:* it decides the signing design; the spec document cannot be written until this is answered (register Q1).
 7. **Tax year 2027.** The filing deadline for tax year 2027 was 2026-08-31 and has passed. Basel wants a late acceptance for 2027. What is the procedure and the Tax Authority's practice for a late application, and what must we attach?
    *Why:* decides whether the first filing is late acceptance for 2027 or the 2028 filing (deadline 2027-08-31).
+
+## B2. Annual reports (MUT-1891, MUT-1892)
+
+10. **First reports.** Which annual reports and appendices (for example form 1301/1214 appendices, the profit-and-loss and balance-sheet forms 6111) should MTB3A produce first for the clients you file for, and in which order?
+    *Why:* sets the scope of MUT-1891 and the list attached to the 6/2002 application (MUT-1892). Added 2026-12-13 by the epic planner; not yet in the Hebrew version below.
 
 ## C. Entity, VAT and licence (MUT-700, MUT-748)
 

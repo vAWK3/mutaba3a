@@ -1,4 +1,4 @@
-# MUT-1881 (ADR-544): MTHOOL_SERVICE_TOKEN reaches Cloud Run only when mthool_service_token_secret names the existing
+# MUT-1881 (ADR-547): MTHOOL_SERVICE_TOKEN reaches Cloud Run only when mthool_service_token_secret names the existing
 # secret; the secret is read as data and the API's service account gets secretAccessor on it. Providers are mocked:
 #   terraform init -backend=false && terraform test
 

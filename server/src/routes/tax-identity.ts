@@ -6,7 +6,15 @@ import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
-import { TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
+import { TaxDetailsReminderSchema, TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
+import { setupLinkOrigin } from '../auth/account-setup.js';
+import type { SessionSettings } from '../auth/middleware.js';
+import type { Mailer } from '../email/ports.js';
+import { defaultPack, packFor } from '../jurisdictions/index.js';
+import { isBusinessProfile, ownsProfile } from '../personal-profile.js';
+import type { PushService } from '../push/service.js';
+import { OWNER_REMINDER_WINDOW_MS, remindOwnersOfTaxDetails } from '../tax-identity/remind.js';
+import { taxIdentityGaps } from '../tax-identity/required.js';
 import { backfillColumns, openIdNumber, ownerTaxIdentityDoor, serializeTaxIdentity, writeTaxIdentity } from '../tax-identity/service.js';
 
 /**
@@ -39,6 +47,7 @@ export const TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> =
   `GET ${HONO_BASE}/id-number`,
   `POST ${HONO_BASE}/later`,
   `POST ${HONO_BASE}/seen`,
+  `POST ${HONO_BASE}/remind`,
 ]);
 export const TAX_IDENTITY_BACKFILL_JOB_PATH = '/jobs/v1/tax-identity/backfill-ids';
 /** Every endpoint this file adds: CLIENT_IDENTITY off answers 404 for each, before authentication. */
@@ -53,7 +62,17 @@ export function expectedVersionOf(c: Context<AppEnv>): number | null {
   return version;
 }
 
-export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedIdVault }): OpenAPIHono<AppEnv> {
+/** MUT-1853 (Q4): what the bookkeeper's reminder sends through; absent (tests, signed-out) = the stamp only, nothing sent. */
+export interface TaxDetailsReminderSending {
+  /** The store beneath every guard: the owners and their mail preferences are read there (as the accountant's change mail). */
+  baseStore: LedgerStore;
+  mailer: Mailer;
+  push: PushService;
+  logger: Logger;
+  settings: SessionSettings;
+}
+
+export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedIdVault; remind?: TaxDetailsReminderSending }): OpenAPIHono<AppEnv> {
   const { store, vault } = options;
   const app = new OpenAPIHono<AppEnv>();
   const tags = ['Tax identity'];
@@ -162,6 +181,49 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       const { organization } = await door(c, c.req.valid('param').profileId);
       await store.taxIdentities.markOwnerSeen(organization.id, c.get('now')());
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${BASE}/remind`,
+      tags,
+      summary: 'Remind the owners to complete the tax details issuing needs',
+      description: `MUT-1853 (ADR-541, Q4). A firm's bookkeeper only (owners and co-owners fill the details themselves: 403 READ_ONLY_PROFILE, details.reason ROLE; so does a submitter), on a business profile whose tax identity lacks what issuing needs (else 409 CONFLICT, details.reason NOTHING_MISSING). Every owner who keeps accountant notices on gets one push and one mail naming the missing fields, never a value. At most once per profile in 24 hours: a call inside the window answers 200 with the earlier \`remindedAt\` and \`sent\` false. Audited tax_identity.owner_reminded (field names only). 404 while TAX_DETAILS_REQUIRED or CLIENT_IDENTITY is off. Since 1.419.0-mut1853.`,
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema },
+      responses: {
+        200: { description: 'Reminded (now or earlier today)', content: { 'application/json': { schema: TaxDetailsReminderSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason ROLE (an owner, co-owner or submitter)'),
+        404: errorResponse('No such business profile for you, or this is off on this server (TAX_DETAILS_REQUIRED, CLIENT_IDENTITY)'),
+        409: errorResponse('CONFLICT, details.reason NOTHING_MISSING'),
+      },
+    }),
+    async (c) => {
+      if (!c.get('taxDetailsRequired')) throw new ApiError('NOT_FOUND', 'Not found');
+      const { user } = c.get('identity');
+      const profileId = c.req.valid('param').profileId;
+      const organization = await store.organizations.getById(profileId);
+      const membership = organization ? await store.memberships.find(user.id, profileId) : null;
+      if (!organization || !membership || !isBusinessProfile(organization)) throw new ApiError('NOT_FOUND', 'Profile not found');
+      if (ownsProfile(organization, user.id, membership.role) || membership.role !== 'BOOKKEEPER') {
+        throw new ApiError('READ_ONLY_PROFILE', 'Only a bookkeeper reminds the owners; owners fill the details themselves', { reason: 'ROLE', domain: 'tax_identity', role: membership.role });
+      }
+      const [facts, issuer] = await Promise.all([store.taxIdentities.issuingFactsOf(organization.id), store.issuing.getIssuer(organization.id)]);
+      const fields = taxIdentityGaps(facts, (issuer ? packFor(issuer.country) : defaultPack()).taxIdentity.requiredForIssuing);
+      if (fields.length === 0) throw new ApiError('CONFLICT', 'The tax details are complete', { reason: 'NOTHING_MISSING' });
+      const now = c.get('now')();
+      const claim = await store.taxIdentities.claimOwnerReminder(organization.id, now, new Date(now.getTime() - OWNER_REMINDER_WINDOW_MS));
+      if (claim.claimed) {
+        await audit(c, organization.id, user.id, 'tax_identity.owner_reminded', { fields });
+        const sending = options.remind;
+        if (sending) {
+          const { baseStore, mailer, push, logger, settings } = sending;
+          await remindOwnersOfTaxDetails({ store: baseStore, mailer, push, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, { organization, bookkeeper: user, fields, at: now });
+        }
+      }
+      return c.json({ remindedAt: claim.remindedAt.toISOString(), sent: claim.claimed }, 200);
     },
   );
 

@@ -50,6 +50,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe', offLink: 'https://portal.example.test/mail-off?mail=offers#tok_ABC123def' },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
+  'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
   'accountant-invite': { ownerName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/accountant-invite#tok_ABC123def', expiresOn: { year: 2026, month: 11, day: 20 } },
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: 'https://portal.example.test/firm-invite#tok_ABC123def' },
@@ -102,7 +103,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   'client-message': { profileName: 'Sader Studio', link: 'https://portal.example.test/client-books?talk=abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
+  'office-write-notice': { link: 'https://portal.example.test/p/x/profiles/x/accountant', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: 'https://portal.example.test/p/x?editProfile=x', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
+  'tax-details-reminder': { bookkeeperName: 'Rana Haddad', profileName: 'Sader Studio', fields: ['businessType', 'companyNumber'], link: 'https://portal.example.test/p/x?editProfile=x', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
   'sign-in-code': { code: '482913', validMinutes: 10 },
   'two-factor-code': { code: '482913', validMinutes: 10 },
@@ -154,6 +157,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'card-failed-reminder': ['6'],
   // MUT-571 AC3: the days left and the Tax Authority's 90-day rule; no date.
   'tax-authority-reconnect': ['90', '6'],
+  // MUT-1903: the form's name and its year.
+  'form101-decision': ['101', '2027'],
   // MUT-734: the day the plan changes.
   'plan-change-scheduled': [mailDay({ year: 2026, month: 12, day: 15 }, 'en'), mailDay({ year: 2026, month: 12, day: 15 }, 'ar')],
   // MUT-534 (ADR-243, overriding ADR-159 §5): the come-back prices, longest first so none hides inside another.
@@ -462,6 +467,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'two-factor-changed': { en: 'Two-step sign-in is on for your MTB3A account', ar: 'تم تفعيل التحقق بخطوتين لحسابك في متابعة' },
   'security-alert': { en: 'New sign-in to your MTB3A account', ar: 'تسجيل دخول جديد إلى حسابك في متابعة' },
   'tax-authority-reconnect': { en: 'Your MTB3A connection to the Tax Authority ends within 6 days', ar: 'ينتهي ربط متابعة بسلطة الضرائب خلال 6 أيام' },
+  'form101-decision': { en: 'Studio Haddad: your Form 101 for 2027 was accepted', ar: 'Studio Haddad: نموذج 101 لسنة 2027 قُبل' },
   'plan-change-scheduled': { en: 'Your MTB3A plan changes to Solo on December 15, 2026', ar: 'يتغيّر برنامج اشتراكك في متابعة إلى «مستقل» يوم 15 كانون الأول 2026' },
   'customer-setup': { en: 'Hadi Khatib set up “Café Nour” for you on MTB3A', ar: 'Hadi Khatib أعدّ لك «Café Nour» في متابعة' },
   'customer-setup-cancelled': { en: 'Your MTB3A setup link no longer works', ar: 'رابط إعداد حسابك في متابعة لم يعد يعمل' },
@@ -508,7 +514,9 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
+  'office-write-notice': { en: 'Your accountant can now add and edit in your books', ar: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك' },
   'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },
+  'tax-details-reminder': { en: 'Complete the business details of “Sader Studio” to issue', ar: 'أكمِل تفاصيل «Sader Studio» للإصدار' },
 };
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
@@ -634,7 +642,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && !t.startsWith('card-trial-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'tax-details-reminder' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && !t.startsWith('card-trial-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

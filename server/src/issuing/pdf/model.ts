@@ -1,6 +1,7 @@
 import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
+import { HOME_COUNTRY } from '../export.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
@@ -78,6 +79,10 @@ export interface PdfViewModel {
   totals: LabelValue[];
   grand: LabelValue;
   pricesIncludeVat: boolean;
+  /** MUT-1867 (MUT-667): a foreign-currency document's shekel figures and the rate line, under the grand total; null in ILS. */
+  shekel: { heading: string; rows: LabelValue[]; rate: string } | null;
+  /** MUT-1867 (MUT-1866): the export legend (0% VAT, section 30(a)(5)) under the totals; null otherwise. */
+  legend: string | null;
   payment: LabelValue[];
   /** MUT-1607: "pay by transfer to…", the snapshot's account on a tax invoice or payment request; null prints nothing. */
   transfer: { heading: string; rows: Array<LabelValue & { words: boolean }> } | null;
@@ -90,17 +95,51 @@ export const INKS = { BLACK: '#111111', BLUE: '#1B3A8C' } as const;
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-export function formatAmount(minor: bigint): string {
+/** MUT-1867: `exponent` decimals (JOD has three); two for every currency before. */
+export function formatAmount(minor: bigint, exponent = 2): string {
   const negative = minor < 0n;
   const abs = negative ? -minor : minor;
-  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${negative ? '−' : ''}${whole}.${(abs % 100n).toString().padStart(2, '0')}`;
+  const unit = 10n ** BigInt(exponent);
+  const whole = (abs / unit).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${negative ? '−' : ''}${whole}.${(abs % unit).toString().padStart(exponent, '0')}`;
 }
 
-/** D-PDF4: ₪ after the number in Hebrew and Arabic, before it in English. */
-export function formatMoney(minor: bigint, language: DocumentLanguage): string {
-  if (language !== 'en') return `${formatAmount(minor)} ₪`;
-  return minor < 0n ? `−₪${formatAmount(-minor)}` : `₪${formatAmount(minor)}`;
+/** MUT-1867: the sign each currency prints with; a currency without one prints its code. */
+const CURRENCY_SIGNS: Readonly<Record<string, string>> = { ILS: '₪', USD: '$', EUR: '€' };
+const EXPONENTS: Readonly<Record<string, number>> = { JOD: 3, BHD: 3, OMR: 3 };
+
+export function exponentOf(currency: string): number {
+  return EXPONENTS[currency] ?? 2;
+}
+
+/**
+ * D-PDF4: the sign after the number in Hebrew and Arabic, before it in English (₪, and MUT-1867 $ and €); a code (JOD)
+ * is set apart by a space. An ILS amount prints exactly as before.
+ */
+export function formatMoney(minor: bigint, language: DocumentLanguage, currency = 'ILS'): string {
+  const sign = CURRENCY_SIGNS[currency] ?? currency;
+  const gap = CURRENCY_SIGNS[currency] ? '' : ' ';
+  const exponent = exponentOf(currency);
+  if (language !== 'en') return `${formatAmount(minor, exponent)} ${sign}`;
+  return minor < 0n ? `−${sign}${gap}${formatAmount(-minor, exponent)}` : `${sign}${gap}${formatAmount(minor, exponent)}`;
+}
+
+/** MUT-1867: a stored rate (8 decimals) as printed, 4 decimals, half up. */
+export function formatRate(rate: string): string {
+  const [whole = '0', fraction = ''] = rate.split('.');
+  const scaled = BigInt(whole + fraction.padEnd(8, '0').slice(0, 8));
+  const four = (scaled + 5_000n) / 10_000n;
+  return `${four / 10_000n}.${(four % 10_000n).toString().padStart(4, '0')}`;
+}
+
+/** MUT-1867: a client's country in the document's language (Palestine by name, as the portal's list). */
+export function countryName(code: string, language: DocumentLanguage): string {
+  if (code === 'PS') return { he: 'פלסטין', ar: 'فلسطين', en: 'Palestine' }[language];
+  try {
+    return new Intl.DisplayNames([language], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** D-PDF4: DD/MM/YYYY in every language. */
@@ -134,6 +173,27 @@ function transferBlock(doc: IssuedDocumentRecord, language: DocumentLanguage, l:
   return rows.length ? { heading: l.transfer.heading, rows } : null;
 }
 
+/** MUT-1867 (MUT-1866): the client's address, with their country when it is not the issuer's. */
+function customerAddress(customer: Record<string, unknown>, issuerCountry: string, language: DocumentLanguage): string | null {
+  const country = str(customer['country']);
+  const abroad = country && country !== issuerCountry ? countryName(country, language) : null;
+  return [str(customer['address']), abroad].filter(Boolean).join(', ') || null;
+}
+
+/** MUT-1867 (MUT-667, T10): net, VAT and total in shekels, then the rate (4 decimals), its source and its date. */
+function shekelBlock(doc: IssuedDocumentRecord, l: PdfLabels, language: DocumentLanguage): PdfViewModel['shekel'] {
+  if (doc.netBaseMinor == null || doc.vatBaseMinor == null || doc.grossBaseMinor == null || !doc.fxRate || !doc.fxRateDate) return null;
+  const base = doc.baseCurrency ?? 'ILS';
+  const shekels = (minor: bigint) => formatMoney(minor, language, base);
+  const rows: LabelValue[] = [
+    { label: l.fx.net, value: shekels(doc.netBaseMinor) },
+    ...(doc.vatRateBasisPoints > 0 ? [{ label: l.fx.vatDue(percent(doc.vatRateBasisPoints)), value: shekels(doc.vatBaseMinor) }] : []),
+    { label: l.fx.total, value: shekels(doc.grossBaseMinor) },
+  ];
+  const rateText = doc.fxRateSource === 'ISSUER' ? l.fx.rateIssuer : l.fx.rateOfficial;
+  return { heading: l.fx.shekelEquivalent, rows, rate: rateText(formatRate(doc.fxRate), formatDate(doc.fxRateDate)) };
+}
+
 /** MUT-1618: from the document's own snapshot (a document from before MUT-1633 has none of the keys: digital mark only). */
 function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRenderOptions): PdfSignature {
   const issuer = doc.issuer;
@@ -151,12 +211,17 @@ function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRen
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
   const l = PDF_LABELS[language];
-  const money = (minor: bigint) => formatMoney(minor, language);
+  const money = (minor: bigint) => formatMoney(minor, language, doc.currency);
+  const exponent = exponentOf(doc.currency);
+  const foreign = doc.baseCurrency != null && doc.currency !== doc.baseCurrency;
   const issuer = doc.issuer;
   const dealer = str(issuer['dealerType']) as keyof PdfLabels['issuerId'] | null;
   const customer = doc.customer;
   const customerName = str(customer['name']);
-  const customerTax = str(customer['taxId']);
+  // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
+  const customerTaxId = str(customer['taxId']);
+  const customerCountry = str(customer['country']);
+  const customerTax = customerTaxId && customerCountry && customerCountry !== HOME_COUNTRY ? `${customerCountry} ${customerTaxId}` : customerTaxId;
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
@@ -181,7 +246,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     if (exemptNet > 0n) totals.push({ label: l.taxable, value: money(doc.netMinor - exemptNet) }, { label: l.exempt, value: money(exemptNet) });
     totals.push({ label: l.net, value: money(doc.netMinor) }, { label: l.vat(percent(doc.vatRateBasisPoints)), value: money(doc.vatMinor) });
   }
-  const grandLabel = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
+  const grandKind = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
+  // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
+  const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
       ? [PAYMENT_REQUEST_NOTICE[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
@@ -207,20 +274,22 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       address: [str(issuer['address']), str(issuer['city'])].filter(Boolean).join(', ') || null,
       contact: [str(issuer['phone']), str(issuer['email']), str(issuer['website'])].filter((v): v is string => v !== null),
     },
-    customer: customerName ? { name: customerName, attn: str(customer['contactName']) ? `${l.attn}: ${str(customer['contactName'])}` : null, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: str(customer['address']) } : null,
+    customer: customerName ? { name: customerName, attn: str(customer['contactName']) ? `${l.attn}: ${str(customer['contactName'])}` : null, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: customerAddress(customer, str(issuer['country']) ?? 'IL', language) } : null,
     meta,
     lines: doc.lines.map((line) => ({
       index: String(line.index),
       description: line.description,
       quantity: formatQuantity(line.quantityMilli),
-      unitPrice: formatAmount(line.unitPriceMinor),
+      unitPrice: formatAmount(line.unitPriceMinor, exponent),
       // The line as typed: quantity × price less its own discount, in its own terms (VAT included or not).
-      amount: formatAmount(typed[line.index - 1] ?? 0n),
+      amount: formatAmount(typed[line.index - 1] ?? 0n, exponent),
       exempt: line.vatRateBasisPoints === 0 && doc.vatRateBasisPoints > 0,
     })),
     totals,
     grand: { label: grandLabel, value: money(doc.grossMinor) },
     pricesIncludeVat: doc.pricesIncludeVat,
+    shekel: foreign ? shekelBlock(doc, l, language) : null,
+    legend: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? l.fx.exportLegend : null,
     payment,
     transfer: transferBlock(doc, language, l),
     notes: doc.notes,

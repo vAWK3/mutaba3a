@@ -19,9 +19,9 @@ export function AddClientDrawer({ profileId, onClose, onCreated }: { profileId: 
 
   async function onSubmit(values: CustomerFormValues, number: string | null) {
     setFailed(null);
-    const { name, taxId, address, email, phone, contactName, kind } = customerBodyOf(values, number);
+    const { name, taxId, address, email, phone, contactName, kind, country } = customerBodyOf(values, number);
     try {
-      const created = await createCustomer.mutateAsync({ name, kind, ...(taxId ? { taxId } : {}), ...(address ? { address } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName ? { contactName } : {}) });
+      const created = await createCustomer.mutateAsync({ name, kind, ...(taxId ? { taxId } : {}), ...(address ? { address } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName ? { contactName } : {}), ...(country ? { country } : {}) });
       trackCustomerSaved({ kind, created: true, hasContact: contactName !== null, hasEmail: email !== null });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'getStarted') });
       onCreated?.(created.id);

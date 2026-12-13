@@ -6,7 +6,8 @@ import { StateConflict } from '../../repositories/memory.js';
 import { BUSINESS_TAX_NUMBER_KEY, ISRAEL_VAT, TRIAL_METADATA_KEY } from '../checkout.js';
 import { IsraelVatRateMissing, type TaxFollowsAddress } from './retax.js';
 import type { CheckoutGateway } from './checkout-gateway.js';
-import { StripeGatewayError, type Fetched, type StripeGateway } from './gateway.js';
+import { StripeGatewayError } from './errors.js';
+import type { Fetched, StripeGateway } from './gateway.js';
 import { mirrorPaidInvoice } from './invoice-mirror.js';
 import { customerIdOf, mirrorOf, pauseOf, stateOf, subscriptionIdOfInvoice, type MirrorError, type MirrorNote } from './mirror.js';
 

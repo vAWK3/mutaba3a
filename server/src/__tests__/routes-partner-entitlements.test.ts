@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARTNER_ENTITLEMENT_KEYS } from '../platform/entitlements/read.js';
 import { ADMIN, harness, json, read, type Harness } from './helpers/operator-harness.js';
 
-/** MUT-1881 follow-up (ADR-514 d4, ADR-541 §6, ADR-544): the partner entitlements read. */
+/** MUT-1881 follow-up (ADR-514 d4, ADR-541 §6, ADR-547): the partner entitlements read. */
 
 const TOKEN = 'mthool-service-token-with-at-least-32-chars';
 const withToken = () => harness({ partnerServiceTokens: { MTHOOL: TOKEN } });

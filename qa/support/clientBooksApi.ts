@@ -50,6 +50,8 @@ export interface StubVat {
     announcedAt: string;
     doneAt: string | null;
   } | null;
+  /** MUT-1323: the latest ended period whose detailed VAT report (PCN874) the desk offers; absent = not offered. */
+  vatDetailed?: { key: string; from: string; to: string };
 }
 
 /** MUT-762 (desk v2): an issued invoice as GET /v1/issued-documents lists it. */
@@ -294,6 +296,8 @@ export class ClientBooksApi {
   }
 
   private ticket(type: string) {
+    // MUT-1323: the detailed VAT report's ticket says what the file holds.
+    if (type === 'vat-detailed') return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: 'PCN874-514713288-202610.txt', estimate: { expenses: 2, income: 0, receipts: 0, receiptBytes: 0, issued: 3 }, vatDetailed: { period: '2026-M10', sales: 3, inputs: 2, excluded: 1 } });
     return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 }, issued: 0 });
   }
 
@@ -474,7 +478,7 @@ export class ClientBooksApi {
     const vat = this.vat;
     const kindOf = (v: StubVat | undefined) => v?.chosenKind ?? v?.period?.kind ?? 'NONE';
     if (method === 'GET' && path === '/v1/clients/vat-periods') {
-      return json({ items: this.clients.filter((c) => c.status === 'active').map((c) => ({ profileId: c.profileId, kind: kindOf(vat[c.profileId]), chosenKind: vat[c.profileId]?.chosenKind ?? null, period: vat[c.profileId]?.period ?? null })) });
+      return json({ items: this.clients.filter((c) => c.status === 'active').map((c) => ({ profileId: c.profileId, kind: kindOf(vat[c.profileId]), chosenKind: vat[c.profileId]?.chosenKind ?? null, period: vat[c.profileId]?.period ?? null, vatDetailed: vat[c.profileId]?.vatDetailed ?? null })) });
     }
     const [, , , profileId, resource, periodKey] = path.split('/');
     const entry = profileId ? vat[profileId] : undefined;

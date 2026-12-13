@@ -25747,7 +25747,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a tax invoice, invoice-receipt, receipt or credit note
-         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.
+         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.419.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.
          */
         post: {
             parameters: {
@@ -26464,7 +26464,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26561,7 +26561,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26621,7 +26621,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26904,7 +26904,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -30551,13 +30551,13 @@ export interface paths {
         };
         /**
          * Start a period download: its size, and a ticket for the stream
-         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
+         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads. Since 1.417.0 (MUT-1323, VAT_DETAILED_REPORT) `type=vat-detailed`: the detailed VAT report (PCN874) of the one VAT period of the profile whose months are `from`…`to` (one month, two for a bimonthly filer), once it has ended, for an Israeli licensed dealer or company that issues in MTB3A, to someone who reads its issued documents (owners, bookkeepers, accountants; never a submitter or a link). 422 NOT_AVAILABLE with details.reason NOT_LICENSED_DEALER, ISSUES_ELSEWHERE, PERIOD_OPEN or NOT_A_VAT_PERIOD otherwise; `vatDetailed` says what the file holds.
          */
         get: {
             parameters: {
                 query: {
-                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know. */
-                    type: "report" | "receipts" | "documents";
+                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. `vat-detailed` (since 1.417.0, MUT-1323): the detailed VAT report (PCN874, `PCN874-<vat id>-<YYYYMM>.txt`) of the one VAT period whose months are `from`…`to`. Clients skip a type they don't know. */
+                    type: "report" | "receipts" | "documents" | "vat-detailed";
                     /** @description First month, YYYY-MM (inclusive). */
                     from: string;
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
@@ -30591,7 +30591,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE */
+                /** @description VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE; NOT_AVAILABLE (vat-detailed) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -30700,7 +30700,7 @@ export interface paths {
         put?: never;
         /**
          * Download a period: the file a ticket names
-         * @description MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed `missing` in index.csv. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.
+         * @description MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed `missing` in index.csv. The detailed VAT report (MUT-1323): text/plain; charset=us-ascii with Content-Length and X-Excluded-Expenses, audited as period.vat_detailed_downloaded. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.
          */
         post: {
             parameters: {
@@ -30724,6 +30724,7 @@ export interface paths {
                     content: {
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                         "application/zip": string;
+                        "text/plain; charset=us-ascii": string;
                     };
                 };
                 /** @description A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578) */
@@ -56253,6 +56254,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/tax-identity/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remind the owners to complete the tax details issuing needs
+         * @description MUT-1853 (ADR-541, Q4). A firm's bookkeeper only (owners and co-owners fill the details themselves: 403 READ_ONLY_PROFILE, details.reason ROLE; so does a submitter), on a business profile whose tax identity lacks what issuing needs (else 409 CONFLICT, details.reason NOTHING_MISSING). Every owner who keeps accountant notices on gets one push and one mail naming the missing fields, never a value. At most once per profile in 24 hours: a call inside the window answers 200 with the earlier `remindedAt` and `sent` false. Audited tax_identity.owner_reminded (field names only). 404 while TAX_DETAILS_REQUIRED or CLIENT_IDENTITY is off. Since 1.419.0-mut1853.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reminded (now or earlier today) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxDetailsReminder"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ROLE (an owner, co-owner or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (TAX_DETAILS_REQUIRED, CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOTHING_MISSING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/numbering": {
         parameters: {
             query?: never;
@@ -57557,6 +57626,2866 @@ export interface paths {
                 };
                 /** @description ATTACHMENTS_NOT_CONFIGURED */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s live Form 101 invitation for a tax year
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        get: {
+            parameters: {
+                query: {
+                    taxYear: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The invitation, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101CurrentInvitation"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Invite the employee to fill Form 101 for a tax year
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateForm101InvitationRequest"];
+                };
+            };
+            responses: {
+                /** @description The invitation and its token, once */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101InvitationCreated"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Stop the employee’s Form 101 invitation for a tax year
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        delete: {
+            parameters: {
+                query: {
+                    taxYear: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stopped (or there was none) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/form-101/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form 101s waiting for review
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Queue"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s Form 101 versions (the archive)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    taxYear?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Archive"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Form 101 version to review
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    reveal?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Review"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document the employee attached
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A Form 101 version’s PDF
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query: {
+                    file: "to-sign" | "copy" | "signed";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept: upload the form signed with your own certificate (U)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason F101_* */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept and sign in the app (A)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SIGNING_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject with a reason
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101RejectRequest"];
+                };
+            };
+            responses: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s live Form 101 invitation for a tax year
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        get: {
+            parameters: {
+                query: {
+                    taxYear: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The invitation, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101CurrentInvitation"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Invite the employee to fill Form 101 for a tax year
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateForm101InvitationRequest"];
+                };
+            };
+            responses: {
+                /** @description The invitation and its token, once */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101InvitationCreated"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Stop the employee’s Form 101 invitation for a tax year
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        delete: {
+            parameters: {
+                query: {
+                    taxYear: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stopped (or there was none) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/form-101/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form 101s waiting for review
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Queue"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s Form 101 versions (the archive)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    taxYear?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Archive"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Form 101 version to review
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    reveal?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Review"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document the employee attached
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A Form 101 version’s PDF
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query: {
+                    file: "to-sign" | "copy" | "signed";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept: upload the form signed with your own certificate (U)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason F101_* */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept and sign in the app (A)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SIGNING_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject with a reason
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101RejectRequest"];
+                };
+            };
+            responses: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/hello": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a Form 101 link is for, before signing in
+         * @description The employer’s name, the employee’s first name, the year, where the code goes (masked) and which step comes first. Nothing of the form. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101TokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The link’s first screen */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Hello"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the one-time code
+         * @description First visit: sent on this press. Return visit: the passcode first (a wrong one counts toward the lock). By SMS to a mobile (in the chosen language, with the WebOTP line) or by e-mail. A new code only 30 seconds after the last. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101SendCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101CodeSent"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with the code
+         * @description Six digits, ten minutes, single use. Three wrong codes lock the link for 15 minutes; the third lock revokes it. A first visit gets a SETUP session (set the passcode next), a return visit a FULL one. 401 INVALID_CREDENTIALS, details.reason F101_CODE_WRONG (triesLeft) or F101_CODE_EXPIRED. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101SignInRequest"];
+                };
+            };
+            responses: {
+                /** @description Signed in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Session"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/passcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the personal passcode (first visit)
+         * @description With the SETUP session from the code. The product’s password length rule. Bound to this employee of this business; recovery is a new invitation from the employer. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101PasscodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Set: a FULL session */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Session"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The year’s form
+         * @description The latest version of the invitation’s year; none yet: a new draft, carried over from the last accepted form (parts ב, ג under 19, ו; each to be confirmed). Emits form101_started. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/new-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a new version
+         * @description After an accepted form (a change, rule ב.2.י: carried over from it) or a rejected one (from the rejected data). An open draft comes back as it is. 409 F101_WAITING_REVIEW while the employer has it. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new draft */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one part’s answers
+         * @description The part's answers replace it. Forbidden fields (and fields the table doesn't know) are refused: 422 F101_FORBIDDEN_FIELD with details.fields. Editing a confirmed part takes its confirmation away; a change in ב that hides parts drops their answers. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path: {
+                    /** @description B ב, C ג, D ד, E ה, F ו, H ח, I ט */
+                    part: "B" | "C" | "D" | "E" | "F" | "H" | "I";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101SavePartRequest"];
+                };
+            };
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/parts/{part}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm part ב, ג or ו
+         * @description Rule ב.2.ב: the active confirmation, stored per part, in order (422 F101_PART_ORDER), each only once complete (422 F101_PART_INCOMPLETE). Emits form101_part_confirmed. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path: {
+                    part: "B" | "C" | "F";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start uploading a document
+         * @description Appendix A’s kind (and the row for a per-row one, a part-ט payslip). PDF or a photo up to 15 MB: a short-lived signed PUT URL. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101StartAttachmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/attachments/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a document’s upload
+         * @description Verified and attached to the draft as its kind and row (an earlier one of the same kind is replaced). MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101CompleteAttachmentRequest"];
+                };
+            };
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/attachments/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep an earlier document
+         * @description "Unchanged": a reusable document on the last accepted form stands in (not the passport or the stay permit, attached at every fill). MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101ReuseAttachmentRequest"];
+                };
+            };
+            responses: {
+                /** @description The form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What still blocks sending
+         * @description The Appendix A check with the declaration counted, and the carried parts not yet confirmed. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The gaps */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Missing"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the form
+         * @description Rules ב.2.ג–ו: every mandatory field and document (422 F101_INCOMPLETE with the lists), the carried parts confirmed (422 F101_PART_NOT_CONFIRMED), the declaration ticked and the passcode again (a wrong one counts toward the lock). Stores the declaration verbatim with its SHA-256, renders the employee’s copy and the to-sign file, and locks the version (EMPLOYEE_SIGNED). Emits form101_sent. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101LockRequest"];
+                };
+            };
+            responses: {
+                /** @description Locked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101View"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The year’s versions
+         * @description Newest first, with status and dates; the rejection’s reason as the employer wrote it. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionList"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/form-101/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A version’s PDF
+         * @description The signed form once accepted, else the employee’s copy: a 60-second link. Emits form101_pdf_downloaded. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The signed session from sign-in or the last answer. */
+                    "x-form101-session"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101DownloadRequest"];
+                };
+            };
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, details.reason F101_SESSION: sign in again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (details.reason F101_*) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -58927,10 +61856,26 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
+                vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };
         /** @enum {string} */
         VatPeriodKind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+        /** @description Null when not offered: VAT_DETAILED_REPORT off, not an Israeli licensed dealer or company issuing in MTB3A, or no ended period. */
+        VatDetailedPeriod: {
+            /** @example 2026-B5 */
+            key: string;
+            /**
+             * @description First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.
+             * @example 2026-09
+             */
+            from: string;
+            /**
+             * @description Last month, YYYY-MM.
+             * @example 2026-10
+             */
+            to: string;
+        } | null;
         SetVatPeriodKindResponse: {
             kind: components["schemas"]["VatPeriodKind"];
         };
@@ -59418,6 +62363,7 @@ export interface components {
                     count: number;
                 }[];
             } | null;
+            vatDetailed?: components["schemas"]["VatDetailedPeriod"];
         };
         PeriodStatusPeriod: {
             /** @example 2026-B5 */
@@ -61580,6 +64526,7 @@ export interface components {
             R12: number;
             R13: number;
             R14: number;
+            R15: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -61660,15 +64607,15 @@ export interface components {
             };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15";
         /**
-         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`).
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`).
          * @enum {string}
          */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -61819,6 +64766,9 @@ export interface components {
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
             address: string | null;
+            country: string | null;
+            /** @enum {string} */
+            taxIdScheme: "IL_TAX_ID" | "FOREIGN";
             documentsPreference: components["schemas"]["DocumentsPreference"];
             kind: components["schemas"]["CustomerKind"];
             contactName: string | null;
@@ -61859,6 +64809,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            country?: string;
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
@@ -61876,6 +64827,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             taxId?: string | null;
             address?: string | null;
+            country?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string | null;
@@ -64423,10 +67375,17 @@ export interface components {
                 taxAuthority: "done" | "todo" | "later";
             };
             canIssue: boolean;
-            /** @description What blocks issuing (empty when canIssue) */
-            missing: ("DETAILS" | "NUMBERING")[];
+            /** @description What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners). */
+            missing: ("DETAILS" | "NUMBERING" | "TAX_IDENTITY")[];
             /** @description MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive. */
             fields: ("address" | "city" | "phone|email")[];
+            /** @description MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853. */
+            taxIdentityFields?: components["schemas"]["TaxIdentityIssuingField"][];
+            /**
+             * Format: date-time
+             * @description MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853.
+             */
+            ownerRemindedAt?: string | null;
             introSeen: boolean;
             hasLogo: boolean;
             /** @description MUT-1633: a signature image is set. Additive since 1.361.0-mut1633. */
@@ -64447,9 +67406,14 @@ export interface components {
              */
             managedBy?: "MALAFAT";
         };
+        /** @enum {string} */
+        TaxIdentityIssuingField: "businessType" | "legalName" | "companyNumber" | "idNumber";
         IssuingMissingItem: {
-            /** @enum {string} */
-            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer";
+            /**
+             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.
+             * @enum {string}
+             */
+            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer" | "taxIdentity";
             /**
              * @description brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
              * @enum {string}
@@ -64499,6 +67463,10 @@ export interface components {
                 currency: {
                     base: string;
                     issuing: string[];
+                    /** @description MUT-667 (ADR-544): the currencies a document may also be issued in, with its shekel equivalent at the official rate (Israel: USD, EUR, JOD), while the profile owner holds `issuing_foreign_currency`; empty otherwise. Since 1.417.0-mut667. */
+                    foreign: string[];
+                    /** @description MUT-667: the official rate of `foreign` (Israel: BOI, the Bank of Israel representative rate); null when `foreign` is empty. Since 1.417.0-mut667. */
+                    rateSource: string | null;
                 };
                 /** @description Document languages offered (a subset of he, ar, en) and the one a new business starts with. */
                 languages: {
@@ -64542,6 +67510,12 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
+                vatTreatments: {
+                    /** @enum {string} */
+                    value: "STANDARD" | "ZERO_RATED_EXPORT";
+                    legendKey: string | null;
+                }[];
             } | null;
         };
         /**
@@ -64595,11 +67569,44 @@ export interface components {
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
             }[];
+            fx: components["schemas"]["IssuedFx"];
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             allocation: components["schemas"]["IssueAllocation"];
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];
         };
+        /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
+        IssuedFx: {
+            /** @description The currency of the legal figures (ILS) */
+            baseCurrency: string;
+            /**
+             * @description Base per 1 unit of the document's currency, 8 decimals
+             * @example 3.65120000
+             */
+            rate: string;
+            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
+            rateDate: string;
+            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
+            source: string;
+            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
+            proposed: {
+                rate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                rateDate: string;
+                source: string;
+            } | null;
+            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
+            netBase: string;
+            /** @description VAT computed in the base currency from `netBase`: the VAT due */
+            vatBase: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            grossBase: string;
+        } | null;
         /** @description MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711. */
         IssueAllocation: {
             /**
@@ -64651,11 +67658,20 @@ export interface components {
             docType: components["schemas"]["IssuedDocType"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             documentDate: string;
+            currency: components["schemas"]["Currency"] & unknown;
             /**
-             * @description Shekels only in v1 (D4)
+             * @description MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.
              * @enum {string}
              */
-            currency: "ILS";
+            vatTreatment?: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667. */
+            fxRateOverride?: {
+                /**
+                 * @description Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)
+                 * @example 3.6512
+                 */
+                rate: string;
+            };
             language: components["schemas"]["DocumentLanguage"];
             /**
              * Format: uuid
@@ -65037,6 +68053,12 @@ export interface components {
             jurisdictionPackVersion: string;
             /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
             printedDueDate: string | null;
+            fx: components["schemas"]["IssuedFx"] & unknown;
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
@@ -65895,10 +68917,10 @@ export interface components {
         };
         PeriodDownloadTicket: {
             /**
-             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know.
+             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. `vat-detailed` (since 1.417.0, MUT-1323): the detailed VAT report (PCN874, `PCN874-<vat id>-<YYYYMM>.txt`) of the one VAT period whose months are `from`…`to`. Clients skip a type they don't know.
              * @enum {string}
              */
-            type: "report" | "receipts" | "documents";
+            type: "report" | "receipts" | "documents" | "vat-detailed";
             /** @description POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL. */
             ticket: string;
             /** Format: date-time */
@@ -65914,6 +68936,20 @@ export interface components {
                 receiptBytes: number;
                 /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
                 issued: number;
+            };
+            /** @description Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds. */
+            vatDetailed?: {
+                /**
+                 * @description The VAT period key, e.g. `2026-B5` (September and October 2026).
+                 * @example 2026-B5
+                 */
+                period: string;
+                /** @description Sales lines (tax invoices, invoice-receipts and credit notes dated in the period). */
+                sales: number;
+                /** @description Input lines (approved expenses with VAT and the supplier's VAT number). */
+                inputs: number;
+                /** @description Expenses with VAT left out: no supplier VAT number, or not in shekels. */
+                excluded: number;
             };
         };
         IssuedZipTicket: {
@@ -71897,6 +74933,16 @@ export interface components {
             /** @description The full ID number, or null when none is kept. */
             idNumber: string | null;
         };
+        /** @description MUT-1853 (ADR-541). Since 1.419.0-mut1853. */
+        TaxDetailsReminder: {
+            /**
+             * Format: date-time
+             * @description When the owners were reminded: now, or the earlier reminder of the last 24 hours (then nothing new was sent).
+             */
+            remindedAt: string;
+            /** @description true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent. */
+            sent: boolean;
+        };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];
             /** @description MUT-1631: the accountant has saved ranges (Edit or Keep), so the desk no longer offers them. Since 1.360.0-mut1631. */
@@ -72119,6 +75165,245 @@ export interface components {
             itemKey: string;
             /** Format: uuid */
             fileId: string;
+        };
+        Form101InvitationCreated: components["schemas"]["Form101Invitation"] & {
+            /** @description Once, in this answer only: put it in the link’s fragment (`/101#<token>`). */
+            token: string;
+        };
+        Form101Invitation: {
+            taxYear: number;
+            /** @enum {string} */
+            contactKind: "MOBILE" | "EMAIL";
+            contactMasked: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description The first sign-in must happen before this; once the passcode is set it no longer limits the link.
+             */
+            expiresAt: string;
+            passcodeSet: boolean;
+            /** Format: date-time */
+            lockedUntil: string | null;
+        };
+        CreateForm101InvitationRequest: {
+            taxYear: number;
+            contact: string;
+            /** @enum {string} */
+            locale?: "ar" | "he" | "en";
+        };
+        Form101CurrentInvitation: {
+            invitation: components["schemas"]["Form101Invitation"] & unknown;
+        };
+        Form101Queue: {
+            items: {
+                /** Format: uuid */
+                versionId: string;
+                /** Format: uuid */
+                employeeId: string;
+                firstName: string | null;
+                lastName: string | null;
+                taxYear: number;
+                versionNo: number;
+                /** Format: date-time */
+                lockedAt: string;
+            }[];
+            next: string | null;
+        };
+        Form101Archive: {
+            versions: components["schemas"]["Form101VersionSummary"][];
+            /** @description With taxYear: true when that year has no accepted form (defective, rule ב.3.א). */
+            missing: boolean | null;
+        };
+        Form101VersionSummary: {
+            /** Format: uuid */
+            id: string;
+            taxYear: number;
+            versionNo: number;
+            /** @enum {string} */
+            status: "DRAFT" | "EMPLOYEE_SIGNED" | "ACCEPTED" | "REJECTED";
+            /** Format: date-time */
+            lockedAt: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            rejectedAt: string | null;
+            rejectedReason: string | null;
+            /**
+             * Format: date-time
+             * @description U: the signature’s time-stamp (or the server’s verification when it has none); A: when MTB3A signed.
+             */
+            signedAt: string | null;
+            /** @enum {string|null} */
+            signatureMethod: "UPLOAD" | "IN_APP" | null;
+        };
+        Form101Review: {
+            version: components["schemas"]["Form101VersionSummary"];
+            /** @description The form; ID and passport numbers as their last 4 unless revealed. */
+            data: {
+                [key: string]: unknown;
+            };
+            attachments: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+                row: number | null;
+            }[];
+            declaration: {
+                text: string | null;
+                hash: string | null;
+                locale: string | null;
+            };
+            /**
+             * @description Which adapter is live here: upload (sign with your own certificate) or inApp.
+             * @enum {string}
+             */
+            signing: "upload" | "inApp";
+        };
+        Form101Download: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+        };
+        Form101RejectRequest: {
+            reason: string;
+        };
+        Form101Hello: {
+            employerName: string;
+            firstName: string;
+            taxYear: number;
+            /** @enum {string} */
+            contactKind: "MOBILE" | "EMAIL";
+            contactMasked: string;
+            /** @enum {string} */
+            step: "SEND_CODE" | "PASSWORD";
+            /** Format: date-time */
+            lockedUntil: string | null;
+        };
+        Form101TokenRequest: {
+            /** @description The invitation’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+        };
+        Form101CodeSent: {
+            sentTo: string;
+            resendAfterSeconds: number;
+        };
+        Form101SendCodeRequest: {
+            /** @description The invitation’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+            password?: string;
+            /** @enum {string} */
+            locale?: "ar" | "he" | "en";
+        };
+        Form101Session: {
+            /** @enum {string} */
+            stage: "SETUP" | "FULL";
+            /** @description Send it as X-Form101-Session; kept in the page’s memory only. */
+            session: string;
+        };
+        Form101SignInRequest: {
+            /** @description The invitation’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+            code: string;
+        };
+        Form101PasscodeRequest: {
+            password: components["schemas"]["NewPassword"];
+        };
+        Form101View: {
+            version: {
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** @enum {string} */
+                status: "DRAFT" | "EMPLOYEE_SIGNED" | "ACCEPTED" | "REJECTED";
+                taxYear: number;
+                carriedParts: ("B" | "C" | "F")[];
+                confirmedParts: ("B" | "C" | "F")[];
+                /** Format: date-time */
+                lockedAt: string | null;
+                /** Format: date-time */
+                acceptedAt: string | null;
+                /** Format: date-time */
+                rejectedAt: string | null;
+                rejectedReason: string | null;
+                hasEmployeeCopy: boolean;
+            };
+            /** @description The form (Appendix A parts as in server/src/payroll/form101/types.ts). Part A is the employer’s, filled from the profile. */
+            data: {
+                [key: string]: unknown;
+            };
+            applicableParts: ("B" | "C" | "F")[];
+            attachments: {
+                /** @enum {string} */
+                kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+                row: number | null;
+            }[];
+            /** @description Documents on the last accepted form the employee may keep ("unchanged"). */
+            reusableKinds: ("ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL")[];
+            validation: components["schemas"]["Form101Validation"];
+        };
+        Form101Validation: {
+            missing: string[];
+            forbidden: string[];
+            invalid: string[];
+            attachmentsMissing: string[];
+        };
+        Form101SavePartRequest: {
+            /** @description The part’s answers: an object (an array of rows for C). */
+            value?: unknown;
+        };
+        Form101StartAttachmentRequest: {
+            /** @enum {string} */
+            kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+            row?: number | null;
+            filename: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/heic";
+            sizeBytes: number;
+        };
+        Form101CompleteAttachmentRequest: {
+            /** @enum {string} */
+            kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+            row?: number | null;
+            /** Format: uuid */
+            fileId: string;
+        };
+        Form101ReuseAttachmentRequest: {
+            /** @enum {string} */
+            kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+        };
+        Form101Missing: {
+            validation: components["schemas"]["Form101Validation"];
+            unconfirmedParts: ("B" | "C" | "F")[];
+        };
+        Form101LockRequest: {
+            password: string;
+            declarationAccepted: boolean;
+            /** @enum {string} */
+            locale: "ar" | "he" | "en";
+        };
+        Form101VersionList: {
+            versions: {
+                /** Format: uuid */
+                id: string;
+                versionNo: number;
+                /** @enum {string} */
+                status: "DRAFT" | "EMPLOYEE_SIGNED" | "ACCEPTED" | "REJECTED";
+                /** Format: date-time */
+                lockedAt: string | null;
+                /** Format: date-time */
+                acceptedAt: string | null;
+                /** Format: date-time */
+                rejectedAt: string | null;
+                rejectedReason: string | null;
+            }[];
+        };
+        Form101DownloadRequest: {
+            /** Format: uuid */
+            versionId: string;
         };
     };
     responses: never;

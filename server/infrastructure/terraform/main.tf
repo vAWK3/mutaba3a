@@ -1098,6 +1098,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1323: the detailed VAT report (PCN874) as a period download; off = never offered, the type refused.
+        dynamic "env" {
+          for_each = var.vat_detailed_report ? { VAT_DETAILED_REPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
         dynamic "env" {
           for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
@@ -1188,6 +1196,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1606 (ADR-488): the business's details (transfer answer, printed account); off = those fields are refused and absent.
         dynamic "env" {
           for_each = var.business_details ? { BUSINESS_DETAILS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1853 (ADR-541): tax details required; off = nothing changes. On only after the phone build with MUT-1857/1858 is live.
+        dynamic "env" {
+          for_each = var.tax_details_required ? { TAX_DETAILS_REQUIRED = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1395,7 +1411,7 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
-        # MUT-1881 (ADR-544): Mthool's service token for /partner/v1/MTHOOL/*; only when mthool_service_token_secret names the secret (partner_apps.tf).
+        # MUT-1881 (ADR-547): Mthool's service token for /partner/v1/MTHOOL/*; only when mthool_service_token_secret names the secret (partner_apps.tf).
         dynamic "env" {
           for_each = local.mthool_service_token_enabled ? [var.mthool_service_token_secret] : []
           content {

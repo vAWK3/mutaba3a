@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
@@ -13,6 +13,7 @@ import { TaxIdentityForm } from './TaxIdentityForm';
 import { TransferGroup } from './TransferGroup';
 import { businessDetailsOn } from '../data/transferRules';
 import { useMe } from '../session/me';
+import { useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): Business details, the profile's registration fields in a URL drawer
@@ -79,6 +80,9 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
   const reveal = useRevealIdNumber(profileId);
   const seen = useMarkTaxIdentitySeen(profileId);
   const [changed] = useState(() => new Set<string>(identity.changedByAccountant));
+  // MUT-1856: what issuing still needs is flagged on its field (owners and co-owners; the setup answers only where issuing is on).
+  const setup = useIssuingSetup(profileId, useInvoicingWorthAsking(profile ?? null));
+  const needed = useMemo(() => new Set<string>(setup.data?.missing.includes('TAX_IDENTITY') ? (setup.data.taxIdentityFields ?? []) : []), [setup.data]);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [reloads, setReloads] = useState(0);
   const told = useRef(false);
@@ -137,6 +141,7 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
         offline={!online}
         onSubmit={save}
         onDirty={onDirty}
+        needed={needed}
       />
       {profile?.type === 'BUSINESS' && businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>

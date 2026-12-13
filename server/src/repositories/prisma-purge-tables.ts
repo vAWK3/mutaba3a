@@ -94,6 +94,12 @@ export const PURGE_PROFILE_TABLES = [
   'employee_upload_links',
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
+  // MUT-1901: the Form 101 children, attachments, versions and invitations (before the employees they name; also ON DELETE
+  // CASCADE). Their files are rows of `attachments` under the profile's prefix.
+  'form101_children',
+  'form101_attachments',
+  'form101_versions',
+  'form101_invitations',
   // MUT-1882: payroll's extension and the directory's change feed go before the directory rows they name.
   'employee_payroll',
   'people_events',
@@ -342,6 +348,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'employee_checklist_items.statusByUserId',
   // MUT-993: who made an upload link; a plain id.
   'employee_upload_links.createdByUserId',
+  // MUT-1901: who started or reviewed a Form 101, and who sent the employee's invitation; plain ids.
+  'form101_versions.createdByUserId',
+  'form101_versions.reviewedByUserId',
+  'form101_invitations.createdByUserId',
   // MUT-994: the accountant who filed a payslip; a plain id.
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.

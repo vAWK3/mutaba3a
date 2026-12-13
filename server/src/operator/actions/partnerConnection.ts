@@ -11,12 +11,15 @@ import { auditActorIdOf, type ActionContext } from '../actor.js';
  * (malafatDelegation.ts). Idempotent for the same tenant; audited as the operator.
  */
 export function partnerConnectionActions({ store }: { store: LedgerStore }) {
-  async function connect(
+  /**
+   * What `connect` would do, with every refusal it would make and no write: the operator's CLI dry run reads this, so the
+   * script and the route can never disagree about a refusal.
+   */
+  async function inspect(
     organizationId: string,
     provider: IntegrationProvider,
-    input: { externalTenantId: string; displayName: string },
-    ctx: ActionContext,
-  ): Promise<{ integration: IntegrationRecord; created: boolean }> {
+    input: { externalTenantId: string },
+  ): Promise<{ outcome: 'connect' | 'reconnect' | 'unchanged'; integration: IntegrationRecord | null }> {
     const organization = await store.organizations.getById(organizationId);
     if (!organization) throw new ApiError('NOT_FOUND', 'No such organization');
     const existing = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
@@ -24,13 +27,24 @@ export function partnerConnectionActions({ store }: { store: LedgerStore }) {
       if (existing.externalTenantId !== input.externalTenantId) {
         throw new ApiError('ORGANIZATION_MISMATCH', 'This profile is already connected to a different tenant', { connectedTenantId: existing.externalTenantId });
       }
-      return { integration: existing, created: false };
+      return { outcome: 'unchanged', integration: existing };
     }
     if (!existing && !canConnectToMalafat(organization)) throw new ApiError('CONFLICT', 'A Personal profile cannot be connected to a partner app', { reason: 'PERSONAL_PROFILE' });
     const takenBy = await store.integrations.findByProviderAndTenant(provider, input.externalTenantId);
     if (takenBy && takenBy.organizationId !== organizationId && takenBy.status === 'CONNECTED') {
       throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant is already connected to another organization');
     }
+    return { outcome: existing ? 'reconnect' : 'connect', integration: existing };
+  }
+
+  async function connect(
+    organizationId: string,
+    provider: IntegrationProvider,
+    input: { externalTenantId: string; displayName: string },
+    ctx: ActionContext,
+  ): Promise<{ integration: IntegrationRecord; created: boolean }> {
+    const { outcome, integration: existing } = await inspect(organizationId, provider, input);
+    if (outcome === 'unchanged') return { integration: existing!, created: false };
     let integration: IntegrationRecord;
     try {
       integration = await store.integrations.connect({ organizationId, provider, externalTenantId: input.externalTenantId, displayName: input.displayName, connectedByApiKeyId: null, at: ctx.at });
@@ -51,5 +65,5 @@ export function partnerConnectionActions({ store }: { store: LedgerStore }) {
     return { integration, created: !existing };
   }
 
-  return { connect };
+  return { connect, inspect };
 }

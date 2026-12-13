@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Currency issuing B</title>
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--border:#E6E2ED;--text:#392F4B;--muted:#564E68;
+  --accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;--accent-subtle:#E0D7FF;--on-accent-subtle:#4D387E;
+  --success:#00513E;--success-subtle:#BAEBD4;--warning:#67450A;--warning-subtle:#F6E8B3;--error:#742B35;--error-subtle:#FFCED5;
+  --focus:#866EC5;--paper:#FFFFFF;--paper-ink:#392F4B;--frame:#1d1824;--wf-note:#8A6A0E;
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;--r-pill:999px;
+  --font:"Thmanyah Sans","IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"IBM Plex Mono","Thmanyah Sans",ui-monospace,Menlo,monospace;
+  --font-head:"Thmanyah Serif Display",Georgia,serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--border:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--on-accent:#2B1F3F;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;
+    --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;
+    --focus:#B39EF2;--paper:#FFFFFF;--paper-ink:#392F4B;--frame:#0d0a12;--wf-note:#F0DE99;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--border:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--on-accent:#2B1F3F;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;
+  --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;
+  --focus:#B39EF2;--paper:#FFFFFF;--paper-ink:#392F4B;--frame:#0d0a12;--wf-note:#F0DE99;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.45}
+button,select,input{font:inherit;color:inherit}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+/* ---------- wireframe chrome (always LTR, English) ---------- */
+.wf{max-width:1320px;margin:0 auto;padding:16px}
+.wf h1{font-family:var(--font-head);font-size:24px;margin:4px 0 4px}
+.wf h2{font-size:18px;margin:28px 0 8px}
+.wf .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.wf-bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 0;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.wf-group{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.wf-group > span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.wf-btn{border:1px solid var(--border);background:var(--surface);border-radius:var(--r-pill);padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.wf-btn[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);border-color:var(--accent)}
+.wf-btn:disabled{opacity:.4;cursor:not-allowed}
+.wf-thesis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.wf-th{border:1px solid var(--border);background:var(--surface);border-radius:var(--r-lg);padding:12px 14px;font-size:13px;cursor:pointer}
+.wf-th[data-on="true"]{border:2px solid var(--accent)}
+.wf-th b{font-size:15px}
+.wf-th p{margin:6px 0 0}
+.wf-rec{display:inline-block;background:var(--success-subtle);color:var(--success);border-radius:var(--r-pill);font-size:11px;padding:1px 8px;margin-inline-start:6px;font-weight:600}
+.wf-note{font-size:12px;color:var(--wf-note);border-inline-start:3px solid var(--wf-note);padding:2px 8px;margin:8px 0;max-width:1180px}
+.wf-scroll{overflow-x:auto;padding-bottom:8px}
+.wf-row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.wf-ph{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--wf-note);color:var(--wf-note);font-size:10px;border-radius:6px;padding:1px 4px;line-height:1.2;font-family:var(--font);white-space:nowrap}
+@media (max-width:820px){.wf-thesis{grid-template-columns:1fr}}
+
+/* ---------- mock UI ---------- */
+.desk{width:1200px;height:780px;position:relative;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--bg)}
+.desk-page{position:absolute;inset:0;padding:80px 40px}
+.sk{height:14px;border-radius:7px;background:var(--surface-2);margin:10px 0}
+.desk-ov{position:absolute;inset:0;background:rgba(20,14,30,.35)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:1040px;background:var(--surface);display:grid;grid-template-columns:480px 1fr;box-shadow:0 0 40px rgba(0,0,0,.2)}
+.drawer.narrow{width:480px;grid-template-columns:1fr}
+.d-form{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--border)}
+.d-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.d-head h3{margin:0;font-size:16px;font-weight:600}
+.x{width:44px;height:44px;border:0;background:transparent;border-radius:50%;cursor:pointer;font-size:18px}
+.d-body{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:16px}
+.d-foot{background:var(--bg);border-top:1px solid var(--border);padding:12px 20px}
+.d-foot p{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.d-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn{min-height:44px;border-radius:var(--r-pill);padding:0 18px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-weight:500}
+.btn.primary{background:var(--accent-solid);color:var(--on-accent);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.link{background:none;border:0;color:var(--accent-solid);cursor:pointer;padding:0;min-height:32px;font-size:13px;font-weight:600}
+:root[data-theme="dark"] .link{color:var(--accent)}
+.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field{display:flex;flex-direction:column}
+.inp{min-height:44px;border:1px solid color-mix(in oklab,var(--border) 60%,var(--muted));border-radius:var(--r-sm);background:var(--surface-2);padding:8px 12px;display:flex;align-items:center;gap:8px}
+.inp.locked{opacity:.8}
+.inp .suf{margin-inline-start:auto;color:var(--muted);font-size:13px}
+.picker{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.picker .nm{font-weight:600}
+.picker .cs{font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:var(--r-pill);padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:var(--r-pill);padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.line{border:1px solid var(--border);border-radius:var(--r-md);padding:12px;display:flex;flex-direction:column;gap:8px}
+.line-nums{display:grid;grid-template-columns:80px 1fr auto;gap:8px;align-items:end}
+.line-net{font-size:14px;padding-bottom:12px}
+.sw{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.sw i{width:34px;height:20px;border-radius:10px;background:var(--border);display:inline-block;position:relative}
+.sw i:after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:var(--surface)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.totals{display:flex;flex-direction:column;gap:6px;margin:0}
+.totals > div{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.totals dt{color:var(--muted);font-size:14px}
+.totals dd{margin:0}
+.totals .gross{border-top:1px solid var(--border);padding-top:8px;font-weight:600}
+.totals .gross dt{color:var(--text)}
+.t3{width:100%;border-collapse:collapse;font-size:14px}
+.t3 th{font-size:12px;color:var(--muted);font-weight:500;text-align:end;padding:4px 0}
+.t3 th:first-child,.t3 td:first-child{text-align:start}
+.t3 td{padding:6px 0;text-align:end;vertical-align:middle}
+.t3 td + td{padding-inline-start:12px}
+.t3 tr.g td{border-top:1px solid var(--border);font-weight:600;padding-top:8px}
+.shekel{background:var(--surface-2);border-radius:var(--r-md);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.shekel h4{margin:0;font-size:14px}
+.rate{font-size:13px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:var(--r-pill);background:var(--accent-subtle);color:var(--on-accent-subtle);font-size:13px;padding:4px 12px;min-height:32px;cursor:pointer;margin-top:6px}
+.menu{border:1px solid var(--border);background:var(--surface);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(0,0,0,.15);padding:4px;display:flex;flex-direction:column;margin-top:6px;width:240px}
+.menu button{border:0;background:transparent;text-align:start;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px}
+.menu button[aria-checked="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.ask{border:1px solid var(--accent);border-radius:var(--r-md);padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.ask p{margin:0;font-weight:600}
+.ask .opts{display:flex;gap:8px;flex-wrap:wrap}
+.ask select{min-height:44px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);padding:0 14px}
+.terms{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px}
+.terms .k{font-size:13px;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r-md);padding:10px 12px;background:var(--error-subtle);color:var(--error);font-size:14px}
+.banner .grow{flex:1}
+.pane h4{margin:0 0 8px;font-size:16px}
+.radios{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.radios button{border:0;border-bottom:1px solid var(--border);background:var(--surface);text-align:start;min-height:48px;padding:0 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.radios button:last-child{border-bottom:0}
+.radios button[aria-checked="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.radios button:disabled{color:var(--muted);cursor:not-allowed}
+.bigq{font-size:20px;font-weight:700;font-family:var(--font-head);margin:8px 0 12px}
+.toast{position:absolute;bottom:24px;inset-inline-start:24px;background:var(--text);color:var(--bg);border-radius:var(--r-md);padding:12px 16px;font-size:14px;display:flex;gap:16px;align-items:center}
+/* preview */
+.d-prev{background:var(--surface-2);overflow:auto;padding:20px;display:flex;justify-content:center}
+.paper{width:470px;min-height:640px;background:var(--paper);color:var(--paper-ink);box-shadow:0 2px 12px rgba(0,0,0,.12);padding:28px;font-size:11.5px;position:relative;line-height:1.5}
+.paper .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:72px;color:rgba(121,93,186,.09);transform:rotate(-24deg);pointer-events:none;font-weight:700}
+.paper h5{font-size:16px;margin:12px 0 2px}
+.paper .iss{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #E6E2ED;padding-bottom:10px}
+.paper .blk{margin-top:10px}
+.paper .muted{color:#564E68}
+.paper table{width:100%;border-collapse:collapse;margin-top:12px}
+.paper th{font-weight:600;border-bottom:1px solid #392F4B;padding:4px 0;text-align:end}
+.paper td{padding:5px 0;text-align:end;border-bottom:1px solid #E6E2ED}
+.paper th:first-child,.paper td:first-child{text-align:start}
+.paper .tot{margin-top:10px;margin-inline-start:auto;width:62%}
+.paper .tot div{display:flex;justify-content:space-between;padding:2px 0}
+.paper .tot .g{font-weight:700;border-top:1px solid #392F4B;margin-top:3px;padding-top:4px}
+.paper .ils{margin-top:10px;margin-inline-start:auto;width:62%;border:1px solid #E6E2ED;border-radius:6px;padding:6px 8px;background:#FAF8FD}
+.paper .ils b{display:block;margin-bottom:2px}
+.paper .ils div{display:flex;justify-content:space-between}
+.paper .legend{margin-top:14px;padding-top:8px;border-top:1px dashed #C9C2D6;font-weight:600}
+.paper table.t2 td,.paper table.t2 th{border-bottom:0}
+/* phone */
+.phone{width:393px;height:852px;border-radius:52px;border:11px solid var(--frame);background:var(--bg);overflow:hidden;position:relative;flex:none}
+.p-status{height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 6px;font-size:13px;font-weight:600}
+.p-bar{display:flex;align-items:center;gap:8px;padding:4px 12px 8px}
+.p-bar h3{margin:0;font-size:17px;flex:1;text-align:center}
+.p-body{position:absolute;top:104px;bottom:140px;left:0;right:0;overflow:auto;padding:4px 14px 16px;display:flex;flex-direction:column;gap:10px}
+.p-card{background:var(--surface);border-radius:var(--r-lg);padding:12px 14px;border:1px solid var(--border)}
+.p-card .t{font-size:13px;color:var(--muted)}
+.p-card .v{font-weight:600;margin-top:2px}
+.p-fold{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.p-pin{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 30px;background:var(--bg);border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.p-pin .btn{width:100%;min-height:50px;font-size:16px}
+.p-sheet{position:absolute;inset:0;background:rgba(20,14,30,.4);display:flex;align-items:flex-end}
+.p-sheet > div{background:var(--surface);width:100%;border-radius:24px 24px 0 0;padding:18px 16px 34px;display:flex;flex-direction:column;gap:12px}
+.p-fail{background:var(--error-subtle);color:var(--error);border-radius:var(--r-lg);padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+/* lists */
+.page{width:1000px;border:1px solid var(--border);border-radius:16px;background:var(--bg);padding:20px 28px;position:relative}
+.page h3{font-family:var(--font-head);font-size:20px;margin:0 0 12px}
+.grp{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);margin-bottom:12px;overflow:hidden}
+.grp-h{padding:10px 16px;font-weight:600;border-bottom:1px solid var(--border);display:flex;justify-content:space-between}
+.it{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border)}
+.it:last-child{border-bottom:0}
+.it .why{display:block;font-size:13px;color:var(--muted)}
+.it .acts{display:flex;gap:6px}
+.p-it{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.p-it:last-child{border-bottom:0}
+.p-it .why{display:block;font-size:12px;color:var(--muted);max-width:220px}
+/* ---------- refinement of B (2026-12-12) ---------- */
+.link{min-height:44px}
+.rate-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rate-row .src{font-size:13px;color:var(--muted)}
+.pop{border:1px solid var(--border);background:var(--surface);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px;display:flex;flex-direction:column;gap:8px;transform-origin:top right}
+[dir="rtl"] .pop{transform-origin:top left}
+.pop input{min-height:44px;border:1px solid color-mix(in oklab,var(--border) 60%,var(--muted));border-radius:var(--r-sm);background:var(--surface-2);padding:8px 12px;width:100%;font-family:var(--font-num);text-align:left}
+.pop input[aria-invalid="true"]{border-color:var(--error)}
+.ref{font-size:13px;color:var(--muted)}
+.ref.far{color:var(--warning);font-weight:600}
+.ferr{font-size:13px;color:var(--error)}
+.pop .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion: no-preference){.pop,.p-sheet > div{animation:popin 220ms cubic-bezier(.32,.72,0,1)}}
+@keyframes popin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.wf-picked{display:inline-block;background:var(--success-subtle);color:var(--success);border-radius:var(--r-pill);font-size:12px;padding:2px 10px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wf" dir="ltr" id="wf-root">
+  <h1>MUT-667 · Issue in a currency with the shekel equivalent · B refined</h1>
+  <p class="sub"><span class="wf-picked">Basel picked B on 2026-12-12</span> A and C are dropped (they stay in git, commit 39023006c). Refined: the rate row can be changed (your rate) and the source shows on screen and on the PDF. Gulf currencies stay out of v1 (Basel, 2026-12-12; ADR-166). Notes in yellow are for the reviewer, not UI copy. Arabic and Hebrew copy are DRAFT.</p>
+  <div class="wf-bar" id="wf-bar"></div>
+  <div id="wf-main"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var STORE = 'mut667-wf-b';
+  var st = { lang: 'ar', theme: 'light', client: 'nw', state: 'ready', menu: false, issued: false, formCountry: 'DE', pAnswer: null, edit: false, myRate: null, draft: '' };
+  try { var saved = JSON.parse(window.localStorage.getItem(STORE) || 'null'); if (saved) { st.lang = saved.lang || st.lang; st.theme = saved.theme || st.theme; } } catch (e) { /* sandboxed */ }
+  function persist() { try { window.localStorage.setItem(STORE, JSON.stringify({ lang: st.lang, theme: st.theme })); } catch (e) { /* sandboxed */ } }
+
+  var LEV = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  var EN_M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  var S = {
+    en: {
+      title: 'Issue a document', client: 'Client', type: 'Document type', lines: 'Lines', description: 'Description', quantity: 'Quantity', price: 'Price',
+      pricesIncludeVat: 'Prices include VAT', date: 'Document date', net: 'Total before VAT', vat: 'VAT {rate}%', gross: 'Total', grossIn: 'Total ({cur})',
+      vatExport: '0% VAT · export of services', inShekels: 'Shekel equivalent',
+      srcOfficial: 'Official rate', srcPeg: 'Via the USD rate', srcMine: 'Your rate', srcOriginal: 'Rate of tax invoice {number}',
+      change: 'Change', setRate: 'Set a rate', rateField: 'Rate', done: 'Done', backOfficial: 'Use the official rate', backPeg: 'Use the rate via USD',
+      refOfficial: 'Official rate {rate} · {date}', refPeg: 'Via the USD rate {rate} · {date}', rateInvalid: 'Enter a rate above zero.',
+      noRate: 'No official rate right now.', tryAgain: 'Try again', whereBased: 'Where is {client} based?', israel: 'Israel', anotherCountry: 'Abroad',
+      final: 'An issued document cannot be edited; it is corrected by a credit note.', draftPdf: 'Preview the PDF', issueAs: 'Issue the {type}', issued: '{document} issued.',
+      sheetTitle: 'New document', customerCard: 'Customer', typeCard: 'Document type', linesCard: 'Lines', detailsCard: 'Details', preview: 'Preview the document', keepDraft: 'Keep draft', oneLine: '1 line',
+      addClient: 'Add a client', kind: 'Type', person: 'Person', business: 'Business', businessName: 'Business name', contactName: 'Contact name', taxId: 'VAT file or company number',
+      taxIdForeign: 'Tax number (optional)', email: 'Email', address: 'Address', country: 'Country', save: 'Save', cancel: 'Cancel', customerName: 'Customer name',
+      taxIdPhone: 'Company or dealer number (optional)', saveContinue: 'Save and continue', toIssue: 'To issue', issue: 'Issue', forOwed: 'For Owed {number}',
+      draftMark: 'Draft', billTo: 'To', unit: 'Price', amount: 'Amount', dealer: 'Licensed dealer 516284937', forInvoice: 'For tax invoice {number}',
+      pdfOfficial: 'Bank of Israel representative rate: {rate} ({date})', pdfPeg: 'Rate {rate}: Bank of Israel USD rate {usd} ({date}) ÷ fixed {cur} peg {peg}',
+      pdfMine: 'Rate set by the issuer: {rate} ({date})', exportLegend: 'VAT at 0% under section 30(a)(5) of the VAT Law · export of services'
+    },
+    ar: {
+      title: 'إصدار مستند', client: 'الزبون', type: 'نوع المستند', lines: 'البنود', description: 'الوصف', quantity: 'الكمية', price: 'السعر',
+      pricesIncludeVat: 'الأسعار تشمل ضريبة القيمة المضافة', date: 'تاريخ المستند', net: 'المجموع قبل الضريبة', vat: 'ضريبة القيمة المضافة {rate}%', gross: 'المجموع', grossIn: 'المجموع ({cur})',
+      vatExport: 'ضريبة 0٪ · تصدير خدمات', inShekels: 'المقابل بالشيكل',
+      srcOfficial: 'سعر الصرف الرسمي', srcPeg: 'عبر سعر الدولار', srcMine: 'سعرك', srcOriginal: 'سعر صرف الفاتورة الضريبية {number}',
+      change: 'تغيير', setRate: 'تحديد سعر', rateField: 'السعر', done: 'تمّ', backOfficial: 'استخدام سعر الصرف الرسمي', backPeg: 'استخدام السعر عبر الدولار',
+      refOfficial: 'سعر الصرف الرسمي {rate} · {date}', refPeg: 'عبر سعر الدولار {rate} · {date}', rateInvalid: 'أدخِل سعراً أكبر من صفر.',
+      noRate: 'لا يتوفر سعر الصرف الرسمي الآن.', tryAgain: 'إعادة المحاولة', whereBased: 'في أي بلد {client}؟', israel: 'إسرائيل', anotherCountry: 'في الخارج',
+      final: 'لا يمكن تعديل المستند بعد إصداره، ويُصحَّح بإشعار دائن.', draftPdf: 'معاينة ملف PDF', issueAs: 'إصدار {type}', issued: 'صدر {document}.',
+      sheetTitle: 'مستند جديد', customerCard: 'الزبون', typeCard: 'نوع المستند', linesCard: 'البنود', detailsCard: 'التفاصيل', preview: 'معاينة المستند', keepDraft: 'الاحتفاظ بالمسودة', oneLine: 'بند واحد',
+      addClient: 'إضافة زبون', kind: 'النوع', person: 'شخص', business: 'مصلحة', businessName: 'اسم المصلحة', contactName: 'اسم جهة الاتصال', taxId: 'رقم المشتغل أو رقم الشركة',
+      taxIdForeign: 'الرقم الضريبي (اختياري)', email: 'البريد', address: 'العنوان', country: 'بلد الزبون', save: 'حفظ', cancel: 'إلغاء', customerName: 'اسم الزبون',
+      taxIdPhone: 'رقم الشركة أو المشتغل (اختياري)', saveContinue: 'حفظ ومتابعة', toIssue: 'للإصدار', issue: 'إصدار', forOwed: 'للمستحق {number}',
+      draftMark: 'مسودة', billTo: 'إلى', unit: 'السعر', amount: 'المبلغ', dealer: 'مشتغل مرخّص 516284937', forInvoice: 'للفاتورة الضريبية {number}',
+      pdfOfficial: 'سعر الصرف الرسمي (بنك إسرائيل): {rate} ({date})', pdfPeg: 'السعر {rate}: سعر الدولار الرسمي (بنك إسرائيل) {usd} ({date}) ÷ ربط {cur} الثابت {peg}',
+      pdfMine: 'سعر حدّده مُصدِر المستند: {rate} ({date})', exportLegend: 'ضريبة القيمة المضافة 0٪ وفق البند 30(أ)(5) من قانون ضريبة القيمة المضافة · تصدير خدمات'
+    }
+  };
+  var TYPES = { en: { TAX_INVOICE: 'Tax invoice', TAX_INVOICE_RECEIPT: 'Tax invoice-receipt', RECEIPT: 'Receipt', PAYMENT_REQUEST: 'Payment request', CREDIT_NOTE: 'Credit note' },
+    ar: { TAX_INVOICE: 'فاتورة ضريبية', TAX_INVOICE_RECEIPT: 'فاتورة ضريبية وإيصال', RECEIPT: 'إيصال', PAYMENT_REQUEST: 'طلب دفع', CREDIT_NOTE: 'إشعار دائن' } };
+  var COUNTRIES = { IL: { en: 'Israel', ar: 'إسرائيل' }, DE: { en: 'Germany', ar: 'ألمانيا' }, JO: { en: 'Jordan', ar: 'الأردن' }, AE: { en: 'United Arab Emirates', ar: 'الإمارات' }, GB: { en: 'United Kingdom', ar: 'المملكة المتحدة' }, US: { en: 'United States', ar: 'الولايات المتحدة' } };
+  var COUNTRY_ORDER = ['IL', 'DE', 'AE', 'JO', 'GB', 'US'];
+  var USD = { '2026-12-11': 3.6420, '2026-12-03': 3.6185, '2026-11-26': 3.6105 };
+  var CLIENTS = {
+    nw: { name: { en: 'Northwind Labs', ar: 'Northwind Labs' }, city: { en: 'Berlin', ar: 'برلين' }, country: 'DE', cur: 'USD', dec: 2, amount: 4250, credit: 500,
+      line: { en: 'Mobile app design · November', ar: 'تصميم تطبيق الهاتف · تشرين الثاني' }, entry: '1043', orig: '1042', rates: USD },
+    ry: { name: { en: 'Al-Rayyan Design', ar: 'مؤسسة الريان للتصميم' }, city: { en: 'Amman', ar: 'عمّان' }, country: 'JO', cur: 'JOD', dec: 3, amount: 1200, credit: 200,
+      line: { en: 'Arabic interface localisation · 40 hours', ar: 'تعريب الواجهات · 40 ساعة' }, entry: '1044', orig: '1039', rates: { '2026-12-11': 5.1370, '2026-12-03': 5.1040, '2026-11-26': 5.0920 } },
+    tm: { name: { en: 'Tamar Hi-Tech Ltd', ar: 'Tamar Hi-Tech Ltd' }, city: { en: 'Tel Aviv', ar: 'تل أبيب' }, country: 'IL', cur: 'USD', dec: 2, amount: 2000, credit: 500,
+      line: { en: 'Backend consulting · Q4', ar: 'استشارات أنظمة خلفية · الربع الأخير' }, entry: '1045', orig: '1040', rates: USD },
+    dr: { name: { en: 'Desert Rose Trading', ar: 'Desert Rose Trading' }, city: { en: 'Dubai', ar: 'دبي' }, country: 'AE', cur: 'AED', dec: 2, amount: 9000, credit: 1000,
+      line: { en: 'Brand identity · phase 2', ar: 'هوية العلامة · المرحلة الثانية' }, entry: '1046', orig: '1038', peg: 3.6725, rates: null }
+  };
+  var ISSUER = { en: 'Rana Studio', ar: 'استوديو رنا' };
+  var STATES = [['ready', 'Ready'], ['nocountry', 'Client has no country'], ['standard', 'Abroad, used in Israel (18%)'], ['date', 'Date changed to 3 Dec'],
+    ['mine', 'Your rate (3.6000)'], ['norate', 'No official rate (BOI down)'], ['credit', 'Credit note']];
+
+  function L() { return S[st.lang]; }
+  function t(k, v) { var s = L()[k] || k; if (v) { Object.keys(v).forEach(function (n) { s = s.split('{' + n + '}').join(v[n]); }); } return s; }
+  function tl(o) { return o[st.lang]; }
+  function fmt(n, dec) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+  function rN(x, dec) { var f = Math.pow(10, dec); return Math.round((x + Number.EPSILON) * f) / f; }
+  function num(s) { return '<bdi class="num">' + s + '</bdi>'; }
+  function money(n, cur, dec) { if (n === null || n === undefined) return num('—'); return num(fmt(n, dec) + (cur ? ' ' + cur : '')); }
+  function shek(n) { if (n === null || n === undefined) return num('—'); return num(st.lang === 'en' ? '₪' + fmt(n, 2) : fmt(n, 2) + ' ₪'); }
+  function dateTxt(iso) { var p = iso.split('-'); var m = +p[1] - 1; return st.lang === 'ar' ? (+p[2]) + ' ' + LEV[m] + ' ' + p[0] : (+p[2]) + ' ' + EN_M[m] + ' ' + p[0]; }
+  function datePdf(iso) { var p = iso.split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
+  function ph(label) { return '<span class="wf-ph">[' + label + ']</span>'; }
+  function cname(code) { return COUNTRIES[code][st.lang]; }
+  function parseRate(s) { var v = String(s || '').trim(); if (!/^\d{1,4}(\.\d{1,4})?$/.test(v)) return null; var n = parseFloat(v); return n > 0 ? n : null; }
+
+  function calc() {
+    var c = CLIENTS[st.client];
+    var s = st.state;
+    if (c.country === 'IL' && (s === 'nocountry' || s === 'standard')) s = 'ready';
+    var credit = s === 'credit';
+    var countryKnown = s !== 'nocountry';
+    var country = st.pAnswer || c.country;
+    var abroad = countryKnown && country !== 'IL';
+    var isExport = abroad && s !== 'standard';
+    var docDate = s === 'date' ? '2026-12-03' : '2026-12-12';
+    var rateDate = credit ? '2026-11-26' : (s === 'date' ? '2026-12-03' : '2026-12-11');
+    var usd = USD[rateDate];
+    var auto = c.peg ? rN(usd / c.peg, 4) : c.rates[rateDate];
+    var source = credit ? 'original' : (c.peg ? 'peg' : 'official');
+    var rate = auto;
+    if (s === 'norate') { rate = null; source = 'none'; }
+    if (!credit && st.myRate !== null) { rate = st.myRate; source = 'mine'; }
+    var editing = st.edit && !credit;
+    var draftRate = editing ? parseRate(st.draft) : null;
+    var invalid = editing && draftRate === null;
+    if (editing && draftRate !== null) { rate = draftRate; source = 'mine'; }
+    if (editing && invalid && st.myRate === null && s === 'norate') rate = null;
+    var amount = credit ? c.credit : c.amount;
+    var vatRate = countryKnown ? (isExport ? 0 : 18) : null;
+    var net = amount;
+    var vat = vatRate === null ? null : rN(net * vatRate / 100, c.dec);
+    var gross = vat === null ? null : rN(net + vat, c.dec);
+    var netS = rate === null || vatRate === null ? null : rN(net * rate, 2);
+    var vatS = netS === null ? null : rN(netS * vatRate / 100, 2);
+    var grossS = netS === null ? null : rN(netS + vatS, 2);
+    var far = source === 'mine' && auto && rate && Math.abs(rate - auto) / auto > 0.1;
+    return { c: c, s: s, credit: credit, countryKnown: countryKnown, country: country, abroad: abroad, isExport: isExport, docDate: docDate, rateDate: rateDate, usd: usd,
+      auto: auto, rate: rate, source: source, editing: editing, invalid: invalid, far: far, vatRate: vatRate, net: net, vat: vat, gross: gross, netS: netS, vatS: vatS, grossS: grossS,
+      docType: credit ? 'CREDIT_NOTE' : 'TAX_INVOICE', blocked: rate === null || !countryKnown || invalid };
+  }
+  function vatLabel(k) { if (k.vatRate === null) return t('vat', { rate: '—' }); return k.isExport ? t('vatExport') : t('vat', { rate: '18' }); }
+  function sourceText(k) {
+    if (k.source === 'original') return t('srcOriginal', { number: k.c.orig });
+    if (k.source === 'mine') return t('srcMine');
+    if (k.source === 'peg') return t('srcPeg');
+    return t('srcOfficial');
+  }
+  /* The rate row: source, rate and its date, with Change (never for a credit note). */
+  function rateRow(k, where) {
+    if (k.rate === null && !k.editing) return '';
+    var dated = k.source === 'mine' ? '' : ' · ' + dateTxt(k.rateDate);
+    var h = '<div class="rate-row"><span class="rate"><span class="src">' + sourceText(k) + '</span> ' + num(fmt(k.rate === null ? 0 : k.rate, 4)) + dated + '</span>';
+    if (!k.credit && !k.editing) h += '<button class="link" data-act="editRate" aria-expanded="false">' + t('change') + '</button>';
+    h += '</div>';
+    if (k.editing && where === 'portal') h += ratePop(k);
+    return h;
+  }
+  function ratePop(k) {
+    var refKey = k.c.peg ? 'refPeg' : 'refOfficial';
+    var ref = k.auto && st.state !== 'norate' ? '<span class="ref' + (k.far ? ' far' : '') + '">' + t(refKey, { rate: num(fmt(k.auto, 4)), date: dateTxt(k.rateDate) }) + '</span>' : '';
+    var back = st.state !== 'norate' ? '<button class="link" data-act="backRate">' + t(k.c.peg ? 'backPeg' : 'backOfficial') + '</button>' : '';
+    return '<div class="pop" role="group" aria-label="' + t('rateField') + '"><label class="lbl" for="rate-in-' + (st._pid = (st._pid || 0) + 1) + '">' + t('rateField') + '</label>' +
+      '<input id="rate-in-' + st._pid + '" data-act="rateInput" inputmode="decimal" dir="ltr" autocomplete="off" value="' + st.draft + '" aria-invalid="' + k.invalid + '">' +
+      (k.invalid ? '<span class="ferr" role="alert">' + t('rateInvalid') + '</span>' : '') + ref +
+      '<div class="row">' + back + '<button class="btn sm primary" data-act="doneRate"' + (k.invalid ? ' disabled' : '') + '>' + t('done') + '</button></div></div>';
+  }
+  function shekelBlock(k, where) {
+    return '<div class="' + (where === 'phone' ? 'p-card ' : '') + 'shekel"><h4>' + t('inShekels') + '</h4><dl class="totals" aria-live="polite"><div><dt>' + t('net') + '</dt><dd>' + shek(k.netS) + '</dd></div>' +
+      '<div><dt>' + vatLabel(k) + '</dt><dd>' + shek(k.vatS) + '</dd></div><div class="gross"><dt>' + t('gross') + '</dt><dd>' + shek(k.grossS) + '</dd></div></dl>' + rateRow(k, where) + '</div>';
+  }
+  function docTotals(k) {
+    var c = k.c;
+    return '<dl class="totals" aria-live="polite"><div><dt>' + t('net') + '</dt><dd>' + money(k.net, c.cur, c.dec) + '</dd></div><div><dt>' + vatLabel(k) + '</dt><dd>' + money(k.vat, c.cur, c.dec) + '</dd></div>' +
+      '<div class="gross"><dt>' + t('grossIn', { cur: c.cur }) + '</dt><dd>' + money(k.gross, c.cur, c.dec) + '</dd></div></dl>';
+  }
+  function askCountry(k) {
+    var opts = '<option value="">' + t('anotherCountry') + '</option>' + COUNTRY_ORDER.filter(function (c) { return c !== 'IL'; }).map(function (c) { return '<option value="' + c + '">' + cname(c) + '</option>'; }).join('');
+    return '<div class="ask"><p>' + t('whereBased', { client: '<bdi>' + tl(k.c.name) + '</bdi>' }) + '</p><div class="opts"><button class="btn sm" data-act="answerIL">' + t('israel') + '</button>' +
+      '<select data-act="answerAbroad" aria-label="' + t('anotherCountry') + '">' + opts + '</select></div></div>';
+  }
+  function chip(k) {
+    if (!k.abroad || k.credit) return '';
+    var h = '<div><button class="chip" data-act="chip" aria-expanded="' + st.menu + '">' + cname(k.country) + ' · ' + vatLabel(k) + ' <span aria-hidden="true">▾</span></button>';
+    if (st.menu) h += '<div class="menu" role="menu"><button role="menuitemradio" aria-checked="' + k.isExport + '" data-act="vatExport">' + t('vatExport') + '</button><button role="menuitemradio" aria-checked="' + (!k.isExport) + '" data-act="vatStandard">' + t('vat', { rate: '18' }) + '</button></div>';
+    return h + '</div>';
+  }
+  function noRateBanner(k) {
+    if (st.state !== 'norate' || st.myRate !== null || k.editing) return '';
+    return '<div class="banner" role="alert">' + ph('AlertIcon (exists)') + '<span class="grow">' + t('noRate') + '</span><button class="btn sm" data-act="retry">' + t('tryAgain') + '</button><button class="btn sm" data-act="editRate">' + t('setRate') + '</button></div>';
+  }
+
+  /* ---------- portal ---------- */
+  function formBody(k) {
+    var c = k.c;
+    var h = noRateBanner(k);
+    h += '<div class="field"><span class="lbl">' + t('client') + '</span><div class="inp picker"><span class="nm" dir="auto">' + tl(c.name) + '</span><span class="cs">' + tl(c.city) + (k.countryKnown ? ' · ' + cname(k.country) : '') + '</span></div>' + (k.countryKnown ? chip(k) : askCountry(k)) + '</div>';
+    if (k.credit) h += '<div class="field"><span class="lbl">' + t('type') + '</span><div class="inp locked">' + TYPES[st.lang].CREDIT_NOTE + ' · ' + t('forInvoice', { number: c.orig }) + '</div></div>';
+    else h += '<div class="field"><span class="lbl">' + t('type') + '</span><div class="seg">' + ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'PAYMENT_REQUEST'].map(function (x) { return '<button aria-pressed="' + (x === 'TAX_INVOICE') + '">' + TYPES[st.lang][x] + '</button>'; }).join('') + '</div></div>';
+    h += '<section><span class="lbl">' + t('lines') + '</span><div class="line"><div class="field"><span class="lbl">' + t('description') + '</span><div class="inp" dir="auto">' + tl(c.line) + '</div></div>' +
+      '<div class="line-nums"><div class="field"><span class="lbl">' + t('quantity') + '</span><div class="inp num">1</div></div><div class="field"><span class="lbl">' + t('price') + '</span><div class="inp locked">' + num(fmt(k.net, c.dec)) + '<span class="suf num">' + c.cur + '</span></div></div>' +
+      '<span class="line-net">' + money(k.net, c.cur, c.dec) + '</span></div><label class="sw"><i></i>' + t('pricesIncludeVat') + '</label></div></section>';
+    h += '<div class="field"><span class="lbl">' + t('date') + '</span><div class="inp">' + dateTxt(k.docDate) + '</div></div>';
+    h += docTotals(k) + shekelBlock(k, 'portal');
+    return h;
+  }
+  function pdf(k) {
+    var c = k.c, P = L();
+    var src;
+    if (k.rate === null) src = '';
+    else if (k.source === 'mine') src = t('pdfMine', { rate: fmt(k.rate, 4), date: datePdf(k.docDate) });
+    else if (c.peg) src = t('pdfPeg', { rate: fmt(k.rate, 4), usd: fmt(k.usd, 4), date: datePdf(k.rateDate), cur: c.cur, peg: fmt(c.peg, 4) });
+    else src = t('pdfOfficial', { rate: fmt(k.rate, 4), date: datePdf(k.rateDate) });
+    var docNo = k.credit ? '1047' : c.entry;
+    return '<div class="paper" dir="' + (st.lang === 'ar' ? 'rtl' : 'ltr') + '"><div class="wm">' + P.draftMark + '</div>' +
+      '<div class="iss"><div><b>' + tl(ISSUER) + '</b><div class="muted">' + P.dealer + '</div></div><div>' + ph('existing ProfileLogo') + '</div></div>' +
+      '<h5>' + TYPES[st.lang][k.docType] + ' ' + docNo + '</h5><div class="muted">' + datePdf(k.docDate) + (k.credit ? ' · ' + t('forInvoice', { number: c.orig }) : '') + '</div>' +
+      '<div class="blk"><span class="muted">' + P.billTo + '</span><div><b dir="auto">' + tl(c.name) + '</b></div><div>' + tl(c.city) + (k.countryKnown && k.country !== 'IL' ? ', ' + cname(k.country) : '') + '</div></div>' +
+      '<table><thead><tr><th>' + P.description + '</th><th>' + P.quantity + '</th><th>' + P.unit + '</th><th>' + P.amount + '</th></tr></thead><tbody><tr><td dir="auto">' + tl(c.line) + '</td><td class="num">1</td><td>' + money(k.net, '', c.dec) + '</td><td>' + money(k.net, c.cur, c.dec) + '</td></tr></tbody></table>' +
+      '<div class="tot"><div><span>' + P.net + '</span>' + money(k.net, c.cur, c.dec) + '</div><div><span>' + vatLabel(k) + '</span>' + money(k.vat, c.cur, c.dec) + '</div><div class="g"><span>' + t('grossIn', { cur: c.cur }) + '</span>' + money(k.gross, c.cur, c.dec) + '</div></div>' +
+      '<div class="ils"><b>' + P.inShekels + '</b><div><span>' + P.net + '</span>' + shek(k.netS) + '</div><div><span>' + vatLabel(k) + '</span>' + shek(k.vatS) + '</div><div><b>' + P.gross + '</b><b>' + shek(k.grossS) + '</b></div>' +
+      (src ? '<div class="muted" style="display:block;margin-top:3px">' + src + '</div>' : '') + '</div>' +
+      (k.isExport ? '<div class="legend">' + P.exportLegend + '</div>' : '') + '</div>';
+  }
+  function desk(k) {
+    var typeName = TYPES[st.lang][k.docType];
+    var h = '<div class="desk" dir="' + (st.lang === 'ar' ? 'rtl' : 'ltr') + '"><div class="desk-page"><div class="sk" style="width:30%"></div><div class="sk" style="width:60%"></div></div><div class="desk-ov"></div>' +
+      '<div class="drawer" role="dialog" aria-label="' + t('title') + '"><div class="d-form"><div class="d-head"><h3>' + t('title') + '</h3><button class="x" aria-label="close">✕</button></div>' +
+      '<div class="d-body">' + formBody(k) + '</div><div class="d-foot"><p>' + t('final') + '</p><div class="d-actions"><button class="btn"' + (k.blocked ? ' disabled' : '') + '>' + t('draftPdf') + '</button>' +
+      '<button class="btn primary" data-act="issue"' + (k.blocked || st.issued ? ' disabled' : '') + '>' + t('issueAs', { type: typeName }) + '</button></div></div></div><div class="d-prev">' + pdf(k) + '</div></div>';
+    if (st.issued) h += '<div class="toast" role="status">' + t('issued', { document: typeName + ' ' + (k.credit ? '1047' : k.c.entry) }) + '<button class="link" style="color:inherit" data-act="reset">↺ reset</button></div>';
+    return h + '</div>';
+  }
+
+  /* ---------- phone ---------- */
+  function pFold(title, value, extra) { return '<div class="p-card"><div class="p-fold"><div><div class="t">' + title + '</div><div class="v">' + value + '</div></div><span aria-hidden="true">' + (st.lang === 'ar' ? '‹' : '›') + '</span></div>' + (extra || '') + '</div>'; }
+  function statusBar() { return '<div class="p-status" dir="ltr"><span class="num">09:41</span><span>' + ph('status icons') + '</span></div>'; }
+  function phone(k) {
+    var c = k.c;
+    var h = '<div class="phone" dir="' + (st.lang === 'ar' ? 'rtl' : 'ltr') + '">' + statusBar() + '<div class="p-bar"><button class="x" aria-label="close">✕</button><h3>' + t('sheetTitle') + '</h3><span style="width:44px"></span></div><div class="p-body">';
+    if (st.state === 'norate' && st.myRate === null && !k.editing) h += '<div class="p-fail" role="alert"><b>' + t('noRate') + '</b><div style="display:flex;gap:8px"><button class="btn sm" data-act="retry">' + t('tryAgain') + '</button><button class="btn sm" data-act="editRate">' + t('setRate') + '</button></div></div>';
+    var sub = '<bdi dir="auto">' + tl(c.name) + '</bdi>' + (k.countryKnown ? ' · ' + cname(k.country) : '');
+    if (!k.countryKnown) h += '<div class="p-card"><div class="t">' + t('customerCard') + '</div><div class="v">' + sub + '</div>' + askCountry(k) + '</div>';
+    else h += pFold(t('customerCard'), sub, chip(k));
+    h += pFold(t('typeCard'), TYPES[st.lang][k.docType] + (k.credit ? ' · ' + t('forInvoice', { number: c.orig }) : ''));
+    h += pFold(t('linesCard'), t('oneLine') + ' · ' + money(k.net, c.cur, c.dec));
+    h += pFold(t('detailsCard'), dateTxt(k.docDate));
+    h += '<div class="p-card">' + docTotals(k) + '</div>' + shekelBlock(k, 'phone');
+    h += '</div><div class="p-pin"><button class="link" style="align-self:center"' + (k.blocked ? ' disabled' : '') + '>' + t('preview') + '</button><button class="btn primary" data-act="issue"' + (k.blocked || st.issued ? ' disabled' : '') + '>' + t('issueAs', { type: TYPES[st.lang][k.docType] }) + '</button>' +
+      (st.state === 'norate' ? '<button class="link" style="align-self:center">' + t('keepDraft') + '</button>' : '') + '</div>';
+    if (k.editing) h += '<div class="p-sheet"><div><b>' + t('rateField') + '</b>' + ratePop(k) + '<div class="rate-row"><span class="src">' + t('inShekels') + '</span>' + shek(k.grossS) + '</div></div></div>';
+    return h + '</div>';
+  }
+
+  /* ---------- client form and To issue ---------- */
+  function clientForm() {
+    var dir = st.lang === 'ar' ? 'rtl' : 'ltr';
+    var abroad = st.formCountry !== 'IL';
+    var opts = COUNTRY_ORDER.map(function (c) { return '<option value="' + c + '"' + (c === st.formCountry ? ' selected' : '') + '>' + cname(c) + '</option>'; }).join('');
+    var sel = '<select class="inp" style="width:100%" data-act="formCountry" aria-label="' + t('country') + '">' + opts + '</select>';
+    var taxVal = abroad ? 'DE 298 765 431' : '';
+    var portal = '<div class="desk" dir="' + dir + '" style="width:560px;height:700px"><div class="desk-ov"></div><div class="drawer narrow"><div class="d-form"><div class="d-head"><h3>' + t('addClient') + '</h3><button class="x" aria-label="close">✕</button></div><div class="d-body">' +
+      '<div class="field"><span class="lbl">' + t('kind') + '</span><div class="seg"><button>' + t('person') + '</button><button aria-pressed="true">' + t('business') + '</button></div></div>' +
+      '<div class="field"><span class="lbl">' + t('businessName') + '</span><div class="inp" dir="auto">Northwind Labs</div></div>' +
+      '<div class="field"><span class="lbl">' + t('contactName') + '</span><div class="inp" dir="auto">Jonas Weber</div></div>' +
+      '<div class="field"><span class="lbl">' + t('country') + '</span>' + sel + '</div>' +
+      '<div class="field"><span class="lbl">' + (abroad ? t('taxIdForeign') : t('taxId')) + '</span><div class="inp num" dir="ltr">' + taxVal + '</div></div>' +
+      '<div class="field"><span class="lbl">' + t('email') + '</span><div class="inp" dir="ltr">billing@northwind.example</div></div>' +
+      '<div class="field"><span class="lbl">' + t('address') + '</span><div class="inp" dir="auto">Torstraße 140, 10119 Berlin</div></div>' +
+      '</div><div class="d-foot"><div class="d-actions"><button class="btn">' + t('cancel') + '</button><button class="btn primary">' + t('save') + '</button></div></div></div></div></div>';
+    var ph1 = '<div class="phone" dir="' + dir + '" style="height:700px">' + statusBar() + '<div class="p-bar"><button class="x" aria-label="close">✕</button><h3>' + t('sheetTitle') + '</h3><span style="width:44px"></span></div><div class="p-body" style="bottom:0">' +
+      '<div class="p-card" style="display:flex;flex-direction:column;gap:12px"><div class="t">' + t('customerCard') + '</div>' +
+      '<div class="field"><span class="lbl">' + t('customerName') + '</span><div class="inp" dir="auto">Northwind Labs</div></div>' +
+      '<div class="field"><span class="lbl">' + t('country') + '</span>' + sel + '</div>' +
+      '<div class="field"><span class="lbl">' + (abroad ? t('taxIdForeign') : t('taxIdPhone')) + '</span><div class="inp num" dir="ltr">' + taxVal + '</div></div>' +
+      '<button class="btn primary">' + t('saveContinue') + '</button></div></div></div>';
+    return '<div class="wf-row">' + portal + ph1 + '</div>';
+  }
+  function toIssue() {
+    var dir = st.lang === 'ar' ? 'rtl' : 'ltr';
+    var items = [
+      { id: 'nw', amt: money(4250, 'USD', 2) }, { id: 'ry', amt: money(1200, 'JOD', 3) }, { id: 'tm', amt: money(2360, 'USD', 2) },
+      { id: 'sn', who: st.lang === 'ar' ? 'استوديو نور' : 'Studio Nour', entry: '1041', amt: shek(3200) }
+    ].map(function (i) { var c = CLIENTS[i.id]; return { id: i.id, who: i.who || tl(c.name), entry: i.entry || c.entry, amt: i.amt, pick: !!c }; })
+      .filter(function (i) { return !(st.issued && i.id === st.client && st.state !== 'credit'); });
+    var portal = '<div class="page" dir="' + dir + '"><h3>' + t('toIssue') + '</h3>' + items.map(function (i) {
+      return '<div class="grp"><div class="grp-h"><span dir="auto">' + i.who + '</span></div><div class="it"><div>' + t('forOwed', { number: num(i.entry) }) + '</div><div>' + i.amt + '</div><div class="acts"><button class="btn sm primary"' + (i.pick ? ' data-act="pick" data-c="' + i.id + '"' : '') + '>' + t('issue') + '</button></div></div></div>';
+    }).join('') + '</div>';
+    var ph1 = '<div class="phone" dir="' + dir + '" style="height:640px">' + statusBar() + '<div class="p-bar"><span style="width:44px"></span><h3>' + t('toIssue') + '</h3><span style="width:44px"></span></div><div class="p-body" style="bottom:0"><div class="p-card">' +
+      items.map(function (i) { return '<div class="p-it"><div><b dir="auto">' + i.who + '</b><div>' + i.amt + '</div></div><button class="btn sm primary"' + (i.pick ? ' data-act="pick" data-c="' + i.id + '"' : '') + '>' + t('issue') + '</button></div>'; }).join('') + '</div></div></div>';
+    return '<div class="wf-row">' + portal + ph1 + '</div>';
+  }
+
+  function bar() {
+    function grp(label, key, opts, dis) {
+      return '<div class="wf-group"><span>' + label + '</span>' + opts.map(function (o) {
+        return '<button class="wf-btn" data-set="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (st[key] === o[0]) + '"' + (dis && dis(o[0]) ? ' disabled' : '') + '>' + o[1] + '</button>';
+      }).join('') + '</div>';
+    }
+    var il = CLIENTS[st.client].country === 'IL';
+    return grp('Language', 'lang', [['ar', 'العربية (RTL)'], ['en', 'English']]) + grp('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
+      grp('Client', 'client', [['nw', 'Northwind · Berlin · USD'], ['ry', 'Al-Rayyan · Amman · JOD'], ['tm', 'Tamar · Tel Aviv · USD']]) +
+      grp('State', 'state', STATES, function (v) { return il && (v === 'nocountry' || v === 'standard'); });
+  }
+  function main() {
+    var k = calc();
+    return '<h2>1 · Portal: issue drawer with the live PDF</h2>' +
+      '<p class="wf-note">The rate row sits inside "Shekel equivalent" with Change. Change opens a small popover anchored to the row: a numeric field, the official rate as reference, the shekel figures recompute as you type, Done, and a way back. The source word changes to "Your rate"; the PDF prints "Rate set by the issuer". A credit note keeps its original\'s rate, no Change. With no official rate, the banner offers Try again or Set a rate.</p>' +
+      '<div class="wf-scroll">' + desk(k) + '</div>' +
+      '<h2>2 · Phone: issue screen at 393×852</h2>' +
+      '<p class="wf-note">Change opens a bottom sheet with a decimal keypad field, the reference rate, the live shekel total, Done and the way back. The sheet rises from the bottom and goes back down.</p>' +
+      '<div class="wf-scroll"><div class="wf-row">' + phone(k) + '</div></div>' +
+      '<h2>3 · The client\'s country (portal client form and phone customer card)</h2>' +
+      '<p class="wf-note">Pick Israel to see the tax-number field go back to the Israeli number. No VAT explainer on the form.</p>' +
+      '<div class="wf-scroll">' + clientForm() + '</div>' +
+      '<h2>4 · To issue: every currency issues</h2>' +
+      '<p class="wf-note">No reason lines, no chips: USD, EUR and JOD items show Issue like a shekel item. Gulf currencies are not recordable (ADR-166), so none appear. Press Issue on a row to load that client above.</p>' +
+      '<div class="wf-scroll">' + toIssue() + '</div>';
+  }
+  function render() {
+    document.documentElement.setAttribute('data-theme', st.theme);
+    document.getElementById('wf-bar').innerHTML = bar();
+    document.getElementById('wf-main').innerHTML = main();
+  }
+  function resetDoc() { st.issued = false; st.menu = false; st.pAnswer = null; st.edit = false; st.draft = ''; st.myRate = st.state === 'mine' ? 3.6 : null; if (st.state === 'mine' && CLIENTS[st.client].peg) st.myRate = 0.98; }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-set],[data-act]') : null;
+    if (!el || el.disabled) return;
+    var set = el.getAttribute('data-set');
+    if (set) {
+      st[set] = el.getAttribute('data-v');
+      if (set === 'client' && CLIENTS[st.client].country === 'IL' && (st.state === 'nocountry' || st.state === 'standard')) st.state = 'ready';
+      if (set === 'client' || set === 'state') resetDoc();
+      persist(); render(); return;
+    }
+    var act = el.getAttribute('data-act');
+    var k = calc();
+    if (act === 'chip') st.menu = !st.menu;
+    else if (act === 'vatExport') { st.state = 'ready'; st.menu = false; }
+    else if (act === 'vatStandard') { st.state = 'standard'; st.menu = false; }
+    else if (act === 'retry') st.state = 'ready';
+    else if (act === 'answerIL') { st.pAnswer = 'IL'; st.state = 'ready'; }
+    else if (act === 'editRate') { st.edit = true; st.draft = k.rate !== null ? fmt(k.rate, 4) : ''; }
+    else if (act === 'doneRate') { var r = parseRate(st.draft); if (r === null) return; st.myRate = (k.auto && Math.abs(r - k.auto) < 1e-9 && st.state !== 'norate') ? null : r; st.edit = false; }
+    else if (act === 'backRate') { st.myRate = null; st.edit = false; if (st.state === 'mine') st.state = 'ready'; }
+    else if (act === 'issue') st.issued = true;
+    else if (act === 'reset') st.issued = false;
+    else if (act === 'pick') { st.client = el.getAttribute('data-c'); st.state = 'ready'; resetDoc(); render(); try { window.scrollTo(0, 0); } catch (e) { /* no-op */ } return; }
+    else return;
+    render();
+  });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target;
+    if (el && el.getAttribute && el.getAttribute('data-act') === 'rateInput') {
+      st.draft = el.value;
+      var id = el.id, pos = el.selectionStart;
+      render();
+      var again = document.querySelector('[data-act="rateInput"]');
+      if (again) { try { again.focus(); again.setSelectionRange(pos, pos); } catch (e) { /* no-op */ } }
+      void id;
+    }
+  });
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    var act = el && el.getAttribute ? el.getAttribute('data-act') : null;
+    if (act === 'answerAbroad' && el.value) { st.pAnswer = el.value; st.state = 'ready'; render(); }
+    else if (act === 'formCountry') { st.formCountry = el.value; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

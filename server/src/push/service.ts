@@ -47,7 +47,7 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
 
   /** Sends one push to each device, in order, then deletes the rows whose token is gone. Each answer is per device. */
   async function deliver(devices: readonly PushDeviceRecord[], request: PushRequest, locale: UserLocale): Promise<{ results: PushSendResult[]; removed: number }> {
-    const { title, body } = renderPush(request.kind, request.vars, locale);
+    const { title, body } = renderPush(request.kind, request.vars, locale, request.names);
     const data = { ...request.data, kind: request.kind };
     const results: PushSendResult[] = [];
     for (const device of devices) {

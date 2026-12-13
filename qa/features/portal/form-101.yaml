@@ -1,0 +1,23 @@
+app: portal
+area: form-101
+title: "Electronic Form 101 (epic MUT-1884)"
+tier: secondary
+# MUT-1906: the system spec document's generated table, checked by hand against the printed Appendix A.
+paths:
+  - docs/operations/tax-authority/filing-pack/spec/**
+  - scripts/form101-spec.ts
+  - server/src/payroll/form101/fields.ts
+features:
+  - id: table-check
+    title: The generated Form 101 field table matches the printed Appendix A pages
+    tier: secondary
+    tickets: [MUT-1906]
+    manual: true
+    steps:
+      - Run npm run form101:spec and note the table version at the top of the generated section
+      - Open the printed Appendix A pages (Q4) beside the "לבדיקה מול הנספח המודפס" rows
+      - Compare every field, its mandatory or conditional status, its values, what is forbidden and the attachments
+      - Write the result and the table version in the register (Q4)
+    expect:
+      - Every row matches the printed pages, or each difference is a ticket and the table version is re-checked
+      - The register names the table version that was checked and the date

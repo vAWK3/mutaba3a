@@ -47,3 +47,22 @@ Add `UNIFORM_FILE_REGISTRATION_NUMBER=<8 digits>` once MUT-567 issues the certif
 - **MUT-1156 (ADR-422):** the file now carries the B100 journal (double entry, cash basis), B110 balances and the trial balance in `report.html`.
 - **Simulator run, 2026-12-04 01:10 (receipt 041220260110), on the B100 fixture:** every record count matches (B100 1,650, B110 16, M100 1,293; 5,538 records), completeness and totals checks pass; the only error is A000 1006, the registration number. Screens: `simulator-report-2026-12-04-*.png`.
 - **Open questions for the accountant** are in the MUT-567 and MUT-1156 tickets: account codes (1405), form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account or one per supplier, what 1419 carries for a customer with no tax number, and whether Arabic written in Hebrew letters is acceptable (D2).
+
+## Foreign currency and export (MUT-1867, MUT-667/MUT-1866)
+
+`fixture-fx/` holds a small month (2026-11) of the same sample business with: an ILS tax invoice, a USD tax invoice to an
+Israeli dealer (₪7,402 at 3.701, with an allocation number), a USD zero-rated export to a client in Germany, a JOD
+invoice-receipt and a JOD receipt to a client in Jordan, and an ILS cash receipt. Every amount field holds shekels (the
+document's frozen figures); C100 1217/1218 hold the document's own total and its ISO code, 1212/1213 a client abroad's
+country. **1217/1218 and 1212/1213 are written from the field list in `layout.ts`; their meaning is not yet checked
+against the official 1.31 PDF: the simulator run is the proof.**
+
+To make it again:
+
+```bash
+cd server && UNIFORM_FILE_FIXTURE_FX_OUT="$PWD/../docs/operations/tax-authority/uniform-file/fixture-fx" SOFTWARE_HOUSE_VAT_ID=517108775 SOFTWARE_HOUSE_NAME='נאראבנד סטודיו בע"מ' npx vitest run src/__tests__/uniform-file-fixture-fx.test.ts
+```
+
+Run the simulator as above with `fixture-fx/INI.TXT` and `fixture-fx/BKMVDATA.TXT`, and save its result here as
+`simulator-report-fx-YYYY-MM-DD.<ext>`.
+

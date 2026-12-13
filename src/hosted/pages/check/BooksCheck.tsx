@@ -118,7 +118,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const state = pageStateOf(data);
   // MUT-1662: R14 is a write-off surface: it hides with WRITE_OFF.
   const writeOffOn = useWriteOffOn();
-  const findings = useMemo(() => (data.findings ?? []).filter((f) => f.rule !== 'R14' || writeOffOn), [data.findings, writeOffOn]);
+  // MUT-1903: R15 waits for its row (the Form 101 employer surfaces, MUT-1905); the server sends it only while FORM_101 is on.
+  const findings = useMemo(() => (data.findings ?? []).filter((f) => (f.rule !== 'R14' || writeOffOn) && f.rule !== 'R15'), [data.findings, writeOffOn]);
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
   const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
   // R8 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.

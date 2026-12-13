@@ -232,6 +232,15 @@ describe('STORE_ACCESS', () => {
       // MUT-306: a firm invitation's public check and the new address's account from it, unguarded like the accountant invite.
       'firmInvitations.findByDigest',
       'firmInvitations.signup',
+      // MUT-1901 (MUT-1902's public routes): the employee's Form 101 writes, with the invitation standing in for a person.
+      'form101.createVersion',
+      'form101.findInvitationByDigest',
+      'form101.getInvitation',
+      'form101.lastAccepted',
+      'form101.lock',
+      'form101.putAttachment',
+      'form101.updateDraft',
+      'form101.updateInvitation',
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',

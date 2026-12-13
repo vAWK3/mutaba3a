@@ -70,6 +70,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
     profiles: [{ name: 'Sader Studio', link: 'https://portal.example.test/p/1', cameIn: [{ currency: 'ILS', amount: '12400' }], owed: [{ currency: 'ILS', amount: '3200' }], overdue: [{ currency: 'ILS', amount: '1100' }], overdueCount: 3, invoiceSplit: null }],
   } as never,
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 10, profileName: 'Sader Studio', link: LINK },
+  'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
   'customer-setup': { accountantName: 'Dana', businessName: 'Sader Studio', link: LINK, validDays: 14, reminder: false },
   'customer-setup-cancelled': { accountantName: 'Dana', businessName: 'Sader Studio' },
@@ -116,6 +117,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'issued-document': { businessName: 'קפה נור', docType: 'TAX_INVOICE', documentNumber: '1042', link: LINK, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['שלום סאמר,', 'נא לשלוח את הקבלות של התקופה.'], link: LINK, offLink: LINK },
   'client-message': { profileName: 'Sader Studio', link: LINK, offLink: LINK },
+  'tax-details-reminder': { bookkeeperName: 'Rana Haddad', profileName: 'Sader Studio', fields: ['businessType', 'companyNumber'], link: LINK, offLink: LINK },
+  'office-write-notice': { link: LINK, offLink: LINK },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: LINK, offLink: LINK },
 };
 

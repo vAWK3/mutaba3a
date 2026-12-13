@@ -79,9 +79,9 @@ export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<st
  * issued (type, where its allocation number came from), an issue refused (type, the server's reason from a closed
  * list), a receipt file stored, the uniform file downloaded. Never a number, a client, an amount or a message.
  */
-export type PilotReadEvent = 'document_issued' | 'document_issue_refused' | 'receipt_filed' | 'uniform_file_downloaded';
+export type PilotReadEvent = 'document_issued' | 'document_issue_refused' | 'receipt_filed' | 'uniform_file_downloaded' | 'fx_rate_overridden';
 /** The refusal reasons the contract lists (lower case); any other reason is `other`. */
-export const ISSUE_REFUSAL_CODES = ['allocation_number_required', 'allocation_number_moved', 'allocation_refused', 'allocation_held', 'tax_authority_not_connected', 'issuer_details_required', 'issuing_setup_incomplete', 'certificate_not_valid', 'date_before_last_document', 'credit_exceeds_original', 'exceeds_outstanding', 'mixed_allocation', 'plan_limit'] as const;
+export const ISSUE_REFUSAL_CODES = ['allocation_number_required', 'allocation_number_moved', 'allocation_refused', 'allocation_held', 'tax_authority_not_connected', 'issuer_details_required', 'issuing_setup_incomplete', 'certificate_not_valid', 'date_before_last_document', 'credit_exceeds_original', 'exceeds_outstanding', 'mixed_allocation', 'plan_limit', 'customer_tax_id_required', 'profile_tax_details_required', 'currency_not_supported', 'fx_rate_unavailable', 'fx_rate_invalid', 'fx_rate_not_applicable', 'fx_rate_fixed_by_original', 'zero_rated_needs_foreign_customer', 'vat_treatment_not_applicable'] as const;
 export function issueRefusalCode(reason: string | undefined): string {
   const lower = reason?.toLowerCase();
   return ISSUE_REFUSAL_CODES.find((code) => code === lower) ?? 'other';
@@ -89,7 +89,8 @@ export function issueRefusalCode(reason: string | undefined): string {
 export type AllocationStepEvent = 'allocation_manual_entered' | 'allocation_step_abandoned';
 export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
-export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
+export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later' | 'tax_details_required_shown' | 'tax_details_owner_reminded';
+/* MUT-1856 (contract 2.140.0): `tax_details_required_shown` (role, missing_count, malafat) and `tax_details_owner_reminded` (missing_count); never a number or a name. */
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
 export type ClientSearchEvent = 'client_search_used';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */

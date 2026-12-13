@@ -1,0 +1,99 @@
+app: portal
+area: issuing
+title: Issuing in the income's currency with the shekel equivalent, export at 0% VAT, and a client's country (MUT-667 part 4)
+tier: secondary
+# MUT-1868 (epic MUT-566, ADR-544): a USD, EUR or JOD income issues in its own currency; the preview carries the shekel
+# equivalent (the server's figures), the rate and its source, and the person may set their own rate. Behind the operator
+# feature issuing_foreign_currency (the rules list the foreign currencies). Not run yet: written with the build.
+paths:
+  - src/hosted/components/issuing/**
+  - src/hosted/components/IssueDocumentDrawer.tsx
+  - src/hosted/components/CustomerForm.tsx
+  - src/hosted/components/customerFormValues.ts
+  - src/hosted/components/AddClientDrawer.tsx
+  - src/hosted/data/issuingRules.ts
+  - src/hosted/pages/views/issueStartForDue.ts
+  - src/hosted/components/MissingTaxDetailsCard.tsx
+  - src/hosted/data/useTaxDetailsCard.ts
+  - src/hosted/data/taxDetailsGap.ts
+features:
+  - id: foreign-currency-invoice
+    title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
+    tier: secondary
+    tickets: [MUT-1868]
+    steps:
+      - Open To issue and choose Issue on the 4,250.00 USD owed of a client in Israel
+      - Read the totals and the Shekel equivalent group
+      - Choose Issue the tax invoice
+    expect:
+      - The drawer has no currency control; the preview and the issue send currency USD
+      - The totals read Total (USD); the Shekel equivalent group shows the net, VAT 18% and total in shekels from the preview, and the rate row reads Official rate 3.6420 with its date
+      - No VAT treatment chip is shown for a client in Israel
+      - The document is issued in USD and its page opens
+  - id: export-zero-rated
+    title: A client abroad starts on 0% VAT as export, with a switch back to VAT on this document
+    tier: secondary
+    tickets: [MUT-1868]
+    steps:
+      - Open To issue and choose Issue on the 4,250.00 USD owed of a client in Germany
+      - Read the chip under the client
+      - Choose VAT in the chip's menu, then 0% VAT · export of services again
+      - Choose Issue the tax invoice
+    expect:
+      - The chip reads Germany · 0% VAT · export of services and the shekel VAT is 0.00
+      - Choosing VAT sends vatTreatment STANDARD and the shekel VAT appears; choosing export again sends ZERO_RATED_EXPORT
+      - The issue sends vatTreatment ZERO_RATED_EXPORT and the document is issued
+  - id: your-rate
+    title: Set your own rate from Change; the shekel figures follow it and the issue carries it
+    tier: secondary
+    tickets: [MUT-1868]
+    steps:
+      - Open To issue and choose Issue on the 4,250.00 USD owed of a client in Germany
+      - Choose Change on the rate row, clear the field, then type 3.6
+      - Choose Done
+      - Choose Change again and Use the official rate
+      - Choose Change, type 3.6000 and Done, then Issue the tax invoice
+    expect:
+      - An empty field says Enter a rate above zero and Done is disabled
+      - While typing the preview is asked with fxRateOverride and the shekel total follows; the reference shows the official rate 3.6420
+      - After Done the rate row reads Your rate 3.6000 with no date
+      - Use the official rate brings Official rate 3.6420 back with no confirmation
+      - The issue sends fxRateOverride 3.6000
+  - id: client-country
+    title: A client has a country; abroad the tax number is free text; a client with no country is asked once on a foreign document
+    tier: secondary
+    tickets: [MUT-1868]
+    steps:
+      - Open Add a client, choose Business, type Northwind Labs and choose Germany in Country
+      - Type the tax number DE 123456789 and add the client
+      - Open To issue and choose Issue on a USD owed of a client with no country
+      - Choose Abroad and Germany
+    expect:
+      - The country list shows Israel first; with Germany chosen the tax number reads Tax number (optional) and accepts DE 123456789 with no Israeli check and no registry lookup
+      - POST /v1/customers carries country DE and taxId as typed
+      - The drawer asks Where is the client based? and waits for the answer; Abroad and Germany save PATCH /v1/customers/{id} with country DE and the chip appears
+  - id: issue-profile-tax-identity-missing-owner
+    title: An owner fills the business's missing tax details in the issue drawer, and Issue saves them and issues
+    tier: secondary
+    tickets: [MUT-1856]
+    steps:
+      - Open To issue and choose Issue on an owed of a business whose tax details are empty
+      - Read the card at the top of the drawer
+      - Press Issue with the fields empty
+      - Choose Company, type the legal name and a company number, then choose Issue the tax invoice
+    expect:
+      - The card holds only the missing fields, Business type and Legal name; no dead end and no link out
+      - Nothing is sent; each empty field reads Needed to issue
+      - Choosing a type adds its number field; a wrong check digit reads Not a valid number on the field
+      - The tax details are saved first (PUT tax-identity with only those fields), then the document is issued with nothing re-entered, and its page opens
+  - id: issue-profile-tax-identity-missing-bookkeeper
+    title: A bookkeeper sees what is missing and who fills it, cannot issue, and reminds the owner once a day
+    tier: secondary
+    tickets: [MUT-1856]
+    steps:
+      - Open To issue as a bookkeeper and choose Issue on an owed of a business whose tax details are empty
+      - Read the card
+      - Choose Remind the owner
+    expect:
+      - The card reads Missing: Business type · Legal name, has no input, and Issue the tax invoice is disabled while Preview the PDF stays
+      - The reminder is sent once (POST tax-identity/remind) and the button gives way to Reminder sent · HH:mm (24-hour)

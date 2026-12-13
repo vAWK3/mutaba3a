@@ -9,6 +9,7 @@ The one place the applicant's facts live. All four forms in `forms/` repeat the 
 grep -rno '⚠\[[a-z_0-9]*\]' docs/operations/tax-authority/filing-pack/forms | sort -t: -k3 | head -100
 ```
 
+- **Check** (MUT-1885): `npx tsx scripts/tax-filing-pack-check.ts` fails when a form's applicant row differs from this file and lists the ⚠ keys left; add `--complete` to fail while any ⚠ is left. When Basel's values arrive: fill them in this file first, then in every form (the draft letter `forms/02a-late-acceptance-request-2027.md` too); the check passes with zero ⚠ and `--complete` is the last gate before signing. `letter_date`, `late_reason` and `attachments_per_accountant_answer_7` belong to the letter only.
 - Status: **known** (from the repo, with its source), **confirm** (a value the repo implies but Basel must confirm before signing), **needed** (Basel supplies).
 
 ## The applicant

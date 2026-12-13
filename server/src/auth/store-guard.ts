@@ -1084,6 +1084,33 @@ export const STORE_ACCESS: StoreAccess = {
     listFileKeys: 'operator',
     purgeEmployee: 'operator',
   },
+  // MUT-1901 (epic MUT-1884): Form 101. The owner's and the accountant's reads are session only (their doors check payroll
+  // access first); the employee's writes (MUT-1902) run beneath the guard with the invitation standing in, so every guard
+  // refuses them.
+  form101: {
+    getVersion: 'sessionOnly',
+    listVersions: 'sessionOnly',
+    listAttachments: 'sessionOnly',
+    lastAccepted: 'operator',
+    createVersion: 'operator',
+    updateDraft: 'operator',
+    lock: 'operator',
+    // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
+    decide: 'sessionOnly',
+    listQueue: 'sessionOnly',
+    // MUT-1903: the Books check's MISSING_FORM_101 reads which years are covered, under whatever guard runs the check.
+    acceptedYears: 'read',
+    putAttachment: 'operator',
+    // MUT-1903: the review keeps the signed PDF through the session's guard as well as the employee's door.
+    completeFiles: 'sessionOnly',
+    // MUT-1902: the owner's and the accountant's invitation writes and read; the employee's door beneath the guard.
+    createInvitation: 'sessionOnly',
+    currentInvitation: 'sessionOnly',
+    revokeInvitations: 'sessionOnly',
+    findInvitationByDigest: 'operator',
+    getInvitation: 'operator',
+    updateInvitation: 'operator',
+  },
   // MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Session only, whoever's door: the owner's
   // (/v1/profiles/{id}/tax-identity, ownedProfileOf) and the accountant's (MUT-1410) check who may act before any call.
   // The ID backfill is a job on the store beneath the guard (no person), refused under every guard.
@@ -1096,6 +1123,10 @@ export const STORE_ACCESS: StoreAccess = {
     put: 'sessionOnly',
     markLater: 'sessionOnly',
     markOwnerSeen: 'sessionOnly',
+    // MUT-1853 (ADR-541): issuing reads whether the profile's identity is complete (never a number), for whoever issues there.
+    issuingFactsOf: 'read',
+    // MUT-1853 (Q4): a bookkeeper's reminder to the owners; the route checks the role.
+    claimOwnerReminder: 'sessionOnly',
     listIdBackfill: 'operator',
     setBackfilledId: 'operator',
   },
@@ -1152,6 +1183,9 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-667 (ADR-544): Bank of Israel representative rates are public reference data. A document in a foreign currency
+  // reads one at issue (and the preview), and what the Bank answered is stored then: bookkeeping any request may do.
+  representativeRates: { latestOnOrBefore: 'read', putMany: 'control' },
   // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
   // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
   // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
@@ -1688,9 +1722,10 @@ export const SHARE_LINK_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_F
 /**
  * MUT-314 (ADR-248): the guard a period download's stream runs under, whoever asked, so nothing it reaches can write.
  * A share link's stream keeps the link's own guard; an owner's or an accountant's reads like an accountant's, plus the
- * entries feed (sessionOnly: it reads across a person's profiles; the download reads it for its one profile).
+ * entries feed (sessionOnly: it reads across a person's profiles; the download reads it for its one profile). MUT-1323: the
+ * detailed VAT report also reads the profile's VAT period view (`vatPeriods.viewsOf`, a read).
  */
-export const PERIOD_DOWNLOAD_SESSION_READS: ReadonlySet<string> = new Set(['entries.list', 'features.activeFor']);
+export const PERIOD_DOWNLOAD_SESSION_READS: ReadonlySet<string> = new Set(['entries.list', 'features.activeFor', 'vatPeriods.viewsOf']);
 
 export function periodDownloadStoreGuard(kind: 'member' | 'accountant' | 'link'): StoreGuard {
   if (kind === 'link') return shareLinkStoreGuard();

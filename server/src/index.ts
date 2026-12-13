@@ -7,7 +7,7 @@ import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
-import { loadConfig, readOidcAudience, twoFactorSealKeys } from './config.js';
+import { loadConfig, readOidcAudience, registrationNumberWarning, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
 import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
@@ -35,6 +35,9 @@ import { apiRelease, createSentryReporter, serverPackageVersion } from './observ
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
+import { posthogForm101Events } from './payroll/form101/events.js';
+import { Form101Sealer } from './payroll/form101/seal.js';
+import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -304,7 +307,8 @@ const statementAiModel: StatementAiModel | null =
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
-const documentSigner = documentSignerFrom(config);
+// MUT-855: a copy that leaves without long-term data (B-T) says so in the log (signature_ltv_degraded).
+const documentSigner = documentSignerFrom(config, { log: { warn: (details, message) => logger.warn(details, message) } });
 // MUT-735 (ADR-281): the route statistics, flushed from live requests (cpu_idle stops timers) and on shutdown.
 const routeMeter = new RouteMeter({ sink: (deltas) => store.usage.addRouteUsage(deltas), now: () => new Date(), logError: (err) => logger.error({ err }, 'route usage flush failed; batch dropped') });
 // MUT-780 (ADR-350): FCM push when FCM_PROJECT_ID is set (the runtime's identity sends; the JSON key is a local fallback);
@@ -324,6 +328,8 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
+  // MUT-1902: the employee's Form 101 events, behind the same gate.
+  ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
@@ -363,6 +369,7 @@ const app = createApp({
   accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT } : null,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
+  vatDetailedReport: config.VAT_DETAILED_REPORT,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
   accountantThreads: config.ACCOUNTANT_THREADS,
   accountantOffice: config.ACCOUNTANT_OFFICE,
@@ -381,7 +388,10 @@ const app = createApp({
       }
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
-  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
+  // MUT-1901: electronic Form 101 under it, dark unless FORM_101 (config refuses FORM_101 without PAYROLL).
+  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101, form101Sealer: new Form101Sealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`), form101Signing: { kind: config.FORM_101_SIGNER, trustAnchors: trustAnchorsFrom(config.FORM_101_TRUST_ANCHORS) } } : null,
+  // MUT-1902: the employee's Form 101 codes by SMS (the MUT-1436 transport, log in development), only while FORM_101 is on.
+  form101Sms: config.FORM_101 ? { transport: smsTransport, senderId: config.SMS_SENDER_ID } : null,
   // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).
   clientIdentity: config.CLIENT_IDENTITY ? { vault: profileIdVault(config.PROFILE_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
@@ -422,6 +432,8 @@ const app = createApp({
   reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
+  // MUT-1853 (ADR-541): tax details required, dark unless TAX_DETAILS_REQUIRED.
+  taxDetailsRequired: config.TAX_DETAILS_REQUIRED,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
@@ -536,6 +548,8 @@ const app = createApp({
   registry,
   taxAuthority,
   uniformFileSoftware: { registrationNumber: config.UNIFORM_FILE_REGISTRATION_NUMBER, houseVatId: config.SOFTWARE_HOUSE_VAT_ID, houseName: config.SOFTWARE_HOUSE_NAME },
+  // MUT-667 (ADR-544): official rates for documents in a foreign currency (read only while issuing_foreign_currency is granted).
+  representativeRates: { url: config.BOI_RATES_URL, timeoutMs: config.BOI_RATES_TIMEOUT_MS },
   manualAllocationUrl: config.TAX_AUTHORITY_MANUAL_ALLOCATION_URL ?? null,
   reporter,
   minimumBuild: {
@@ -548,6 +562,8 @@ const app = createApp({
 if (localAttachments) logger.warn({ dir: config.ATTACHMENTS_DIR }, 'ATTACHMENTS_DRIVER=local: attachments are stored on this machine (dev and QA only)');
 else if (!config.ATTACHMENTS_BUCKET) logger.warn('ATTACHMENTS_BUCKET is not set (nor ATTACHMENTS_DRIVER=local); attachments routes answer 503');
 if (!stripe) logger.warn('STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET are not set; the Stripe webhook, reconcile and billing sessions answer 503');
+const registrationWarning = registrationNumberWarning(config);
+if (registrationWarning) logger.warn(registrationWarning);
 if (!config.MUTABA3A_JOB_TOKEN) logger.warn('MUTABA3A_JOB_TOKEN is not set; /jobs/* answers 503');
 if (receiptReading) logger.info({ dispatch: config.READ_QUEUE ? 'cloud-tasks' : 'inline' }, 'SERVER_OCR is on; every uploader\'s receipts are read');
 if (!receiptReadVerifier) logger.info('READ_OIDC_AUDIENCE/API_ORIGIN or READ_INVOKER_SA/SWEEP_INVOKER_SA are not set; POST /jobs/v1/receipts/read answers 503');
@@ -558,6 +574,10 @@ else {
   // MUT-641 (review): who signs and until when; a certificate near or past its end is said at every start.
   const status = signerStatus(documentSigner, new Date());
   logger[status.level](status.details, status.message);
+  // MUT-855 (D8): one revocation round for the signer chain at start, without holding the boot.
+  if (config.ISSUING_SIGNATURE_LEVEL !== 'B-T' && documentSigner.revocationStatus) {
+    void documentSigner.revocationStatus(new Date()).then((revocation) => logger[revocation.level](revocation.details, revocation.message));
+  }
 }
 if (config.DEVICE_SIGNUP) logger.info('DEVICE_SIGNUP is on; the phone can create an account from an emailed code (MUT-1044)');
 if (config.DEVICE_SIGNUP_CAPTCHA) logger.info('DEVICE_SIGNUP_CAPTCHA is on; a create ask from the phone needs a passing Turnstile token (MUT-1045)');

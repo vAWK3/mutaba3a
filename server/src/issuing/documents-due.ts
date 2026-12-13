@@ -269,6 +269,11 @@ function paymentReason(input: DueContext, p: DuePaymentInput): DueReason | null 
   return currencyReason(input, p.currency) ?? (p.origin === 'CAPTURE' ? null : 'RECORDED_ELSEWHERE');
 }
 
+/**
+ * MUT-667 (T11): `pack.currency.issuing` is widened by the owner's `issuing_foreign_currency` gate (issuer-pack.ts), so a
+ * USD, EUR or JOD entry is issuable while it is on. `CURRENCY_NOT_ILS` stays in the API (installed phones parse it): it is
+ * what a currency the pack can't issue in answers (the gate off, or a retired Gulf currency, ADR-166).
+ */
 function currencyReason(input: DueContext, currency: string): DueReason | null {
   return input.pack.currency.issuing.includes(currency) ? null : 'CURRENCY_NOT_ILS';
 }

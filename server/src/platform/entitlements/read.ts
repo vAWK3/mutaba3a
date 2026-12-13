@@ -1,7 +1,7 @@
 import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
 
 /**
- * MUT-1881 follow-up (ADR-514 d4, ADR-541 §6, ADR-544): what a partner app may read about one profile's entitlements.
+ * MUT-1881 follow-up (ADR-514 d4, ADR-541 §6, ADR-547): what a partner app may read about one profile's entitlements.
  *
  * MUT-1751's catalog (per-profile entitlements by key, the add-on that grants `hr.work_hours`) has no tables on this
  * server yet, so nothing can grant a key today: every known key answers `granted: false`, and so does an unknown one.

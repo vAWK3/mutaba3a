@@ -1,5 +1,5 @@
 {
-  "version": "2.137.0",
+  "version": "2.144.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -429,7 +429,7 @@
       "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name. MUT-1437 (contract 2.82.0): the phone sends it too (surface ios or android): at setup (New profile), prompt (the one-time prompt) or settings (Business details).",
       "properties": {
         "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "partnership", "nonprofit"], "description": "The type chosen." },
-        "at": { "type": "enum", "values": ["setup", "prompt", "settings"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details." },
+        "at": { "type": "enum", "values": ["setup", "prompt", "settings", "issue"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details; issue = MUT-1853 (contract 2.140.0): the tax details card in the issue flow." },
         "field": { "type": "enum", "values": ["business_type", "activity"], "description": "MUT-1416 (contract 2.67.0): which answer this is. Absent = business_type (what 2.57.0 senders send); activity = the line of business was changed in Business details (business_type then names the profile's type, at is settings)." }
       }
     },
@@ -744,7 +744,10 @@
         "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a cheque. Absent on other types." },
         "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was another way (e.g. Bit). Absent on other types." },
         "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a cash line carried what was tendered and change was given. Absent on other types." },
-        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." },
+        "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the document is in the profile's base currency (ILS), or a foreign one (USD, EUR, JOD) with its shekel equivalent. Never the currency, an amount or the rate." },
+        "rate_source": { "type": "enum", "values": ["official", "issuer"], "description": "MUT-667 (contract 2.138.0): a foreign-currency document took the official rate (Bank of Israel) or the person's own. Absent on a base-currency document." },
+        "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the document's VAT treatment: standard, or 0% as export to a client abroad." }
       }
     },
     "document_issue_refused": {
@@ -752,7 +755,18 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor." }
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable." },
+        "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." },
+        "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the VAT treatment the refused document asked for (standard when it asked for none)." }
+      }
+    },
+    "fx_rate_overridden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-667 (contract 2.138.0, epic MUT-566): the person saved their own exchange rate for a foreign-currency document in the issue drawer. Once per save. Never the rate, an amount or the client.",
+      "properties": {
+        "currency_kind": { "type": "enum", "values": ["foreign"], "description": "Always foreign: only a foreign-currency document takes a rate." },
+        "direction": { "type": "enum", "values": ["up", "down", "none"], "description": "The person's rate against the official one: higher, lower, or none when no official rate was available." },
+        "far": { "type": "boolean", "description": "More than 10% away from the official one (the drawer shows it in the warning colour). False when no official rate was available." }
       }
     },
     "receipt_filed": {
@@ -771,7 +785,7 @@
       "description": "MUT-575: a period's report or receipts were downloaded; sent after the MUT-314 download answers 200. Never the profile or a date.",
       "properties": {
         "place": { "type": "enum", "values": ["owner", "client_books", "link_page"], "description": "owner = the owner's own profile; client_books = an accountant's client; link_page = a share link's visitor. Named place because surface is a shared property." },
-        "file": { "type": "enum", "values": ["report", "receipts"], "description": "report = the period's report; receipts = its receipts archive." },
+        "file": { "type": "enum", "values": ["report", "receipts", "vat_detailed"], "description": "report = the period's report; receipts = its receipts archive; vat_detailed = the detailed VAT report (PCN874) of a VAT period (MUT-1323, contract 2.141.0; owner and client_books only)." },
         "months": { "type": "integer", "description": "How many calendar months the period spans, 1 to 24." }
       }
     },
@@ -1323,6 +1337,28 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-995 / MUT-999: an upload link was made for an employee (the server answered 201). Never the link or the employee."
     },
+    "form101_invited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): the owner or the accountant made an employee's Form 101 invitation (the server answered 201). Never the contact, the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "contact_kind": { "type": "enum", "values": ["mobile", "email"], "description": "Where the employee's code goes." }
+      }
+    },
+    "form101_review_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1903 (story MUT-1887; contract 2.143.0): the owner or the accountant opened a sent Form 101 to review it. Never the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." }
+      }
+    },
+    "form101_defective_seen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1903 (story MUT-1887; contract 2.143.0): the Defective chip was drawn for the first time this tax year on this profile (an employee with no accepted Form 101 for the year). Never the employee or the profile.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." }
+      }
+    },
     "payroll_link_revoked": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-995 / MUT-999: an upload link was revoked (the server answered 204). Never the employee."
@@ -1647,7 +1683,41 @@
         "kind": { "type": "enum", "values": ["person", "business"], "description": "Whether the customer is a person or a business." },
         "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
         "has_contact": { "type": "boolean", "description": "Whether a business has a contact person." },
-        "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." }
+        "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." },
+        "number_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
+        "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only)." },
+        "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." }
+      }
+    },
+    "customer_tax_id_required_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (epic MUT-1401, contract 2.140.0): a business customer's number was asked for: the issue panel opened to add it, or the field showed it is required. Once per showing. Never a name, a number or the country.",
+      "properties": {
+        "place": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "Where it showed (issue_all: the portal's To issue)." },
+        "reason": { "type": "enum", "values": ["new", "kind_switch", "tax_document"], "description": "new = a new business customer; kind_switch = a customer switched to Business; tax_document = a tax invoice, invoice-receipt or credit note to a business without its number." }
+      }
+    },
+    "tax_details_required_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (contract 2.140.0): the profile's tax details card showed before issuing (the setup said TAX_IDENTITY). Once per issue flow opened.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "co_owner", "bookkeeper"], "description": "The person's role on the profile (a bookkeeper sees it read-only)." },
+        "missing_count": { "type": "integer", "description": "How many tax identity fields are missing (`taxIdentityFields`)." },
+        "malafat": { "type": "boolean", "description": "A firm managed in Malafat." }
+      }
+    },
+    "tax_details_owner_reminded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (Q4, contract 2.140.0): a bookkeeper's Remind the owner was accepted by the server (also when a reminder already went out that day). Never a name.",
+      "properties": {
+        "missing_count": { "type": "integer", "description": "How many tax identity fields are missing." }
+      }
+    },
+    "tax_details_reminder_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (Q4, contract 2.140.0): an owner opened Business details from the reminder: the push (phone) or the mail's link (portal, `?from=tax-reminder`).",
+      "properties": {
+        "via": { "type": "enum", "values": ["push", "mail"], "description": "How they came." }
       }
     },
     "send_after_issue_opened": {
@@ -2227,6 +2297,12 @@
         "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }
       }
     },
+    "office_write_notice_sent": {
+      "description": "MUT-1873 (epic MUT-1368, contract 2.139.0): the one-time script mailed a client owner that their accountant can now add and edit in their books (npm run mail:office-write-notice -- --apply), once per owner (send-log key `office-write-notice:<ownerId>`). A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
+      "properties": {
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }
+      }
+    },
     "client_alert_routed": {
       "description": "MUT-1550 (epic MUT-1368, ADR-512 d4): a client alert reached its responsible person. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no profile id.",
       "properties": {
@@ -2255,7 +2331,7 @@
     "issuing_refused": {
       "description": "MUT-725 (epic MUT-713, ADR-513 d3, contract 2.112.0): an issuing call on a Malafat firm refused for a reason the apps show, once per refusal, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the message, a number or the client.",
       "properties": {
-        "reason": { "type": "enum", "values": ["two_step_required", "issuing_setup_incomplete", "has_document", "role", "managed_in_malafat", "matter_required", "project_customer_mismatch"], "description": "The refusal's `details.reason`, lower case." },
+        "reason": { "type": "enum", "values": ["two_step_required", "issuing_setup_incomplete", "has_document", "role", "managed_in_malafat", "matter_required", "project_customer_mismatch", "customer_tax_id_required"], "description": "The refusal's `details.reason`, lower case. MUT-1853 (contract 2.140.0): customer_tax_id_required." },
         "surface": { "type": "enum", "values": ["portal", "phone", "malafat"], "description": "Where it came from: the portal session, the phone's device session, or Malafat acting as the person (MUT-1738)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
@@ -2308,6 +2384,60 @@
     "client_charge_added": {
       "description": "MUT-1727 (contract 2.113.0): an accountant office charged a client for a one-off service, as owed income on its own books. Sent only from a production API (ADR-236). Never an amount, a label, a name or an id.",
       "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_started": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. A new Form 101 draft was started for the invitation's year (first open, a change after acceptance, or a new version after a rejection).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_part_confirmed": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee actively confirmed part ב, ג or ו.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "part": { "type": "enum", "values": ["employee", "children", "spouse"], "description": "The part confirmed: employee ב, children ג, spouse ו." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_sent": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee sent the form (declaration and passcode): it is locked, waiting for the employer.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "carry_over": { "type": "boolean", "description": "Whether the draft came by carry-over from the last accepted form (rule ב.2.ב)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_signin_locked": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. Wrong codes or passcodes stopped sign-in on the invitation for a while (the third time revokes it).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_pdf_downloaded": {
+      "description": "MUT-1902 (story MUT-1887, ADR-546; contract 2.142.0): sent by the API, because the employee's Form 101 page (/101) sends nothing (the /u precedent, ADR-396); only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile or a field of the form. The employee downloaded a version's PDF (their copy, or the signed form once accepted).",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_accepted": {
+      "description": "MUT-1903 (story MUT-1887, ADR-546; contract 2.143.0): sent by the API after the decision is stored (U: after the uploaded signature is verified; A: after MTB3A signed), only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile, the reason or a field of the form. The employer accepted an employee's Form 101 with an approved electronic signature.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
+        "method": { "type": "enum", "values": ["upload", "in_app"], "description": "How the employer signed: their own certificate (upload) or MTB3A on their behalf (in_app)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "form101_rejected": {
+      "description": "MUT-1903 (story MUT-1887, ADR-546; contract 2.143.0): sent by the API after the decision is stored (U: after the uploaded signature is verified; A: after MTB3A signed), only from a production API (ADR-236), elsewhere a log line. No person profile, and never a name, an ID, a profile, the reason or a field of the form. The employer rejected an employee's Form 101.",
+      "properties": {
+        "tax_year": { "type": "integer", "description": "The form's tax year." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     }

@@ -200,4 +200,18 @@ describe('the PAYROLL flag and /v1/me', () => {
     const { person } = await import('./helpers/accountants.js');
     expect((await me((await person(h)).auth)).user.features).not.toContain('payroll');
   });
+
+  it('MUT-1901: /v1/me names form_101 beside payroll only while FORM_101 is on', async () => {
+    const off = payrollHarness();
+    const offSetup = await payrollSetup(off);
+    expect((await read(await off.app.request('/v1/me', { headers: offSetup.owner.auth }))).user.features).not.toContain('form_101');
+    const { TEST_VAULT } = await import('./helpers/payroll.js');
+    const h = payrollHarness({ payroll: { vault: TEST_VAULT, form101: true } });
+    const { owner, accountant } = await payrollSetup(h);
+    const me = async (auth: Record<string, string>) => read(await h.app.request('/v1/me', { headers: auth }));
+    expect((await me(owner.auth)).user.features).toEqual(expect.arrayContaining(['payroll', 'form_101']));
+    expect((await me(accountant.auth)).user.features).toContain('form_101');
+    const { person } = await import('./helpers/accountants.js');
+    expect((await me((await person(h)).auth)).user.features).not.toContain('form_101');
+  });
 });

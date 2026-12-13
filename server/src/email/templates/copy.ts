@@ -1092,6 +1092,68 @@ const taxIdentityChanged: Copy<'tax-identity-changed'> = {
   }),
 };
 
+/** MUT-1853 (ADR-541, Q4): the bookkeeper's reminder. Draft copy (arabic-copy-pass, Review Desk); field names only. */
+const taxDetailsReminder: Copy<'tax-details-reminder'> = {
+  ar: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `أكمِل تفاصيل «${profileName}» للإصدار`,
+    preheader: taxIdentityFieldNames(fields, 'ar'),
+    headline: 'أكمِل تفاصيل المصلحة للإصدار',
+    intro: [[`طلب ${bookkeeperName} إكمال تفاصيل «${profileName}».`]],
+    details: [{ label: 'ناقص', value: taxIdentityFieldNames(fields, 'ar') }],
+    action: { label: 'فتح تفاصيل المصلحة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `Complete the business details of “${profileName}” to issue`,
+    preheader: taxIdentityFieldNames(fields, 'en'),
+    headline: 'Complete the business details to issue',
+    intro: [[`${bookkeeperName} asked you to complete the business details of “${profileName}”.`]],
+    details: [{ label: 'Missing', value: taxIdentityFieldNames(fields, 'en') }],
+    action: { label: 'Open business details', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `השלימו את פרטי העסק של «${profileName}» כדי להפיק`,
+    preheader: taxIdentityFieldNames(fields, 'he'),
+    headline: 'השלימו את פרטי העסק כדי להפיק',
+    intro: [[`${bookkeeperName} ביקש/ה להשלים את פרטי העסק של «${profileName}».`]],
+    details: [{ label: 'חסר', value: taxIdentityFieldNames(fields, 'he') }],
+    action: { label: 'פתיחת פרטי העסק', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/** MUT-1873: Basel approved the copy as is on 2026-12-12 (Hebrew stays a draft until MUT-689). `--apply` refuses while false. */
+export const OFFICE_WRITE_NOTICE_APPROVED = true;
+
+/** MUT-1873 (MUT-1725): the one-time notice to client owners; the preheader is the body's second sentence. */
+const officeWriteNotice: Copy<'office-write-notice'> = {
+  ar: ({ link, offLink }) => ({
+    subject: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    preheader: 'يمكنك جعلها للقراءة فقط من المشاركة.',
+    headline: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    intro: [['يستطيع محاسبك الآن إضافة السجلات وتعديلها في دفاترك. يمكنك جعلها للقراءة فقط من المشاركة.']],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ link, offLink }) => ({
+    subject: 'Your accountant can now add and edit in your books',
+    preheader: 'You can make it read-only in Sharing.',
+    headline: 'Your accountant can now add and edit in your books',
+    intro: [['Your accountant can now add and edit records in your books. You can make it read-only in Sharing.']],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ link, offLink }) => ({
+    subject: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    preheader: 'אפשר להגדיר קריאה בלבד בשיתוף.',
+    headline: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    intro: [['רואה החשבון שלך יכול עכשיו להוסיף ולערוך רשומות בספרים שלך. אפשר להגדיר קריאה בלבד בשיתוף.']],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
 /**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
@@ -1746,6 +1808,28 @@ const monthlySummary: Copy<'monthly-summary'> = {
  * MUT-571 AC3: the Tax Authority asks the business owner to approve the connection again every 90 days. Ten days
  * before it ends, then once it has ended. Formal Arabic (MSA). The day count only: no date (ADR-159 §5).
  */
+/** MUT-1903 (ux.md Messages, draft copy until the Arabic copy pass): the decision and the employer's name only. */
+const form101Decision: Copy<'form101-decision'> = {
+  en: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted` : `${employerName}: your Form 101 for ${taxYear} was rejected`,
+    preheader: 'Open the link your employer sent you.',
+    headline: decision === 'accepted' ? 'Form 101 accepted' : 'Form 101 rejected',
+    intro: [[decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted.` : `${employerName}: your Form 101 for ${taxYear} was rejected.`], ['Open the link your employer sent you to see it.']],
+  }),
+  ar: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض`,
+    preheader: 'افتح الرابط الذي أرسله لك صاحب العمل.',
+    headline: decision === 'accepted' ? 'قُبل نموذج 101' : 'رُفض نموذج 101',
+    intro: [[decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل.` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض.`], ['افتح الرابط الذي أرسله لك صاحب العمل.']],
+  }),
+  he: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה`,
+    preheader: 'פתחו את הקישור שקיבלתם מהמעסיק.',
+    headline: decision === 'accepted' ? 'טופס 101 התקבל' : 'טופס 101 נדחה',
+    intro: [[decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל.` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה.`], ['פתחו את הקישור שקיבלתם מהמעסיק.']],
+  }),
+};
+
 const taxAuthorityReconnect: Copy<'tax-authority-reconnect'> = {
   en: ({ stage, daysLeft, profileName, link }) =>
     stage === 'soon'
@@ -2586,6 +2670,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'security-alert': securityAlert,
   'monthly-summary': monthlySummary,
   'tax-authority-reconnect': taxAuthorityReconnect,
+  'form101-decision': form101Decision,
   'plan-change-scheduled': planChangeScheduled,
   'customer-setup': customerSetup,
   'customer-setup-cancelled': customerSetupCancelled,
@@ -2634,4 +2719,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
+  'tax-details-reminder': taxDetailsReminder,
+  'office-write-notice': officeWriteNotice,
 };
