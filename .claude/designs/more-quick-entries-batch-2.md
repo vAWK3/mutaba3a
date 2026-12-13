@@ -198,3 +198,5 @@ Order: 8 (icon, parallel) → 1 + 2 after MUT-1929 → 7 → 3 → 4, 5, 6 → 9
 3. Portal Open queues: stay on their pages (proposed), or a ✦ dot on the portal too?
 4. Payslip as a later tile for payroll profiles: yes?
 5. MUT-1938 duplicates MUT-1927: close one?
+
+**Decided 2026-12-13 (Basel): option A.** Tickets MUT-1939 to MUT-1945 under MUT-1928; MUT-1935 takes the portal corner. Questions 2 to 4 are still open.
