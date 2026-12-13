@@ -311,6 +311,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.146.0': '37304138eaed9ad6abbc5f9b2efb7a23e79380c818fc4ca031e54edd7b3e2bf4',
   // MUT-1909 (epic MUT-1586): document_history_opened gains via (delivery, row): the Delivery fact's link or the History row.
   '2.147.0': 'c3ed4d9cf38dda83a7fd9c74755f85e8de5c2c723f5938edfecee0bad0935a89',
+  // MUT-574 (epic MUT-566): allocation_number_checked (result, reason, entry, trigger, mismatch_*) and allocation_number_filled (entry, read_differed); never the number, a VAT number or an amount.
+  '2.148.0': '83d4a4cda9c6189d046be92459ca7ad23e103786355ba195faca7fec0e72c0ec',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -543,6 +545,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      allocation_number_checked: ['portal', 'ios', 'android'],
+      allocation_number_filled: ['portal', 'ios', 'android'],
       documents_list_filtered: ['portal', 'ios', 'android'],
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],

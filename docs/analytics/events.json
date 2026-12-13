@@ -1,5 +1,5 @@
 {
-  "version": "2.147.0",
+  "version": "2.148.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2024,6 +2024,28 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
         "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
+      }
+    },
+    "allocation_number_checked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-574 (contract 2.148.0, epic MUT-566): a received allocation number was checked with the Tax Authority and the server answered 200. Once per answer. Never the number, a VAT number, a name or an amount.",
+      "properties": {
+        "result": { "type": "enum", "values": ["checked", "mismatch", "couldnt_check"], "description": "The server's status." },
+        "reason": { "type": "enum", "values": ["unknown", "unavailable", "reconnect", "needs_supplier"], "description": "Only with couldnt_check: why." },
+        "entry": { "type": "enum", "values": ["more", "expense", "review"], "description": "Where it started: the Check an allocation number tool in More, the expense drawer or sheet, or To review / the invoice inbox." },
+        "trigger": { "type": "enum", "values": ["typed", "scan", "approve"], "description": "What ran it: the person pressed Check (typed or pasted), a scan found the number, or approving in To review." },
+        "mismatch_issuer": { "type": "boolean", "description": "true when the supplier's VAT number differs." },
+        "mismatch_gross": { "type": "boolean", "description": "true when the sum with VAT differs (named mismatch_gross: `amount` is a banned token)." },
+        "mismatch_vat": { "type": "boolean", "description": "true when the VAT differs." },
+        "mismatch_date": { "type": "boolean", "description": "true when the date differs." }
+      }
+    },
+    "allocation_number_filled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-574 (contract 2.148.0): the person used what the Tax Authority reported: Add as expense from the More tool, or Fill in the expense drawer or sheet. Once per use. Never the number, a VAT number, a name or an amount.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["more", "expense", "review"], "description": "Where: the More tool, the expense drawer or sheet, or To review / the invoice inbox." },
+        "read_differed": { "type": "boolean", "description": "true when a typed or scanned sum differed from the reported one (the person's amount is kept unless they chose the reported one)." }
       }
     },
     "documents_list_filtered": {

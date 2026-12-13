@@ -10381,3 +10381,18 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 5. **Rollback hazard** is a clearance of a kind other than `IL_ALLOCATION` (an older revision would not see it); Israel's rows duplicate the document's own column, so rolling back loses nothing.
 
 **Consequences.** A second jurisdiction adds a kind, not a column. **Reversible:** drop the table; nothing reads it yet. The ADR number was taken locally (549 and 551 were in use); renumber on merge if it collides.
+
+
+## ADR-553: A received allocation number is checked over the profile's own Tax Authority connection, never written by the check (MUT-574, epic MUT-566; builds on ADR-264, ADR-246), 2026-12-13
+
+**Context.** MUT-557 keeps a supplier invoice's allocation number but can't tell whether it is real, and the person types the rest. The Tax Authority's Invoice Information service answers an invoice's details for a number. Basel wants a standalone check in More first (2026-12-13), with in-context checks optional.
+
+**Decisions.**
+1. **Invoice Information v1** (the sandbox app's subscription). The client reads both v1 and v2 shapes; v2 is a path change (`invoiceInformationPath`).
+2. **The profile is the customer.** `Customer_VAT_Number` is the issuer's `vatId`; the supplier's number goes only when the service asks for it (v1) and we have it (the vendor's `registrationNo`, or what was typed).
+3. **Three outcomes.** checked / mismatch (issuer, amount (gross, else net), VAT, date; ILS only; one agora is rounding) / couldnt_check (unknown, unavailable, reconnect, needs_supplier). Unknown is never a mismatch.
+4. **The check writes nothing.** It answers the fill; the client applies it, and a differing typed or scanned amount is shown, never replaced. No stored result (a problem chip on lists would need one; a follow-up).
+5. **One route, two doors.** `POST /v1/allocation-numbers/check` (no expense: the More tool, a draft) and `POST /v1/expenses/{id}/allocation-check`. Scope `expenses:write`; any writer of the profile may check over the owner's connection. Not connected, expired or suspended on the plan: 409 `TAX_AUTHORITY_NOT_CONNECTED`, nothing sent.
+6. **Privacy.** One audit line per check (status, entry, reason, fields), never the number; analytics events carry closed lists only.
+
+**Consequences.** Production needs MUT-638. A move to v2 must send `vat_number` always (v2 requires it), so the tool may then need the supplier's number first. **Reversible:** drop the two routes.

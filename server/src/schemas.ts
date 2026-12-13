@@ -7634,6 +7634,50 @@ export const AllocationDecisionRequestSchema = z
     choice: z.enum(['CANCEL', 'FURTHER_OBJECTION']),
   })
   .openapi('AllocationDecisionRequest');
+/** MUT-574 (ADR-553): an allocation-number check, as a draft (the More tool, the drawer, To review) or a saved expense. */
+const AllocationMinorSchema = z.string().regex(/^-?[0-9]{1,15}$/).openapi({ description: 'Minor units of the currency, as an integer string (ADR-004).' });
+export const AllocationCheckEntrySchema = z.enum(['more', 'expense', 'review']).openapi({ description: 'Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.' });
+export const AllocationCheckRequestSchema = z
+  .object({
+    allocationNumber: z.string().min(1).max(80).openapi({ description: 'The full number (up to 30 digits) or its 9 rightmost digits; spaces, dashes and direction marks are dropped.' }),
+    entry: AllocationCheckEntrySchema.optional(),
+    expected: z
+      .object({
+        supplierTaxId: z.string().max(20).nullable().optional(),
+        occurredOn: IsoDateSchema.nullable().optional(),
+        currency: z.string().length(3).nullable().optional(),
+        amountMinor: AllocationMinorSchema.nullable().optional().openapi({ description: 'The gross (with VAT).' }),
+        netMinor: AllocationMinorSchema.nullable().optional(),
+        vatMinor: AllocationMinorSchema.nullable().optional(),
+      })
+      .optional()
+      .openapi({ description: 'What the person has (typed or scanned). Absent fields are not compared; amounts only when `currency` is ILS.' }),
+  })
+  .openapi('AllocationCheckRequest');
+export const AllocationCheckExpenseRequestSchema = z.object({ entry: AllocationCheckEntrySchema.optional() }).openapi('AllocationCheckExpenseRequest');
+export const AllocationCheckSchema = z
+  .object({
+    status: z.enum(['checked', 'mismatch', 'couldnt_check']),
+    reason: z.enum(['unknown', 'unavailable', 'reconnect', 'needs_supplier']).nullable().openapi({ description: "Only with couldnt_check: the number is unknown to the Tax Authority, it did not answer, the connection must be renewed, or it needs the supplier's VAT number." }),
+    mismatches: z.array(z.object({ field: z.enum(['issuer', 'amount', 'vat', 'date']), expected: z.string(), reported: z.string() })).openapi({ description: 'Each field that differs (amounts in agorot). Nothing is overwritten.' }),
+    invoice: z
+      .object({
+        allocationNumber: z.string().openapi({ description: 'The 9 rightmost digits, what an expense stores.' }),
+        supplierTaxId: z.string().nullable(),
+        supplierName: z.string().nullable().openapi({ description: "The name of this profile's supplier with that number; null when there is none (look it up with /v1/business-lookup)." }),
+        vendorId: z.string().uuid().nullable(),
+        invoiceType: z.number().int().nullable().openapi({ description: '305 tax invoice, 320 tax invoice-receipt, 330 credit…' }),
+        referenceNumber: z.string().nullable(),
+        invoiceDate: IsoDateSchema.nullable(),
+        currency: z.literal('ILS'),
+        amountMinor: AllocationMinorSchema.nullable(),
+        netMinor: AllocationMinorSchema.nullable(),
+        vatMinor: AllocationMinorSchema.nullable(),
+      })
+      .nullable()
+      .openapi({ description: 'What the Tax Authority reported: the fill. Null unless the number was found.' }),
+  })
+  .openapi('AllocationCheck');
 /** MUT-570: the document styles a business can pick, in the order to show them. */
 export const IssuingStylesSchema = z
   .object({ styles: z.array(z.object({ key: z.string().openapi({ description: 'The value PUT /v1/issuer/defaults takes as documentStyle' }) })) })
