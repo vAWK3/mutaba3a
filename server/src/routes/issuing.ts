@@ -303,6 +303,9 @@ export const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null
   return null;
 };
 
+/** MUT-1853 (Q5): the number the Tax Authority hears for this customer: only one at home (a client abroad's number is never sent, whatever it looks like). */
+const allocationTaxIdOf = (customer: CustomerRecord | null, homeCountry: string): string | null => (customer && !isForeignCustomer(customer, homeCountry) ? customer.taxId : null);
+
 export type SetupMissing = 'DETAILS' | 'NUMBERING' | 'TAX_IDENTITY';
 
 /**
@@ -623,7 +626,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-572 (ADR-264): a 305/320 at or over the threshold, to a customer with a VAT number, carries an allocation number.
       const pack = packFor(issuer.country);
       const clearance = pack.clearance;
-      const needs = clearance?.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: customer?.taxId ?? null }) ?? false;
+      const needs = clearance?.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: allocationTaxIdOf(customer, issuer.country) }) ?? false;
       if (body.manualAllocation && !needs) {
         throw new ApiError('VALIDATION_FAILED', 'This document needs no allocation number', { field: 'manualAllocation', reason: 'ALLOCATION_NOT_NEEDED' });
       }
@@ -648,7 +651,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
           input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
-            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: customer!.taxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, ...(customer && isForeignCustomer(customer, issuer.country) ? { customerCountryCode: customer.country! } : {}), accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
+            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxIdOf(customer, issuer.country)!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, ...(customer && isForeignCustomer(customer, issuer.country) ? { customerCountryCode: customer.country! } : {}), accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
         }
       }
@@ -959,7 +962,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** MUT-711: the review step's allocation panel, or null when the document needs no number. */
   async function allocationPreview(pack: JurisdictionPack, organization: Organization, body: IssueBody, documentDate: string, composed: ComposedDocument, customer: CustomerRecord | null, now: Date) {
     const clearance = pack.clearance;
-    if (!clearance || !customer?.taxId || !clearance.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: customer.taxId })) return null;
+    const customerTaxId = allocationTaxIdOf(customer, pack.country);
+    if (!clearance || !customerTaxId || !clearance.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId })) return null;
     const organizationId = organization.id;
     const [{ mode, automaticOn }, counters] = await Promise.all([allocationMode(clearance, organization, now), store.issuing.counters(organizationId)]);
     return {
@@ -969,7 +973,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       documentDate,
       // MUT-667: what the Tax Authority is asked about: the shekel net of a foreign-currency document.
       net: formatMoney({ minor: legalAmountsOfComposed(body.currency, composed).netMinor, currency: legalAmountsOfComposed(body.currency, composed).currency as Currency }),
-      customerTaxId: customer.taxId,
+      customerTaxId,
       requestUrl: tax.manualAllocationUrl ?? clearance.DEFAULT_MANUAL_ALLOCATION_URL,
       // MUT-1642: no Tax Authority connection on this server (the pilot): nobody can connect yet.
       automaticAvailable: !!tax.deps,

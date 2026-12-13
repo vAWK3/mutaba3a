@@ -1662,7 +1662,7 @@
         "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
         "has_contact": { "type": "boolean", "description": "Whether a business has a contact person." },
         "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." },
-        "tax_id_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
+        "number_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
         "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only)." },
         "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." }
       }
@@ -1671,7 +1671,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1853 (epic MUT-1401, contract 2.140.0): a business customer's number was asked for: the issue panel opened to add it, or the field showed it is required. Once per showing. Never a name, a number or the country.",
       "properties": {
-        "surface": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "Where it showed (issue_all: the portal's To issue)." },
+        "place": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "Where it showed (issue_all: the portal's To issue)." },
         "reason": { "type": "enum", "values": ["new", "kind_switch", "tax_document"], "description": "new = a new business customer; kind_switch = a customer switched to Business; tax_document = a tax invoice, invoice-receipt or credit note to a business without its number." }
       }
     },

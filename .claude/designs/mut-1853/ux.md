@@ -163,7 +163,7 @@ Person clients on the phone keep the optional ID-or-VAT label, the same as the p
 
 | Event | Change | Properties |
 |---|---|---|
-| `customer_saved` (existing) | new properties | kind, created, **tax_id_added** (bool), **abroad** (bool), **where**: `issue_panel` \| `add_client` \| `details` \| `edit_sheet` \| `issue_all` |
+| `customer_saved` (existing) | new properties | kind, created, **number_added** (bool), **abroad** (bool), **where**: `issue_panel` \| `add_client` \| `details` \| `edit_sheet` \| `issue_all` |
 | `customer_tax_id_required_shown` (new) | the panel opens in fix mode, or the field error shows | surface: `issue_panel` \| `add_client` \| `details` \| `edit_sheet` \| `issue_all`, reason: `new` \| `kind_switch` \| `tax_document` |
 | `document_issue_refused` (existing) | new code values (minor) | + `customer_tax_id_required`, `profile_tax_details_required` |
 | `tax_details_required_shown` (new) | the profile card shows | role: `owner` \| `co_owner` \| `bookkeeper`, missing_count, malafat (bool) |

@@ -67,7 +67,7 @@ When I issue an invoice, I want to be stopped only by what I can fix now, and fi
   `CUSTOMER_TAX_ID_REQUIRED`. ADR in DECISIONS.md (next free number at merge).
 - **D8 · Events** (`docs/analytics/events.json`, shipped by the server ticket so the phone can use them; amended
   after the UX pass, `ux.md` §9): extend `document_issue_refused.code` (`customer_tax_id_required`,
-  `profile_tax_details_required`), `customer_saved` (`tax_id_added`, `where`), `tax_identity_answered.at`
+  `profile_tax_details_required`), `customer_saved` (`number_added`, `where`), `tax_identity_answered.at`
   (`issue`, `before_issue`); new `customer_tax_id_required_shown` and `tax_details_required_shown`;
   `tax_details_owner_reminded` only if Q4 is yes. No numbers, names or ids in properties.
 - **D9 · One store for the profile fix.** Any inline or screen fix of the profile writes
