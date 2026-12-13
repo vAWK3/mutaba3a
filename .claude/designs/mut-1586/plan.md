@@ -10,8 +10,8 @@ Build order: **MUT-1598** (server log) and **MUT-1599** (server notes) run in pa
 | MUT-1598 Server: the document log completes (write-offs, names, original/copy) | mini-crm | sonnet | S | none | no |
 | MUT-1599 Server: internal notes on issued documents | mini-crm | opus | M | none | Q1/Q2 (build to the recommendation) |
 | MUT-1600 Copy mark rule confirmed: ADR line + test | mini-crm | sonnet | S | none | no (answered 2026-12-13) |
-| MUT-1909 Portal: history and notes on the document page | mini-crm | sonnet | M | 1598, 1599 | layout pick |
-| MUT-1910 Phone: history and notes on the document page | mutaba3a-flutter | sonnet | M | 1598, 1599 | layout pick |
+| MUT-1909 Portal: history and notes on the document page | mini-crm | sonnet | M | 1598, 1599 | no (A picked 2026-12-13) |
+| MUT-1910 Phone: history and notes on the document page | mutaba3a-flutter | sonnet | M | 1598, 1599 | no (A picked 2026-12-13) |
 
 ---
 
@@ -143,8 +143,36 @@ stays; no copy count. This is what ADR-261 ships.
 
 ## MUT-1909 Portal: history and notes on the document page
 
-Written in full after the layout pick: see the ticket. Waits for Basel's pick on the wireframes.
+**Layout A picked (Basel, 2026-12-13); notes rule A.** Design source: `ux.md` §13 (refinements R1–R13), §14 (`/apple-design` AD1–AD12), §15 (moments M1–M11). Those sections win over §1–12.
+
+AC 1–3 finalised:
+1. History in the rail (page ≥ 760 px) and first in the list panel (MUT-1593), under the facts and the payment-request block: one closed **History** row (count, tabular; `[icon: error]` before it while the last send is bounced/failed) that opens in place; newest first, grouped by day; 6 entries then **Show all (n)** (R6). Each entry: what happened, `HH:mm` at the end, muted person line: «أنت»/You/«את/ה» when `isSelf`, the name, "Former member", or none when `actor === null` (R2).
+2. **Internal notes** group above the History row, always open (R7): notes oldest first, meta "{person} · {date HH:mm}[ · edited]", overflow (Edit/Delete) only on `mine`; in-place composer (Enter new line, Ctrl/⌘+Enter save, Escape keeps the draft, Cancel discards, R8); counter with 200 left; failed save inline (F7); delete collapses + Undo toast with drain bar → `POST …/notes/{id}/restore` (R10).
+3. Delivery fact links to History (opens + scrolls the rail, R5). No actions on entries; Send again stays the bar's main button.
+
+Moments (§15): note saved/edited/restored → `.row-flash` (`useSavedFlashRows` pattern) + polite live-region "Saved"; delete → shipped toast with `drain`; disclosure = `grid-template-rows` 0fr→1fr + opacity on `--duration-toggle`/`--ease-spring`, interruptible (AD1), 150 ms fade under reduced motion. No haptics or sound on the portal. **No Claude Design asset; no new icon** (all from `assets/icons/source/`).
+
+Analytics: `document_history_opened {doc_type, from: page|panel, via: delivery|row, surface: portal}` once per page view (if MUT-1598 shipped the event without `via`, add it in this ticket's contract bump), `document_note_added|edited|deleted`.
+
+Plan (technical, for the builder to confirm): a `DocumentHistory` + `DocumentNotes` pair under `src/hosted/pages/views/issued/` used by `IssuedDocumentPage` (`IssuedDocuments.tsx`) in both the page and the panel (AC6: one implementation); TanStack queries `['issued-doc', id, 'events'|'notes']` separate from the document query; mutations with `Idempotency-Key`; local mode through the same Hono routes. Copy keys per `ux.md` §5 (`actor.you` replaces `notes.you`; B/C keys dropped). Tests: component tests for every §4 state, RTL, accountant (no `to`), reduced motion class; QA specs `portal.income.document-history`, `portal.income.document-notes`.
 
 ## MUT-1910 Phone: history and notes on the document page
 
-Written in full after the layout pick: see the ticket. Waits for Basel's pick on the wireframes.
+**Layout A picked (Basel, 2026-12-13); notes rule A.** Design source: `ux.md` §13–15 (mini-crm `.claude/designs/mut-1586/`).
+
+AC 1–3 finalised:
+1. Under the facts card on `issued_document_page.dart` / `issued_document_screen.dart`: the **Internal notes** group (always open), then a **History** row (count, `[icon: error]` while bounced/failed, mirrored `[icon: chevron]`) that **pushes** `/documents/issued/:id/history` (R3). iPad detail pane: History opens in place instead.
+2. History screen: title «السجل» with the document number under it (AD10); newest first, grouped by day, `ListView.builder`; entries as in R2 ("You" on `isSelf`); time under the text at AX sizes (R12); Back restores the document's scroll position.
+3. Notes: "Add an internal note" / "Add a note" opens the shipped bottom sheet from the row (`MMotion.sheetOpen/Close`, drag-to-dismiss keeps the draft, Cancel discards, R8); counter with 200 left; failed save inline; own notes have the overflow (Edit / Delete); delete collapses with the shipped undo snackbar → restore route.
+
+**Haptics (moments §15), each on the frame the visual lands, never on the tap:**
+- note saved (201 received, row appears): `HapticFeedback.lightImpact()` + `SemanticsService.sendAnnouncement` of the shipped "Saved";
+- note edited (row updated): `lightImpact()`;
+- save failed (error line appears): `HapticFeedback.mediumImpact()`;
+- undo (row back in place): `HapticFeedback.selectionClick()`;
+- nothing on delete, on opening History, on scrolling, or on a bounced entry.
+Reduced motion (`MediaQuery.disableAnimations`): sheet and collapse become fades; the row flash stays as colour. Haptics are system-gated in silent/low-power settings; no extra handling. **No sound. No Claude Design asset; no new icon.**
+
+Analytics: `document_history_opened {doc_type, from: page, via: delivery|row, surface: ios|android}` on the push; `document_note_added|edited|deleted`. Needs the mini-crm contract version that carries `via` (see MUT-1909) before the phone branch merges.
+
+Plan (technical, for the builder to confirm): an `IssuedDocumentHistoryScreen` route, a `DocumentNotesSection` widget + note composer sheet, repository calls for `…/events` and `…/notes` (+ restore) with idempotency keys, in-memory cache for offline reads. Copy keys `issuedHistory*`, `issuedNote*`, `actorYou` from `ux.md` §5. Tests: widget tests for every §4 state, RTL, accountant, haptic calls via a `HapticFeedback` channel mock; QA `ios.income.document-history`, `ios.income.document-notes` (+ android).

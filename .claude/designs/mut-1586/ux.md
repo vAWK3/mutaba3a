@@ -2,7 +2,7 @@
 
 ux-architect (epic-ops), 2026-12-13. Inputs: `research.md`, `shape.md`, `plan.md` (MUT-1598 log API, MUT-1599 notes API), MUT-1584 `ux.md` §11–14 and its wireframes (layout B, picked 2026-12-09), portal `IssuedDocumentPage` (`src/hosted/pages/views/IssuedDocuments.tsx`, also in the list's 760 px panel, MUT-1593), phone `issued_document_page.dart` / `issued_document_screen.dart`, `DESIGN.md`, MColors, and the memory rules named in the brief. Wireframes: `wireframes.html` (three alternatives; portal page, list panel and phone; en/ar, light/dark, owner/accountant, eight states).
 
-**Status: waiting for Basel's pick (Q4).** Recommended: **A, Quiet sections.** The ar and he strings are drafts for `arabic-copy-pass`, and the en strings are drafts for `/slopmonster`. Hebrew stays a draft until MUT-689.
+**Status: Basel picked A, Quiet sections, and notes rule A (2026-12-13).** Refined in §13, `/apple-design` pass in §14, moments in §15; where §13–15 differ from §1–12, §13–15 win. The ar and he strings are drafts for `arabic-copy-pass`, and the en strings are drafts for `/slopmonster`. Hebrew stays a draft until MUT-689.
 
 Already decided, not asked again: every copy after the original carries «نسخة» / Copy / «העתק», and no copy count is shown. «السجل» = the log, «الأصل» = the original. Times are 24-hour, with Levantine month names in Arabic. Accountants never see recipient addresses.
 Built to the recommendation while Basel decides: Q1 notes for everyone who can open the document, accountant included; Q2 the author edits or deletes their own note, marked "edited"; Q3 downloads and shares appear, marked Original or Copy. Section 8 shows what each alternative answer would change.
@@ -216,7 +216,7 @@ Rows marked *(shipped)* already exist; the rest are new keys under `hosted.issue
 | notes.addFirst | Add an internal note | إضافة ملاحظة داخلية | הוספת הערה פנימית |
 | notes.add | Add a note | إضافة ملاحظة | הוספת הערה |
 | notes.field (label, sheet title) | Internal note | ملاحظة داخلية | הערה פנימית |
-| notes.you | You | أنت | אני |
+| actor.you (history and notes) | You | أنت | את/ה |
 | notes.edited | edited | عُدّلت | נערכה |
 | notes.actions (VoiceOver) | Note actions | إجراءات الملاحظة | פעולות להערה |
 | (shipped) Edit / Delete / Save / Cancel | Edit / Delete / Save / Cancel | تعديل / حذف / حفظ / إلغاء | עריכה / מחיקה / שמירה / ביטול |
@@ -238,7 +238,7 @@ Formats: meta "Lina · 9 Dec 18:05 · edited" / «لينا · 9 كانون ال�
 |---|---|---|---|
 | D1 | The Delivery fact is the way into the history on every surface | Starts where they already are (1): "did you send it?" begins at Delivery | Morning's send log sits behind the document's delivery action |
 | D2 | No actions on history rows; Send again stays the bar's main button | Fewest decisions (3); one place for actions (MUT-1584 D1) | Xero's duplicated actions are the trap |
-| D3 | The person shows only when it isn't you (the VoiceOver label still says "by you") | Calm (5) / Says only what's needed (8): on a one-person profile every row would read "Rana" | QuickBooks shows the user on every audit row; that list is an audit screen, not a page people read daily |
+| D3 | ~~The person shows only when it isn't you~~ **Overridden by Basel 2026-12-13: your own entries read "You" (`isSelf`, MUT-1598 AC2); see §13 R2** | Calm (5) / Says only what's needed (8): on a one-person profile every row would read "Rana" | QuickBooks shows the user on every audit row; that list is an audit screen, not a page people read daily |
 | D4 | Only BOUNCED and SEND_FAILED get an icon and colour | Memory: status only when wrong | Morning alerts on failure only |
 | D5 | Notes are called **Internal notes** everywhere and never share a name with the printed «ملاحظات» | Trust: the one failure that matters is a leak (Shape risk 1) | QuickBooks message vs memo confusion (research avoid 3) |
 | D6 | No "visible to customer" option, no explanation line | Nothing to set up (2); no explainer hints (memory) | iCount's internal log is internal by construction; Zoho's per-comment flag is the risk |
@@ -314,3 +314,64 @@ Formats: meta "Lina · 9 Dec 18:05 · edited" / «لينا · 9 كانون ال�
 
 - `[D? still: doc issued]`: the existing just-issued art, unchanged.
 - No new art. Icons are labelled placeholders from the existing set. Candidate moments for the moments-designer: note saved (row flash + light haptic), delete-undo, A's disclosure spring, phone sheet rise.
+
+---
+
+## 13. Refinement of A after the pick (ux-architect, 2026-12-13)
+
+Basel picked **A, Quiet sections** and notes rule **A** (everyone who opens the document reads and adds notes; only the author edits or deletes; downloads and prints show Original or Copy). Q1–Q3 therefore stay as built; §8's alternatives are void. Changes from what he saw in the wireframes:
+
+| # | Refinement | Why | Changed from the wireframe? |
+|---|---|---|---|
+| R1 | Layout A only: B and C rows in §1, §3, §4 and §5 (`history.earlier`, B facts value, C tabs) are dropped from the build | Picked | Removes |
+| R2 | **"You" on your own entries.** Every history entry with an actor gets the muted person line: «أنت» / You / «את/ה» when `isSelf`, the name otherwise, "Former member" when `name === null`, no line when `actor === null` (system, Malafat). Notes use the same `actor.you` key in their meta ("You · Today 14:30"). VoiceOver reads "…, by you" / "…, by Sami" | Basel 2026-12-13 overrides D3 | **Yes**: the wireframe hid your own name |
+| R3 | **Phone: History pushes its own screen** (`/documents/issued/:id/history`), as wireframe A drew it. The inbox label "History row opens in place" holds on the portal (rail and panel) and on the iPad detail pane; the phone pushes because an open history of 16+ entries would push the PDF a screen away, and Back / edge-swipe is the phone's way out (Wayfinding) | Familiarity: iOS Settings rows that push | No (as drawn); named here because the label reads otherwise |
+| R4 | The History row: `History` at the start, the count at the end in `--muted`, tabular figures, then `[icon: expand]`/`[icon: collapse]` on the portal, `[icon: chevron]` (mirrored in RTL) on the phone. While the last send is bounced or failed, `[icon: error]` sits before the count in error ink; nothing else on the row is coloured | Status only when wrong | No |
+| R5 | Delivery fact → History: on the portal it opens the row in place **and** scrolls the rail so the History row's top sits at the rail's top (only if the first entry would otherwise be below the fold); on the phone it pushes the History screen. `document_history_opened` gets `via: delivery|row` (ux §9 challenge 6; the contract field is MUT-1598's, add it in the portal ticket's analytics change if 1598 shipped without it) | Starts where they already are; Hint toward the outcome | Adds `via` |
+| R6 | **Show all (n)** (portal, after 6 entries) reveals the rest in place; focus moves to the first revealed entry; the button goes away (no "Show fewer": closing the History row does that) | Fewest decisions; Wayfinding | Removes "Show fewer" |
+| R7 | Notes are always visible under the facts (never collapsed). With no notes the group is one row, "Add an internal note". The notes group comes **before** the History row in reading order | Notes are read before acting (A's thesis) | No |
+| R8 | Portal composer keys: Enter = new line, **Ctrl/⌘+Enter = Save**, Escape = close and **keep the draft** for the page's life (reopening restores it). Cancel discards the draft. Same on the phone sheet: swipe-down or scrim keeps the draft, Cancel discards | Survives interruptions; Agency | Escape behaviour is new |
+| R9 | Save responds on press (pressed state); the busy indicator appears only if the request runs past 300 ms, so a quick save never flickers. The field stays editable-looking but read-only while saving | Response | Adds the 300 ms rule |
+| R10 | A deleted note collapses out of the list (height + opacity); Undo puts it back **in the same place** (oldest-first order is by `createdAt`, so the restored row lands where it was) and flashes it | Spatial consistency; Undo, not confirm | No |
+| R11 | When Send again succeeds while History is open, the new top entry appears with the row flash; nothing else in the open list moves except the push-down by one row. When History is closed, only the count changes (no animation on the number) | Nothing moves while a person reads | No |
+| R12 | At AX text sizes (phone) and under 360 px, an entry's time drops under the text, beside the person ("You · 09:16") | Accessibility | No |
+| R13 | Addresses and phone numbers in `<bdi dir="ltr">` (Flutter: `TextDirection.ltr` span); times `HH:mm` in tabular figures; note bodies `dir="auto"` | Arabic first | No |
+
+## 14. `/apple-design` pass on A
+
+| # | Finding | Principle | What changed |
+|---|---|---|---|
+| AD1 | The portal disclosure must be interruptible: clicking the row again mid-open reverses from where it is | Interruptibility (§3) | Build it as a `grid-template-rows: 0fr → 1fr` + opacity transition on `--duration-toggle` / `--ease-spring` (CSS transitions reverse from the current value), never a JS height tween that finishes first. The `expand`→`collapse` icon swaps on the same frame the motion starts |
+| AD2 | Feedback on press, not on release, for the History row, Add a note, Save and the overflow button | Response (§1) | Uses the shipped `:active` row/press styles; no new style |
+| AD3 | The phone composer sheet must come from the row and go back to it | Spatial consistency (§7) | `MMotion.sheetOpen`/`sheetClose` springs, drag-to-dismiss tracks the finger 1:1 and hands its velocity to the close spring (the shipped sheet does this; the builder uses it, not a custom route) |
+| AD4 | The phone History screen is a standard push: the edge-swipe back is interactive and can be abandoned halfway | Direct manipulation; Interruptibility | Uses the app's router push (no custom transition); scroll position of the document page restored on return |
+| AD5 | Haptic, visual and screen-reader announcement on **the same frame** for a saved note: the frame the new row appears, not the frame Save is tapped (a failed save must not have buzzed "success" first) | Multimodal harmony (§13) | §15 M1 fires on the server's 201, with the row |
+| AD6 | Too much feedback would make the page loud: no haptics on opening History, on Show all, on the count, on reading a bounced row | Utility (§13); Calm | §15 lists what gets nothing |
+| AD7 | Reduced motion: disclosure = 150 ms opacity fade, no height animation (snap); row collapse on delete = fade; row flash stays (it is a colour, not a movement) but holds its end state shorter; the sheet = fade (Flutter `MediaQuery.disableAnimations`) | Reduced motion (§14) | Explicit per element |
+| AD8 | Undo for delete instead of a confirm dialog, drain bar on the 6 s toast | Agency: forgiveness, confirm only for irreversible | Confirmed; restore route is in MUT-1599 |
+| AD9 | The note field's counter appears with 200 left in `--muted`, past the limit in error ink, and the field gets `aria-invalid`; validation is inline, never on submit | Feedback kinds: validate inline | No change |
+| AD10 | Wayfinding on the phone History screen: title "History" «السجل», the document number as the large-title's subtitle so the person knows which document's history this is | Wayfinding (Where am I?) | **Adds** the document number under the title (it is data, not copy) |
+| AD11 | Typography: day headers `--text-label` `--muted`, weight 600, no uppercase transforms (Arabic has none; English matches); the entry text `--text-body`; person line `--text-label` `--muted` | Typography hierarchy by weight + size | No new tokens |
+| AD12 | Dark mode: the error ink on the History row and bounced entries uses the `--danger` text token checked for AA on `--bg` and `--surface-2` (rail ground) in both themes | Craft | Builder adds the pair to the contrast test if missing |
+
+## 15. Moments (moments-designer, 2026-12-13)
+
+Went through every state in §4. Almost everything here is reading; calm is the default. A moment earns feedback only when it is a commit, a first time, a visible wait or a real problem.
+
+| # | Moment | Kind | What it gets | Portal | Phone |
+|---|---|---|---|---|---|
+| M1 | **Note saved** (commit) | row flash + haptic + announcement | The new note appears at the list's end with the shipped row flash. No toast (DESIGN.md). Screen reader: the shipped "Saved" in a polite live region | `.row-flash` (`useSavedFlashRows` pattern) | Sheet closes back to the row (sheetClose); on the frame the row appears: `HapticFeedback.lightImpact()` (the app's save convention, `capture_save.dart`) + `SemanticsService.sendAnnouncement` |
+| M2 | **Note edited** (commit) | row flash + haptic | The row's text updates in place with the row flash; meta gains "· edited" | `.row-flash` | `lightImpact` on the frame the row updates |
+| M3 | **Note save failed** (real problem) | inline error + haptic | Error line under the field with `[icon: error]`, `role="alert"`; text kept | — | `HapticFeedback.mediumImpact()` on the frame the error line appears (the app's error convention); silent mode: haptics are system-gated, nothing extra |
+| M4 | **Note deleted** (commit, undoable) | collapse + toast | Row collapses (`--duration-toggle`), toast "Note deleted · Undo" with the drain bar (6 s) | Shipped toast + drain | Shipped undo snackbar; **no haptic** (the toast is the feedback; a delete buzz plus an undo buzz is noise) |
+| M5 | **Undo** (commit) | row returns + haptic | Row reappears in its old place with the row flash | `.row-flash` | `HapticFeedback.selectionClick()` on the frame the row is back |
+| M6 | History opened | none beyond the disclosure / push | AD1 / AD4 | — | — |
+| M7 | Bounced / failed send visible (real problem) | icon + ink only | `[icon: error]` on the entry and on the closed History row (R4). **No motion, no haptic**: the person is reading | — | — |
+| M8 | Send again succeeds | shipped | The shipped Delivery tint flash and "Sent" toast; R11 for the open list. Nothing new | — | shipped haptic of the send flow, unchanged |
+| M9 | Just issued (first time) | shipped | The shipped issued moment line and `[D? still: doc issued]` art stay as they are; History shows one entry; notes one row. No new art | — | — |
+| M10 | Loading | skeleton | Skeleton lines of real height (F9), no shimmer beyond the shipped skeleton | — | — |
+| M11 | Offline | shipped | Shell offline state / offline bar; Save disabled; no extra moment | — | — |
+
+**Reduced motion:** M1, M2, M5 keep the flash (colour) with no movement; M4 collapse becomes a fade; disclosure and sheet as AD7. **Haptics** never fire under reduced motion differently (they are not motion), and never on the portal. **Sound:** none. MTB3A has no sound anywhere (no audio player or `SystemSound` in the phone app), and Basel asked for none.
+
+**Claude Design: nothing for this epic.** Every visual here is an existing token, the shipped row flash, the shipped toast, or an existing icon from our set (`error`, `overflow`, `add`, `expand`, `collapse`, `chevron`, `back`, `offline`, `close`, `edit`, `delete`; all present in `assets/icons/source/`). There is no empty state (history always has "Issued"; notes have their add row), no store or landing surface, and no new scene or motion spec (the disclosure and sheet are tokens, not a choreographed motion). The brief folder `~/Work/tools/epic-ops/state/claude-design/MUT-1586-document-history/README.md` records this; no `design` inbox item.
