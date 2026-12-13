@@ -215,7 +215,7 @@ function lineAmount(line: ComposeLineInput): bigint {
 }
 
 /** `total` split in proportion to `weights` by largest remainder: the parts always add up to `total`. */
-function spread(total: bigint, weights: bigint[]): bigint[] {
+export function spread(total: bigint, weights: bigint[]): bigint[] {
   const sum = weights.reduce((s, w) => s + w, 0n);
   if (sum === 0n) return weights.map(() => 0n);
   const parts = weights.map((w) => (total * w) / sum);

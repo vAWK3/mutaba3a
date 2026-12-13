@@ -36,6 +36,19 @@ export interface PdfLabels {
   net: string;
   vat: (percent: string) => string;
   vatIncluded: string;
+  /**
+   * MUT-1867 (MUT-667, ADR-544; drafts until the Arabic copy pass and the accountant, Q-A1/Q-A3/Q-A5): a foreign-currency
+   * document's shekel block, the rate line by its source, and the export legend (MUT-1866).
+   */
+  fx: {
+    shekelEquivalent: string;
+    net: string;
+    vatDue: (percent: string) => string;
+    total: string;
+    rateOfficial: (rate: string, date: string) => string;
+    rateIssuer: (rate: string, date: string) => string;
+    exportLegend: string;
+  };
   total: string;
   totalCredit: string;
   received: string;
@@ -95,6 +108,15 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     net: 'סה״כ לפני מע״מ',
     vat: (p) => `מע״מ ${p}%`,
     vatIncluded: 'המחירים כוללים מע״מ',
+    fx: {
+      shekelEquivalent: 'שווי בשקלים',
+      net: 'סה״כ לפני מע״מ (₪)',
+      vatDue: (p) => `מע״מ ${p}% (₪)`,
+      total: 'סה״כ (₪)',
+      rateOfficial: (rate, date) => `שער יציג של בנק ישראל: ${rate} (${date})`,
+      rateIssuer: (rate, date) => `שער שקבע מנפיק המסמך: ${rate} (${date})`,
+      exportLegend: 'מע״מ בשיעור אפס לפי סעיף 30(א)(5) לחוק מע״מ · יצוא שירותים',
+    },
     total: 'סה״כ לתשלום',
     totalCredit: 'סה״כ זיכוי',
     received: 'סה״כ שהתקבל',
@@ -145,6 +167,15 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     net: 'المجموع قبل الضريبة',
     vat: (p) => `ضريبة القيمة المضافة ${p}%`,
     vatIncluded: 'الأسعار تشمل ضريبة القيمة المضافة',
+    fx: {
+      shekelEquivalent: 'المقابل بالشيكل',
+      net: 'المجموع قبل الضريبة (₪)',
+      vatDue: (p) => `ضريبة القيمة المضافة ${p}٪ (₪)`,
+      total: 'المجموع (₪)',
+      rateOfficial: (rate, date) => `سعر الصرف الرسمي (بنك إسرائيل): ${rate} (${date})`,
+      rateIssuer: (rate, date) => `سعر حدّده مُصدِر المستند: ${rate} (${date})`,
+      exportLegend: 'ضريبة القيمة المضافة 0٪ وفق البند 30(أ)(5) من قانون ضريبة القيمة المضافة · تصدير خدمات',
+    },
     total: 'المبلغ المستحق',
     totalCredit: 'مجموع الإشعار الدائن',
     received: 'المبلغ المستلم',
@@ -195,6 +226,15 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     net: 'Total before VAT',
     vat: (p) => `VAT ${p}%`,
     vatIncluded: 'Prices include VAT',
+    fx: {
+      shekelEquivalent: 'Shekel equivalent',
+      net: 'Net (₪)',
+      vatDue: (p) => `VAT ${p}% (₪)`,
+      total: 'Total (₪)',
+      rateOfficial: (rate, date) => `Bank of Israel representative rate: ${rate} (${date})`,
+      rateIssuer: (rate, date) => `Rate set by the issuer: ${rate} (${date})`,
+      exportLegend: 'VAT at 0% under section 30(a)(5) of the VAT Law · export of services',
+    },
     total: 'Total due',
     totalCredit: 'Total credited',
     received: 'Total received',

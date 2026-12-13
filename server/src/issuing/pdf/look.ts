@@ -271,6 +271,15 @@ export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node {
         },
       },
       ...(vm.pricesIncludeVat ? [k.label(vm.labels.vatIncluded, { margin: [8, 3, 8, 0] })] : []),
+      // MUT-1867: the shekel equivalent under the grand total, then the rate line; the export legend last.
+      ...(vm.shekel
+        ? [
+            k.label(vm.shekel.heading, { margin: [8, 6, 8, 1] }),
+            { table: { widths: ['*', 'auto'], body: vm.shekel.rows.map((r) => [k.text(r.label), k.num(r.value, { alignment: k.end })]) }, rtl: k.rtl, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 1.5, paddingBottom: () => 1.5 } },
+            k.label(vm.shekel.rate, { margin: [8, 2, 8, 0] }),
+          ]
+        : []),
+      ...(vm.legend ? [k.label(vm.legend, { margin: [8, 4, 8, 0] })] : []),
     ],
   };
   return k.row([SPACER, table], 0);
