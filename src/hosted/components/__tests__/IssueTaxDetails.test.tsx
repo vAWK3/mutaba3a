@@ -69,6 +69,7 @@ describe('the owner fixes the tax details where they are (MUT-1856)', () => {
     });
     const drawer = await open(user);
     expect(await drawer.findByTestId('tax-details-card')).toBeInTheDocument();
+    expect(drawer.getByTestId('missing-mark')).toBeInTheDocument();
     expect(drawer.queryByTestId('issue-blocked')).toBeNull();
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('tax_details_required_shown', { role: 'owner', missing_count: 2, malafat: false }));
     await fill(user, drawer);

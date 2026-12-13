@@ -3046,3 +3046,7 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 `ShekelEquivalent` (the group under a foreign document's totals: net, VAT, total in shekels from the preview's `fx`, the rate row with Change), `RateOverridePopover` (the person's own rate: LTR field, live draft, reference tinted past 10%, Done, Use the official rate), `ClientCountryAsk` and `VatTreatmentChip` (`ClientCountry.tsx`: the one-time country question and the 0%-export chip). `useIssuingRules` / `issuableCurrency` / `rateDistance` (`data/issuingRules.ts`): the gate is `/v1/issuing/rules` listing foreign currencies.
 ### Server: people directory (MUT-1882)
 `server/src/platform/people` (`PeopleService`, `peopleRoutes({door})`, `peopleEventOfChange`) with `store.directory` (memory and Prisma). Reuse it for anything that needs who works where; payroll's repository composes the same rows. `partnerServiceAuth` and `partnerTenant` (`server/src/routes/partner-provisioning.ts`, `auth/middleware.ts`) are the app door's guards.
+
+### MissingMark (MUT-1853)
+**Location**: `src/hosted/components/MissingMark.tsx`
+**Purpose**: the `missing` icon for tax details still owed before a business profile can issue; picks `MissingRtlIcon` in right-to-left reading. Decoration, or an image named by `label`. Used by `MissingTaxDetailsCard` and the profile page's Business details row.
