@@ -46,6 +46,8 @@ export function describeLedgerStoreSecurityContract(name: string, makeStore: () 
       expect([...counts].sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
       expect(await store.security.countFailure('ip', key, at(20))).toBe(1);
       expect(await store.security.countFailure('site', key, window)).toBe(1);
+      // MUT-710: forged Tax Authority callbacks are counted apart from failed sign-ins.
+      expect(await store.security.countFailure('callback', key, window)).toBe(1);
     });
 
     it('lists unseen alerts newest first, marks seen through a time, and tracks the last mail per kind', async () => {

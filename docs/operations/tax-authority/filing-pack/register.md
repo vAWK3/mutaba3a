@@ -1,0 +1,36 @@
+# Register of the four Tax Authority applications (MUT-1885, epic MUT-1884)
+
+One row per application. Update the row the day something happens; never delete a row. States: **not started · form ready · filed · approved · rejected**. "Form ready" means the form in `forms/` is filled and waits only on the ⚠ values in `applicant.md` and on its blockers.
+
+Last updated: 2026-12-13.
+
+| # | Application | Form | Form file | Tax year target | State | Date filed | Spec document and version | Certificate / approval number | Registered software version | Blockers |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Computerized bookkeeping software (Instruction 36, Appendix E; unified file 1.31) | טופס 511 + תוספת 1 | `forms/01-bookkeeping-registration.md`; answers in `../registration/form-511-draft.md` | n/a (the registration has no tax year) | form ready (MUT-567 In Progress) | — | the unified-file spec; simulator summary 2026-12-04 (`../uniform-file/`) | — | 1.0.0 proposed | ⚠ applicant values; accountant answers 1–5 (MUT-567); re-run the simulator after MUT-1156; Form 511 draft rows marked ⚠ |
+| 2 | Electronic Form 101 system | 0101/130 א | `forms/02-form-101-registration-0101-130a.md` | **2028** proposed (Basel decides, MUT-1888). Deadline: 4 months before the end of the preceding tax year, so **2027-08-31**. 2027's was 2026-08-31 and has passed | not started | — | not written yet; written from the built system (MUT-1887); `.claude/designs/mut-1887-electronic-form-101.md` | — | — | MUT-1887 built; MUT-1888 decision on 2028 vs late acceptance for 2027; ⚠ applicant values |
+| 3 | Remote signing of the client's annual report (client with their representative) | 125 | `forms/03-remote-signing-form-125.md` | none stated on the form | not started | — | not written yet | — | — | MUT-1889: the remote-signing rules are not supplied yet; ⚠ applicant values |
+| 4 | Helper software for annual reports and appendices (Instruction 6/2002) | בקשה לאישור תוכנה חיצונית | `forms/04-annual-reports-software-6-2002.md` | per tax year, ⚠[annual_reports_tax_year] | not started | — | not written yet | — | — | the annual-reports story (needs the ledger, MUT-1277); section 4's list of reports; ⚠ applicant values |
+
+## Rules this register keeps
+
+- A spec document's version is the version of the system it describes, and is recorded here when the form is sent (the sent copy is kept next to the form, never edited after).
+- After an approval, name the system in MTB3A's marketing **only once it is listed** by the Tax Authority.
+- The Tax Authority may withdraw an approval at any time (Form 101 rules, ב.3.ג). An approval is not a confirmation that the rules are met (ב.3.ד).
+- The approvals cover form structure and rules, not the correctness of tax calculations (epic MUT-1884, out of scope).
+- A changed version of the software may need a notice or re-registration: the accountant's answer 1 on MUT-567 decides; record it in the row when it arrives.
+
+## Open questions for the Tax Authority or the pilot accountant
+
+Checklist with Hebrew draft inquiries: the artifact "Tax Authority questions for the pilot accountant" (https://claude.ai/artifact/3XXLpWnww57onFSyvQurTE). Answers are recorded here with the date and who answered.
+
+| # | Application | Question | Why it matters | Asked | Answer | Answered by / date |
+|---|---|---|---|---|---|---|
+| Q1 | 2 (Form 101) | May Narabnd's certificate sign the Form 101 PDF for the employer, or must the employer's own approved electronic signature be used (rule ב.2.ח; relaxations in ב.3.ה)? | Decides the signing design (MUT-1887 brief §10, options A/B/C) and must be answered before the system spec document is written | not yet (draft Hebrew inquiry ready, needs the signatory's name) | — | — |
+
+## Dates
+
+| Date | What |
+|---|---|
+| 2026-12-13 | Epic MUT-1884 made the top priority; shared record, four forms and this register created (MUT-1885) |
+| 2026-12-04 | Uniform file passed the simulator, B100 journal included (application 1) |
+| 2027-08-31 | Last day to file application 2 for tax year 2028 |

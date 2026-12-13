@@ -104,6 +104,8 @@ export interface EarlierOptions {
   limit: number | null;
   /** One address only (case-insensitive): the test send to the owner before the full run. */
   only?: string | null;
+  /** With `only`: send again to an account already mailed, under a one-off key; the account stays claimed, so the full run still skips it. */
+  again?: boolean;
 }
 
 interface Todo {
@@ -129,7 +131,7 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
   }
   const claimed = await deps.sentKeys(candidates.flatMap(({ person, audience }) => [keyOf(audience, person.id), welcomeKeyOf(person.id)]));
   const todo = candidates.filter(({ person, audience }) => {
-    if (claimed.has(welcomeKeyOf(person.id)) || claimed.has(keyOf(audience, person.id))) {
+    if (!options.again && (claimed.has(welcomeKeyOf(person.id)) || claimed.has(keyOf(audience, person.id)))) {
       bump(skipped, 'already-mailed');
       return false;
     }
@@ -165,7 +167,7 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
   let left = batch.length;
   for (const { person, audience } of batch) {
     const locale = localeOf(person.locale);
-    const idempotencyKey = keyOf(audience, person.id);
+    const idempotencyKey = options.again ? `${keyOf(audience, person.id)}:again:${Date.now()}` : keyOf(audience, person.id);
     const origin = links.portalOrigin.replace(/\/+$/, '');
     const site = links.websiteOrigin.replace(/\/+$/, '');
     const result =
@@ -202,9 +204,13 @@ export function checkTemplates(): void {
 }
 
 async function main(argv: string[]): Promise<number> {
-  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, 'dry-run': { type: 'boolean', default: false }, 'created-before': { type: 'string' }, limit: { type: 'string' }, only: { type: 'string' } } });
+  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, 'dry-run': { type: 'boolean', default: false }, 'created-before': { type: 'string' }, limit: { type: 'string' }, only: { type: 'string' }, again: { type: 'boolean', default: false } } });
   if (values.apply && values['dry-run']) {
-    console.error('usage: npm run mail:earlier-accounts -- [--dry-run | --apply] [--created-before ISO] [--limit N] [--only EMAIL]');
+    console.error('usage: npm run mail:earlier-accounts -- [--dry-run | --apply] [--created-before ISO] [--limit N] [--only EMAIL [--again]]');
+    return 2;
+  }
+  if (values.again && !values.only) {
+    console.error('[earlier:mail] --again needs --only EMAIL: a second copy goes to one account, never to everyone.');
     return 2;
   }
   const createdBefore = values['created-before'] ? new Date(values['created-before']) : new Date();
@@ -285,7 +291,7 @@ async function main(argv: string[]): Promise<number> {
           }) as unknown as EarlierMailer;
         },
       },
-      { apply: values.apply ?? false, createdBefore, limit, only: values.only ?? null },
+      { apply: values.apply ?? false, createdBefore, limit, only: values.only ?? null, again: values.again ?? false },
     );
   } finally {
     await prisma.$disconnect();
