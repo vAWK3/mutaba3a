@@ -151,7 +151,7 @@ h2.sh{font-size:17px;margin:24px 0 0}
 [dir="rtl"] .drawer{left:0} [dir="ltr"] .drawer{right:0}
 .drawer .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);min-height:58px}
 .drawer .hd h3{margin:0;font-size:18px;flex:1}
-.drawer .bd{flex:1;overflow:hidden;padding:16px 18px}
+.drawer .bd{flex:1;overflow:auto;padding:16px 18px;scrollbar-width:thin}
 .drawer .ft{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;justify-content:flex-end;align-items:center;background:var(--canvas)}
 .drawer .ft .sp{flex:1}
 .desk-page{padding:22px 28px}
@@ -162,13 +162,13 @@ h2.sh{font-size:17px;margin:24px 0 0}
 .under{padding:18px 28px;display:grid;gap:10px}
 .under .ghost{height:44px;border-bottom:1px solid var(--line);color:var(--ink2);font-size:14px;display:flex;align-items:center}
 /* phone */
-.phone{width:390px;height:844px;border-radius:44px;border:10px solid var(--bezel);background:var(--canvas)}
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid var(--bezel);background:var(--canvas);display:flex;flex-direction:column}
 .phone .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600}
 .phone .nav{height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:600}
 .phone .nav .t{flex:1;text-align:center;font-size:17px}
 .phone .nav .bk{min-width:70px;color:var(--primary-solid);font-size:15px;display:flex;align-items:center;gap:2px}
 .phone .ppill{display:flex;justify-content:center;margin:-4px 0 6px}
-.phone .body{padding:6px 14px 120px;display:block}
+.phone .body{padding:6px 14px 110px;display:block;flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
 .phone .bottom{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 26px;background:linear-gradient(transparent,var(--canvas) 30%);display:flex;gap:10px;align-items:center}
 .phone .bottom .btn{flex:1}
 .phone .fld{margin-bottom:10px}
@@ -304,7 +304,7 @@ function fld(label, val, o){
   var cls = 'fld' + (o.short ? ' short' : '') + (o.mid ? ' mid' : '');
   var ic = 'inp' + (o.num ? ' ltr' : '') + (o.warn ? ' warn' : '') + (o.focus ? ' focus hot' : '') + (o.sel ? ' sel' : '');
   var inner = val ? (o.num ? numv(val) : val) : '';
-  return '<div class="' + cls + '"><label>' + label + (o.mark || '') + '</label><div class="' + ic + '">' + inner + (o.trail || '') + '</div>' + (o.err ? '<div class="err">' + o.err + '</div>' : '') + '</div>';
+  return '<div class="' + cls + '">' + (label ? '<label>' + label + (o.mark || '') + '</label>' : '') + '<div class="' + ic + '">' + inner + (o.trail || '') + '</div>' + (o.err ? '<div class="err">' + o.err + '</div>' : '') + '</div>';
 }
 function mark(t){ return '<span class="mark">' + t + '</span>'; }
 function chips(list, on){ return '<div class="chips">' + list.map(function(x){ return '<span class="chip' + (x[0] === on ? ' on' : '') + '">' + x[1] + '</span>'; }).join('') + '</div>'; }
@@ -363,7 +363,7 @@ function bodyB(ctx, t, openGroup){
   if (ctx.miss) h += summaryLine(t);
   h += grpHead(s.gName, openGroup === 'name' ? '' : s.edit) + rows([[s.legal, d.legal], [s.trade, d.trade]]);
   if (openGroup === 'type') {
-    h += grpHead(s.gType, '') + '<div class="rg edit">' + fld(s.gType, s.types[t], {sel:1, focus:1}) + trackChips(t) + actChips(t) + '</div>';
+    h += grpHead(s.gType, '') + '<div class="rg edit">' + fld('', s.types[t], {sel:1, focus:1}) + trackChips(t) + actChips(t) + '</div>';
   } else {
     var tr = [[s.gType, s.types[t]]];
     if (DEALER(t)) tr.push([s.track, d.track === 'R' ? s.trR : s.trS]);
@@ -394,11 +394,12 @@ function bodyC(ctx, t){
   }
   h += '<div class="sec"><h4>' + s.gName + '</h4>' + fld(s.legal, d.legal, {mid:!ctx.phone}) + fld(s.trade, d.trade, {mid:!ctx.phone}) + '</div>';
   var nums = [];
-  if (takesCompany(t)) nums.push(ctx.miss ? fld(s.company, '', {num:1, short:!ctx.phone, warn:1}) : fld(s.company, d.cn, {num:1, short:!ctx.phone}));
-  if (takesId(t)) nums.push(ctx.miss && DEALER(t) ? fld(s.idn, '', {num:1, short:!ctx.phone, warn:1}) : idField({phone:ctx.phone}, t));
-  h += '<div class="sec"><h4>' + s.gType + '</h4><div class="tcard">' + typeSeg(t, ctx.phone) + trackChips(t) + '<div class="div"></div>' + pairWrap(nums, ctx.phone) + '</div></div>';
+  /* A field shown in the missing card is not repeated below. */
+  if (takesCompany(t) && !ctx.miss) nums.push(fld(s.company, d.cn, {num:1, short:!ctx.phone}));
+  if (takesId(t) && !(ctx.miss && DEALER(t))) nums.push(idField({phone:ctx.phone}, t));
+  h += '<div class="sec"><h4>' + s.gType + '</h4><div class="tcard">' + typeSeg(t, ctx.phone) + trackChips(t) + (nums.length ? '<div class="div"></div>' + pairWrap(nums, ctx.phone) : '') + '</div></div>';
   h += '<div class="sec"><h4>' + s.gNumbers + '</h4>' + whField(ctx) + vatLink() + actChips(t) + '</div>';
-  h += '<div class="sec"><h4>' + s.gAddress + '</h4>' + (ctx.miss ? fld(s.street, d.street, {mid:!ctx.phone}) + fld(s.city, '', {short:!ctx.phone, warn:1}) : streetCity(ctx, t)) + '</div>';
+  h += '<div class="sec"><h4>' + s.gAddress + '</h4>' + (ctx.miss ? fld(s.street, d.street, {mid:!ctx.phone}) : streetCity(ctx, t)) + '</div>';
   if (ctx.who !== 'accountant') h += transferRow();
   return h;
 }
@@ -466,7 +467,7 @@ function renderDesk(){
     var ctx = {miss: i === 1, changed: i === 2, offline: i === 2, who:'owner', focusFirst: i === 1};
     var og = i === 0 ? 'type' : (i === 2 ? null : null);
     ctx.bOpen = st.opt === 'B' && (og || ctx.miss);
-    h = deskTop(false) + '<div class="settings dim">' + settingsList('bd') + '<div class="pane"><h2>' + s.inv + '</h2><div class="under"><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div></div></div></div>' +
+    h = deskTop(false) + '<div class="desk-page dim"><div class="ph"><h2>' + s.pill[0] + '</h2></div><div class="under" style="padding:0"><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div></div></div>' +
       drawer(s.title, body(ctx, t, og), footerFor(ctx));
   } else if (i === 3) {
     var d = seedOf(t);
@@ -563,7 +564,12 @@ function notesHtml(){
    '<li>Next stays off while identity is incomplete; the server answers <code>TAX_IDENTITY</code>.</li></ul></section>' +
    '<section><h2>Icons (custom set only)</h2><ul>' +
    '<li>In the set: MissingMark, AddIcon, LockIcon, CloseIcon, EditIcon, ChevronIcon, OfficeWroteMark.</li>' +
-   '<li>Missing: none. No per-type glyphs are proposed; if Basel wants them on the type control, that is a Claude Design brief.</li></ul></section>';
+   '<li>Missing: none. No per-type glyphs are proposed; if Basel wants them on the type control, that is a Claude Design brief.</li></ul></section>' +
+   '<section><h2>Questions for Basel</h2><ul>' +
+   '<li><b>A, B or C?</b> Recommended: B.</li>' +
+   '<li><b>ID number in Invoicing step 1:</b> show a dealer’s ID in full? Recommended: no, masked (last 4) in the row; the letterhead preview keeps the full printed number.</li>' +
+   '<li><b>Rename step 1</b> («بيانات المصلحة» beside «تفاصيل المصلحة»)? Recommended: «التواصل» / Contact details / פרטי התקשרות (DRAFT).</li>' +
+   '<li><b>Track explainer lines</b> under Regular / Small business: remove? Recommended: yes (minimal copy); a Guide can explain the tracks.</li></ul></section>';
 }
 
 document.addEventListener('click', function(e){
