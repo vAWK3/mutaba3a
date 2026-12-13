@@ -157,6 +157,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       const now = c.get('now')();
       const { code, state, error } = c.req.valid('query');
       const claim = state ? readState(ta.stateSecret, state, now) : null;
+      if (!claim && (state || code)) await ta.alerts?.connectCallbackRejected(c);
       // The Tax Authority sends `error` (access_denied) when the owner declines; nothing is exchanged then.
       let outcome: 'connected' | 'refused' | 'failed' | 'plan' = claim && error ? 'refused' : 'failed';
       // MUT-736: the plan may have changed since Connect; on one without the connection nothing is exchanged or stored.

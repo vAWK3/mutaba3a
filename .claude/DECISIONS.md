@@ -8562,6 +8562,8 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 5. Incidents (`security_incidents`) are opened automatically with a dedupe key and closed only by the operator, with a note; the subject is a plain id cleared by an account purge. A refused Tax Authority refresh (`invalid_grant` or 400/401/403) is high, a credential-stuffing burst high, a second-step lockout medium, a lockout or operator reset low.
 6. The operator is paged by Cloud Monitoring log-match policies on the two lines (`monitoring.tf` `security`), tested by `security_alerts.tftest.hcl`.
 
+7. *Addendum 2026-12-13 (MUT-710 gaps 2–3):* a Tax Authority callback whose `state` is forged, replayed or expired names no person, so nothing is mailed; it writes an `auth_event` `tax_authority.connect_failed` (`outcome: bad_state`), is counted per keyed IP digest in the same 10-minute windows (scope `callback`), and at `ATTACK_CALLBACK_FAILURES` (default 10) opens one high incident `tax_authority_callback_forged` and logs `security.attack_suspected` (`callback:<n>`), which decision 6's policy already pages on.
+
 **Consequences.** One extra row write per failed sign-in and one upsert per successful one. A second phone with the same app build isn't a "new device" until the app names its platform in its User-Agent (tech debt filed). The register is the start of the procedure; Jira `security-incident` issues are opened by the operator for medium and high rows.
 
 ## ADR-395: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)

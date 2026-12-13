@@ -67,11 +67,15 @@ function CategoryBar({ row, currency, pressed, onToggle, reducedMotion, meta, de
         {detail && <span className="hp-catbar-detail">{detail}</span>}
       </span>
       <span className="hp-catbar-amount">
-        <DecimalAmount value={row.total} currency={currency} /> · {row.share}%{meta && <span className="hp-catbar-meta">{meta}</span>}
+        <DecimalAmount value={row.total} currency={currency} />
+        {!row.credit && <> · {row.share}%</>}
+        {meta && <span className="hp-catbar-meta">{meta}</span>}
       </span>
-      <span className="hp-catbar-track" aria-hidden="true">
-        <span ref={fill} className="hp-catbar-fill" />
-      </span>
+      {!row.credit && (
+        <span className="hp-catbar-track" aria-hidden="true">
+          <span ref={fill} className="hp-catbar-fill" />
+        </span>
+      )}
     </>
   );
   if (!onToggle) return <div className={className}>{content}</div>;

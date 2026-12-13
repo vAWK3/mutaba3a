@@ -298,7 +298,7 @@ export interface AppDependencies {
   /** MUT-710 (D5): the per-person budget for emailed two-step codes (10 an hour). Absent = that default, in process. */
   twoFactorMailLimiter?: RateLimiter;
   /** MUT-1151 (ADR-420): failed sign-ins per 10 minutes that open an incident (per IP, site-wide); absent = ATTACK_POLICY. */
-  attackThresholds?: { ipFailures?: number; siteFailures?: number };
+  attackThresholds?: { ipFailures?: number; siteFailures?: number; callbackFailures?: number };
   /** MUT-1151: the attack detector, built by the app when absent (index.ts passes it so the hourly prune reaches it). */
   securityAlerts?: SecurityAlerts;
   /** Sign-in lockout state (in process, one instance until TD-017). */

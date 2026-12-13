@@ -778,7 +778,7 @@ export interface SecurityRepository {
    */
   recordDevice(userId: string, deviceDigest: string, at: Date): Promise<'first' | 'new' | 'known'>;
   /** Adds one failure to the (scope, key, window) counter and returns the count after it. Atomic across instances. */
-  countFailure(scope: 'ip' | 'site', key: string, windowStart: Date): Promise<number>;
+  countFailure(scope: 'ip' | 'site' | 'callback', key: string, windowStart: Date): Promise<number>;
   addAlert(input: { userId: string; kind: SecurityAlertKind; profileId: string | null; details: SecurityAlertRecord['details']; at: Date }): Promise<SecurityAlertRecord>;
   /** True when an alert of this kind was mailed to the person at or after `since` (one mail per kind per hour). */
   mailedSince(userId: string, kind: SecurityAlertKind, since: Date): Promise<boolean>;
