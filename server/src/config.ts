@@ -1,5 +1,5 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
-import { BOI_RATES_DEFAULT_URL } from './jurisdictions/il/representative-rate.js';
+import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
