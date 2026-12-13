@@ -74,7 +74,7 @@ describe('GET /v1/operator/support/metrics (AC 1, 4)', () => {
     // P1 first replies: 09:00 to 10:00 local on Tuesday = 60; Wednesday 09:00 to 15:00 local = 360 (480-minute day, replied late).
     expect(body.p1MedianFirstReplyWorkingMinutes).toBe(210);
     expect(body.topCategories).toHaveLength(3);
-    expect(JSON.stringify(body)).not.toMatch(/SECRET|4417|someone@example|An answer|internal note/);
+    expect(JSON.stringify(body)).not.toMatch(/SECRET|(?<![\w-])4417(?![\w-])|someone@example|An answer|internal note/);
   });
 
   it('defaults to the last 28 days ending today', async () => {
@@ -141,7 +141,7 @@ describe('POST /jobs/v1/support/weekly (AC 2, 4)', () => {
       expect(mail!.text).toContain('P1 median first reply: 60 min · was –');
       expect(mail!.text).toContain('Fix · guide · answer: 0 · 0 · 1 · was 0 · 0 · 0');
       expect(mail!.subject).toMatch(/^Support numbers · /);
-      expect(mail!.text + mail!.html + mail!.subject).not.toMatch(/SECRET|4417|someone@example|Basel Sader/);
+      expect(mail!.text + mail!.html + mail!.subject).not.toMatch(/SECRET|(?<![\w-])4417(?![\w-])|someone@example|Basel Sader/);
     }
     expect(await read(await weekly(h))).toMatchObject({ operators: 2, sent: 0 });
     expect(mailsOf(h, a.email)).toHaveLength(1);

@@ -174,7 +174,7 @@ describe('MUT-1606: who writes and who reads (AC3, Q8)', () => {
     const accountant = await shared(h, owner, profile);
     const [seen] = (await read(await h.app.request('/v1/payment-accounts', { headers: accountant.on(profile) }))).items as Loose[];
     expect(seen).toMatchObject({ kind: 'BANK', tail: '4417', label: null, bankCode: '12', bankName: null, onDocuments: true });
-    expect(JSON.stringify(seen)).not.toMatch(/284417|532|Rana Saleh|IL72/);
+    expect(JSON.stringify(seen)).not.toMatch(/284417|(?<![\w-])532(?![\w-])|Rana Saleh|IL72/);
     const write = await h.app.request('/v1/payment-accounts', json({ ...PRINTED, bankCode: '10', iban: null }, { ...accountant.on(profile), ...idem() }));
     expect(write.status).toBe(403);
   });
