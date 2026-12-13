@@ -1131,6 +1131,13 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
 }
 
+/** MUT-1886: the registration certificate number is still the placeholder while the Tax Authority's production connection is on. */
+export const UNREGISTERED_SOFTWARE_NUMBER = '00000000';
+export function registrationNumberWarning(config: Pick<Config, 'TAX_AUTHORITY_ENV' | 'UNIFORM_FILE_REGISTRATION_NUMBER'>): string | undefined {
+  if (config.TAX_AUTHORITY_ENV !== 'production' || config.UNIFORM_FILE_REGISTRATION_NUMBER !== UNREGISTERED_SOFTWARE_NUMBER) return undefined;
+  return 'UNIFORM_FILE_REGISTRATION_NUMBER is 00000000 while TAX_AUTHORITY_ENV=production: set the certificate number when it arrives (A000 1006)';
+}
+
 /** MUT-441 (R8): the read job's audience; unset = the API's own origin. */
 export function readOidcAudience(config: Pick<Config, 'READ_OIDC_AUDIENCE' | 'API_ORIGIN'>): string | undefined {
   return config.READ_OIDC_AUDIENCE ?? config.API_ORIGIN;

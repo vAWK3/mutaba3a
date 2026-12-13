@@ -7,7 +7,7 @@ import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
-import { loadConfig, readOidcAudience, twoFactorSealKeys } from './config.js';
+import { loadConfig, readOidcAudience, registrationNumberWarning, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
 import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
@@ -554,6 +554,8 @@ const app = createApp({
 if (localAttachments) logger.warn({ dir: config.ATTACHMENTS_DIR }, 'ATTACHMENTS_DRIVER=local: attachments are stored on this machine (dev and QA only)');
 else if (!config.ATTACHMENTS_BUCKET) logger.warn('ATTACHMENTS_BUCKET is not set (nor ATTACHMENTS_DRIVER=local); attachments routes answer 503');
 if (!stripe) logger.warn('STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET are not set; the Stripe webhook, reconcile and billing sessions answer 503');
+const registrationWarning = registrationNumberWarning(config);
+if (registrationWarning) logger.warn(registrationWarning);
 if (!config.MUTABA3A_JOB_TOKEN) logger.warn('MUTABA3A_JOB_TOKEN is not set; /jobs/* answers 503');
 if (receiptReading) logger.info({ dispatch: config.READ_QUEUE ? 'cloud-tasks' : 'inline' }, 'SERVER_OCR is on; every uploader\'s receipts are read');
 if (!receiptReadVerifier) logger.info('READ_OIDC_AUDIENCE/API_ORIGIN or READ_INVOKER_SA/SWEEP_INVOKER_SA are not set; POST /jobs/v1/receipts/read answers 503');
