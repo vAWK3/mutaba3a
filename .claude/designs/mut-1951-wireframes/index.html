@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1951 Client Add</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: control bar, then a stage with the desktop portal frame beside the phone frame, notes below. */
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#5E566F;
+  --primary:#795DBA; --primary-solid:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --butter:#F6E8B3; --butter-ink:#67450A; --rose:#FFCED5; --rose-ink:#742B35;
+  --border-strong:#C9C2D6; --overlay:rgba(60,45,90,.40); --shadow:0 12px 40px rgba(60,45,90,.18); --hot:#795DBA;
+  --font:"IBM Plex Sans Arabic", "IBM Plex Sans Hebrew", system-ui, sans-serif; --mono:"IBM Plex Mono", "IBM Plex Sans Hebrew", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --butter:#57451E; --butter-ink:#F0DE99; --rose:#62313A; --rose-ink:#FFC2CB;
+    --border-strong:#5E5570; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5); --hot:#BCA9F7; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --butter:#57451E; --butter-ink:#F0DE99; --rose:#62313A; --rose-ink:#FFC2CB;
+  --border-strong:#5E5570; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5); --hot:#BCA9F7; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 var(--font);overflow-x:hidden}
+button{font:inherit;color:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.wrap{max-width:1640px;margin:0 auto;padding-block:16px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
+.ctl h1{font-size:20px;margin:0;margin-inline-end:auto;font-weight:700;text-wrap:balance}
+.ctl h1 small{font-weight:400;color:var(--ink2);font-size:13px;margin-inline-start:8px}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grp>span{font-size:13px;color:var(--ink2)}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.seg button:focus-visible,.sbtn:focus-visible,.steps button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:12px;display:grid;gap:4px}
+.thesis .meta{font-size:13px;color:var(--ink2)}
+.rec{justify-self:start;display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;font-size:12px;padding:1px 10px;margin-inline-start:8px;font-weight:600}
+.draft{display:inline-block;background:var(--butter);color:var(--butter-ink);border-radius:999px;font-size:12px;padding:1px 10px;font-weight:600}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.steps button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:44px;text-align:start}
+.steps button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media (max-width:1200px){.stage{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;min-width:0}
+figcaption{font-size:13px;color:var(--ink2);margin-bottom:6px}
+.fw{position:relative;width:100%;overflow:hidden}
+.fi{position:absolute;top:0;left:0;transform-origin:top left}
+.notes{margin-top:18px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.notes section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-width:0}
+.notes h2{font-size:16px;margin:0 0 6px}
+.notes ul{margin:0;padding-inline-start:18px;font-size:14px}
+.notes li{margin:3px 0}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-top:18px}
+.tbl table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+.tbl th,.tbl td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font-weight:600;color:var(--ink2);font-size:13px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.good{color:var(--mint-ink)}
+/* ---------- inside frames ---------- */
+.frame{background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-size:15px}
+.ico{display:inline-flex;align-items:center;justify-content:center;border:1px dashed currentColor;border-radius:6px;font-size:9px;line-height:1.1;padding:1px 3px;opacity:.75;white-space:nowrap;vertical-align:middle;font-family:var(--mono)}
+.hot{outline:2px dashed var(--hot);outline-offset:3px;animation:hotp 1.6s ease-in-out infinite}
+@keyframes hotp{50%{outline-color:transparent}}
+@media (prefers-reduced-motion: reduce){.hot{animation:none}}
+.btn{border:0;border-radius:999px;padding:0 18px;min-height:44px;font-weight:600;background:var(--primary-solid);color:var(--on-primary);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sec{background:transparent;border:1px solid var(--border-strong);color:var(--ink)}
+.btn[disabled]{opacity:.45}
+.lnk{color:var(--primary-solid);font-weight:600;font-size:14px;white-space:nowrap}
+:root[data-theme="dark"] .lnk{color:var(--primary)}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld label{font-size:13px;color:var(--ink2)}
+.inp{background:var(--field);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:8px 12px;display:flex;align-items:center;gap:8px}
+.inp.focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent)}
+.inp .ph{color:var(--ink2)}
+.inp.ltr{direction:ltr;justify-content:flex-end}
+[dir="ltr"] .inp.ltr{justify-content:flex-start}
+.hint{font-size:12px;color:var(--ink2)}
+.found{font-size:13px;color:var(--mint-ink);background:var(--mint);border-radius:8px;padding:4px 10px;display:inline-flex;gap:6px;align-items:center;margin:-4px 0 12px}
+.kind{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;margin-bottom:12px}
+.kind span{padding:6px 16px;border-radius:999px;font-size:14px}
+.kind span.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dropdown{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-top:4px;overflow:hidden}
+.dropdown div{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.dropdown div:last-child{border-bottom:0}
+.dropdown .new{color:var(--primary-solid);font-weight:600}
+:root[data-theme="dark"] .dropdown .new{color:var(--primary)}
+.folded{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.folded .who{font-weight:600}
+.sub{color:var(--ink2);font-size:13px}
+.alline{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:14px;color:var(--ink);background:var(--field);border-radius:10px;padding:8px 10px;flex-wrap:wrap}
+.alline .txt{flex:1 1 180px}
+.panel-al{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);font-size:14px;margin-bottom:12px}
+.lines{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);margin-bottom:12px}
+.lines .l{display:flex;justify-content:space-between;gap:8px}
+.tot{display:grid;gap:2px;font-size:14px}
+.tot div{display:flex;justify-content:space-between}
+.tot .g{font-weight:700;font-size:16px}
+.dim{opacity:.38;filter:saturate(.6)}
+/* desktop */
+.desk{width:1180px;height:760px;border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.desk .top{height:52px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:16px;font-size:14px;color:var(--ink2)}
+.desk .page{padding:20px 24px}
+.desk .page h2{margin:0 0 12px;font-size:22px}
+.desk .pagerow{height:46px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;color:var(--ink2);font-size:14px}
+.ov{position:absolute;inset:0;background:var(--overlay)}
+.drawer{position:absolute;top:0;bottom:0;width:520px;background:var(--surface);display:flex;flex-direction:column;box-shadow:var(--shadow)}
+[dir="rtl"] .drawer{left:0} [dir="ltr"] .drawer{right:0}
+.drawer.back{transform:translateX(0)}
+[dir="rtl"] .drawer.under{left:0;transform:translateX(-0px)}
+.drawer .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);min-height:58px}
+.drawer .hd h3{margin:0;font-size:18px;flex:1}
+.drawer .bd{flex:1;overflow:hidden;padding:16px 18px}
+.drawer .ft{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;justify-content:flex-end;align-items:center}
+.drawer .ft .sp{flex:1}
+.backlnk{display:inline-flex;align-items:center;gap:6px;color:var(--primary-solid);font-weight:600;font-size:14px}
+:root[data-theme="dark"] .backlnk{color:var(--primary)}
+.inpanel{border:1.5px solid var(--primary);border-radius:14px;padding:12px 14px;background:color-mix(in srgb, var(--lav) 35%, var(--surface));margin-top:8px}
+.inpanel h4{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+/* phone */
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #17121f;background:var(--canvas)}
+.phone .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600}
+.phone .nav{height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:600}
+.phone .nav .t{flex:1;text-align:center;font-size:17px}
+.phone .body{padding:8px 14px;display:grid;gap:10px;align-content:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.card .cap{font-size:12px;color:var(--ink2);margin-bottom:4px}
+.phone .bottom{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 26px;background:linear-gradient(transparent,var(--canvas) 30%);display:flex}
+.phone .bottom .btn{flex:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:56px;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:var(--shadow)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--border-strong);margin:8px auto}
+.phone .fld{margin-bottom:10px}
+.phone .inp{min-height:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="ctl"><h1>MUT-1951 · Add a client while issuing <small>three alternatives · pick one</small></h1>
+<div class="grp"><span>Option</span><div class="seg"><button data-opt="A">A · Inline panel</button><button data-opt="B">B · Drawer over drawer</button><button data-opt="C">C · Second view ★</button></div></div>
+<div class="grp"><span>Language</span><div class="seg"><button data-lang="ar">ع</button><button data-lang="en">EN</button><button data-lang="he">עב</button></div></div>
+<div class="grp"><span>Theme</span><div class="seg"><button data-theme="auto" aria-pressed="true">Auto</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div></div>
+</div>
+<div class="thesis" id="thesis"></div>
+<div class="steps" id="steps"></div>
+<p id="cap" style="margin:0 0 10px;font-size:15px"></p>
+<div class="stage">
+<figure><figcaption id="deskcap"></figcaption><div class="fw"><div class="fi" id="desk"></div></div></figure>
+<figure><figcaption id="phonecap"></figcaption><div class="fw"><div class="fi" id="phone"></div></div></figure>
+</div>
+<div class="notes" id="notes"></div>
+<div class="tbl"><table>
+<thead><tr><th>Judged against /apple-design</th><th>A · Inline panel</th><th>B · Drawer over drawer</th><th>C · Second view ★</th></tr></thead>
+<tbody>
+<tr><td>Spatial consistency (anchored origin, same path in and out)</td><td class="good">Best: grows from the field, folds into it</td><td>Weak: second surface from the edge</td><td class="good">Good: push forward, back lands in the field</td></tr>
+<tr><td>Focus and simplicity (one task, one primary action)</td><td>Weak: long form inside the draft; two primary buttons in view</td><td class="good">Good</td><td class="good">Best: full drawer width for the form</td></tr>
+<tr><td>Familiarity</td><td class="good">Same as MUT-1853 A and the phone card</td><td class="good">Same as the Clients page drawer</td><td class="good">Same as the mark-paid snooze view and iOS navigation</td></tr>
+<tr><td>Wayfinding (never trap)</td><td>Cancel folds the panel</td><td>Two overlays, two ✕</td><td class="good">One back control naming its destination</td></tr>
+<tr><td>Draft visible while adding</td><td class="good">Yes</td><td>Dimmed, inert</td><td>One tap back</td></tr>
+<tr><td>New pattern needed</td><td class="good">No</td><td>Yes: stacked drawers</td><td class="good">No (PATTERNS: one &lt;Drawer&gt; for a drawer’s views)</td></tr>
+<tr><td>Phone, and MUT-1669’s one widget</td><td>Card grows; widget also used in a page</td><td>Sheet</td><td class="good">The same page from Clients, Capture and issuing</td></tr>
+<tr><td>Size (portal · phone)</td><td>M · S–M</td><td>M+ · M</td><td>M · M (≈S after MUT-1669)</td></tr>
+</tbody></table></div>
+<p style="font-size:14px;color:var(--ink2);margin-top:10px">Recommendation: <b style="color:var(--ink)">C</b>. The full Add client form with room for its fields, no new pattern, the draft kept by construction, and one phone page for every place that adds a client. Choose A to keep MUT-1853’s inline panel exactly as picked.</p>
+</div>
+<script>window.FIXED=null;</script>
+<script>
+const L = {
+ ar:{dir:'rtl', title:'إصدار مستند', type:'نوع المستند', taxInvoice:'فاتورة ضريبية', client:'الزبون', ph:'ابحث بالاسم أو بالرقم',
+  addRow:n=>`إضافة زبون «${n}»`, addPhone:'إضافة زبون جديد', recent:'آخر الزبائن', line:'تصميم هوية بصرية', net:'المجموع قبل الضريبة', vat:'ضريبة القيمة المضافة 18%', gross:'المجموع',
+  issue:'إصدار', previewBtn:'معاينة PDF', cancel:'إلغاء', newClient:'زبون جديد', addClientTitle:'أضف زبونًا', add:'أضف', save:'حفظ ومتابعة', back:'إصدار مستند',
+  kind:'النوع', person:'شخص', business:'مصلحة', taxId:'رقم المشتغل أو رقم الشركة', idOrVat:'رقم الهوية أو رقم المشتغل', taxHint:'تسعة أرقام.',
+  bizName:'اسم المصلحة', name:'الاسم', contact:'اسم جهة الاتصال', email:'البريد', phone:'الهاتف', address:'العنوان',
+  found:'مسجّل الشركات: مخبز الجليل م.ض.', bakery:'مخبز الجليل', addr:'شارع الحرمون 12، الناصرة', sami:'سامي خوري',
+  alTitle:'تحتاج هذه الفاتورة إلى رقم تخصيص', alNo:'لن يُطلب رقم تخصيص: لا رقم للزبون.', addNumber:'إضافة الرقم', change:'تغيير', page:'الدخل', income:'الدخل · كانون الأول',
+  steps:['١ · كتابة اسم جديد','٢ · النموذج الكامل','٣ · العودة إلى المستند','٤ · زبون بلا رقم فوق الحد','٥ · إضافة الرقم'],
+  caps:['يكتب الشخص اسمًا غير موجود. الصف الأخير يفتح النموذج ولا ينشئ شيئًا بعد.','النموذج نفسه الذي في صفحة الزبائن: النوع، الرقم مع السجل، الاسم، جهة الاتصال، البريد، الهاتف، العنوان.','يعود الزبون مختارًا: الاسم · الرقم. المسودة كما هي. فوق الحد تظهر لوحة رقم التخصيص كالمعتاد.','فاتورة ضريبية بـ 10,000 ₪ لزبون بلا رقم: سطر واحد قبل الإصدار، وزر الإصدار يبقى متاحًا.','«إضافة الرقم» يفتح النموذج نفسه لهذا الزبون، والمؤشر في حقل الرقم.'],
+  desk:'البوابة · سطح المكتب', phoneCap:'الهاتف (Flutter) · 390×844'},
+ en:{dir:'ltr', title:'Issue a document', type:'Document type', taxInvoice:'Tax invoice', client:'Client', ph:'Search by name or number',
+  addRow:n=>`Add client “${n}”`, addPhone:'Add a new client', recent:'Recent clients', line:'Brand identity design', net:'Total before VAT', vat:'VAT 18%', gross:'Total',
+  issue:'Issue', previewBtn:'Preview PDF', cancel:'Cancel', newClient:'New client', addClientTitle:'Add a client', add:'Add', save:'Save and continue', back:'Issue a document',
+  kind:'Type', person:'Person', business:'Business', taxId:'VAT file or company number', idOrVat:'ID or VAT file number', taxHint:'9 digits.',
+  bizName:'Business name', name:'Name', contact:'Contact name', email:'Email', phone:'Phone', address:'Address',
+  found:'Registrar of Companies: Galilee Bakery Ltd', bakery:'Galilee Bakery', addr:'12 Hermon St, Nazareth', sami:'Sami Khoury',
+  alTitle:'This invoice needs an allocation number', alNo:'No allocation number: the client has no number.', addNumber:'Add number', change:'Change', page:'Income', income:'Income · December',
+  steps:['1 · Type a new name','2 · The full form','3 · Back on the document','4 · No number, above the threshold','5 · Add the number'],
+  caps:['The person types a name no client has. The last row opens the form; nothing is created yet.','The same form as on the Clients page: type, number with the registry, name, contact, email, phone, address.','The client comes back selected: name · number. The draft is unchanged. Above the threshold the allocation panel shows as today.','A ₪10,000 tax invoice to a client with no number: one line before Issue; Issue stays available.','“Add number” opens the same form for this client, focus in the number field.'],
+  desk:'Portal · desktop', phoneCap:'Phone (Flutter) · 390×844'},
+ he:{dir:'rtl', title:'הפקת מסמך', type:'סוג מסמך', taxInvoice:'חשבונית מס', client:'לקוח', ph:'חיפוש לפי שם או מספר',
+  addRow:n=>`הוספת לקוח „${n}”`, addPhone:'הוספת לקוח חדש', recent:'לקוחות אחרונים', line:'עיצוב זהות חזותית', net:'סה״כ לפני מע״מ', vat:'מע״מ 18%', gross:'סה״כ',
+  issue:'הפקה', previewBtn:'תצוגה מקדימה', cancel:'ביטול', newClient:'לקוח חדש', addClientTitle:'הוספת לקוח', add:'הוספה', save:'שמירה והמשך', back:'הפקת מסמך',
+  kind:'סוג', person:'אדם', business:'עסק', taxId:'מספר עוסק או ח.פ.', idOrVat:'ת.ז. או מספר עוסק', taxHint:'9 ספרות.',
+  bizName:'שם העסק', name:'שם', contact:'איש קשר', email:'דוא״ל', phone:'טלפון', address:'כתובת',
+  found:'רשם החברות: מאפיית הגליל בע״מ', bakery:'מאפיית הגליל', addr:'רחוב החרמון 12, נצרת', sami:'סאמי ח׳ורי',
+  alTitle:'החשבונית צריכה מספר הקצאה', alNo:'לא יבוקש מספר הקצאה: ללקוח אין מספר.', addNumber:'הוספת מספר', change:'שינוי', page:'הכנסות', income:'הכנסות · דצמבר',
+  steps:['1 · הקלדת שם חדש','2 · הטופס המלא','3 · חזרה למסמך','4 · בלי מספר, מעל הסף','5 · הוספת המספר'],
+  caps:['מקלידים שם שאין ללקוח קיים. השורה האחרונה פותחת את הטופס; עדיין לא נוצר דבר.','אותו טופס כמו בדף הלקוחות: סוג, מספר עם הרשם, שם, איש קשר, דוא״ל, טלפון, כתובת.','הלקוח חוזר נבחר: שם · מספר. הטיוטה לא השתנתה. מעל הסף מוצג פאנל מספר ההקצאה כרגיל.','חשבונית מס על 10,000 ₪ ללקוח בלי מספר: שורה אחת לפני ההפקה; כפתור ההפקה נשאר זמין.','„הוספת מספר” פותח את אותו טופס ללקוח הזה, עם הסמן בשדה המספר.'],
+  desk:'פורטל · מחשב', phoneCap:'טלפון (Flutter) · 390×844'}
+};
+const OPT = {
+ A:{name:'A · Inline panel', short:'Inline panel', thesis:{
+   ar:'اللوحة تنمو تحت حقل الزبون داخل درج الإصدار، وتنطوي فيه بعد الحفظ. استمرار لما اختاره باسل في MUT-1853 (A)، مع كل حقول النموذج.',
+   en:'The panel grows under the client field inside the issue drawer and folds back into it after saving. A continuation of Basel’s MUT-1853 pick (A), with every field of the form.',
+   he:'הפאנל נפתח מתחת לשדה הלקוח בתוך מגירת ההפקה ומתקפל אליו אחרי השמירה. המשך לבחירה של באסל ב-MUT-1853 (A), עם כל שדות הטופס.'}},
+ B:{name:'B · A drawer over the drawer', short:'Drawer over drawer', thesis:{
+   ar:'درج «أضف زبونًا» نفسه، دون تغيير، يفتح فوق درج الإصدار الذي يخفت خلفه. على الهاتف: صفحة منبثقة بكامل الطول.',
+   en:'The Clients page’s own “Add a client” drawer, unchanged, opens over the issue drawer, which dims behind it. On the phone: a full-height sheet.',
+   he:'מגירת „הוספת לקוח” עצמה, בלי שינוי, נפתחת מעל מגירת ההפקה, שמתעמעמת מאחוריה. בטלפון: גיליון בגובה מלא.'}},
+ C:{name:'C · The drawer’s second view', short:'Second view', thesis:{
+   ar:'درج الإصدار نفسه ينتقل إلى عرض «زبون جديد» بالعرض الكامل، مع رجوع إلى «إصدار مستند». على الهاتف: صفحة تُدفع داخل مسار الإصدار. هي صفحة MUT-1669 نفسها.',
+   en:'The issue drawer itself moves to a full-width “New client” view, with a back control to “Issue a document”. On the phone: a page pushed inside the issue flow, the same page MUT-1669 needs.',
+   he:'מגירת ההפקה עצמה עוברת לתצוגת „לקוח חדש” ברוחב מלא, עם חזרה ל„הפקת מסמך”. בטלפון: עמוד שנדחף בתוך תהליך ההפקה, אותו עמוד ש-MUT-1669 צריך.'}}
+};
+const NOTES = {
+ A:[['How it works',['«إضافة زبون «…»» opens the panel under the client field with the typed name (or number).','The panel holds the full CustomerForm: kind, number + registry, name, contact (business), email, phone, address.','«حفظ ومتابعة» saves, then the panel folds into «name · number». Issue is disabled while the panel is open.','Phone: MUT-1857’s card form grows with contact, email, phone and address.']],
+     ['/apple-design',['Spatial consistency: best. It grows from and folds into its field.','Focus: weak. A long form inside a long form; lines and totals fall below the fold at 768 px high.','Familiarity: the same panel Basel picked for MUT-1853 and the phone already has.','Response: a height change inside a scroller shifts everything below it.']],
+     ['Cost',['Portal M (MUT-1855 planned this panel; it now carries all fields).','Phone S–M (extend the card; still extract the widget for MUT-1669).','No new pattern.']]],
+ B:[['How it works',['«إضافة زبون «…»» opens AddClientDrawer over the issue drawer, prefilled.','«أضف» creates, closes the top drawer and selects the client in the issue drawer.','Phone: a full-height sheet with MUT-1669’s form; swipe down cancels.']],
+     ['/apple-design',['Familiarity: identical to the Clients page, the same title and button.','Wayfinding: weakest. Two overlays, two ✕; Escape must close only the top one.','Spatial: a second surface arrives from the edge; the draft is half visible but inert.','New pattern: the drawer frame (ADR-033) has no stacking; focus trap and drag-to-dismiss need work.']],
+     ['Cost',['Portal M plus stacked-frame work (focus, Escape, drag, scroll lock).','Phone M (sheet with the MUT-1669 widget).','Least change to the form itself.']]],
+ C:[['How it works',['«إضافة زبون «…»» swaps the issue drawer’s body to the Add client view (one <Drawer>, PATTERNS MUT-87). The draft stays in the drawer’s state.','Header: back «‹ إصدار مستند» and the title «زبون جديد» (or the client’s name when adding a number).','«حفظ ومتابعة» saves and slides back; the client field shows «name · number».','Phone: Navigator.push of MUT-1669’s Add client page; it pops with the saved client and the card folds on it.']],
+     ['/apple-design',['Focus: best. One task, one primary button, the drawer’s full width for the form.','Spatial: a push forward and a back, landing in the field it left; reduced motion cross-fades.','Familiarity: like the mark-paid drawer’s snooze view and iOS navigation.','Wayfinding: one back control that names where it goes.']],
+     ['Cost',['Portal M: extract AddClientView from AddClientDrawer (the Clients page keeps a thin wrapper).','Phone M (≈ S once MUT-1669’s page exists): one widget for Clients, Capture and issuing.','No new pattern.']]]
+};
+const COMMON = [['Same in A, B and C',['The form is the one CustomerForm (portal) and one shared widget (phone). No second copy.','A typed 9-digit number opens the form on Business with the number and the registry line.','The allocation line sits under the client field, with the info icon, no chip; Issue never blocks on it.','A business needs its number while TAX_DETAILS_REQUIRED is on (MUT-1853). Malafat firms: no add; the line shows without the action.','Server: the preview gains allocationSkipped {reason} so the line knows; additive, contract minor.']],
+ ['Icons and copy',['Icons from our set only: search, add, back, info, check, client. None missing, so no Claude Design brief for this ticket.','Arabic and Hebrew are DRAFT (arabic-copy-pass, then Basel). زبون for the business’s customer.','New strings: the allocation line, «إضافة الرقم», «زبون جديد», «حفظ ومتابعة» (reused from the phone).']]];
+
+let lang='ar', option=window.FIXED||'C', step=0;
+const $=s=>document.querySelector(s);
+const ico=n=>`<span class="ico">${n}</span>`;
+const fld=(label,val,o={})=>`<div class="fld"><label>${label}</label><div class="inp ${o.ltr?'ltr':''} ${o.focus?'focus hot':''}">${val?`<span class="${o.ltr?'num':''}">${val}</span>`:`<span class="ph">${o.ph||''}</span>`}${o.caret?'<span>|</span>':''}</div>${o.hint?`<span class="hint">${o.hint}</span>`:''}</div>`;
+
+function form(t, mode, compact){
+  // mode: 'new' (business, registry found) or 'fix' (person, number focused)
+  if(mode==='fix'){
+    return `<div class="kind"><span class="on">${t.person}</span><span>${t.business}</span></div>`+
+      fld(t.name,t.sami)+fld(t.idOrVat,'',{ltr:true,focus:true,caret:true,hint:t.taxHint})+
+      (compact?'':fld(t.email,'sami@example.com',{ltr:true}))+fld(t.phone,'050-1234567',{ltr:true})+(compact?'':fld(t.address,''));
+  }
+  const two = !compact;
+  return `<div class="kind"><span>${t.person}</span><span class="on">${t.business}</span></div>`+
+    fld(t.taxId,'515234565',{ltr:true,hint:t.taxHint})+
+    `<div class="found">${ico('check')} ${t.found}</div>`+
+    fld(t.bizName,t.bakery)+fld(t.contact,'',{ph:''})+
+    (two?`<div class="row2">${fld(t.email,'office@galilee.example',{ltr:true})}${fld(t.phone,'',{ltr:true})}</div>`:fld(t.email,'office@galilee.example',{ltr:true})+fld(t.phone,'',{ltr:true}))+
+    fld(t.address,t.addr);
+}
+function clientField(t, s){
+  if(s===0) return `<div class="fld"><label>${t.client}</label><div class="inp focus">${ico('search')}<span>${t.bakery}</span><span>|</span></div>
+    <div class="dropdown"><div class="sub">${t.recent}</div><div>${ico('client')} ${t.sami}</div><div class="new hot">${ico('add')} ${t.addRow(t.bakery)}</div></div></div>`;
+  if(s===2) return `<div class="fld"><label>${t.client}</label><div class="inp folded"><span><span class="who">${t.bakery}</span> · <span class="num">515234565</span></span><span class="lnk">${t.change}</span></div></div>`;
+  if(s===3||s===4) return `<div class="fld"><label>${t.client}</label><div class="inp folded"><span class="who">${t.sami}</span><span class="lnk">${t.change}</span></div>
+    ${s===3?`<div class="alline">${ico('info')}<span class="txt">${t.alNo}</span><span class="lnk hot">${t.addNumber}</span></div>`:''}</div>`;
+  return `<div class="fld"><label>${t.client}</label><div class="inp"><span>${t.bakery}</span></div></div>`;
+}
+function draftBody(t, s, opts={}){
+  const typ = fld(t.type,t.taxInvoice);
+  const lines = `<div class="lines"><div class="l"><span>${t.line}</span><span class="num">10,000.00</span></div></div>`;
+  const tot = `<div class="tot"><div><span>${t.net}</span><span class="num">₪ 10,000.00</span></div><div><span>${t.vat}</span><span class="num">₪ 1,800.00</span></div><div class="g"><span>${t.gross}</span><span class="num">₪ 11,800.00</span></div></div>`;
+  const al = s===2?`<div class="panel-al">${ico('allocation-badge')} <b>${t.alTitle}</b></div>`:'';
+  return typ + clientField(t, opts.fieldStep ?? s) + (opts.panel||'') + `<div class="${opts.panel?'dim':''}">${lines}${al}${tot}</div>`;
+}
+function issueFooter(t, disabled){ return `<button class="btn sec">${t.previewBtn}</button><button class="btn" ${disabled?'disabled':''}>${t.issue}</button>`; }
+function pageBehind(t){
+  return `<div class="top"><b style="color:var(--ink)">MTB3A</b><span>${t.page}</span></div><div class="page"><h2>${t.income}</h2>${Array.from({length:9},(_,i)=>`<div class="pagerow"><span>${[t.bakery,t.sami,'—'][i%3]}</span><span class="num">${[ '4,200.00','1,150.00','860.00'][i%3]}</span></div>`).join('')}</div>`;
+}
+function desktop(t){
+  const o=option, s=step;
+  let drawer='';
+  const hd = `<div class="hd"><h3>${t.title}</h3>${ico('close')}</div>`;
+  if(o==='A'){
+    let panel='', fieldStep=s, disabled=false;
+    if(s===1||s===4){
+      const fix = s===4;
+      panel = `<div class="inpanel"><h4><span>${fix?t.sami:t.newClient}</span>${ico('close')}</h4>${form(t, fix?'fix':'new', false)}<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec">${t.cancel}</button><button class="btn">${t.save}</button></div></div>`;
+      fieldStep = fix?4:9; disabled=true;
+    }
+    drawer = `<div class="drawer">${hd}<div class="bd">${draftBody(t,s,{panel,fieldStep})}</div><div class="ft">${issueFooter(t,disabled)}</div></div>`;
+  } else if(o==='B'){
+    const base = `<div class="drawer ${s===1||s===4?'dim':''}">${hd}<div class="bd">${draftBody(t,s,{fieldStep:(s===1?9:s===4?4:s)})}</div><div class="ft">${issueFooter(t)}</div></div>`;
+    if(s===1||s===4){
+      const fix = s===4;
+      drawer = base + `<div class="ov" style="background:color-mix(in srgb, var(--overlay) 60%, transparent)"></div><div class="drawer" style="width:470px">
+        <div class="hd"><h3>${fix?t.sami:t.addClientTitle}</h3>${ico('close')}</div><div class="bd">${form(t, fix?'fix':'new', false)}</div>
+        <div class="ft"><button class="btn sec">${t.cancel}</button><button class="btn">${fix?t.save:t.add}</button></div></div>`;
+    } else drawer = base;
+  } else {
+    if(s===1||s===4){
+      const fix = s===4;
+      drawer = `<div class="drawer"><div class="hd"><span class="backlnk">${ico('back')} ${t.back}</span><h3 style="text-align:center">${fix?t.sami:t.newClient}</h3>${ico('close')}</div>
+        <div class="bd">${form(t, fix?'fix':'new', false)}</div><div class="ft"><button class="btn">${t.save}</button></div></div>`;
+    } else drawer = `<div class="drawer">${hd}<div class="bd">${draftBody(t,s)}</div><div class="ft">${issueFooter(t)}</div></div>`;
+  }
+  return `<div class="frame desk" dir="${t.dir}">${pageBehind(t)}<div class="ov"></div>${drawer}</div>`;
+}
+function phoneClientCard(t, s){
+  if(s===0) return `<div class="card"><div class="cap">${t.client}</div><div class="inp focus">${ico('search')}<span>${t.bakery}</span><span>|</span></div>
+     <div style="margin-top:8px" class="sub">${t.recent}</div><div style="padding:8px 0">${ico('client')} ${t.sami}</div>
+     <button class="btn sec hot" style="width:100%">${ico('add')} ${t.addPhone}</button></div>`;
+  if(s===2) return `<div class="card"><div class="cap">${t.client}</div><div class="folded"><span><b>${t.bakery}</b> · <span class="num">515234565</span></span><span class="lnk">${t.change}</span></div></div>`;
+  if(s===3) return `<div class="card"><div class="cap">${t.client}</div><div class="folded"><b>${t.sami}</b><span class="lnk">${t.change}</span></div>
+     <div class="alline">${ico('info')}<span class="txt">${t.alNo}</span><span class="lnk hot">${t.addNumber}</span></div></div>`;
+  return `<div class="card"><div class="cap">${t.client}</div><b>${t.sami}</b></div>`;
+}
+function phoneIssue(t, s, cardOverride){
+  return `<div class="nav">${ico('close')}<span class="t">${t.title}</span><span style="width:40px"></span></div>
+   <div class="body"><div class="card"><div class="cap">${t.type}</div><b>${t.taxInvoice}</b></div>${cardOverride||phoneClientCard(t,s)}
+   <div class="card"><div class="l" style="display:flex;justify-content:space-between"><span>${t.line}</span><span class="num">10,000.00</span></div></div>
+   ${s===2?`<div class="card">${ico('allocation-badge')} <b>${t.alTitle}</b></div>`:''}
+   <div class="card tot"><div class="g"><span>${t.gross}</span><span class="num">₪ 11,800.00</span></div></div></div>
+   <div class="bottom"><button class="btn">${t.issue}</button></div>`;
+}
+function phone(t){
+  const o=option, s=step;
+  const status = `<div class="status"><span class="num">09:41</span><span>●●● ▮</span></div>`;
+  let inner='';
+  if(s===1||s===4){
+    const fix = s===4;
+    if(o==='A'){
+      const card = `<div class="card" style="border:1.5px solid var(--primary)"><div class="cap">${fix?t.sami:t.newClient}</div>${form(t, fix?'fix':'new', true)}<button class="btn" style="width:100%">${t.save}</button></div>`;
+      inner = `<div class="nav">${ico('close')}<span class="t">${t.title}</span><span style="width:40px"></span></div><div class="body"><div class="card"><div class="cap">${t.type}</div><b>${t.taxInvoice}</b></div>${card}</div>`;
+    } else if(o==='B'){
+      inner = `<div class="dim">${phoneIssue(t,9)}</div><div class="ov"></div><div class="sheet"><div class="grab"></div>
+        <div class="nav"><span class="lnk">${t.cancel}</span><span class="t">${fix?t.sami:t.addClientTitle}</span><span style="width:40px"></span></div>
+        <div class="body">${form(t, fix?'fix':'new', true)}</div><div class="bottom"><button class="btn">${fix?t.save:t.add}</button></div></div>`;
+    } else {
+      inner = `<div class="nav"><span class="backlnk">${ico('back')} ${t.back}</span><span class="t">${fix?t.sami:t.newClient}</span><span style="width:40px"></span></div>
+        <div class="body">${form(t, fix?'fix':'new', true)}</div><div class="bottom"><button class="btn">${t.save}</button></div>`;
+    }
+  } else inner = phoneIssue(t, s);
+  return `<div class="frame phone" dir="${t.dir}">${status}${inner}</div>`;
+}
+function fit(){
+  document.querySelectorAll('.fw').forEach(w=>{
+    const i=w.firstElementChild; if(!i) return; const f=i.firstElementChild; if(!f) return;
+    const sc=Math.min(1, w.clientWidth / f.offsetWidth);
+    i.style.transform=`scale(${sc})`; w.style.height=(f.offsetHeight*sc)+'px';
+  });
+}
+function render(){
+  const t=L[lang];
+  document.documentElement.lang=lang; document.documentElement.dir=t.dir;
+  $('#steps').innerHTML = t.steps.map((x,i)=>`<button aria-pressed="${i===step}" data-step="${i}">${x}</button>`).join('');
+  $('#cap').textContent = t.caps[step];
+  $('#thesis').innerHTML = `<b>${OPT[option].name}</b>${option==='C'?'<span class="rec">Recommended</span>':''}<span>${OPT[option].thesis[lang]}</span><span class="meta"><span class="draft">DRAFT</span> Arabic and Hebrew copy: draft until arabic-copy-pass and Basel’s approval.</span>`;
+  $('#deskcap').textContent = t.desk; $('#phonecap').textContent = t.phoneCap;
+  $('#desk').innerHTML = desktop(t); $('#phone').innerHTML = phone(t);
+  $('#notes').innerHTML = NOTES[option].concat(COMMON).map(([h,items])=>`<section><h2>${h}</h2><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
+  document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.lang===lang));
+  document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.opt===option));
+  requestAnimationFrame(fit);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.step) {step=+b.dataset.step; render();}
+  else if(b.dataset.lang) {lang=b.dataset.lang; render();}
+  else if(b.dataset.opt) {option=b.dataset.opt; try{localStorage.setItem('mut1951opt',option)}catch(_){}; render();}
+  else if(b.dataset.theme){ const v=b.dataset.theme; if(v==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',v);
+    document.querySelectorAll('[data-theme]').forEach(x=>{ if(x.tagName==='BUTTON') x.setAttribute('aria-pressed', x.dataset.theme===v); }); }
+});
+window.addEventListener('resize', fit);
+const h=(location.hash||'').slice(1).toUpperCase(); if(!window.FIXED && ['A','B','C'].includes(h)) option=h;
+render();
+</script>
+</body>
+</html>
