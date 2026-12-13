@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { authorizationServerMetadata, protectedResourceMetadata } from '../oauth/protocol.js';
 import type { OAuthService } from '../oauth/service.js';
-import { SlidingWindowRateLimiter, type RateLimiter } from '../rate-limit.js';
+import { limiterFor, type PrunableRateLimiter, type RateLimiter } from '../rate-limit.js';
 
 /** MUT-434 (AC5): budgets for the anonymous protocol endpoints, like sign-in's; per Cloud Run instance (TD). */
 export const OAUTH_POLICY = {
@@ -30,13 +30,13 @@ export interface OAuthLimiters {
 const CLIENT_KEY_MAX = 256;
 
 /** Concrete limiters, so the server's prune timer can drop idle keys (index.ts builds these and prunes them). */
-export function defaultOAuthLimiters(): { [K in keyof OAuthLimiters]: SlidingWindowRateLimiter } {
+export function defaultOAuthLimiters(): { [K in keyof OAuthLimiters]: PrunableRateLimiter } {
   return {
-    register: new SlidingWindowRateLimiter(OAUTH_POLICY.registerPerIpPerHour, 3_600_000),
-    authorize: new SlidingWindowRateLimiter(OAUTH_POLICY.authorizePerIpPerMinute),
-    tokenClient: new SlidingWindowRateLimiter(OAUTH_POLICY.tokenPerClientPerMinute),
-    tokenIp: new SlidingWindowRateLimiter(OAUTH_POLICY.tokenPerIpPerMinute),
-    revoke: new SlidingWindowRateLimiter(OAUTH_POLICY.revokePerIpPerMinute),
+    register: limiterFor('register', OAUTH_POLICY.registerPerIpPerHour, 3_600_000),
+    authorize: limiterFor('authorize', OAUTH_POLICY.authorizePerIpPerMinute),
+    tokenClient: limiterFor('tokenClient', OAUTH_POLICY.tokenPerClientPerMinute),
+    tokenIp: limiterFor('tokenIp', OAUTH_POLICY.tokenPerIpPerMinute),
+    revoke: limiterFor('revoke', OAUTH_POLICY.revokePerIpPerMinute),
   };
 }
 

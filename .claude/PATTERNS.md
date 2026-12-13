@@ -3166,6 +3166,9 @@ Add the event to `EVENT_PUSH` (moment id, the local reminder it replaces, nudge 
 ## Counts on navigation (MUT-1818)
 A count on the pill or a subtab (`.hp-count-badge`) comes from the same cached query the page lists from (`useUnreadConversations`, `useMessageSends('scheduled')`), never its own endpoint, so the number and the list cannot disagree; the badge rule is pure (`unreadBadge`: none at 0, 99+). A Link in `.hp-pill` that must not light with its neighbour uses `activeOptions={{ exact: true, includeSearch: true }}` and its own `aria-current`: TanStack's Link forces `aria-current="page"` whenever it counts the address active.
 
+## Build every limiter with `limiterFor(name, limit, windowMs)` (MUT-872)
+Never `new SlidingWindowRateLimiter` outside `rate-limit.ts`: `limiterFor` is what lets Upstash count the budget across instances. `name` is a fixed, unique string per budget (two budgets must never share one, or a key is counted twice); a route that takes a limiter in its options keeps taking a `RateLimiter`, the server loop prunes `PrunableRateLimiter`. A new store implements `SharedWindowStore` and gets its keys already hashed.
+
 ## Append to a signed PDF with an incremental update (MUT-855)
 Never re-save a signed PDF with pdf-lib: it rewrites every byte and breaks the signature. Add objects with `appendRevision(pdf, ({ doc, add, update }) => …)` from `server/src/issuing/pdf/sign/incremental.ts` (new objects via `add`, a new catalog or page via `update`), and check the result with `checkSignedPdf`, which refuses later revisions that change anything but the DSS, signature fields and signature widgets.
 

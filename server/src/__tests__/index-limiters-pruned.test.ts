@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * A SlidingWindowRateLimiter keeps a window per key until pruned. The server builds its limiters in index.ts and drops
+ * A rate limiter (limiterFor, MUT-872) keeps a window per key until pruned. The server builds its limiters in index.ts and drops
  * idle keys on a timer; a limiter built anywhere else (or left out of the timer) grows with every new key, which an
  * attacker chooses (an address, a client_id). MUT-434 review finding 3: the OAuth limiters were built in createApp.
  */
 describe('index.ts prunes every limiter it builds', () => {
   const source = readFileSync(fileURLToPath(new URL('../index.ts', import.meta.url)), 'utf8');
-  const built = [...source.matchAll(/^const (\w+) = (?:new SlidingWindowRateLimiter|defaultOAuthLimiters)\(/gm)].map((m) => m[1] ?? '');
+  const built = [...source.matchAll(/^const (\w+) = (?:limiterFor|defaultOAuthLimiters)\(/gm)].map((m) => m[1] ?? '');
 
   it('finds the limiters', () => {
     expect(built).toEqual(expect.arrayContaining(['rateLimiter', 'signInIpLimiter', 'oauthLimiters', 'agentLimiter', 'agentPersonLimiter']));

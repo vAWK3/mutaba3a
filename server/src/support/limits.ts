@@ -1,4 +1,4 @@
-import { SlidingWindowRateLimiter, type RateLimitDecision, type RateLimiter } from '../rate-limit.js';
+import { limiterFor, type RateLimitDecision, type RateLimiter } from '../rate-limit.js';
 
 /**
  * MUT-1511 (epic MUT-1238, security review H2): how much the desk takes in, so nobody can bury the queue, push-bomb the
@@ -49,12 +49,12 @@ export interface SupportLimiters {
 export function supportLimiters(limits: Partial<SupportLimits> = {}): SupportLimiters {
   const l = { ...DEFAULT_SUPPORT_LIMITS, ...limits };
   return {
-    personHour: new SlidingWindowRateLimiter(l.threadsPerPersonPerHour, HOUR_MS),
-    personDay: new SlidingWindowRateLimiter(l.threadsPerPersonPerDay, DAY_MS),
-    p1Alerts: new SlidingWindowRateLimiter(l.p1AlertsPerRequesterPerHour, HOUR_MS),
-    mailPerSender: new SlidingWindowRateLimiter(l.mailPerSenderPerHour, HOUR_MS),
-    unverifiedMail: new SlidingWindowRateLimiter(l.unverifiedMailPerHour, HOUR_MS),
-    acks: new SlidingWindowRateLimiter(l.acksPerHour, HOUR_MS),
+    personHour: limiterFor('personHour', l.threadsPerPersonPerHour, HOUR_MS),
+    personDay: limiterFor('personDay', l.threadsPerPersonPerDay, DAY_MS),
+    p1Alerts: limiterFor('p1Alerts', l.p1AlertsPerRequesterPerHour, HOUR_MS),
+    mailPerSender: limiterFor('mailPerSender', l.mailPerSenderPerHour, HOUR_MS),
+    unverifiedMail: limiterFor('unverifiedMail', l.unverifiedMailPerHour, HOUR_MS),
+    acks: limiterFor('acks', l.acksPerHour, HOUR_MS),
   };
 }
 
