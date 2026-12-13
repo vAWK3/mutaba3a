@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentsDue, olderThan, type DocumentsDueInput, type DuePaymentInput, type DueReceivableInput } from '../documents-due.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
+import { withIssuingCurrencies } from '../foreign-currency.js';
 
 /** MUT-660: what each income entry is due, derived from the client's preference and what's already issued or attached. */
 
@@ -128,6 +129,13 @@ describe('documentsDue: receivables (Owed)', () => {
   it('a non-shekel Owed is listed, not issuable', () => {
     const [item] = documentsDue(input({ receivables: [owed({ currency: 'USD' })] }), IL_PACK);
     expect(item).toMatchObject({ issuable: false, reason: 'CURRENCY_NOT_ILS', currency: 'USD' });
+  });
+
+  it('MUT-667: with issuing_foreign_currency on, a USD, EUR or JOD Owed is issuable; a retired Gulf currency keeps its reason', () => {
+    const on = withIssuingCurrencies(IL_PACK, true);
+    for (const currency of ['USD', 'EUR', 'JOD']) expect(documentsDue(input({ receivables: [owed({ currency })] }), on)[0]).toMatchObject({ issuable: true, currency });
+    expect(documentsDue(input({ receivables: [owed({ currency: 'AED' })] }), on)[0]).toMatchObject({ issuable: false, reason: 'CURRENCY_NOT_ILS' });
+    expect(documentsDue(input({ payments: [paid({ customerId: 'nour', currency: 'EUR' })] }), on)[0]).toMatchObject({ issuable: true });
   });
 
   it('an exempt dealer issues receipts only: an Owed is never due', () => {
