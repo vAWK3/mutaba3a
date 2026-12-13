@@ -293,6 +293,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
   // MUT-667 (epic MUT-566, ADR-544): document_issued gains currency_kind and rate_source; document_issue_refused gains currency_kind and the currency_not_supported / fx_rate_* codes; fx_rate_overridden (currency_kind, direction, far).
   '2.138.0': '928a229e5e2758c6429ffb3e8ebc062243d8c51b4562b535a00eb1e891942b22',
+  // MUT-1866 (epic MUT-566, ADR-544): document_issued and document_issue_refused gain vat_treatment; the refusal codes gain zero_rated_needs_foreign_customer and vat_treatment_not_applicable; customer_saved gains foreign.
+  '2.139.0': '300a0c32f49774193d5e4293fc4cc536e3ac17aea22d61556df126df3d35a3c4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -895,6 +897,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
       currency_kind: ['base', 'foreign'],
       rate_source: ['official', 'issuer'],
+      // MUT-1866 (2.139.0): export at 0% VAT.
+      vat_treatment: ['standard', 'zero_rated_export'],
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);

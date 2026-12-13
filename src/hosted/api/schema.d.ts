@@ -61819,6 +61819,9 @@ export interface components {
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
             address: string | null;
+            country: string | null;
+            /** @enum {string} */
+            taxIdScheme: "IL_TAX_ID" | "FOREIGN";
             documentsPreference: components["schemas"]["DocumentsPreference"];
             kind: components["schemas"]["CustomerKind"];
             contactName: string | null;
@@ -61859,6 +61862,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            country?: string;
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
@@ -61876,6 +61880,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             taxId?: string | null;
             address?: string | null;
+            country?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string | null;
@@ -64546,6 +64551,12 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
+                vatTreatments: {
+                    /** @enum {string} */
+                    value: "STANDARD" | "ZERO_RATED_EXPORT";
+                    legendKey: string | null;
+                }[];
             } | null;
         };
         /**
@@ -64689,6 +64700,11 @@ export interface components {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             documentDate: string;
             currency: components["schemas"]["Currency"] & unknown;
+            /**
+             * @description MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.
+             * @enum {string}
+             */
+            vatTreatment?: "STANDARD" | "ZERO_RATED_EXPORT";
             /** @description MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667. */
             fxRateOverride?: {
                 /**

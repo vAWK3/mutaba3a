@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.417.0-mut667
+  version: 1.418.0-mut1866
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11086,6 +11086,16 @@ components:
         address:
           type: string
           nullable: true
+        country:
+          type: string
+          nullable: true
+          minLength: 2
+          maxLength: 2
+        taxIdScheme:
+          type: string
+          enum:
+            - IL_TAX_ID
+            - FOREIGN
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
         kind:
@@ -11129,6 +11139,8 @@ components:
         - vatTreatment
         - taxId
         - address
+        - country
+        - taxIdScheme
         - documentsPreference
         - kind
         - contactName
@@ -11193,10 +11205,13 @@ components:
           $ref: "#/components/schemas/VatTreatment"
         taxId:
           type: string
-          maxLength: 20
+          maxLength: 32
         address:
           type: string
           maxLength: 300
+        country:
+          type: string
+          maxLength: 2
         kind:
           $ref: "#/components/schemas/CustomerKind"
         contactName:
@@ -11248,11 +11263,15 @@ components:
         taxId:
           type: string
           nullable: true
-          maxLength: 20
+          maxLength: 32
         address:
           type: string
           nullable: true
           maxLength: 300
+        country:
+          type: string
+          nullable: true
+          maxLength: 2
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
         kind:
@@ -17834,6 +17853,23 @@ components:
               required:
                 - kind
               description: "The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none."
+            vatTreatments:
+              type: array
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                    enum:
+                      - STANDARD
+                      - ZERO_RATED_EXPORT
+                  legendKey:
+                    type: string
+                    nullable: true
+                required:
+                  - value
+                  - legendKey
+              description: "MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866."
           required:
             - currency
             - languages
@@ -17842,6 +17878,7 @@ components:
             - documentTypes
             - dealerTypes
             - clearance
+            - vatTreatments
       required:
         - country
         - live
@@ -18157,6 +18194,12 @@ components:
           allOf:
             - $ref: "#/components/schemas/Currency"
             - description: "The document's currency. ILS; MUT-667 (ADR-544): also the issuing rules' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original's currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667."
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866."
         fxRateOverride:
           type: object
           properties:
