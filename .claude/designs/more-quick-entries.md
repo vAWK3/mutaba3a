@@ -2,7 +2,7 @@
 
 Planner session, 2026-12-13. Basel's ask: the phone's More holds one-tap entries for specific features
 (cheque in and out, invoice scan or upload then approve and register income), not settings.
-Status: **design only. No UI code until Basel approves a wireframe** (`more-quick-entries/wireframes.html`).
+Status: **wireframes APPROVED by Basel 2026-12-13** (More: tile grid with row fallback, Open rows, ✦ dot; Capture Issue pill: A). Build may start; nothing is built yet.
 Jira: epic and tickets listed at the end. Related bug: MUT-1927 (empty Shortcuts screen has no way to add).
 
 
@@ -200,4 +200,7 @@ Decision needed: A, B or C. Both the pill and the More tile open the same screen
 with `from: capture | more`.
 
 **Decided (Basel, 2026-12-13): A.** The Issue document pill sits on Capture's Received/Owed line, shown only while the entry is income and invoicing is on for the profile.
+
+## Revision 5: wireframes approved (Basel, 2026-12-13)
+More (C with A fallback, Open rows, ✦ dot) and the Capture Issue pill (A) are approved. Build order: MUT-1929 host first; then 1930, 1931, 1933, 1932 (needs the server check), 1936, 1937; 1934 after MUT-1927; 1935 (portal) last. Arabic/Hebrew/English tile names go through arabic-copy-pass inside MUT-1929 and stay draft until Basel approves them.
 
