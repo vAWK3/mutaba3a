@@ -18,7 +18,7 @@ import {
   type SwitchRefusal,
 } from '../billing/retention.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
-import { StripeGatewayError } from '../billing/stripe/gateway.js';
+import { StripeGatewayError } from '../billing/stripe/errors.js';
 import type { LivePlan, PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';

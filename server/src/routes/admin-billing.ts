@@ -8,7 +8,7 @@ import { ApiError } from '../errors.js';
 import { billingStatusOf, entitlementsFor, serializeEntitlement } from '../billing/coverage.js';
 import { consumerCountryCheck, type BillingCountries } from '../billing/checkout.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
-import { StripeGatewayError } from '../billing/stripe/gateway.js';
+import { StripeGatewayError } from '../billing/stripe/errors.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import { ForeignKeyViolation, StateConflict } from '../repositories/memory.js';
 import type { AuditEventInput, JsonObject, LedgerStore } from '../repositories/ports.js';

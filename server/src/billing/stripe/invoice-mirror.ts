@@ -1,7 +1,8 @@
 import type Stripe from 'stripe';
 import type { Logger } from '../../logger.js';
 import type { LedgerStore, PaidInvoiceInput } from '../../repositories/ports.js';
-import { StripeGatewayError, type StripeGateway } from './gateway.js';
+import { StripeGatewayError } from './errors.js';
+import type { StripeGateway } from './gateway.js';
 import { customerIdOf, subscriptionIdOfInvoice } from './mirror.js';
 
 /**
