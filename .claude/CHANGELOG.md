@@ -1,3 +1,8 @@
+## 2026-12-13 — Tax Authority error 461 is a held allocation number, with the choices offered (MUT-572)
+- Why: the sandbox's dealer 777777731 answers "The unapproved invoice exists. No decision was sent" (461) on the first request. It was shown as a plain refusal (422), so the person never saw cancel, continue or further objection.
+- `HELD_ERROR_CODES` in `server/src/jurisdictions/il/tax-authority/client.ts` now holds 460 and 461; the issue call answers 409 `ALLOCATION_HELD` for both. Tests: 461 read as held; an unrelated code (434) still refused.
+- Live on the sandbox: dealer 777777731 gives 409 `ALLOCATION_HELD` on the first request and on a retry with the same key; CANCEL then answers 204. Dealer 777777749 answers 462 "The unapproved invoice exists and decision was sent", left as a refusal.
+
 ## 2026-12-13 — Registration docs rewritten for Basel as the software house, not Narabnd (MUT-567, MUT-638, MUT-700, MUT-748, MUT-1884)
 - Why: Basel's decision of 2026-12-08 (repeated 2026-12-13): he files with the Tax Authority personally; Narabnd Studio Ltd has no role. The drafts still named Narabnd as the applicant, signer and licensee.
 - Docs only: `docs/operations/tax-authority/registration/` (Form 511 draft, online-form answers, legal prompt, the three notice letters), `docs/operations/incident-procedure.md`, `docs/operations/tax-authority/uniform-file/README.md`, `docs/operations/before-release.md`, `docs/commercial/partner-program.md`, `.claude/designs/mut-1887-electronic-form-101.md` and `mut-1887/wireframes.md`. Applicant facts match `filing-pack/applicant.md` (unmerged branch feature/mut-1885-individual-applicant); his ID number stays `⚠[id_number]`.
