@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1887 wireframes: electronic Form 101</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1b1b1b; --muted:#6b6b6b; --line:#d9d5cc; --accent:#1f5f4a; --accent-soft:#7aa896; --warn:#fff3c4; --warn-ink:#5c4a00; --err:#a4262c; --err-bg:#fbe9e9; --need:#2b4c9b; --note:#eef4f1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); padding:24px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:40px 0 4px; padding-top:16px; border-top:1px solid var(--line); }
+  h3 { font-size:12px; margin:0 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .sub { color:var(--muted); margin:0 0 12px; max-width:860px; }
+  .pair { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; margin:12px 0 8px; }
+  @media (max-width:860px) { .pair { grid-template-columns:1fr; } }
+  .desk { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .phone { width:300px; max-width:100%; background:#fff; border:8px solid #2a2a2a; border-radius:30px; padding:12px; }
+  .tag, .note { direction:ltr; text-align:left; }
+  .tag { font-size:11px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:0 0 6px; }
+  .field { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; min-height:36px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .field.ro { background:#f0eee8; color:var(--muted); }
+  .field.empty { color:var(--muted); }
+  .field.err { border-color:var(--err); background:var(--err-bg); }
+  .field.sel::after { content:"▾"; color:var(--muted); }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  .msg { font-size:12px; color:var(--err); margin-top:4px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; }
+  .banner { border-radius:8px; padding:8px 10px; font-size:13px; margin:8px 0; background:var(--warn); color:var(--warn-ink); }
+  .banner.err { background:var(--err-bg); color:var(--err); }
+  .btn { display:block; text-align:center; border-radius:8px; padding:10px 12px; background:var(--accent); color:#fff; font-weight:600; margin-top:14px; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.off { background:#c9c6bd; color:#f5f5f5; }
+  .btn.danger { background:#fff; color:var(--err); border:1px solid var(--err); }
+  .btn.link { background:none; color:var(--accent); font-weight:600; padding:6px 0; margin-top:4px; text-align:start; }
+  .row2 { display:flex; gap:8px; } .row2 > * { flex:1; min-width:0; }
+  .chip { display:inline-block; font-size:11px; border-radius:999px; padding:2px 8px; background:var(--err-bg); color:var(--err); white-space:nowrap; }
+  .chip.amber { background:var(--warn); color:var(--warn-ink); }
+  .check { display:flex; gap:8px; align-items:flex-start; margin:10px 0; font-size:13px; }
+  .box { width:16px; height:16px; border:1.5px solid var(--muted); border-radius:4px; flex:0 0 16px; margin-top:2px; background:#fff; }
+  .box.on { background:var(--accent); border-color:var(--accent); }
+  .dot { width:16px; height:16px; border:1.5px solid var(--muted); border-radius:50%; flex:0 0 16px; margin-top:2px; background:#fff; }
+  .dot.on { border:5px solid var(--accent); }
+  .steps { display:flex; gap:3px; margin:4px 0 10px; }
+  .steps span { flex:1; height:4px; border-radius:2px; background:var(--line); }
+  .steps span.done { background:var(--accent); }
+  .steps span.cur { background:var(--accent-soft); }
+  .part-line { font-size:12px; color:var(--muted); margin:0 0 6px; }
+  .sec { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  .sec h4 { margin:0 0 4px; font-size:13px; }
+  .decl { border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px; line-height:1.9; background:#fff; }
+  .aid { font-size:12px; color:#444; border-inline-start:3px solid var(--line); padding:4px 10px; margin-top:8px; }
+  .need-icon { display:inline-block; font-size:11px; color:var(--need); border:1px dashed var(--need); border-radius:4px; padding:0 5px; margin-inline-start:4px; }
+  .note { font-size:12px; color:#2e4a3f; background:var(--note); border-inline-start:3px solid var(--accent); padding:6px 8px; margin-top:10px; }
+  .note b { font-weight:700; }
+  .ltr { direction:ltr; unicode-bidi:isolate; }
+  .stepper { display:grid; grid-template-columns:150px minmax(0,1fr); gap:14px; }
+  .stepper ol { list-style:none; margin:0; padding:0; border-inline-end:1px solid var(--line); padding-inline-end:10px; font-size:13px; }
+  .stepper li { padding:5px 0; color:var(--muted); }
+  .stepper li.done { color:var(--ink); }
+  .stepper li.cur { color:var(--ink); font-weight:700; }
+  .stepper li .tick { color:var(--accent); font-weight:700; }
+  .tbl { width:100%; border-collapse:collapse; font-size:13px; background:#fff; }
+  .tbl th, .tbl td { text-align:start; border-bottom:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+  .tbl th { color:var(--muted); font-weight:600; font-size:12px; }
+  .alts { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+  @media (max-width:980px) { .alts { grid-template-columns:1fr; } }
+  .alt { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .alt.rec { border:2px solid var(--accent); }
+  .alt h4 { margin:0 0 6px; font-size:14px; }
+  .alt .rec-badge { font-size:11px; background:var(--accent); color:#fff; border-radius:999px; padding:1px 8px; margin-inline-start:6px; }
+  .schem { background:#f3f1ec; border-radius:8px; padding:8px; height:170px; overflow:hidden; font-size:10px; color:#555; margin-bottom:10px; }
+  .schem .b { background:#fff; border:1px solid var(--line); border-radius:4px; padding:3px 5px; margin-bottom:4px; }
+  .schem .b.on { border-color:var(--accent); }
+  .schem .rail2 { display:grid; grid-template-columns:70px 1fr; gap:6px; height:100%; }
+  .schem .rail2 .r { background:#fff; border:1px solid var(--line); border-radius:4px; padding:3px; }
+  .schem .drawer { position:relative; margin-top:6px; margin-inline-start:40%; background:#fff; border:1px solid var(--accent); border-radius:4px; padding:4px; }
+  .alt ul { margin:6px 0 0; padding-inline-start:18px; font-size:13px; }
+  .alt .pro { color:#1d4a3a; } .alt .con { color:#6b3a1f; }
+  .legend { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .screen-title { font-weight:600; margin:0 0 6px; }
+  .pill { font-size:11px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>MUT-1887 · Electronic Form 101 (טופס 101 אלקטרוני): wireframes</h1>
+<p class="sub">Draft for Basel's pick. No build before approval. Desktop is the portal (MTB3A web). Phone is the Flutter app. Arabic first, then Hebrew (ADR-354) and English. Sample data only: IDs are masked to the last four digits. Arabic and English copy is draft and needs <span class="ltr">arabic-copy-pass</span> and Basel's approval. Hebrew is the Tax Authority's wording and is not changed.</p>
+<p class="legend"><span class="ltr">*</span> = mandatory (Appendix A). <span class="need-icon">icon · needs Claude Design</span> = no icon in the custom set yet. Grey boxes marked "Note" are for the build team, not UI copy.</p>
+
+<!-- ============ 0. FLOW ALTERNATIVES ============ -->
+<h2>0 · Main flow: three structures</h2>
+<p class="sub">The screens in sections 1 to 6 are the same in each structure. Only the way the employee moves through the form changes.</p>
+
+<div class="alts">
+  <div class="alt">
+    <h4>A · One long form</h4>
+    <div class="schem">
+      <div class="b">א employer (read only)</div>
+      <div class="b on">ב details + confirm</div>
+      <div class="b">ג children + confirm</div>
+      <div class="b">ו spouse + confirm</div>
+      <div class="b">ד income · ה other income</div>
+      <div class="b">ח reliefs · ט coordination</div>
+      <div class="b">י declaration + send</div>
+    </div>
+    <ul class="pro"><li>One scroll; easy to skim on desktop.</li><li>Fewest screens to build.</li></ul>
+    <ul class="con"><li>On a phone, "before moving on" is weak: the employee can scroll past a part without confirming it.</li><li>Errors are far down the page.</li></ul>
+  </div>
+
+  <div class="alt rec">
+    <h4>B · Stepper, one part per screen <span class="rec-badge">Recommended</span></h4>
+    <div class="schem">
+      <div class="rail2">
+        <div class="r">✓ ב<br>✓ ג<br>● ו<br>○ ד<br>○ ה<br>○ ח<br>○ ט<br>○ י</div>
+        <div class="r"><b>ו spouse</b><br>[fields]<br>[Confirm and continue]</div>
+      </div>
+    </div>
+    <ul class="pro"><li>Matches the rule literally: each part is confirmed before the next opens (ב.2.ב).</li><li>Phone-first: one decision per screen, the button stays at the bottom.</li><li>Carry-over parts and the reliefs with attachments read clearly.</li></ul>
+    <ul class="con"><li>A route with steps, not a drawer. The portal's drawer-first rule covers the owner's screens; this is the employee's own task page, like <span class="ltr">/share</span>. Basel to confirm.</li><li>Slightly more screens to build.</li></ul>
+  </div>
+
+  <div class="alt">
+    <h4>C · Checklist, a drawer per part</h4>
+    <div class="schem">
+      <div class="b">ב details · ✓ confirmed</div>
+      <div class="b">ג children · ● to confirm</div>
+      <div class="b">ו spouse · ● to confirm</div>
+      <div class="b">ד income · ○ not started</div>
+      <div class="b">י declaration · locked until all done</div>
+      <div class="drawer">ג drawer (480 px / full screen)</div>
+    </div>
+    <ul class="pro"><li>Drawer-first, the portal's own pattern.</li><li>The employee sees all parts and their state at once.</li></ul>
+    <ul class="con"><li>Back to the list after every part: more taps on the phone.</li><li>Easier to skip a confirmation by closing the drawer; needs a stronger guard.</li></ul>
+  </div>
+</div>
+<p class="note"><b>Recommendation: B.</b> It is the only one where "before moving on" is the screen itself. Basel decides; the screens below show B. The rest of the sections do not change with the choice.</p>
+
+<!-- ============ 1. EMPLOYER INVITE ============ -->
+<h2>1 · Employer invites the employee</h2>
+<p class="sub">Payroll, the employee's row. One live invitation per employee and tax year; a new one replaces the old link.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S1 · Owner or accountant · portal · drawer on Payroll</p>
+    <div class="screen-title">Form 101 invitation</div>
+    <label>Employee <span class="ltr">*</span></label>
+    <div class="field"><span>[employee name]</span></div>
+    <label>Tax year <span class="ltr">*</span></label>
+    <div class="field sel"><span class="ltr">2027</span></div>
+    <label>Mobile for the code <span class="ltr">*</span></label>
+    <div class="field empty"><span class="ltr">+972 •• ••• 1234</span></div>
+    <div class="hint">رمز التحقق يُرسل إلى هذا الجوال عند كل دخول. / Verification code goes to this mobile at each sign-in.</div>
+    <label>Email</label>
+    <div class="field empty"><span>—</span></div>
+    <div class="banner">يحل هذا الرابط محل الرابط السابق.</div>
+    <div class="row2"><div class="btn ghost">إلغاء</div><div class="btn">إرسال الدعوة</div></div>
+    <div class="note"><b>Note (not UI):</b> the link is digest-only, 14 days, revocable. Outcome: the employee row shows <i>Invited</i> (plain text, not a chip). Analytics: <span class="ltr">form101_invited</span>.</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S1 · phone · owner's app (same drawer, full screen)</p>
+    <div class="screen-title" dir="rtl">دعوة نموذج 101</div>
+    <label dir="rtl">الموظف <span class="ltr">*</span></label>
+    <div class="field empty" dir="rtl"><span>اسم الموظف</span></div>
+    <label dir="rtl">رمز الضريبة <span class="ltr">*</span></label>
+    <div class="field sel"><span class="ltr">2027</span></div>
+    <label dir="rtl">جوال الرمز <span class="ltr">*</span></label>
+    <div class="field empty"><span class="ltr">+972</span></div>
+    <div class="banner" dir="rtl">يحل هذا الرابط محل الرابط السابق.</div>
+    <div class="btn" dir="rtl">إرسال الدعوة</div>
+    <div class="btn ghost" dir="rtl">إلغاء</div>
+  </div>
+</div>
+
+<!-- ============ 2. SIGN-IN ============ -->
+<h2>2 · Employee signs in: passcode, then code</h2>
+<p class="sub">Opened from the link, on the portal's public route (like <span class="ltr">/share</span>) or in the phone app. The link alone shows no data. First use sets the passcode; later years use passcode plus code.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S2 · employee · portal · first use: set passcode</p>
+    <div class="screen-title">نموذج 101 · 2027</div>
+    <div class="part-line">[employer name] · الموظف: [employee name]</div>
+    <label>رمز الدخول الشخصي <span class="ltr">*</span></label>
+    <div class="field"><span class="ltr">••••••••••</span><span class="need-icon">icon: show · needs Claude Design</span></div>
+    <div class="hint">٨ أحرف على الأقل. Strength check as the rest of MTB3A.</div>
+    <label>تأكيد رمز الدخول <span class="ltr">*</span></label>
+    <div class="field"><span class="ltr">••••••••••</span></div>
+    <div class="btn">متابعة</div>
+    <div class="note"><b>Note:</b> the passcode is bound to this employee and this business only. Hebrew label: <span dir="rtl">סיסמה אישית *</span>. English: "Personal passcode".</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S2 · phone · first use</p>
+    <div class="screen-title" dir="rtl">نموذج 101 · 2027</div>
+    <div class="part-line" dir="rtl">[employer name]</div>
+    <label dir="rtl">رمز الدخول الشخصي <span class="ltr">*</span></label>
+    <div class="field"><span class="ltr">••••••••••</span></div>
+    <label dir="rtl">تأكيد رمز الدخول <span class="ltr">*</span></label>
+    <div class="field"><span class="ltr">••••••••••</span></div>
+    <div class="btn" dir="rtl">متابعة</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S3 · employee · portal · second step: code</p>
+    <div class="screen-title">أدخل رمز التحقق</div>
+    <div class="part-line">أُرسل إلى الجوال •• ••• 1234</div>
+    <div class="row2">
+      <div class="field"><span class="ltr">4</span></div><div class="field"><span class="ltr">8</span></div><div class="field"><span class="ltr">0</span></div>
+      <div class="field empty"><span class="ltr">·</span></div><div class="field empty"><span class="ltr">·</span></div><div class="field empty"><span class="ltr">·</span></div>
+    </div>
+    <div class="btn link">إعادة الإرسال</div>
+    <label>رمز الدخول الشخصي <span class="ltr">*</span></label>
+    <div class="field empty"><span class="ltr">••••••••••</span></div>
+    <div class="btn">دخول</div>
+    <p class="tag" style="margin-top:18px">Locked state after three wrong codes</p>
+    <div class="banner err">تم إيقاف الدخول مؤقتًا. حاول بعد 15 دقيقة.</div>
+    <div class="btn off">دخول</div>
+    <div class="note"><b>Note:</b> the two-step check is the product's security step, not a rule of the Tax Authority (brief §3, item 1). Lockout follows MUT-710's sign-in rules. Recovery goes through the employer (new invitation), not by the employee alone.</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S3 · phone · second step</p>
+    <div class="screen-title" dir="rtl">أدخل رمز التحقق</div>
+    <div class="part-line" dir="rtl">أُرسل إلى الجوال •• ••• 1234</div>
+    <div class="row2"><div class="field"><span class="ltr">4</span></div><div class="field"><span class="ltr">8</span></div><div class="field"><span class="ltr">0</span></div><div class="field empty"><span class="ltr">·</span></div><div class="field empty"><span class="ltr">·</span></div><div class="field empty"><span class="ltr">·</span></div></div>
+    <div class="banner err" dir="rtl">تم إيقاف الدخول مؤقتًا. حاول بعد 15 دقيقة.</div>
+    <div class="btn link" dir="rtl">إعادة الإرسال</div>
+    <div class="btn" dir="rtl">دخول</div>
+  </div>
+</div>
+
+<!-- ============ 3. CARRY-OVER ============ -->
+<h2>3 · Carry-over: parts ב, ג, ו, confirmed one by one</h2>
+<p class="sub">Each part arrives filled from the employee's last accepted form. Every field stays editable. The employee confirms the part before the next one opens. Sample tax year 2027, carried from 2026.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S4 · employee · portal · part ב (stepper, B)</p>
+    <div class="stepper">
+      <ol><li class="cur">ב פרטי העובד</li><li>ג ילדים</li><li>ו בן/בת זוג</li><li>ד · ה הכנסות</li><li>ח הקלות</li><li>ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="part-line">منقول من نموذج 2026 · 1 من 7</div>
+        <label>رقم الهوية <span class="ltr">*</span></label>
+        <div class="field ro"><span class="ltr">•••••• 4821</span></div>
+        <div class="row2">
+          <div><label>الاسم العائلي <span class="ltr">*</span></label><div class="field"><span>[family name]</span></div></div>
+          <div><label>الاسم الشخصي <span class="ltr">*</span></label><div class="field"><span>[first name]</span></div></div>
+        </div>
+        <div class="row2">
+          <div><label>تاريخ الميلاد <span class="ltr">*</span></label><div class="field"><span>14 آذار 1988</span></div></div>
+          <div><label>تاريخ الهجرة إلى إسرائيل</label><div class="field empty"><span>—</span></div></div>
+        </div>
+        <div class="row2">
+          <div><label>الجنس <span class="ltr">*</span></label><div class="field sel"><span>ذكر</span></div></div>
+          <div><label>الحالة الاجتماعية <span class="ltr">*</span></label><div class="field sel"><span>متزوج/ة</span></div></div>
+        </div>
+        <label>العنوان <span class="ltr">*</span></label>
+        <div class="row2"><div class="field"><span>[street]</span></div><div class="field" style="flex:.4"><span>12</span></div></div>
+        <div class="row2"><div class="field"><span>[city]</span></div><div class="field empty" style="flex:.6"><span>الرمز البريدي</span></div></div>
+        <div class="row2">
+          <div><label>الهاتف <span class="ltr">*</span></label><div class="field empty"><span class="ltr">—</span></div></div>
+          <div><label>الجوال <span class="ltr">*</span></label><div class="field"><span class="ltr">+972 •• ••• 1234</span></div></div>
+        </div>
+        <label>البريد الإلكتروني</label><div class="field"><span class="ltr">[email]</span></div>
+        <div class="check"><div class="box on"></div><div>أؤكد أن تفاصيل هذا القسم صحيحة.</div></div>
+        <div class="btn">تأكيد ومتابعة</div>
+        <div class="hint">Hebrew: <span dir="rtl">אישור והמשך</span>. Enabled once the box is ticked.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S4 · phone · part ב</p>
+    <div class="steps"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="part-line" dir="rtl">ب · بيانات الموظف · منقول من 2026 · 1 من 7</div>
+    <label dir="rtl">رقم الهوية <span class="ltr">*</span></label>
+    <div class="field ro"><span class="ltr">•••••• 4821</span></div>
+    <label dir="rtl">الاسم العائلي <span class="ltr">*</span></label>
+    <div class="field"><span>[family name]</span></div>
+    <label dir="rtl">الاسم الشخصي <span class="ltr">*</span></label>
+    <div class="field"><span>[first name]</span></div>
+    <label dir="rtl">تاريخ الميلاد <span class="ltr">*</span></label>
+    <div class="field"><span>14 آذار 1988</span></div>
+    <label dir="rtl">الجوال <span class="ltr">*</span></label>
+    <div class="field"><span class="ltr">+972 •• ••• 1234</span></div>
+    <div class="check" dir="rtl"><div class="box on"></div><div>أؤكد أن تفاصيل هذا القسم صحيحة.</div></div>
+    <div class="btn" dir="rtl">تأكيد ومتابعة</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S5 · employee · portal · part ג (children under 19 only)</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="cur">ג ילדים</li><li>ו בן/בת זוג</li><li>ד · ה הכנסות</li><li>ח הקלות</li><li>ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="cur"></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="part-line">منقول من 2026 · 2 من 7 · يظهر للموظف الذي لديه هوية إسرائيلية فقط</div>
+        <div class="sec">
+          <h4>الطفل 1</h4>
+          <label>الاسم <span class="ltr">*</span></label><div class="field"><span>[child name]</span></div>
+          <div class="row2"><div><label>رقم الهوية <span class="ltr">*</span></label><div class="field ro"><span class="ltr">•••••• 1190</span></div></div>
+          <div><label>تاريخ الميلاد <span class="ltr">*</span></label><div class="field"><span>2 تشرين الأول 2015</span></div></div></div>
+          <div class="check"><div class="box"></div><div>يعيش الطفل في حضانتي <span class="hint">(يعيده الموظف في كل سنة)</span></div></div>
+          <div class="check"><div class="box"></div><div>مخصصات الأطفال من التأمين الوطني</div></div>
+        </div>
+        <div class="hint">لم يُنقل: طفل واحد بلغ 19 سنة أو أكثر في السنة الضريبية.</div>
+        <div class="btn ghost">+ إضافة طفل</div>
+        <div class="check"><div class="box on"></div><div>أؤكد أن تفاصيل هذا القسم صحيحة.</div></div>
+        <div class="btn">تأكيد ومتابعة</div>
+        <div class="note"><b>Note:</b> custody and allowance flags are not carried (brief §6). Empty child list is a valid confirmation. Part ג is hidden for holders of a passport.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S5 · phone · part ג</p>
+    <div class="steps"><span class="done"></span><span class="cur"></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="part-line" dir="rtl">ج · الأطفال تحت 19 سنة · منقول من 2026 · 2 من 7</div>
+    <div class="sec">
+      <h4 dir="rtl">الطفل 1</h4>
+      <label dir="rtl">الاسم <span class="ltr">*</span></label><div class="field"><span>[child name]</span></div>
+      <label dir="rtl">رقم الهوية <span class="ltr">*</span></label><div class="field ro"><span class="ltr">•••••• 1190</span></div>
+      <label dir="rtl">تاريخ الميلاد <span class="ltr">*</span></label><div class="field"><span>2 تشرين الأول 2015</span></div>
+      <div class="check" dir="rtl"><div class="box"></div><div>يعيش الطفل في حضانتي</div></div>
+    </div>
+    <div class="btn ghost" dir="rtl">+ إضافة طفل</div>
+    <div class="btn" dir="rtl">تأكيد ومتابعة</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S6 · employee · portal · part ו (only when married)</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="done"><span class="tick">✓</span> ג ילדים</li><li class="cur">ו בן/בת זוג</li><li>ד · ה הכנסות</li><li>ח הקלות</li><li>ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span><span></span><span></span></div>
+        <div class="part-line">منقول من 2026 · 3 من 7</div>
+        <label>هل لدى الزوج/ة هوية إسرائيلية؟ <span class="ltr">*</span></label>
+        <div class="row2"><div class="check" style="margin:4px 0"><div class="dot on"></div><div>نعم</div></div><div class="check" style="margin:4px 0"><div class="dot"></div><div>لا</div></div></div>
+        <div class="row2">
+          <div><label>رقم الهوية <span class="ltr">*</span></label><div class="field ro"><span class="ltr">•••••• 3305</span></div></div>
+          <div><label>تاريخ الميلاد <span class="ltr">*</span></label><div class="field"><span>2 تموز 1990</span></div></div>
+        </div>
+        <div class="row2">
+          <div><label>الاسم العائلي <span class="ltr">*</span></label><div class="field"><span>[family name]</span></div></div>
+          <div><label>الاسم الشخصي <span class="ltr">*</span></label><div class="field"><span>[first name]</span></div></div>
+        </div>
+        <label>تاريخ الهجرة إلى إسرائيل</label><div class="field empty"><span>—</span></div>
+        <label>دخل الزوج/ة <span class="ltr">*</span></label>
+        <div class="field sel empty"><span>اختر</span></div>
+        <div class="hint">Re-stated each year; not carried (brief §6).</div>
+        <div class="check"><div class="box on"></div><div>أؤكد أن تفاصيل هذا القسم صحيحة.</div></div>
+        <div class="btn">تأكيد ومتابعة</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S6 · phone · part ו</p>
+    <div class="steps"><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span><span></span><span></span></div>
+    <div class="part-line" dir="rtl">و · بيانات الزوج/ة · منقول من 2026 · 3 من 7</div>
+    <label dir="rtl">رقم الهوية <span class="ltr">*</span></label><div class="field ro"><span class="ltr">•••••• 3305</span></div>
+    <label dir="rtl">الاسم العائلي <span class="ltr">*</span></label><div class="field"><span>[family name]</span></div>
+    <label dir="rtl">الاسم الشخصي <span class="ltr">*</span></label><div class="field"><span>[first name]</span></div>
+    <label dir="rtl">تاريخ الميلاد <span class="ltr">*</span></label><div class="field"><span>2 تموز 1990</span></div>
+    <label dir="rtl">دخل الزوج/ة <span class="ltr">*</span></label><div class="field sel empty"><span dir="rtl">اختر</span></div>
+    <div class="check" dir="rtl"><div class="box on"></div><div>أؤكد أن تفاصيل هذا القسم صحيحة.</div></div>
+    <div class="btn" dir="rtl">تأكيد ومتابعة</div>
+  </div>
+</div>
+
+<!-- ============ 4. REMAINING PARTS ============ -->
+<h2>4 · Remaining parts: mandatory fields and attachments</h2>
+<p class="sub">Parts ד, ה, ח and ט. The next step stays off until every mandatory field of the part is filled, and until the attachments Appendix A asks for are on file (ב.2.ג, ב.2.ד). Errors show where they happen, in the field.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S7 · employee · portal · part ד with ה (blocked state)</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="done"><span class="tick">✓</span> ג ילדים</li><li class="done"><span class="tick">✓</span> ו בן/בת זוג</li><li class="cur">ד · ה הכנסות</li><li>ח הקלות</li><li>ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span><span></span></div>
+        <div class="banner err">املأ الحقول المطلوبة لمتابعة هذا القسم.</div>
+        <label>تاريخ بداية العمل عند صاحب العمل <span class="ltr">*</span></label>
+        <div class="field"><span>1 كانون الثاني 2027</span></div>
+        <label>نوع الدخل <span class="ltr">*</span> <span class="hint">اختر واحدًا</span></label>
+        <div class="field err"><span class="msg" style="margin:0">اختر نوع دخل واحدًا على الأقل</span></div>
+        <div class="check" style="margin:4px 0"><div class="dot"></div><div>راتب شهري</div></div>
+        <div class="check" style="margin:4px 0"><div class="dot"></div><div>راتب وظيفة إضافية</div></div>
+        <div class="check" style="margin:4px 0"><div class="dot"></div><div>راتب جزئي</div></div>
+        <div class="check" style="margin:4px 0"><div class="dot"></div><div>أجر يومي</div></div>
+        <label>و/أو</label>
+        <div class="check" style="margin:4px 0"><div class="box"></div><div>معاش</div></div>
+        <div class="check" style="margin:4px 0"><div class="box"></div><div>منحة دراسية</div></div>
+        <div class="sec">
+          <h4>ه · الدخل الآخر <span class="hint">يظهر بعد ד</span></h4>
+          <div class="check" style="margin:4px 0"><div class="dot"></div><div>لدي دخل آخر</div></div>
+          <div class="check" style="margin:4px 0"><div class="dot on"></div><div>لا يوجد لدي دخل آخر من راتب أو معاش أو منحة</div></div>
+          <div class="hint">Choosing "no other income" sends the employee to part ט's coordination with the assessor (brief §7, part ה).</div>
+        </div>
+        <div class="btn off">متابعة</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S7 · phone · part ד (blocked)</p>
+    <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span><span></span></div>
+    <div class="part-line" dir="rtl">د · الدخل من صاحب العمل · 4 من 7</div>
+    <div class="banner err" dir="rtl">املأ الحقول المطلوبة لمتابعة هذا القسم.</div>
+    <label dir="rtl">تاريخ بداية العمل <span class="ltr">*</span></label><div class="field"><span>1 كانون الثاني 2027</span></div>
+    <label dir="rtl">نوع الدخل <span class="ltr">*</span></label>
+    <div class="field err"><span class="msg" dir="rtl" style="margin:0">اختر نوع دخل واحدًا على الأقل</span></div>
+    <div class="check" dir="rtl"><div class="dot"></div><div>راتب شهري</div></div>
+    <div class="check" dir="rtl"><div class="dot"></div><div>أجر يومي</div></div>
+    <div class="btn off" dir="rtl">متابعة</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S8 · employee · portal · part ח (reliefs, ID holders only) with missing attachment</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="done"><span class="tick">✓</span> ג ילדים</li><li class="done"><span class="tick">✓</span> ו בן/בת זוג</li><li class="done"><span class="tick">✓</span> ד · ה הכנסות</li><li class="cur">ח הקלות</li><li>ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span></div>
+        <div class="banner err">أرفق المستندات المطلوبة لمتابعة هذا القسم.</div>
+        <div class="sec">
+          <div class="check" style="margin:2px 0"><div class="box on"></div><div><b>1</b> مقيم في إسرائيل <span class="hint">(من ب، لا يُعدَّل)</span></div></div>
+          <div class="check" style="margin:2px 0"><div class="box on"></div><div><b>4</b> مهاجر جديد</div></div>
+          <div class="row2" style="margin-inline-start:24px"><div><label>من تاريخ <span class="ltr">*</span></label><div class="field"><span>1 أيار 2027</span></div></div><div><label>لا دخل في إسرائيل حتى <span class="hint">اختياري</span></label><div class="field empty"><span>—</span></div></div></div>
+          <div style="margin:8px 0 0 24px"><label>شهادة الهجرة <span class="ltr">*</span></label><div class="field err"><span class="msg" style="margin:0">مطلوب مستند</span></div><div class="btn ghost" style="margin-top:6px">إرفاق ملف <span class="need-icon">icon: attach · needs Claude Design</span></div></div>
+          <div class="check" style="margin:8px 0 2px"><div class="box"></div><div><b>5</b> زوج/ة يعيش معي بدون دخل</div></div>
+          <div class="check" style="margin:2px 0"><div class="box"></div><div><b>3</b> مقيم في بلدة مؤهلة</div></div>
+          <div class="hint">Items 2, 3 … 16 follow the Appendix A order. Items 5, 7 to 9, 10 and 11 are hidden unless their own conditions are met (brief §7).</div>
+        </div>
+        <div class="btn off">متابعة</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S8 · phone · part ח, attachment missing</p>
+    <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span></div>
+    <div class="part-line" dir="rtl">ح · الإعفاءات والتخفيضات · 5 من 7</div>
+    <div class="banner err" dir="rtl">أرفق المستندات المطلوبة لمتابعة هذا القسم.</div>
+    <div class="check" dir="rtl"><div class="box on"></div><div>٤ · مهاجر جديد</div></div>
+    <label dir="rtl">شهادة الهجرة <span class="ltr">*</span></label>
+    <div class="field err"><span class="msg" dir="rtl" style="margin:0">مطلوب مستند</span></div>
+    <div class="btn ghost" dir="rtl">إرفاق ملف</div>
+    <div class="btn off" dir="rtl">متابعة</div>
+    <div class="note"><b>Note:</b> the attachment is the employee's upload (MUT-1321 path). The employer checks it later (S12).</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S9 · employee · portal · part ט (tax coordination, one option)</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="done"><span class="tick">✓</span> ג ילדים</li><li class="done"><span class="tick">✓</span> ו בן/בת זוג</li><li class="done"><span class="tick">✓</span> ד · ה הכנסות</li><li class="done"><span class="tick">✓</span> ח הקלות</li><li class="cur">ט תיאום מס</li><li>י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span></div>
+        <div class="check" style="margin:4px 0"><div class="dot"></div><div>لا دخل منذ بداية السنة حتى بدء العمل هنا</div></div>
+        <div class="check" style="margin:4px 0"><div class="dot on"></div><div>دخل راتب آخر</div></div>
+        <div class="sec">
+          <div class="row2"><div><label>اسم صاحب العمل <span class="ltr">*</span></label><div class="field"><span>[name]</span></div></div><div><label>رقم ملف الخصم <span class="ltr">*</span></label><div class="field"><span class="ltr">[file no.]</span></div></div></div>
+          <div class="row2"><div><label>نوع الدخل <span class="ltr">*</span></label><div class="field sel"><span>راتب</span></div></div><div><label>الدخل الشهري <span class="ltr">*</span></label><div class="field"><span class="ltr">[amount]</span></div></div></div>
+          <div class="row2"><div><label>الضريبة المقتطعة <span class="ltr">*</span></label><div class="field"><span class="ltr">[amount]</span></div></div><div><label>قسيمة الراتب <span class="ltr">*</span></label><div class="btn ghost" style="margin-top:0">إرفاق صورة <span class="need-icon">icon: attach</span></div></div></div>
+          <div class="btn link">+ إضافة دخل آخر</div>
+        </div>
+        <div class="btn">تأكيد ومتابعة</div>
+        <div class="note"><b>Note:</b> each "other salary" line needs a payslip photo (brief §7, part ט). The assessor's approval option takes an attachment instead. The "no income" option asks for proof; without it the employee is referred to the assessor.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S9 · phone · part ט</p>
+    <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span><span></span></div>
+    <div class="part-line" dir="rtl">ط · تنسيق الضريبة · 6 من 7</div>
+    <div class="check" dir="rtl"><div class="dot"></div><div>لا دخل منذ بداية السنة</div></div>
+    <div class="check" dir="rtl"><div class="dot on"></div><div>دخل راتب آخر</div></div>
+    <label dir="rtl">اسم صاحب العمل <span class="ltr">*</span></label><div class="field"><span>[name]</span></div>
+    <label dir="rtl">قسيمة الراتب <span class="ltr">*</span></label><div class="btn ghost" dir="rtl">إرفاق صورة</div>
+    <div class="btn" dir="rtl">تأكيد ومتابعة</div>
+  </div>
+</div>
+
+<!-- ============ 5. DECLARATION ============ -->
+<h2>5 · Declaration and confirm</h2>
+<p class="sub">Part י. The employee sees the finished form first (the same render as the PDF), then ticks the declaration and re-enters the passcode. Sending locks the form.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S10 · employee · portal · part י</p>
+    <div class="stepper">
+      <ol><li class="done"><span class="tick">✓</span> ב פרטי העובד</li><li class="done"><span class="tick">✓</span> ג ילדים</li><li class="done"><span class="tick">✓</span> ו בן/בת זוג</li><li class="done"><span class="tick">✓</span> ד · ה הכנסות</li><li class="done"><span class="tick">✓</span> ח הקלות</li><li class="done"><span class="tick">✓</span> ט תיאום מס</li><li class="cur">י הצהרה</li></ol>
+      <div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span></div>
+        <div class="field ro"><span>تاريخ الإنتاج: 13 كانون الأول 2026، 14:32</span></div>
+        <div class="btn ghost">عرض النموذج كاملًا <span class="need-icon">icon: document</span></div>
+        <p class="part-line" style="margin-top:12px">الإقرار (بالعبرية، كما صاغته مصلحة الضرائب)</p>
+        <div class="decl" dir="rtl">אני מצהיר/ה בזאת כי הפרטים שמסרתי בטופס זה הינם מלאים ונכונים. ידוע לי כי נכונות ואמיתות המידע שמולא בטופס הינן באחריותי האישית והמלאה בלבד. ידוע לי שהשמטה או מסירת פרטים לא נכונים הינה עבירה על פקודת מס הכנסה, ואני מתחייב/ת להודיע ל‑(שם המעסיק) על כל שינוי שיחול בפרטי האישיים ובפרטים שמולאו על ידי בטופס לא יאוחר משבוע ימים מתאריך השינוי</div>
+        <div class="aid" dir="rtl">ترجمة للمساعدة فقط (مسودة): أقرّ بأن التفاصيل التي قدمتها في هذا النموذج كاملة وصحيحة. أدرك أن دقة المعلومات الواردة فيه وصحتها تقع على مسؤوليتي الشخصية وحدي. أدرك أن الإغفال أو تقديم تفاصيل غير صحيحة يُعد مخالفة لقانون ضريبة الدخل، وألتزم بإبلاغ [اسم صاحب العمل] بأي تغيير في بياناتي الشخصية أو في البيانات التي عبأتها في النموذج، خلال أسبوع من تاريخ التغيير.</div>
+        <div class="aid ltr">English aid (draft): I declare that the details I gave in this form are complete and correct. I know that the accuracy and truth of the information in the form are my sole personal responsibility. I know that leaving out or giving incorrect details is an offence under the Income Tax Ordinance. I undertake to tell [employer name] of any change to my personal details or to the details in this form within one week of the change.</div>
+        <div class="check"><div class="box"></div><div dir="rtl">أقرّ بالإقرار أعلاه.</div></div>
+        <label>رمز الدخول الشخصي <span class="ltr">*</span> <span class="hint">مرة أخرى قبل الإرسال</span></label>
+        <div class="field empty"><span class="ltr">••••••••••</span></div>
+        <div class="row2"><div class="btn ghost">رجوع</div><div class="btn off">إرسال</div></div>
+        <div class="note"><b>Note:</b> the Hebrew is not altered in any language version. The employer's name fills «שם המעסיק» at render. Send stays off until the tick and the passcode. Lock, hash and the time are stored on send (brief §9). Analytics: <span class="ltr">form101_sent</span>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S10 · phone · part י</p>
+    <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="cur"></span></div>
+    <div class="part-line" dir="rtl">ي · الإقرار · 7 من 7</div>
+    <div class="decl" dir="rtl" style="font-size:12px;line-height:1.8">אני מצהיר/ה בזאת כי הפרטים שמסרתי בטופס זה הינם מלאים ונכונים. ידוע לי כי נכונות ואמיתות המידע שמולא בטופס הינן באחריותי האישית והמלאה בלבד. ידוע לי שהשמטה או מסירת פרטים לא נכונים הינה עבירה על פקודת מס הכנסה, ואני מתחייב/ת להודיע ל‑(שם המעסיק) על כל שינוי שיחול בפרטי האישיים ובפרטים שמולאו על ידי בטופס לא יאוחר משבוע ימים מתאריך השינוי</div>
+    <div class="aid" dir="rtl">ترجمة للمساعدة فقط (مسودة)</div>
+    <div class="check" dir="rtl"><div class="box"></div><div>أقرّ بالإقرار أعلاه.</div></div>
+    <label dir="rtl">رمز الدخول الشخصي <span class="ltr">*</span></label>
+    <div class="field empty"><span class="ltr">••••••••••</span></div>
+    <div class="btn off" dir="rtl">إرسال</div>
+    <div class="btn ghost" dir="rtl">عرض النموذج كاملًا</div>
+  </div>
+</div>
+
+<!-- ============ 6. RESULT ============ -->
+<h2>6 · Result for the employee</h2>
+<p class="sub">Three states of the same screen. Status shows as text; a chip appears only when the state is a problem (Rejected, Defective).</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S11 · employee · portal · sent, waiting for the employer</p>
+    <div class="screen-title">نموذج 101 · 2027</div>
+    <div class="part-line">أُرسل في 13 كانون الأول 2026، 14:32</div>
+    <div class="field ro"><span>بانتظار صاحب العمل</span></div>
+    <div class="decl" dir="rtl" style="margin-top:12px;font-size:12px">هذه الوثيقة لا تكون سارية إلا بعد توقيع صاحب العمل عليها توقيعًا إلكترونيًا.<br><span class="ltr" style="direction:rtl;display:block;margin-top:6px">מסמך זה יהא תקף רק לאחר חתימתו בחתימה אלקטרונית של המעסיק</span></div>
+    <div class="btn ghost">تحميل النسخة <span class="need-icon">icon: download</span></div>
+    <div class="note"><b>Note:</b> the Hebrew line is the rule's wording (ב.2.ו), kept as is; the Arabic is a draft aid. The copy is the employee's own, so "valid only after…" shows on the employee copy only.</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S11 · phone · sent</p>
+    <div class="screen-title" dir="rtl">نموذج 101 · 2027</div>
+    <div class="part-line" dir="rtl">أُرسل في 13 كانون الأول 2026، 14:32</div>
+    <div class="field ro" dir="rtl"><span>بانتظار صاحب العمل</span></div>
+    <div class="decl" dir="rtl" style="margin-top:10px;font-size:12px">هذه الوثيقة لا تكون سارية إلا بعد توقيع صاحب العمل عليها توقيعًا إلكترونيًا.</div>
+    <div class="btn ghost" dir="rtl">تحميل النسخة</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S12 · employee · portal · accepted (signed PDF with validation date)</p>
+    <div class="screen-title">نموذج 101 · 2027</div>
+    <div class="field ro"><span>مقبول</span></div>
+    <div class="part-line" style="margin-top:8px">تاريخ التوقيع والتحقق: 20 كانون الأول 2026، 09:15</div>
+    <div class="sec"><h4>النسخة 2 (الحالية)</h4><div class="part-line">13 كانون الأول 2026، 14:32 · PDF</div><div class="btn ghost" style="margin-top:6px">تحميل PDF <span class="need-icon">icon: download</span></div></div>
+    <div class="sec"><h4>النسخة 1</h4><div class="part-line">سابقة · 3 تشرين الأول 2026</div></div>
+    <div class="btn link">كل النسخ</div>
+    <div class="note"><b>Note:</b> the signed PDF is the one with the employer's signature and the signing date in visual output (rule ב.2.ח). Download link is 60 seconds, as payroll. Analytics: <span class="ltr">form101_accepted</span> (employer side), <span class="ltr">form101_pdf_downloaded</span> (proposed).</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S12 · phone · accepted</p>
+    <div class="screen-title" dir="rtl">نموذج 101 · 2027</div>
+    <div class="field ro" dir="rtl"><span>مقبول</span></div>
+    <div class="part-line" dir="rtl">تاريخ التوقيع والتحقق: 20 كانون الأول 2026، 09:15</div>
+    <div class="btn" dir="rtl">تحميل PDF</div>
+    <div class="btn link" dir="rtl">كل النسخ</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S13 · employee · portal · rejected, with the employer's reason</p>
+    <div class="screen-title">نموذج 101 · 2027</div>
+    <div class="field"><span>مرفوض</span><span class="chip">مرفوض</span></div>
+    <div class="banner err">السبب: مرفق الهوية غير واضح.</div>
+    <div class="part-line">النسخة 2 · 13 كانون الأول 2026</div>
+    <div class="btn">بدء نسخة جديدة</div>
+    <div class="btn link">تحميل النسخة المرفوضة</div>
+    <div class="note"><b>Note:</b> the rejected version stays in the archive. The new draft starts from the last accepted version, not from the rejected one; the rejected data can be opened as a base (brief §10.4). A stored reason is the only free text on this screen.</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S13 · phone · rejected</p>
+    <div class="screen-title" dir="rtl">نموذج 101 · 2027</div>
+    <div class="field" dir="rtl"><span>مرفوض</span><span class="chip">مرفوض</span></div>
+    <div class="banner err" dir="rtl">السبب: مرفق الهوية غير واضح.</div>
+    <div class="btn" dir="rtl">بدء نسخة جديدة</div>
+  </div>
+</div>
+
+<!-- ============ 7. EMPLOYER ============ -->
+<h2>7 · Employer: review queue, review drawer, version archive</h2>
+<p class="sub">Owner, or an accountant with payroll access. Drawers over the page (drawer-first). Problem states get chips; an action is a button, not a chip.</p>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S14 · owner or accountant · portal · Payroll › Form 101 · drawer</p>
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="screen-title">نماذج 101 · 2027</div><div class="pill">3 بانتظار المراجعة</div></div>
+    <div class="sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>[employee A]</b><div class="part-line">النسخة 2 · أُرسل 13 كانون الأول</div></div><div class="btn" style="margin:0;padding:6px 12px">مراجعة</div></div>
+    <div class="sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>[employee B]</b><div class="part-line">لا توجد نسخة مقبولة للسنة</div></div><span class="chip">بدون نموذج</span></div>
+    <div class="sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>[employee C]</b><div class="part-line">أُرسل 11 كانون الأول</div></div><div class="btn" style="margin:0;padding:6px 12px">مراجعة</div></div>
+    <div class="sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>[employee D]</b><div class="part-line">2026: لم يُقبل نموذج</div></div><span class="chip amber">معيب</span></div>
+    <div class="sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>[employee E]</b><div class="part-line">النسخة 3 · مقبول</div></div><div class="part-line">Invited · 10 كانون الأول</div></div>
+    <div class="note"><b>Note:</b> "Needs review" is the row's action (مراجعة), not a chip, so chips stay for the problem states. Chip "بدون نموذج" = <i>Missing form</i>; "معيب" = <i>Defective</i> (rule ב.3.א). Both feed Books check (MUT-1429 criteria).</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S14 · phone · owner's app</p>
+    <div class="screen-title" dir="rtl">نماذج 101 · 2027</div>
+    <div class="pill" dir="rtl">3 بانتظار المراجعة</div>
+    <div class="sec" dir="rtl"><b>[employee A]</b><div class="part-line">النسخة 2 · أُرسل 13 كانون الأول</div><div class="btn" style="padding:6px">مراجعة</div></div>
+    <div class="sec" dir="rtl"><b>[employee B]</b><div class="part-line">لا توجد نسخة مقبولة</div><span class="chip">بدون نموذج</span></div>
+    <div class="sec" dir="rtl"><b>[employee D]</b><div class="part-line">2026</div><span class="chip amber">معيب</span></div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S15 · owner or accountant · portal · review drawer (wide, beside the form)</p>
+    <div class="screen-title">مراجعة النموذج · [employee A] · 2027 · النسخة 2</div>
+    <div class="row2" style="gap:14px">
+      <div class="sec" style="flex:1">
+        <h4>المرفقات</h4>
+        <div class="check" style="margin:4px 0"><div class="box on"></div><div>هوية · مرفوعة 12 كانون الأول</div></div>
+        <div class="check" style="margin:4px 0"><div class="box on"></div><div>جواز سفر وتصريح إقامة</div></div>
+        <div class="check" style="margin:4px 0"><div class="box"></div><div>شهادة الهجرة <span class="chip" style="margin-inline-start:6px">مطلوب</span></div></div>
+        <div class="hint">Ticked = checked by the employer (ב.2.ז). Opening a file is audited.</div>
+      </div>
+      <div class="sec" style="flex:1">
+        <h4>الإجراء</h4>
+        <label>سبب الرفض <span class="hint">عند الرفض فقط</span></label>
+        <div class="field empty"><span>—</span></div>
+        <div class="row2"><div class="btn danger">رفض</div><div class="btn">قبول وتوقيع</div></div>
+      </div>
+    </div>
+    <div class="note"><b>Developer note (not UI copy):</b> "قبول وتوقيع" calls <span class="ltr">Form101Signer.sign()</span>. The signer is a port: adapter A (PAdES B-T, reused from ADR-265) now; B or C swap in without changing this screen (brief §10.3, Q1). The signing date is printed on the form, and the "accepted" state is written only after the time-stamp. If the TSA is down, the form stays pending with a retry, not accepted.</div>
+    <div class="note"><b>Accountant:</b> same drawer, same audit row with the accountant's id. The PDF names the employer, not the accountant (F101-ACCOUNTANT).</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S15 · phone · review (full screen)</p>
+    <div class="screen-title" dir="rtl">مراجعة · [employee A] · النسخة 2</div>
+    <div class="sec" dir="rtl"><h4>المرفقات</h4><div class="check"><div class="box on"></div><div>هوية</div></div><div class="check"><div class="box on"></div><div>جواز سفر وتصريح</div></div><div class="check"><div class="box"></div><div>شهادة الهجرة <span class="chip">مطلوب</span></div></div></div>
+    <label dir="rtl">سبب الرفض <span class="hint">عند الرفض فقط</span></label>
+    <div class="field empty"><span dir="rtl">—</span></div>
+    <div class="btn" dir="rtl">قبول وتوقيع</div>
+    <div class="btn danger" dir="rtl">رفض</div>
+  </div>
+</div>
+
+<div class="pair">
+  <div class="desk" dir="rtl">
+    <p class="tag">S16 · owner or accountant · portal · employee's Payroll tab · version archive</p>
+    <div class="screen-title">[employee A] · نماذج 2027</div>
+    <div class="sec"><div style="display:flex;justify-content:space-between"><b>النسخة 3 · الحالية</b><span class="part-line">مقبول · 20 كانون الأول 2026</span></div><div class="btn link">تحميل PDF <span class="need-icon">icon: download</span></div></div>
+    <div class="sec"><div style="display:flex;justify-content:space-between"><b>النسخة 2</b><span class="part-line">سابقة · مقبول 3 تشرين الأول</span></div><div class="btn link">تحميل PDF</div></div>
+    <div class="sec"><div style="display:flex;justify-content:space-between"><b>النسخة 1</b><span class="chip">مرفوض</span></div><div class="part-line">السبب: مرفق الهوية غير واضح</div></div>
+    <div class="note"><b>Note:</b> "سابقة" is derived (a newer accepted version exists), never stored. Versions are never deleted; the list is one per employee and year (ב.2.י). Icon for the archive list needs Claude Design.</div>
+  </div>
+
+  <div class="phone" dir="rtl">
+    <p class="tag">S16 · phone · version archive</p>
+    <div class="screen-title" dir="rtl">[employee A] · نماذج 2027</div>
+    <div class="sec" dir="rtl"><b>النسخة 3 · الحالية</b><div class="part-line">مقبول · 20 كانون الأول 2026</div></div>
+    <div class="sec" dir="rtl"><b>النسخة 2</b><div class="part-line">سابقة</div></div>
+    <div class="sec" dir="rtl"><b>النسخة 1</b> <span class="chip">مرفوض</span></div>
+  </div>
+</div>
+
+<!-- ============ 8. ANALYTICS ============ -->
+<h2>8 · Analytics events, per screen</h2>
+<p class="sub">Properties only: <span class="ltr">taxYear</span> and <span class="ltr">carryOver</span> (boolean), plus a part name where stated. No names, IDs, form content or rejection reasons in any event (ADR-396). Events ship with the story. Rows marked "proposed" are not in the brief and need Basel's yes.</p>
+<table class="tbl">
+  <tr><th>Screen</th><th>Event</th><th>Properties</th><th>When</th></tr>
+  <tr><td>S1 invitation</td><td class="ltr">form101_invited</td><td class="ltr">taxYear, carryOver</td><td>invitation sent</td></tr>
+  <tr><td>S2 / S3 sign-in</td><td class="ltr">form101_started</td><td class="ltr">taxYear, carryOver</td><td>first form page after sign-in</td></tr>
+  <tr><td>S3 lockout</td><td class="ltr">form101_signin_locked (proposed)</td><td>none</td><td>lockout starts</td></tr>
+  <tr><td>S4 to S9 part confirm</td><td class="ltr">form101_part_confirmed (proposed)</td><td class="ltr">part: ב / ג / ו / ד / ה / ח / ט</td><td>each "تأكيد ومتابعة"</td></tr>
+  <tr><td>S10 declaration</td><td class="ltr">form101_sent</td><td class="ltr">taxYear, carryOver</td><td>send, form locked</td></tr>
+  <tr><td>S12 PDF download (employee or employer)</td><td class="ltr">form101_pdf_downloaded (proposed)</td><td class="ltr">taxYear</td><td>download link issued</td></tr>
+  <tr><td>S15 review drawer</td><td class="ltr">form101_review_opened (proposed)</td><td class="ltr">taxYear</td><td>drawer opened</td></tr>
+  <tr><td>S15 accept</td><td class="ltr">form101_accepted</td><td class="ltr">taxYear, carryOver</td><td>after the time-stamp</td></tr>
+  <tr><td>S15 reject</td><td class="ltr">form101_rejected</td><td class="ltr">taxYear</td><td>reason saved (reason text not sent)</td></tr>
+  <tr><td>S14 defective shown</td><td class="ltr">form101_defective_seen (proposed)</td><td class="ltr">taxYear</td><td>first time the chip shows for a year</td></tr>
+</table>
+
+<!-- ============ 9. ICONS, OPEN ============ -->
+<h2>9 · Icons, copy and open points</h2>
+<h3>Icons: no custom-set icon yet (needs Claude Design; none drawn here)</h3>
+<p class="sub"><span class="need-icon">attach</span> the employee's file upload (S8, S9) · <span class="need-icon">download</span> the PDF (S11, S12, S16) · <span class="need-icon">show</span> reveal the passcode (S2) · <span class="need-icon">document</span> view the whole form (S10) · archive list (S16). Existing and reused: <span class="ltr">LockIcon</span> (sent, locked), <span class="ltr">AlertIcon</span> (errors), <span class="ltr">InfoIcon</span> (notes). Direction arrows mirror in RTL; the lock does not.</p>
+
+<h3>Copy</h3>
+<p class="sub">All Arabic here is draft: run it through <span class="ltr">arabic-copy-pass</span>, then Basel's approval. Hebrew is the rule's wording and is not edited. English aids are drafts too. Button copy stays short: <i>متابعة</i>, <i>تأكيد ومتابعة</i>, <i>إرسال</i>, <i>قبول وتوقيع</i>, <i>رفض</i>.</p>
+
+<h3>Open points for Basel (details in the note)</h3>
+<table class="tbl">
+  <tr><th>#</th><th>Point</th><th>Where on screen</th></tr>
+  <tr><td>0</td><td>Pick the flow: A, B (recommended) or C.</td><td>section 0</td></tr>
+  <tr><td>Q1</td><td>Who signs for the employer (the signer port). Screens do not change either way.</td><td>S15 developer note</td></tr>
+  <tr><td>Q2</td><td>Passcode and code as a payroll-scoped login (this wireframe) or wait for employee accounts.</td><td>S1 to S3</td></tr>
+  <tr><td>Q4</td><td>Appendix A numbering and mandatory flags of the phone and mobile, read from a flattened table. Wording in part ח is a placeholder until checked against the printed pages.</td><td>S4, S8</td></tr>
+  <tr><td>Q3</td><td>Fold MUT-1429 into this story (one form model).</td><td>all</td></tr>
+</table>
+
+</body>
+</html>
