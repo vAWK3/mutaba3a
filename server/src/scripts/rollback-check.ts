@@ -91,6 +91,12 @@ export const ROLLBACK_HAZARDS: readonly RollbackHazard[] = [
     count: `SELECT count(*) FROM expenses WHERE "vatTreatment" IS NOT NULL`,
     consequence: "an older revision's PATCH of a VAT expense's amount leaves the split behind, so the expenses_vat_adds_up CHECK refuses it (500); its expenses also read without their VAT",
   },
+  {
+    ticket: 'MUT-667',
+    migration: '_mut667_',
+    count: `SELECT count(*) FROM issued_documents WHERE "baseCurrency" IS NOT NULL`,
+    consequence: "an older revision reads foreign-currency documents without their shekel figures: its PDF prints their dollar amounts with ₪, and its uniform file, journal and allocation figures take them as shekels",
+  },
 ];
 
 const MIGRATIONS_DIR = 'server/prisma/migrations/';

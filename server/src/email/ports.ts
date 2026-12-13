@@ -56,6 +56,8 @@ export const TEMPLATE_IDS = [
   'two-factor-changed',
   'security-alert',
   'tax-authority-reconnect',
+  // MUT-1903: an employee is told their Form 101 was accepted or rejected (the employer's name only).
+  'form101-decision',
   'plan-change-scheduled',
   'customer-setup',
   'customer-setup-cancelled',
@@ -97,6 +99,10 @@ export const TEMPLATE_IDS = [
   'product-news',
   // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
   'tax-identity-changed',
+  // MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper reminded the owners to complete the business details (field names only).
+  'tax-details-reminder',
+  // MUT-1873 (MUT-1725): the one-time notice to client owners that their accountant can now add and edit; an operator command only.
+  'office-write-notice',
   // MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
   'support-received',
   'support-reply',
@@ -184,6 +190,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // MUT-1852: the operator's one-time mail to earlier accounts, once per person (its idempotency key).
   'earlier-setup',
   'earlier-welcome',
+  // MUT-1873: the operator's one-time notice to client owners, once per owner (its idempotency key).
+  'office-write-notice',
   // MUT-1356: only the daily trial-mail run and the first paid invoice's webhook send these, once per subscription and
   // stage (`card-trial:<subscription>:<stage>`); the terms promise them, so a stranger's signup requests can't cap them away.
   'card-trial-7-days',
@@ -557,7 +565,14 @@ export interface TemplateVars {
    * number). One mail per save that changed something. `link` opens Business details; `offLink` is the accountant-notices
    * category's mail-off page.
    */
+  'office-write-notice': { link: string; offLink: string };
   'tax-identity-changed': { accountantName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
+  /**
+   * MUT-1853 (ADR-541, Q4): a bookkeeper of the profile asked its owners to complete the business details issuing needs.
+   * Names the bookkeeper, the profile and the missing fields, never a value. `link` opens Business details; `offLink` is
+   * the accountant-notices category's mail-off page.
+   */
+  'tax-details-reminder': { bookkeeperName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
@@ -569,6 +584,8 @@ export interface TemplateVars {
    * `ended`. `link` opens the profile's invoicing setup, whose Tax Authority step connects again. No date (ADR-159 §5).
    */
   'tax-authority-reconnect': { stage: 'soon' | 'ended'; daysLeft: number; profileName: string; link: string };
+  /** MUT-1903 (ux.md Messages): nothing but the employer's name, the year and the decision; no reason, ID or content. */
+  'form101-decision': { employerName: string; taxYear: number; decision: 'accepted' | 'rejected' };
   /** MUT-734 (ADR-291): a downgrade (or the move to Starter) was scheduled; the plan changes on `changesOn` (the period end). */
   'plan-change-scheduled': { plan: 'starter' | 'solo' | 'business' | 'firm'; changesOn: CalendarDay; manageLink: string };
 }

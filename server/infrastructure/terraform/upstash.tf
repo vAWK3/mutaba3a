@@ -1,4 +1,4 @@
-# MUT-872 (ADR-544): the rate limits are counted in Upstash Redis (REST), so they hold across Cloud Run instances.
+# MUT-872 (ADR-550): the rate limits are counted in Upstash Redis (REST), so they hold across Cloud Run instances.
 # Upstash is a sub-processor: it holds only hashed rate-limit keys and counters, each expiring with its window
 # (docs/operations/rate-limit-store-upstash.md). The database is "MTB3A" on Upstash's free tier, made by hand.
 #

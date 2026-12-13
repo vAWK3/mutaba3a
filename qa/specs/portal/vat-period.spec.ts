@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, office } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
+import { actAsPerson } from '../../support/posthog';
 import { CAFE, CARD_PROFILE, ClientBooksApi, STUDIO, type StubClient, type StubVat } from '../../support/clientBooksApi';
 import { FakeApi, type StubVatPeriod } from '../../support/portalApi';
 
@@ -149,5 +150,48 @@ test('A client sees what the accountant did with the period: more needed with th
     await confirmed.open(page, HOME);
     await expect(group().getByText('Confirmed by your accountant')).toBeVisible();
     await expect(group().getByRole('button', { name: 'Done' })).toHaveCount(0);
+  });
+});
+
+/** MUT-1323: the detailed VAT report (PCN874) on the owner's Download a period, for the VAT period that ended. */
+test('The owner downloads the detailed VAT report of the VAT period that ended', { tag: '@portal.vat-period.vat-detailed-download' }, async ({ page, step, analytics }) => {
+  const OCTOBER = { key: '2026-M10', from: '2026-10', to: '2026-10' };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, vatDetailed: OCTOBER, usageConsent: {} });
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) }).last();
+
+  await step('Open Sharing on a company whose period status names October as the ended VAT period', async () => {
+    await actAsPerson(page);
+    await api.open(page, `/p/${OFFICE_B}`);
+    await page.getByRole('complementary', { name: 'Share usage counts?' }).getByRole('button', { name: 'Share', exact: true }).click();
+    await expect.poll(() => analytics.events().some((e) => e.event === 'analytics_opted_in'), { timeout: 15_000 }).toBe(true);
+    await page.goto(`/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`);
+    await expect(section).toBeVisible();
+    for (const name of ['Excel report', 'Receipts (zip)', 'Detailed VAT report (PCN874)']) await expect(section.getByRole('button', { name, exact: true })).toBeVisible();
+  });
+
+  await step('Press Detailed VAT report (PCN874)', async () => {
+    await section.getByRole('button', { name: 'Detailed VAT report (PCN874)' }).click();
+    const status = section.getByRole('status');
+    await expect(status).toContainText('3 sales · 2 purchases');
+    await expect(status).toContainText('1 expense left out: no supplier number');
+    const asked = api.last('GET', /\/v1\/period-downloads\/ticket$/);
+    expect([asked?.query.get('type'), asked?.query.get('from'), asked?.query.get('to')]).toEqual(['vat-detailed', '2026-10', '2026-10']);
+  });
+
+  await step('Press Download', async () => {
+    const download = page.waitForEvent('download');
+    await section.getByRole('button', { name: 'Download', exact: true }).click();
+    expect((await download).suggestedFilename()).toBe('PCN874-514713288-202610.txt');
+    await expect.poll(() => analytics.events().some((e) => e.event === 'period_downloaded'), { timeout: 15_000 }).toBe(true);
+    expect(analytics.events().find((e) => e.event === 'period_downloaded')!.properties).toMatchObject({ place: 'owner', file: 'vat_detailed', months: 1 });
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    const arabic = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, vatDetailed: OCTOBER });
+    await arabic.open(page, `/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`, 'ar');
+    await expect(page.getByRole('button', { name: 'تقرير ضريبة القيمة المضافة المفصّل (PCN874)' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'Sharing download, Arabic, 375');
   });
 });

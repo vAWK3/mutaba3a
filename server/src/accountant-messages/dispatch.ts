@@ -14,6 +14,7 @@ import { muteLinks } from './mute-token.js';
 import { readableBooksOf, resolveBooks } from './recipients.js';
 import { accountantSideOf, accountantStaffOf, clientChannelsOnly, routedSideOf } from '../support/kinds/accountant-side.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
+import { accountantSenderName, clientSenderName } from './sender-name.js';
 import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } from './rules.js';
 
 /**
@@ -28,7 +29,7 @@ import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } f
  *      `acct-msg:<message>:EMAIL`, so a crash between sending and recording never mails twice. A push has no such key:
  *      a push hold that ran out (a crashed run) ends FAILED (INTERRUPTED) instead of pushing again; the accountant may retry it.
  *
- * Logs ids and counts only: never a message's text, a name or an address.
+ * Logs ids and counts only: never a message's text, a name or an address. The push and mail name the other side (MUT-1815).
  */
 export interface DispatchDeps {
   store: LedgerStore;
@@ -193,9 +194,10 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   if (d.accountantUserId && (await deps.store.accountantMessages.blockedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
   // MUT-1712: a mute made after the send stops the push too.
   if (d.accountantUserId && (await deps.store.accountantMessages.mutedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
-  // `contentId`: the reader's own row while one exists, so the push is exactly what it was (MUT-1711 snapshot test).
-  // MUT-1732: the words unchanged; the data also names the profile and, once moved onto a thread, the conversation.
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.contentId, ...threadData(d) }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
+  // `contentId`: the reader's own row while one exists (MUT-1711). MUT-1732: the data also names the profile and, once moved
+  // onto a thread, the conversation. MUT-1815: the office or accountant by name.
+  const sender = d.accountantUserId ? await accountantSenderName(deps.store, d.accountantUserId, d.organizationId) : '';
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
   return pushOutcome(result);
 }
 
@@ -205,10 +207,11 @@ function pushOutcome(result: { sent: number; failed: number }): Outcome {
   return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
 }
 
-/** MUT-1732: a client wrote to the accountant: the push says only that (no text, name or amount); its data opens the conversation. */
+/** MUT-1732: a client wrote to the accountant (no text or amount; MUT-1815: the client's name); its data opens the conversation. */
 async function deliverClientPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
   if (!(await stillTheAccountant(deps, d))) return { status: 'SKIPPED', reason: 'GRANT_ENDED', providerRef: null };
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, data: { messageId: d.contentId, ...threadData(d) } }, deps.now);
+  const sender = await clientSenderName(deps.store, d.organizationId, d.accountantUserId);
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) } }, deps.now);
   return pushOutcome(result);
 }
 
@@ -224,7 +227,7 @@ async function deliverClientEmail(deps: DispatchDeps, d: ClaimedAccountantMessag
     to: accountant.email,
     template: 'client-message',
     locale: accountant.locale,
-    vars: { profileName: organization.name, link: `${origin}/client-books?talk=${d.organizationId}`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, accountant.id)}` },
+    vars: { profileName: await clientSenderName(store, d.organizationId, d.accountantUserId), link: `${origin}/client-books?talk=${d.organizationId}`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, accountant.id)}` },
     headers: unsubscribeHeaders(origin, 'accountant-notices', deps.pepper, accountant.id),
     idempotencyKey: `client-msg:${d.contentId}:${d.recipientUserId}:EMAIL`,
   });
@@ -250,7 +253,7 @@ async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDeliv
     to: person.email,
     template: 'accountant-message',
     locale: d.locale,
-    vars: { accountantName: d.accountantName, lines: linesOf(d.body), link: `${origin}/messages/${d.contentId}`, offLink },
+    vars: { accountantName: await accountantSenderName(store, d.accountantUserId, d.organizationId), lines: linesOf(d.body), link: `${origin}/messages/${d.contentId}`, offLink },
     idempotencyKey: `acct-msg:${d.contentId}:EMAIL`,
     headers,
     ...(accountant?.email ? { replyTo: accountant.email } : {}),

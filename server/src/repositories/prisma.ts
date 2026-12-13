@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
@@ -18,6 +19,8 @@ import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
+import { prismaPeople } from './prisma-people.js';
+import { prismaForm101 } from './prisma-form101.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
@@ -90,6 +93,7 @@ import type {
   EntitlementGrantRecord,
   VatClientView,
   FxDailyRateRepository,
+  RepresentativeRateRepository,
 
   ReminderRepository,
   DailyCheckinRepository,
@@ -386,7 +390,8 @@ import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/pa
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
-import { documentEventsOf } from '../issuing/document-events.js';
+import type { Currency } from '../money.js';
+import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../issuing/document-events.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -1623,6 +1628,18 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates; `rate` leaves as the canonical 8-decimal string. */
+  readonly representativeRates: RepresentativeRateRepository = {
+    latestOnOrBefore: async (currency, date) => {
+      const row = await this.prisma.representativeRate.findFirst({ where: { currency, publishedOn: { lte: date } }, orderBy: { publishedOn: 'desc' } });
+      return row ? { currency: row.currency, publishedOn: row.publishedOn, rate: row.rate.toFixed(8), source: 'BOI', fetchedAt: row.fetchedAt } : null;
+    },
+    putMany: async (records) => {
+      if (records.length === 0) return;
+      await this.prisma.representativeRate.createMany({ data: records.map((r) => ({ currency: r.currency, publishedOn: r.publishedOn, rate: r.rate, source: r.source, fetchedAt: r.fetchedAt })), skipDuplicates: true });
+    },
+  };
+
   /** MUT-950: plan-limit changes. The appended rows and the cancellations go in one transaction. */
   readonly planLimits: PlanLimitsRepository = {
     rows: (options) => this.planLimitRows(options),
@@ -2649,7 +2666,7 @@ export class PrismaLedgerStore implements LedgerStore {
     documentEvents: async (organizationId, documentId) => {
       const d = await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, number: true, issuedAt: true, createdByUserId: true, currency: true, receivableId: true } });
       if (!d) return null;
-      const [copies, deliveries, allocations, related, cancellation] = await Promise.all([
+      const [copies, deliveries, allocations, related, cancellation, writeOffRows] = await Promise.all([
         this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId }, orderBy: { copyIndex: 'asc' } }),
         this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId } }),
         d.receivableId && d.docType !== 'PAYMENT_REQUEST'
@@ -2657,6 +2674,9 @@ export class PrismaLedgerStore implements LedgerStore {
           : [],
         this.prisma.issuedDocument.findMany({ where: { organizationId, originalId: documentId }, select: { docType: true, number: true, grossMinor: true, issuedAt: true, createdByUserId: true }, orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }] }),
         this.prisma.issuedDocumentCancellation.findUnique({ where: { documentId } }),
+        d.receivableId && d.docType !== 'PAYMENT_REQUEST'
+          ? this.prisma.auditEvent.findMany({ where: { organizationId, entityType: 'receivable', entityId: d.receivableId, action: { in: [...WRITE_OFF_AUDIT_ACTIONS] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
+          : [],
       ]);
       const deliveryOfCopy = new Map(deliveries.map((x) => [x.copyIndex, x]));
       return documentEventsOf({
@@ -2666,6 +2686,7 @@ export class PrismaLedgerStore implements LedgerStore {
           return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
         }),
         allocations: allocations.map((a) => ({ amountMinor: a.amountMinor, createdAt: a.createdAt, releasedAt: a.releasedAt, paymentCreatedByUserId: a.payment.createdByUserId, paymentReversedAt: a.payment.reversedAt })),
+        writeOffs: writeOffRows.flatMap((r) => writeOffOfAudit(r, d.currency as Currency) ?? []),
         referring: d.docType === 'PAYMENT_REQUEST' ? related.filter((r) => referringToRequest(r.docType)) : [],
         creditNotes: related.filter((r) => r.docType === 'CREDIT_NOTE'),
         cancellation: cancellation && cancellation.organizationId === organizationId ? cancellation : null,
@@ -3037,7 +3058,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(async () =>
         toOAuthClient(
           await this.prisma.oAuthClient.create({
-            data: { id: input.id, kind: 'CONFIDENTIAL', clientName: input.clientName, redirectUris: input.redirectUris, jwksUri: input.jwksUri, allowedResources: input.allowedResources, createdAt: input.at },
+            data: { id: input.id, kind: 'CONFIDENTIAL', clientName: input.clientName, redirectUris: input.redirectUris, jwksUri: input.jwksUri, allowedResources: input.allowedResources, provider: input.provider ?? 'MALAFAT', createdAt: input.at },
           }),
         ),
       ),
@@ -4150,6 +4171,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.vatTreatment !== undefined) data.vatTreatment = patch.vatTreatment;
       if (patch.taxId !== undefined) data.taxId = patch.taxId;
       if (patch.address !== undefined) data.address = patch.address;
+      if (patch.country !== undefined) data.country = patch.country;
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) data.kind = patch.kind;
       if (patch.contactName !== undefined) data.contactName = patch.contactName;
@@ -6733,6 +6755,10 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantMessages = prismaAccountantMessages(() => this.prisma);
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
+  /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
+  readonly directory = prismaPeople(() => this.prisma);
+  /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
+  readonly form101 = prismaForm101(() => this.prisma);
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
   /** MUT-507 (epic MUT-1294): the invoice inbox. */
   readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
@@ -8392,6 +8418,7 @@ function toOAuthClient(row: Prisma.OAuthClientGetPayload<object>): OAuthClientRe
     jwksUri: row.jwksUri,
     allowedResources: row.allowedResources,
     disabledAt: row.disabledAt,
+    provider: row.provider,
   };
 }
 
@@ -9746,7 +9773,10 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: Issu
     paymentLines: paymentLines.length > 0 ? paymentLines.map(toPaymentLine) : legacyPaymentLines({ paymentDetails, grossMinor: row.grossMinor, paymentId: row.paymentId }),
     // MUT-711: a number issued before the column has no source; the API was the only one then.
     allocationSource: (row.allocationSource ?? (row.allocationNumber ? 'API' : null)) as IssuedDocumentRecord['allocationSource'],
-    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
+    // MUT-667: the rates leave as canonical 8-decimal strings, never Decimal objects.
+    fxRate: row.fxRate === null ? null : row.fxRate.toFixed(8),
+    fxRateProposed: row.fxRateProposed === null ? null : row.fxRateProposed.toFixed(8),
+    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor })),
   };
 }
 
@@ -10231,9 +10261,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
+      // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
+      ...fxColumnsOf(composed, input.vatTreatment),
     },
   });
-  const lines = composed.lines.map((l) => ({
+  const lines = composed.lines.map((l, i) => ({
     documentId,
     organizationId,
     index: l.index,
@@ -10246,6 +10278,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     pricesIncludeVat: l.pricesIncludeVat,
     vatRateBasisPoints: l.vatRateBasisPoints,
     vatMinor: l.vatMinor,
+    netBaseMinor: lineBaseOf(composed, i),
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
   const paymentLineRecords = paymentLineRows(paymentLines, lineLinks);

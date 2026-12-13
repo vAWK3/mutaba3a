@@ -50,7 +50,9 @@ function delegationRefusal(): ApiError {
  * person is in).
  */
 async function mayApprove(store: LedgerStore, userId: string, request: OAuthAuthorizationRequestRecord, forAll: boolean): Promise<boolean> {
-  return request.tenantId !== null ? mayDelegate(store, userId, request.tenantId) : hasAgentAccess(store, userId, forAll);
+  if (request.tenantId === null) return hasAgentAccess(store, userId, forAll);
+  const client = await store.oauth.findClient(request.clientId);
+  return mayDelegate(store, userId, request.tenantId, client?.provider ?? 'MALAFAT');
 }
 
 function serializeGrant(g: OAuthGrantListing & { clientKind: 'DCR' | 'CIMD' }) {

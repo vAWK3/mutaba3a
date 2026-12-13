@@ -17,6 +17,8 @@ export type DownloadType = (typeof DOWNLOAD_TYPES)[number];
 export const SELECTION_TYPE = 'receipts-selection';
 /** MUT-1636: the issued documents' selection zip (the documents list's Download), by id or by the list's filter. */
 export const ISSUED_SELECTION_TYPE = 'issued-selection';
+/** MUT-1323: the detailed VAT report (PCN874) of one VAT period. Not a `DownloadType`: it is a file of one period, never a link's. */
+export const VAT_DETAILED_TYPE = 'vat-detailed';
 /** MUT-1336: most receipts one selection zip may hold; a ticket's `ids` never exceed it. */
 export const SELECTION_MAX_FILES = 200;
 export type DownloadKind = 'member' | 'accountant' | 'link';
@@ -52,7 +54,7 @@ const IssuedFilterSchema = z
 export type IssuedFilterClaim = z.infer<typeof IssuedFilterSchema>;
 
 const ClaimsSchema = z.object({
-  type: z.enum([...DOWNLOAD_TYPES, SELECTION_TYPE, ISSUED_SELECTION_TYPE]),
+  type: z.enum([...DOWNLOAD_TYPES, SELECTION_TYPE, ISSUED_SELECTION_TYPE, VAT_DETAILED_TYPE]),
   kind: z.enum(['member', 'accountant', 'link']),
   org: z.string().uuid(),
   /** The user id (member, accountant) or the share-link viewer id (link). */
@@ -72,11 +74,15 @@ const ClaimsSchema = z.object({
   filter: SelectionFilterSchema.optional(),
   /** MUT-1636: an `issued-selection` ticket names its documents by id (the `ids` above) or by this filter, never both. */
   issuedFilter: IssuedFilterSchema.optional(),
+  /** MUT-1323: a `vat-detailed` ticket's VAT period key (`2026-B5`); its `from`/`to` are the period's first and last days. */
+  vatPeriod: z.string().regex(/^\d{4}-(?:M(?:[1-9]|1[0-2])|B[1-6]|Y)$/).optional(),
 });
 export type TicketClaims = z.infer<typeof ClaimsSchema>;
 
 /** Only a selection ticket carries `ids` or a filter, and it carries exactly one of them (unique ids); each type its own filter. */
 function wellFormed(claims: TicketClaims): boolean {
+  // MUT-1323: a VAT period key on the vat-detailed ticket, and only there.
+  if ((claims.type === VAT_DETAILED_TYPE) !== (claims.vatPeriod !== undefined)) return false;
   const named = (claims.ids ? 1 : 0) + (claims.filter ? 1 : 0) + (claims.issuedFilter ? 1 : 0);
   if (claims.type !== SELECTION_TYPE && claims.type !== ISSUED_SELECTION_TYPE) return named === 0;
   if (claims.type === SELECTION_TYPE && claims.issuedFilter) return false;

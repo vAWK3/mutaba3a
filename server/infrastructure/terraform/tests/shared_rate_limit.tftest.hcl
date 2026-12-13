@@ -1,4 +1,4 @@
-# MUT-872 (ADR-544): the rate limits are counted in Upstash, so max_instances may rise; the two Upstash secrets (made by hand, read as data sources) reach the API as secret env. Providers are mocked; nothing is applied:
+# MUT-872 (ADR-550): the rate limits are counted in Upstash, so max_instances may rise; the two Upstash secrets (made by hand, read as data sources) reach the API as secret env. Providers are mocked; nothing is applied:
 #   terraform init -backend=false && terraform test
 
 mock_provider "google" {

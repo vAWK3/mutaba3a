@@ -160,7 +160,8 @@ const INVENTORY: Operation[] = (() => {
     .map(([key, access]) => ({ key, method: key.split(' ')[0]!, path: key.split(' ')[1]!, ...access }));
 })();
 const SCOPED = INVENTORY.filter((op) => op.scopes.length > 0);
-const KEY_ONLY = SCOPED.filter((op) => op.principals.has('apiKey') && !op.principals.has('session'));
+// MUT-1882: /v1/people/* is dark (404) without the payroll vault this harness leaves out; its session refusal is routes-people-directory.test.ts's.
+const KEY_ONLY = SCOPED.filter((op) => op.principals.has('apiKey') && !op.principals.has('session') && !op.path.startsWith('/v1/people/'));
 const SESSION_READS = SCOPED.filter((op) => op.principals.has('session') && op.method === 'GET');
 /** Reads that write by design: the first category list seeds a preset (MUT-42 D2). */
 const SEEDING_READS = new Set(['GET /v1/expense-categories']);

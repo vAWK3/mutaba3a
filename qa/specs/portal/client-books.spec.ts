@@ -704,3 +704,33 @@ test('The office adds and edits a customer in a client book', { tag: '@portal.cl
     expect(writes.customerPatched.at(-1)).toMatchObject({ name: 'Nasser & Sons' });
   });
 });
+
+/** MUT-1323: the detailed VAT report (PCN874) of the client's ended VAT period, a third row of the book's Download. */
+test("An accountant downloads a client's detailed VAT report for its ended VAT period", { tag: '@portal.client-books.accountant-vat-detailed' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ vat: { [STUDIO]: { chosenKind: 'MONTHLY', period: null, vatDetailed: { key: '2026-M10', from: '2026-10', to: '2026-10' } } } });
+
+  await step("Open a client book whose client is offered October's detailed VAT report, and open Download", async () => {
+    await api.open(page, `/client-books/${STUDIO}?preset=custom&from=2026-07&to=2026-09`);
+    await page.getByRole('button', { name: 'Download' }).click();
+    await expect(page.getByRole('button', { name: 'Detailed VAT report (PCN874)' })).toBeEnabled();
+    await expect(page.getByText('Oct 2026 · 1 expense left out: no supplier number')).toBeVisible();
+    const mints = api.calls('GET', '/v1/period-downloads/ticket').map((m) => [m.query.get('type'), m.query.get('from'), m.query.get('to')]);
+    expect(mints).toContainEqual(['vat-detailed', '2026-10', '2026-10']);
+    expect(mints).toContainEqual(['report', '2026-07', '2026-09']);
+  });
+
+  await step('Press Detailed VAT report (PCN874)', async () => {
+    await page.getByRole('button', { name: 'Detailed VAT report (PCN874)' }).click();
+    await expect.poll(() => api.streamed.length).toBe(1);
+    expect(api.streamed[0]!.ticket).toMatch(/^vat-detailed-ticket/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
+  });
+
+  await step('A client the desk does not offer it for has only the two files', async () => {
+    const plain = new ClientBooksApi();
+    await plain.open(page, `/client-books/${STUDIO}`);
+    await page.getByRole('button', { name: 'Download' }).click();
+    await expect(page.getByRole('button', { name: 'Excel report' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Detailed VAT report (PCN874)' })).toHaveCount(0);
+  });
+});

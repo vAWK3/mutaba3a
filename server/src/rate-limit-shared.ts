@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { SlidingWindowRateLimiter, type PrunableRateLimiter, type RateLimitDecision, type SharedLimiterFactory } from './rate-limit.js';
 
 /**
- * MUT-872 (ADR-544): the rate limiter's budgets shared across Cloud Run instances, in Upstash Redis.
+ * MUT-872 (ADR-550): the rate limiter's budgets shared across Cloud Run instances, in Upstash Redis.
  *
  * `SharedWindowStore` is the one thing that talks to Redis (`rate-limit-upstash.ts`); this file holds what is ours:
  *  - keys are an HMAC of the budget's name and the key (an address, a person id, an API key id), never the raw value,

@@ -8,6 +8,8 @@ export { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries, reg
 export { HttpTaxAuthorityClient } from './il/tax-authority/client.js';
 export { TokenBox } from './il/tax-authority/token-box.js';
 export { RegistryLookup } from './il/registry.js';
+export { BOI_RATES_DEFAULT_URL } from './il/representative-rate.js';
 export type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
 export type { UniformFileExpense } from './il/uniform-file/journal.js';
+export type { ExpenseForPcn874, IssuedForPcn874, Pcn874File, VatDetailedRefusal } from './il/pcn874/index.js';
 export type { TaxAuthorityDeps } from './il/tax-authority/service.js';

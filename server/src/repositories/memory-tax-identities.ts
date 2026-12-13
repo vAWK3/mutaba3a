@@ -1,6 +1,7 @@
 import type { DealerType } from '../issuing/types.js';
 import { DEFAULT_ACTIVITY, dealerTypeOf, type BusinessType } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
+import { issuingFactsOf } from '../tax-identity/required.js';
 import { identityFromIssuer } from '../tax-identity/sync.js';
 import type { SealedIdNumber } from './ports.js';
 
@@ -23,7 +24,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
   #copy = (r: TaxIdentityRecord): TaxIdentityRecord => ({ ...r, fieldChanges: structuredClone(r.fieldChanges) });
 
   #blank(organizationId: string, at: Date): TaxIdentityRecord {
-    return { organizationId, legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: DEFAULT_ACTIVITY, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, ...NO_ID, fieldChanges: {}, answeredAt: null, answeredByUserId: null, laterAt: null, ownerSeenAt: null, version: 1, createdAt: at, updatedAt: at };
+    return { organizationId, legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: DEFAULT_ACTIVITY, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, ...NO_ID, fieldChanges: {}, answeredAt: null, answeredByUserId: null, laterAt: null, ownerSeenAt: null, ownerRemindedAt: null, version: 1, createdAt: at, updatedAt: at };
   }
 
   get: TaxIdentityRepository['get'] = async (organizationId) => {
@@ -63,7 +64,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     return { kind: existing ? 'updated' : 'created', record: this.#copy(next) };
   };
 
-  #stamp(organizationId: string, field: 'laterAt' | 'ownerSeenAt', at: Date): TaxIdentityRecord {
+  #stamp(organizationId: string, field: 'laterAt' | 'ownerSeenAt' | 'ownerRemindedAt', at: Date): TaxIdentityRecord {
     const row = this.#rows.get(organizationId) ?? this.#blank(organizationId, at);
     row[field] = at;
     this.#rows.set(organizationId, row);
@@ -73,6 +74,18 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
   markLater: TaxIdentityRepository['markLater'] = async (organizationId, at) => this.#stamp(organizationId, 'laterAt', at);
 
   markOwnerSeen: TaxIdentityRepository['markOwnerSeen'] = async (organizationId, at) => this.#stamp(organizationId, 'ownerSeenAt', at);
+
+  issuingFactsOf: TaxIdentityRepository['issuingFactsOf'] = async (organizationId) => {
+    const r = this.#rows.get(organizationId);
+    return r ? { ...issuingFactsOf(r)!, ownerRemindedAt: r.ownerRemindedAt ?? null } : null;
+  };
+
+  claimOwnerReminder: TaxIdentityRepository['claimOwnerReminder'] = async (organizationId, at, since) => {
+    const last = this.#rows.get(organizationId)?.ownerRemindedAt ?? null;
+    if (last !== null && last.getTime() > since.getTime()) return { claimed: false, remindedAt: last };
+    this.#stamp(organizationId, 'ownerRemindedAt', at);
+    return { claimed: true, remindedAt: at };
+  };
 
   listIdBackfill: TaxIdentityRepository['listIdBackfill'] = async (after, limit) =>
     [...this.#rows.values()]

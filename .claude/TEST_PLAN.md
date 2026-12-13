@@ -4903,6 +4903,27 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 
 The simulator pass itself (AC1) is Basel's step: `docs/operations/tax-authority/uniform-file/README.md`.
 
+## MUT-1865 — PAdES B-LTA, archive time-stamp (2026-12-13, ADR-545 d7)
+
+| Layer | File | Covers |
+|---|---|---|
+| Levels and policy | `server/src/issuing/pdf/sign/__tests__/archive-timestamp.test.ts` | AC1 two signatures, DocTimeStamp/ETSI.RFC3161, four revisions, the time-stamp covers the signature and its DSS; AC2 VRI entry for the token; AC3 LTV after the signer's end; a byte changed in the time-stamp revision or the covered DSS is caught; AC7 original refuses, copy B-LT and logs; AC5 short-lived authority warns, a 9-year one doesn't; a time-stamp on a B-T file verifies but is not B-LTA |
+| Defaults | `pades.test.ts`, `sign.test.ts`, `signing-check.test.ts`, `routes-issuing-pdf.test.ts` | default level B-LTA (AC4 `signing:check` prints `level B-LTA; LTV: ok`) |
+
+Not yet: AC6 EU DSS validator report (local Docker, heavy queue).
+
+## MUT-855 — PAdES B-LT, DSS with revocation data (2026-12-13, ADR-545)
+
+| Layer | File | Covers |
+|---|---|---|
+| Incremental writer | `server/src/issuing/pdf/sign/__tests__/incremental.test.ts` | original bytes are the prefix; every xref entry points at its object; `/Prev` chains; pdf-lib re-reads; two revisions chain; junk after %%EOF refused; DSS: each value once, Flate, VRI entry, ESIC extension; a second DSS update keeps and reuses what is there |
+| Revocation | `revocation.test.ts` | OCSP good / revoked / unknown; forged response; delegated responder with and without id-kp-OCSPSigning; answer not current at signing time; one retry then CRL fallback; CRL listing the certificate; CRL signed by another key; no URL skipped; issuer fetched from caIssuers; 1-hour cache; oversized reply refused while streaming |
+| Levels and policy | `pades.test.ts` | AC1 DSS revision with certs, OCSPs, VRI; AC5 LTV passes after the signer's end with the dev root, fails without anchor, without DSS, after the TSA's end; AC4 original refuses, copy degrades and logs, revoked signer refused (both), boot status error/info; AC8 B-T kill switch makes no revocation call; a later revision changing a page or the catalog is reported, a DSS-only one is not |
+| Routes | `server/src/__tests__/routes-issuing-pdf.test.ts` | original, copy and view copy are B-LT; only the kept original is signed with `original: true` |
+| Evidence | `server/src/scripts/__tests__/signing-check.test.ts` | `signing:check` prints `level B-LT; LTV: ok` |
+
+Not yet: AC6 EU DSS validator report (local Docker, heavy queue) and AC7 Acrobat "LTV enabled" (waits for the CA chain). No release-qa flow: nothing a person sees changes.
+
 ## MUT-641 — signed issued-document PDFs (2026-11-22, ADR-265)
 
 | Layer | File | Covers |
@@ -5671,6 +5692,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 
 ## MUT-835 — Malafat link with two-step sign-in on (2026-12-04, run: memory + Postgres)
 - `server/src/__tests__/routes-malafat-sign-in.test.ts` (MUT-835 cases), `server/src/repositories/__tests__/store-malafat-link-second-step.test.ts`, `src/hosted/pages/auth/malafat/__tests__/MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
+
+## MUT-710 gap 3 addendum (2026-12-13)
+- `server/src/__tests__/routes-tax-authority-attack.test.ts`: a forged callback state writes one `connect_failed`/`bad_state` line with no person, code or state; a burst from one IP opens one high incident and one `attack_suspected` (`callback:3`); another IP and a bare visit are not counted.
+- Store contract: `callback` counter scope is separate from `ip`/`site`.
 
 ## MUT-1151 — attack alerts and the incident register (2026-12-04, run: memory + Postgres + terraform test)
 - `server/src/__tests__/routes-security-alerts.test.ts`: new device mailed and shown once (first and known quiet), one mail per kind an hour, lockout alert + low incident, 3 wrong second steps + second-step lockout (medium), operator reset in-app only + incident, seen-through never marks the future, IP and site bursts at the threshold (one log line, no raw IP in the record), new window counts again, admin list/close, two-step coverage.
@@ -6528,3 +6553,41 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Shared rate limits (MUT-872, 2026-12-13)
 `server/src/__tests__/rate-limit-shared.test.ts` over a fake store: limit holds across two limiter instances, names and keys stay apart, peek uses nothing, the store only sees a keyed hash (never the raw key), fall back to the in-process window with one warning and a counter when the store throws, recovery, prune. `config.test.ts`: Upstash env both-or-neither, https, required on production and staging. `rate-limit.test.ts` unchanged. Terraform `tests/shared_rate_limit.tftest.hcl`: default 1, secrets and read access, secret env on Cloud Run, 2 accepted, 3 refused by the DB budget, 11 refused. Not covered: a live Upstash (needs the secret; the pen-test setup checks it).
 
+## Detailed VAT report PCN874 (MUT-1323, 2026-12-12)
+`server/src/jurisdictions/il/pcn874/__tests__/export.test.ts`: fixture byte for byte, record widths, header totals = lines, sale types (305/320/330 negative; 300/400 absent), inputs (supplier number, allocation, missing number excluded), availability reasons. `server/src/__tests__/routes-period-downloads-vat-detailed.test.ts` through the app: owner file (ASCII, CRLF, O/S/T/X, X-Excluded-Expenses), accountant same bytes and audit rows, bookkeeper yes / submitter and link no, every refusal reason, bimonthly months, flag off at mint and stream, period status and desk offer. QA: `portal.vat-period.vat-detailed-download`, `portal.client-books.accountant-vat-detailed`. Not covered: the Tax Authority checker (AC6, Basel).
+
+## Tax details required, server (MUT-1853, 2026-12-12)
+`server/src/tax-identity/__tests__/required.test.ts` (gaps per business type, ID or VAT file for dealers, no income-tax track, save and issue rules, foreign number and country formats); `remind.test.ts` (owners with notices on get one push and one mail keyed on the reminder, no name in the push, never throws); `server/src/__tests__/routes-tax-details-required.test.ts` (the feature both ways; POST/PATCH save rule incl. Q6 and moves home/abroad, co-owner and bookkeeper; tax documents refused with no number used, preview never, receipts print a saved number, abroad never asked and never sent for allocation, printed "FR…"; Issue all per item; TAX_IDENTITY in setup and the 409 for owner and bookkeeper, dealer by VAT file; remind role matrix, 24 h window, NOTHING_MISSING, 404 off); `src/hosted/local/__tests__/taxDetailsRequired.test.ts` (signed out on/off, format 41). Recorded QA lives on MUT-1855..1858 (API only here).
+## Issuing in a foreign currency (MUT-667, 2026-12-13)
+`server/src/issuing/__tests__/compose-fx.test.ts` (USD, EUR, JOD three decimals, inclusive prices, discount spread, exempt line, credit note VAT rate, half-up edges, own rate validation and the 10% flag, ILS unchanged); `jurisdictions/il/__tests__/representative-rate.test.ts` (CSV by column, unit multiplier, window around the date, Saturday takes Friday, morning then afternoon, back-dated, Bank down within/after a week, one retry, 4xx, oversize, store-only, never overwritten); `__tests__/routes-issuing-foreign-currency.test.ts` (gate off, issue/preview/read USD, every new column at insert, JOD, FX_RATE_UNAVAILABLE numbers nothing, own rate with and without an official one, FX_RATE_INVALID/NOT_APPLICABLE/FIXED_BY_ORIGINAL, credit note keeps its original's rate, allocation threshold in shekels crossed only by the own rate); `repositories/__tests__/migration-mut667.test.ts`; rules and documents-due cases. Owed: `test:db` (migration on Postgres, immutability triggers), the simulator fixture (MUT-1867). QA flows are recorded in MUT-1868/MUT-1869.
+## Export at 0% VAT and a client's country (MUT-1866, 2026-12-13)
+`server/src/issuing/__tests__/export.test.ts` (who is abroad, default/switch/refusals, credit note keeps it, gate off, zero-rated compose, no allocation number, a free-text number never asks, `customer_country_code`); `__tests__/routes-issuing-export.test.ts` (country stored and read, FOREIGN scheme, COUNTRY_INVALID, TAX_ID_INVALID at home and when moving home, default export with the country on the document, USD export, switch to standard, refusals, credit note, gate off); local format 41 fingerprint. Owed: `test:db` for the migration.
+## PDF and uniform file in shekels (MUT-1867, 2026-12-13)
+`server/src/issuing/pdf/__tests__/model-fx.test.ts` (money by currency, ILS unchanged, rate to 4 decimals, shekel block en/he/ar, issuer rate, export legend, country in the address); `jurisdictions/il/uniform-file/__tests__/export-fx.test.ts` (C100 shekel fields, 1217/1218, D110 net and unit price, zero-rated 1268 = 0 and 1212/1213, JOD receipt D120 in shekels, ILS byte-identical); `__tests__/uniform-file-fixture-fx.test.ts` writes `fixture-fx/`. Existing golden/look/gate PDF tests unchanged and green. Owed: the Tax Authority simulator on `fixture-fx/` (manual).
+
+
+## Portal foreign-currency issuing (MUT-1868, 2026-12-13)
+`src/hosted/components/__tests__/IssueForeignCurrency.test.tsx` (currency sent, Total (USD), shekel group and rate row from the preview, chip and switch to VAT, no chip for a client in Israel, country asked once, Change/Done/override event, Use the official rate, FX_RATE_UNAVAILABLE banner, document_issued properties, gate off); `src/hosted/data/__tests__/issuingRules.test.ts` (rate display, validity, exact 10% distance, issuable currencies). QA specs `qa/specs/portal/{issuing,documents-due}.spec.ts` written, not run.
+
+## Portal tax details card (MUT-1856, 2026-12-13)
+`src/hosted/data/__tests__/taxDetailsGap.test.ts` (number by type, card fields, check digit, PUT body, roles, reminder window, 409 told apart); `src/hosted/components/__tests__/IssueTaxDetails.test.tsx` (owner saves then issues, empty Issue flags and sends nothing, wrong check digit, bookkeeper read-only with Remind once, complete = no card, address missing too = setup list). QA `portal.issuing.issue-profile-tax-identity-missing-owner` and `...-bookkeeper` written, not run.
+
+## Form 101 model, rules engine, carry-over (MUT-1901, 2026-12-13)
+`server/src/payroll/form101/__tests__/form101-rules.test.ts` (one case per Appendix A mandatory-when, forbidden-when and attachment rule, table integrity, sealed keys), `form101-carry-over.test.ts` (ב/ג/ו, 18/19 boundary by tax year), `repositories/__tests__/store-contract-form101.ts` (memory + Postgres: version numbers, sealed at rest, locked immutability, attachments per kind/row, purges; Postgres adds the lock trigger), `migration-mut1901.test.ts`, config `FORM_101` guard, /v1/me `form_101` in `routes-payroll-employees.test.ts`, store-guard operator list.
+
+## Form 101 employee door (MUT-1902, 2026-12-13)
+`server/src/__tests__/routes-form-101-employee.test.ts` (FORM_101 off → 404; one live invitation per employee/year, token once, contact sealed, audits; hello shows no form; first visit code → passcode, return passcode → code, SMS text with the WebOTP line; 3 wrong codes lock, third lock revokes; full flow to the lock with the declaration hash, two PDFs, later edits refused, and no ID/name/mobile in logs, audits or events; forbidden fields refused; carry-over with confirmations in order), `server/src/payroll/form101/__tests__/form101-employee-units.test.ts` (contacts, link life, session tamper/expiry, declaration, the two PDFs: copy line and the empty /Sig field), store contract additions (invitations, completeFiles, decide; memory + Postgres).
+
+## Form 101 review and signing (MUT-1903, 2026-12-13)
+`server/src/__tests__/routes-form-101-review.test.ts` (queue; audited read with masked IDs and reveal; U accepts a signed incremental update, notice SMS, event, archive, employee view, 409 on repeat; U refuses the unsigned to-sign file and a non-PDF; A signs in the app and a down TSA leaves the form waiting; accountant rejects with a reason, audited under their id, employee starts version 2 from the rejected data; Books check R15 before and after acceptance), `server/src/payroll/form101/__tests__/form101-signer.test.ts` (U: accepted; wrong file, re-saved copy, unsigned, modified, unknown CA, expired), `server/src/books-check/__tests__/r15-form101-missing.test.ts`, store contract (queue order and paging, accepted years, purge takes invitations).
+
+## Form 101 system spec (MUT-1906, 2026-12-13)
+`scripts/__tests__/form101-spec.test.ts` (the committed generated section equals the render of the field table; every field key and attachment kind appears; the table version is in the document). Manual: `F101-TABLE` (`qa/features/portal/form-101.yaml`), the generated table against the printed Appendix A, result in the register (Q4).
+> **2026-12-13 (MUT-1881, MUT-1882):** `routes-mthool-partner.test.ts` (scope set, bind, operator connect, delegation, provisioning), `routes-people-directory.test.ts` (both doors, ID never returned, scopes, tenant isolation, feed, audit without personal data, payroll sees directory employees), `store-contract-people.ts` (memory and Postgres). Migration `20261213170300` checked by hand on Postgres 16 with rows and payslips and `prisma migrate diff`. Release-QA spec for the portal connect screen is owed with that screen. Follow-up: `scripts/__tests__/partner-connect.test.ts` (dry run, apply, idempotent, refusals, delegation, no secrets in output) and `routes-partner-standing.test.ts` (owner-less provisioned profile: read-only entitlement, partner door ungated, 8 employees, no cap).
+
+
+## Sender names in the accountant push and mail (MUT-1815, 2026-12-13)
+- Unit: `server/src/accountant-messages/__tests__/sender-name.test.ts` (office through the grant, own or via the office; office name set for messages; display name; empty; client: business name, then the writer's name; cap at 60 with an ellipsis).
+- Copy: `push.test.ts` (both kinds × ar/en/he with a name, bidi-isolated in ar/he; empty or blank name keeps the generic line); `templates.test.ts` (both mails fall back to the generic sender per locale; Hebrew isolates the name).
+- Dispatch: `routes-accountant-messages.test.ts` (client push and mail name the accountant; an office name set for messages names both), `routes-accountant-threads*.test.ts` (client's push names the accountant; accountant's push names the business).
+- Release-QA: see the CHANGELOG entry (mail on each side through the live API outbox; a push can't be observed in a browser).

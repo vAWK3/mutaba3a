@@ -53,6 +53,25 @@ export class IdentityStub {
     for (const [profileId, identity] of Object.entries(seed)) this.byProfile.set(profileId, { ...BLANK_IDENTITY, ...identity });
   }
 
+  private readonly reminded = new Map<string, string>();
+
+  /** MUT-1856: what a business profile's tax identity lacks to issue, in the form's order (the pack's rule: the type and the legal name, then the number the type carries). */
+  gapsOf(profileId: string): Array<'businessType' | 'legalName' | 'companyNumber' | 'idNumber'> {
+    const i = this.identityOf(profileId);
+    const gaps: Array<'businessType' | 'legalName' | 'companyNumber' | 'idNumber'> = [];
+    if (!i.businessType) gaps.push('businessType');
+    if (!i.legalName?.trim()) gaps.push('legalName');
+    if (i.businessType === 'COMPANY' || i.businessType === 'NONPROFIT' || i.businessType === 'PARTNERSHIP') {
+      if (!i.companyNumber) gaps.push('companyNumber');
+    } else if (i.businessType && !i.idNumber && !i.vatFileNumber) gaps.push('idNumber');
+    return gaps;
+  }
+
+  /** When a bookkeeper last reminded the owners (null never). */
+  remindedAt(profileId: string): string | null {
+    return this.reminded.get(profileId) ?? null;
+  }
+
   identityOf(profileId: string): StubIdentity {
     return this.byProfile.get(profileId) ?? BLANK_IDENTITY;
   }
@@ -96,6 +115,13 @@ export class IdentityStub {
       this.seen.push(profileId);
       this.byProfile.set(profileId, { ...current, changedByAccountant: [] });
       return { status: 204, body: '' };
+    }
+    if (e.method === 'POST' && sub === 'remind') {
+      const at = this.reminded.get(profileId);
+      if (at && Date.now() - Date.parse(at) < 86_400_000) return json({ remindedAt: at, sent: false });
+      const now = new Date().toISOString();
+      this.reminded.set(profileId, now);
+      return json({ remindedAt: now, sent: true });
     }
     if (e.method === 'PUT' && !sub) return this.put(profileId, current, e);
     return fail(404, 'NOT_FOUND', null);

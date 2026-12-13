@@ -392,6 +392,19 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
   'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  // MUT-1902: the employee's Form 101 invitation.
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  // MUT-1903: the review, the archive and the queue.
+  'GET /v1/profiles/{profileId}/payroll/form-101/queue',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject',
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
@@ -408,6 +421,19 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
   'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  // MUT-1902: the employee's Form 101 invitation.
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations',
+  // MUT-1903: the review, the archive and the queue.
+  'GET /v1/clients/{profileId}/payroll/form-101/queue',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
@@ -422,6 +448,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/profiles/{profileId}/tax-identity/id-number',
   'POST /v1/profiles/{profileId}/tax-identity/later',
   'POST /v1/profiles/{profileId}/tax-identity/seen',
+  // MUT-1853 (ADR-541, Q4): a bookkeeper reminds the owners (session-only, the profile named in the path).
+  'POST /v1/profiles/{profileId}/tax-identity/remind',
   // MUT-1407: an accountant's client numbering and record (session-only, the client named in the path).
   'GET /v1/clients/numbering',
   'PUT /v1/clients/numbering',
@@ -522,6 +550,7 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/accounts/{userId}/features/{feature}',
   'DELETE /v1/operator/accounts/{userId}/features/{feature}',
   // MUT-593: the per-firm Malafat switch.
+  'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
@@ -553,6 +582,7 @@ const OPERATOR_OPERATIONS = [
   // MUT-1224: the moments catalog with its switches, and the switch.
   'GET /v1/operator/moments',
   'PUT /v1/operator/moments/{momentId}',
+  'PUT /v1/operator/organizations/{organizationId}/integrations/{provider}',
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).
@@ -814,6 +844,10 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
   // MUT-993: an employee's upload link (the token in the body is the credential).
   'POST /v1/upload-links/check', 'POST /v1/upload-links/uploads', 'POST /v1/upload-links/uploads/complete',
+  // MUT-1902: an employee's Form 101 (the invitation's token in the body, then its own signed session).
+  'POST /v1/form-101/hello', 'POST /v1/form-101/code', 'POST /v1/form-101/sign-in', 'POST /v1/form-101/passcode', 'POST /v1/form-101/draft', 'POST /v1/form-101/new-version',
+  'PUT /v1/form-101/parts/{part}', 'POST /v1/form-101/parts/{part}/confirm', 'POST /v1/form-101/attachments', 'POST /v1/form-101/attachments/complete', 'POST /v1/form-101/attachments/reuse',
+  'POST /v1/form-101/missing', 'POST /v1/form-101/lock', 'POST /v1/form-101/versions', 'POST /v1/form-101/download',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).
@@ -894,7 +928,7 @@ beforeAll(async () => {
     // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
     accountantThreads: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
-    payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long'), form101: true },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,

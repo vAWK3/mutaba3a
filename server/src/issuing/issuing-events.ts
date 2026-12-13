@@ -14,7 +14,7 @@ import type { IssuedDocType } from './types.js';
 export type IssuingSurface = 'portal' | 'phone' | 'malafat';
 
 /** The refusals a Malafat firm's apps show (ADR-513 d3); any other refusal is not counted. */
-export const COUNTED_REFUSALS = ['TWO_STEP_REQUIRED', 'ISSUING_SETUP_INCOMPLETE', 'HAS_DOCUMENT', 'ROLE', 'MANAGED_IN_MALAFAT', 'MATTER_REQUIRED', 'PROJECT_CUSTOMER_MISMATCH'] as const;
+export const COUNTED_REFUSALS = ['TWO_STEP_REQUIRED', 'ISSUING_SETUP_INCOMPLETE', 'HAS_DOCUMENT', 'ROLE', 'MANAGED_IN_MALAFAT', 'MATTER_REQUIRED', 'PROJECT_CUSTOMER_MISMATCH', 'CUSTOMER_TAX_ID_REQUIRED'] as const;
 export type IssuingRefusalReason = (typeof COUNTED_REFUSALS)[number];
 
 export interface IssuingEvents {

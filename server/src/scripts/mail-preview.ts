@@ -63,6 +63,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://app.example.com/mail-off?mail=product-news#sample-token' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true&step=subscribe`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=offers#sample-token` },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile/you/invoicing` },
+  'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
   'accountant-invite': { ownerName: 'Basel Sader', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/accountant-invite#sample-token`, expiresOn: { year: 2026, month: 11, day: 20 } },
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/firm-invite#sample-token` },
@@ -112,6 +113,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/v1/document-links/sample`, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['مرحبا سامر،', 'أرسل إيصالات الفترة من فضلك.'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/messages/0d8f`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-messages#tok` },
   'client-message': { profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books?talk=sample`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
+  'tax-details-reminder': { bookkeeperName: 'Rana Haddad', profileName: 'Sader Studio', fields: ['businessType', 'companyNumber'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample?editProfile=sample&from=tax-reminder`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
+  'office-write-notice': { link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample/profiles/sample/accountant`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample?editProfile=sample`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   // MUT-618
   'sign-in-code': { code: '482913', validMinutes: 10 },

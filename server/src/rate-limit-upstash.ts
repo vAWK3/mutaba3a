@@ -3,7 +3,7 @@ import { Redis } from '@upstash/redis';
 import type { SharedWindowResult, SharedWindowStore } from './rate-limit-shared.js';
 
 /**
- * MUT-872 (ADR-544): `SharedWindowStore` on Upstash Redis over its REST API (no connection to hold, so it suits Cloud
+ * MUT-872 (ADR-550): `SharedWindowStore` on Upstash Redis over its REST API (no connection to hold, so it suits Cloud
  * Run). The sliding window is @upstash/ratelimit's: two counters per key, each expiring with its window, so a key
  * leaves Redis one window after its last request (the TTL; the day budgets live 24 hours, the minute ones 60 seconds).
  *

@@ -1,4 +1,5 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
+import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -63,7 +64,7 @@ const envSchema = z.object({
   API_KEY_ENVIRONMENT: z.enum(['live', 'test']),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
   /**
-   * MUT-872 (ADR-544): Upstash Redis (REST), where every rate-limit budget is counted so the limits hold across Cloud Run
+   * MUT-872 (ADR-550): Upstash Redis (REST), where every rate-limit budget is counted so the limits hold across Cloud Run
    * instances. Both or neither; production and staging refuse to start without them. Unset = the in-process limiter
    * (dev, tests). Secret Manager in production (`mutaba3a-api-upstash-redis-rest-*`).
    */
@@ -100,6 +101,13 @@ const envSchema = z.object({
     .default('https://api.frankfurter.dev/v1/latest'),
   FX_RATES_TTL_MINUTES: z.coerce.number().int().min(15).max(1440).default(240),
   FX_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(3000),
+  /** MUT-667 (ADR-544): the Bank of Israel SDMX endpoint for representative rates (a foreign-currency document's shekel equivalent). */
+  BOI_RATES_URL: z
+    .string()
+    .url()
+    .refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)')
+    .default(BOI_RATES_DEFAULT_URL),
+  BOI_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(5000),
   /** MUT-642: Israel's open-data CKAN `datastore_search` (data.gov.il) and the two registries' resource ids. */
   DATA_GOV_IL_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').default('https://data.gov.il/api/3/action/datastore_search'),
   DATA_GOV_IL_COMPANIES_RESOURCE: z.string().min(1).default('f004176c-b85f-4542-8901-7b3176f9a054'),
@@ -161,6 +169,7 @@ const envSchema = z.object({
   TWO_FACTOR_ISSUING_GATE_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // MUT-1151 (ADR-420): failed sign-ins in 10 minutes that open a credential-stuffing incident and page the operator.
   ATTACK_IP_FAILURES: z.coerce.number().int().min(5).max(10_000).default(30),
+  ATTACK_CALLBACK_FAILURES: z.coerce.number().int().min(3).max(10_000).default(10),
   ATTACK_SITE_FAILURES: z.coerce.number().int().min(20).max(100_000).default(200),
   /**
    * MUT-736 (ADR-282): every business profile issues invoices, receipts and credit notes, with no operator grant; /v1/me
@@ -500,6 +509,13 @@ const envSchema = z.object({
    */
   BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1853 (epic MUT-1401, ADR-541): tax details are required. On, /v1/me names `tax_details_required`; a business
+   * customer is created (or switched to Business) only with its number, and gets a tax invoice, invoice-receipt or credit
+   * note only with it; a business profile issues only once its tax identity is complete; a bookkeeper may remind the
+   * owners. Off (the default): none of it. Turn on only after the phone build with MUT-1857/1858 is live (before-release.md).
+   */
+  TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
@@ -573,6 +589,8 @@ const envSchema = z.object({
   INBOUND_HMAC_SECRET: z.string().min(32, 'at least 32 characters').optional(),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1323: the detailed VAT report (PCN874) as a period download. Off: the type is refused and never offered. On in production only after the Tax Authority's checker accepts the fixture (AC6). */
+  VAT_DETAILED_REPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -610,6 +628,21 @@ const envSchema = z.object({
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees fill and sign Form 101 in MTB3A, under payroll. Off
+   * until the Tax Authority lists the system and the data-protection review is done; refused without PAYROLL. Off:
+   * every Form 101 route answers 404 and /v1/me never names `form_101`. Only "true" turns it on.
+   */
+  FORM_101: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1903 (ADR-546 d6): how the employer signs an accepted Form 101. `upload` (default): with their own approved
+   * certificate, the server verifying the file; `inApp`: MTB3A's issuing certificate on their behalf, which needs
+   * FORM_101_SIGNER_A (off until the Tax Authority confirms it). One per deployment.
+   */
+  FORM_101_SIGNER: z.enum(['upload', 'inApp']).default('upload'),
+  FORM_101_SIGNER_A: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1903: PEM bundle of the Israeli licensed certification authorities an uploaded signature must chain to (U). */
+  FORM_101_TRUST_ANCHORS: z.string().optional(),
   /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
   CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -777,6 +810,8 @@ const envSchema = z.object({
   MONTHLY_SUMMARY_DAILY_SENDS: z.coerce.number().int().min(1).max(10_000).default(40),
   /** MUT-360 D2: the nightly Scheduler job's X-Job-Token (Terraform-generated). Unset = /jobs/* answers 503. */
   MUTABA3A_JOB_TOKEN: secret('MUTABA3A_JOB_TOKEN').optional(),
+  /** MUT-1881 (ADR-543): Mthool's backend calls /partner/v1/MTHOOL/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
+  MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it
@@ -886,6 +921,13 @@ const envSchema = z.object({
     .refine((value) => /^https?:\/\//.test(value), 'must be an http(s) URL')
     .optional(),
   ISSUING_SIGNING_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
+  /**
+   * MUT-855 (PAdES, design D1): the level issued-document signatures leave at. B-LT (default) adds a DSS with the
+   * revocation data of the signer's and the time-stamp authority's chains, read from the URLs in the certificates;
+   * B-T is the kill switch (MUT-641's signature and time-stamp only) if a revocation source misbehaves. MUT-1865:
+   * B-LTA (default) adds a document time-stamp after the DSS, and the DSS for its authority; B-LT stops before it.
+   */
+  ISSUING_SIGNATURE_LEVEL: z.enum(['B-T', 'B-LT', 'B-LTA']).default('B-LTA'),
 });
 
 const APP_ASSOCIATION_KEYS = ['APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'ANDROID_PACKAGE_NAME', 'ANDROID_SHA256_FINGERPRINTS'] as const;
@@ -1084,6 +1126,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
+  if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
+  if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }
@@ -1111,6 +1156,13 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.READ_QUEUE) {
     for (const name of ['API_ORIGIN', 'READ_INVOKER_SA'] as const) if (!config[name]) refuse(name, 'READ_QUEUE needs it: read tasks POST to API_ORIGIN with an OIDC token for READ_INVOKER_SA');
   }
+}
+
+/** MUT-1886: the registration certificate number is still the placeholder while the Tax Authority's production connection is on. */
+export const UNREGISTERED_SOFTWARE_NUMBER = '00000000';
+export function registrationNumberWarning(config: Pick<Config, 'TAX_AUTHORITY_ENV' | 'UNIFORM_FILE_REGISTRATION_NUMBER'>): string | undefined {
+  if (config.TAX_AUTHORITY_ENV !== 'production' || config.UNIFORM_FILE_REGISTRATION_NUMBER !== UNREGISTERED_SOFTWARE_NUMBER) return undefined;
+  return 'UNIFORM_FILE_REGISTRATION_NUMBER is 00000000 while TAX_AUTHORITY_ENV=production: set the certificate number when it arrives (A000 1006)';
 }
 
 /** MUT-441 (R8): the read job's audience; unset = the API's own origin. */

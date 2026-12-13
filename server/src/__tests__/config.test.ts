@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig, readOidcAudience } from '../config.js';
+import { ConfigError, loadConfig, readOidcAudience, registrationNumberWarning } from '../config.js';
 import { UNOWNED_DOMAINS } from '../email/ports.js';
 import { ACCOUNTANT_INVITE_POLICY } from '../accountants/grants.js';
 import { OWNER_INVITE_POLICY } from '../co-owner-invites.js';
@@ -1065,5 +1065,33 @@ describe('loadConfig — support AI drafts (MUT-1244, ADR-471)', () => {
     expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' }).SUPPORT_AI_DRAFTS_ENABLED).toBe(true);
     expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex' })).toThrow(/VERTEX_PROJECT: SUPPORT_AI_DRAFTS_ENABLED/);
     expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
+  });
+});
+
+describe('registrationNumberWarning (MUT-1886)', () => {
+  it('warns while the certificate number is the placeholder and the production Tax Authority is on', () => {
+    expect(registrationNumberWarning({ TAX_AUTHORITY_ENV: 'production', UNIFORM_FILE_REGISTRATION_NUMBER: '00000000' })).toContain('UNIFORM_FILE_REGISTRATION_NUMBER');
+  });
+  it('is quiet once the number is set, on sandbox, or when the connection is off', () => {
+    expect(registrationNumberWarning({ TAX_AUTHORITY_ENV: 'production', UNIFORM_FILE_REGISTRATION_NUMBER: '12345678' })).toBeUndefined();
+    expect(registrationNumberWarning({ TAX_AUTHORITY_ENV: 'sandbox', UNIFORM_FILE_REGISTRATION_NUMBER: '00000000' })).toBeUndefined();
+    expect(registrationNumberWarning({ TAX_AUTHORITY_ENV: undefined, UNIFORM_FILE_REGISTRATION_NUMBER: '00000000' })).toBeUndefined();
+  });
+});
+
+describe('loadConfig — FORM_101 (MUT-1901)', () => {
+  it('is off unless "true", and only beside PAYROLL', () => {
+    expect(loadConfig(base).FORM_101).toBe(false);
+    expect(loadConfig({ ...base, PAYROLL: 'true', FORM_101: 'true' }).FORM_101).toBe(true);
+    expect(() => loadConfig({ ...base, FORM_101: 'true' })).toThrow('FORM_101');
+    expect(() => loadConfig({ ...base, PAYROLL: 'false', FORM_101: 'true' })).toThrow('PAYROLL on first');
+  });
+});
+
+describe('loadConfig — FORM_101_SIGNER (MUT-1903)', () => {
+  it('upload by default; in-app signing only with FORM_101_SIGNER_A; production upload needs the CA bundle', () => {
+    expect(loadConfig(base).FORM_101_SIGNER).toBe('upload');
+    expect(() => loadConfig({ ...base, FORM_101_SIGNER: 'inApp' })).toThrow('FORM_101_SIGNER_A');
+    expect(loadConfig({ ...base, FORM_101_SIGNER: 'inApp', FORM_101_SIGNER_A: 'true' }).FORM_101_SIGNER).toBe('inApp');
   });
 });

@@ -11,9 +11,16 @@ export interface CustomerFormValues {
   email: string;
   phone: string;
   address: string;
+  /** MUT-1868 (ADR-544): ISO 3166-1 alpha-2; empty = the issuer's own country (Israel). */
+  country: string;
+  /** The country the form opened with: the save carries `country` only when it changed (a changed country re-reads the tax rules). */
+  originalCountry: string;
 }
 
-export const emptyCustomerForm = (): CustomerFormValues => ({ kind: 'PERSON', name: '', contactName: '', taxId: '', email: '', phone: '', address: '' });
+export const emptyCustomerForm = (): CustomerFormValues => ({ kind: 'PERSON', name: '', contactName: '', taxId: '', email: '', phone: '', address: '', country: '', originalCountry: '' });
+
+/** The form shows Israel (the issuer's own country) as empty: a saved IL and none are the same. */
+const formCountryOf = (country: string | null): string => (country && country !== 'IL' ? country : '');
 
 export const customerFormOf = (c: Customer): CustomerFormValues => ({
   kind: c.kind ?? 'PERSON',
@@ -23,6 +30,8 @@ export const customerFormOf = (c: Customer): CustomerFormValues => ({
   email: c.email ?? '',
   phone: c.phone ?? '',
   address: c.address ?? '',
+  country: formCountryOf(c.country),
+  originalCountry: formCountryOf(c.country),
 });
 
 /** What the form saves: kind, the cleaned fields (empty = cleared), and the contact only on a business. */
@@ -35,6 +44,7 @@ export function customerBodyOf(values: CustomerFormValues, number: string | null
     email: values.email.trim() || null,
     phone: values.phone.trim() || null,
     contactName: values.kind === 'BUSINESS' ? values.contactName.trim() || null : null,
+    ...(values.country !== values.originalCountry ? { country: values.country || null } : {}),
   };
 }
 

@@ -27,7 +27,7 @@ export interface PrunableRateLimiter extends RateLimiter {
 }
 
 /**
- * MUT-872 (ADR-544): where `limiterFor` builds its limiters. Set once at start-up, before the app is built, when
+ * MUT-872 (ADR-550): where `limiterFor` builds its limiters. Set once at start-up, before the app is built, when
  * Upstash is configured; unset (dev, tests, the browser's local mode) every limiter is the in-process one below.
  */
 export interface SharedLimiterFactory {

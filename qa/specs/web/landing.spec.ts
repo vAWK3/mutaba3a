@@ -296,6 +296,27 @@ test('chapter visuals rise in once on scroll, and are simply there under reduced
   });
 });
 
+test('a cheques row follows the payment chapter, in English and Arabic', { tag: '@web.landing.cheques-row' }, async ({ page, step }) => {
+  const row = page.locator('[data-part="chapter-cheques"]');
+
+  await step('English: the row sits right after the payment chapter with its heading and paragraph', async () => {
+    await openLanding(page, 'en');
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.cheques.title);
+    await expect(row.locator('.landing-chapter-body')).toHaveText(en.landing.chapters.cheques.body);
+    await expect(page.locator('[data-part="chapter-payment"] + [data-part="chapter-cheques"]')).toHaveCount(1);
+  });
+
+  await step('Arabic at 375 px: the same row reads right to left and fits the screen', async () => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.locator('.landing-lang-toggle').click();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.cheques.title);
+    await expect(row.locator('.landing-chapter-body')).toHaveText(ar.landing.chapters.cheques.body);
+    await expectNoHorizontalOverflow(page, 'cheques row, Arabic, 375 px');
+  });
+});
+
 test('the privacy policy has the bar without the button, and its wordmark goes home', { tag: '@web.landing.privacy-bar' }, async ({ page }) => {
   // MUT-445: the website asks GitHub for nothing (the desktop apps' release check is gone)
   let releaseCalls = 0;

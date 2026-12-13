@@ -118,6 +118,12 @@ export function LandingPage() {
           flip
         />
         <ChapterSection
+          part="chapter-cheques"
+          title={t('landing.chapters.cheques.title')}
+          body={t('landing.chapters.cheques.body')}
+          art={<LandingScene name="cheques" size={96} />}
+        />
+        <ChapterSection
           part="chapter-businesses"
           title={t('landing.chapters.businesses.title')}
           body={t('landing.chapters.businesses.body')}

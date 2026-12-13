@@ -1092,6 +1092,68 @@ const taxIdentityChanged: Copy<'tax-identity-changed'> = {
   }),
 };
 
+/** MUT-1853 (ADR-541, Q4): the bookkeeper's reminder. Draft copy (arabic-copy-pass, Review Desk); field names only. */
+const taxDetailsReminder: Copy<'tax-details-reminder'> = {
+  ar: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `أكمِل تفاصيل «${profileName}» للإصدار`,
+    preheader: taxIdentityFieldNames(fields, 'ar'),
+    headline: 'أكمِل تفاصيل المصلحة للإصدار',
+    intro: [[`طلب ${bookkeeperName} إكمال تفاصيل «${profileName}».`]],
+    details: [{ label: 'ناقص', value: taxIdentityFieldNames(fields, 'ar') }],
+    action: { label: 'فتح تفاصيل المصلحة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `Complete the business details of “${profileName}” to issue`,
+    preheader: taxIdentityFieldNames(fields, 'en'),
+    headline: 'Complete the business details to issue',
+    intro: [[`${bookkeeperName} asked you to complete the business details of “${profileName}”.`]],
+    details: [{ label: 'Missing', value: taxIdentityFieldNames(fields, 'en') }],
+    action: { label: 'Open business details', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `השלימו את פרטי העסק של «${profileName}» כדי להפיק`,
+    preheader: taxIdentityFieldNames(fields, 'he'),
+    headline: 'השלימו את פרטי העסק כדי להפיק',
+    intro: [[`${bookkeeperName} ביקש/ה להשלים את פרטי העסק של «${profileName}».`]],
+    details: [{ label: 'חסר', value: taxIdentityFieldNames(fields, 'he') }],
+    action: { label: 'פתיחת פרטי העסק', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/** MUT-1873: Basel approved the copy as is on 2026-12-12 (Hebrew stays a draft until MUT-689). `--apply` refuses while false. */
+export const OFFICE_WRITE_NOTICE_APPROVED = true;
+
+/** MUT-1873 (MUT-1725): the one-time notice to client owners; the preheader is the body's second sentence. */
+const officeWriteNotice: Copy<'office-write-notice'> = {
+  ar: ({ link, offLink }) => ({
+    subject: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    preheader: 'يمكنك جعلها للقراءة فقط من المشاركة.',
+    headline: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    intro: [['يستطيع محاسبك الآن إضافة السجلات وتعديلها في دفاترك. يمكنك جعلها للقراءة فقط من المشاركة.']],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ link, offLink }) => ({
+    subject: 'Your accountant can now add and edit in your books',
+    preheader: 'You can make it read-only in Sharing.',
+    headline: 'Your accountant can now add and edit in your books',
+    intro: [['Your accountant can now add and edit records in your books. You can make it read-only in Sharing.']],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ link, offLink }) => ({
+    subject: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    preheader: 'אפשר להגדיר קריאה בלבד בשיתוף.',
+    headline: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    intro: [['רואה החשבון שלך יכול עכשיו להוסיף ולערוך רשומות בספרים שלך. אפשר להגדיר קריאה בלבד בשיתוף.']],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
 /**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
@@ -1746,6 +1808,28 @@ const monthlySummary: Copy<'monthly-summary'> = {
  * MUT-571 AC3: the Tax Authority asks the business owner to approve the connection again every 90 days. Ten days
  * before it ends, then once it has ended. Formal Arabic (MSA). The day count only: no date (ADR-159 §5).
  */
+/** MUT-1903 (ux.md Messages, draft copy until the Arabic copy pass): the decision and the employer's name only. */
+const form101Decision: Copy<'form101-decision'> = {
+  en: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted` : `${employerName}: your Form 101 for ${taxYear} was rejected`,
+    preheader: 'Open the link your employer sent you.',
+    headline: decision === 'accepted' ? 'Form 101 accepted' : 'Form 101 rejected',
+    intro: [[decision === 'accepted' ? `${employerName}: your Form 101 for ${taxYear} was accepted.` : `${employerName}: your Form 101 for ${taxYear} was rejected.`], ['Open the link your employer sent you to see it.']],
+  }),
+  ar: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض`,
+    preheader: 'افتح الرابط الذي أرسله لك صاحب العمل.',
+    headline: decision === 'accepted' ? 'قُبل نموذج 101' : 'رُفض نموذج 101',
+    intro: [[decision === 'accepted' ? `${employerName}: نموذج 101 لسنة ${taxYear} قُبل.` : `${employerName}: نموذج 101 لسنة ${taxYear} رُفض.`], ['افتح الرابط الذي أرسله لك صاحب العمل.']],
+  }),
+  he: ({ employerName, taxYear, decision }) => ({
+    subject: decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה`,
+    preheader: 'פתחו את הקישור שקיבלתם מהמעסיק.',
+    headline: decision === 'accepted' ? 'טופס 101 התקבל' : 'טופס 101 נדחה',
+    intro: [[decision === 'accepted' ? `${employerName}: טופס 101 לשנת ${taxYear} התקבל.` : `${employerName}: טופס 101 לשנת ${taxYear} נדחה.`], ['פתחו את הקישור שקיבלתם מהמעסיק.']],
+  }),
+};
+
 const taxAuthorityReconnect: Copy<'tax-authority-reconnect'> = {
   en: ({ stage, daysLeft, profileName, link }) =>
     stage === 'soon'
@@ -2252,27 +2336,31 @@ const previewOf = (lines: readonly string[]) => {
   const first = lines.find((l) => l.trim().length > 0) ?? '';
   return first.length > PREVIEW_CHARS ? `${first.slice(0, PREVIEW_CHARS - 1)}…` : first;
 };
+/** MUT-1815: the sender's name, or the generic words when there is none (never an empty «من»). */
+const nameOr = (name: string, generic: string) => name.trim() || generic;
+/** Arabic and Hebrew: the name isolated (a Latin name's punctuation stays with it), or the generic words. */
+const rtlNameOr = (name: string, generic: string) => (name.trim() ? isolate(name.trim()) : generic);
 const accountantMessage: Copy<'accountant-message'> = {
   ar: ({ accountantName, lines, link, offLink }) => ({
-    subject: `رسالة من ${accountantName}`,
+    subject: `رسالة من ${rtlNameOr(accountantName, 'محاسبك')}`,
     preheader: previewOf(lines),
-    headline: `رسالة من ${accountantName}`,
+    headline: `رسالة من ${rtlNameOr(accountantName, 'محاسبك')}`,
     intro: lines.map((line) => [line]),
     action: { label: 'افتح الرسالة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ accountantName, lines, link, offLink }) => ({
-    subject: `A message from ${accountantName}`,
+    subject: `A message from ${nameOr(accountantName, 'your accountant')}`,
     preheader: previewOf(lines),
-    headline: `A message from ${accountantName}`,
+    headline: `A message from ${nameOr(accountantName, 'your accountant')}`,
     intro: lines.map((line) => [line]),
     action: { label: 'Open the message', href: link },
     optOut: categoryOptOut('en', offLink),
   }),
   he: ({ accountantName, lines, link, offLink }) => ({
-    subject: `הודעה מ${accountantName}`,
+    subject: accountantName.trim() ? `הודעה מ-${isolate(accountantName.trim())}` : 'הודעה מרואה החשבון',
     preheader: previewOf(lines),
-    headline: `הודעה מ${accountantName}`,
+    headline: accountantName.trim() ? `הודעה מ-${isolate(accountantName.trim())}` : 'הודעה מרואה החשבון',
     intro: lines.map((line) => [line]),
     action: { label: 'פתיחת ההודעה', href: link },
     optOut: { text: '', label: 'הפסקת המיילים האלה', href: offLink, after: '' },
@@ -2280,31 +2368,31 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
- * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name and one link, never
- * the text (a mail covers every message of the next 15 minutes). Draft: arabic-copy-pass checker clean, waits for Basel or
- * a native reviewer. The footer is the accountant-notices category's way out.
+ * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name (MUT-1815: or the
+ * client's own) and one link, never the text (a mail covers every message of the next 15 minutes). ar/he approved by Basel
+ * 2026-12-13 (MUT-1815). The footer is the accountant-notices category's way out.
  */
 const clientMessage: Copy<'client-message'> = {
   ar: ({ profileName, link, offLink }) => ({
-    subject: `رسالة جديدة من ${profileName}`,
+    subject: `رسالة جديدة من ${rtlNameOr(profileName, 'عميل')}`,
     preheader: 'افتح المحادثة',
-    headline: `رسالة جديدة من ${profileName}`,
+    headline: `رسالة جديدة من ${rtlNameOr(profileName, 'عميل')}`,
     intro: [],
     action: { label: 'افتح المحادثة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ profileName, link, offLink }) => ({
-    subject: `New message from ${profileName}`,
+    subject: `New message from ${nameOr(profileName, 'a client')}`,
     preheader: 'Open the conversation',
-    headline: `New message from ${profileName}`,
+    headline: `New message from ${nameOr(profileName, 'a client')}`,
     intro: [],
     action: { label: 'Open the conversation', href: link },
     optOut: categoryOptOut('en', offLink),
   }),
   he: ({ profileName, link, offLink }) => ({
-    subject: `הודעה חדשה מ-${profileName}`,
+    subject: profileName.trim() ? `הודעה חדשה מ-${isolate(profileName.trim())}` : 'הודעה חדשה מלקוח',
     preheader: 'פתיחת השיחה',
-    headline: `הודעה חדשה מ-${profileName}`,
+    headline: profileName.trim() ? `הודעה חדשה מ-${isolate(profileName.trim())}` : 'הודעה חדשה מלקוח',
     intro: [],
     action: { label: 'פתיחת השיחה', href: link },
     optOut: categoryOptOut('he', offLink),
@@ -2586,6 +2674,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'security-alert': securityAlert,
   'monthly-summary': monthlySummary,
   'tax-authority-reconnect': taxAuthorityReconnect,
+  'form101-decision': form101Decision,
   'plan-change-scheduled': planChangeScheduled,
   'customer-setup': customerSetup,
   'customer-setup-cancelled': customerSetupCancelled,
@@ -2634,4 +2723,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
+  'tax-details-reminder': taxDetailsReminder,
+  'office-write-notice': officeWriteNotice,
 };

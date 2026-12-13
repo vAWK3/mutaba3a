@@ -24,6 +24,7 @@
     "test:coverage": "vitest run --coverage",
     "test:tz": "TZ=America/New_York vitest run",
     "hosts": "tsx scripts/hosts.ts",
+    "form101:spec": "tsx scripts/form101-spec.ts",
     "domain:plan": "tsx scripts/hosts.ts plan",
     "test:bundles": "MUTABA3A_LANDING_SENTRY_DSN=https://00000000000000000000000000000000@o4512029835526144.ingest.de.sentry.io/1 vite build --mode web && vite build --mode hosted && tsx scripts/check-bundles.ts --expect-landing-sentry",
     "hosted:types": "openapi-typescript server/openapi/openapi.yaml -o src/hosted/api/schema.d.ts",

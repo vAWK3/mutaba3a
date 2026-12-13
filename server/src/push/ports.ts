@@ -16,19 +16,25 @@ import type { PushPlatform } from '../repositories/ports.js';
  * reply to the person (MUT-1463: sent beside the reply mail, for an account requester; `vars.category` = the index, `data.threadId`; never the reply text). Neither carries a message's text.
  */
 /**
- * MUT-1732: `accountant_thread_reply` = a client wrote in a conversation, to the accountant (the deck line only, never the
- * text or a name; `data.threadId`, `data.profileId`). The phone already accepts this kind (MUT-1713).
+ * MUT-1732: `accountant_thread_reply` = a client wrote in a conversation, to the accountant (the deck line and, MUT-1815, the
+ * client's name; never the text; `data.threadId`, `data.profileId`). The phone already accepts this kind (MUT-1713).
  * MUT-617 (phase 2, ADR-531): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
  * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'tax_details_reminder' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {
   kind: PushKind;
   /** Numbers the copy uses; never a name or an address. */
   vars: Readonly<Record<string, number>>;
+  /**
+   * MUT-1853 (Basel, 2026-12-12, with the reversal of ADR-352 for MUT-1814/1815): the names a kind's copy may print, for
+   * the kinds Basel allowed only (`tax_details_reminder`: the profile's name; MUT-1815 `accountant_message` and
+   * `accountant_thread_reply`: `sender`, the other side's name). Never an address or an amount.
+   */
+  names?: Readonly<Record<string, string>>;
   /** Handed to the app on a tap. Strings only (FCM data). `kind` is added by the service. */
   data: Readonly<Record<string, string>>;
   /**

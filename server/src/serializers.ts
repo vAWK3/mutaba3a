@@ -1,4 +1,5 @@
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
+import { isForeignCustomer } from './issuing/export.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
@@ -25,6 +26,7 @@ import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { DocumentState } from './issuing/settlement.js';
 import type { Delivery } from './issuing/delivery.js';
 import type { DocumentEvent } from './issuing/document-events.js';
+import { copyLabel } from './issuing/copies.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
@@ -257,6 +259,8 @@ export function serializeCustomer(c: CustomerRecord, reference?: ExternalReferen
     vatTreatment: c.vatTreatment,
     taxId: c.taxId,
     address: c.address,
+    country: c.country ?? null,
+    taxIdScheme: isForeignCustomer(c) ? ('FOREIGN' as const) : ('IL_TAX_ID' as const),
     documentsPreference: c.documentsPreference,
     kind: c.kind,
     contactName: c.contactName,
@@ -1036,6 +1040,39 @@ export function serializeComposedTotals(d: { currency: string; subtotalMinor: bi
   };
 }
 
+/** MUT-667 (ADR-544): a foreign-currency document's shekel equivalent and the rate it was taken at; null otherwise. */
+export interface FxFigures {
+  baseCurrency: string;
+  rate: string;
+  rateDate: string;
+  source: string;
+  proposed: { rate: string; rateDate: string; source: string } | null;
+  netBaseMinor: bigint;
+  vatBaseMinor: bigint;
+  grossBaseMinor: bigint;
+}
+
+export function serializeFx(fx: FxFigures | null | undefined) {
+  if (!fx) return null;
+  return {
+    baseCurrency: fx.baseCurrency,
+    rate: fx.rate,
+    rateDate: fx.rateDate,
+    source: fx.source,
+    proposed: fx.proposed ? { ...fx.proposed } : null,
+    netBase: amt(fx.netBaseMinor, fx.baseCurrency),
+    vatBase: amt(fx.vatBaseMinor, fx.baseCurrency),
+    grossBase: amt(fx.grossBaseMinor, fx.baseCurrency),
+  };
+}
+
+/** A stored document's figures as `FxFigures`; null on a base-currency document. */
+export function fxOfDocument(d: Pick<IssuedDocumentRecord, 'baseCurrency' | 'fxRate' | 'fxRateDate' | 'fxRateSource' | 'fxRateProposed' | 'fxRateProposedSource' | 'fxRateProposedDate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>): FxFigures | null {
+  if (!d.baseCurrency || !d.fxRate || !d.fxRateDate || !d.fxRateSource || d.netBaseMinor == null || d.vatBaseMinor == null || d.grossBaseMinor == null) return null;
+  const proposed = d.fxRateProposed && d.fxRateProposedDate && d.fxRateProposedSource ? { rate: d.fxRateProposed, rateDate: d.fxRateProposedDate, source: d.fxRateProposedSource } : null;
+  return { baseCurrency: d.baseCurrency, rate: d.fxRate, rateDate: d.fxRateDate, source: d.fxRateSource, proposed, netBaseMinor: d.netBaseMinor, vatBaseMinor: d.vatBaseMinor, grossBaseMinor: d.grossBaseMinor };
+}
+
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
 export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number) {
   const currency = d.currency as Currency;
@@ -1050,15 +1087,28 @@ export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts:
   };
 }
 
-/** MUT-1641 (M5): one entry of a document's log; `to` is null for an accountant (M6). */
-export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideRecipients: boolean) {
+/** MUT-1598: who did an entry, as the viewer is shown it. */
+export interface DocumentEventViewer {
+  /** The calling person; an entry of theirs is `isSelf` (the clients print "You"). */
+  userId: string;
+  /** Display names by user id, one batched read per request; a missing id is an account that is gone. */
+  names: ReadonlyMap<string, string>;
+}
+
+/** MUT-1641 (M5), MUT-1598: one entry of a document's log; `to` is null for an accountant (M6). */
+export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideRecipients: boolean, viewer: DocumentEventViewer) {
+  const name = e.actorUserId ? viewer.names.get(e.actorUserId) : undefined;
   return {
     at: e.at.toISOString(),
     kind: e.kind,
     actorUserId: e.actorUserId,
+    actor: e.actorUserId && name !== undefined ? { id: e.actorUserId, name } : null,
+    isSelf: e.actorUserId !== null && e.actorUserId === viewer.userId,
     channel: e.channel ?? null,
     to: hideRecipients ? null : (e.to ?? null),
     copyIndex: e.copyIndex ?? null,
+    copyMark: e.copyIndex === undefined ? null : copyLabel(e.copyIndex),
+    source: e.source ?? null,
     amount: e.amountMinor === undefined ? null : formatMoney({ minor: e.amountMinor, currency: (e.currency ?? currency) as Currency }),
     number: e.number ?? null,
     docType: e.docType ?? null,
@@ -1115,6 +1165,8 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     jurisdiction: d.jurisdiction,
     jurisdictionPackVersion: d.jurisdictionPackVersion,
     printedDueDate: d.dueDate ?? null,
+    fx: serializeFx(fxOfDocument(d)),
+    vatTreatment: d.vatTreatment === 'ZERO_RATED_EXPORT' ? ('ZERO_RATED_EXPORT' as const) : ('STANDARD' as const),
     displayNumber: documentNumberLabel(d.docType, d.number),
     paymentRequest:
       d.docType === 'PAYMENT_REQUEST' && facts

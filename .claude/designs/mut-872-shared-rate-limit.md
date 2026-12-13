@@ -3,7 +3,7 @@
 **Problem.** The API's per-key and per-address limits are in process, so N Cloud Run instances allow N times the budget (TD-017), and
 `max_instances` is pinned to 1. The pen test (11-25 Jan 2027) needs limits that hold when the service scales.
 
-**Decision** (ADR-544; Basel chose Upstash free tier over Memorystore: no free tier, about $17 a month plus a VPC connector).
+**Decision** (ADR-550; Basel chose Upstash free tier over Memorystore: no free tier, about $17 a month plus a VPC connector).
 
 **Solution.**
 - `rate-limit.ts`: `limiterFor(name, limit, windowMs)` is the one way to build a limiter. Unset backend = the existing in-process

@@ -869,7 +869,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-872 (ADR-544): the shared rate-limit store (upstash.tf). Both secrets must hold a version before the revision
+        # MUT-872 (ADR-550): the shared rate-limit store (upstash.tf). Both secrets must hold a version before the revision
         # deploys, or it fails to start (before-release.md); the server refuses to start without them on production.
         dynamic "env" {
           for_each = local.upstash_api_secret_env
@@ -1112,6 +1112,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1323: the detailed VAT report (PCN874) as a period download; off = never offered, the type refused.
+        dynamic "env" {
+          for_each = var.vat_detailed_report ? { VAT_DETAILED_REPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
         dynamic "env" {
           for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
@@ -1202,6 +1210,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1606 (ADR-488): the business's details (transfer answer, printed account); off = those fields are refused and absent.
         dynamic "env" {
           for_each = var.business_details ? { BUSINESS_DETAILS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1853 (ADR-541): tax details required; off = nothing changes. On only after the phone build with MUT-1857/1858 is live.
+        dynamic "env" {
+          for_each = var.tax_details_required ? { TAX_DETAILS_REQUIRED = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1401,6 +1417,19 @@ resource "google_cloud_run_v2_service" "api" {
           for_each = var.legacy_stack ? [] : [google_secret_manager_secret.forwarder_token.secret_id]
           content {
             name = "FORWARDER_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        # MUT-1881 (ADR-547): Mthool's service token for /partner/v1/MTHOOL/*; only when mthool_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.mthool_service_token_enabled ? [var.mthool_service_token_secret] : []
+          content {
+            name = "MTHOOL_SERVICE_TOKEN"
             value_source {
               secret_key_ref {
                 secret  = env.value
@@ -1611,6 +1640,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
+    google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,

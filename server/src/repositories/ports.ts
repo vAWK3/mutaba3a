@@ -1,4 +1,5 @@
 import type { RankRow } from '../vendors/ranking.js';
+import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
@@ -151,7 +152,8 @@ export interface CreateApiKeyInput {
   expiresAt: Date | null;
 }
 
-export type IntegrationProvider = 'MALAFAT';
+/** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {
@@ -176,7 +178,8 @@ export interface ConnectIntegrationInput {
   provider: IntegrationProvider;
   externalTenantId: string;
   displayName: string;
-  connectedByApiKeyId: string;
+  /** Null when the operator connects the profile (MUT-1881). */
+  connectedByApiKeyId: string | null;
   at: Date;
 }
 
@@ -776,7 +779,7 @@ export interface SecurityRepository {
    */
   recordDevice(userId: string, deviceDigest: string, at: Date): Promise<'first' | 'new' | 'known'>;
   /** Adds one failure to the (scope, key, window) counter and returns the count after it. Atomic across instances. */
-  countFailure(scope: 'ip' | 'site', key: string, windowStart: Date): Promise<number>;
+  countFailure(scope: 'ip' | 'site' | 'callback', key: string, windowStart: Date): Promise<number>;
   addAlert(input: { userId: string; kind: SecurityAlertKind; profileId: string | null; details: SecurityAlertRecord['details']; at: Date }): Promise<SecurityAlertRecord>;
   /** True when an alert of this kind was mailed to the person at or after `since` (one mail per kind per hour). */
   mailedSince(userId: string, kind: SecurityAlertKind, since: Date): Promise<boolean>;
@@ -1049,9 +1052,11 @@ export interface CustomerRecord {
   notes: string | null;
   /** Default VAT treatment for this customer's items (M3; e.g. OUT_OF_SCOPE for a foreign client). Null = inherit STANDARD_RATED. */
   vatTreatment: VatTreatment | null;
-  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. */
+  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
   taxId: string | null;
   address: string | null;
+  /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country. */
+  country: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
   /** MUT-1621: a person or a business. */
@@ -1075,6 +1080,7 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   kind?: CustomerKind;
   contactName?: string | null;
 }
@@ -1088,6 +1094,7 @@ export interface UpdateCustomerPatch {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
   kind?: CustomerKind;
@@ -4042,6 +4049,14 @@ export interface LedgerStore {
    * accountant's doors check who may act before any call.
    */
   payroll: PayrollRepository;
+  /** MUT-1882 (ADR-543): the people directory (platform module), reached by a partner app's key with `people:*` scopes. */
+  directory: PeopleRepository;
+  /**
+   * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees' Form 101 versions. The owner's and the accountant's
+   * reads are session only; the employee's writes (MUT-1902) run on the store beneath the guard (no person: the
+   * invitation stands in), so they are refused under every guard.
+   */
+  form101: Form101Repository;
   /** MUT-1406 (ADR-474): business profiles' tax identities (session only, like payroll; the backfill job beneath the guard). */
   taxIdentities: TaxIdentityRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
@@ -4080,6 +4095,8 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
   fxDaily: FxDailyRateRepository;
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates, kept for ever (public reference data). */
+  representativeRates: RepresentativeRateRepository;
   /** MUT-1060 (ADR-432): books-check runs, their findings and the dismissals. */
   booksCheck: BooksCheckRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
@@ -5505,6 +5522,8 @@ export interface OAuthClientRecord {
   /** MUT-593: the resources a confidential client may ask for; empty for a public client (MCP only). */
   allowedResources: string[];
   disabledAt: Date | null;
+  /** MUT-1881: the partner app this confidential client acts for (a public client: MALAFAT, unused). */
+  provider: IntegrationProvider;
 }
 
 export interface OAuthAuthorizationRequestRecord {
@@ -5600,7 +5619,7 @@ export interface OAuthRepository {
   /** CIMD (OV2): creates the row for a fetched document, or refreshes name, redirects and expiry on a re-fetch. */
   upsertCimdClient(input: { id: string; clientName: string; redirectUris: string[]; at: Date; metadataExpiresAt: Date }): Promise<OAuthClientRecord>;
   /** MUT-593 (operator script): a CONFIDENTIAL client. UniqueViolation on an id already taken. */
-  createConfidentialClient(input: { id: string; clientName: string; redirectUris: string[]; jwksUri: string; allowedResources: string[]; at: Date }): Promise<OAuthClientRecord>;
+  createConfidentialClient(input: { id: string; clientName: string; redirectUris: string[]; jwksUri: string; allowedResources: string[]; provider?: IntegrationProvider; at: Date }): Promise<OAuthClientRecord>;
   /** MUT-593: disables a client and ends every live grant of it (`client_disabled`) in one transaction. Null = unknown client. */
   disableClient(input: { clientId: string; at: Date }): Promise<{ client: OAuthClientRecord; grantsRevoked: number } | null>;
   /** MUT-593 (RFC 7523 §3): records an assertion id; false when the client used it before (a replay). */
@@ -7889,6 +7908,8 @@ export interface IssuedDocumentLineRecord {
   pricesIncludeVat: boolean;
   vatRateBasisPoints: number;
   vatMinor: bigint;
+  /** MUT-667 (ADR-544): the line's net in the base currency on a foreign-currency document; null (or absent) otherwise. */
+  netBaseMinor?: bigint | null;
 }
 
 export interface IssuedPaymentDetails {
@@ -8027,6 +8048,25 @@ export interface IssuedDocumentRecord {
   /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
   dueDate: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
+  /**
+   * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
+   * base-currency document and every document before. Read the legal figures through `legalAmountsOf`.
+   */
+  baseCurrency?: string | null;
+  /** Base per 1 unit of `currency`, canonical 8-decimal string. */
+  fxRate?: string | null;
+  fxRateDate?: IsoDate | null;
+  /** BOI (the pack's official rate) | ISSUER (the person's own). */
+  fxRateSource?: string | null;
+  /** The person set their own rate: the rate proposed to them, its source and date (null when none was available). */
+  fxRateProposed?: string | null;
+  fxRateProposedSource?: string | null;
+  fxRateProposedDate?: IsoDate | null;
+  netBaseMinor?: bigint | null;
+  vatBaseMinor?: bigint | null;
+  grossBaseMinor?: bigint | null;
+  /** MUT-667/MUT-1866: STANDARD | ZERO_RATED_EXPORT; null = standard (documents before). */
+  vatTreatment?: string | null;
 }
 
 /** MUT-643 (D5): what happens to the part of a credit note the client already paid. */
@@ -8113,6 +8153,8 @@ export interface IssueDocumentInput {
    * a person recorded; a 320 or 400 a Received a person captured. Same customer, currency and amount.
    */
   fromEntry: { kind: 'receivable' | 'payment'; id: string; /** MUT-85 (ADR-372): a payment's share for this Owed only (a lump sum). */ shareOf?: string } | null;
+  /** MUT-1866: the document's VAT treatment (STANDARD | ZERO_RATED_EXPORT); absent or null = standard, stored null. */
+  vatTreatment?: string | null;
   /** MUT-572 fills it; null until then. */
   allocationNumber: string | null;
   /** MUT-711: where a given `allocationNumber` came from (API when absent); an `allocate` outcome names its own. */
@@ -9704,6 +9746,24 @@ export interface FxDailyRateRepository {
   put(record: FxDailyRateRecord): Promise<void>;
 }
 
+/** MUT-667 (ADR-544): one Bank of Israel representative rate: shekels per 1 unit of `currency`, as published on a day. */
+export interface RepresentativeRateRecord {
+  currency: string;
+  /** YYYY-MM-DD, the day the Bank published it. */
+  publishedOn: string;
+  /** A canonical 8-decimal string, never a float. */
+  rate: string;
+  source: 'BOI';
+  fetchedAt: Date;
+}
+
+export interface RepresentativeRateRepository {
+  /** The latest rate of `currency` published on or before `date`, or null. */
+  latestOnOrBefore(currency: string, date: string): Promise<RepresentativeRateRecord | null>;
+  /** Stores what the Bank published; a (currency, day) already stored is kept as it is (a published rate never changes). */
+  putMany(records: RepresentativeRateRecord[]): Promise<void>;
+}
+
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
 /** What one run reads of a profile (plan D2); snapshot.ts turns it into the engine's pure `Snapshot`. */
@@ -10455,6 +10515,8 @@ export interface EmployeeRecord {
   startOn: IsoDate;
   endOn: IsoDate | null;
   jurisdiction: string;
+  /** MUT-1882: the person's MTB3A account when the employee has one; a plain id. */
+  linkedUserId: string | null;
   createdByUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -10501,6 +10563,8 @@ export interface NewEmployee extends SealedIdNumber {
   endOn: IsoDate | null;
   jurisdiction: string;
   createdByUserId: string;
+  /** MUT-1882: optional; payroll's own door never sets it. */
+  linkedUserId?: string | null;
   /** START (and LEAVING when it is created with an end day). */
   items: NewChecklistItem[];
   at: Date;
@@ -10525,6 +10589,56 @@ export interface PayrollFileRecord extends ScanState {
   createdAt: Date;
   completedAt: Date | null;
   deletedAt: Date | null;
+}
+
+// ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
+
+export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
+
+/** One employment as the directory holds it: no salary, hours, supervisor, documents, medical data or job title. */
+export type DirectoryEmployeeRecord = Omit<EmployeeRecord, 'position'>;
+
+/** What connected apps follow: ids and a type, never a name or an ID number (ADR-393, ADR-396). `seq` orders the feed. */
+export interface PeopleEventRecord {
+  seq: number;
+  organizationId: string;
+  employeeId: string;
+  type: PeopleEventType;
+  occurredAt: Date;
+}
+
+export interface NewDirectoryEmployee extends SealedIdNumber {
+  organizationId: string;
+  firstName: string;
+  lastName: string;
+  startOn: IsoDate;
+  endOn: IsoDate | null;
+  jurisdiction: string;
+  linkedUserId: string | null;
+  createdByUserId: string | null;
+  at: Date;
+  audit: AuditEventInput[];
+}
+
+export type DirectoryPatch = Partial<SealedIdNumber & { firstName: string; lastName: string; startOn: IsoDate; endOn: IsoDate | null; linkedUserId: string | null }>;
+
+export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+
+/**
+ * The directory beside payroll: the same rows payroll's employees are (the id is the one payslips already carry). A
+ * write here records its event in the same transaction; payroll's own writes record theirs the same way.
+ */
+export interface PeopleRepository {
+  /** A new employment; `duplicate_id` when the profile already has that ID number. Records EMPLOYEE_CREATED (and EMPLOYEE_ENDED when it is created with an end day in the past is the service's call, not the store's). */
+  create(input: NewDirectoryEmployee): Promise<DirectoryWriteResult>;
+  /** Edits, ends (endOn) and reopens (endOn null). Records EMPLOYEE_ENDED when an end day is first set, else EMPLOYEE_UPDATED. */
+  update(input: { organizationId: string; employeeId: string; patch: DirectoryPatch; at: Date; audit: AuditEventInput[] }): Promise<DirectoryWriteResult>;
+  /** A live (not deleted) employment of the profile. */
+  get(organizationId: string, employeeId: string): Promise<DirectoryEmployeeRecord | null>;
+  /** The profile's live employments by id, after `afterId`, `limit` of them. */
+  list(organizationId: string, page: { limit: number; afterId: string | null }): Promise<DirectoryEmployeeRecord[]>;
+  /** The change feed after `afterSeq`, oldest first. */
+  listEvents(organizationId: string, page: { afterSeq: number; limit: number }): Promise<PeopleEventRecord[]>;
 }
 
 export interface PayrollRepository {

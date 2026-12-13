@@ -6,6 +6,8 @@ import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAlloc
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
 import type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
+import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
+import type { RepresentativeRateDeps } from './il/representative-rate.js';
 
 
 /**
@@ -26,6 +28,17 @@ export interface JurisdictionPack {
     readonly issuing: readonly string[];
     /** The refusal text's name for the list ("shekels (ILS)"). */
     readonly issuingLabel: string;
+    /**
+     * MUT-667 (ADR-544): the foreign currencies a document may also be issued in, with its shekel (base) equivalent at the
+     * pack's official rate, behind the operator feature `issuing_foreign_currency`. Absent where the country has none.
+     */
+    readonly foreign?: {
+      readonly currencies: readonly string[];
+      /** The official rate's source, as stored on a document (Israel: BOI, the Bank of Israel representative rate). */
+      readonly rateSource: string;
+      /** The official rate for a document dated `date`: base per 1 unit of `currency`; null when there is none. */
+      readonly rateOn: (deps: RepresentativeRateDeps, date: string, currency: string) => Promise<{ rate: string; publishedOn: string } | null>;
+    };
   };
   readonly taxId: {
     /** The stored form of a person's or company's tax number, or null when it is not a valid one. */
@@ -50,6 +63,22 @@ export interface JurisdictionPack {
     /** MUT-1406 (ADR-474 d2): the dealer type a profile's business type issues and files VAT as (Israel: a partnership as licensed). */
     readonly vatTypeOf: (businessType: BusinessType) => DealerType;
   };
+  /**
+   * MUT-1853 (ADR-541): what issuing asks of the parties, read only while TAX_DETAILS_REQUIRED is on. Data, so a decision
+   * changes one line here, never the core.
+   */
+  readonly issuing: {
+    /** The document types a BUSINESS customer of this country gets only with its number (Israel: the tax documents). */
+    readonly customerTaxIdRequiredFor: readonly IssuedDocType[];
+  };
+  readonly taxIdentity: {
+    /**
+     * What a business profile's tax identity must hold before it issues: the `fields` always, and the registration number
+     * its business type carries (`numberByType`: `idNumber` is met by the sealed ID or the VAT file number). The income-tax
+     * track is not one of them (Basel, MUT-1853 Q3).
+     */
+    readonly requiredForIssuing: TaxIdentityIssuingRule;
+  };
   /** MUT-1407: the client numbers an accountant starts with, per business category; each accountant may edit their own. */
   readonly clientNumbering: { readonly defaults: NumberingRanges };
   readonly vat: {
@@ -57,6 +86,11 @@ export interface JurisdictionPack {
     readonly rateOn: (date: string) => number;
     /** Whether a single line of a document may be marked VAT-exempt (MUT-743). */
     readonly perLineExemption: boolean;
+    /**
+     * MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may be issued under, in the order shown, with the key
+     * of the legend it prints (null: none). STANDARD always; ZERO_RATED_EXPORT where the country zero-rates export.
+     */
+    readonly treatments: readonly { readonly value: 'STANDARD' | 'ZERO_RATED_EXPORT'; readonly legendKey: string | null }[];
     /** MUT-782: the periods a client files VAT for (Israel: monthly, 2-monthly, yearly) and what each business type starts with. */
     readonly periods: {
       readonly defaultKind: typeof defaultVatPeriodKind;
@@ -111,6 +145,23 @@ export interface JurisdictionPack {
       books?: UniformFileBooks | null;
     }) => { file: UniformFile; zip: Uint8Array };
   };
+  /**
+   * MUT-1323: the detailed VAT report for one VAT period, for the accountant (Israel: PCN874, דוח מע"מ מפורט). Who may
+   * have it (`availability`) and the file (`build`). Absent where the country has none (the download is then never offered).
+   */
+  readonly vatDetailedReport?: {
+    readonly availability: typeof vatDetailedAvailability;
+    readonly build: typeof buildPcn874;
+  };
+}
+
+/** MUT-1853: a tax identity field a pack may require before issuing (the names the 409's `taxIdentityFields` carries). */
+export type TaxIdentityIssuingField = 'businessType' | 'legalName' | 'companyNumber' | 'idNumber';
+
+/** MUT-1853 (ADR-541): the tax identity a business profile needs to issue, per the pack. */
+export interface TaxIdentityIssuingRule {
+  readonly fields: readonly Extract<TaxIdentityIssuingField, 'businessType' | 'legalName'>[];
+  readonly numberByType: Readonly<Record<BusinessType, Extract<TaxIdentityIssuingField, 'companyNumber' | 'idNumber'>>>;
 }
 
 /** One core document type under a country's law (MUT-741), and what its form asks of the person (MUT-743). */

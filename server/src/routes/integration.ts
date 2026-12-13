@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { canConnectToMalafat } from '../personal-profile.js';
-import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
+import { missingScopes, partnerScopeSet } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
 import { brandPackFrom } from '../issuing/malafat-brand-push.js';
@@ -21,9 +21,13 @@ import {
   BindIntegrationResponseSchema,
   DisconnectIntegrationResponseSchema,
   ErrorEnvelopeSchema,
+  IntegrationProviderSchema,
   IntegrationStatusResponseSchema,
 } from '../schemas.js';
 import { serializeApiKey, serializeIntegration, serializeOrganization } from '../serializers.js';
+
+/** MUT-1881: which partner app's binding a key-held call reads or ends; absent = Malafat, as before. */
+const ProviderQuerySchema = z.object({ provider: IntegrationProviderSchema.default('MALAFAT').openapi({ description: 'Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881.' }) });
 
 const errorResponses = {
   401: { description: 'Missing, malformed, unknown, revoked, expired or wrong-environment key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -47,6 +51,7 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
       summary: 'Validate the API key and describe its organization, scopes and binding',
       security: [{ apiKey: [] }],
       middleware: [requireScope('integration:read')] as const,
+      request: { query: ProviderQuerySchema },
       responses: {
         200: { description: 'Credential is valid', content: { 'application/json': { schema: IntegrationStatusResponseSchema } } },
         ...errorResponses,
@@ -54,15 +59,17 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
     }),
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
-      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      const { provider } = c.req.valid('query');
+      const scopes = partnerScopeSet(provider);
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, provider);
       return c.json(
         {
           organization: serializeOrganization(organization),
           apiKey: serializeApiKey(apiKey),
-          requiredScopes: [...MALAFAT_REQUIRED_SCOPES],
-          missingScopes: missingScopes(apiKey.scopes, MALAFAT_REQUIRED_SCOPES),
-          optionalScopes: [...MALAFAT_OPTIONAL_SCOPES],
-          missingOptionalScopes: missingScopes(apiKey.scopes, MALAFAT_OPTIONAL_SCOPES),
+          requiredScopes: [...scopes.required],
+          missingScopes: missingScopes(apiKey.scopes, scopes.required),
+          optionalScopes: [...scopes.optional],
+          missingOptionalScopes: missingScopes(apiKey.scopes, scopes.optional),
           integration: integration ? serializeIntegration(integration) : null,
           server: { version, apiVersion: 'v1' as const, time: c.get('now')().toISOString() },
         },
@@ -171,7 +178,7 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
       // MUT-721 (ADR-367 d6), MUT-963 (ADR-512): Malafat binds to a Business profile, never to a Personal one. A binding
       // that already existed (a reconnect) is left alone.
       if (!existing && !canConnectToMalafat(organization)) {
-        throw new ApiError('CONFLICT', 'A Personal profile cannot be connected to Malafat', { reason: 'PERSONAL_PROFILE' });
+        throw new ApiError('CONFLICT', `A Personal profile cannot be connected to ${body.provider === 'MTHOOL' ? 'Mthool' : 'Malafat'}`, { reason: 'PERSONAL_PROFILE' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);
@@ -295,6 +302,7 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
         'Financial history and external references are preserved (plan §10.4). The calling API key is revoked; the response is the last one it can make.',
       security: [{ apiKey: [] }],
       middleware: [requireScope('integration:write')] as const,
+      request: { query: ProviderQuerySchema },
       responses: {
         200: { description: 'Disconnected', content: { 'application/json': { schema: DisconnectIntegrationResponseSchema } } },
         404: { description: 'No binding exists', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -304,7 +312,7 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
       const now = c.get('now')();
-      const existing = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      const existing = await store.integrations.findByOrganizationAndProvider(organization.id, c.req.valid('query').provider);
       if (!existing) throw new ApiError('NOT_FOUND', 'This organization has no integration to disconnect');
 
       const integration = existing.status === 'CONNECTED' ? await store.integrations.disconnect(existing.id, now) : existing;

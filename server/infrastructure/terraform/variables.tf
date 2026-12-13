@@ -280,7 +280,7 @@ variable "min_instances" {
 }
 
 variable "max_instances" {
-  description = "Cloud Run maximum instances. MUT-872 (ADR-544): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word: sign-in lockout counters (SignInThrottle) and the in-process timers (TD-215) are per instance, and 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
+  description = "Cloud Run maximum instances. MUT-872 (ADR-550): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word: sign-in lockout counters (SignInThrottle) and the in-process timers (TD-215) are per instance, and 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
   type        = number
   default     = 1
   validation {
@@ -760,6 +760,12 @@ variable "review_inbox" {
   default     = false
 }
 
+variable "tax_details_required" {
+  description = "MUT-1853 (epic MUT-1401, ADR-541): sets TAX_DETAILS_REQUIRED=true: `tax_details_required` in /v1/me features; a business customer is created (or switched to Business) only with its number and gets a tax invoice, invoice-receipt or credit note only with it; a business profile issues only once its tax identity is complete (409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY); bookkeepers may remind the owners. Needs the mut1853 migration. false (default) = none of it. Turn on only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool
@@ -828,6 +834,12 @@ variable "fcm_project_id" {
 
 variable "vat_period_reminders" {
   description = "MUT-782 (ADR-343): sets VAT_PERIOD_REMINDERS=true: when a client's VAT period ends, its owners are asked whether all receipts are sent and the accountant gets a digest; the client says Done, the accountant confirms or asks for more. Adds the daily sweep job (POST /jobs/v1/vat-periods/sweep). false (default) = every route and the job answer 404. Needs the MUT-782 migration applied first and a working mailer."
+  type        = bool
+  default     = false
+}
+
+variable "vat_detailed_report" {
+  description = "MUT-1323: sets VAT_DETAILED_REPORT=true: an Israeli licensed dealer or company that issues in MTB3A (its owners, bookkeepers and accountants) downloads the detailed VAT report (PCN874) of an ended VAT period. false (default) = never offered, the type refused. Turn on only after the Tax Authority's PCN874 checker accepts docs/operations/tax-authority/pcn874/fixture/PCN874.TXT (AC6)."
   type        = bool
   default     = false
 }
@@ -1069,4 +1081,10 @@ variable "store_links_file" {
   description = "The store listings config, relative to this module (MUT-469). Tests point it at a fixture."
   type        = string
   default     = "../../../config/store-links.json"
+}
+
+variable "mthool_service_token_secret" {
+  description = "MUT-1881 (ADR-547): the id of the EXISTING Secret Manager secret holding Mthool's service token (production: mthool-service-token, created by hand, not by Terraform). Set, it is read as data, the API's service account may access it, and it reaches Cloud Run as MTHOOL_SERVICE_TOKEN, opening /partner/v1/MTHOOL/*. Empty (default) = no token mounted, the Mthool door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
 }

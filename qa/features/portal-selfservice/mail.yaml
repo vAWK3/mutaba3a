@@ -111,3 +111,19 @@ features:
       - The dry run lists the count per audience and language and sends nothing
       - The never-signed-in account gets the setup mail with a fresh link that opens /setup; the signed-in one gets the welcome and one feature
       - The opted-out and closing accounts get nothing, and the second run sends and issues nothing
+
+  - id: office-write-notice
+    title: The one-time script tells each client owner their accountant can now add and edit, once
+    tier: secondary
+    tickets: [MUT-1873]
+    manual: true
+    paths:
+      - server/src/scripts/office-write-notice.ts
+    steps:
+      - Run the script's dry run on a database with an owner of a writing-accountant profile, one of a read-only one, an opted-out owner and a closing one
+      - Run it with --apply against the memory transport or a QA inbox, then run it again
+      - Open the mail's button
+    expect:
+      - The dry run lists the count per language and sends nothing
+      - Only the owner of the writing-accountant profile gets the mail, and its button opens that profile's Sharing page
+      - The opted-out and closing owners get nothing, and the second run sends nothing

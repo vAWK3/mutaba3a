@@ -13,6 +13,8 @@ import type {
   PayrollRepository,
   PayslipRecord,
 } from './ports.js';
+import { peopleEventOfChange } from '../platform/people/events.js';
+import type { MemoryPeople } from './memory-people.js';
 
 /** The attachment kinds payroll owns (ADR-396): `attachments` never reads them, and payroll reads nothing else. */
 export const PAYROLL_FILE_KINDS: readonly PayrollFileKind[] = ['EMPLOYEE_DOCUMENT', 'PAYSLIP'];
@@ -63,7 +65,9 @@ const byName = (a: EmployeeRecord, b: EmployeeRecord) => a.lastName.localeCompar
  * reads and writes, standing in for the transaction.
  */
 export class MemoryPayroll implements PayrollRepository {
-  readonly #employees = new Map<string, EmployeeRecord>();
+  /** The directory's rows (MUT-1882): payroll's employees are the same rows, and its changes go to the directory's feed. */
+  readonly #employees: Map<string, EmployeeRecord>;
+  readonly #people: MemoryPeople;
   readonly #items = new Map<string, EmployeeChecklistItemRecord>();
   readonly #links = new Map<string, EmployeeUploadLinkRecord>();
   readonly #payslips = new Map<string, PayslipRecord>();
@@ -72,7 +76,13 @@ export class MemoryPayroll implements PayrollRepository {
   readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
   readonly #auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>;
 
-  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>) {
+  /** MUT-1901: the employee's Form 101 versions go with the employee (ON DELETE CASCADE in Postgres). */
+  readonly #onEmployeePurged: (employeeId: string) => void;
+
+  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>, people: MemoryPeople, onEmployeePurged: (employeeId: string) => void = () => {}) {
+    this.#people = people;
+    this.#employees = people.rows;
+    this.#onEmployeePurged = onEmployeePurged;
     this.#files = files;
     this.#appendAudit = appendAudit;
     this.#auditRows = auditRows;
@@ -82,7 +92,7 @@ export class MemoryPayroll implements PayrollRepository {
 
   /** The profile purge (ON DELETE CASCADE in Postgres): every employee and item of the deleted profiles. */
   dropProfiles(deleted: ReadonlySet<string>): void {
-    for (const [key, row] of this.#employees) if (deleted.has(row.organizationId)) this.#employees.delete(key);
+    this.#people.dropProfiles(deleted);
     for (const [key, row] of this.#items) if (deleted.has(row.organizationId)) this.#items.delete(key);
     for (const [key, row] of this.#links) if (deleted.has(row.organizationId)) this.#links.delete(key);
     for (const [key, row] of this.#payslips) if (deleted.has(row.organizationId)) this.#payslips.delete(key);
@@ -90,7 +100,7 @@ export class MemoryPayroll implements PayrollRepository {
 
   /** PURGE_UNKEYED_USER_COLUMNS: who added an employee or set an item, on profiles that survive. */
   forgetUser(userId: string): void {
-    for (const row of this.#employees.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
+    this.#people.forgetUser(userId);
     for (const row of this.#items.values()) if (row.statusByUserId === userId) row.statusByUserId = null;
     for (const row of this.#links.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
     for (const row of this.#payslips.values()) if (row.uploadedByUserId === userId) row.uploadedByUserId = null;
@@ -148,8 +158,9 @@ export class MemoryPayroll implements PayrollRepository {
   async createEmployee(input: Parameters<PayrollRepository['createEmployee']>[0]): Promise<EmployeeWriteResult> {
     if (this.#duplicate(input.organizationId, input.idNumberDigest, null)) return { kind: 'duplicate_id' };
     const { items, at, audit, ...fields } = input;
-    const employee: EmployeeRecord = { id: randomUUID(), ...fields, createdAt: at, updatedAt: at, deletedAt: null };
+    const employee: EmployeeRecord = { id: randomUUID(), ...fields, linkedUserId: fields.linkedUserId ?? null, createdAt: at, updatedAt: at, deletedAt: null };
     this.#employees.set(employee.id, employee);
+    this.#people.record(employee.organizationId, employee.id, 'EMPLOYEE_CREATED', at);
     this.#addItems(employee.organizationId, employee.id, items);
     this.#appendAudit(audit.map((row) => ({ ...row, entityId: row.entityId ?? employee.id })), at);
     return { kind: 'ok', employee: { ...employee } };
@@ -159,7 +170,11 @@ export class MemoryPayroll implements PayrollRepository {
     const row = this.#live(input.organizationId, input.employeeId);
     if (!row) return { kind: 'not_found' };
     if ('idNumberDigest' in input.patch && this.#duplicate(input.organizationId, input.patch.idNumberDigest, row.id)) return { kind: 'duplicate_id' };
+    const { position: _position, ...identity } = input.patch;
+    void _position;
+    const event = peopleEventOfChange(row, identity);
     Object.assign(row, input.patch, { updatedAt: input.at });
+    if (event) this.#people.record(row.organizationId, row.id, event, input.at);
     this.#addItems(row.organizationId, row.id, input.addItems);
     this.#appendAudit(input.audit, input.at);
     return { kind: 'ok', employee: { ...row } };
@@ -169,6 +184,7 @@ export class MemoryPayroll implements PayrollRepository {
     const row = this.#live(input.organizationId, input.employeeId);
     if (!row) return false;
     Object.assign(row, { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null });
+    this.#people.record(row.organizationId, row.id, 'EMPLOYEE_ENDED', input.at);
     this.#appendAudit(input.audit, input.at);
     return true;
   }
@@ -415,6 +431,7 @@ export class MemoryPayroll implements PayrollRepository {
       files += 1;
     }
     this.#employees.delete(row.id);
+    this.#onEmployeePurged(row.id);
     this.#appendAudit([input.audit], input.at);
     return { files, payslips };
   }

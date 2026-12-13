@@ -139,10 +139,26 @@ export class PayrollService {
     return this.options.vault.columns(parsed.id);
   }
 
+  /**
+   * MUT-1882: an employee added through the people directory has no checklist yet (the directory is not payroll's). The
+   * first time payroll opens them it copies the template's items, as `create` does; idempotent, so a repeat adds nothing.
+   */
+  private async adopt(req: PayrollRequest, employees: readonly EmployeeRecord[], items: Map<string, EmployeeChecklistItemRecord[]>): Promise<void> {
+    for (const employee of employees) {
+      if ((items.get(employee.id) ?? []).length > 0) continue;
+      const template = currentTemplate(employee.jurisdiction);
+      if (!template) continue;
+      const addItems = [...itemsToCopy(template, 'START'), ...(employee.endOn ? itemsToCopy(template, 'LEAVING') : [])];
+      const result = await this.store.payroll.updateEmployee({ organizationId: req.actor.organization.id, employeeId: employee.id, patch: {}, addItems, at: req.now, audit: [] });
+      if (result.kind === 'ok') items.set(employee.id, await this.store.payroll.listItems(req.actor.organization.id, employee.id));
+    }
+  }
+
   async list(req: PayrollRequest) {
     const organizationId = req.actor.organization.id;
     const employees = await this.store.payroll.listEmployees(organizationId);
     const items = await this.store.payroll.itemsOf(organizationId, employees.map((e) => e.id));
+    await this.adopt(req, employees, items);
     const today = this.today(req);
     return { items: employees.map((e) => ({ ...employeeFields(e, today), checklist: checklistCounts(items.get(e.id) ?? []) })) };
   }
@@ -150,7 +166,9 @@ export class PayrollService {
   /** The employee with their items and files; `idNumber` only when `withIdNumber` (the audited single read). */
   async detail(req: PayrollRequest, employee: EmployeeRecord, withIdNumber: boolean) {
     const organizationId = req.actor.organization.id;
-    const [items, files, link] = await Promise.all([this.store.payroll.listItems(organizationId, employee.id), this.store.payroll.listFiles(organizationId, employee.id), this.store.payroll.currentUploadLink(organizationId, employee.id)]);
+    const adopted = new Map([[employee.id, await this.store.payroll.listItems(organizationId, employee.id)]]);
+    await this.adopt(req, [employee], adopted);
+    const [items, files, link] = [adopted.get(employee.id)!, await this.store.payroll.listFiles(organizationId, employee.id), await this.store.payroll.currentUploadLink(organizationId, employee.id)];
     const byId = new Map(files.map((f) => [f.id, f]));
     const opened = withIdNumber ? this.options.vault.open(employee.idNumberSealed) : null;
     return {

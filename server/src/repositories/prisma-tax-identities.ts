@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient, ProfileTaxIdentity } from '@prisma/client';
 import type { DealerType } from '../issuing/types.js';
 import { dealerTypeOf, type FieldChanges } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
+import { issuingFactsOf } from '../tax-identity/required.js';
 import { identityFromIssuer } from '../tax-identity/sync.js';
 
 /**
@@ -27,6 +28,7 @@ export function toTaxIdentity(row: ProfileTaxIdentity): TaxIdentityRecord {
     answeredByUserId: row.answeredByUserId,
     laterAt: row.laterAt,
     ownerSeenAt: row.ownerSeenAt,
+    ownerRemindedAt: row.ownerRemindedAt,
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -93,6 +95,19 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
 
     markLater: (organizationId, at) => stamp(organizationId, 'laterAt', at),
     markOwnerSeen: (organizationId, at) => stamp(organizationId, 'ownerSeenAt', at),
+
+    issuingFactsOf: async (organizationId) => {
+      const row = await db().profileTaxIdentity.findUnique({ where: { organizationId }, select: { businessType: true, legalName: true, companyNumber: true, vatFileNumber: true, idNumberSealed: true, ownerRemindedAt: true } });
+      return row ? { ...issuingFactsOf(row)!, ownerRemindedAt: row.ownerRemindedAt } : null;
+    },
+
+    claimOwnerReminder: async (organizationId, at, since) => {
+      // The row first (a profile that never answered has none), then one conditional stamp: two bookkeepers at once send once.
+      await db().profileTaxIdentity.createMany({ data: [{ organizationId, createdAt: at, updatedAt: at }], skipDuplicates: true });
+      const { count } = await db().profileTaxIdentity.updateMany({ where: { organizationId, OR: [{ ownerRemindedAt: null }, { ownerRemindedAt: { lte: since } }] }, data: { ownerRemindedAt: at } });
+      const row = await db().profileTaxIdentity.findUniqueOrThrow({ where: { organizationId }, select: { ownerRemindedAt: true } });
+      return { claimed: count === 1, remindedAt: row.ownerRemindedAt ?? at };
+    },
 
     listIdBackfill: async (after, limit) =>
       db().$queryRaw<Array<{ organizationId: string; vatId: string }>>`

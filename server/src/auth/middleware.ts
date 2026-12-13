@@ -6,7 +6,7 @@ import type { PostingActor } from '../agreements/posting.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, IntegrationProvider, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
 import { grantAudit } from '../accountants/grants.js';
 import { officeClientGrant } from '../accountants/office.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
@@ -92,6 +92,12 @@ export interface SessionIdentity {
   via?: DelegatedVia;
 }
 
+/** The profile a partner app's service call acts on: the tenant it named, through its CONNECTED integration. */
+export interface PartnerTenant {
+  provider: IntegrationProvider;
+  organization: Organization;
+}
+
 export type AppEnv = {
   Variables: {
     requestId: string;
@@ -100,6 +106,8 @@ export type AppEnv = {
     /** MUT-434: set by authenticateAgent() on /mcp only — the person, their grant and its scopes. */
     agent: AgentIdentity;
     now: () => Date;
+    /** MUT-1881: set on /partner/v1/{provider}/people/* — the tenant the app named and the profile its connection holds. */
+    partnerTenant: PartnerTenant;
     /** Set by authenticate(); the store guard (store-guard.ts) every repository call consults. Absent on /admin, health and sign-in. */
     storeGuard: StoreGuard;
     /** Set by the If-Match middleware on PATCH routes. */
@@ -135,6 +143,10 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-1901 (app-shell.ts, from FORM_101): whether /v1/me names `form_101` beside `payroll`. */
+    form101: boolean;
+    /** MUT-1903 (app-shell.ts, from FORM_101_SIGNER=inApp): /v1/me names `form_101_sign_in_app`. */
+    form101SignInApp: boolean;
     /** MUT-1406 (app-shell.ts, from CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. */
     clientIdentity: boolean;
     /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */
@@ -169,6 +181,12 @@ export type AppEnv = {
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.
      */
     businessDetails: boolean;
+    /**
+     * MUT-1853 (app-shell.ts, from TAX_DETAILS_REQUIRED, ADR-541): /v1/me names `tax_details_required`; a business
+     * customer needs its number to be created (or switched to Business) and to get a tax document; a business profile's
+     * tax identity gates issuing (`TAX_IDENTITY`). Off, none of it applies.
+     */
+    taxDetailsRequired: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
     /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */
@@ -422,7 +440,7 @@ async function authenticateDelegated(c: Context<AppEnv>, bearer: string, options
   if (client?.kind !== 'CONFIDENTIAL' || client.disabledAt) throw delegationEnded();
   const user = await store.users.getById(grant.userId);
   if (!user || user.status !== 'ACTIVE' || isAccountGone(user.closure, now)) throw delegationEnded();
-  const firm = await delegatedFirm(store, grant.tenantId);
+  const firm = await delegatedFirm(store, grant.tenantId, client.provider);
   if (!firm) throw delegationEnded();
   await enforceRateLimit(c, options.rateLimiter, `delegated:${grant.id}`, now, 'Too many requests for this connection');
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) await store.oauth.touchGrant(grant.id, now);
