@@ -459,7 +459,7 @@ const app = createApp({
   billingGate: config.BILLING_GATE,
   twoFactorIssuingGate: config.TWO_FACTOR_ISSUING_GATE_ENABLED,
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
-  attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
+  attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES, callbackFailures: config.ATTACK_CALLBACK_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
   agentAccessForAll: config.AGENT_ACCESS_FOR_ALL,
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,

@@ -2441,6 +2441,28 @@ export const EARLIER_FEATURE = {
   },
 } as const;
 
+/**
+ * MUT-1852: the how-to in `earlier-welcome`, Basel 2026-12-12: the four steps of the guide `record-income-and-expenses` (src/content/guides),
+ * word for word, each with its drawing (assets/illustrations/source/guide-record-N, rendered by scripts/mail-step-art.mjs). A test keeps it equal to the guide.
+ */
+/** Each drawing's alt text: one plain word for what it shows (the number is in the text beside it; alt text carries no digit). */
+const STEP_ALT = {
+  en: ['Capture', 'Amount', 'Category', 'Save'],
+  ar: ['التسجيل', 'المبلغ', 'الفئة', 'الحفظ'],
+  he: ['רישום', 'סכום', 'קטגוריה', 'שמירה'],
+} as const;
+
+export const EARLIER_WALKTHROUGH = {
+  title: { en: 'Record income and expenses', ar: 'تسجيل الدخل والمصروفات', he: 'רישום הכנסות והוצאות' },
+  steps: [
+    { en: 'Open Capture and choose Expense or Income.', ar: 'افتح شاشة التسجيل واختر «مصروف» أو «دخل».', he: 'פתחו את מסך הרישום ובחרו «הוצאה» או «הכנסה».' },
+    { en: 'Type the amount on the keypad. Swipe to change the currency.', ar: 'اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.', he: 'הקלידו את הסכום על לוח המספרים. החליקו כדי לשנות את המטבע.' },
+    { en: 'Pick a category for an expense, or Received or Owed for income. Owed needs a client.', ar: 'اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.', he: 'בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח.' },
+    { en: 'Press Save.', ar: 'اضغط «حفظ».', he: 'לחצו «שמירה».' },
+  ],
+  note: { en: 'To add a date, note or receipt, use Anything to add? after saving.', ar: 'لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.', he: 'כדי להוסיף תאריך, הערה או קבלה, השתמשו ב«להוסיף משהו?» אחרי השמירה.' },
+} as const;
+
 /** MUT-1852: the wording of `earlier-setup` and `earlier-welcome` (ar, en; he stays a draft until MUT-689), approved by Basel 2026-12-12, receipts block included. */
 export const EARLIER_MAIL_APPROVED = true;
 
@@ -2530,10 +2552,15 @@ function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welc
     ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
   ];
   return {
-    // The feature makes it an advertisement (s.30A), like the product news: its label, its sender, its way out.
-    subject: `${ADVERTISEMENT_LABEL}: ${w.welcomeSubject}`,
+    // Basel, 2026-12-12: no «פרסומת» in the subject. The sender block and the way out stay.
+    subject: w.welcomeSubject,
     preheader: w.welcomePreheader,
     headline: w.welcomeHeadline,
+    walkthrough: {
+      title: EARLIER_WALKTHROUGH.title[locale],
+      steps: EARLIER_WALKTHROUGH.steps.map((step, i) => ({ text: step[locale], file: `step-record-${i + 1}${locale === 'en' ? '' : '-rtl'}-2x.png`, alt: STEP_ALT[locale][i]! })),
+      note: EARLIER_WALKTHROUGH.note[locale],
+    },
     intro: [[w.welcomeBody], [EARLIER_FEATURE.title[locale]], [EARLIER_FEATURE.lead[locale]], ...(vars.receipts ? [[w.receiptsLine, ' ', { mailto: vars.receipts.address }] as Inline[]] : [])],
     // The person who can email receipts gets a button that opens a new mail to their address (a mail client runs no script, so no copy button); the guides follow as links.
     ...(vars.receipts

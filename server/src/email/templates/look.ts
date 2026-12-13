@@ -272,6 +272,8 @@ export const STORE_BADGES: Record<StoreId, { file: string; alt: string; width: n
 export const ART_FILES: readonly string[] = [
   ...new Set([
     ...Object.values(STORE_BADGES).map((badge) => badge.file),
+    // MUT-1852: the earlier-welcome how-to's four drawings, each with its mirrored file (scripts/mail-step-art.mjs).
+    ...[1, 2, 3, 4].flatMap((n) => [`step-record-${n}-2x.png`, `step-record-${n}-rtl-2x.png`]),
     ...(['client', 'receipt', 'insights'] as const).flatMap((chip) => (['en', 'ar'] as const).map((locale) => stepChipFor(chip, locale).file)),
     ...Object.values(LOOK).flatMap((look) => [
       ...(WIDE_HEADERS.has(look.header)

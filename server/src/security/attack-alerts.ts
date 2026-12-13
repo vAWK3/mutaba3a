@@ -21,6 +21,8 @@ export const ATTACK_POLICY = {
   windowMinutes: 10,
   ipFailures: 30,
   siteFailures: 200,
+  /** Forged, replayed or expired Tax Authority callback states from one address in a window (MUT-710 gap 3). */
+  callbackFailures: 10,
   /** Wrong second steps in the person's 15-minute window that make a `two_factor_failed` alert (once, at exactly this many). */
   secondStepFailuresAlert: 3,
   mailEveryMinutes: 60,
@@ -42,7 +44,7 @@ export interface SecurityAlertsOptions {
   settings: RequestPathSettings;
   /** The portal's origin for the mail's link; null = the request's own origin. */
   portalOrigin: string | null;
-  thresholds?: { ipFailures?: number; siteFailures?: number };
+  thresholds?: { ipFailures?: number; siteFailures?: number; callbackFailures?: number };
 }
 
 type RequestContext = Context<AppEnv>;
@@ -50,10 +52,12 @@ type RequestContext = Context<AppEnv>;
 export class SecurityAlerts {
   private readonly ipFailures: number;
   private readonly siteFailures: number;
+  private readonly callbackFailures: number;
 
   constructor(private readonly options: SecurityAlertsOptions) {
     this.ipFailures = options.thresholds?.ipFailures ?? ATTACK_POLICY.ipFailures;
     this.siteFailures = options.thresholds?.siteFailures ?? ATTACK_POLICY.siteFailures;
+    this.callbackFailures = options.thresholds?.callbackFailures ?? ATTACK_POLICY.callbackFailures;
   }
 
   /** A wrong first step (password, passkey, code). Counts the bursts; a lockout of a known person alerts them. */
@@ -75,6 +79,28 @@ export class SecurityAlerts {
       await this.alert(c, user, 'locked_out', { profileId: null, details: {} });
       await this.incident(c, { kind: 'account_locked', severity: 'low', dedupeKey: `account_locked:${user.id}:${hourOf(now)}`, subjectUserId: user.id, details: { method: input.method } });
     }
+  }
+
+  /**
+   * The Tax Authority callback came back with a state that is forged, replayed or expired: nobody to tell (the state
+   * names no one), but the trace is kept and a burst from one address opens an incident and the operator's alert.
+   */
+  async connectCallbackRejected(c: RequestContext): Promise<void> {
+    const now = c.get('now')();
+    authLog(this.options.logger, { kind: 'tax_authority.connect_failed', userId: null, outcome: 'bad_state', ip: this.ip(c), requestId: c.get('requestId') ?? null });
+    await this.guarded('count forged callback', async () => {
+      const windowStart = windowOf(now);
+      const key = this.ipKey(this.ip(c));
+      const count = await this.options.store.security.countFailure('callback', key, windowStart);
+      if (count !== this.callbackFailures) return;
+      authLog(this.options.logger, { kind: 'security.attack_suspected', userId: null, outcome: `callback:${count}`, ip: this.ip(c), requestId: c.get('requestId') ?? null });
+      await this.incident(c, {
+        kind: 'tax_authority_callback_forged',
+        severity: 'high',
+        dedupeKey: `tax_authority_callback_forged:${key}:${windowStart.toISOString()}`,
+        details: { count, windowStart: windowStart.toISOString(), windowMinutes: ATTACK_POLICY.windowMinutes, ipKey: key },
+      });
+    });
   }
 
   /** A session was issued. A device this account hasn't used before alerts the person (not the very first sign-in). */
