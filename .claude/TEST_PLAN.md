@@ -6581,3 +6581,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Form 101 system spec (MUT-1906, 2026-12-13)
 `scripts/__tests__/form101-spec.test.ts` (the committed generated section equals the render of the field table; every field key and attachment kind appears; the table version is in the document). Manual: `F101-TABLE` (`qa/features/portal/form-101.yaml`), the generated table against the printed Appendix A, result in the register (Q4).
+
+## Sender names in the accountant push and mail (MUT-1815, 2026-12-13)
+- Unit: `server/src/accountant-messages/__tests__/sender-name.test.ts` (office through the grant, own or via the office; office name set for messages; display name; empty; client: business name, then the writer's name; cap at 60 with an ellipsis).
+- Copy: `push.test.ts` (both kinds × ar/en/he with a name, bidi-isolated in ar/he; empty or blank name keeps the generic line); `templates.test.ts` (both mails fall back to the generic sender per locale; Hebrew isolates the name).
+- Dispatch: `routes-accountant-messages.test.ts` (client push and mail name the accountant; an office name set for messages names both), `routes-accountant-threads*.test.ts` (client's push names the accountant; accountant's push names the business).
+- Release-QA: see the CHANGELOG entry (mail on each side through the live API outbox; a push can't be observed in a browser).

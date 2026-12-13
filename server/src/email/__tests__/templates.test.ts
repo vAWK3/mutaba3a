@@ -512,8 +512,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
   'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
-  'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
-  'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
+  'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من \u2068Hadi Khatib\u2069' },
+  'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من \u2068Sader Studio\u2069' },
   'office-write-notice': { en: 'Your accountant can now add and edit in your books', ar: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك' },
   'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },
   'tax-details-reminder': { en: 'Complete the business details of “Sader Studio” to issue', ar: 'أكمِل تفاصيل «Sader Studio» للإصدار' },
@@ -822,5 +822,19 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
       });
       expect(mail.text).toContain(guide.note[locale]!);
     }
+  });
+});
+
+describe('the accountant and client message mails without a name (MUT-1815)', () => {
+  const vars = { lines: ['Hello'], link: 'https://portal.example.test/x', offLink: 'https://portal.example.test/y' };
+  it('fall back to the generic sender in every locale', () => {
+    expect(renderMail('accountant-message', 'ar', { ...vars, accountantName: ' ' }).subject).toBe('رسالة من محاسبك');
+    expect(renderMail('accountant-message', 'en', { ...vars, accountantName: '' }).subject).toBe('A message from your accountant');
+    expect(renderMail('accountant-message', 'he', { ...vars, accountantName: '' }).subject).toBe('הודעה מרואה החשבון');
+    expect(renderMail('accountant-message', 'he', { ...vars, accountantName: 'Khatib & Co' }).subject).toBe('הודעה מ-\u2068Khatib & Co\u2069');
+    const client = { profileName: '', link: vars.link, offLink: vars.offLink };
+    expect(renderMail('client-message', 'ar', client).subject).toBe('رسالة جديدة من عميل');
+    expect(renderMail('client-message', 'en', client).subject).toBe('New message from a client');
+    expect(renderMail('client-message', 'he', client).subject).toBe('הודעה חדשה מלקוח');
   });
 });
