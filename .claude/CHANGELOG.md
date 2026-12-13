@@ -1,3 +1,10 @@
+## 2026-12-13 — The issue preview says when no allocation number will be requested (MUT-1966, MUT-1951, epic MUT-566, ADR-555)
+- Why: a tax invoice above the threshold to a customer with no number issued with no allocation number and no word on screen. The preview now says so, so the issue drawer (MUT-1967) and the phone (MUT-1968) can show one line before Issue.
+- Server: `needsAllocation` split into `allocationAmountsQualify` (type, VAT, threshold) + the number test; the pack's `clearance` exposes both. New `issuing/allocation-skipped.ts` (`allocationSkippedOf`). `POST /v1/issued-documents/preview` returns `allocationSkipped: null | { reason: CUSTOMER_NO_NUMBER | NO_CUSTOMER }`. Issue unchanged. API 1.426.0-mut1966 (additive), `openapi.yaml` and `src/hosted/api/schema.d.ts` regenerated.
+- Analytics contract 2.152.0: new `allocation_skipped_shown`, `issue_client_form_opened`, `issue_client_form_closed`; `document_issued.allocation_skipped`; `customer_saved.opened_from`. Senders come with MUT-1967/MUT-1968.
+- Plan: `.claude/designs/mut-1951-full-client-add-in-issuing.md` (option C, Basel's decisions and approved copy), tests plan beside it, wireframes in `mut-1951-wireframes/`.
+- Files: `server/src/jurisdictions/il/tax-authority/service.ts`, `server/src/jurisdictions/{pack,il/index}.ts`, `server/src/issuing/allocation-skipped.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, tests below.
+
 ## 2026-12-13 — Release gate: stale guards from the unrun sprint merges (web 0.17.0 / API 0.33.0)
 - Why: the sprint merged Form 101, foreign-currency issuing, MUT-1881 and the credit-note work without a full suite; `make release web` failed on seven files. No behaviour change.
 - Sentry contract 1.6.0 → 1.7.0: `serverIgnoredCodes` gains `PARTNER_SERVICE_NOT_CONFIGURED` (the server already ignored it; the contract file had not caught up), pin row, test list.

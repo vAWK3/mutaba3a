@@ -222,7 +222,7 @@ const NOTES = {
      ['Cost',['Portal M: extract AddClientView from AddClientDrawer (the Clients page keeps a thin wrapper).','Phone M (≈ S once MUT-1669’s page exists): one widget for Clients, Capture and issuing.','No new pattern.']]]
 };
 const COMMON = [['Same in A, B and C',['The form is the one CustomerForm (portal) and one shared widget (phone). No second copy.','The form starts on Business for a tax invoice or invoice-receipt (and for a typed 9-digit number, with the registry line); otherwise Person, as today.','The allocation line shows only when the customer has no number at all; it sits under the client field, info icon, no chip; Issue never blocks on it.','A business needs its number while TAX_DETAILS_REQUIRED is on (MUT-1853). Malafat firms: no add; the line shows without the action.','Server: the preview gains allocationSkipped {reason} so the line knows; additive, contract minor.']],
- ['Icons and copy',['Icons from our set only: search, add, back, info, check, client. None missing, so no Claude Design brief for this ticket.','Arabic and Hebrew are DRAFT (arabic-copy-pass, then Basel). زبون for the business’s customer.','New strings (DRAFT, arabic-copy-pass 2026-12-13): «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.», «لن يُطلب رقم تخصيص: لم يُختر زبون.», «أضف الرقم», «زبون جديد»; «حفظ ومتابعة» reused from the phone.']]];
+ ['Icons and copy',['Icons from our set only: search, add, back, info, check, client. None missing, so no Claude Design brief for this ticket.','Arabic and Hebrew approved by Basel 2026-12-13. زبون for the business’s customer.','New strings (approved by Basel 2026-12-13): «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.», «لن يُطلب رقم تخصيص: لم يُختر زبون.», «أضف الرقم», «زبون جديد»; «حفظ ومتابعة» reused from the phone.']]];
 
 let lang='ar', option=window.FIXED||'C', step=0;
 const $=s=>document.querySelector(s);
@@ -341,7 +341,7 @@ function render(){
   document.documentElement.lang=lang; document.documentElement.dir=t.dir;
   $('#steps').innerHTML = t.steps.map((x,i)=>`<button aria-pressed="${i===step}" data-step="${i}">${x}</button>`).join('');
   $('#cap').textContent = t.caps[step];
-  $('#thesis').innerHTML = `<b>${OPT[option].name}</b>${option==='C'?'<span class="rec">Picked by Basel · 2026-12-13</span>':''}<span>${OPT[option].thesis[lang]}</span><span class="meta"><span class="draft">DRAFT</span> Arabic and Hebrew copy: draft until arabic-copy-pass and Basel’s approval.</span>`;
+  $('#thesis').innerHTML = `<b>${OPT[option].name}</b>${option==='C'?'<span class="rec">Picked by Basel · 2026-12-13</span>':''}<span>${OPT[option].thesis[lang]}</span><span class="meta"><span class="rec">Copy approved</span> ar / en / he approved by Basel, 2026-12-13.</span>`;
   $('#deskcap').textContent = t.desk; $('#phonecap').textContent = t.phoneCap;
   $('#desk').innerHTML = desktop(t); $('#phone').innerHTML = phone(t);
   $('#notes').innerHTML = NOTES[option].concat(COMMON).map(([h,items])=>`<section><h2>${h}</h2><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');

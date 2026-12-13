@@ -2,7 +2,7 @@
 
 Epic MUT-566 (allocation numbers, Israel) · Bug, Highest · planner, 2026-12-13 · **status: C picked by Basel 2026-12-13** (decisions in §0). Tickets: MUT-1966 server, MUT-1967 portal (replaces MUT-1855), MUT-1968 phone, MUT-1969 follow-up.
 
-Wireframes: `.claude/designs/mut-1951-wireframes/index.html` (A, B and C side by side with a switcher; each option also stands alone as `option-a.html`, `option-b.html`, `option-c.html`). Published for Basel (private): https://claude.ai/artifact/AjUe78yArfjQdVWyoij1Ht · Epic Inbox pick `mut-1951-1213200023`. Desktop portal beside the Flutter phone, Arabic RTL first, toggles for ar/en/he and light/dark. Arabic and Hebrew in the wireframes and in this brief are **DRAFT** until `arabic-copy-pass` and Basel's approval; English needs a `/slopmonster` pass.
+Wireframes: `.claude/designs/mut-1951-wireframes/index.html` (A, B and C side by side with a switcher; each option also stands alone as `option-a.html`, `option-b.html`, `option-c.html`). Published for Basel (private): https://claude.ai/artifact/AjUe78yArfjQdVWyoij1Ht · Epic Inbox pick `mut-1951-1213200023`. Desktop portal beside the Flutter phone, Arabic RTL first, toggles for ar/en/he and light/dark. Copy approved by Basel 2026-12-13 (ar/en/he, §7); the wireframes' DRAFT marks predate the approval.
 
 ---
 
@@ -11,7 +11,7 @@ Wireframes: `.claude/designs/mut-1951-wireframes/index.html` (A, B and C side by
 | # | Decision |
 |---|---|
 | D1 | **Option C**: the issue drawer's second view (portal, one `<Drawer>`, PATTERNS MUT-87); a pushed page in the issue flow on the phone (MUT-1669's page). |
-| D2 | The allocation line needs a verb: «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.» (DRAFT, arabic-copy-pass 2026-12-13; checker 8/8 clean; second pass by GPT suggested «ليس للزبون رقم», kept Basel's «لا يوجد» form). Action «أضف الرقم» (a verb, per the UI-copy rule). en/he in §7. |
+| D2 | The allocation line needs a verb: «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.» (arabic-copy-pass 2026-12-13, **approved by Basel 2026-12-13**; checker 8/8 clean; second pass by GPT suggested «ليس للزبون رقم», kept Basel's «لا يوجد» form). Action «أضف الرقم» (a verb, per the UI-copy rule). en/he in §7. |
 | D3 | Starting type: **Business** for a tax invoice or invoice-receipt, and for a typed 9-digit number; otherwise the current default (Person). |
 | D4 | The server keeps requesting an allocation number for a private person with a 9-digit ID number (intended). The line shows only when the customer has **no number at all** (or there is no customer). |
 | D5 (by default) | Email and phone optional (no answer; recommendation stands). |
@@ -134,9 +134,9 @@ allocationSkipped: null | { reason: 'CUSTOMER_NO_NUMBER' | 'NO_CUSTOMER' }
 
 ## 7. i18n (ar / en / he)
 
-New keys (DRAFT, through `arabic-copy-pass`; زبون for a business's customer; common words only):
+New keys (through `arabic-copy-pass`; زبون for a business's customer; common words only). **ar / en / he approved by Basel, 2026-12-13** (also in `~/Work/tools/epic-ops/state/copy/MUT-1951-copy.md`):
 
-| Key | ar (DRAFT) | en | he (DRAFT) |
+| Key | ar | en | he |
 |---|---|---|---|
 | `hosted.issue.allocationSkipped.noNumber` | لن يُطلب رقم تخصيص: لا يوجد رقم للزبون. | No allocation number will be requested: the client has no number. | לא יבוקש מספר הקצאה: אין ללקוח מספר. |
 | `hosted.issue.allocationSkipped.noCustomer` | لن يُطلب رقم تخصيص: لم يُختر زبون. | No allocation number will be requested: no client was chosen. | לא יבוקש מספר הקצאה: לא נבחר לקוח. |
@@ -152,14 +152,14 @@ Reused unchanged: every `hosted.client.business.*` label and line, `hosted.clien
 | Event | Change | Properties |
 |---|---|---|
 | `customer_saved` (existing) | reuse `where: issue_panel` for every issue-flow save (A, B and C alike; the description widens to "the issue flow's client form") ; new optional `opened_from: new \| fix \| allocation_line` | kind, created, has_contact, has_mail, number_added, where, foreign, **opened_from** |
-| `issue_client_form_opened` (new) | the form opens from the issue flow | `opened_from: new \| fix \| allocation_line`, `prefill: name \| number \| none`, platform |
+| `issue_client_form_opened` (new) | the form opens from the issue flow | `opened_from: new \| fix \| allocation_line`, `prefill: name \| number \| none` (the surface is the shared property) |
 | `issue_client_form_closed` (new) | the form closes without saving | `opened_from`, `had_input: bool` |
-| `allocation_skipped_shown` (new) | the allocation line shows; once per draft and reason | `doc_type: tax_invoice \| tax_invoice_receipt`, `reason: customer_no_number \| no_customer`, `customer_kind: person \| business \| none`, `can_fix: bool` |
+| `allocation_skipped_shown` (new) | the allocation line shows; once per draft and reason | `doc_type: tax_invoice \| tax_invoice_receipt`, `reason: customer_no_number \| no_customer`, `kind: person \| business \| none` (`customer` is a banned property token), `can_fix: bool` |
 | `document_issued` (existing) | new property | **`allocation_skipped`: `none \| customer_no_number \| no_customer`**: the bug's measure (tax invoices above the threshold issued without a number, by reason) |
 
 Contract minor bump in `docs/analytics/events.json` (server ticket, before portal and phone). Emitters: portal, ios, android.
 
-**Success:** `document_issued{allocation_skipped: customer_no_number, customer_kind: business}` falls to zero; `allocation_skipped_shown` → `customer_saved{opened_from: allocation_line, number_added: true}` ≥ 50 % for business customers.
+**Success:** `document_issued{allocation_skipped: customer_no_number}` for business customers falls to zero; `allocation_skipped_shown` → `customer_saved{opened_from: allocation_line, number_added: true}` ≥ 50 % for business customers.
 
 ## 9. Impact
 

@@ -10396,3 +10396,15 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 6. **Privacy.** One audit line per check (status, entry, reason, fields), never the number; analytics events carry closed lists only.
 
 **Consequences.** Production needs MUT-638. A move to v2 must send `vat_number` always (v2 requires it), so the tool may then need the supplier's number first. **Reversible:** drop the two routes.
+
+## ADR-555: The issue preview says why no allocation number will be requested; issuing still never refuses for it (MUT-1966, MUT-1951, epic MUT-566; builds on ADR-273, ADR-544), 2026-12-13
+
+**Context.** A ₪10,000 + VAT tax invoice to a customer added by name only issued with no allocation request, correctly (`needsAllocation` asks only for a home customer with a 9-digit number), but nothing on screen said so. The preview's `allocation` was null both under the threshold and for a customer with no number, so the issue drawer could not tell them apart.
+
+**Decisions.**
+1. **`allocationSkipped` on the preview**, `null | { reason: CUSTOMER_NO_NUMBER | NO_CUSTOMER }`: a 305/320 with VAT at or over the threshold on its date (shekel figures, ADR-544) whose customer is in the issuer's country and has **no number at all**, or that has no customer. Null whenever `allocation` is set, for a customer abroad, under the threshold, for other types, zero-rated and without a clearance pack.
+2. **One rule, split, not copied.** `needsAllocation` = an Israeli 9-digit number + `allocationAmountsQualify` (type, VAT, threshold); the preview's helper `allocationSkippedOf` uses the same half through the pack's `clearance`.
+3. **A person with a 9-digit ID number is still asked for** (Basel, 2026-12-13): the server's request rule is unchanged; the line is only for no number.
+4. **Information, never a refusal.** Issue is unchanged: a private sale above the threshold without an allocation number is legal; the client shows one line with "Add number".
+
+**Consequences.** Additive contract (API 1.426.0-mut1966; analytics 2.152.0 adds the line's and the client form's events). Old phone builds ignore it. **Reversible:** drop the field.

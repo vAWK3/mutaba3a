@@ -1,5 +1,5 @@
 {
-  "version": "2.151.0",
+  "version": "2.152.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -777,6 +777,7 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
+        "allocation_skipped": { "type": "enum", "values": ["none", "customer_no_number", "no_customer"], "description": "MUT-1951 (contract 2.152.0): a tax invoice or invoice-receipt at or over the allocation threshold that took no allocation number because its customer had no number (customer_no_number) or it had no customer (no_customer); none otherwise. From the preview's allocationSkipped. Absent from older senders." },
         "payment_lines": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket (1, 2–3, 4 or more). Absent on other types." },
         "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
         "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a bank transfer. Absent on other types." },
@@ -1734,7 +1735,8 @@
         "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." },
         "number_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
         "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only)." },
-        "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." }
+        "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." },
+        "opened_from": { "type": "enum", "values": ["new", "fix", "allocation_line"], "description": "MUT-1951 (contract 2.152.0): with where = issue_panel, what opened the issue flow's client form: new = adding a client, fix = a business client missing its number on a tax document, allocation_line = the no-allocation line's Add number. Absent elsewhere and from older senders." }
       }
     },
     "customer_tax_id_required_shown": {
@@ -2033,6 +2035,32 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
         "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
+      }
+    },
+    "allocation_skipped_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1951 (contract 2.152.0): the issue form showed the line saying no allocation number will be requested (the preview's allocationSkipped). Once per form and reason. Never a customer, a number or an amount.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
+        "reason": { "type": "enum", "values": ["customer_no_number", "no_customer"], "description": "customer_no_number = the customer has no number; no_customer = the document has no customer." },
+        "kind": { "type": "enum", "values": ["person", "business", "none"], "description": "The kind of the document's customer; none when there is none." },
+        "can_fix": { "type": "boolean", "description": "Whether the line offered Add number (the person may edit clients, and the profile is not Malafat-managed)." }
+      }
+    },
+    "issue_client_form_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1951 (contract 2.152.0): the full client form opened from the issue flow (the issue drawer's second view on the portal, the pushed Add client page on the phone). Once per opening. Never the typed name or number.",
+      "properties": {
+        "opened_from": { "type": "enum", "values": ["new", "fix", "allocation_line"], "description": "new = adding a client from the picker; fix = a business client missing its number on a tax document; allocation_line = Add number on the no-allocation line." },
+        "prefill": { "type": "enum", "values": ["name", "number", "none"], "description": "What the typed text filled: a name, a 9-digit number, or nothing." }
+      }
+    },
+    "issue_client_form_closed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1951 (contract 2.152.0): the issue flow's client form was left with back or close, without saving. Once per opening. Never a field's value.",
+      "properties": {
+        "opened_from": { "type": "enum", "values": ["new", "fix", "allocation_line"], "description": "What opened it, as in issue_client_form_opened." },
+        "had_input": { "type": "boolean", "description": "Whether the person had typed or chosen anything in the form." }
       }
     },
     "allocation_number_checked": {
