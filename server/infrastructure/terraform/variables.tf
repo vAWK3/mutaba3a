@@ -280,12 +280,12 @@ variable "min_instances" {
 }
 
 variable "max_instances" {
-  description = "Cloud Run maximum instances. Stays at 1 until TD-017 (shared rate-limit store) is resolved: the per-key limiter is in-process, so N instances would allow N × RATE_LIMIT_PER_MINUTE."
+  description = "Cloud Run maximum instances. MUT-872 (ADR-544): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word: sign-in lockout counters (SignInThrottle) and the in-process timers (TD-215) are per instance, and 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
   type        = number
   default     = 1
   validation {
-    condition     = var.max_instances >= 1 && var.max_instances <= 1
-    error_message = "max_instances must stay 1 until TD-017 is resolved; raise this validation together with the shared rate limiter."
+    condition     = var.max_instances >= 1 && var.max_instances <= 10
+    error_message = "max_instances must be between 1 and 10 (MUT-872: rate limits are shared in Upstash; the database connection precondition in main.tf is the real ceiling)."
   }
 }
 

@@ -35,7 +35,9 @@ import { apiRelease, createSentryReporter, serverPackageVersion } from './observ
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
-import { SlidingWindowRateLimiter } from './rate-limit.js';
+import { limiterFor, useSharedRateLimits } from './rate-limit.js';
+import { createSharedRateLimits } from './rate-limit-shared.js';
+import { createUpstashWindowStore } from './rate-limit-upstash.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
@@ -87,12 +89,18 @@ const reporter = createSentryReporter({
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
 const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
-const rateLimiter = new SlidingWindowRateLimiter(config.RATE_LIMIT_PER_MINUTE);
+// MUT-872 (ADR-544): every budget below is counted in Upstash when it is configured (always, on production and staging),
+// so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
+const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
+  ? createSharedRateLimits({ store: createUpstashWindowStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
+  : null;
+useSharedRateLimits(sharedRateLimits);
+const rateLimiter = limiterFor('rate', config.RATE_LIMIT_PER_MINUTE);
 const signInThrottle = new SignInThrottle();
-const signInIpLimiter = new SlidingWindowRateLimiter(SIGN_IN_POLICY.ipPerMinute);
+const signInIpLimiter = limiterFor('signInIp', SIGN_IN_POLICY.ipPerMinute);
 // MUT-287: the anonymous GET /v1/public/fx-rates keys one window per address; built here so the timer below prunes it.
-const publicFxIpLimiter = new SlidingWindowRateLimiter(PUBLIC_FX_POLICY.ipPerMinute);
-const stripeWebhookIpLimiter = new SlidingWindowRateLimiter(STRIPE_WEBHOOK_POLICY.ipPerMinute);
+const publicFxIpLimiter = limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute);
+const stripeWebhookIpLimiter = limiterFor('stripeWebhookIp', STRIPE_WEBHOOK_POLICY.ipPerMinute);
 // MUT-360 D7: one gateway per budget; config refuses a key without its webhook secret, so both or neither exist.
 const stripeGateway = (budget: { timeoutMs: number; maxNetworkRetries: number }) =>
   createStripeGateway({ secretKey: config.STRIPE_SECRET_KEY!, webhookSecret: config.STRIPE_WEBHOOK_SECRET!, ...budget, now: () => new Date() });
@@ -109,13 +117,13 @@ const stripe = config.STRIPE_SECRET_KEY
       planGateway: createPlanGateway({ secretKey: config.STRIPE_SECRET_KEY, ...CHECKOUT_BUDGET, now: () => new Date() }),
     }
   : null;
-const billingSessionLimiter = new SlidingWindowRateLimiter(BILLING_SESSION_POLICY.perMinute);
-const emailWebhookIpLimiter = new SlidingWindowRateLimiter(EMAIL_WEBHOOK_POLICY.ipPerMinute);
+const billingSessionLimiter = limiterFor('billingSession', BILLING_SESSION_POLICY.perMinute);
+const emailWebhookIpLimiter = limiterFor('emailWebhookIp', EMAIL_WEBHOOK_POLICY.ipPerMinute);
 // MUT-434: built here (not inside createApp) so the timer below can prune them; a client_id key is attacker-chosen.
 const oauthLimiters = defaultOAuthLimiters();
-const agentLimiter = new SlidingWindowRateLimiter(AGENT_REQUESTS_PER_MINUTE);
+const agentLimiter = limiterFor('agent', AGENT_REQUESTS_PER_MINUTE);
 // MUT-435 (review D4): a person's agents together.
-const agentPersonLimiter = new SlidingWindowRateLimiter(AGENT_PERSON_REQUESTS_PER_MINUTE);
+const agentPersonLimiter = limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE);
 
 // MUT-359 (ADR-159 §5): config has already refused every half-configured mailer, and log/memory in production.
 const memoryOutbox = config.MAILER === 'memory' ? new MemoryMailTransport() : null;
@@ -150,9 +158,9 @@ const MAIL_PRUNE_EVERY_MS = 3_600_000;
 const selfService = {
   ...defaultSelfServiceOptions(),
   // Built here (not taken from the defaults) so the timer below can prune them.
-  ipLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.ipPerHour, 3_600_000),
-  addressMinuteLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerMinute),
-  addressDayLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerDay, 24 * 3_600_000),
+  ipLimiter: limiterFor('selfServiceIp', SELF_SERVICE_POLICY.ipPerHour, 3_600_000),
+  addressMinuteLimiter: limiterFor('addressMinute', SELF_SERVICE_POLICY.addressPerMinute),
+  addressDayLimiter: limiterFor('addressDay', SELF_SERVICE_POLICY.addressPerDay, 24 * 3_600_000),
   signupEnabled: config.SELF_SIGNUP_ENABLED,
   // MUT-731: the doors tell the landing whether the free Starter plan is on.
   starterPlan: config.STARTER_PLAN,
@@ -470,14 +478,14 @@ const app = createApp({
   // MUT-1187: local QA only (config refuses these in production and staging); unset = the product limits.
   ...(config.QA_INVITE_RATE_PER_HOUR !== undefined
     ? {
-        accountantInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
-        ownerInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
-        firmInviteOwnerLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
-        firmInviteFirmLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 86_400_000),
+        accountantInviteLimiter: limiterFor('accountantInvite', config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        ownerInviteLimiter: limiterFor('ownerInvite', config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteOwnerLimiter: limiterFor('firmInviteOwner', config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteFirmLimiter: limiterFor('firmInviteFirm', config.QA_INVITE_RATE_PER_HOUR, 86_400_000),
       }
     : {}),
   ...(config.QA_DOWNLOAD_MINT_PER_HOUR !== undefined
-    ? { periodDownloadMintLimiter: new SlidingWindowRateLimiter(config.QA_DOWNLOAD_MINT_PER_HOUR, 3_600_000) }
+    ? { periodDownloadMintLimiter: limiterFor('periodDownloadMint', config.QA_DOWNLOAD_MINT_PER_HOUR, 3_600_000) }
     : {}),
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },

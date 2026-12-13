@@ -10220,3 +10220,16 @@ Renumber at merge if another branch took 538.
 **Consequences.** Every app signup needs the provisioning route and a profile-picking step for people who already have one (the owner's different-email case: link by operator invitation until the reconcile script exists). The people directory (`server/src/platform/people`, `people:read` / `people:write`, events `employee.created|updated|ended`) is the next build here.
 
 **Why:** one business set up once; one owner for money and entitlements. **Reversible:** costly once apps rely on it. **Cost:** every app's signup depends on this server.
+
+## ADR-544: Rate limits are counted in Upstash Redis so they hold across Cloud Run instances; `max_instances` may rise (closes TD-017; MUT-872, epic MUT-1884), 2026-12-13
+
+Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a month plus a VPC connector).
+1. **One factory.** Every limiter is built with `limiterFor(name, limit, windowMs)`; `name` is a fixed string, the budget's identity across instances.
+2. **Upstash through a port.** `SharedWindowStore` (REST, `@upstash/ratelimit` sliding window). Keys are HMAC-SHA256 under the session pepper per budget; no raw address or id in Redis. Keys expire with their window.
+3. **Fail soft.** If Upstash is unreachable or slow (1.5 s) the instance counts in its own memory (the old budget), warns once a minute and counts the fallbacks. Never a 5xx, never unlimited.
+4. **Config.** `UPSTASH_REDIS_REST_URL` + `_TOKEN` both or neither, required on production and staging; dev and tests use the in-process limiter. Secrets in Secret Manager (`mutaba3a-api-upstash-redis-rest-*`).
+5. **`max_instances`** validation raised from 1 to 10; default stays 1. The DB-connection precondition is the ceiling. Sign-in lockout counters (`SignInThrottle`), in-process timers (TD-215) are still per instance (MUT-1898), so raising it is Basel's call.
+6. Amends the "one instance until TD-017" consequence of ADR-091-era decisions (above) for the rate limiter only. Upstash is a new sub-processor: `docs/operations/rate-limit-store-upstash.md`.
+
+**Why:** the pen test needs limits that hold when the service scales. **Reversible:** yes (unset the env, in dev); production needs the secrets once set.
+

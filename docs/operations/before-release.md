@@ -32,6 +32,13 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-872 (epic MUT-1884, ADR-544): the rate limits move to Upstash. Secrets already created (Basel, 2026-12-13, mtb3a-production, values set): `mutaba3a-api-upstash-redis-rest-url` and `mutaba3a-api-upstash-redis-rest-token`.**
+      Terraform only reads them (`data "google_secret_manager_secret"` in `upstash.tf`), so there is nothing to import: `terraform apply`
+      adds the API's accessor role and the `UPSTASH_REDIS_REST_*` env on Cloud Run. The API refuses to start on production without them, so
+      the secrets must exist with a version before the revision rolls (they do). After the release: the log must not show
+      `shared rate limit store unreachable`, and 61 requests to `GET /v1/public/fx-rates` inside a minute from one address answer 429 on the
+      61st whichever instance serves it. `max_instances` stays 1 until you raise it (`production.tfvars`): sign-in lockouts and the
+      in-process timers are still per instance (MUT-1898). Rotate: new token in Upstash, new secret version, redeploy.
 - [ ] **MUT-1239 (epic MUT-1238): the shared support mailbox, the one-working-day rule and the contact log. No code, nothing in the
       release.** Basel's steps, in order, are in `docs/operations/support-mailbox.md` §6: share `info@mtb3a.com` with the assistant (Read
       and manage + Send as), create the P1/P2/P3/Owner/Done categories, add the four saved replies

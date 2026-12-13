@@ -15,6 +15,9 @@ const base = {
   SESSION_TOKEN_PEPPER: 's'.repeat(32),
   // MUT-710: production and staging refuse to start without it; set here so the other production cases load.
   TWO_FACTOR_SEAL_KEY: 't'.repeat(32),
+  // MUT-872: production and staging refuse to start without the shared rate-limit store; set here so the other production cases load.
+  UPSTASH_REDIS_REST_URL: 'https://example-123.upstash.io',
+  UPSTASH_REDIS_REST_TOKEN: 'test-token',
 };
 
 describe('loadConfig — argon2 parameters (MUT-37)', () => {
@@ -207,6 +210,17 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: `${'o'.repeat(32)},${'p'.repeat(32)}` }).TWO_FACTOR_SEAL_KEY_PREVIOUS).toBe(`${'o'.repeat(32)},${'p'.repeat(32)}`);
     expect(() => loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: 'short' })).toThrow('TWO_FACTOR_SEAL_KEY_PREVIOUS');
     expect(() => loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: 't'.repeat(32) })).toThrow('TWO_FACTOR_SEAL_KEY_PREVIOUS');
+  });
+
+  it('UPSTASH_REDIS_REST_* (MUT-872): both or neither, https only, required on production and staging', () => {
+    const without = { ...base, UPSTASH_REDIS_REST_URL: undefined, UPSTASH_REDIS_REST_TOKEN: undefined };
+    for (const env of ['production', 'staging']) expect(() => loadConfig({ ...without, NODE_ENV: env }), env).toThrow('UPSTASH_REDIS_REST_URL');
+    expect(loadConfig({ ...without, NODE_ENV: 'development' }).UPSTASH_REDIS_REST_URL).toBeUndefined();
+    expect(loadConfig({ ...without, NODE_ENV: 'test' }).UPSTASH_REDIS_REST_TOKEN).toBeUndefined();
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).UPSTASH_REDIS_REST_URL).toBe('https://example-123.upstash.io');
+    expect(() => loadConfig({ ...without, UPSTASH_REDIS_REST_URL: 'https://example-123.upstash.io' })).toThrow('UPSTASH_REDIS_REST_TOKEN');
+    expect(() => loadConfig({ ...without, UPSTASH_REDIS_REST_TOKEN: 'x' })).toThrow('UPSTASH_REDIS_REST_URL');
+    expect(() => loadConfig({ ...base, UPSTASH_REDIS_REST_URL: 'http://example.upstash.io' })).toThrow('UPSTASH_REDIS_REST_URL');
   });
 
   it('TWO_FACTOR_SEAL_KEY (MUT-710 D4): required on production and staging, optional elsewhere', () => {
