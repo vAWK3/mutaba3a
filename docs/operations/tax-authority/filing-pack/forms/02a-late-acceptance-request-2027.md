@@ -1,4 +1,4 @@
-<!-- DRAFT (MUT-1885, epic MUT-1884). Not sent, never to be sent by an agent. Sent only after (1) the pilot accountant answers question 7 in ../../accountant-questions.md and (2) Basel approves the text. Applicant is Basel personally (his decision 2026-12-13); values come from ../applicant.md; what he has not supplied stays as ⚠[key]. Hebrew wording rewritten 2026-12-13 for an individual applicant and the late reason: DRAFT for Basel / native review. A native Hebrew reviewer reads it before it goes. -->
+<!-- DRAFT (MUT-1885, epic MUT-1884). Not sent, never to be sent by an agent. Sent only after (1) the pilot accountant answers question 7 in ../../accountant-questions.md and (2) Basel approves the text. Applicant is Basel personally (his decision 2026-12-13); values come from ../applicant.md; what he has not supplied stays as a ⚠ marker. Hebrew wording rewritten 2026-12-13 for an individual applicant and the late reason: DRAFT for Basel / native review. A native Hebrew reviewer reads it before it goes. -->
 
 # טיוטה: בקשה לקבלת בקשת רישום מאוחרת למערכת טופס 101 אלקטרוני, לשנת המס 2027
 
