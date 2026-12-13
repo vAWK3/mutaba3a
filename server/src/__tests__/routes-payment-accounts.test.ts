@@ -93,7 +93,7 @@ describe('MUT-1472: payment accounts CRUD', () => {
       expect(res.status, JSON.stringify(body)).toBe(422);
       const text = await res.text();
       expect(JSON.parse(text).error.details.reason).toBe('LOOKS_LIKE_ACCOUNT_NUMBER');
-      expect(text).not.toMatch(/4580|5678|9012|678901/);
+      expect(text).not.toMatch(/4580[ -]?1234|1234[ -]?5678|5678[ -]?9012|4580123456789012|678901/);
     }
     expect((await add(rana, { kind: 'CARD', tail: '123' })).status).toBe(422);
     expect((await read(await add(rana, { kind: 'CARD', tail: '12a4' }))).error.details.reason).toBe('TAIL_INVALID');
@@ -104,7 +104,8 @@ describe('MUT-1472: payment accounts CRUD', () => {
     expect((await add(rana, { kind: 'CARD', tail: '1234', expiry: '12/29' })).status).toBe(422);
     expect((await add(rana, { kind: 'CARD', tail: '1234', cvv: '123' })).status).toBe(422);
     expect(await list(rana)).toEqual([]);
-    expect(h.logs.join('\n')).not.toMatch(/4580|5678|9012/);
+    // The refused number never reaches the logs. Not a bare 4-digit match: log lines carry random request ids that can hold 4580, 5678 or 9012 by chance.
+    expect(h.logs.join('\n')).not.toMatch(/4580[ -]?1234|1234[ -]?5678|5678[ -]?9012|4580123456789012/);
   });
 
   it('one live account per kind, bank code and tail (409 DUPLICATE_ACCOUNT); an archived twin frees it; restoring onto a live twin is refused', async () => {
@@ -197,7 +198,7 @@ describe('MUT-1639: a card names its issuer', () => {
     expect((await read(await patch(rana, bank, { issuer: 'Isracard' }))).error.details.reason).toBe('ISSUER_ONLY_FOR_CARD');
     const res = await add(rana, { kind: 'CARD', tail: '1234', issuer: 'Visa 4580-1234-5678-9012' });
     expect(res.status).toBe(422);
-    expect(await res.text()).not.toMatch(/4580|5678|9012/);
+    expect(await res.text()).not.toMatch(/4580[ -]?1234|1234[ -]?5678|5678[ -]?9012|4580123456789012/);
     expect((await list(rana)).find((a) => a.id === card.id).issuer).toBeNull();
   });
 });

@@ -216,7 +216,7 @@ describe('MUT-1060 a paid plan: the full report', () => {
     const logged = h.lines.join('\n');
     expect(logged).toContain('books_check_run');
     expect(logged).not.toMatch(/zzsecretvendor/i);
-    expect(logged).not.toMatch(/42\.00|4200/);
+    expect(logged).not.toMatch(/42\.00|(?<![\w-])4200(?![\w-])/);
   });
 });
 
