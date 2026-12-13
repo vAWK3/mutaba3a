@@ -7656,7 +7656,7 @@ export class MemoryLedgerStore implements LedgerStore {
   );
 
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children, attachments (hosted only: never in `snapshot()`). */
-  readonly form101: MemoryForm101 = new MemoryForm101(async (organizationId, employeeId) => (await this.payroll.getEmployee(organizationId, employeeId)) !== null);
+  readonly form101: MemoryForm101 = new MemoryForm101(async (organizationId, employeeId) => (await this.payroll.getEmployee(organizationId, employeeId)) !== null, this.files);
 
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
   readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query), () => this.custs.values());

@@ -1,7 +1,8 @@
-import type { Form101AttachmentRecord, Form101Full, Form101Repository, Form101VersionRecord, StoredForm101Child } from '../payroll/form101/repository.js';
+import type { Form101AttachmentRecord, Form101Full, Form101InvitationRecord, Form101Repository, Form101VersionRecord, StoredForm101Child } from '../payroll/form101/repository.js';
+import type { AttachmentRecord } from './ports.js';
 
 /** The repository's methods, as own properties (the store guard's catalog test reads them). */
-export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'lastAccepted', 'updateDraft', 'lock', 'putAttachment', 'listAttachments'] as const satisfies ReadonlyArray<keyof Form101Repository>;
+export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'lastAccepted', 'updateDraft', 'lock', 'decide', 'putAttachment', 'listAttachments', 'completeFiles', 'createInvitation', 'currentInvitation', 'revokeInvitations', 'findInvitationByDigest', 'getInvitation', 'updateInvitation'] as const satisfies ReadonlyArray<keyof Form101Repository>;
 
 const newestFirst = (a: Form101VersionRecord, b: Form101VersionRecord) => b.taxYear - a.taxYear || b.versionNo - a.versionNo;
 const copyVersion = (v: Form101VersionRecord): Form101VersionRecord => structuredClone(v);
@@ -15,22 +16,28 @@ export class MemoryForm101 implements Form101Repository {
   readonly #versions = new Map<string, Form101VersionRecord>();
   readonly #children = new Map<string, StoredForm101Child[]>();
   readonly #attachments = new Map<string, Form101AttachmentRecord>();
+  readonly #invitations = new Map<string, Form101InvitationRecord>();
+  /** The store's files (payroll's files are rows there, as `attachments` in Postgres). */
+  readonly #files: Map<string, AttachmentRecord>;
 
   readonly #liveEmployee: (organizationId: string, employeeId: string) => Promise<boolean>;
 
-  constructor(liveEmployee: (organizationId: string, employeeId: string) => Promise<boolean>) {
+  constructor(liveEmployee: (organizationId: string, employeeId: string) => Promise<boolean>, files: Map<string, AttachmentRecord> = new Map()) {
     this.#liveEmployee = liveEmployee;
+    this.#files = files;
     for (const name of FORM_101_REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
   }
 
   /** The profile purge (ON DELETE CASCADE in Postgres). */
   dropProfiles(deleted: ReadonlySet<string>): void {
     for (const [id, v] of this.#versions) if (deleted.has(v.organizationId)) this.#drop(id);
+    for (const [id, i] of this.#invitations) if (deleted.has(i.organizationId)) this.#invitations.delete(id);
   }
 
   /** The employee purge (ON DELETE CASCADE from employees): every version of the employee, never one by one. */
   dropEmployee(employeeId: string): void {
     for (const [id, v] of this.#versions) if (v.employeeId === employeeId) this.#drop(id);
+    for (const [id, i] of this.#invitations) if (i.employeeId === employeeId) this.#invitations.delete(id);
   }
 
   /** PURGE_UNKEYED_USER_COLUMNS: who started or reviewed a form, on profiles that survive. */
@@ -39,6 +46,7 @@ export class MemoryForm101 implements Form101Repository {
       if (v.createdByUserId === userId) v.createdByUserId = null;
       if (v.reviewedByUserId === userId) v.reviewedByUserId = null;
     }
+    for (const i of this.#invitations.values()) if (i.createdByUserId === userId) i.createdByUserId = null;
   }
 
   #drop(versionId: string): void {
@@ -128,6 +136,15 @@ export class MemoryForm101 implements Form101Repository {
     return { kind: 'ok', value: copyVersion(v) };
   }
 
+  async decide(organizationId: string, versionId: string, input: Parameters<Form101Repository['decide']>[2]): ReturnType<Form101Repository['decide']> {
+    const v = this.#own(organizationId, versionId);
+    if (!v) return { kind: 'not_found' };
+    if (v.status !== 'EMPLOYEE_SIGNED') return { kind: 'locked' };
+    const { at, ...decision } = input;
+    Object.assign(v, decision, decision.status === 'ACCEPTED' ? { acceptedAt: at } : { rejectedAt: at }, { updatedAt: at });
+    return { kind: 'ok', value: copyVersion(v) };
+  }
+
   async putAttachment(input: Parameters<Form101Repository['putAttachment']>[0]): ReturnType<Form101Repository['putAttachment']> {
     const v = this.#own(input.organizationId, input.versionId);
     if (!v) return { kind: 'not_found' };
@@ -140,5 +157,56 @@ export class MemoryForm101 implements Form101Repository {
 
   async listAttachments(organizationId: string, versionId: string): Promise<Form101AttachmentRecord[]> {
     return [...this.#attachments.values()].filter((a) => a.organizationId === organizationId && a.versionId === versionId).sort((a, b) => a.kind.localeCompare(b.kind) || (a.row ?? -1) - (b.row ?? -1)).map((a) => ({ ...a }));
+  }
+  async completeFiles(input: Parameters<Form101Repository['completeFiles']>[0]): Promise<string[]> {
+    const done: string[] = [];
+    for (const { id, generation } of input.files) {
+      const row = this.#files.get(id) as (AttachmentRecord & { employeeId?: string | null; objectGeneration?: string | null; completedAt?: Date | null }) | undefined;
+      if (!row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || (row.kind as string) !== 'EMPLOYEE_DOCUMENT' || row.status !== 'PENDING_UPLOAD') continue;
+      Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: generation });
+      done.push(id);
+    }
+    return done;
+  }
+
+  async createInvitation(input: Parameters<Form101Repository['createInvitation']>[0]): ReturnType<Form101Repository['createInvitation']> {
+    if (!(await this.#liveEmployee(input.organizationId, input.employeeId))) return { kind: 'not_found' };
+    for (const i of this.#invitations.values()) if (i.employeeId === input.employeeId && i.taxYear === input.taxYear && i.revokedAt === null) i.revokedAt = input.at;
+    const { at, ...fields } = input;
+    const invitation: Form101InvitationRecord = { ...fields, revokedAt: null, createdAt: at, passcodeHash: null, passcodeSetAt: null, failedAttempts: 0, lockedUntil: null, codeDigest: null, codeExpiresAt: null, codeAttempts: 0, lastSignInAt: null, usesCount: 0 };
+    this.#invitations.set(invitation.id, invitation);
+    return { kind: 'created', invitation: { ...invitation } };
+  }
+
+  async currentInvitation(organizationId: string, employeeId: string, taxYear: number): Promise<Form101InvitationRecord | null> {
+    const live = [...this.#invitations.values()].find((i) => i.organizationId === organizationId && i.employeeId === employeeId && i.taxYear === taxYear && i.revokedAt === null);
+    return live ? { ...live } : null;
+  }
+
+  async revokeInvitations(organizationId: string, employeeId: string, taxYear: number, at: Date): Promise<boolean> {
+    let revoked = false;
+    for (const i of this.#invitations.values()) {
+      if (i.organizationId !== organizationId || i.employeeId !== employeeId || i.taxYear !== taxYear || i.revokedAt !== null) continue;
+      i.revokedAt = at;
+      revoked = true;
+    }
+    return revoked;
+  }
+
+  async findInvitationByDigest(tokenDigest: string): Promise<Form101InvitationRecord | null> {
+    const found = [...this.#invitations.values()].find((i) => i.tokenDigest === tokenDigest);
+    return found ? { ...found } : null;
+  }
+
+  async getInvitation(invitationId: string): Promise<Form101InvitationRecord | null> {
+    const found = this.#invitations.get(invitationId);
+    return found ? { ...found } : null;
+  }
+
+  async updateInvitation(invitationId: string, patch: Parameters<Form101Repository['updateInvitation']>[1]): Promise<Form101InvitationRecord | null> {
+    const found = this.#invitations.get(invitationId);
+    if (!found) return null;
+    Object.assign(found, patch);
+    return { ...found };
   }
 }
