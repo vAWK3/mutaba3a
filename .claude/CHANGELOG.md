@@ -1,3 +1,7 @@
+## 2026-12-13 — Analytics 2.146.0: quick_surface_opened (MUT-1913, epic MUT-1261)
+- Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
+- `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.
+
 ## 2026-12-13 — Document log: write-offs, names, "You", original/copy; copy mark rule pinned (MUT-1598, MUT-1600, epic MUT-1586)
 - Why: the log missed write-offs and showed ids only; Basel confirmed ADR-261's copy mark rule and wants own entries to read "You".
 - Server (no migration): `GET /v1/issued-documents/{id}/events` gains WRITTEN_OFF and WRITE_OFF_UNDONE (from the Owed's audit rows), `actor {id,name}`, `isSelf`, `copyMark`, `source`; API 1.423.0. Files: `issuing/document-events.ts`, `issuing/actor-names.ts`, `repositories/prisma.ts` and `memory.ts` (`documentEvents`), `serializers.ts`, `schemas.ts`, `routes/issuing.ts`.
