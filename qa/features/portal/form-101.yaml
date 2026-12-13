@@ -14,6 +14,8 @@ paths:
   - src/hosted/api/client.ts
   - src/hosted/session/SessionBridge.tsx
   - src/hosted/router.tsx
+  - src/hosted/pages/employees/**
+  - src/hosted/data/form101Queries.ts
 features:
   - id: table-check
     title: The generated Form 101 field table matches the printed Appendix A pages
@@ -138,3 +140,85 @@ features:
       - The declaration's Hebrew text is byte-identical in all three languages
       - The translation is shown only in Arabic and English and is marked as an aid
       - The page is legible in dark mode
+  - id: f101-invite
+    title: An owner invites an employee to Form 101 with one field
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Open an employee's Form 101 part at 375 px
+      - Send the invitation with a mobile number
+      - Press New link, go back, then Cancel and confirm
+    expect:
+      - One primary action, and the chip says No form
+      - The link shows once with the token in the fragment and the row says Invited
+      - A new link says it replaces the earlier one; Cancel confirms in place and stops the link
+      - No horizontal overflow at 375 px
+  - id: f101-review
+    title: A sent form is reviewed beside the form and signed with the owner's own certificate (U)
+    tier: core
+    tickets: [MUT-1905]
+    steps:
+      - Open the waiting group and its Review
+      - Tick Checked, press Download to sign
+      - Upload a file for each refusal, a text file, then a correctly signed file
+    expect:
+      - The group at the top of Employees names the waiting form with one Review action
+      - The drawer shows the form and the documents, and the locked file downloads
+      - Each refusal (wrong file, no signature, expired certificate, changed after signing, not a PDF) shows its own line and keeps the drop zone
+      - A signed file is accepted: the signing time shows, the drawer closes and the group is gone
+  - id: f101-review-in-app
+    title: Accept and sign in the app (A) is one action
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Open a waiting form where the app signs
+    expect:
+      - Accept and sign is the action; no download or upload is shown
+      - After it the version shows Accepted with the signing time
+  - id: f101-reject
+    title: Rejecting needs a reason and confirms in place
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Press Reject, confirm with no reason, then with a reason
+    expect:
+      - No reason shows Write the reason and sends nothing
+      - With a reason the form is rejected with that reason and leaves the waiting group
+  - id: f101-versions
+    title: The archive lists every version, the current one marked
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Open an employee with three versions in the Form 101 part
+      - Open the current version
+    expect:
+      - Versions are newest first, Current on the latest accepted, Earlier on the older, the rejected one with its reason
+      - An accepted version opens read-only with its signing time and no Reject
+  - id: f101-defect
+    title: Only problem states show a chip on the list
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Open Employees with no form, then with an accepted form
+    expect:
+      - No form shows the No form chip
+      - An accepted form shows no chip
+  - id: f101-accountant
+    title: An accountant reviews a client's form on the client door
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Open a client's Payroll as the accountant
+      - Open the waiting form
+    expect:
+      - The waiting group and the review drawer appear
+      - The calls go to the client route
+  - id: f101-privacy
+    title: Nothing personal leaves the page
+    tier: secondary
+    tickets: [MUT-1905]
+    steps:
+      - Invite an employee with a mobile number and read every request
+    expect:
+      - No request URL carries the contact or the token
+      - The address bar never shows the token

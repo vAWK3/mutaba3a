@@ -9,7 +9,10 @@ import { Drawer, ReadOnlyFields } from '../../components/Drawer';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { useCreateEmployee, useEmployee, useUpdateEmployee } from '../../data/payrollQueries';
+import { useMe } from '../../session/me';
 import { EmployeeDocuments } from './EmployeeDocuments';
+import { Form101Part } from './Form101Part';
+import { FORM_101_FEATURE } from './form101Rules';
 import { EmployeePayslips } from './EmployeePayslips';
 import { EMPTY_DRAFT, createBodyOf, draftOf, draftProblems, employeeErrorOf, fullName, updateBodyOf, type EmployeeDraft, type EmployeeFormError } from './employeeRules';
 
@@ -20,7 +23,7 @@ import { EMPTY_DRAFT, createBodyOf, draftOf, draftProblems, employeeErrorOf, ful
  * payslip filing (`canFile`). Nothing here reaches a log, a toast or an analytics event with a name or an ID number.
  */
 
-export type EmployeePart = 'documents' | 'payslips' | 'details';
+export type EmployeePart = 'documents' | 'payslips' | 'details' | 'form101';
 
 export interface EmployeeDrawerProps {
   door: PayrollDoor;
@@ -33,6 +36,8 @@ export interface EmployeeDrawerProps {
   canFile?: boolean;
   /** Who else wrote on this profile, for "Added by …". */
   authorOf?: (userId: string | null) => string | null;
+  /** MUT-1905: a version of the employee's Form 101 opened for review (the page holds the review drawer). */
+  onReview?: (employeeId: string, versionId: string) => void;
   onClose: () => void;
   onOpen: (employeeId: string) => void;
 }
@@ -93,10 +98,11 @@ function NewEmployee({ door, writable = true, onClose, onOpen }: EmployeeDrawerP
   );
 }
 
-function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = false, authorOf, onClose }: EmployeeDrawerProps & { title: string }) {
+function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = false, authorOf, onReview, onClose }: EmployeeDrawerProps & { title: string }) {
   const { t } = useLanguage();
   const query = useEmployee(door, employeeId);
   const [part, setPart] = useState<EmployeePart>('documents');
+  const form101On = Boolean(useMe().user.features?.includes(FORM_101_FEATURE));
   const employee = query.data;
   const title = employee ? fullName(employee) : t('hosted.employees.title');
 
@@ -116,12 +122,14 @@ function ExistingEmployee({ door, employeeId, actor, writable = true, canFile = 
               options={[
                 { value: 'documents', label: t('hosted.employees.parts.documents') },
                 { value: 'payslips', label: t('hosted.employees.parts.payslips') },
+                ...(form101On ? [{ value: 'form101' as const, label: t('hosted.employees.form101.partTab') }] : []),
                 { value: 'details', label: t('hosted.employees.parts.details') },
               ]}
             />
           </div>
           {part === 'documents' && <EmployeeDocuments door={door} employee={employee} actor={actor} writable={writable} authorOf={authorOf} />}
           {part === 'payslips' && <EmployeePayslips door={door} employee={employee} canFile={canFile} />}
+          {part === 'form101' && <Form101Part door={door} employee={employee} writable={writable} onReview={(versionId) => onReview?.(employee.id, versionId)} />}
           {part === 'details' && <EmployeeDetails door={door} employee={employee} writable={writable} />}
         </>
       )}
