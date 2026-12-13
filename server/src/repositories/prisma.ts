@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
@@ -90,6 +91,7 @@ import type {
   EntitlementGrantRecord,
   VatClientView,
   FxDailyRateRepository,
+  RepresentativeRateRepository,
 
   ReminderRepository,
   DailyCheckinRepository,
@@ -1620,6 +1622,18 @@ export class PrismaLedgerStore implements LedgerStore {
     put: async (record) => {
       const data = { rate: record.rate, publishedOn: record.publishedOn, source: record.source, fetchedAt: record.fetchedAt };
       await this.prisma.fxDailyRate.upsert({ where: { date_base_quote: { date: record.date, base: record.base, quote: record.quote } }, create: { date: record.date, base: record.base, quote: record.quote, ...data }, update: data });
+    },
+  };
+
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates; `rate` leaves as the canonical 8-decimal string. */
+  readonly representativeRates: RepresentativeRateRepository = {
+    latestOnOrBefore: async (currency, date) => {
+      const row = await this.prisma.representativeRate.findFirst({ where: { currency, publishedOn: { lte: date } }, orderBy: { publishedOn: 'desc' } });
+      return row ? { currency: row.currency, publishedOn: row.publishedOn, rate: row.rate.toFixed(8), source: 'BOI', fetchedAt: row.fetchedAt } : null;
+    },
+    putMany: async (records) => {
+      if (records.length === 0) return;
+      await this.prisma.representativeRate.createMany({ data: records.map((r) => ({ currency: r.currency, publishedOn: r.publishedOn, rate: r.rate, source: r.source, fetchedAt: r.fetchedAt })), skipDuplicates: true });
     },
   };
 
@@ -9746,7 +9760,10 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: Issu
     paymentLines: paymentLines.length > 0 ? paymentLines.map(toPaymentLine) : legacyPaymentLines({ paymentDetails, grossMinor: row.grossMinor, paymentId: row.paymentId }),
     // MUT-711: a number issued before the column has no source; the API was the only one then.
     allocationSource: (row.allocationSource ?? (row.allocationNumber ? 'API' : null)) as IssuedDocumentRecord['allocationSource'],
-    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
+    // MUT-667: the rates leave as canonical 8-decimal strings, never Decimal objects.
+    fxRate: row.fxRate === null ? null : row.fxRate.toFixed(8),
+    fxRateProposed: row.fxRateProposed === null ? null : row.fxRateProposed.toFixed(8),
+    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor })),
   };
 }
 
@@ -10231,9 +10248,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
+      // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
+      ...fxColumnsOf(composed, input.vatTreatment),
     },
   });
-  const lines = composed.lines.map((l) => ({
+  const lines = composed.lines.map((l, i) => ({
     documentId,
     organizationId,
     index: l.index,
@@ -10246,6 +10265,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     pricesIncludeVat: l.pricesIncludeVat,
     vatRateBasisPoints: l.vatRateBasisPoints,
     vatMinor: l.vatMinor,
+    netBaseMinor: lineBaseOf(composed, i),
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
   const paymentLineRecords = paymentLineRows(paymentLines, lineLinks);

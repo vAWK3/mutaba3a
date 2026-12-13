@@ -28,8 +28,11 @@ import type { LedgerStore } from './repositories/ports.js';
  *   members see what the owner's flag allows. Removing it stops new invites; members already there keep their roles (D6).
  * `trial_cap_90` (MUT-1352/MUT-1354, ADR-469): on a desk customer, the trial their accountant gives may run up to 90
  *   days instead of 60, during the pilot window only. Read on the customer; never named in /v1/me's features.
+ * `issuing_foreign_currency` (MUT-667, ADR-544): the person's profiles may issue documents in the jurisdiction pack's
+ *   foreign currencies (Israel: USD, EUR, JOD) with their shekel equivalent, and (MUT-1866) at 0% VAT as export. Checked on
+ *   the profile's owner, as `invoicing`. Off, the rules list the base currency only and nothing foreign is accepted.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

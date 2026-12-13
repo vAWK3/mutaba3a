@@ -1144,6 +1144,9 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-667 (ADR-544): Bank of Israel representative rates are public reference data. A document in a foreign currency
+  // reads one at issue (and the preview), and what the Bank answered is stored then: bookkeeping any request may do.
+  representativeRates: { latestOnOrBefore: 'read', putMany: 'control' },
   // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
   // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
   // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.

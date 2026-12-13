@@ -291,6 +291,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.136.0': 'b52e6b91cd92486110e9f449c5d517ce519428f3eaad4539f51267fcca752604',
   // MUT-1852 (epic MUT-466): `serverEvents` documents earlier_mail_sent (audience, locale), the one-time mail to earlier accounts.
   '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
+  // MUT-667 (epic MUT-566, ADR-544): document_issued gains currency_kind and rate_source; document_issue_refused gains currency_kind and the currency_not_supported / fx_rate_* codes; fx_rate_overridden (currency_kind, direction, far).
+  '2.138.0': '928a229e5e2758c6429ffb3e8ebc062243d8c51b4562b535a00eb1e891942b22',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -646,6 +648,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       period_downloaded: ['portal', 'ios', 'android'],
       document_issued: ['portal', 'ios', 'android'],
       document_issue_refused: ['portal', 'ios', 'android'],
+      // MUT-667 (contract 2.138.0): the person's own exchange rate saved in the issue drawer.
+      fx_rate_overridden: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
@@ -888,8 +892,13 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       paid_other: 'boolean',
       cash_change: 'boolean',
       cash_limit_warned: 'boolean',
+      // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
+      currency_kind: ['base', 'foreign'],
+      rate_source: ['official', 'issuer'],
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
+    expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
+    expect(shape('fx_rate_overridden')).toEqual({ currency_kind: ['foreign'], direction: ['up', 'down', 'none'], far: 'boolean' });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
     expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
