@@ -12,6 +12,7 @@ import { carryOver } from './carry-over.js';
 import { declarationHash, declarationText } from './declaration.js';
 import type { Form101Events } from './events.js';
 import { codeDigest, FORM_101_INVITE_POLICY, inviteNotUsable, inviteTokenDigest, invitationUsable, isLocked, maskContact, newCode, type Contact } from './invitations.js';
+import { keepPdf } from './files.js';
 import { renderForm101Pdf, type Form101PdfVariant } from './pdf.js';
 import type { Form101Full, Form101InvitationPatch, Form101InvitationRecord, Form101VersionRecord } from './repository.js';
 import { applyDerived, validate, type ValidationResult } from './rules.js';
@@ -451,7 +452,7 @@ export class Form101EmployeeService {
     const employerName = data.employer?.name ?? (await this.employerName(o.organization));
     const text = declarationText(employerName);
     const pdf = (variant: Form101PdfVariant) => renderForm101Pdf({ data, taxYear: version.taxYear, versionNo: version.versionNo, employerName, declarationText: text, producedAt: now, attachments, variant });
-    const [copyId, toSignId] = await Promise.all([this.keepPdf(o, storage, await pdf('EMPLOYEE_COPY'), `form-101-${version.taxYear}-v${version.versionNo}.pdf`, now, requestId), this.keepPdf(o, storage, await pdf('TO_SIGN'), `form-101-${version.taxYear}-v${version.versionNo}-to-sign.pdf`, now, requestId)]);
+    const [copyId, toSignId] = await Promise.all([keepPdf(this.store, storage, { organizationId: o.organization.id, employeeId: o.employee.id }, await pdf('EMPLOYEE_COPY'), `form-101-${version.taxYear}-v${version.versionNo}.pdf`, now, requestId), keepPdf(this.store, storage, { organizationId: o.organization.id, employeeId: o.employee.id }, await pdf('TO_SIGN'), `form-101-${version.taxYear}-v${version.versionNo}-to-sign.pdf`, now, requestId)]);
     await this.write(o, version, data, version.confirmedParts, now);
     const locked = await this.store.form101.lock(o.organization.id, version.id, { declarationText: text, declarationLocale: body.locale, declarationHash: declarationHash(text), employeePdfAttachmentId: copyId, toSignPdfAttachmentId: toSignId, at: now });
     if (locked.kind === 'locked') throw new ApiError('CONFLICT', 'This form is sent and can no longer change', { reason: 'F101_LOCKED_VERSION' });
@@ -459,15 +460,6 @@ export class Form101EmployeeService {
     await this.store.audit.append(this.audit(o, 'payroll.form101.locked', 'form101_version', version.id, requestId));
     this.o.events.emit('form101_sent', { taxYear: version.taxYear, carryOver: version.carriedParts.length > 0 });
     return this.view(o, version.id);
-  }
-
-  private async keepPdf(o: Opened, storage: AttachmentStorage, bytes: Buffer, filename: string, now: Date, requestId: string | null): Promise<string> {
-    const id = randomUUID();
-    const file = await this.store.payroll.startFile({ id, organizationId: o.organization.id, employeeId: o.employee.id, kind: 'EMPLOYEE_DOCUMENT', filename, mimeType: 'application/pdf', sizeBytes: bytes.byteLength, storageKey: payrollStorageKey(o.organization.id, id), requestId, at: now });
-    await storage.write(file.storageKey, bytes, 'application/pdf');
-    const head = await storage.head(file.storageKey);
-    await this.store.form101.completeFiles({ organizationId: o.organization.id, employeeId: o.employee.id, files: [{ id: file.id, generation: head?.generation ?? null }], at: now });
-    return file.id;
   }
 
   /** The employee's copy (or, once accepted, the signed form): a 60-second link (ADR-396 d3). */

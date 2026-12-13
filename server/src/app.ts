@@ -46,6 +46,8 @@ import { Form101EmployerService } from './payroll/form101/employer.js';
 import { loggedForm101Events, type Form101Events } from './payroll/form101/events.js';
 import { FORM_101_INVITE_POLICY } from './payroll/form101/invitations.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
+import { Form101ReviewService } from './payroll/form101/review.js';
+import type { Form101SignerKind } from './payroll/form101/signer.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
@@ -567,6 +569,8 @@ export interface AppDependencies {
     form101?: boolean;
     /** MUT-1902: seals Form 101's personal fields and the invitation's contact (PAYROLL_PII_KEY; else from the pepper). */
     form101Sealer?: Form101Sealer;
+    /** MUT-1903: how the employer signs (FORM_101_SIGNER) and the CAs an uploaded signature must chain to. Absent: upload, no anchors. */
+    form101Signing?: { kind: Form101SignerKind; trustAnchors: Uint8Array[]; retryDelaysMs?: number[] };
   } | null;
   /** MUT-1902: the employee's one-time codes by SMS (the MUT-1436 transport); null = codes by e-mail only. */
   form101Sms?: { transport: SmsTransport; senderId: string } | null;
@@ -859,7 +863,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.421.0-mut1902';
+export const API_VERSION = '1.422.0-mut1903';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -884,7 +888,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1711 (ADR-508): conversations ride the accountant messages' deliveries, so they need both switches.
   const accountantThreadsOn = Boolean(deps.accountantThreads && deps.accountantMessages);
   const threadEvents = loggedThreadEvents(deps.logger);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -1333,7 +1337,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', incomeWithoutDocumentRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll?.form101 ? { payroll: deps.store.payroll, form101: deps.store.form101 } : null }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger, threads: accountantThreadsOn }));
@@ -1441,7 +1445,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
   const booksCheckBatch: BooksCheckBatchDeps | null =
     deps.booksCheck && booksCheckDispatcher
-      ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, writeOff: deps.writeOff ?? true, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll?.form101 ? { payroll: deps.store.payroll, form101: deps.store.form101 } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const chequeStorage = deps.attachments;
@@ -1950,7 +1954,26 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1902 (ADR-546): Form 101. The employee's door is public (the invitation, the code, the passcode; the base store);
   // the employer's invitations go through payroll's two doors. Registered always, answering 404 while FORM_101 is off.
   const form101Sealer = deps.payroll?.form101Sealer ?? new Form101Sealer(`pepper:${sessions.pepper}`);
-  app.route('/', payrollForm101Routes({ store, baseStore: deps.store, accountantPlan, employer: new Form101EmployerService({ store, sealer: form101Sealer, pepper: sessions.pepper }) }));
+  const form101Events = deps.form101Events ?? loggedForm101Events(deps.logger);
+  app.route(
+    '/',
+    payrollForm101Routes({
+      store,
+      baseStore: deps.store,
+      accountantPlan,
+      employer: new Form101EmployerService({ store, sealer: form101Sealer, pepper: sessions.pepper }),
+      // MUT-1903: the review; A signs with the issuing signer (the same certificate as issued documents).
+      review: new Form101ReviewService({
+        store,
+        sealer: form101Sealer,
+        storage: deps.attachments ?? null,
+        signing: { kind: deps.payroll?.form101Signing?.kind ?? 'upload', trustAnchors: deps.payroll?.form101Signing?.trustAnchors ?? [], documentSigner: deps.documentSigner ?? null },
+        events: form101Events,
+        notify: { sms: deps.form101Sms ?? null, mailer },
+        ...(deps.payroll?.form101Signing?.retryDelaysMs ? { signRetryDelaysMs: deps.payroll.form101Signing.retryDelaysMs } : {}),
+      }),
+    }),
+  );
   app.route(
     '/',
     form101PublicRoutes({
@@ -1963,7 +1986,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         mailer,
         storage: deps.attachments ?? null,
         uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
-        events: deps.form101Events ?? loggedForm101Events(deps.logger),
+        events: form101Events,
         portalHost: sessions.portalOrigin ? new URL(sessions.portalOrigin).host : null,
       }),
       settings: sessions,

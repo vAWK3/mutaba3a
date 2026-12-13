@@ -627,6 +627,15 @@ const envSchema = z.object({
    * every Form 101 route answers 404 and /v1/me never names `form_101`. Only "true" turns it on.
    */
   FORM_101: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1903 (ADR-546 d6): how the employer signs an accepted Form 101. `upload` (default): with their own approved
+   * certificate, the server verifying the file; `inApp`: MTB3A's issuing certificate on their behalf, which needs
+   * FORM_101_SIGNER_A (off until the Tax Authority confirms it). One per deployment.
+   */
+  FORM_101_SIGNER: z.enum(['upload', 'inApp']).default('upload'),
+  FORM_101_SIGNER_A: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1903: PEM bundle of the Israeli licensed certification authorities an uploaded signature must chain to (U). */
+  FORM_101_TRUST_ANCHORS: z.string().optional(),
   /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
   CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -1109,6 +1118,8 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
+  if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
+  if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }

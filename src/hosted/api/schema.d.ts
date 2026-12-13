@@ -57804,6 +57804,562 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/payroll/form-101/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form 101s waiting for review
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Queue"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s Form 101 versions (the archive)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    taxYear?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Archive"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Form 101 version to review
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    reveal?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Review"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document the employee attached
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A Form 101 version’s PDF
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query: {
+                    file: "to-sign" | "copy" | "signed";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept: upload the form signed with your own certificate (U)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason F101_* */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept and sign in the app (A)
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SIGNING_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject with a reason
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101RejectRequest"];
+                };
+            };
+            responses: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations": {
         parameters: {
             query?: never;
@@ -57962,6 +58518,562 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/form-101/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form 101s waiting for review
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Sent forms (EMPLOYEE_SIGNED), oldest first, 50 a page (`next` is the cursor). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Queue"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s Form 101 versions (the archive)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Every version, newest year first; with taxYear, `missing` says the year has no accepted form. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    taxYear?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Archive"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Form 101 version to review
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The form, its documents and the declaration (audited: payroll.form101.viewed). ID and passport numbers as their last 4 unless reveal=true (audited: payroll.form101.revealed). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    reveal?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Review"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document the employee attached
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). A 60-second link (audited: payroll.form101.document_opened). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A Form 101 version’s PDF
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). to-sign: the locked file to sign with your own certificate (an empty signature field on the employer’s box); copy: the employee’s copy; signed: the accepted form. A 60-second link (audited). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        get: {
+            parameters: {
+                query: {
+                    file: "to-sign" | "copy" | "signed";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101Download"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept: upload the form signed with your own certificate (U)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The to-sign PDF signed in Adobe, Foxit or ComsignTrust with an approved electronic signature, as the request body (application/pdf, at most 15 MB). Accepted only when it is the locked file (an incremental update of its bytes), intact, and signed by a certificate a licensed Israeli CA issued, valid when it signed: 422 F101_WRONG_FILE, F101_NO_SIGNATURE, F101_MODIFIED, F101_UNTRUSTED_CERT, F101_CERT_EXPIRED. Then the version is ACCEPTED, the employee told, form101_accepted. 404 while this server signs in the app. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason F101_* */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept and sign in the app (A)
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). MTB3A signs on the employer’s behalf (the signing date printed on the form), audited with your id. 503 SIGNING_UNAVAILABLE, details.reason F101_SIGNING_PENDING when the time-stamp authority is down: nothing changed, try again. 404 unless this server signs in the app (FORM_101_SIGNER=inApp). MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SIGNING_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/versions/{versionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject with a reason
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee is told (the employer’s name only) and starts a new version from this one; the rejected version stays in the archive. form101_rejected. MUT-1903 (ADR-546). Additive since 1.422.0-mut1903.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    versionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Form101RejectRequest"];
+                };
+            };
+            responses: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Form101VersionSummary"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile or employee for you, or Form 101 is off on this server (FORM_101) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason F101_NOT_WAITING: the version is not waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -63414,6 +64526,7 @@ export interface components {
             R12: number;
             R13: number;
             R14: number;
+            R15: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -63494,15 +64607,15 @@ export interface components {
             };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15";
         /**
-         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`).
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`).
          * @enum {string}
          */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -74082,6 +75195,82 @@ export interface components {
         Form101CurrentInvitation: {
             invitation: components["schemas"]["Form101Invitation"] & unknown;
         };
+        Form101Queue: {
+            items: {
+                /** Format: uuid */
+                versionId: string;
+                /** Format: uuid */
+                employeeId: string;
+                firstName: string | null;
+                lastName: string | null;
+                taxYear: number;
+                versionNo: number;
+                /** Format: date-time */
+                lockedAt: string;
+            }[];
+            next: string | null;
+        };
+        Form101Archive: {
+            versions: components["schemas"]["Form101VersionSummary"][];
+            /** @description With taxYear: true when that year has no accepted form (defective, rule ב.3.א). */
+            missing: boolean | null;
+        };
+        Form101VersionSummary: {
+            /** Format: uuid */
+            id: string;
+            taxYear: number;
+            versionNo: number;
+            /** @enum {string} */
+            status: "DRAFT" | "EMPLOYEE_SIGNED" | "ACCEPTED" | "REJECTED";
+            /** Format: date-time */
+            lockedAt: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            rejectedAt: string | null;
+            rejectedReason: string | null;
+            /**
+             * Format: date-time
+             * @description U: the signature’s time-stamp (or the server’s verification when it has none); A: when MTB3A signed.
+             */
+            signedAt: string | null;
+            /** @enum {string|null} */
+            signatureMethod: "UPLOAD" | "IN_APP" | null;
+        };
+        Form101Review: {
+            version: components["schemas"]["Form101VersionSummary"];
+            /** @description The form; ID and passport numbers as their last 4 unless revealed. */
+            data: {
+                [key: string]: unknown;
+            };
+            attachments: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "ID_CARD" | "PASSPORT" | "STAY_PERMIT" | "SEPARATION_APPROVAL" | "DISABILITY_CERTIFICATE" | "DISABILITY_COMPENSATION" | "LOCALITY_FORM_1312A" | "IMMIGRANT_CERTIFICATE" | "SPOUSE_DISABILITY_CERTIFICATE" | "CUSTODY_JUDGMENT" | "MAINTENANCE_JUDGMENT" | "CHILD_DISABILITY_ALLOWANCE" | "ALIMONY_JUDGMENT" | "DISCHARGE_CERTIFICATE" | "FORM_119" | "RESERVE_ELIGIBILITY" | "NO_INCOME_PROOF" | "PAYSLIP" | "COORDINATION_APPROVAL";
+                row: number | null;
+            }[];
+            declaration: {
+                text: string | null;
+                hash: string | null;
+                locale: string | null;
+            };
+            /**
+             * @description Which adapter is live here: upload (sign with your own certificate) or inApp.
+             * @enum {string}
+             */
+            signing: "upload" | "inApp";
+        };
+        Form101Download: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+        };
+        Form101RejectRequest: {
+            reason: string;
+        };
         Form101Hello: {
             employerName: string;
             firstName: string;
@@ -74211,13 +75400,6 @@ export interface components {
                 rejectedAt: string | null;
                 rejectedReason: string | null;
             }[];
-        };
-        Form101Download: {
-            /** Format: uri */
-            url: string;
-            /** Format: date-time */
-            expiresAt: string;
-            filename: string;
         };
         Form101DownloadRequest: {
             /** Format: uuid */

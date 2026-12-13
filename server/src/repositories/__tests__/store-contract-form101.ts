@@ -152,6 +152,25 @@ export function describeLedgerStoreForm101Contract(name: string, makeStore: () =
       expect(await store.form101.decide(org, created.version.id, decision)).toMatchObject({ kind: 'ok', value: { status: 'ACCEPTED', acceptedAt: plus(5), signatureMethod: 'UPLOAD', reviewedByUserId: user.id } });
       expect(await store.form101.decide(org, created.version.id, { status: 'REJECTED', reviewedByUserId: user.id, rejectedReason: 'x', at: plus(6) })).toEqual({ kind: 'locked' });
       expect((await store.form101.lastAccepted(org, employeeId))!.version.id).toBe(created.version.id);
+      // MUT-1903: the queue holds only what waits; the accepted years feed R15.
+      expect(await store.form101.listQueue(org, { limit: 10 })).toEqual([]);
+      expect(await store.form101.acceptedYears(org)).toEqual([{ employeeId, taxYear: 2027 }]);
+    });
+
+    it('MUT-1903: the queue is the profile’s sent forms, oldest first, a page at a time', async () => {
+      const store = await makeStore();
+      const { org, employeeId } = await setup(store);
+      const ids: string[] = [];
+      for (const [i, at] of [[0, plus(30)], [1, plus(10)], [2, plus(20)]] as const) {
+        const created = await store.form101.createVersion(create(org, employeeId, { taxYear: 2026 + i }));
+        if (created.kind !== 'created') throw new Error('create');
+        await store.form101.lock(org, created.version.id, lockInput(at));
+        ids[i] = created.version.id;
+      }
+      const page = await store.form101.listQueue(org, { limit: 2 });
+      expect(page.map((v) => v.id)).toEqual([ids[1], ids[2]]);
+      expect((await store.form101.listQueue(org, { limit: 2, after: { lockedAt: page[1]!.lockedAt!, id: page[1]!.id } })).map((v) => v.id)).toEqual([ids[0]]);
+      expect(await store.form101.listQueue((await setup(store)).org, { limit: 2 })).toEqual([]);
     });
 
     it('MUT-1902: completes the employee’s pending payroll files only', async () => {
@@ -171,11 +190,13 @@ export function describeLedgerStoreForm101Contract(name: string, makeStore: () =
       const { org, employeeId } = await setup(store, '2018-06-30');
       const created = await store.form101.createVersion(create(org, employeeId));
       if (created.kind !== 'created') throw new Error('create');
+      await store.form101.createInvitation({ id: randomUUID(), organizationId: org, employeeId, taxYear: 2027, tokenDigest: unique().padEnd(64, '0'), contactKind: 'EMAIL', contactSealed: 'v1.s', locale: 'ar', expiresAt: plus(1), createdByUserId: null, at: T0 });
       await store.payroll.deleteEmployee({ organizationId: org, employeeId, at: plus(1), audit: [] });
       expect(await store.payroll.claimForPurge({ organizationId: org, employeeId, endedOnOrBefore: '2019-12-31', at: plus(2) })).toBe(true);
       expect(await store.payroll.purgeEmployee({ organizationId: org, employeeId, endedOnOrBefore: '2019-12-31', at: plus(3), audit: { organizationId: org, actorType: 'SYSTEM', actorId: null, action: 'payroll.employee.purged', entityType: 'employee', entityId: employeeId, metadata: { retentionYears: 7 }, requestId: null } })).not.toBeNull();
       expect(await store.form101.getVersion(org, created.version.id)).toBeNull();
       expect(await store.form101.listVersions(org, employeeId)).toEqual([]);
+      expect(await store.form101.currentInvitation(org, employeeId, 2027)).toBeNull();
     });
   });
 }

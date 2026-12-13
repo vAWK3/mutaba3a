@@ -1089,8 +1089,12 @@ export const STORE_ACCESS: StoreAccess = {
     lock: 'operator',
     // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
     decide: 'sessionOnly',
+    listQueue: 'sessionOnly',
+    // MUT-1903: the Books check's MISSING_FORM_101 reads which years are covered, under whatever guard runs the check.
+    acceptedYears: 'read',
     putAttachment: 'operator',
-    completeFiles: 'operator',
+    // MUT-1903: the review keeps the signed PDF through the session's guard as well as the employee's door.
+    completeFiles: 'sessionOnly',
     // MUT-1902: the owner's and the accountant's invitation writes and read; the employee's door beneath the guard.
     createInvitation: 'sessionOnly',
     currentInvitation: 'sessionOnly',

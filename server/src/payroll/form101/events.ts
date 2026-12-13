@@ -8,12 +8,14 @@ import type { CarryOverPart } from './types.js';
  * carry-over, and the part: never a name, an ID, a profile or any field of the form. Logged by default; the PostHog
  * sink plugs in behind the server telemetry gate (index.ts), like `trial_started`.
  */
-export type Form101EventName = 'form101_started' | 'form101_part_confirmed' | 'form101_sent' | 'form101_signin_locked' | 'form101_pdf_downloaded';
+export type Form101EventName = 'form101_started' | 'form101_part_confirmed' | 'form101_sent' | 'form101_signin_locked' | 'form101_pdf_downloaded' | 'form101_accepted' | 'form101_rejected';
 
 export interface Form101EventProperties {
   taxYear: number;
   carryOver?: boolean;
   part?: CarryOverPart;
+  /** MUT-1903: how the employer signed (form101_accepted). */
+  method?: 'upload' | 'in_app';
 }
 
 export interface Form101Events {
@@ -24,7 +26,7 @@ const PART_NAME: Readonly<Record<CarryOverPart, string>> = { B: 'employee', C: '
 
 /** Only the contract's properties leave (snake_case, events.json 2.142.0), whatever a caller passes. */
 function contractProperties(p: Form101EventProperties): Record<string, unknown> {
-  return { tax_year: p.taxYear, ...(p.carryOver === undefined ? {} : { carry_over: p.carryOver }), ...(p.part === undefined ? {} : { part: PART_NAME[p.part] }) };
+  return { tax_year: p.taxYear, ...(p.carryOver === undefined ? {} : { carry_over: p.carryOver }), ...(p.part === undefined ? {} : { part: PART_NAME[p.part] }), ...(p.method === undefined ? {} : { method: p.method }) };
 }
 
 export function loggedForm101Events(logger: Pick<Logger, 'info'>): Form101Events {

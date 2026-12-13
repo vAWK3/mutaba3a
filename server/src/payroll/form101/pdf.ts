@@ -14,7 +14,8 @@ import { PART_LETTER, type Form101AttachmentKind, type Form101Data, type Form101
  * signature" line) and the to-sign file (no such line; an empty signature field on the employer's box, so the
  * employer's own signing tool stamps its signature and date there: MUT-1903's upload is checked against these bytes).
  */
-export type Form101PdfVariant = 'EMPLOYEE_COPY' | 'TO_SIGN';
+/** MUT-1903: IN_APP is A's final file: the signing date printed in the employer's box, then MTB3A's signature (rule ב.2.ח). */
+export type Form101PdfVariant = 'EMPLOYEE_COPY' | 'TO_SIGN' | 'IN_APP';
 
 export interface Form101PdfInput {
   data: Form101Data;
@@ -26,6 +27,8 @@ export interface Form101PdfInput {
   producedAt: Date;
   attachments: ReadonlyArray<{ kind: Form101AttachmentKind; row: number | null }>;
   variant: Form101PdfVariant;
+  /** IN_APP: the signing date shown on the form. */
+  signedAt?: Date;
 }
 
 const CHAIN: readonly PdfFontFamily[] = ['PlexHebrew', 'ThmanyahSans', 'PlexLatin'];
@@ -157,7 +160,7 @@ export function form101Definition(input: Form101PdfInput): DocDefinition {
       ...(variant === 'EMPLOYEE_COPY' ? [he(EMPLOYEE_COPY_LINE_HE, { bold: true, fontSize: 10, margin: [0, 16, 0, 0] })] : []),
       {
         absolutePosition: { x: box.x, y: box.y },
-        stack: [{ canvas: [{ type: 'rect', x: 0, y: 0, w: box.width, h: box.height, lineWidth: 0.8, lineColor: INK }] }, { ...he(`חתימת המעסיק: ${input.employerName}`, { fontSize: 9, color: MUTED }), absolutePosition: { x: box.x + 6, y: box.y + box.height + 4 }, width: box.width - 12 }],
+        stack: [{ canvas: [{ type: 'rect', x: 0, y: 0, w: box.width, h: box.height, lineWidth: 0.8, lineColor: INK }] }, ...(variant === 'IN_APP' && input.signedAt ? [{ ...he(`תאריך חתימה: ${productionStamp(input.signedAt)}`, { fontSize: 10, bold: true }), absolutePosition: { x: box.x + 6, y: box.y + box.height / 2 - 6 }, width: box.width - 12 }] : []), { ...he(`חתימת המעסיק: ${input.employerName}`, { fontSize: 9, color: MUTED }), absolutePosition: { x: box.x + 6, y: box.y + box.height + 4 }, width: box.width - 12 }],
       },
     ],
   };

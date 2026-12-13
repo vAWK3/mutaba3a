@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Form101Source } from '../books-check/snapshot.js';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { roleNotPermitted } from '../auth/firm-roles.js';
@@ -64,6 +65,8 @@ export interface BooksCheckRouteOptions {
   paidWithSince?: string | null;
   /** MUT-1662 (WRITE_OFF on): R14 reads the written-off owed items that carry a tax invoice. */
   writeOff?: boolean;
+  /** MUT-1903 (FORM_101 on): R15's employees and accepted Form 101 years, beneath the guard. */
+  form101?: Form101Source | null;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -258,7 +261,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(

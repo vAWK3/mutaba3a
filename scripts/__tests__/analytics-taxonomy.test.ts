@@ -301,6 +301,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.141.0': 'e4feb28629721b5ab54788ca38adbce1c0af0ff8e29c1412ec676c32a24f32d7',
   // MUT-1902 (epic MUT-1884): Form 101: form101_invited (apps) and the employee's five server events.
   '2.142.0': 'e2b88c769a3374b2d171c015211b8bc4e8ce5c98558bd84a72a3a7d5937e3557',
+  // MUT-1903 (epic MUT-1884): form101_review_opened and form101_defective_seen (apps); form101_accepted, form101_rejected (API).
+  '2.143.0': '32ecb54638b7b69453241e49982b2913efc9cd6c84d3a1b12f259916d6820293',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -773,6 +775,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payroll_document_uploaded: ['portal', 'ios', 'android'],
       payroll_link_created: ['portal', 'ios', 'android'],
       form101_invited: ['portal', 'ios', 'android'],
+      form101_review_opened: ['portal', 'ios', 'android'],
+      form101_defective_seen: ['portal', 'ios', 'android'],
       payroll_link_revoked: ['portal', 'ios', 'android'],
       payroll_payslip_uploaded: ['portal'],
       payroll_bulk_confirmed: ['portal'],

@@ -15,6 +15,7 @@ import { r11Findings } from './rules/r11-bill-past-due.js';
 import { r12Findings } from './rules/r12-bill-no-receipt.js';
 import { r13Findings } from './rules/r13-cheque-no-image.js';
 import { r14Findings } from './rules/r14-written-off-invoiced.js';
+import { r15Findings } from './rules/r15-form101-missing.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -89,10 +90,12 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r13 = r13Findings();
   // MUT-1662: written off with a tax invoice still standing.
   const r14 = r14Findings([...snapshot.writtenOff].sort((a, b) => a.id.localeCompare(b.id)));
+  // MUT-1903: employees with no accepted Form 101 for this tax year (FORM_101 on).
+  const r15 = r15Findings(snapshot.form101Missing ?? []);
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

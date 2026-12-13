@@ -37,6 +37,7 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
+import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -388,7 +389,7 @@ const app = createApp({
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   // MUT-1901: electronic Form 101 under it, dark unless FORM_101 (config refuses FORM_101 without PAYROLL).
-  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101, form101Sealer: new Form101Sealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`) } : null,
+  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101, form101Sealer: new Form101Sealer(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`), form101Signing: { kind: config.FORM_101_SIGNER, trustAnchors: trustAnchorsFrom(config.FORM_101_TRUST_ANCHORS) } } : null,
   // MUT-1902: the employee's Form 101 codes by SMS (the MUT-1436 transport, log in development), only while FORM_101 is on.
   form101Sms: config.FORM_101 ? { transport: smsTransport, senderId: config.SMS_SENDER_ID } : null,
   // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).

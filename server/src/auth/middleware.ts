@@ -137,6 +137,8 @@ export type AppEnv = {
     payroll: boolean;
     /** MUT-1901 (app-shell.ts, from FORM_101): whether /v1/me names `form_101` beside `payroll`. */
     form101: boolean;
+    /** MUT-1903 (app-shell.ts, from FORM_101_SIGNER=inApp): /v1/me names `form_101_sign_in_app`. */
+    form101SignInApp: boolean;
     /** MUT-1406 (app-shell.ts, from CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. */
     clientIdentity: boolean;
     /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */
