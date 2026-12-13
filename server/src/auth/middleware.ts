@@ -169,6 +169,12 @@ export type AppEnv = {
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.
      */
     businessDetails: boolean;
+    /**
+     * MUT-1853 (app-shell.ts, from TAX_DETAILS_REQUIRED, ADR-541): /v1/me names `tax_details_required`; a business
+     * customer needs its number to be created (or switched to Business) and to get a tax document; a business profile's
+     * tax identity gates issuing (`TAX_IDENTITY`). Off, none of it applies.
+     */
+    taxDetailsRequired: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
     /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */

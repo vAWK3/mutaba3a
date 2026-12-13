@@ -1092,6 +1092,37 @@ const taxIdentityChanged: Copy<'tax-identity-changed'> = {
   }),
 };
 
+/** MUT-1853 (ADR-541, Q4): the bookkeeper's reminder. Draft copy (arabic-copy-pass, Review Desk); field names only. */
+const taxDetailsReminder: Copy<'tax-details-reminder'> = {
+  ar: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `أكمِل تفاصيل «${profileName}» للإصدار`,
+    preheader: taxIdentityFieldNames(fields, 'ar'),
+    headline: 'أكمِل تفاصيل المصلحة للإصدار',
+    intro: [[`طلب ${bookkeeperName} إكمال تفاصيل «${profileName}».`]],
+    details: [{ label: 'ناقص', value: taxIdentityFieldNames(fields, 'ar') }],
+    action: { label: 'فتح تفاصيل المصلحة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `Complete the business details of “${profileName}” to issue`,
+    preheader: taxIdentityFieldNames(fields, 'en'),
+    headline: 'Complete the business details to issue',
+    intro: [[`${bookkeeperName} asked you to complete the business details of “${profileName}”.`]],
+    details: [{ label: 'Missing', value: taxIdentityFieldNames(fields, 'en') }],
+    action: { label: 'Open business details', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ bookkeeperName, profileName, fields, link, offLink }) => ({
+    subject: `השלימו את פרטי העסק של «${profileName}» כדי להפיק`,
+    preheader: taxIdentityFieldNames(fields, 'he'),
+    headline: 'השלימו את פרטי העסק כדי להפיק',
+    intro: [[`${bookkeeperName} ביקש/ה להשלים את פרטי העסק של «${profileName}».`]],
+    details: [{ label: 'חסר', value: taxIdentityFieldNames(fields, 'he') }],
+    action: { label: 'פתיחת פרטי העסק', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
 /**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
@@ -2634,4 +2665,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
+  'tax-details-reminder': taxDetailsReminder,
 };

@@ -1,5 +1,5 @@
 {
-  "version": "2.139.0",
+  "version": "2.140.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -429,7 +429,7 @@
       "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name. MUT-1437 (contract 2.82.0): the phone sends it too (surface ios or android): at setup (New profile), prompt (the one-time prompt) or settings (Business details).",
       "properties": {
         "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "partnership", "nonprofit"], "description": "The type chosen." },
-        "at": { "type": "enum", "values": ["setup", "prompt", "settings"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details." },
+        "at": { "type": "enum", "values": ["setup", "prompt", "settings", "issue"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details; issue = MUT-1853 (contract 2.140.0): the tax details card in the issue flow." },
         "field": { "type": "enum", "values": ["business_type", "activity"], "description": "MUT-1416 (contract 2.67.0): which answer this is. Absent = business_type (what 2.57.0 senders send); activity = the line of business was changed in Business details (business_type then names the profile's type, at is settings)." }
       }
     },
@@ -755,7 +755,7 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable." },
         "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." },
         "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the VAT treatment the refused document asked for (standard when it asked for none)." }
       }
@@ -1662,7 +1662,40 @@
         "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
         "has_contact": { "type": "boolean", "description": "Whether a business has a contact person." },
         "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." },
+        "number_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
+        "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only)." },
         "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." }
+      }
+    },
+    "customer_tax_id_required_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (epic MUT-1401, contract 2.140.0): a business customer's number was asked for: the issue panel opened to add it, or the field showed it is required. Once per showing. Never a name, a number or the country.",
+      "properties": {
+        "place": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "Where it showed (issue_all: the portal's To issue)." },
+        "reason": { "type": "enum", "values": ["new", "kind_switch", "tax_document"], "description": "new = a new business customer; kind_switch = a customer switched to Business; tax_document = a tax invoice, invoice-receipt or credit note to a business without its number." }
+      }
+    },
+    "tax_details_required_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (contract 2.140.0): the profile's tax details card showed before issuing (the setup said TAX_IDENTITY). Once per issue flow opened.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "co_owner", "bookkeeper"], "description": "The person's role on the profile (a bookkeeper sees it read-only)." },
+        "missing_count": { "type": "integer", "description": "How many tax identity fields are missing (`taxIdentityFields`)." },
+        "malafat": { "type": "boolean", "description": "A firm managed in Malafat." }
+      }
+    },
+    "tax_details_owner_reminded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (Q4, contract 2.140.0): a bookkeeper's Remind the owner was accepted by the server (also when a reminder already went out that day). Never a name.",
+      "properties": {
+        "missing_count": { "type": "integer", "description": "How many tax identity fields are missing." }
+      }
+    },
+    "tax_details_reminder_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1853 (Q4, contract 2.140.0): an owner opened Business details from the reminder: the push (phone) or the mail's link (portal, `?from=tax-reminder`).",
+      "properties": {
+        "via": { "type": "enum", "values": ["push", "mail"], "description": "How they came." }
       }
     },
     "send_after_issue_opened": {
@@ -2270,7 +2303,7 @@
     "issuing_refused": {
       "description": "MUT-725 (epic MUT-713, ADR-513 d3, contract 2.112.0): an issuing call on a Malafat firm refused for a reason the apps show, once per refusal, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the message, a number or the client.",
       "properties": {
-        "reason": { "type": "enum", "values": ["two_step_required", "issuing_setup_incomplete", "has_document", "role", "managed_in_malafat", "matter_required", "project_customer_mismatch"], "description": "The refusal's `details.reason`, lower case." },
+        "reason": { "type": "enum", "values": ["two_step_required", "issuing_setup_incomplete", "has_document", "role", "managed_in_malafat", "matter_required", "project_customer_mismatch", "customer_tax_id_required"], "description": "The refusal's `details.reason`, lower case. MUT-1853 (contract 2.140.0): customer_tax_id_required." },
         "surface": { "type": "enum", "values": ["portal", "phone", "malafat"], "description": "Where it came from: the portal session, the phone's device session, or Malafat acting as the person (MUT-1738)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }

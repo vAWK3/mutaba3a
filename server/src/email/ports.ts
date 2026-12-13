@@ -97,6 +97,8 @@ export const TEMPLATE_IDS = [
   'product-news',
   // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
   'tax-identity-changed',
+  // MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper reminded the owners to complete the business details (field names only).
+  'tax-details-reminder',
   // MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
   'support-received',
   'support-reply',
@@ -558,6 +560,12 @@ export interface TemplateVars {
    * category's mail-off page.
    */
   'tax-identity-changed': { accountantName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
+  /**
+   * MUT-1853 (ADR-541, Q4): a bookkeeper of the profile asked its owners to complete the business details issuing needs.
+   * Names the bookkeeper, the profile and the missing fields, never a value. `link` opens Business details; `offLink` is
+   * the accountant-notices category's mail-off page.
+   */
+  'tax-details-reminder': { bookkeeperName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
