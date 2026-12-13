@@ -1,3 +1,8 @@
+## 2026-12-13 — Filing pack: late-acceptance letter draft and the applicant check (MUT-1885, epic MUT-1884)
+- Why: Basel wants Form 101 accepted late for tax year 2027 (deadline 2026-08-31 passed); every form must repeat the applicant block exactly.
+- Docs: `docs/operations/tax-authority/filing-pack/forms/02a-late-acceptance-request-2027.md` (Hebrew DRAFT to Rishumtochnot@taxes.gov.il; facts from the repo, the rest ⚠ placeholders; sent only after accountant question 7 and Basel's approval, never by an agent); `applicant.md` names the check; register row 2.
+- Check: `scripts/tax-filing-pack-check.ts` (`npx tsx scripts/tax-filing-pack-check.ts [--complete]`) reads `applicant.md` and each form's tables (including the contact columns), fails on a differing or stale value, lists ⚠ keys left. Test: `scripts/__tests__/tax-filing-pack-check.test.ts`. No code path in the product changes.
+- Open: AC 4/7 wait for Basel's values (VAT number, file numbers, users, contacts).
 ## 2026-12-13 — The bookkeeping module declared in the registration; a startup warning for the placeholder certificate number (MUT-1886, epic MUT-1884)
 - Why: the file already writes A000 1013 = 2 / 1014 = 1 with books (MUT-1156, ADR-397); the filing and the operator steps now say so.
 - Docs: Form 511 section ה and `filing-pack/forms/01-bookkeeping-registration.md` declare the module, the files (INI/BKMVDATA with A100, B100, B110, C100, D110, D120, M100, Z900) and the 2026-12-04 simulator report as attachment; register row 1; `docs/operations/before-release.md` operator step for the certificate number.
