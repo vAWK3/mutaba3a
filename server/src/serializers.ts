@@ -1149,7 +1149,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     jurisdictionPackVersion: d.jurisdictionPackVersion,
     printedDueDate: d.dueDate ?? null,
     fx: serializeFx(fxOfDocument(d)),
-    vatTreatment: d.vatTreatment ?? 'STANDARD',
+    vatTreatment: d.vatTreatment === 'ZERO_RATED_EXPORT' ? ('ZERO_RATED_EXPORT' as const) : ('STANDARD' as const),
     displayNumber: documentNumberLabel(d.docType, d.number),
     paymentRequest:
       d.docType === 'PAYMENT_REQUEST' && facts
