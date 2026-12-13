@@ -1,4 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { convertMinor } from '../../../issuing/fx.js';
+import { legalAmountsOfComposed } from '../../../issuing/legal-amounts.js';
 import type { ComposedDocument } from '../../../issuing/compose.js';
 import type { IssuedDocType } from '../../../issuing/types.js';
 import type { AllocationOutcome, LedgerStore, TaxAuthorityConnectionRecord } from '../../../repositories/ports.js';
@@ -164,8 +166,11 @@ export function refreshOutcomeOf(err: unknown): string {
 /** MUT-572: does this document need an allocation number? A 305/320 to a customer with a VAT number, at or over the threshold. */
 export function needsAllocation(doc: { docType: IssuedDocType; currency: string; documentDate: string; composed: ComposedDocument; customerTaxId: string | null }): boolean {
   if (doc.docType !== 'TAX_INVOICE' && doc.docType !== 'TAX_INVOICE_RECEIPT') return false;
-  if (!doc.customerTaxId) return false;
-  return aboveAllocationThreshold({ currency: doc.currency, occurredOn: doc.documentDate, netMinor: doc.composed.netMinor, vatMinor: doc.composed.vatMinor });
+  // MUT-1866: only an Israeli tax number (nine digits) claims the VAT back; a client abroad's free-text number never does.
+  if (!doc.customerTaxId || !/^\d{9}$/.test(doc.customerTaxId)) return false;
+  // MUT-667 (ADR-544): a foreign-currency document is measured by its frozen shekel figures (whichever rate they took).
+  const legal = legalAmountsOfComposed(doc.currency, doc.composed);
+  return aboveAllocationThreshold({ currency: legal.currency, occurredOn: doc.documentDate, netMinor: legal.netMinor, vatMinor: legal.vatMinor });
 }
 
 /** Our id for one issue request, the same on every retry of it (the Idempotency-Key), so the Tax Authority answers it once. */
@@ -187,18 +192,26 @@ export function approvalRequest(input: {
   composed: ComposedDocument;
   accountingSoftwareNumber: number;
   userName: string;
+  /** MUT-667: the document's currency; a foreign one is sent in shekels at its frozen rate (the API has no currency field). */
+  currency?: string;
+  /** MUT-1866: a client abroad (ISO 3166-1 alpha-2), sent as customer_country_code. */
+  customerCountryCode?: string;
 }): ApprovalRequest {
   const c = input.composed;
-  const items: ApprovalItem[] = c.lines.map((l) => ({
+  const fx = c.fx ?? null;
+  const currency = input.currency ?? 'ILS';
+  const inShekels = (minor: bigint) => (fx ? convertMinor(minor, fx.rate, currency, fx.baseCurrency) : minor);
+  const legal = legalAmountsOfComposed(currency, c);
+  const items: ApprovalItem[] = c.lines.map((l, i) => ({
     index: l.index,
     category: l.kind === 'GOODS' ? 1 : 2,
     description: l.description,
     quantity: Number(l.quantityMilli) / 1000,
-    pricePerUnit: shekels(l.unitPriceMinor),
-    discount: shekels(l.discountMinor),
-    totalAmount: shekels(l.netMinor),
+    pricePerUnit: shekels(inShekels(l.unitPriceMinor)),
+    discount: shekels(inShekels(l.discountMinor)),
+    totalAmount: shekels(fx ? fx.lines[i]!.netBaseMinor : l.netMinor),
     vatRate: l.vatRateBasisPoints / 100,
-    vatAmount: shekels(l.vatMinor),
+    vatAmount: shekels(fx ? fx.lines[i]!.vatBaseMinor : l.vatMinor),
   }));
   return {
     invoiceId: input.invoiceId,
@@ -211,11 +224,12 @@ export function approvalRequest(input: {
     invoiceIssuanceDate: input.issuedOn,
     accountingSoftwareNumber: input.accountingSoftwareNumber,
     userName: input.userName,
-    amountBeforeDiscount: shekels(c.subtotalMinor),
-    discount: shekels(c.discountMinor),
-    paymentAmount: shekels(c.netMinor),
-    vatAmount: shekels(c.vatMinor),
-    paymentAmountIncludingVat: shekels(c.grossMinor),
+    amountBeforeDiscount: shekels(legal.subtotalMinor),
+    discount: shekels(legal.discountMinor),
+    paymentAmount: shekels(legal.netMinor),
+    vatAmount: shekels(legal.vatMinor),
+    paymentAmountIncludingVat: shekels(legal.grossMinor),
+    ...(input.customerCountryCode ? { customerCountryCode: input.customerCountryCode } : {}),
     items,
   };
 }

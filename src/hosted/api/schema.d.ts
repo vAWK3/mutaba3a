@@ -25747,7 +25747,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a tax invoice, invoice-receipt, receipt or credit note
-         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.
+         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.419.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.
          */
         post: {
             parameters: {
@@ -26464,7 +26464,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26561,7 +26561,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26621,7 +26621,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26904,7 +26904,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -56254,6 +56254,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/tax-identity/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remind the owners to complete the tax details issuing needs
+         * @description MUT-1853 (ADR-541, Q4). A firm's bookkeeper only (owners and co-owners fill the details themselves: 403 READ_ONLY_PROFILE, details.reason ROLE; so does a submitter), on a business profile whose tax identity lacks what issuing needs (else 409 CONFLICT, details.reason NOTHING_MISSING). Every owner who keeps accountant notices on gets one push and one mail naming the missing fields, never a value. At most once per profile in 24 hours: a call inside the window answers 200 with the earlier `remindedAt` and `sent` false. Audited tax_identity.owner_reminded (field names only). 404 while TAX_DETAILS_REQUIRED or CLIENT_IDENTITY is off. Since 1.419.0-mut1853.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reminded (now or earlier today) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxDetailsReminder"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason ROLE (an owner, co-owner or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (TAX_DETAILS_REQUIRED, CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOTHING_MISSING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/numbering": {
         parameters: {
             query?: never;
@@ -58928,7 +58996,7 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
-                /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.417.0-mut1323. */
+                /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323. */
                 vatDetailed?: {
                     /** @example 2026-B5 */
                     key: string;
@@ -59434,7 +59502,7 @@ export interface components {
                     count: number;
                 }[];
             } | null;
-            /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.417.0-mut1323. */
+            /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323. */
             vatDetailed?: {
                 /** @example 2026-B5 */
                 key: string;
@@ -61850,6 +61918,9 @@ export interface components {
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
             address: string | null;
+            country: string | null;
+            /** @enum {string} */
+            taxIdScheme: "IL_TAX_ID" | "FOREIGN";
             documentsPreference: components["schemas"]["DocumentsPreference"];
             kind: components["schemas"]["CustomerKind"];
             contactName: string | null;
@@ -61890,6 +61961,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            country?: string;
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
@@ -61907,6 +61979,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             taxId?: string | null;
             address?: string | null;
+            country?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string | null;
@@ -64454,10 +64527,17 @@ export interface components {
                 taxAuthority: "done" | "todo" | "later";
             };
             canIssue: boolean;
-            /** @description What blocks issuing (empty when canIssue) */
-            missing: ("DETAILS" | "NUMBERING")[];
+            /** @description What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners). */
+            missing: ("DETAILS" | "NUMBERING" | "TAX_IDENTITY")[];
             /** @description MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive. */
             fields: ("address" | "city" | "phone|email")[];
+            /** @description MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853. */
+            taxIdentityFields?: components["schemas"]["TaxIdentityIssuingField"][];
+            /**
+             * Format: date-time
+             * @description MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853.
+             */
+            ownerRemindedAt?: string | null;
             introSeen: boolean;
             hasLogo: boolean;
             /** @description MUT-1633: a signature image is set. Additive since 1.361.0-mut1633. */
@@ -64478,9 +64558,14 @@ export interface components {
              */
             managedBy?: "MALAFAT";
         };
+        /** @enum {string} */
+        TaxIdentityIssuingField: "businessType" | "legalName" | "companyNumber" | "idNumber";
         IssuingMissingItem: {
-            /** @enum {string} */
-            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer";
+            /**
+             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.
+             * @enum {string}
+             */
+            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer" | "taxIdentity";
             /**
              * @description brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
              * @enum {string}
@@ -64530,6 +64615,10 @@ export interface components {
                 currency: {
                     base: string;
                     issuing: string[];
+                    /** @description MUT-667 (ADR-544): the currencies a document may also be issued in, with its shekel equivalent at the official rate (Israel: USD, EUR, JOD), while the profile owner holds `issuing_foreign_currency`; empty otherwise. Since 1.417.0-mut667. */
+                    foreign: string[];
+                    /** @description MUT-667: the official rate of `foreign` (Israel: BOI, the Bank of Israel representative rate); null when `foreign` is empty. Since 1.417.0-mut667. */
+                    rateSource: string | null;
                 };
                 /** @description Document languages offered (a subset of he, ar, en) and the one a new business starts with. */
                 languages: {
@@ -64573,6 +64662,12 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
+                vatTreatments: {
+                    /** @enum {string} */
+                    value: "STANDARD" | "ZERO_RATED_EXPORT";
+                    legendKey: string | null;
+                }[];
             } | null;
         };
         /**
@@ -64626,11 +64721,44 @@ export interface components {
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
             }[];
+            fx: components["schemas"]["IssuedFx"];
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             allocation: components["schemas"]["IssueAllocation"];
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];
         };
+        /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
+        IssuedFx: {
+            /** @description The currency of the legal figures (ILS) */
+            baseCurrency: string;
+            /**
+             * @description Base per 1 unit of the document's currency, 8 decimals
+             * @example 3.65120000
+             */
+            rate: string;
+            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
+            rateDate: string;
+            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
+            source: string;
+            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
+            proposed: {
+                rate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                rateDate: string;
+                source: string;
+            } | null;
+            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
+            netBase: string;
+            /** @description VAT computed in the base currency from `netBase`: the VAT due */
+            vatBase: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            grossBase: string;
+        } | null;
         /** @description MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711. */
         IssueAllocation: {
             /**
@@ -64682,11 +64810,20 @@ export interface components {
             docType: components["schemas"]["IssuedDocType"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             documentDate: string;
+            currency: components["schemas"]["Currency"] & unknown;
             /**
-             * @description Shekels only in v1 (D4)
+             * @description MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.
              * @enum {string}
              */
-            currency: "ILS";
+            vatTreatment?: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667. */
+            fxRateOverride?: {
+                /**
+                 * @description Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)
+                 * @example 3.6512
+                 */
+                rate: string;
+            };
             language: components["schemas"]["DocumentLanguage"];
             /**
              * Format: uuid
@@ -65068,6 +65205,12 @@ export interface components {
             jurisdictionPackVersion: string;
             /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
             printedDueDate: string | null;
+            fx: components["schemas"]["IssuedFx"] & unknown;
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
@@ -71941,6 +72084,16 @@ export interface components {
         TaxIdentityIdNumber: {
             /** @description The full ID number, or null when none is kept. */
             idNumber: string | null;
+        };
+        /** @description MUT-1853 (ADR-541). Since 1.419.0-mut1853. */
+        TaxDetailsReminder: {
+            /**
+             * Format: date-time
+             * @description When the owners were reminded: now, or the earlier reminder of the last 24 hours (then nothing new was sent).
+             */
+            remindedAt: string;
+            /** @description true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent. */
+            sent: boolean;
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];

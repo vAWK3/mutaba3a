@@ -7,6 +7,7 @@ import { allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCAT
 import { IL_STATUTORY_FILE } from './uniform-file/statutory-file.js';
 import { buildPcn874, vatDetailedAvailability } from './pcn874/index.js';
 import { normalizeTaxId } from './tax-id.js';
+import { representativeRateOn } from './representative-rate.js';
 import { ISRAEL_STANDARD_VAT_RATES, standardVatRateOn } from './vat.js';
 import { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './vat-periods.js';
 
@@ -27,20 +28,37 @@ const IL_CASH_LIMITS = {
   verified: false,
 } as const;
 
-/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core. */
+/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core; 1.1.0 (MUT-667) adds foreign currencies; 1.2.0 (MUT-1866) zero-rated export. */
 export const IL_PACK: JurisdictionPack = {
   country: 'IL',
-  version: '1.0.0',
+  version: '1.2.0',
   timezone: 'Asia/Jerusalem',
-  currency: { base: 'ILS', issuing: ['ILS'], issuingLabel: 'shekels (ILS)' },
+  // MUT-667 (ADR-544, 1.1.0): USD, EUR and JOD too (the supported currencies the Bank of Israel publishes a representative
+  // rate for), behind `issuing_foreign_currency`. The Gulf five are not recordable (ADR-166) and have no such rate.
+  currency: { base: 'ILS', issuing: ['ILS'], issuingLabel: 'shekels (ILS)', foreign: { currencies: ['USD', 'EUR', 'JOD'], rateSource: 'BOI', rateOn: representativeRateOn } },
   languages: { available: ['he', 'ar', 'en'], default: 'he' },
   taxId: { normalize: normalizeTaxId, scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
   documentTypes: IL_DOCUMENT_TYPES,
   dealer: IL_DEALER,
   clientNumbering: { defaults: IL_CLIENT_NUMBERING_DEFAULTS },
+  // MUT-1853 (ADR-541, Basel Q2): a business customer's number is required on the tax documents only; receipts and
+  // payment requests print it when saved and never ask.
+  issuing: { customerTaxIdRequiredFor: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE'] },
+  // MUT-1853 (ADR-541, Basel Q3): the type, the legal name and the type's number; never the income-tax track.
+  taxIdentity: {
+    requiredForIssuing: {
+      fields: ['businessType', 'legalName'],
+      numberByType: { COMPANY: 'companyNumber', NONPROFIT: 'companyNumber', PARTNERSHIP: 'companyNumber', LICENSED: 'idNumber', EXEMPT: 'idNumber' },
+    },
+  },
   vat: {
     rateOn: standardVatRateOn,
     perLineExemption: true,
+    // MUT-1866: export of services at 0% (VAT Law section 30(a)(5)); the legend's copy lives in the clients and the PDF labels.
+    treatments: [
+      { value: 'STANDARD', legendKey: null },
+      { value: 'ZERO_RATED_EXPORT', legendKey: 'IL.ZERO_RATED_EXPORT' },
+    ],
     periods: { defaultKind: defaultVatPeriodKind, latestEnded: latestEndedVatPeriod, fromKey: vatPeriodFromKey, dueDate: vatFilingDueDate },
   },
   retention: { years: IL_RETENTION_YEARS },

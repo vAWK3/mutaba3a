@@ -3666,9 +3666,13 @@ export const CustomerSchema = z
     notes: z.string().nullable(),
     /** Default VAT treatment for this customer's items (e.g. OUT_OF_SCOPE for a foreign client). */
     vatTreatment: VatTreatmentSchema.nullable(),
-    /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. */
+    /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
     taxId: z.string().nullable(),
     address: z.string().nullable(),
+    /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). Since 1.418.0-mut1866. */
+    country: z.string().length(2).nullable(),
+    /** MUT-1866: how `taxId` is read: IL_TAX_ID (the Israeli number with its check digit) or FOREIGN (free text, a client abroad). Since 1.418.0-mut1866. */
+    taxIdScheme: z.enum(['IL_TAX_ID', 'FOREIGN']),
     /** MUT-660: null follows the profile default (issuer details’ defaultDocumentsPreference, else ON_PAYMENT). */
     documentsPreference: DocumentsPreferenceSchema.nullable(),
     /** MUT-1621: a person or a business (customers before this read PERSON, or BUSINESS when their number is a company number). Additive since the MUT-1621 contract. */
@@ -3696,9 +3700,11 @@ export const CreateCustomerRequestSchema = z
     phone: phone.optional(),
     notes: notes.optional(),
     vatTreatment: VatTreatmentSchema.optional(),
-    /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. */
-    taxId: z.string().max(20).optional(),
+    /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. MUT-1866: a client abroad (`country` not IL): free text up to 32 characters, kept as typed (trimmed). */
+    taxId: z.string().max(32).optional(),
     address: z.string().trim().max(300).optional(),
+    /** MUT-1866: ISO 3166-1 alpha-2 (upper or lower case); else 422 COUNTRY_INVALID. Omitted = the issuer's country. */
+    country: z.string().max(2).optional(),
     /** MUT-1621: PERSON when omitted. */
     kind: CustomerKindSchema.optional(),
     /** MUT-1621: a business's contact person (1..120); refused with 422 FIELD_NOT_FOR_KIND on a PERSON. */
@@ -3715,8 +3721,11 @@ export const UpdateCustomerRequestSchema = z
     phone: phone.nullable().optional(),
     notes: notes.nullable().optional(),
     vatTreatment: VatTreatmentSchema.nullable().optional(),
-    taxId: z.string().max(20).nullable().optional(),
+    /** MUT-1866: checked against the country the client has after this update (its own, or `country` here). */
+    taxId: z.string().max(32).nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
+    /** MUT-1866: ISO 3166-1 alpha-2, else 422 COUNTRY_INVALID; null = the issuer's country. Moving a client to Israel with a tax number that is not an Israeli one is 422 TAX_ID_INVALID. */
+    country: z.string().max(2).nullable().optional(),
     /** MUT-660: invoicing profiles only, from a person (404 elsewhere); null = the profile default. */
     documentsPreference: DocumentsPreferenceSchema.nullable().optional(),
     /** MUT-1621: switching to PERSON clears the contact name. */
@@ -7689,7 +7698,14 @@ export const IssuingRulesSchema = z
     rulesVersion: z.string().nullable().openapi({ description: 'The jurisdiction pack’s version; null when not live.' }),
     rules: z
       .object({
-        currency: z.object({ base: z.string(), issuing: z.array(z.string()) }).openapi({ description: 'The currency documents are issued in and what an amount is shown in.' }),
+        currency: z
+          .object({
+            base: z.string(),
+            issuing: z.array(z.string()),
+            foreign: z.array(z.string()).openapi({ description: 'MUT-667 (ADR-544): the currencies a document may also be issued in, with its shekel equivalent at the official rate (Israel: USD, EUR, JOD), while the profile owner holds `issuing_foreign_currency`; empty otherwise. Since 1.417.0-mut667.' }),
+            rateSource: z.string().nullable().openapi({ description: 'MUT-667: the official rate of `foreign` (Israel: BOI, the Bank of Israel representative rate); null when `foreign` is empty. Since 1.417.0-mut667.' }),
+          })
+          .openapi({ description: 'The currency documents are issued in and what an amount is shown in.' }),
         languages: z.object({ available: z.array(z.string()), default: z.string() }).openapi({ description: 'Document languages offered (a subset of he, ar, en) and the one a new business starts with.' }),
         taxId: z.object({ scheme: z.string(), pattern: z.string(), maxLength: z.number().int() }).openapi({ description: 'How a typed tax number is masked: the regular expression (source) and the longest length. The server’s check is the authority (422 VAT_ID_INVALID).' }),
         vat: z.object({ perLineExemption: z.boolean() }).openapi({ description: 'Whether one line of a document may be marked VAT-exempt.' }),
@@ -7707,6 +7723,9 @@ export const IssuingRulesSchema = z
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
         clearance: z.object({ kind: z.string() }).nullable().openapi({ description: 'The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none.' }),
+        vatTreatments: z
+          .array(z.object({ value: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']), legendKey: z.string().nullable() }))
+          .openapi({ description: 'MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.' }),
       })
       .nullable(),
   })
@@ -7722,6 +7741,8 @@ export const DueSuggestionSchema = z
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
+/** MUT-1853: a tax identity field issuing needs (the setup's and the 409's `taxIdentityFields`). */
+export const TaxIdentityFieldSchema = z.enum(['businessType', 'legalName', 'companyNumber', 'idNumber']).openapi('TaxIdentityIssuingField');
 /** MUT-1740: GET /v1/issuing/setup's query on a firm managed in Malafat. */
 export const IssuingSetupQuerySchema = z.object({
   language: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The document language `missingItems` is for; default the default document language' }),
@@ -7730,7 +7751,7 @@ export const IssuingSetupQuerySchema = z.object({
 
 const MissingItemSchema = z
   .object({
-    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer']),
+    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.' }),
     source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section' }),
     required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
     fixUrl: z.string().optional().openapi({ description: 'Malafat’s page for it; for a Partner only, when Malafat sent its link templates' }),
@@ -7741,8 +7762,10 @@ export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
-    missing: z.array(z.enum(['DETAILS', 'NUMBERING'])).openapi({ description: 'What blocks issuing (empty when canIssue)' }),
+    missing: z.array(z.enum(['DETAILS', 'NUMBERING', 'TAX_IDENTITY'])).openapi({ description: 'What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners).' }),
     fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
+    taxIdentityFields: z.array(TaxIdentityFieldSchema).optional().openapi({ description: 'MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853.' }),
+    ownerRemindedAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853.' }),
     introSeen: z.boolean(),
     hasLogo: z.boolean(),
     hasSignature: z.boolean().openapi({ description: 'MUT-1633: a signature image is set. Additive since 1.361.0-mut1633.' }),
@@ -7809,7 +7832,24 @@ export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,
     documentDate: IsoDateSchema,
-    currency: z.literal('ILS').openapi({ description: 'Shekels only in v1 (D4)' }),
+    currency: CurrencySchema.openapi({
+      description:
+        'The document\'s currency. ILS; MUT-667 (ADR-544): also the issuing rules\' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original\'s currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667.',
+    }),
+    vatTreatment: z
+      .enum(['STANDARD', 'ZERO_RATED_EXPORT'])
+      .optional()
+      .openapi({
+        description:
+          'MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack\'s export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server\'s default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer\'s, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original\'s), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.',
+      }),
+    fxRateOverride: z
+      .object({ rate: z.string().max(16).openapi({ description: 'Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)', example: '3.6512' }) })
+      .optional()
+      .openapi({
+        description:
+          'MUT-667 (T3b): the person\'s own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667.',
+      }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
     projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
@@ -7974,7 +8014,26 @@ export const CreditNoteFactsSchema = z
   })
   .openapi('CreditNoteFacts');
 
+/** MUT-667 (ADR-544): a foreign-currency document's shekel equivalent and its rate, frozen at issue. */
+export const IssuedFxSchema = z
+  .object({
+    baseCurrency: z.string().openapi({ description: 'The currency of the legal figures (ILS)' }),
+    rate: z.string().openapi({ description: 'Base per 1 unit of the document\'s currency, 8 decimals', example: '3.65120000' }),
+    rateDate: IsoDateSchema.openapi({ description: 'BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date.' }),
+    source: z.string().openapi({ description: 'BOI: the Bank of Israel representative rate. ISSUER: the person\'s own rate (`fxRateOverride`).' }),
+    proposed: z
+      .object({ rate: z.string(), rateDate: IsoDateSchema, source: z.string() })
+      .nullable()
+      .openapi({ description: 'With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI.' }),
+    netBase: AmountSchema.openapi({ description: 'The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take' }),
+    vatBase: AmountSchema.openapi({ description: 'VAT computed in the base currency from `netBase`: the VAT due' }),
+    grossBase: AmountSchema,
+  })
+  .openapi('IssuedFx');
+
 export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
+  fx: IssuedFxSchema.nullable().openapi({ description: 'MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue\'s answer is the truth: the official rate may be published in between. Since 1.417.0-mut667.' }),
+  vatTreatment: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']).openapi({ description: 'MUT-667/MUT-1866: the document\'s VAT treatment. Since 1.417.0-mut667.' }),
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
   warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
@@ -8016,6 +8075,8 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),
   printedDueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed\'s live due date.' }),
+  fx: IssuedFxSchema.nullable().openapi({ description: 'MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667.' }),
+  vatTreatment: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']).openapi({ description: 'MUT-667/MUT-1866: the document\'s VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.' }),
   /** MUT-662 */
   displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request, the plain number otherwise' }),
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
@@ -8651,7 +8712,7 @@ export const ClientVatPeriodsResponseSchema = z
         /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
         recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
-        vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.417.0-mut1323.' }),
+        vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323.' }),
       }),
     ),
   })
@@ -8792,7 +8853,7 @@ export const PeriodStatusResponseSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443.' }),
-    vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.417.0-mut1323.' }),
+    vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323.' }),
   })
   .openapi('PeriodStatusResponse');
 

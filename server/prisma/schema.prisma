@@ -1267,11 +1267,16 @@ model Customer {
   taxId               String?              @db.VarChar(32)
   /// MUT-642: the address printed on issued documents.
   address             String?
+  /// MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). A client abroad holds a free-text
+  /// tax number (scheme FOREIGN) and is invoiced at 0% VAT as export by default.
+  country             String?              @db.VarChar(2)
   /// MUT-660: which documents this client is due; null follows the profile default (IssuerDetails.defaultDocumentsPreference).
   documentsPreference DocumentsPreference?
   /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).
   kind                CustomerKind         @default(PERSON)
   contactName         String?              @db.VarChar(120)
+  /// MUT-1853 (ADR-541, Q5): the country of taxId (ISO 3166-1 alpha-2) for a business abroad; null = home (Israel). A
+  /// foreign number is free-form, never required and never sent to the Tax Authority.
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
@@ -3366,6 +3371,8 @@ model ProfileTaxIdentity {
   laterAt               DateTime?
   /// The owner last opened Business details: an accountant's change after this is marked for them (MUT-1406 AC 11).
   ownerSeenAt           DateTime?
+  /// MUT-1853 (ADR-541, Q4): a bookkeeper last reminded the owners to complete these details (at most once a day).
+  ownerRemindedAt       DateTime?
   version               Int             @default(1)
   createdAt             DateTime
   updatedAt             DateTime
@@ -3676,6 +3683,23 @@ model IssuedDocument {
   dueDate                 String?       @db.VarChar(10)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
+  /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
+  /// document in the base currency (and on every document before). `fxRate` is base per 1 unit of `currency`.
+  baseCurrency            String?       @db.VarChar(3)
+  fxRate                  Decimal?      @db.Decimal(18, 8)
+  /// YYYY-MM-DD: the day the rate was published (BOI), or the document date (ISSUER: the person's own rate).
+  fxRateDate              String?       @db.VarChar(10)
+  /// BOI | ISSUER
+  fxRateSource            String?       @db.VarChar(16)
+  /// Set only when the person set their own rate: the rate proposed to them, its source and date (null when none was available).
+  fxRateProposed          Decimal?      @db.Decimal(18, 8)
+  fxRateProposedSource    String?       @db.VarChar(16)
+  fxRateProposedDate      String?       @db.VarChar(10)
+  netBaseMinor            BigInt?
+  vatBaseMinor            BigInt?
+  grossBaseMinor          BigInt?
+  /// MUT-667/MUT-1866: STANDARD | ZERO_RATED_EXPORT (the pack's vocabulary); null = standard (documents before).
+  vatTreatment            String?       @db.VarChar(24)
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])
@@ -3732,6 +3756,9 @@ model IssuedDocumentLine {
   pricesIncludeVat   Boolean
   vatRateBasisPoints Int
   vatMinor           BigInt
+  /// MUT-667 (ADR-544): the line's net in the base currency (shekels) on a foreign-currency document; the lines add up
+  /// to the document's subtotal in shekels (largest remainder). Null on a base-currency document.
+  netBaseMinor       BigInt?
 
   @@id([documentId, index])
   @@index([organizationId])
@@ -4360,6 +4387,20 @@ model FxDailyRate {
 
   @@id([date, base, quote])
   @@map("fx_daily_rates")
+}
+
+/// MUT-667 (ADR-544): the Bank of Israel representative rate, shekels per 1 unit of `currency`, as published on a day.
+/// Kept for ever (a published rate never changes, and any document can be reproduced). Public reference data: no profile, no person.
+model RepresentativeRate {
+  currency    String   @db.VarChar(3)
+  publishedOn String   @db.VarChar(10)
+  rate        Decimal  @db.Decimal(18, 8)
+  /// `BOI`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([currency, publishedOn])
+  @@map("representative_rates")
 }
 
 /// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).

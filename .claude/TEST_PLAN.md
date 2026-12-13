@@ -4903,6 +4903,18 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 
 The simulator pass itself (AC1) is Basel's step: `docs/operations/tax-authority/uniform-file/README.md`.
 
+## MUT-855 — PAdES B-LT, DSS with revocation data (2026-12-13, ADR-545)
+
+| Layer | File | Covers |
+|---|---|---|
+| Incremental writer | `server/src/issuing/pdf/sign/__tests__/incremental.test.ts` | original bytes are the prefix; every xref entry points at its object; `/Prev` chains; pdf-lib re-reads; two revisions chain; junk after %%EOF refused; DSS: each value once, Flate, VRI entry, ESIC extension; a second DSS update keeps and reuses what is there |
+| Revocation | `revocation.test.ts` | OCSP good / revoked / unknown; forged response; delegated responder with and without id-kp-OCSPSigning; answer not current at signing time; one retry then CRL fallback; CRL listing the certificate; CRL signed by another key; no URL skipped; issuer fetched from caIssuers; 1-hour cache; oversized reply refused while streaming |
+| Levels and policy | `pades.test.ts` | AC1 DSS revision with certs, OCSPs, VRI; AC5 LTV passes after the signer's end with the dev root, fails without anchor, without DSS, after the TSA's end; AC4 original refuses, copy degrades and logs, revoked signer refused (both), boot status error/info; AC8 B-T kill switch makes no revocation call; a later revision changing a page or the catalog is reported, a DSS-only one is not |
+| Routes | `server/src/__tests__/routes-issuing-pdf.test.ts` | original, copy and view copy are B-LT; only the kept original is signed with `original: true` |
+| Evidence | `server/src/scripts/__tests__/signing-check.test.ts` | `signing:check` prints `level B-LT; LTV: ok` |
+
+Not yet: AC6 EU DSS validator report (local Docker, heavy queue) and AC7 Acrobat "LTV enabled" (waits for the CA chain). No release-qa flow: nothing a person sees changes.
+
 ## MUT-641 — signed issued-document PDFs (2026-11-22, ADR-265)
 
 | Layer | File | Covers |
@@ -6532,3 +6544,13 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Detailed VAT report PCN874 (MUT-1323, 2026-12-12)
 `server/src/jurisdictions/il/pcn874/__tests__/export.test.ts`: fixture byte for byte, record widths, header totals = lines, sale types (305/320/330 negative; 300/400 absent), inputs (supplier number, allocation, missing number excluded), availability reasons. `server/src/__tests__/routes-period-downloads-vat-detailed.test.ts` through the app: owner file (ASCII, CRLF, O/S/T/X, X-Excluded-Expenses), accountant same bytes and audit rows, bookkeeper yes / submitter and link no, every refusal reason, bimonthly months, flag off at mint and stream, period status and desk offer. QA: `portal.vat-period.vat-detailed-download`, `portal.client-books.accountant-vat-detailed`. Not covered: the Tax Authority checker (AC6, Basel).
+
+## Tax details required, server (MUT-1853, 2026-12-12)
+`server/src/tax-identity/__tests__/required.test.ts` (gaps per business type, ID or VAT file for dealers, no income-tax track, save and issue rules, foreign number and country formats); `remind.test.ts` (owners with notices on get one push and one mail keyed on the reminder, no name in the push, never throws); `server/src/__tests__/routes-tax-details-required.test.ts` (the feature both ways; POST/PATCH save rule incl. Q6 and moves home/abroad, co-owner and bookkeeper; tax documents refused with no number used, preview never, receipts print a saved number, abroad never asked and never sent for allocation, printed "FR…"; Issue all per item; TAX_IDENTITY in setup and the 409 for owner and bookkeeper, dealer by VAT file; remind role matrix, 24 h window, NOTHING_MISSING, 404 off); `src/hosted/local/__tests__/taxDetailsRequired.test.ts` (signed out on/off, format 41). Recorded QA lives on MUT-1855..1858 (API only here).
+## Issuing in a foreign currency (MUT-667, 2026-12-13)
+`server/src/issuing/__tests__/compose-fx.test.ts` (USD, EUR, JOD three decimals, inclusive prices, discount spread, exempt line, credit note VAT rate, half-up edges, own rate validation and the 10% flag, ILS unchanged); `jurisdictions/il/__tests__/representative-rate.test.ts` (CSV by column, unit multiplier, window around the date, Saturday takes Friday, morning then afternoon, back-dated, Bank down within/after a week, one retry, 4xx, oversize, store-only, never overwritten); `__tests__/routes-issuing-foreign-currency.test.ts` (gate off, issue/preview/read USD, every new column at insert, JOD, FX_RATE_UNAVAILABLE numbers nothing, own rate with and without an official one, FX_RATE_INVALID/NOT_APPLICABLE/FIXED_BY_ORIGINAL, credit note keeps its original's rate, allocation threshold in shekels crossed only by the own rate); `repositories/__tests__/migration-mut667.test.ts`; rules and documents-due cases. Owed: `test:db` (migration on Postgres, immutability triggers), the simulator fixture (MUT-1867). QA flows are recorded in MUT-1868/MUT-1869.
+## Export at 0% VAT and a client's country (MUT-1866, 2026-12-13)
+`server/src/issuing/__tests__/export.test.ts` (who is abroad, default/switch/refusals, credit note keeps it, gate off, zero-rated compose, no allocation number, a free-text number never asks, `customer_country_code`); `__tests__/routes-issuing-export.test.ts` (country stored and read, FOREIGN scheme, COUNTRY_INVALID, TAX_ID_INVALID at home and when moving home, default export with the country on the document, USD export, switch to standard, refusals, credit note, gate off); local format 41 fingerprint. Owed: `test:db` for the migration.
+## PDF and uniform file in shekels (MUT-1867, 2026-12-13)
+`server/src/issuing/pdf/__tests__/model-fx.test.ts` (money by currency, ILS unchanged, rate to 4 decimals, shekel block en/he/ar, issuer rate, export legend, country in the address); `jurisdictions/il/uniform-file/__tests__/export-fx.test.ts` (C100 shekel fields, 1217/1218, D110 net and unit price, zero-rated 1268 = 0 and 1212/1213, JOD receipt D120 in shekels, ILS byte-identical); `__tests__/uniform-file-fixture-fx.test.ts` writes `fixture-fx/`. Existing golden/look/gate PDF tests unchanged and green. Owed: the Tax Authority simulator on `fixture-fx/` (manual).
+

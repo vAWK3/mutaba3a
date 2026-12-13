@@ -422,6 +422,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/profiles/{profileId}/tax-identity/id-number',
   'POST /v1/profiles/{profileId}/tax-identity/later',
   'POST /v1/profiles/{profileId}/tax-identity/seen',
+  // MUT-1853 (ADR-541, Q4): a bookkeeper reminds the owners (session-only, the profile named in the path).
+  'POST /v1/profiles/{profileId}/tax-identity/remind',
   // MUT-1407: an accountant's client numbering and record (session-only, the client named in the path).
   'GET /v1/clients/numbering',
   'PUT /v1/clients/numbering',

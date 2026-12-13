@@ -58,6 +58,9 @@ function totalsBlock(k: Kit, opts: { boxed: boolean; grandSize: number; width: n
     { ...k.rule(opts.boxed ? 2 : 1.5, [0, 4, 0, 4], opts.width) },
     k.pair(vm.grand.label, vm.grand.value, { bold: true, fontSize: opts.grandSize }),
     ...(vm.pricesIncludeVat ? [k.text(vm.labels.vatIncluded, { fontSize: 8, margin: [0, 2, 0, 0] })] : []),
+    // MUT-1867: the shekel equivalent and the rate line under the grand total; the export legend last.
+    ...(vm.shekel ? [k.text(vm.shekel.heading, { bold: true, fontSize: 8, margin: [0, 6, 0, 1] }), ...vm.shekel.rows.map((r) => k.pair(r.label, r.value, { margin: [0, 1, 0, 1] })), k.text(vm.shekel.rate, { fontSize: 8, margin: [0, 2, 0, 0] })] : []),
+    ...(vm.legend ? [k.text(vm.legend, { fontSize: 8, margin: [0, 4, 0, 0] })] : []),
   ];
   const block = { width: opts.width, stack: rows };
   const spacer = { width: '*', text: '' };

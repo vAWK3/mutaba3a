@@ -304,7 +304,8 @@ const statementAiModel: StatementAiModel | null =
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
-const documentSigner = documentSignerFrom(config);
+// MUT-855: a copy that leaves without long-term data (B-T) says so in the log (signature_ltv_degraded).
+const documentSigner = documentSignerFrom(config, { log: { warn: (details, message) => logger.warn(details, message) } });
 // MUT-735 (ADR-281): the route statistics, flushed from live requests (cpu_idle stops timers) and on shutdown.
 const routeMeter = new RouteMeter({ sink: (deltas) => store.usage.addRouteUsage(deltas), now: () => new Date(), logError: (err) => logger.error({ err }, 'route usage flush failed; batch dropped') });
 // MUT-780 (ADR-350): FCM push when FCM_PROJECT_ID is set (the runtime's identity sends; the JSON key is a local fallback);
@@ -423,6 +424,8 @@ const app = createApp({
   reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
+  // MUT-1853 (ADR-541): tax details required, dark unless TAX_DETAILS_REQUIRED.
+  taxDetailsRequired: config.TAX_DETAILS_REQUIRED,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
@@ -536,6 +539,8 @@ const app = createApp({
   registry,
   taxAuthority,
   uniformFileSoftware: { registrationNumber: config.UNIFORM_FILE_REGISTRATION_NUMBER, houseVatId: config.SOFTWARE_HOUSE_VAT_ID, houseName: config.SOFTWARE_HOUSE_NAME },
+  // MUT-667 (ADR-544): official rates for documents in a foreign currency (read only while issuing_foreign_currency is granted).
+  representativeRates: { url: config.BOI_RATES_URL, timeoutMs: config.BOI_RATES_TIMEOUT_MS },
   manualAllocationUrl: config.TAX_AUTHORITY_MANUAL_ALLOCATION_URL ?? null,
   reporter,
   minimumBuild: {
@@ -558,6 +563,10 @@ else {
   // MUT-641 (review): who signs and until when; a certificate near or past its end is said at every start.
   const status = signerStatus(documentSigner, new Date());
   logger[status.level](status.details, status.message);
+  // MUT-855 (D8): one revocation round for the signer chain at start, without holding the boot.
+  if (config.ISSUING_SIGNATURE_LEVEL !== 'B-T' && documentSigner.revocationStatus) {
+    void documentSigner.revocationStatus(new Date()).then((revocation) => logger[revocation.level](revocation.details, revocation.message));
+  }
 }
 if (config.DEVICE_SIGNUP) logger.info('DEVICE_SIGNUP is on; the phone can create an account from an emailed code (MUT-1044)');
 if (config.DEVICE_SIGNUP_CAPTCHA) logger.info('DEVICE_SIGNUP_CAPTCHA is on; a create ask from the phone needs a passing Turnstile token (MUT-1045)');
