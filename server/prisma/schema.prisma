@@ -3874,6 +3874,30 @@ model IssuedDocumentNote {
   @@map("issued_document_notes")
 }
 
+/// MUT-924 (TD-351, ADR-552): the tax authority's clearance of an issued document, one row per document and kind, INSERT-only
+/// (a trigger), kept 7 years with the document. Israel's allocation number is the first kind (IL_ALLOCATION); the kind
+/// is the jurisdiction pack's `clearance.kind`, so another country's clearance is a new kind, not a new column.
+/// Only a granted clearance is a row: a held or refused one rolls the issue back, leaving no document to name.
+/// `issued_documents.allocationNumber` stays and is what readers still use (ADR-552). No foreign keys, like the rest.
+model IssuedDocumentClearance {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  documentId     String   @db.Uuid
+  /// ISO 3166-1 alpha-2 of the pack that cleared it (the document's own `jurisdiction`).
+  jurisdiction   String   @db.VarChar(2)
+  /// The pack's clearance kind, e.g. IL_ALLOCATION.
+  kind           String   @db.VarChar(32)
+  /// What the authority returned: the allocation number (last nine digits) for IL_ALLOCATION.
+  reference      String   @db.VarChar(64)
+  /// API (requested by MTB3A), MANUAL (requested by hand), DERIVED (backfilled from a document's allocation number, source unknown).
+  source         String   @db.VarChar(8)
+  createdAt      DateTime @default(now())
+
+  @@unique([documentId, kind])
+  @@index([organizationId, documentId])
+  @@map("issued_document_clearances")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

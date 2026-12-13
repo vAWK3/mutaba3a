@@ -5,6 +5,7 @@ import type { UserLocale } from '../repositories/ports.js';
 import { runScript } from '../observability/reporter.js';
 import { createScriptReporter } from '../observability/sentry-node.js';
 import { backfillVendors } from './backfill-vendors.js';
+import { DERIVE_IL_CLEARANCES_SQL } from '../issuing/clearance.js';
 import { SENTRY_RULES } from '../observability/sentry-rules.js';
 
 /**
@@ -41,6 +42,15 @@ export async function repairCaptureOrigins(db: PrismaClient): Promise<number> {
  */
 export async function repairPersonalOwnership(db: PrismaClient): Promise<number> {
   return db.$executeRaw`UPDATE "organizations" SET "ownerUserId" = "personalOwnerUserId", "profileType" = 'PERSONAL' WHERE "personalOwnerUserId" IS NOT NULL AND "ownerUserId" IS NULL`;
+}
+
+/**
+ * MUT-924 (ADR-552): an Israeli document the old revision issued meanwhile (or after a rollback) has an allocation number
+ * and no clearance row; the migration's own derive runs again. INSERT-only table, ON CONFLICT DO NOTHING: a clean
+ * database answers 0.
+ */
+export async function deriveClearances(db: PrismaClient): Promise<number> {
+  return db.$executeRawUnsafe(DERIVE_IL_CLEARANCES_SQL);
 }
 
 export interface PersonalProfileBackfill {
@@ -137,6 +147,7 @@ if (isMain) {
       console.log(`post-roll: ${personal.created.length} personal profile(s) backfilled, ${personal.skipped.length} skipped`);
       const stamped = await repairPersonalOwnership(db);
       console.log(`post-roll: ${stamped} personal profile(s) stamped owned + PERSONAL`);
+      console.log(`post-roll: ${await deriveClearances(db)} issued document(s) given their derived clearance`);
       // MUT-254: expenses the old revision wrote (or re-wrote) during the roll get their vendor link.
       // Linked rows only when touched in the last week (a roll and a short rollback); unlinked ones always.
       const vendors = await backfillVendors(db, { relinkSince: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) });

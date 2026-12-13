@@ -6,6 +6,7 @@
 
 ---
 
+- **MUT-924 (2026-12-13):** clearance record: `clearance.test.ts` (kind from the pack, source default, no number or no pack writes nothing, the migration is additive and its INSERT equals post-roll's derive), the issuing store contract on memory and Prisma (manual, API and given numbers write a row; none writes none; held and refused write none and take no number; another profile reads none), Prisma derive (source kept or DERIVED, re-run adds nothing) and INSERT-only (UPDATE, DELETE, TRUNCATE refused), `prisma-purge-tables` (swept before the document, kept by a purge), `rollback-check` (hazard row = DEPLOYMENT row).
 - **MUT-1909 (2026-12-13):** portal History and internal notes: `DocumentHistoryNotes.test.tsx` (closed row, error mark, order, every kind, accountant without addresses, Show all and focus, Retry, `via` once, row flash on a resend, Arabic; notes add, Ctrl+Enter, Escape keeps the draft, counter, failed save with the same key, edit, delete and Undo, accountant); `analytics-taxonomy.test.ts` pins 2.147.0; QA `portal.document-history.history|notes`.
 - **MUT-1827 (2026-12-12):** cheques I pay with, the unbuilt part: server `routes-cheque-read` (notCheque), `routes-payment-account-links` and `rules` (a cheque names a BANK account); portal `WhatPaysSheet`, `useRecordAsPayment`, `ExpenseDrawerCheques`, `BillPaymentRowCheque`, new account and hand-over cases in `BillPayCheques`. QA specs `portal.cheques.{own-cheque-record-as-payment,new-account,payment-photo,details-on-expense}` written, not recorded.
 

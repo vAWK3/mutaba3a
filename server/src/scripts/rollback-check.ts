@@ -97,6 +97,12 @@ export const ROLLBACK_HAZARDS: readonly RollbackHazard[] = [
     count: `SELECT count(*) FROM issued_documents WHERE "baseCurrency" IS NOT NULL`,
     consequence: "an older revision reads foreign-currency documents without their shekel figures: its PDF prints their dollar amounts with ₪, and its uniform file, journal and allocation figures take them as shekels",
   },
+  {
+    ticket: 'MUT-924',
+    migration: '_mut924_',
+    count: `SELECT count(*) FROM issued_document_clearances WHERE kind <> 'IL_ALLOCATION'`,
+    consequence: "an older revision never reads the clearance table, so a clearance of any kind but Israel's allocation number (whose number the document's own column also holds) would be invisible to it",
+  },
 ];
 
 const MIGRATIONS_DIR = 'server/prisma/migrations/';

@@ -8188,6 +8188,24 @@ export interface IssueDocumentInput {
 /** MUT-711 (ADR-273): API = requested by MTB3A (MUT-572); MANUAL = requested by hand on the Tax Authority site. */
 export type AllocationSource = 'API' | 'MANUAL';
 
+/** MUT-924 (ADR-552): where a clearance came from; DERIVED = backfilled from a document's allocation number when its own source is unknown. */
+export type ClearanceSource = AllocationSource | 'DERIVED';
+
+/** MUT-924 (ADR-552): the tax authority's clearance of an issued document, INSERT-only; one per document and kind. */
+export interface IssuedDocumentClearanceRecord {
+  id: string;
+  organizationId: string;
+  documentId: string;
+  /** The country of the pack that cleared it. */
+  jurisdiction: string;
+  /** The pack's `clearance.kind` (Israel: IL_ALLOCATION). */
+  kind: string;
+  /** What the authority returned (Israel: the nine-digit allocation number). */
+  reference: string;
+  source: ClearanceSource;
+  createdAt: Date;
+}
+
 /** MUT-572: what asking for an allocation number came to. `allocated` carries the 9 digits printed on the document. */
 export type AllocationOutcome =
   | { kind: 'allocated'; number: string; source: AllocationSource }
@@ -8278,6 +8296,8 @@ export interface IssuedNumberGap {
 }
 
 export interface IssuingRepository {
+  /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
+  clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;

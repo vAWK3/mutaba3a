@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
@@ -118,6 +119,8 @@ import type {
   DeliveryRowState,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
+  IssuedDocumentClearanceRecord,
+  ClearanceSource,
   CancelPaymentRequestResult,
   IssuingRepository,
   IssuingRetentionAction,
@@ -2354,6 +2357,7 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    clearances: async (organizationId, documentId) => (await this.prisma.issuedDocumentClearance.findMany({ where: { organizationId, documentId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toClearance),
     getById: async (organizationId, id) => {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
@@ -10284,6 +10288,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     netBaseMinor: lineBaseOf(composed, i),
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
+  // MUT-924 (ADR-552): a granted clearance is a row of its own, in the document's transaction (a refused issue leaves none).
+  const clearance = clearanceOf({ jurisdiction: input.jurisdiction, allocationNumber, allocationSource });
+  if (clearance) await tx.issuedDocumentClearance.create({ data: { organizationId, documentId, ...clearance, createdAt: at } });
   const paymentLineRecords = paymentLineRows(paymentLines, lineLinks);
   if (paymentLineRecords.length > 0) await tx.issuedDocumentPaymentLine.createMany({ data: paymentLineRecords.map((l) => paymentLineData(documentId, organizationId, l)) });
   // MUT-735 (ADR-281): metered strictly after the document row, so two requests racing on one key resolve through the
@@ -10295,6 +10302,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
   return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
+}
+
+/** MUT-924: a clearance row as the port's record. */
+function toClearance(row: { id: string; organizationId: string; documentId: string; jurisdiction: string; kind: string; reference: string; source: string; createdAt: Date }): IssuedDocumentClearanceRecord {
+  return { ...row, source: row.source as ClearanceSource };
 }
 
 /** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */

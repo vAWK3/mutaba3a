@@ -718,6 +718,8 @@ export const STORE_ACCESS: StoreAccess = {
     setStartingNumber: { write: 'issuing' },
     issue: { write: 'issuing' },
     getById: { read: 'issuing' },
+    // MUT-924 (ADR-552): a document's clearances, read like the document.
+    clearances: { read: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
