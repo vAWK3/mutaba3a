@@ -47112,7 +47112,7 @@ export interface paths {
         put?: never;
         /**
          * Count business profiles whose printed identity differs from Business details (daily)
-         * @description MUT-1962 (ADR-554). Read-only; counts only. Since 1.426.0-mut1962.
+         * @description MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.
          */
         post: {
             parameters: {
@@ -69007,7 +69007,7 @@ export interface components {
         IssuerDetailsRequest: {
             /** @description The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language. */
             legalName?: string;
-            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.426.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
+            /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY. */
             vatId?: string;
             /** @description MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740. */
             country?: string;
@@ -69121,7 +69121,7 @@ export interface components {
             /** @description Malafat’s page for it; for a Partner only, when Malafat sent its link templates */
             fixUrl?: string;
         };
-        /** @description MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.426.0-mut1962. */
+        /** @description MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962. */
         IssuingIdentity: {
             legalName: string | null;
             businessType: components["schemas"]["BusinessType"];
@@ -69299,6 +69299,11 @@ export interface components {
              */
             vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             allocation: components["schemas"]["IssueAllocation"];
+            /** @description MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer's country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966. */
+            allocationSkipped: {
+                /** @enum {string} */
+                reason: "CUSTOMER_NO_NUMBER" | "NO_CUSTOMER";
+            } | null;
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];

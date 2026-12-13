@@ -137,6 +137,20 @@ describe('the issue drawer for a USD entry (MUT-1868)', () => {
     await waitFor(() => expect(saved).toMatchObject({ country: 'IL' }));
   });
 
+  it('MUT-1958: Abroad is a pick, then Save; picking a country alone saves nothing, and the save carries only the country', async () => {
+    const saves: unknown[] = [];
+    const { user } = portal({
+      country: null,
+      routes: { [`PATCH /v1/customers/${CLIENT_ID}`]: (r) => { saves.push(r.body); return ok(customer('DE')); } },
+    });
+    const drawer = await openDrawer(user);
+    await user.click(await drawer.findByTestId('country-abroad'));
+    await user.selectOptions(drawer.getByTestId('country-select'), 'DE');
+    expect(saves).toHaveLength(0);
+    await user.click(drawer.getByTestId('country-save'));
+    await waitFor(() => expect(saves).toEqual([{ country: 'DE' }]));
+  });
+
   it('AC3 (F4): Change opens the rate field; typing sends fxRateOverride, Done keeps it and counts fx_rate_overridden; an invalid rate disables Done', async () => {
     const seen: Array<Record<string, unknown>> = [];
     const { user } = portal({

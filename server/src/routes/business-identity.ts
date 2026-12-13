@@ -63,7 +63,7 @@ export function businessIdentityJobRoutes(options: { store: LedgerStore; vault: 
       path: BUSINESS_IDENTITY_DRIFT_JOB_PATH,
       tags: ['Issuing'],
       summary: 'Count business profiles whose printed identity differs from Business details (daily)',
-      description: 'MUT-1962 (ADR-554). Read-only; counts only. Since 1.426.0-mut1962.',
+      description: 'MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'The counts', content: { 'application/json': { schema: BusinessIdentityDriftSchema } } },
