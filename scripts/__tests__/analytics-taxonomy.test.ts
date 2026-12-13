@@ -309,6 +309,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.145.0': '97f36a41f80d1f657e48a953d5b4443118d16f198a6dac3a0d9acfae77542e09',
   // MUT-1913 (epic MUT-1261): quick_surface_opened (via; ios, android), the app opened from a widget, the Quick Settings tile, the control or a lock-screen widget.
   '2.146.0': '37304138eaed9ad6abbc5f9b2efb7a23e79380c818fc4ca031e54edd7b3e2bf4',
+  // MUT-1909 (epic MUT-1586): document_history_opened gains via (delivery, row): the Delivery fact's link or the History row.
+  '2.147.0': 'c3ed4d9cf38dda83a7fd9c74755f85e8de5c2c723f5938edfecee0bad0935a89',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -894,7 +896,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
     const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
-    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'] });
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});

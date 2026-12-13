@@ -5332,6 +5332,57 @@
         "DELIVERED": "وصل · {when} · {to}",
         "BOUNCED": "ارتدّ"
       },
+      "history": {
+        "title": "السجل",
+        "showAll": "عرض الكل ({n})",
+        "failed": "لم يُحمَّل السجل.",
+        "today": "اليوم",
+        "yesterday": "أمس",
+        "you": "أنت",
+        "former": "عضو سابق",
+        "ev": {
+          "issued": "صدر",
+          "sent": "أُرسل إلى {to}",
+          "sentEmail": "أُرسل بالبريد",
+          "sentSms": "أُرسل برسالة نصية",
+          "sendFailed": "لم يُرسَل · {to}",
+          "sendFailedNoTo": "لم يُرسَل",
+          "bounced": "تعذّر التسليم · {to}",
+          "bouncedNoTo": "تعذّر تسليم البريد",
+          "shared": "تمّت المشاركة",
+          "downloaded": "نُزّل",
+          "payment": "دفعة {amount}",
+          "paymentVia": "دفعة {amount} · {document}",
+          "paymentReversed": "أُلغيت دفعة {amount}",
+          "writtenOff": "شُطب {amount}",
+          "writeOffUndone": "تراجع عن الشطب {amount}",
+          "writeOffUndoneByPayment": "تراجع عن الشطب {amount} · بدفعة",
+          "credited": "إشعار دائن {number} · {amount}",
+          "cancelled": "أُلغي"
+        },
+        "mark": {
+          "original": "الأصل",
+          "copy": "نسخة"
+        },
+        "a11y": {
+          "byYou": "، بواسطتك",
+          "byName": "، بواسطة {name}"
+        }
+      },
+      "notes": {
+        "title": "ملاحظات داخلية",
+        "addFirst": "إضافة ملاحظة داخلية",
+        "add": "إضافة ملاحظة",
+        "field": "ملاحظة داخلية",
+        "edited": "عُدّلت",
+        "actions": "إجراءات الملاحظة",
+        "deleted": "حُذفت الملاحظة",
+        "failed": "لم تُحفظ. حاول مرة أخرى.",
+        "left": "باقي {n}",
+        "over": "زيادة {n}",
+        "edit": "تعديل",
+        "undo": "تراجع"
+      },
       "facts": {
         "delivery": "التسليم"
       },

@@ -181,6 +181,9 @@ export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
+/** MUT-1909 (epic MUT-1586): a document's log and its internal notes. */
+export type IssuedDocumentEvent = Schemas['IssuedDocumentEvent'];
+export type IssuedDocumentNote = Schemas['IssuedDocumentNote'];
 /** MUT-1435/MUT-1411: send an issued document to a customer by email, and the consent that covers the address. */
 export type SendIssuedDocumentRequest = Schemas['SendIssuedDocumentRequest'];
 export type SentIssuedDocument = Schemas['SentIssuedDocument'];
@@ -1345,6 +1348,22 @@ export const api = {
   mintIssuedZip: (profileId: string, body: Schemas['IssuedZipTicketRequest']) => request<Schemas['IssuedZipTicket']>('POST', '/v1/issued-documents/zip-ticket', { profileId, body }),
   issuedDocument: (profileId: string, documentId: string, signal?: AbortSignal) =>
     request<IssuedDocument>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}`, { profileId, signal }),
+  /** MUT-1909 (server MUT-1598): the document's log, oldest first. */
+  documentEvents: (profileId: string, documentId: string, signal?: AbortSignal) =>
+    request<Schemas['IssuedDocumentEvents']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/events`, { profileId, signal }),
+  /** MUT-1909 (server MUT-1599): the internal notes, oldest first. */
+  documentNotes: (profileId: string, documentId: string, signal?: AbortSignal) =>
+    request<Schemas['IssuedDocumentNotes']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes`, { profileId, signal }),
+  /** The same key returns the same note, so a retry after a dropped connection never makes two. */
+  addDocumentNote: (profileId: string, documentId: string, body: string, idempotencyKey: string) =>
+    request<IssuedDocumentNote>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes`, { profileId, body: { body }, idempotencyKey }),
+  editDocumentNote: (profileId: string, documentId: string, noteId: string, body: string) =>
+    request<IssuedDocumentNote>('PATCH', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes/${encodeURIComponent(noteId)}`, { profileId, body: { body } }),
+  deleteDocumentNote: (profileId: string, documentId: string, noteId: string) =>
+    request<void>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes/${encodeURIComponent(noteId)}`, { profileId }),
+  /** Undo of a delete: the note returns as it was. */
+  restoreDocumentNote: (profileId: string, documentId: string, noteId: string) =>
+    request<IssuedDocumentNote>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes/${encodeURIComponent(noteId)}/restore`, { profileId }),
   /** The totals a document would have; nothing is written and no number is taken. */
   previewDocument: (profileId: string, body: IssueDocumentRequest, signal?: AbortSignal) =>
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),

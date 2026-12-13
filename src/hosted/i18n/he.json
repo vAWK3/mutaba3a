@@ -5257,6 +5257,57 @@
         "DELIVERED": "נמסר · {when} · {to}",
         "BOUNCED": "חזר"
       },
+      "history": {
+        "title": "היסטוריה",
+        "showAll": "הצגת הכול ({n})",
+        "failed": "ההיסטוריה לא נטענה.",
+        "today": "היום",
+        "yesterday": "אתמול",
+        "you": "את/ה",
+        "former": "חבר/ת צוות לשעבר",
+        "ev": {
+          "issued": "הופק",
+          "sent": "נשלח אל {to}",
+          "sentEmail": "נשלח בדוא״ל",
+          "sentSms": "נשלח בהודעת SMS",
+          "sendFailed": "לא נשלח · {to}",
+          "sendFailedNoTo": "לא נשלח",
+          "bounced": "חזר · {to}",
+          "bouncedNoTo": "הדוא״ל חזר",
+          "shared": "שותף",
+          "downloaded": "הורד",
+          "payment": "תשלום {amount}",
+          "paymentVia": "תשלום {amount} · {document}",
+          "paymentReversed": "תשלום בוטל {amount}",
+          "writtenOff": "נמחק {amount}",
+          "writeOffUndone": "ביטול המחיקה {amount}",
+          "writeOffUndoneByPayment": "ביטול המחיקה {amount} · בתשלום",
+          "credited": "חשבונית זיכוי {number} · {amount}",
+          "cancelled": "בוטל"
+        },
+        "mark": {
+          "original": "מקור",
+          "copy": "העתק"
+        },
+        "a11y": {
+          "byYou": ", על ידך",
+          "byName": ", על ידי {name}"
+        }
+      },
+      "notes": {
+        "title": "הערות פנימיות",
+        "addFirst": "הוספת הערה פנימית",
+        "add": "הוספת הערה",
+        "field": "הערה פנימית",
+        "edited": "נערכה",
+        "actions": "פעולות להערה",
+        "deleted": "ההערה נמחקה",
+        "failed": "לא נשמר. אפשר לנסות שוב.",
+        "left": "נשארו {n}",
+        "over": "{n} תווים מעבר",
+        "edit": "עריכה",
+        "undo": "ביטול"
+      },
       "facts": {
         "delivery": "משלוח"
       },

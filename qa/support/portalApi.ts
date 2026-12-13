@@ -32,6 +32,8 @@ const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_
 const RECEIPT_AI_AGREEMENT = consentCatalog.consents.find((c) => c.id === 'receipt_ai')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
+/** MUT-1909: the signed-in person's own id in seeded logs and notes. */
+export const STUB_SELF_ID = 'a0000000-0000-4000-8000-000000000001';
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
 
 /** Today's calendar date in the stub profiles' zone, as the portal computes it (format/dates.ts todayInZone). */
@@ -793,6 +795,33 @@ export interface StubIssuedSeed {
   to?: string | null;
   /** Bulk send skips it: the customer has no email on record. */
   noEmail?: boolean;
+  /** MUT-1909: the document's log (GET …/events), oldest first; none = one ISSUED entry. */
+  events?: StubEventSeed[];
+  /** MUT-1909: the document's internal notes (GET …/notes), oldest first. */
+  notes?: StubNoteSeed[];
+}
+
+/** MUT-1909: one entry of a seeded document's log. `by` is who did it: the viewer, a named colleague, or nobody (the system). */
+export interface StubEventSeed {
+  kind: 'ISSUED' | 'SENT' | 'SEND_FAILED' | 'BOUNCED' | 'SHARED' | 'DOWNLOADED' | 'PAYMENT' | 'PAYMENT_REVERSED' | 'WRITTEN_OFF' | 'WRITE_OFF_UNDONE' | 'CREDITED' | 'CANCELLED';
+  at: string;
+  by?: 'self' | 'system' | string;
+  to?: string | null;
+  channel?: 'EMAIL' | 'SMS' | 'SHARE';
+  copyIndex?: number;
+  amount?: string;
+  number?: number;
+  source?: 'undo' | 'payment';
+}
+
+/** MUT-1909: one seeded internal note. */
+export interface StubNoteSeed {
+  id?: string;
+  body: string;
+  at: string;
+  /** A colleague's name; none = the viewer's own note. */
+  author?: string;
+  editedAt?: string | null;
 }
 
 interface StubIssuing {
@@ -811,6 +840,9 @@ interface StubIssuing {
   refunds?: { id: string; customerId: string; amount: number; refundedOn: string; creditNoteId: string; method: string; reference: string | null }[];
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received; a removed one leaves the list. */
   external: (Record<string, Json> & { id: string; entryKind: string; entryId: string })[];
+  /** MUT-1909: each document's log and notes (deleted notes keep their `deletedAt`). */
+  events?: Map<string, Record<string, Json>[]>;
+  notes?: Map<string, Record<string, Json>[]>;
 }
 const ISSUER_DEFAULTS = { country: 'IL', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', pricesIncludeVat: false, paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true };
 const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const;
@@ -2243,7 +2275,7 @@ export class FakeApi {
       this.customers.push(created);
       return json(created, 201);
     }
-    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents') return this.issuingAnswer(e, resource, id, sub, subId);
+    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents') return this.issuingAnswer(e, resource, id, sub, subId, action);
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
@@ -2751,7 +2783,7 @@ export class FakeApi {
     return json({ steps: state.steps.map((id) => ({ id, done: id === 'invoicing' ? invoicingDone : state.done.has(id) })), dismissed: state.dismissed });
   }
 
-  private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string) {
+  private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string, action?: string) {
     const profileId = e.headers['x-mutaba3a-profile'];
     const profile = this.profiles.find((p) => p.stub.id === profileId);
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
@@ -2779,6 +2811,13 @@ export class FakeApi {
           dueDate: d.dueDate ?? null, overdue: d.overdue ?? false,
           delivery: { state: d.delivery ?? 'NOT_SENT', at: d.delivery && d.delivery !== 'NOT_SENT' ? `${d.documentDate}T11:00:00.000Z` : null, channel: d.delivery === 'SENT' || d.delivery === 'BOUNCED' ? 'EMAIL' : null, to: d.to ?? null, emailState: d.delivery === 'BOUNCED' ? 'BOUNCED' : null, sendCount: d.delivery && d.delivery !== 'NOT_SENT' ? 1 : 0 },
         });
+      });
+      state.events = new Map();
+      state.notes = new Map();
+      (this.issuedSeeds[profileId!] ?? []).forEach((d, i) => {
+        const id = uid(0xd0, 500 + i);
+        if (d.events) state.events!.set(id, d.events.map((ev) => this.eventOf(ev)));
+        if (d.notes) state.notes!.set(id, d.notes.map((n, j) => ({ id: n.id ?? uid(0xc0, 600 + i * 10 + j), body: n.body, author: n.author ? { id: uid(0xa0, 2), name: n.author } : { id: STUB_SELF_ID, name: 'Nour' }, createdAt: n.at, editedAt: n.editedAt ?? null, mine: !n.author, deletedAt: null })));
       });
       this.issuing.set(profileId!, state);
     }
@@ -2815,7 +2854,7 @@ export class FakeApi {
       });
     };
     const { method } = e;
-    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf());
+    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
       if (id === 'setup' && !sub && method === 'GET') return setup();
@@ -2891,7 +2930,7 @@ export class FakeApi {
   }
 
   /** MUT-570: issued documents as the server answers them: 18% VAT, gap-free numbers per type, an Owed per tax invoice. */
-  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = []) {
+  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
     // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
@@ -2989,6 +3028,7 @@ export class FakeApi {
       const d = state.docs.find((x) => x.id === id);
       return d ? json(withFacts(d)) : json(null, 404);
     }
+    if (id && (sub === 'events' || sub === 'notes')) return this.historyAnswer(e, state, id, sub, subId, action);
     if (id && sub === 'pdf') return pdf;
     if (method === 'POST' && !id) {
       if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
@@ -3057,6 +3097,64 @@ export class FakeApi {
       const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0' };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1909: a seeded log entry as the server's serializer writes it. */
+  private eventOf(ev: StubEventSeed): Record<string, Json> {
+    const named = ev.by !== undefined && ev.by !== 'self' && ev.by !== 'system';
+    const self = ev.by === undefined || ev.by === 'self';
+    return {
+      at: ev.at, kind: ev.kind,
+      actorUserId: ev.by === 'system' ? null : self ? STUB_SELF_ID : uid(0xa0, 2),
+      actor: ev.by === 'system' ? null : { id: self ? STUB_SELF_ID : uid(0xa0, 2), name: named ? String(ev.by) : 'Nour' },
+      isSelf: self, channel: ev.channel ?? null, to: ev.to ?? null, copyIndex: ev.copyIndex ?? null,
+      copyMark: ev.copyIndex === undefined ? null : ev.copyIndex === 0 ? 'ORIGINAL' : 'COPY',
+      source: ev.source ?? null, amount: ev.amount ?? null, number: ev.number ?? null, docType: null,
+    };
+  }
+
+  /** MUT-1909: GET …/events and the notes routes (list, add, edit, delete, restore) over each document's seeded rows. */
+  private historyAnswer(e: Logged, state: StubIssuing, id: string, sub: 'events' | 'notes', subId?: string, action?: string) {
+    const doc = state.docs.find((x) => x.id === id);
+    if (!doc) return notFound();
+    const { method } = e;
+    if (sub === 'events') {
+      if (method !== 'GET') return notFound();
+      const seeded = state.events?.get(id);
+      return json({ items: seeded ?? [this.eventOf({ kind: 'ISSUED', at: String(doc.issuedAt) })] });
+    }
+    const all = state.notes?.get(id) ?? [];
+    state.notes?.set(id, all);
+    const live = () => all.filter((n) => !n.deletedAt);
+    const shown = (n: Record<string, Json>) => ({ id: n.id, body: n.body, author: n.author, createdAt: n.createdAt, editedAt: n.editedAt, mine: n.mine });
+    if (!subId) {
+      if (method === 'GET') return json({ items: live().map(shown) });
+      if (method === 'POST') {
+        const body = String(((e.body ?? {}) as { body?: string }).body ?? '').trim();
+        if (body === '' || body.length > 2000) return json({ error: { code: 'VALIDATION_FAILED', message: 'length', details: { reason: 'NOTE_BODY_LENGTH' } } }, 422);
+        const note = { id: uid(0xc0, 900 + all.length), body, author: { id: STUB_SELF_ID, name: 'Nour' }, createdAt: `2026-12-11T${String(10 + all.length).padStart(2, '0')}:00:00.000Z`, editedAt: null, mine: true, deletedAt: null };
+        all.push(note);
+        return json(shown(note), 201);
+      }
+      return notFound();
+    }
+    const note = all.find((n) => n.id === subId);
+    if (!note) return notFound();
+    if (!note.mine) return json({ error: { code: 'FORBIDDEN', message: 'author only', details: { reason: 'NOT_NOTE_AUTHOR' } } }, 403);
+    if (method === 'PATCH') {
+      note.body = String(((e.body ?? {}) as { body?: string }).body ?? '').trim();
+      note.editedAt = '2026-12-11T12:00:00.000Z';
+      return json(shown(note));
+    }
+    if (method === 'DELETE') {
+      note.deletedAt = '2026-12-11T12:00:00.000Z';
+      return { status: 204, body: '' };
+    }
+    if (method === 'POST' && action === 'restore') {
+      note.deletedAt = null;
+      return json(shown(note));
     }
     return notFound();
   }

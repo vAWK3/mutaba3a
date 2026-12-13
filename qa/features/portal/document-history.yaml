@@ -1,0 +1,47 @@
+app: portal
+area: document-history
+title: A document's history and its internal notes, in the rail of the issued document's page (MUT-1909)
+tier: secondary
+# Epic MUT-1586. The page with the new layout (document_actions on): Internal notes always open, the History row closed under them.
+paths:
+  - src/hosted/pages/views/issued/DocumentHistory.tsx
+  - src/hosted/pages/views/issued/DocumentNotes.tsx
+  - src/hosted/pages/views/issued/documentLog.ts
+  - src/hosted/data/documentHistoryQueries.ts
+  - src/hosted/analytics/documentHistory.ts
+  - src/hosted/pages/views/IssuedDocuments.tsx
+features:
+  - id: history
+    title: The History row shows the count and an error mark while the last send bounced, opens in place newest first with who did it, and the Delivery fact opens it
+    tier: secondary
+    tickets: [MUT-1909]
+    steps:
+      - Open a tax invoice whose last send bounced and that has nine entries in its log
+      - Read the History row while it is closed
+      - Click the Delivery fact
+      - Read the entries, then click Show all
+      - Close the History row
+    expect:
+      - The History row reads 9 with an error mark and the entries wait inside it
+      - The Delivery fact opens History in place; the first entry is the bounce, with the address, and no entry has an action
+      - Each entry shows its time, You on your own and the colleague's name on theirs, and a copy reads Copy where the first reads Original
+      - Six entries show first, Show all (9) reveals the other three and goes away
+      - The row closes again and keeps its count and its error mark
+  - id: notes
+    title: Notes are always open above History; add one with Ctrl+Enter, keep a draft with Escape, edit and delete your own with Undo, and a colleague's has no menu
+    tier: secondary
+    tickets: [MUT-1909]
+    steps:
+      - Open a tax invoice with one note of a colleague's
+      - Choose Add a note, type a line, press Enter for a second line and Ctrl+Enter
+      - Choose Add a note, type half a line and press Escape, then choose it again
+      - Open Note actions on your own note, choose Edit, change the text and Save
+      - Open Note actions again and choose Delete, then Undo in the toast
+      - Open the page in Arabic
+    expect:
+      - The group Internal notes shows the colleague's note with their name and no menu, and the row Add a note
+      - The new note joins at the end with You, the time and both lines, and no toast
+      - Escape closes the field and choosing Add a note again brings the half line back
+      - The edited note reads the new text and "edited"
+      - Delete takes the note out with Note deleted and Undo; Undo puts it back in the same place
+      - In Arabic the group reads ملاحظات داخلية and the person line أنت
