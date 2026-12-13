@@ -16,7 +16,7 @@ import { isScope, type Scope } from './scopes.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -62,6 +62,8 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   // MUT-308 (ADR-360): a firm's vendor bills and what it paid on them. Session-only; the routes also need firm features
   // on (409 NOT_A_FIRM). MUT-305 narrows it by role (firm-books §4.2: SUBMITTER none).
   { domain: 'bills', scopes: ['bills:read', 'bills:write'], routes: '/v1/bills*, /v1/bill-payments*, /v1/summaries/payables', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
+  // MUT-1882 (ADR-543): the people directory, who works where. A partner app's key only; the owner edits employees through payroll's door.
+  { domain: 'people', scopes: ['people:read', 'people:write'], routes: '/v1/people/*', apiKey: 'read-write', session: 'none', writerOfRecord: null },
 ];
 
 function granted(access: Access, scope: string): boolean {

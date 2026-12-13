@@ -1,7 +1,9 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma, type PeopleEventType, type PrismaClient } from '@prisma/client';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
+import { peopleEventOfChange } from '../platform/people/events.js';
+import { recordPeopleEvent } from './prisma-people.js';
 import { auditRows } from './prisma.js';
-import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository, PayslipRecord } from './ports.js';
+import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeePatch, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository, PayslipRecord } from './ports.js';
 
 /**
  * MUT-992 (epic MUT-989, ADR-395, ADR-396): payroll on Postgres. Employees and their checklist items in their own tables;
@@ -15,7 +17,21 @@ const isUniqueViolation = (err: unknown): boolean => err instanceof Prisma.Prism
 
 const auditData = (rows: readonly AuditEventInput[], at: Date) => auditRows([...rows], at);
 
-const toEmployee = (row: EmployeeRecord): EmployeeRecord => ({ ...row });
+/** The directory row plus MTB3A's payroll extension, in the shape payroll has always read (MUT-1882). */
+type DirectoryRow = Prisma.DirectoryEmployeeGetPayload<{ include: { payroll: { select: { position: true } } } }>;
+const WITH_PAYROLL = { payroll: { select: { position: true } } } as const;
+
+const toEmployee = (row: DirectoryRow): EmployeeRecord => {
+  const { payroll, ...directory } = row;
+  return { ...directory, position: payroll?.position ?? null };
+};
+
+/** Which event a payroll patch makes; the job title is payroll's own and never reaches the directory's feed. */
+function eventOfPatch(before: { endOn: string | null }, patch: EmployeePatch): PeopleEventType | null {
+  const { position: _position, ...identity } = patch;
+  void _position;
+  return peopleEventOfChange(before, identity);
+}
 
 const toItem = (row: EmployeeChecklistItemRecord): EmployeeChecklistItemRecord => ({ ...row });
 
@@ -86,15 +102,17 @@ async function addMissingItems(tx: Tx, organizationId: string, employeeId: strin
   await tx.employeeChecklistItem.createMany({ data: items.map((item) => ({ organizationId, employeeId, ...item })), skipDuplicates: true });
 }
 
+
 export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
-  const liveEmployee = (tx: Tx | PrismaClient, organizationId: string, employeeId: string) => tx.employee.findFirst({ where: { id: employeeId, organizationId, deletedAt: null } });
+  const liveEmployee = (tx: Tx | PrismaClient, organizationId: string, employeeId: string) => tx.directoryEmployee.findFirst({ where: { id: employeeId, organizationId, deletedAt: null }, include: WITH_PAYROLL });
 
   return {
     createEmployee: async (input): Promise<EmployeeWriteResult> => {
-      const { items, at, audit, ...fields } = input;
+      const { items, at, audit, position, ...fields } = input;
       try {
         const employee = await client().$transaction(async (tx) => {
-          const created = await tx.employee.create({ data: { ...fields, createdAt: at, updatedAt: at } });
+          const created = await tx.directoryEmployee.create({ data: { ...fields, createdAt: at, updatedAt: at, payroll: { create: { organizationId: fields.organizationId, position } } }, include: WITH_PAYROLL });
+          await recordPeopleEvent(tx, created.organizationId, created.id, 'EMPLOYEE_CREATED', at);
           await addMissingItems(tx, created.organizationId, created.id, items);
           await tx.auditEvent.createMany({ data: auditData(audit.map((row) => ({ ...row, entityId: row.entityId ?? created.id })), at) });
           return created;
@@ -109,11 +127,16 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     updateEmployee: async (input): Promise<EmployeeWriteResult> => {
       try {
         return await client().$transaction(async (tx): Promise<EmployeeWriteResult> => {
-          const { count } = await tx.employee.updateMany({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null }, data: { ...input.patch, updatedAt: input.at } });
-          if (count !== 1) return { kind: 'not_found' };
+          const before = await tx.directoryEmployee.findFirst({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null }, select: { endOn: true } });
+          if (!before) return { kind: 'not_found' };
+          const { position, ...identity } = input.patch;
+          await tx.directoryEmployee.update({ where: { id: input.employeeId }, data: { ...identity, updatedAt: input.at } });
+          if (position !== undefined) await tx.employeePayroll.upsert({ where: { employeeId: input.employeeId }, create: { employeeId: input.employeeId, organizationId: input.organizationId, position }, update: { position } });
+          const event = eventOfPatch(before, input.patch);
+          if (event) await recordPeopleEvent(tx, input.organizationId, input.employeeId, event, input.at);
           await addMissingItems(tx, input.organizationId, input.employeeId, input.addItems);
           if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditData(input.audit, input.at) });
-          const employee = await tx.employee.findUniqueOrThrow({ where: { id: input.employeeId } });
+          const employee = await tx.directoryEmployee.findUniqueOrThrow({ where: { id: input.employeeId }, include: WITH_PAYROLL });
           return { kind: 'ok', employee: toEmployee(employee) };
         });
       } catch (err) {
@@ -124,11 +147,12 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
 
     deleteEmployee: async (input) =>
       client().$transaction(async (tx) => {
-        const { count } = await tx.employee.updateMany({
+        const { count } = await tx.directoryEmployee.updateMany({
           where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null },
           data: { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null },
         });
         if (count !== 1) return false;
+        await recordPeopleEvent(tx, input.organizationId, input.employeeId, 'EMPLOYEE_ENDED', input.at);
         if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditData(input.audit, input.at) });
         return true;
       }),
@@ -139,9 +163,9 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     },
 
     listEmployees: async (organizationId) =>
-      (await client().employee.findMany({ where: { organizationId, deletedAt: null }, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }] })).map(toEmployee),
+      (await client().directoryEmployee.findMany({ where: { organizationId, deletedAt: null }, include: WITH_PAYROLL, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }] })).map(toEmployee),
 
-    countActiveEmployees: (organizationId, today) => client().employee.count({ where: { organizationId, deletedAt: null, OR: [{ endOn: null }, { endOn: { gte: today } }] } }),
+    countActiveEmployees: (organizationId, today) => client().directoryEmployee.count({ where: { organizationId, deletedAt: null, OR: [{ endOn: null }, { endOn: { gte: today } }] } }),
 
     listItems: async (organizationId, employeeId) =>
       (await client().employeeChecklistItem.findMany({ where: { organizationId, employeeId }, orderBy: [{ group: 'asc' }, { sortOrder: 'asc' }] })).map(toItem),
@@ -214,7 +238,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     createUploadLink: async (input) =>
       client().$transaction(async (tx) => {
         // The employee's row, locked: two creates for one employee queue here, so the partial unique index never trips.
-        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "directory_employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
         if (locked.length === 0) return { kind: 'not_found' as const };
         await revokeLinks(tx, input.organizationId, input.employeeId, input.at, input.revokedAudit);
         const link = await tx.employeeUploadLink.create({ data: { id: input.id, organizationId: input.organizationId, employeeId: input.employeeId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, createdByUserId: input.createdByUserId, createdAt: input.at } });
@@ -238,7 +262,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
       try {
         return await client().$transaction(async (tx) => {
           // The employee's row, locked: two uploads for one employee queue here, so the partial unique index never trips.
-          const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+          const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "directory_employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
           if (locked.length === 0) return { kind: 'not_found' as const };
           const file = await tx.attachment.findFirst({ where: { id: input.fileId, organizationId: input.organizationId, employeeId: input.employeeId, kind: 'PAYSLIP', deletedAt: null } });
           if (!file) return { kind: 'not_found' as const };
@@ -283,10 +307,10 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     monthStatusOf: async (organizationIds, month, monthStart, monthEnd) => {
       const out = new Map<string, { active: number; withPayslip: number }>();
       if (organizationIds.length === 0) return out;
-      const activeEmployee = { deletedAt: null, startOn: { lte: monthEnd }, OR: [{ endOn: null }, { endOn: { gte: monthStart } }] } satisfies Prisma.EmployeeWhereInput;
+      const activeEmployee = { deletedAt: null, startOn: { lte: monthEnd }, OR: [{ endOn: null }, { endOn: { gte: monthStart } }] } satisfies Prisma.DirectoryEmployeeWhereInput;
       // Two grouped reads however many profiles: the active employees, and the live payslips of active employees.
       const [active, filed] = await Promise.all([
-        client().employee.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, ...activeEmployee }, _count: { _all: true } }),
+        client().directoryEmployee.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, ...activeEmployee }, _count: { _all: true } }),
         client().payslip.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, month, supersededAt: null, withdrawnAt: null, employee: activeEmployee }, _count: { _all: true } }),
       ]);
       for (const row of active) out.set(row.organizationId, { active: row._count._all, withPayslip: 0 });
@@ -299,22 +323,22 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
 
     employeesByIdDigest: async (organizationId, digests) => {
       if (digests.length === 0) return [];
-      const rows = await client().employee.findMany({ where: { organizationId, deletedAt: null, idNumberDigest: { in: [...digests] } }, select: { id: true, idNumberDigest: true } });
+      const rows = await client().directoryEmployee.findMany({ where: { organizationId, deletedAt: null, idNumberDigest: { in: [...digests] } }, select: { id: true, idNumberDigest: true } });
       return rows.flatMap((r) => (r.idNumberDigest ? [{ id: r.id, idNumberDigest: r.idNumberDigest }] : []));
     },
 
     listPurgeable: async (input) =>
-      client().employee.findMany({ where: { endOn: { lte: input.endedOnOrBefore } }, orderBy: [{ endOn: 'asc' }, { id: 'asc' }], take: input.limit, select: { id: true, organizationId: true } }),
+      client().directoryEmployee.findMany({ where: { endOn: { lte: input.endedOnOrBefore } }, orderBy: [{ endOn: 'asc' }, { id: 'asc' }], take: input.limit, select: { id: true, organizationId: true } }),
 
     claimForPurge: async (input) =>
       client().$transaction(async (tx) => {
         // The end day is part of the predicate: a re-hire committed first leaves nothing to claim (the update re-checks it under the row lock).
-        const { count } = await tx.employee.updateMany({
+        const { count } = await tx.directoryEmployee.updateMany({
           where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null, endOn: { lte: input.endedOnOrBefore } },
           data: { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null },
         });
         if (count === 1) return true;
-        return (await tx.employee.count({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } })) === 1;
+        return (await tx.directoryEmployee.count({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } })) === 1;
       }),
 
     listFileKeys: async (organizationId, employeeId) =>
@@ -323,7 +347,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     purgeEmployee: async (input) =>
       client().$transaction(async (tx) => {
         const payslips = await tx.payslip.count({ where: { organizationId: input.organizationId, employeeId: input.employeeId } });
-        const { count } = await tx.employee.deleteMany({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } });
+        const { count } = await tx.directoryEmployee.deleteMany({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } });
         if (count !== 1) return null;
         const files = await tx.attachment.deleteMany({ where: { organizationId: input.organizationId, employeeId: input.employeeId, kind: { in: [...PAYROLL_FILE_KINDS] } } });
         await tx.auditEvent.createMany({ data: auditData([input.audit], input.at) });

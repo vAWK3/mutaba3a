@@ -14,6 +14,7 @@ const client: OAuthClientRecord = {
   id: CLIENT_ID,
   kind: 'CONFIDENTIAL',
   clientName: 'Malafat',
+  provider: 'MALAFAT',
   redirectUris: ['https://office.malafat.app/mtb3a/callback'],
   createdAt: T0,
   lastUsedAt: null,

@@ -41,9 +41,9 @@ describe('MUT-1901 migration (additive)', () => {
     expect(statements).not.toMatch(/"(idNumber|firstName|lastName|phone|email|mobile)"/);
   });
 
-  it('the purge catalog names the tables (before employees) and the plain user columns', () => {
+  it('the purge catalog names the tables (before the directory table) and the plain user columns', () => {
     const tables = PURGE_PROFILE_TABLES as readonly string[];
-    for (const table of ['form101_children', 'form101_attachments', 'form101_versions', 'form101_invitations']) expect(tables.indexOf(table)).toBeLessThan(tables.indexOf('employees'));
+    for (const table of ['form101_children', 'form101_attachments', 'form101_versions', 'form101_invitations']) expect(tables.indexOf(table)).toBeLessThan(tables.indexOf('directory_employees'));
     expect(tables.indexOf('form101_children')).toBeLessThan(tables.indexOf('form101_versions'));
     expect(PURGE_UNKEYED_USER_COLUMNS).toEqual(expect.arrayContaining(['form101_versions.createdByUserId', 'form101_versions.reviewedByUserId', 'form101_invitations.createdByUserId']));
   });

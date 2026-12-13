@@ -5,9 +5,9 @@ info:
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -129,6 +129,11 @@ components:
       in: header
       name: X-Job-Token
       description: The nightly Cloud Scheduler job (MUTABA3A_JOB_TOKEN, MUT-360). Opens /jobs/* only.
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+      description: A partner app’s backend (MTHOOL_SERVICE_TOKEN, MUT-1881). Opens /partner/v1/* for that app only.
     googleOidc:
       type: http
       scheme: bearer
@@ -1226,6 +1231,7 @@ components:
                 - ADMIN_UNAUTHORIZED
                 - INVALID_WEBHOOK_SIGNATURE
                 - JOB_UNAUTHORIZED
+                - SERVICE_UNAUTHORIZED
                 - INVALID_CREDENTIALS
                 - SIGN_IN_CODE_WRONG
                 - SIGN_IN_CODE_EXPIRED
@@ -1322,6 +1328,7 @@ components:
                 - MAILER_NOT_CONFIGURED
                 - SMS_NOT_CONFIGURED
                 - JOBS_NOT_CONFIGURED
+                - PARTNER_SERVICE_NOT_CONFIGURED
                 - OAUTH_NOT_CONFIGURED
                 - FX_RATES_UNAVAILABLE
                 - SIGNING_NOT_CONFIGURED
@@ -5751,6 +5758,8 @@ components:
         - audit:read
         - expenses:read
         - firm:write
+        - people:read
+        - people:write
     Integration:
       type: object
       nullable: true
@@ -5759,9 +5768,7 @@ components:
           type: string
           format: uuid
         provider:
-          type: string
-          enum:
-            - MALAFAT
+          $ref: "#/components/schemas/IntegrationProvider"
         externalTenantId:
           type: string
         displayName:
@@ -5786,6 +5793,12 @@ components:
         - status
         - connectedAt
         - disconnectedAt
+    IntegrationProvider:
+      type: string
+      enum:
+        - MALAFAT
+        - MTHOOL
+      description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
     SyncMembersResponse:
       type: object
       properties:
@@ -5851,9 +5864,7 @@ components:
       type: object
       properties:
         provider:
-          type: string
-          enum:
-            - MALAFAT
+          $ref: "#/components/schemas/IntegrationProvider"
         externalTenantId:
           type: string
           minLength: 1
@@ -6157,6 +6168,7 @@ components:
       type: string
       enum:
         - MALAFAT
+        - MTHOOL
     ImportRow:
       oneOf:
         - type: object
@@ -28695,6 +28707,65 @@ components:
       required:
         - review
         - mail
+    ProvisionPartnerProfileResponse:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+          description: The business id every app maps its tenant to (ADR-543 d1).
+        created:
+          type: boolean
+          description: True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).
+        integration:
+          $ref: "#/components/schemas/Integration"
+      required:
+        - profileId
+        - created
+        - integration
+    ProvisionPartnerProfileRequest:
+      type: object
+      properties:
+        externalTenantId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The app’s own tenant id for this business; the key the profile is found by on every later call.
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The business name, used only when a profile is created.
+        defaultCurrency:
+          $ref: "#/components/schemas/Currency"
+        timezone:
+          type: string
+          minLength: 1
+          default: Asia/Jerusalem
+      required:
+        - externalTenantId
+        - displayName
+    PartnerEntitlements:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        entitlements:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              granted:
+                type: boolean
+            required:
+              - key
+              - granted
+      required:
+        - profileId
+        - entitlements
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -29162,6 +29233,32 @@ components:
       required:
         - grant
         - revoked
+    OperatorConnectPartnerResponse:
+      type: object
+      properties:
+        integration:
+          $ref: "#/components/schemas/Integration"
+        created:
+          type: boolean
+          description: False when this tenant was already connected (idempotent).
+      required:
+        - integration
+        - created
+    OperatorConnectPartnerRequest:
+      type: object
+      properties:
+        externalTenantId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The partner app’s own tenant id. Stable; never a hostname.
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - externalTenantId
+        - displayName
     OperatorUsageOverview:
       type: object
       properties:
@@ -36541,6 +36638,192 @@ components:
       required:
         - month
         - items
+    DirectoryEmployeePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryEmployee"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    DirectoryEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The employee id every app keys its own data by; the id payroll already uses.
+        businessId:
+          type: string
+          format: uuid
+          description: The MTB3A profile the person works for.
+        firstName:
+          type: string
+        lastName:
+          type: string
+        idNumberLast4:
+          type: string
+          nullable: true
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - ENDED
+          description: ENDED once the end day has passed on the business’s calendar.
+        linkedUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The person’s MTB3A account, when they have one.
+        jurisdiction:
+          type: string
+          example: IL
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - businessId
+        - firstName
+        - lastName
+        - idNumberLast4
+        - startOn
+        - endOn
+        - status
+        - linkedUserId
+        - jurisdiction
+        - createdAt
+        - updatedAt
+    CreateDirectoryEmployeeRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        idNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+          description: An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Sealed on arrival; never returned, logged or sent in an event.
+        idNumberType:
+          $ref: "#/components/schemas/IdNumberType"
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        jurisdiction:
+          type: string
+          pattern: ^[A-Z]{2}$
+          default: IL
+        linkedUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Must be a member of the profile.
+      required:
+        - firstName
+        - lastName
+        - startOn
+    UpdateDirectoryEmployeeRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        idNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+          description: An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Sealed on arrival; never returned, logged or sent in an event.
+        idNumberType:
+          $ref: "#/components/schemas/IdNumberType"
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        linkedUserId:
+          type: string
+          nullable: true
+          format: uuid
+    PeopleEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PeopleEvent"
+        next:
+          type: integer
+          description: Pass as `after` to continue; equals `after` when nothing is new.
+      required:
+        - items
+        - next
+    PeopleEvent:
+      type: object
+      properties:
+        seq:
+          type: integer
+          description: Orders the feed; pass the last one you handled as `after`.
+        type:
+          type: string
+          enum:
+            - employee.created
+            - employee.updated
+            - employee.ended
+        employeeId:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - seq
+        - type
+        - employeeId
+        - businessId
+        - occurredAt
     TaxIdentity:
       type: object
       properties:
@@ -43978,6 +44261,15 @@ paths:
       summary: Validate the API key and describe its organization, scopes and binding
       security:
         - apiKey: []
+      parameters:
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/IntegrationProvider"
+              - description: "Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881."
+          required: false
+          description: "Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881."
+          name: provider
+          in: query
       responses:
         "200":
           description: Credential is valid
@@ -44247,6 +44539,15 @@ paths:
       description: Financial history and external references are preserved (plan §10.4). The calling API key is revoked; the response is the last one it can make.
       security:
         - apiKey: []
+      parameters:
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/IntegrationProvider"
+              - description: "Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881."
+          required: false
+          description: "Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881."
+          name: provider
+          in: query
       responses:
         "200":
           description: Disconnected
@@ -67011,6 +67312,121 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles:
+    post:
+      tags:
+        - Partner apps
+      summary: Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
+      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvisionPartnerProfileRequest"
+      responses:
+        "200":
+          description: The tenant already had a profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionPartnerProfileResponse"
+        "201":
+          description: A profile was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionPartnerProfileResponse"
+        "401":
+          description: SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "ORGANIZATION_MISMATCH: the tenant is connected to a profile that was disconnected, or a concurrent call made it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/entitlements:
+    get:
+      tags:
+        - Partner apps
+      summary: What a profile is entitled to, by key, for a partner app (ADR-514 d4)
+      description: "The profile must be connected to this app. A key nothing grants (or an unknown one) is `granted: false`. Apps may cache the answer; this server wins on conflict."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile (the business id the app maps its tenant to).
+          required: true
+          description: The MTB3A profile (the business id the app maps its tenant to).
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: "Ask for one key. An unknown key answers `granted: false`."
+          required: false
+          description: "Ask for one key. An unknown key answers `granted: false`."
+          name: key
+          in: query
+      responses:
+        "200":
+          description: The keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEntitlements"
+        "401":
+          description: SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The profile is not connected to this app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/signup-reviews:
     get:
       tags:
@@ -67915,6 +68331,134 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/integrations/{provider}:
+    put:
+      tags:
+        - Operator
+      summary: Connect a profile to a partner app’s tenant (MUT-1881, ADR-543)
+      description: "The operator-run service connection: no partner key is involved. Idempotent for the same tenant; a different tenant on a connected profile, or a tenant held by another profile, is 409 ORGANIZATION_MISMATCH. A Personal profile is 409 PERSONAL_PROFILE. Audited."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorConnectPartnerRequest"
+      responses:
+        "200":
+          description: Already connected to this tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorConnectPartnerResponse"
+        "201":
+          description: Connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorConnectPartnerResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: ORGANIZATION_MISMATCH or PERSONAL_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation:
+    post:
+      tags:
+        - Operator
+      summary: Let a partner app act for each member of a connected firm, or stop it (MUT-1881)
+      description: The per-firm switch of ADR-254 for any partner app; the Malafat route above is its older twin. Off ends every member’s connection for this firm at once. Audited.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMalafatDelegationRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMalafatDelegation"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT with details.reason NOT_PARTNER_CONNECTED: no CONNECTED integration of this app on the profile"
           content:
             application/json:
               schema:
@@ -75720,6 +76264,554 @@ paths:
                 $ref: "#/components/schemas/PayrollMonthStatus"
         "404":
           description: Payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/people/employees:
+    get:
+      tags:
+        - People
+      summary: "The people directory: who works for this business (MUT-1882)"
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The `nextCursor` of the previous page.
+          required: false
+          description: The `nextCursor` of the previous page.
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployeePage"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - People
+      summary: Add an employee to the directory (MUT-1882)
+      description: The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDirectoryEmployeeRequest"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed (an ID number, a day, END_BEFORE_START, LINKED_USER_NOT_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/people/employees/{employeeId}:
+    get:
+      tags:
+        - People
+      summary: One employee (MUT-1882)
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: The employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - People
+      summary: Edit, end or reopen an employee (MUT-1882)
+      description: An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDirectoryEmployeeRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/people/events:
+    get:
+      tags:
+        - People
+      summary: The directory’s change feed (MUT-1882)
+      description: "employee.created, employee.updated and employee.ended, oldest first, after the `seq` you last handled. Ids and a type only: fetch the employee by id. An app keeps its own copy of the fields it shows."
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+            default: 0
+            description: The `seq` of the last event you handled; 0 from the start.
+          required: false
+          description: The `seq` of the last event you handled; 0 from the start.
+          name: after
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeopleEventPage"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/people/employees:
+    get:
+      tags:
+        - People
+      summary: "The people directory: who works for this business (MUT-1882)"
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The `nextCursor` of the previous page.
+          required: false
+          description: The `nextCursor` of the previous page.
+          name: cursor
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployeePage"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - People
+      summary: Add an employee to the directory (MUT-1882)
+      description: The ID number is sealed on arrival and never returned. A business with the same ID number already is 409 ID_NUMBER_TAKEN. Records `employee.created`. MTB3A’s payroll paperwork for the person starts the first time payroll opens them.
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDirectoryEmployeeRequest"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed (an ID number, a day, END_BEFORE_START, LINKED_USER_NOT_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/people/employees/{employeeId}:
+    get:
+      tags:
+        - People
+      summary: One employee (MUT-1882)
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
+      responses:
+        "200":
+          description: The employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - People
+      summary: Edit, end or reopen an employee (MUT-1882)
+      description: An end day set for the first time records `employee.ended`; any other change records `employee.updated`; null `endOn` reopens (a re-hire).
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDirectoryEmployeeRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryEmployee"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/people/events:
+    get:
+      tags:
+        - People
+      summary: The directory’s change feed (MUT-1882)
+      description: "employee.created, employee.updated and employee.ended, oldest first, after the `seq` you last handled. Ids and a type only: fetch the employee by id. An app keeps its own copy of the fields it shows."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+            default: 0
+            description: The `seq` of the last event you handled; 0 from the start.
+          required: false
+          description: The `seq` of the last event you handled; 0 from the start.
+          name: after
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          required: true
+          description: The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.
+          name: x-tenant-id
+          in: header
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeopleEventPage"
+        "401":
+          description: Missing, malformed, unknown, revoked or expired key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The key lacks the scope
           content:
             application/json:
               schema:

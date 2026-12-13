@@ -7,7 +7,7 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName, projectsOff } from '../projects/rules.js';
 import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
-import type { JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
+import type { IntegrationProvider, JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
 import {
   CreateProjectRequestSchema,
   IfMatchHeaderSchema,
@@ -343,7 +343,7 @@ async function mustGet(store: LedgerStore, organizationId: string, id: string): 
   return project;
 }
 
-async function findByReference(store: LedgerStore, organizationId: string, reference: { provider: 'MALAFAT'; externalId: string }) {
+async function findByReference(store: LedgerStore, organizationId: string, reference: { provider: IntegrationProvider; externalId: string }) {
   const ref = await store.externalReferences.findByExternalId(organizationId, reference.provider, 'PROJECT', reference.externalId);
   if (!ref) return null;
   const project = await store.projects.getById(organizationId, ref.entityId);

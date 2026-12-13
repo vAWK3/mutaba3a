@@ -37,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -82,6 +82,7 @@ export function harness(
     // MUT-1374: the desk's sweep needs the job token too; `push` is the operators' (and a person's) phones.
     ...(options.supportDesk ? { supportDesk: true, jobToken: NEWS_JOB_TOKEN } : {}),
     ...(options.push ? { push: options.push } : {}),
+    ...(options.partnerServiceTokens ? { partnerServiceTokens: options.partnerServiceTokens } : {}),
     ...(options.supportEvents ? { supportEvents: options.supportEvents } : {}),
     ...(options.supportPublicLimiter ? { supportPublicLimiter: options.supportPublicLimiter } : {}),
     // MUT-1244: the draft model (a fake), its limiter and the guides it reads.

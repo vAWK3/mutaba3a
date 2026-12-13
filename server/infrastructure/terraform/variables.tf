@@ -1082,3 +1082,9 @@ variable "store_links_file" {
   type        = string
   default     = "../../../config/store-links.json"
 }
+
+variable "mthool_service_token_secret" {
+  description = "MUT-1881 (ADR-547): the id of the EXISTING Secret Manager secret holding Mthool's service token (production: mthool-service-token, created by hand, not by Terraform). Set, it is read as data, the API's service account may access it, and it reaches Cloud Run as MTHOOL_SERVICE_TOKEN, opening /partner/v1/MTHOOL/*. Empty (default) = no token mounted, the Mthool door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}

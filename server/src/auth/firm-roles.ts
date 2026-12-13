@@ -48,6 +48,8 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
   // MUT-305 R2: every writability domain has a row. A session never holds `integration`. Owners and bookkeepers issue
   // (Basel, 2026-11-29; overrides MUT-723 D1/D3's "only partners issue" for MTB3A's roles).
   { domain: 'integration', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
+  // MUT-1882: the people directory is a partner key's door; a session reaches those people through payroll.
+  { domain: 'people', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
   { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
 ];
 

@@ -50,6 +50,8 @@ export { LinkIcon } from './LinkIcon';
 export { LockIcon } from './LockIcon';
 export { LogoutIcon } from './LogoutIcon';
 export { MatterIcon } from './MatterIcon';
+export { MissingIcon } from './MissingIcon';
+export { MissingRtlIcon } from './MissingRtlIcon';
 export { MoveIcon } from './MoveIcon';
 export { NeedsReviewIcon } from './NeedsReviewIcon';
 export { OfficeWroteIcon } from './OfficeWroteIcon';

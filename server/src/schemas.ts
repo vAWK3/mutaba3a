@@ -120,10 +120,13 @@ export const ApiKeySummarySchema = z
   })
   .openapi('ApiKeySummary');
 
+/** MUT-1881: the partner apps this core hosts. External references carry either provider (ProviderSchema); only Malafat has entities to link today. */
+export const IntegrationProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881).' });
+
 export const IntegrationSchema = z
   .object({
     id: z.string().uuid(),
-    provider: z.enum(['MALAFAT']),
+    provider: IntegrationProviderSchema,
     externalTenantId: z.string(),
     displayName: z.string(),
     status: z.enum(['CONNECTED', 'DISCONNECTED']),
@@ -149,7 +152,7 @@ export const IntegrationStatusResponseSchema = z
 
 export const BindIntegrationRequestSchema = z
   .object({
-    provider: z.enum(['MALAFAT']),
+    provider: IntegrationProviderSchema,
     /** The calling system's own tenant identifier. Stable; never a hostname. */
     externalTenantId: z.string().min(1).max(128),
     displayName: z.string().min(1).max(200),
@@ -3604,7 +3607,7 @@ export const RenamePasskeyRequestSchema = z
 
 // ---- Milestone 2: customers, projects, import --------------------------------
 
-export const ProviderSchema = z.enum(['MALAFAT']).openapi('Provider');
+export const ProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('Provider');
 export const EntityStatusSchema = z.enum(['ACTIVE', 'ARCHIVED']).openapi('EntityStatus');
 
 export const ExternalReferenceSchema = z
@@ -7358,6 +7361,36 @@ export const OperatorMalafatDelegationRequestSchema = z
       .openapi({ description: 'MUT-726: the Malafat origins (https://host) a Tax Authority connect started from Malafat may return to; omitted = unchanged. Since 1.391.0-mut726.' }),
   })
   .openapi('OperatorMalafatDelegationRequest');
+
+/** MUT-1881 (ADR-543): the operator connects a profile to a partner app's tenant. */
+export const OperatorConnectPartnerRequestSchema = z
+  .object({
+    externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The partner app’s own tenant id. Stable; never a hostname.' }),
+    displayName: z.string().trim().min(1).max(200),
+  })
+  .openapi('OperatorConnectPartnerRequest');
+
+export const OperatorConnectPartnerResponseSchema = z
+  .object({ integration: IntegrationSchema, created: z.boolean().openapi({ description: 'False when this tenant was already connected (idempotent).' }) })
+  .openapi('OperatorConnectPartnerResponse');
+
+/** MUT-1881 (ADR-543 d1): a partner app's backend, at its first sign-up, asks for the business's profile. */
+export const ProvisionPartnerProfileRequestSchema = z
+  .object({
+    externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
+    displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
+    defaultCurrency: CurrencySchema.default('ILS'),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
+  })
+  .openapi('ProvisionPartnerProfileRequest');
+
+export const ProvisionPartnerProfileResponseSchema = z
+  .object({
+    profileId: z.string().uuid().openapi({ description: 'The business id every app maps its tenant to (ADR-543 d1).' }),
+    created: z.boolean().openapi({ description: 'True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).' }),
+    integration: IntegrationSchema,
+  })
+  .openapi('ProvisionPartnerProfileResponse');
 
 export const OperatorMalafatDelegationSchema = z
   .object({

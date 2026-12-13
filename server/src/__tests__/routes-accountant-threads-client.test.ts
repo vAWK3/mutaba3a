@@ -120,7 +120,8 @@ describe("the accountant's push and mail for a client's message (AC3)", () => {
     expect(accountantPushes(d)).toHaveLength(1);
     expect(accountantMails(d)).toHaveLength(1);
     const [push] = accountantPushes(d);
-    expect(push!.body).toBe('New message from a client');
+    // MUT-1815: the client's business by name, never the text.
+    expect(push!.body).toBe('New message from Studio');
     expect(push!.body).not.toContain('1200');
     expect(push!.data).toMatchObject({ kind: 'accountant_thread_reply', threadId, profileId: d.book });
     const [mail] = accountantMails(d);

@@ -2336,27 +2336,31 @@ const previewOf = (lines: readonly string[]) => {
   const first = lines.find((l) => l.trim().length > 0) ?? '';
   return first.length > PREVIEW_CHARS ? `${first.slice(0, PREVIEW_CHARS - 1)}…` : first;
 };
+/** MUT-1815: the sender's name, or the generic words when there is none (never an empty «من»). */
+const nameOr = (name: string, generic: string) => name.trim() || generic;
+/** Arabic and Hebrew: the name isolated (a Latin name's punctuation stays with it), or the generic words. */
+const rtlNameOr = (name: string, generic: string) => (name.trim() ? isolate(name.trim()) : generic);
 const accountantMessage: Copy<'accountant-message'> = {
   ar: ({ accountantName, lines, link, offLink }) => ({
-    subject: `رسالة من ${accountantName}`,
+    subject: `رسالة من ${rtlNameOr(accountantName, 'محاسبك')}`,
     preheader: previewOf(lines),
-    headline: `رسالة من ${accountantName}`,
+    headline: `رسالة من ${rtlNameOr(accountantName, 'محاسبك')}`,
     intro: lines.map((line) => [line]),
     action: { label: 'افتح الرسالة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ accountantName, lines, link, offLink }) => ({
-    subject: `A message from ${accountantName}`,
+    subject: `A message from ${nameOr(accountantName, 'your accountant')}`,
     preheader: previewOf(lines),
-    headline: `A message from ${accountantName}`,
+    headline: `A message from ${nameOr(accountantName, 'your accountant')}`,
     intro: lines.map((line) => [line]),
     action: { label: 'Open the message', href: link },
     optOut: categoryOptOut('en', offLink),
   }),
   he: ({ accountantName, lines, link, offLink }) => ({
-    subject: `הודעה מ${accountantName}`,
+    subject: accountantName.trim() ? `הודעה מ-${isolate(accountantName.trim())}` : 'הודעה מרואה החשבון',
     preheader: previewOf(lines),
-    headline: `הודעה מ${accountantName}`,
+    headline: accountantName.trim() ? `הודעה מ-${isolate(accountantName.trim())}` : 'הודעה מרואה החשבון',
     intro: lines.map((line) => [line]),
     action: { label: 'פתיחת ההודעה', href: link },
     optOut: { text: '', label: 'הפסקת המיילים האלה', href: offLink, after: '' },
@@ -2364,31 +2368,31 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
- * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name and one link, never
- * the text (a mail covers every message of the next 15 minutes). Draft: arabic-copy-pass checker clean, waits for Basel or
- * a native reviewer. The footer is the accountant-notices category's way out.
+ * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name (MUT-1815: or the
+ * client's own) and one link, never the text (a mail covers every message of the next 15 minutes). ar/he approved by Basel
+ * 2026-12-13 (MUT-1815). The footer is the accountant-notices category's way out.
  */
 const clientMessage: Copy<'client-message'> = {
   ar: ({ profileName, link, offLink }) => ({
-    subject: `رسالة جديدة من ${profileName}`,
+    subject: `رسالة جديدة من ${rtlNameOr(profileName, 'عميل')}`,
     preheader: 'افتح المحادثة',
-    headline: `رسالة جديدة من ${profileName}`,
+    headline: `رسالة جديدة من ${rtlNameOr(profileName, 'عميل')}`,
     intro: [],
     action: { label: 'افتح المحادثة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
   en: ({ profileName, link, offLink }) => ({
-    subject: `New message from ${profileName}`,
+    subject: `New message from ${nameOr(profileName, 'a client')}`,
     preheader: 'Open the conversation',
-    headline: `New message from ${profileName}`,
+    headline: `New message from ${nameOr(profileName, 'a client')}`,
     intro: [],
     action: { label: 'Open the conversation', href: link },
     optOut: categoryOptOut('en', offLink),
   }),
   he: ({ profileName, link, offLink }) => ({
-    subject: `הודעה חדשה מ-${profileName}`,
+    subject: profileName.trim() ? `הודעה חדשה מ-${isolate(profileName.trim())}` : 'הודעה חדשה מלקוח',
     preheader: 'פתיחת השיחה',
-    headline: `הודעה חדשה מ-${profileName}`,
+    headline: profileName.trim() ? `הודעה חדשה מ-${isolate(profileName.trim())}` : 'הודעה חדשה מלקוח',
     intro: [],
     action: { label: 'פתיחת השיחה', href: link },
     optOut: categoryOptOut('he', offLink),
