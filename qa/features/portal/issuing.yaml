@@ -97,3 +97,12 @@ features:
     expect:
       - The card reads Missing: Business type · Legal name, has no input, and Issue the tax invoice is disabled while Preview the PDF stays
       - The reminder is sent once (POST tax-identity/remind) and the button gives way to Reminder sent · HH:mm (24-hour)
+  - id: drawer-notes-label
+    title: The issue drawer's Notes field carries a real label in Arabic, with no missing-translation warning
+    tier: secondary
+    tickets: [MUT-1959]
+    steps:
+      - Open the portal in Arabic, then To issue, and choose Issue on an owed
+      - Read the label of the notes field in the drawer
+    expect:
+      - The field is labelled ملاحظات, not a key name, and the console holds no "Translation not a string" warning

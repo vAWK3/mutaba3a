@@ -1,3 +1,8 @@
+## 2026-12-13 — The issue drawer's Notes label is a label again (MUT-1959, regression from MUT-1909)
+- Why: MUT-1909 added `hosted.issue.notes` as an object (the document page's internal notes) while the same JSON object already held `hosted.issue.notes` as the drawer's printed-notes string. The later duplicate key won, so `t('hosted.issue.notes')` in the drawer logged "Translation not a string" and showed no label, in ar, en and he.
+- Fix: the printed-notes label has its own key, `hosted.issue.printedNotes` (ar «ملاحظات», en Notes, he «הערות», the old values). The internal notes keep `hosted.issue.notes.*`, untouched.
+- Files: `src/hosted/components/IssueDocumentDrawer.tsx`, `src/hosted/i18n/{ar,en,he}.json`, `src/hosted/i18n/__tests__/keyCollisions.test.ts`, `qa/features/portal/issuing.yaml`, `qa/specs/portal/issuing.spec.ts`.
+
 ## 2026-12-13 — Live SHAAM sandbox run with Basel: allocation numbers end to end, and the received-number check (MUT-1922, MUT-574, epic MUT-566)
 - Why: MUT-1922's approved case had never run on the real sandbox (headless consent fails). Basel connected the profile in his own browser.
 - Setup: local API on :8787 from main bc7ebf98b-era code with production's feature flags (derived from `production.tfvars`; MUT-1950 makes this the default), TAX_AUTHORITY_ENV=sandbox, software number 987654321. The local portal ran on :5175. Business profile with VAT number 199999996 (sandbox test user, one-time code 123456); customer 777777715.

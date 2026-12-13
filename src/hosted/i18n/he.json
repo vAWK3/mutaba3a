@@ -5088,7 +5088,7 @@
       },
       "reference": "אסמכתא",
       "receivedOn": "התקבל בתאריך",
-      "notes": "הערות",
+      "printedNotes": "הערות",
       "net": "סה״כ לפני מע״מ",
       "vat": "מע״מ {rate}%",
       "gross": "סה״כ",

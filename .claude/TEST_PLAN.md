@@ -6623,3 +6623,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Routes: `server/src/__tests__/routes-allocation-check.test.ts` (More draft checked with the fill and an audit line without the number; the profile's vendor named; mismatch with the reported value; unknown and down are couldnt_check; 409 not connected with no call; 422 invalid number; 404 without the Tax Authority; a saved expense checked and left unchanged; 422 ALLOCATION_NUMBER_MISSING). `route-security.test.ts` lists both routes. Analytics pin 2.148.0 in `scripts/__tests__/analytics-taxonomy.test.ts`.
 - Live sandbox: not run (the sign-in's SMS one-time code); script ready, see the brief.
 - Release-QA: none yet (no UI until Basel picks a wireframe); scenarios in `.claude/designs/mut-574-check-allocation-number.md`.
+
+## MUT-1959: literal i18n keys resolve to strings
+- `src/hosted/i18n/__tests__/keyCollisions.test.ts`: every literal `t('hosted.…' | 'common.…')` key in `src/hosted` that exists in ar, en or he holds a string, never an object (catches a key used as text that also became a parent of other keys). Failed before the fix on `hosted.issue.notes`.
+- QA: `@portal.issuing.drawer-notes-label` (the drawer's Notes field labelled in Arabic, no console warning).

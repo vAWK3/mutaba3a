@@ -240,3 +240,23 @@ test('a bookkeeper sees what is missing, cannot issue, and reminds the owner onc
     expect(api.log.filter((l) => l.method === 'POST' && /tax-identity\/remind$/.test(l.path))).toHaveLength(1);
   });
 });
+
+/** MUT-1959: the printed notes label has its own key (hosted.issue.printedNotes); the internal notes keep hosted.issue.notes.*. */
+test('the issue drawer labels its Notes field in Arabic with no missing-translation warning', { tag: '@portal.issuing.drawer-notes-label' }, async ({ page, step }) => {
+  const api = world('IL');
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (/Translation not a string/.test(message.text())) warnings.push(message.text());
+  });
+
+  await step('Open the portal in Arabic, then To issue, and choose Issue on an owed', async () => {
+    await api.open(page, toIssue, 'ar');
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Read the label of the notes field in the drawer', async () => {
+    await expect(page.getByRole('dialog').getByLabel('ملاحظات', { exact: true })).toBeVisible();
+    expect(warnings).toEqual([]);
+  });
+});
