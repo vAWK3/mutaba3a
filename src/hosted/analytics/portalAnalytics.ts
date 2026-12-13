@@ -79,9 +79,9 @@ export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<st
  * issued (type, where its allocation number came from), an issue refused (type, the server's reason from a closed
  * list), a receipt file stored, the uniform file downloaded. Never a number, a client, an amount or a message.
  */
-export type PilotReadEvent = 'document_issued' | 'document_issue_refused' | 'receipt_filed' | 'uniform_file_downloaded';
+export type PilotReadEvent = 'document_issued' | 'document_issue_refused' | 'receipt_filed' | 'uniform_file_downloaded' | 'fx_rate_overridden';
 /** The refusal reasons the contract lists (lower case); any other reason is `other`. */
-export const ISSUE_REFUSAL_CODES = ['allocation_number_required', 'allocation_number_moved', 'allocation_refused', 'allocation_held', 'tax_authority_not_connected', 'issuer_details_required', 'issuing_setup_incomplete', 'certificate_not_valid', 'date_before_last_document', 'credit_exceeds_original', 'exceeds_outstanding', 'mixed_allocation', 'plan_limit'] as const;
+export const ISSUE_REFUSAL_CODES = ['allocation_number_required', 'allocation_number_moved', 'allocation_refused', 'allocation_held', 'tax_authority_not_connected', 'issuer_details_required', 'issuing_setup_incomplete', 'certificate_not_valid', 'date_before_last_document', 'credit_exceeds_original', 'exceeds_outstanding', 'mixed_allocation', 'plan_limit', 'customer_tax_id_required', 'profile_tax_details_required', 'currency_not_supported', 'fx_rate_unavailable', 'fx_rate_invalid', 'fx_rate_not_applicable', 'fx_rate_fixed_by_original', 'zero_rated_needs_foreign_customer', 'vat_treatment_not_applicable'] as const;
 export function issueRefusalCode(reason: string | undefined): string {
   const lower = reason?.toLowerCase();
   return ISSUE_REFUSAL_CODES.find((code) => code === lower) ?? 'other';

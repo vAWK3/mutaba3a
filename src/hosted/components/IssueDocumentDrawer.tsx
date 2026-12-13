@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { ApiError, apiErrorReason, api, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
+import { ErrorIcon } from '../../components/icons/generated';
+import { ApiError, apiErrorReason, api, type Currency, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient } from '../data/incomeAffordances';
 import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
@@ -16,6 +17,11 @@ import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { useMeOrNull, useWritableFor } from '../session/me';
 import { issueRefusalCode, trackPortal } from '../analytics/portalAnalytics';
+import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
+import { useCustomer } from '../data/queries';
+import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
+import { ShekelEquivalent } from './issuing/ShekelEquivalent';
+import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
 import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transferRequestOf, transferStateOf, type TransferChoice } from '../data/transferLineRules';
@@ -71,6 +77,10 @@ export interface IssueStart {
   transfer?: IssueDocumentRequest['transfer'];
   /** MUT-1580: the due date a similar document starts with, as days after its date (its printed due date's offset). */
   dueDays?: number;
+  /** MUT-1868: the currency of the entry or the original this document is for (default ILS); the drawer has no currency control. */
+  currency?: string;
+  /** MUT-1868: a credit note: the number of the tax invoice whose rate it keeps. */
+  originalNumber?: string;
 }
 
 export interface Line {
@@ -121,6 +131,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const attempt = useAttemptKey();
   const today = todayInZone(profile.timezone);
   const exempt = issuer.data?.dealerType === 'EXEMPT';
+  // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
+  const rules = useIssuingRules(profile.id);
+  const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
+  const currency = (start.currency ?? 'ILS') as Currency;
+  const foreign = currency !== 'ILS';
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
   // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
@@ -168,6 +183,23 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
   const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
 
+  // MUT-1868 (ux E4-E6, F4): the client's country, the VAT treatment and the person's own rate.
+  const home = homeCountryOf(rules.data);
+  const customerQuery = useCustomer(profile.id, customerId, customerId !== '' && foreignOn);
+  const customer = customerQuery.data ?? null;
+  const vatBearing = rules.data?.rules?.documentTypes.find((d) => d.type === docType)?.vatBearing ?? false;
+  const treatable = foreignOn && vatBearing && !exempt && docType !== 'CREDIT_NOTE';
+  const abroadCountry = customer?.country && customer.country !== home ? customer.country : null;
+  // A foreign-currency document meets a client with no country: asked once, the totals wait for the answer.
+  const asksCountry = treatable && foreign && !!customer && customer.country === null;
+  const showTreatment = treatable && offersExport(rules.data) && abroadCountry !== null;
+  const [treatmentOf, setTreatmentOf] = useState<{ customerId: string; value: Treatment } | null>(null);
+  const treatment: Treatment | null = showTreatment && treatmentOf?.customerId === customerId ? treatmentOf.value : null;
+  const [committedRate, setCommittedRate] = useState<string | null>(null);
+  const [rateDraft, setRateDraft] = useState<string | null>(null);
+  const [rateOpen, setRateOpen] = useState(false);
+  const ownRate = foreign && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
+
   const suggestion = useDueSuggestion(profile.id, customerId || null, hasDueDate);
   const suggestedDays = start.dueDays ?? suggestion.data?.days ?? null;
   const suggestedDue = hasDueDate && suggestedDays !== null ? addDays(documentDate, suggestedDays) : '';
@@ -194,11 +226,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
   const linesValid = lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
-    linesValid && (!needsCustomer || customerId)
+    linesValid && (!needsCustomer || customerId) && !asksCountry
       ? {
           docType,
           documentDate,
-          currency: 'ILS',
+          currency,
+          ...(treatment ? { vatTreatment: treatment } : {}),
+          ...(ownRate ? { fxRateOverride: { rate: ownRate } } : {}),
           language: language_,
           ...(customerId ? { customerId } : {}),
           ...(needsMatter && matterId ? { projectId: matterId } : {}),
@@ -232,6 +266,18 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the serialized body is the dependency
   }, [serialized]);
   const preview = useDocumentPreview(profile.id, asked);
+  // MUT-1868: the official rate, kept as the reference while the person types their own (the preview then answers ISSUER).
+  const fx = preview.data?.fx ?? null;
+  const referenceNow: RateReference | null = fx ? (fx.source === 'BOI' ? { rate: fx.rate, rateDate: fx.rateDate } : fx.proposed ? { rate: fx.proposed.rate, rateDate: fx.proposed.rateDate } : null) : null;
+  const [remembered, setRemembered] = useState<RateReference | null>(null);
+  if (referenceNow && (remembered?.rate !== referenceNow.rate || remembered.rateDate !== referenceNow.rateDate)) setRemembered(referenceNow);
+  const officialRef = referenceNow ?? remembered;
+  // The standard rate the preview last showed, for the treatment menu's second item.
+  const [standardRate, setStandardRate] = useState<string | null>(null);
+  if (preview.data && preview.data.vatTreatment === 'STANDARD' && preview.data.vatRateBasisPoints > 0 && standardRate !== String(preview.data.vatRateBasisPoints / 100)) setStandardRate(String(preview.data.vatRateBasisPoints / 100));
+  const shownTreatment: Treatment = treatment ?? preview.data?.vatTreatment ?? 'ZERO_RATED_EXPORT';
+  const fxUnavailable = [preview.error, issue.error].some((e) => e instanceof ApiError && apiErrorReason(e) === 'FX_RATE_UNAVAILABLE');
+  const awaitingRate = foreign && !fx;
   const [drafting, setDrafting] = useState(false);
   // MUT-643 (ADR-276): the preview says how much of this credit note the client already paid; that part needs a choice.
   const paidPart = docType === 'CREDIT_NOTE' ? (preview.data?.creditNote?.paid ?? null) : null;
@@ -266,7 +312,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
   // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
   const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
-  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
+  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat || fxUnavailable ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
 
   // MUT-711 (ADR-273): the preview says the invoice needs an allocation number MTB3A can't request. Issue waits for a
   // well-formed number, sent with the invoice number it was requested for (a preview, never a reservation).
@@ -317,7 +363,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!body || awaitingAllocation || awaitingPaidChoice || transferBlocked || (needsMatter && !matterId)) return;
+    if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || (needsMatter && !matterId)) return;
     let chosen = withPaidPart(body);
     const writesAccount = lineShown && ((transferChoice.kind === 'other' && transferChoice.printNext) || (transferChoice.kind === 'added' && transferChoice.saveNext));
     if (writesAccount) {
@@ -341,7 +387,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       {
         onSuccess: (doc) => {
           attempt.succeeded();
-          void trackPortal('document_issued', { doc_type: doc.docType.toLowerCase(), allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none' });
+          void trackPortal('document_issued', {
+            doc_type: doc.docType.toLowerCase(),
+            allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
+            // MUT-1868 (contract 2.138.0/2.139.0): only where foreign currencies are on; never the currency, the rate or an amount.
+            ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
+          });
           if (sent.manualAllocation) {
             allocationStep.current.issued = true;
             void trackPortal('allocation_manual_entered', { doc_type: docType.toLowerCase(), opened_link: allocationStep.current.openedLink });
@@ -359,7 +410,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         },
         onError: (error) => {
           if (managed && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
-          if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(apiErrorReason(error) ?? error.code) });
+          if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(apiErrorReason(error) ?? error.code), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
             setAllocationInput('');
@@ -380,6 +431,17 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     } finally {
       setDrafting(false);
     }
+  };
+
+  // MUT-1868 (F4): Done keeps the person's rate (the official one when unchanged), the way back drops it, a cancel keeps what was.
+  const rateDone = (value: string | null) => {
+    setRateDraft(null);
+    setCommittedRate(value);
+    if (value !== null && value !== committedRate) void trackPortal('fx_rate_overridden', { currency_kind: 'foreign', ...rateDistance(value, officialRef?.rate ?? null) });
+  };
+  const rateUseOfficial = () => {
+    setRateDraft(null);
+    setCommittedRate(null);
   };
 
   const typeLabel = (type: IssuedDocType) => t(`hosted.issue.types.${type}`);
@@ -459,7 +521,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 form={formId}
                 isLoading={issue.isPending}
                 keepLabelWhileLoading
-                disabled={awaitingAllocation || awaitingPaidChoice}
+                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate}
                 aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : undefined}
                 data-testid="issue-submit"
               >
@@ -483,6 +545,22 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
+          {fxUnavailable && (
+            <div className="hp-banner hp-banner-error" role="alert" data-testid="fx-unavailable">
+              <ErrorIcon className="hp-banner-icon" />
+              <div>
+                <p>{t('hosted.issue.fx.noRate')}</p>
+                <div className="hp-rate-actions">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => { issue.reset(); void preview.refetch(); }} data-testid="fx-try-again">
+                    {t('hosted.issue.fx.tryAgain')}
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => setRateOpen(true)} data-testid="fx-set-rate">
+                    {t('hosted.issue.fx.setRate')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
           {needsCustomer && (
             <div className="hp-issue-field">
               <label htmlFor={`${formId}-client`} className="hp-issue-label">
@@ -510,6 +588,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               {tried && !matterId && <p className="input-error-message">{t('hosted.malafat.matterRequired')}</p>}
               {customerId && clientMatters.data?.size === 0 && <p className="hp-muted">{t('hosted.malafat.noMatters')}</p>}
             </div>
+          )}
+
+          {asksCountry && customer && <ClientCountryAsk profileId={profile.id} customer={customer} home={home} />}
+          {showTreatment && abroadCountry && (
+            <VatTreatmentChip
+              country={abroadCountry}
+              treatment={shownTreatment}
+              standardRate={standardRate}
+              onChange={(value) => setTreatmentOf({ customerId, value })}
+            />
           )}
 
           <div className="hp-issue-field">
@@ -565,7 +653,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                     error={tried && money(line.unitPrice) === null ? t('hosted.issue.numberInvalid') : undefined}
                   />
                   <span className="hp-issue-line-net" aria-live="polite">
-                    {preview.data?.lines[i] ? formatDecimal(preview.data.lines[i].net, 'ILS', language) : ''}
+                    {preview.data?.lines[i] ? formatDecimal(preview.data.lines[i].net, currency, language) : ''}
                   </span>
                 </div>
                 <div className="hp-issue-line-actions">
@@ -648,7 +736,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
           {hasPaidPart && (
             <section className="hp-issue-payment" aria-labelledby={`${formId}-paid-part`} data-testid="issue-paid-part">
-              <h3 id={`${formId}-paid-part`}>{t('hosted.issue.creditPaid.title', { amount: formatDecimal(paidPart!, 'ILS', language) })}</h3>
+              <h3 id={`${formId}-paid-part`}>{t('hosted.issue.creditPaid.title', { amount: formatDecimal(paidPart!, currency, language) })}</h3>
               <SegmentedControl
                 ariaLabel={t('hosted.issue.creditPaid.choice')}
                 value={paidChoice ?? ''}
@@ -696,17 +784,33 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           <dl className="hp-issue-totals" data-testid="issue-totals" aria-live="polite">
             <div>
               <dt>{t('hosted.issue.net')}</dt>
-              <dd>{preview.data ? formatDecimal(preview.data.net, 'ILS', language) : '—'}</dd>
+              <dd>{preview.data ? formatDecimal(preview.data.net, currency, language) : '—'}</dd>
             </div>
             <div>
               <dt>{t('hosted.issue.vat', { rate: preview.data ? String(preview.data.vatRateBasisPoints / 100) : '' })}</dt>
-              <dd>{preview.data ? formatDecimal(preview.data.vat, 'ILS', language) : '—'}</dd>
+              <dd>{preview.data ? formatDecimal(preview.data.vat, currency, language) : '—'}</dd>
             </div>
             <div className="hp-issue-gross">
-              <dt>{t('hosted.issue.gross')}</dt>
-              <dd>{preview.data ? formatDecimal(preview.data.gross, 'ILS', language) : '—'}</dd>
+              <dt>{foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}</dt>
+              <dd>{preview.data ? formatDecimal(preview.data.gross, currency, language) : '—'}</dd>
             </div>
           </dl>
+          {foreign && (
+            <ShekelEquivalent
+              fx={fx}
+              vatRateBasisPoints={preview.data?.vatRateBasisPoints ?? null}
+              {...(start.originalNumber !== undefined && docType === 'CREDIT_NOTE' ? { originalNumber: start.originalNumber } : {})}
+              rateInForce={ownRate}
+              reference={officialRef}
+              open={rateOpen}
+              onOpenChange={setRateOpen}
+              onDraft={setRateDraft}
+              onDone={rateDone}
+              onUseOfficial={rateUseOfficial}
+              onCancel={() => setRateDraft(null)}
+              readOnly={!writable}
+            />
+          )}
           {refusalText && (
             <p className="input-error-message" role="alert">
               {refusalText}
@@ -776,6 +880,8 @@ function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, 
     // MUT-643
     'DATE_BEFORE_CREDIT_NOTE',
     'ORIGINAL_CHANGED',
+    // MUT-1866
+    'ZERO_RATED_NEEDS_FOREIGN_CUSTOMER',
   ];
   if (reason && known.includes(reason)) return t(`hosted.issue.refusals.${reason}`);
   return t('hosted.issue.failed');

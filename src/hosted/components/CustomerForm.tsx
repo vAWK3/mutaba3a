@@ -4,7 +4,10 @@ import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { ApiError, apiErrorReason, type BusinessLookup } from '../api/client';
+import { Select } from '../../components/ui/Input';
+import { countryOptions } from '../data/countries';
 import { completeNumber, useBusinessLookup } from '../data/customerQueries';
+import { foreignCurrenciesOf, homeCountryOf, useIssuingRules } from '../data/issuingRules';
 import { useIsLocalMode } from '../session/mode';
 import type { CustomerFormValues } from './customerFormValues';
 
@@ -30,8 +33,12 @@ export interface CustomerFormProps {
 }
 
 export function CustomerForm({ profileId, initial, formId, onSubmit, error, pending, inlineActions, existingName }: CustomerFormProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const local = useIsLocalMode();
+  // MUT-1868 (ADR-544): the country shows where foreign-currency documents are on; a client abroad has a free-text tax number.
+  const rules = useIssuingRules(profileId, !local);
+  const countryShown = foreignCurrenciesOf(rules.data).length > 0;
+  const home = homeCountryOf(rules.data);
   const [values, setValues] = useState(initial);
   const [filledFrom, setFilledFrom] = useState<string | null>(null);
   const [useRegisteredName, setUseRegisteredName] = useState(true);
@@ -39,7 +46,8 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
   const set = <K extends keyof CustomerFormValues>(key: K, value: CustomerFormValues[K]) => setValues((v) => ({ ...v, [key]: value }));
 
   const number = completeNumber(values.taxId);
-  const lookup = useBusinessLookup(profileId, local ? null : number);
+  const abroad = countryShown && values.country !== '' && values.country !== home;
+  const lookup = useBusinessLookup(profileId, local || abroad ? null : number);
   const found: BusinessLookup | undefined = lookup.data && lookup.data.taxId === number ? lookup.data : undefined;
   // The registry fills what is empty, once per number; what the person typed stays.
   if (found && filledFrom !== found.taxId) {
@@ -47,7 +55,7 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
     setValues((v) => ({ ...v, address: v.address.trim() || found.address || '', name: !existingName && !v.name.trim() ? found.name : v.name }));
   }
 
-  const invalid = (lookup.error instanceof ApiError && apiErrorReason(lookup.error) === 'TAX_ID_INVALID') || (error instanceof ApiError && apiErrorReason(error) === 'TAX_ID_INVALID');
+  const invalid = !abroad && ((lookup.error instanceof ApiError && apiErrorReason(lookup.error) === 'TAX_ID_INVALID') || (error instanceof ApiError && apiErrorReason(error) === 'TAX_ID_INVALID'));
   const notInRegistry = lookup.error instanceof ApiError && apiErrorReason(lookup.error) === 'NOT_IN_REGISTRY';
   const registryDown = lookup.error instanceof ApiError && lookup.error.code === 'REGISTRY_UNAVAILABLE';
   const changedElsewhere = error instanceof ApiError && error.status === 409;
@@ -91,16 +99,16 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
       />
       {business && <Input label={t('hosted.client.business.contactName')} id={`${formId}-contact`} value={values.contactName} dir="auto" maxLength={120} onChange={(e) => set('contactName', e.target.value)} />}
       <Input
-        label={business ? t('hosted.client.business.taxId') : t('hosted.client.business.idOrVat')}
+        label={abroad ? t('hosted.client.business.taxIdForeign') : business ? t('hosted.client.business.taxId') : t('hosted.client.business.idOrVat')}
         id={`${formId}-tax-id`}
         value={values.taxId}
         dir="ltr"
-        inputMode="numeric"
+        inputMode={abroad ? 'text' : 'numeric'}
         autoComplete="off"
-        maxLength={20}
+        maxLength={abroad ? 32 : 20}
         onChange={(e) => set('taxId', e.target.value)}
         error={invalid ? t('hosted.client.business.invalid') : undefined}
-        hint={t('hosted.client.business.taxIdHint')}
+        {...(abroad ? {} : { hint: t('hosted.client.business.taxIdHint') })}
       />
       {lookup.isFetching && <p className="hp-muted" role="status">{t('hosted.client.business.looking')}</p>}
       {found && (
@@ -124,6 +132,18 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
       <Input label={t('hosted.client.business.email')} id={`${formId}-email`} type="email" value={values.email} dir="ltr" inputMode="email" autoComplete="off" maxLength={254} onChange={(e) => set('email', e.target.value)} />
       <Input label={t('hosted.client.business.phone')} id={`${formId}-phone`} type="tel" value={values.phone} dir="ltr" inputMode="tel" autoComplete="off" maxLength={40} onChange={(e) => set('phone', e.target.value)} />
       <Input label={t('hosted.client.business.address')} id={`${formId}-address`} value={values.address} dir="auto" maxLength={300} onChange={(e) => set('address', e.target.value)} />
+      {countryShown && (
+        <Select label={t('hosted.client.business.country')} id={`${formId}-country`} value={values.country} onChange={(e) => set('country', e.target.value)}>
+          <option value="">{countryOptions(language).find((o) => o.code === home)?.name ?? home}</option>
+          {countryOptions(language)
+            .filter((o) => o.code !== home)
+            .map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.name}
+              </option>
+            ))}
+        </Select>
+      )}
       {changedElsewhere && <p className="input-error-message" role="alert">{t('hosted.client.business.changedElsewhere')}</p>}
       {Boolean(error) && !invalid && !changedElsewhere && <p className="input-error-message" role="alert">{t('hosted.client.business.saveFailed')}</p>}
       {inlineActions && (

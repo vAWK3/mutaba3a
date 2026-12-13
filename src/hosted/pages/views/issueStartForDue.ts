@@ -8,6 +8,7 @@ export function issueStartForDue(item: DueItem, t: (key: string) => string): Iss
     docType: item.kind as IssueStart['docType'],
     fromEntry: { kind: item.entry.kind, id: item.entry.id },
     pricesIncludeVat: true,
+    ...(item.currency !== 'ILS' ? { currency: item.currency } : {}),
     lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],
     ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
   };
