@@ -61,6 +61,15 @@ export class Form101Sealer {
     return { data: { plain, sealed }, children: rows };
   }
 
+  /** MUT-1902: one value on its own (the invitation's mobile or e-mail). */
+  sealValue(value: string): string {
+    return this.box.seal(value);
+  }
+
+  openValue(sealed: string): string | null {
+    return this.box.open(sealed);
+  }
+
   /** The form as the employee filled it. A seal that doesn't open (a rotated key) drops that field, never throws. */
   open(data: StoredForm101Data, children: readonly StoredForm101Child[]): Form101Data {
     const out = structuredClone(data.plain);

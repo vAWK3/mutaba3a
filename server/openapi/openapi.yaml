@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.420.0-mut1323
+  version: 1.421.0-mut1902
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -37290,6 +37290,585 @@ components:
         - token
         - itemKey
         - fileId
+    Form101InvitationCreated:
+      allOf:
+        - $ref: "#/components/schemas/Form101Invitation"
+        - type: object
+          properties:
+            token:
+              type: string
+              description: "Once, in this answer only: put it in the link’s fragment (`/101#<token>`)."
+          required:
+            - token
+    Form101Invitation:
+      type: object
+      properties:
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        contactKind:
+          type: string
+          enum:
+            - MOBILE
+            - EMAIL
+        contactMasked:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: The first sign-in must happen before this; once the passcode is set it no longer limits the link.
+        passcodeSet:
+          type: boolean
+        lockedUntil:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - taxYear
+        - contactKind
+        - contactMasked
+        - createdAt
+        - expiresAt
+        - passcodeSet
+        - lockedUntil
+    CreateForm101InvitationRequest:
+      type: object
+      properties:
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        contact:
+          type: string
+          minLength: 5
+          maxLength: 254
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+      required:
+        - taxYear
+        - contact
+    Form101CurrentInvitation:
+      type: object
+      properties:
+        invitation:
+          allOf:
+            - $ref: "#/components/schemas/Form101Invitation"
+            - nullable: true
+      required:
+        - invitation
+    Form101Hello:
+      type: object
+      properties:
+        employerName:
+          type: string
+        firstName:
+          type: string
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        contactKind:
+          type: string
+          enum:
+            - MOBILE
+            - EMAIL
+        contactMasked:
+          type: string
+        step:
+          type: string
+          enum:
+            - SEND_CODE
+            - PASSWORD
+        lockedUntil:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - employerName
+        - firstName
+        - taxYear
+        - contactKind
+        - contactMasked
+        - step
+        - lockedUntil
+    Form101TokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The invitation’s token, from the link’s fragment. Only ever in a request body.
+      required:
+        - token
+    Form101CodeSent:
+      type: object
+      properties:
+        sentTo:
+          type: string
+        resendAfterSeconds:
+          type: integer
+      required:
+        - sentTo
+        - resendAfterSeconds
+    Form101SendCodeRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The invitation’s token, from the link’s fragment. Only ever in a request body.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+      required:
+        - token
+    Form101Session:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - SETUP
+            - FULL
+        session:
+          type: string
+          description: Send it as X-Form101-Session; kept in the page’s memory only.
+      required:
+        - stage
+        - session
+    Form101SignInRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The invitation’s token, from the link’s fragment. Only ever in a request body.
+        code:
+          type: string
+          pattern: ^\d{6}$
+      required:
+        - token
+        - code
+    Form101PasscodeRequest:
+      type: object
+      properties:
+        password:
+          $ref: "#/components/schemas/NewPassword"
+      required:
+        - password
+    Form101View:
+      type: object
+      properties:
+        version:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            versionNo:
+              type: integer
+            status:
+              type: string
+              enum:
+                - DRAFT
+                - EMPLOYEE_SIGNED
+                - ACCEPTED
+                - REJECTED
+            taxYear:
+              type: integer
+              minimum: 2000
+              maximum: 2100
+            carriedParts:
+              type: array
+              items:
+                type: string
+                enum:
+                  - B
+                  - C
+                  - F
+            confirmedParts:
+              type: array
+              items:
+                type: string
+                enum:
+                  - B
+                  - C
+                  - F
+            lockedAt:
+              type: string
+              nullable: true
+              format: date-time
+            acceptedAt:
+              type: string
+              nullable: true
+              format: date-time
+            rejectedAt:
+              type: string
+              nullable: true
+              format: date-time
+            rejectedReason:
+              type: string
+              nullable: true
+            hasEmployeeCopy:
+              type: boolean
+          required:
+            - id
+            - versionNo
+            - status
+            - taxYear
+            - carriedParts
+            - confirmedParts
+            - lockedAt
+            - acceptedAt
+            - rejectedAt
+            - rejectedReason
+            - hasEmployeeCopy
+        data:
+          type: object
+          additionalProperties:
+            nullable: true
+          description: The form (Appendix A parts as in server/src/payroll/form101/types.ts). Part A is the employer’s, filled from the profile.
+        applicableParts:
+          type: array
+          items:
+            type: string
+            enum:
+              - B
+              - C
+              - F
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - ID_CARD
+                  - PASSPORT
+                  - STAY_PERMIT
+                  - SEPARATION_APPROVAL
+                  - DISABILITY_CERTIFICATE
+                  - DISABILITY_COMPENSATION
+                  - LOCALITY_FORM_1312A
+                  - IMMIGRANT_CERTIFICATE
+                  - SPOUSE_DISABILITY_CERTIFICATE
+                  - CUSTODY_JUDGMENT
+                  - MAINTENANCE_JUDGMENT
+                  - CHILD_DISABILITY_ALLOWANCE
+                  - ALIMONY_JUDGMENT
+                  - DISCHARGE_CERTIFICATE
+                  - FORM_119
+                  - RESERVE_ELIGIBILITY
+                  - NO_INCOME_PROOF
+                  - PAYSLIP
+                  - COORDINATION_APPROVAL
+              row:
+                type: integer
+                nullable: true
+            required:
+              - kind
+              - row
+        reusableKinds:
+          type: array
+          items:
+            type: string
+            enum:
+              - ID_CARD
+              - PASSPORT
+              - STAY_PERMIT
+              - SEPARATION_APPROVAL
+              - DISABILITY_CERTIFICATE
+              - DISABILITY_COMPENSATION
+              - LOCALITY_FORM_1312A
+              - IMMIGRANT_CERTIFICATE
+              - SPOUSE_DISABILITY_CERTIFICATE
+              - CUSTODY_JUDGMENT
+              - MAINTENANCE_JUDGMENT
+              - CHILD_DISABILITY_ALLOWANCE
+              - ALIMONY_JUDGMENT
+              - DISCHARGE_CERTIFICATE
+              - FORM_119
+              - RESERVE_ELIGIBILITY
+              - NO_INCOME_PROOF
+              - PAYSLIP
+              - COORDINATION_APPROVAL
+          description: Documents on the last accepted form the employee may keep ("unchanged").
+        validation:
+          $ref: "#/components/schemas/Form101Validation"
+      required:
+        - version
+        - data
+        - applicableParts
+        - attachments
+        - reusableKinds
+        - validation
+    Form101Validation:
+      type: object
+      properties:
+        missing:
+          type: array
+          items:
+            type: string
+        forbidden:
+          type: array
+          items:
+            type: string
+        invalid:
+          type: array
+          items:
+            type: string
+        attachmentsMissing:
+          type: array
+          items:
+            type: string
+      required:
+        - missing
+        - forbidden
+        - invalid
+        - attachmentsMissing
+    Form101SavePartRequest:
+      type: object
+      properties:
+        value:
+          nullable: true
+          description: "The part’s answers: an object (an array of rows for C)."
+    Form101StartAttachmentRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - ID_CARD
+            - PASSPORT
+            - STAY_PERMIT
+            - SEPARATION_APPROVAL
+            - DISABILITY_CERTIFICATE
+            - DISABILITY_COMPENSATION
+            - LOCALITY_FORM_1312A
+            - IMMIGRANT_CERTIFICATE
+            - SPOUSE_DISABILITY_CERTIFICATE
+            - CUSTODY_JUDGMENT
+            - MAINTENANCE_JUDGMENT
+            - CHILD_DISABILITY_ALLOWANCE
+            - ALIMONY_JUDGMENT
+            - DISCHARGE_CERTIFICATE
+            - FORM_119
+            - RESERVE_ELIGIBILITY
+            - NO_INCOME_PROOF
+            - PAYSLIP
+            - COORDINATION_APPROVAL
+        row:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 20
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+            - image/heic
+        sizeBytes:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 15728640
+      required:
+        - kind
+        - filename
+        - mimeType
+        - sizeBytes
+    Form101CompleteAttachmentRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - ID_CARD
+            - PASSPORT
+            - STAY_PERMIT
+            - SEPARATION_APPROVAL
+            - DISABILITY_CERTIFICATE
+            - DISABILITY_COMPENSATION
+            - LOCALITY_FORM_1312A
+            - IMMIGRANT_CERTIFICATE
+            - SPOUSE_DISABILITY_CERTIFICATE
+            - CUSTODY_JUDGMENT
+            - MAINTENANCE_JUDGMENT
+            - CHILD_DISABILITY_ALLOWANCE
+            - ALIMONY_JUDGMENT
+            - DISCHARGE_CERTIFICATE
+            - FORM_119
+            - RESERVE_ELIGIBILITY
+            - NO_INCOME_PROOF
+            - PAYSLIP
+            - COORDINATION_APPROVAL
+        row:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 20
+        fileId:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - fileId
+    Form101ReuseAttachmentRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - ID_CARD
+            - PASSPORT
+            - STAY_PERMIT
+            - SEPARATION_APPROVAL
+            - DISABILITY_CERTIFICATE
+            - DISABILITY_COMPENSATION
+            - LOCALITY_FORM_1312A
+            - IMMIGRANT_CERTIFICATE
+            - SPOUSE_DISABILITY_CERTIFICATE
+            - CUSTODY_JUDGMENT
+            - MAINTENANCE_JUDGMENT
+            - CHILD_DISABILITY_ALLOWANCE
+            - ALIMONY_JUDGMENT
+            - DISCHARGE_CERTIFICATE
+            - FORM_119
+            - RESERVE_ELIGIBILITY
+            - NO_INCOME_PROOF
+            - PAYSLIP
+            - COORDINATION_APPROVAL
+      required:
+        - kind
+    Form101Missing:
+      type: object
+      properties:
+        validation:
+          $ref: "#/components/schemas/Form101Validation"
+        unconfirmedParts:
+          type: array
+          items:
+            type: string
+            enum:
+              - B
+              - C
+              - F
+      required:
+        - validation
+        - unconfirmedParts
+    Form101LockRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+        declarationAccepted:
+          type: boolean
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+      required:
+        - password
+        - declarationAccepted
+        - locale
+    Form101VersionList:
+      type: object
+      properties:
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              versionNo:
+                type: integer
+              status:
+                type: string
+                enum:
+                  - DRAFT
+                  - EMPLOYEE_SIGNED
+                  - ACCEPTED
+                  - REJECTED
+              lockedAt:
+                type: string
+                nullable: true
+                format: date-time
+              acceptedAt:
+                type: string
+                nullable: true
+                format: date-time
+              rejectedAt:
+                type: string
+                nullable: true
+                format: date-time
+              rejectedReason:
+                type: string
+                nullable: true
+            required:
+              - id
+              - versionNo
+              - status
+              - lockedAt
+              - acceptedAt
+              - rejectedAt
+              - rejectedReason
+      required:
+        - versions
+    Form101Download:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        filename:
+          type: string
+      required:
+        - url
+        - expiresAt
+        - filename
+    Form101DownloadRequest:
+      type: object
+      properties:
+        versionId:
+          type: string
+          format: uuid
+      required:
+        - versionId
   parameters: {}
 paths:
   /health:
@@ -75978,6 +76557,1198 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/form-101/invitations:
+    post:
+      tags:
+        - Form 101
+      summary: Invite the employee to fill Form 101 for a tax year
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForm101InvitationRequest"
+      responses:
+        "201":
+          description: The invitation and its token, once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101InvitationCreated"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Form 101
+      summary: The employee’s live Form 101 invitation for a tax year
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          required: true
+          name: taxYear
+          in: query
+      responses:
+        "200":
+          description: The invitation, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101CurrentInvitation"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Form 101
+      summary: Stop the employee’s Form 101 invitation for a tax year
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          required: true
+          name: taxYear
+          in: query
+      responses:
+        "204":
+          description: Stopped (or there was none)
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/form-101/invitations:
+    post:
+      tags:
+        - Form 101
+      summary: Invite the employee to fill Form 101 for a tax year
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The employee's mobile or e-mail (where the one-time code goes; stored sealed). One live invitation per employee and year: this one replaces the last in the same step. The token is in this answer only: put it in the link's fragment (/101#token). The link works 14 days until the employee's first sign-in, then until stopped, replaced, or the employee's end day. Audited (payroll.form101.invited). 422 F101_CONTACT_INVALID, F101_TAX_YEAR. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForm101InvitationRequest"
+      responses:
+        "201":
+          description: The invitation and its token, once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101InvitationCreated"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Form 101
+      summary: The employee’s live Form 101 invitation for a tax year
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). Masked contact, dates, whether the passcode is set and any lock; null when there is none. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          required: true
+          name: taxYear
+          in: query
+      responses:
+        "200":
+          description: The invitation, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101CurrentInvitation"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Form 101
+      summary: Stop the employee’s Form 101 invitation for a tax year
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 past the free client books). The link stops working at once (audited); the forms already sent stay. None live: 204, nothing changes. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          required: true
+          name: taxYear
+          in: query
+      responses:
+        "204":
+          description: Stopped (or there was none)
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile or employee for you, or Form 101 is off on this server (FORM_101)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/hello:
+    post:
+      tags:
+        - Form 101
+      summary: What a Form 101 link is for, before signing in
+      description: The employer’s name, the employee’s first name, the year, where the code goes (masked) and which step comes first. Nothing of the form. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101TokenRequest"
+      responses:
+        "200":
+          description: The link’s first screen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101Hello"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/code:
+    post:
+      tags:
+        - Form 101
+      summary: Send the one-time code
+      description: "First visit: sent on this press. Return visit: the passcode first (a wrong one counts toward the lock). By SMS to a mobile (in the chosen language, with the WebOTP line) or by e-mail. A new code only 30 seconds after the last. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101SendCodeRequest"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101CodeSent"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/sign-in:
+    post:
+      tags:
+        - Form 101
+      summary: Sign in with the code
+      description: Six digits, ten minutes, single use. Three wrong codes lock the link for 15 minutes; the third lock revokes it. A first visit gets a SETUP session (set the passcode next), a return visit a FULL one. 401 INVALID_CREDENTIALS, details.reason F101_CODE_WRONG (triesLeft) or F101_CODE_EXPIRED. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101SignInRequest"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101Session"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/passcode:
+    post:
+      tags:
+        - Form 101
+      summary: Set the personal passcode (first visit)
+      description: With the SETUP session from the code. The product’s password length rule. Bound to this employee of this business; recovery is a new invitation from the employer. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101PasscodeRequest"
+      responses:
+        "200":
+          description: "Set: a FULL session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101Session"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/draft:
+    post:
+      tags:
+        - Form 101
+      summary: The year’s form
+      description: "The latest version of the invitation’s year; none yet: a new draft, carried over from the last accepted form (parts ב, ג under 19, ו; each to be confirmed). Emits form101_started. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      responses:
+        "200":
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/new-version:
+    post:
+      tags:
+        - Form 101
+      summary: Start a new version
+      description: "After an accepted form (a change, rule ב.2.י: carried over from it) or a rejected one (from the rejected data). An open draft comes back as it is. 409 F101_WAITING_REVIEW while the employer has it. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      responses:
+        "200":
+          description: The new draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/parts/{part}:
+    put:
+      tags:
+        - Form 101
+      summary: Save one part’s answers
+      description: "The part's answers replace it. Forbidden fields (and fields the table doesn't know) are refused: 422 F101_FORBIDDEN_FIELD with details.fields. Editing a confirmed part takes its confirmation away; a change in ב that hides parts drops their answers. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - B
+              - C
+              - D
+              - E
+              - F
+              - H
+              - I
+            description: B ב, C ג, D ד, E ה, F ו, H ח, I ט
+          required: true
+          description: B ב, C ג, D ד, E ה, F ו, H ח, I ט
+          name: part
+          in: path
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101SavePartRequest"
+      responses:
+        "200":
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/parts/{part}/confirm:
+    post:
+      tags:
+        - Form 101
+      summary: Confirm part ב, ג or ו
+      description: "Rule ב.2.ב: the active confirmation, stored per part, in order (422 F101_PART_ORDER), each only once complete (422 F101_PART_INCOMPLETE). Emits form101_part_confirmed. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - B
+              - C
+              - F
+          required: true
+          name: part
+          in: path
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      responses:
+        "200":
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/attachments:
+    post:
+      tags:
+        - Form 101
+      summary: Start uploading a document
+      description: "Appendix A’s kind (and the row for a per-row one, a part-ט payslip). PDF or a photo up to 15 MB: a short-lived signed PUT URL. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101StartAttachmentRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/attachments/complete:
+    post:
+      tags:
+        - Form 101
+      summary: Finish a document’s upload
+      description: Verified and attached to the draft as its kind and row (an earlier one of the same kind is replaced). MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101CompleteAttachmentRequest"
+      responses:
+        "200":
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/attachments/reuse:
+    post:
+      tags:
+        - Form 101
+      summary: Keep an earlier document
+      description: '"Unchanged": a reusable document on the last accepted form stands in (not the passport or the stay permit, attached at every fill). MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.'
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101ReuseAttachmentRequest"
+      responses:
+        "200":
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/missing:
+    post:
+      tags:
+        - Form 101
+      summary: What still blocks sending
+      description: The Appendix A check with the declaration counted, and the carried parts not yet confirmed. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      responses:
+        "200":
+          description: The gaps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101Missing"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/lock:
+    post:
+      tags:
+        - Form 101
+      summary: Send the form
+      description: "Rules ב.2.ג–ו: every mandatory field and document (422 F101_INCOMPLETE with the lists), the carried parts confirmed (422 F101_PART_NOT_CONFIRMED), the declaration ticked and the passcode again (a wrong one counts toward the lock). Stores the declaration verbatim with its SHA-256, renders the employee’s copy and the to-sign file, and locks the version (EMPLOYEE_SIGNED). Emits form101_sent. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101LockRequest"
+      responses:
+        "200":
+          description: Locked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101View"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/versions:
+    post:
+      tags:
+        - Form 101
+      summary: The year’s versions
+      description: Newest first, with status and dates; the rejection’s reason as the employer wrote it. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101VersionList"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/form-101/download:
+    post:
+      tags:
+        - Form 101
+      summary: A version’s PDF
+      description: "The signed form once accepted, else the employee’s copy: a 60-second link. Emits form101_pdf_downloaded. MUT-1902 (ADR-546). Additive since 1.421.0-mut1902."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2048
+            description: The signed session from sign-in or the last answer.
+          required: false
+          description: The signed session from sign-in or the last answer.
+          name: x-form101-session
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form101DownloadRequest"
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form101Download"
+        "401":
+          description: "UNAUTHENTICATED, details.reason F101_SESSION: sign in again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired, revoked or replaced (one answer), the employee has left, or Form 101 is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason F101_LOCKED_VERSION (sent), F101_WAITING_REVIEW
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (details.reason F101_*)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests; details.reason F101_LOCKED (with lockedUntil) after wrong codes or passwords, F101_CODE_RESEND"
           content:
             application/json:
               schema:

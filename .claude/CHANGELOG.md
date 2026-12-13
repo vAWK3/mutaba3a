@@ -15332,3 +15332,9 @@ Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `doc
 - Migration `20261213160000_mut1901_form101` (additive): `form101_versions`, `form101_children`, `form101_attachments`, `form101_invitations`; status CHECK, one live invitation per employee and year, one document per kind and row, the lock trigger.
 - Portal: ESLint allowlist lets `src/hosted` import `payroll/form101/(types|fields|rules|carry-over)`. No route, no OpenAPI change.
 - Tests: see TEST_PLAN "Form 101 model". Plan docs (`.claude/designs/mut-1884/`) land with this merge.
+
+## 2026-12-13 — Form 101: the employee's door up to the lock (MUT-1902, epic MUT-1884, ADR-546)
+- Why: the employee (no MTB3A account) opens the employer's invitation, proves who they are, fills, attaches, declares and locks their Form 101 (rules ב.2.א–ו).
+- Server: `payroll/form101/{invitations,session,declaration,employee,employer,events,pdf,schemas}.ts`; routes `routes/form-101-public.ts` (`/v1/form-101/*`, public: token, then the signed session) and `routes/payroll-form101.ts` (invitations through payroll's two doors); store `form101` gains invitations, `completeFiles` and `decide`; app/index wiring (`form101Sms`, `form101Events`, sealer), FORM_101 gate (404 while off). API 1.421.0-mut1902; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Analytics 2.142.0: `form101_invited` (apps) and server events `form101_started`, `form101_part_confirmed`, `form101_sent`, `form101_signin_locked`, `form101_pdf_downloaded` (tax_year, carry_over, part only).
+- No migration (MUT-1901 created the invitation table). Tests: `routes-form-101-employee.test.ts` (flag off, invitations, sign-in, lockout, full flow with privacy grep, forbidden fields, carry-over and confirmations), `form101-employee-units.test.ts`, store contract additions; route-security and no-self-registration lists.

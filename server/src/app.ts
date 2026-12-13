@@ -39,6 +39,13 @@ import { PayrollService } from './payroll/service.js';
 import { GuestUploads } from './payroll/guest.js';
 import { UPLOAD_LINK_POLICY } from './payroll/links.js';
 import { UPLOAD_LINK_ENDPOINTS, uploadLinkRoutes } from './routes/upload-links.js';
+import { FORM_101_PUBLIC_ENDPOINTS, form101PublicRoutes } from './routes/form-101-public.js';
+import { FORM_101_EMPLOYER_ENDPOINTS, payrollForm101Routes } from './routes/payroll-form101.js';
+import { Form101EmployeeService } from './payroll/form101/employee.js';
+import { Form101EmployerService } from './payroll/form101/employer.js';
+import { loggedForm101Events, type Form101Events } from './payroll/form101/events.js';
+import { FORM_101_INVITE_POLICY } from './payroll/form101/invitations.js';
+import { Form101Sealer } from './payroll/form101/seal.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
@@ -558,7 +565,15 @@ export interface AppDependencies {
     vault: IdNumberVault;
     /** MUT-1901 (FORM_101, epic MUT-1884): electronic Form 101 under payroll. Off: /v1/me never names `form_101`. */
     form101?: boolean;
+    /** MUT-1902: seals Form 101's personal fields and the invitation's contact (PAYROLL_PII_KEY; else from the pepper). */
+    form101Sealer?: Form101Sealer;
   } | null;
+  /** MUT-1902: the employee's one-time codes by SMS (the MUT-1436 transport); null = codes by e-mail only. */
+  form101Sms?: { transport: SmsTransport; senderId: string } | null;
+  /** MUT-1902: the employee's Form 101 events (server-side; PostHog behind the telemetry gate in index.ts, else logged). */
+  form101Events?: Form101Events;
+  form101IpLimiter?: RateLimiter;
+  form101InvitationLimiter?: RateLimiter;
   /**
    * MUT-1406 (CLIENT_IDENTITY, epic MUT-1400, ADR-474): a business profile's tax identity. Absent = off: its routes and
    * the ID backfill job answer 404 before authentication, /v1/me carries no `taxIdentityState` and no `client_identity`
@@ -756,7 +771,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -844,7 +859,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.420.0-mut1323';
+export const API_VERSION = '1.421.0-mut1902';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1009,6 +1024,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1902 (ADR-546): Form 101, the employee's door and the employer's invitations (FORM_101, inside PAYROLL).
+    { endpoints: new Set([...FORM_101_PUBLIC_ENDPOINTS, ...FORM_101_EMPLOYER_ENDPOINTS]), on: Boolean(deps.payroll?.form101), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1406 (ADR-474): a business profile's tax identity.
     { endpoints: TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1407: an accountant's client numbers, notes and numbering ranges.
@@ -1928,6 +1945,30 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       ipLimiter: deps.uploadLinkIpLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perIpPerHour, 3_600_000),
       linkLimiter: deps.uploadLinkLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perLinkPerHour, 3_600_000),
+    }),
+  );
+  // MUT-1902 (ADR-546): Form 101. The employee's door is public (the invitation, the code, the passcode; the base store);
+  // the employer's invitations go through payroll's two doors. Registered always, answering 404 while FORM_101 is off.
+  const form101Sealer = deps.payroll?.form101Sealer ?? new Form101Sealer(`pepper:${sessions.pepper}`);
+  app.route('/', payrollForm101Routes({ store, baseStore: deps.store, accountantPlan, employer: new Form101EmployerService({ store, sealer: form101Sealer, pepper: sessions.pepper }) }));
+  app.route(
+    '/',
+    form101PublicRoutes({
+      employee: new Form101EmployeeService({
+        store: deps.store,
+        sealer: form101Sealer,
+        pepper: sessions.pepper,
+        hasher: passwordHasher,
+        sms: deps.form101Sms ?? null,
+        mailer,
+        storage: deps.attachments ?? null,
+        uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+        events: deps.form101Events ?? loggedForm101Events(deps.logger),
+        portalHost: sessions.portalOrigin ? new URL(sessions.portalOrigin).host : null,
+      }),
+      settings: sessions,
+      ipLimiter: deps.form101IpLimiter ?? new SlidingWindowRateLimiter(FORM_101_INVITE_POLICY.perIpPerHour, 3_600_000),
+      invitationLimiter: deps.form101InvitationLimiter ?? new SlidingWindowRateLimiter(FORM_101_INVITE_POLICY.perInvitationPerHour, 3_600_000),
     }),
   );
   app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {

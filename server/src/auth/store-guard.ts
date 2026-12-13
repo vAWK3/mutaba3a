@@ -1087,7 +1087,17 @@ export const STORE_ACCESS: StoreAccess = {
     createVersion: 'operator',
     updateDraft: 'operator',
     lock: 'operator',
+    // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
+    decide: 'sessionOnly',
     putAttachment: 'operator',
+    completeFiles: 'operator',
+    // MUT-1902: the owner's and the accountant's invitation writes and read; the employee's door beneath the guard.
+    createInvitation: 'sessionOnly',
+    currentInvitation: 'sessionOnly',
+    revokeInvitations: 'sessionOnly',
+    findInvitationByDigest: 'operator',
+    getInvitation: 'operator',
+    updateInvitation: 'operator',
   },
   // MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Session only, whoever's door: the owner's
   // (/v1/profiles/{id}/tax-identity, ownedProfileOf) and the accountant's (MUT-1410) check who may act before any call.

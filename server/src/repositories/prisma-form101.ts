@@ -1,5 +1,5 @@
-import type { Form101Attachment as AttachmentRow, Form101Child as ChildRow, Form101Version as VersionRow, Prisma, PrismaClient } from '@prisma/client';
-import type { Form101AttachmentRecord, Form101Full, Form101Repository, Form101SignatureMethod, Form101VersionRecord, StoredForm101Child, StoredForm101Data } from '../payroll/form101/repository.js';
+import type { Form101Attachment as AttachmentRow, Form101Child as ChildRow, Form101Invitation as InvitationRow, Form101Version as VersionRow, Prisma, PrismaClient } from '@prisma/client';
+import type { Form101AttachmentRecord, Form101ContactKind, Form101Full, Form101InvitationRecord, Form101Repository, Form101SignatureMethod, Form101VersionRecord, StoredForm101Child, StoredForm101Data } from '../payroll/form101/repository.js';
 import type { CarryOverPart, Form101AttachmentKind, Form101Status } from '../payroll/form101/types.js';
 
 /**
@@ -45,6 +45,7 @@ export function toForm101Version(row: VersionRow): Form101VersionRecord {
 
 const toChild = (row: ChildRow): StoredForm101Child => ({ position: row.position, sealed: row.sealed, inCustody: row.inCustody, childAllowance: row.childAllowance });
 const toAttachment = (row: AttachmentRow): Form101AttachmentRecord => ({ id: row.id, organizationId: row.organizationId, versionId: row.versionId, kind: row.kind as Form101AttachmentKind, row: row.row, attachmentId: row.attachmentId, createdAt: row.createdAt });
+const toInvitation = (row: InvitationRow): Form101InvitationRecord => ({ ...row, contactKind: row.contactKind as Form101ContactKind });
 const json = (data: StoredForm101Data) => data as unknown as Prisma.InputJsonObject;
 const NEWEST: Prisma.Form101VersionOrderByWithRelationInput[] = [{ taxYear: 'desc' }, { versionNo: 'desc' }];
 
@@ -116,6 +117,13 @@ export function prismaForm101(client: () => PrismaClient): Form101Repository {
         return written.kind === 'ok' ? { kind: 'ok' as const, value: toForm101Version(written.row) } : written;
       }),
 
+    decide: async (organizationId, versionId, input) => {
+      const { at, ...decision } = input;
+      const updated = await client().form101Version.updateMany({ where: { id: versionId, organizationId, status: 'EMPLOYEE_SIGNED' }, data: { ...decision, ...(decision.status === 'ACCEPTED' ? { acceptedAt: at } : { rejectedAt: at }), updatedAt: at } });
+      if (updated.count === 0) return (await client().form101Version.findFirst({ where: { id: versionId, organizationId }, select: { id: true } })) ? { kind: 'locked' as const } : { kind: 'not_found' as const };
+      return { kind: 'ok' as const, value: toForm101Version(await client().form101Version.findUniqueOrThrow({ where: { id: versionId } })) };
+    },
+
     putAttachment: async (input) =>
       client().$transaction(async (tx) => {
         const version = await tx.form101Version.findFirst({ where: { id: input.versionId, organizationId: input.organizationId }, select: { status: true } });
@@ -127,5 +135,48 @@ export function prismaForm101(client: () => PrismaClient): Form101Repository {
       }),
 
     listAttachments: async (organizationId, versionId) => (await client().form101Attachment.findMany({ where: { organizationId, versionId }, orderBy: [{ kind: 'asc' }, { row: 'asc' }] })).map(toAttachment),
+
+    completeFiles: async ({ organizationId, employeeId, files, at }) => {
+      const done: string[] = [];
+      for (const { id, generation } of files) {
+        const flipped = await client().attachment.updateMany({ where: { id, organizationId, employeeId, kind: 'EMPLOYEE_DOCUMENT', status: 'PENDING_UPLOAD', deletedAt: null }, data: { status: 'READY', completedAt: at, objectGeneration: generation } });
+        if (flipped.count > 0) done.push(id);
+      }
+      return done;
+    },
+
+    createInvitation: async (input) =>
+      client().$transaction(async (tx) => {
+        // The employee's row, locked: two invitations for one employee queue here, so the partial unique index never trips.
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+        if (locked.length === 0) return { kind: 'not_found' as const };
+        await tx.form101Invitation.updateMany({ where: { employeeId: input.employeeId, taxYear: input.taxYear, revokedAt: null }, data: { revokedAt: input.at } });
+        const { at, ...fields } = input;
+        const row = await tx.form101Invitation.create({ data: { ...fields, createdAt: at } });
+        return { kind: 'created' as const, invitation: toInvitation(row) };
+      }),
+
+    currentInvitation: async (organizationId, employeeId, taxYear) => {
+      const row = await client().form101Invitation.findFirst({ where: { organizationId, employeeId, taxYear, revokedAt: null } });
+      return row ? toInvitation(row) : null;
+    },
+
+    revokeInvitations: async (organizationId, employeeId, taxYear, at) => (await client().form101Invitation.updateMany({ where: { organizationId, employeeId, taxYear, revokedAt: null }, data: { revokedAt: at } })).count > 0,
+
+    findInvitationByDigest: async (tokenDigest) => {
+      const row = await client().form101Invitation.findUnique({ where: { tokenDigest } });
+      return row ? toInvitation(row) : null;
+    },
+
+    getInvitation: async (invitationId) => {
+      const row = await client().form101Invitation.findUnique({ where: { id: invitationId } });
+      return row ? toInvitation(row) : null;
+    },
+
+    updateInvitation: async (invitationId, patch) => {
+      const updated = await client().form101Invitation.updateMany({ where: { id: invitationId }, data: patch });
+      if (updated.count === 0) return null;
+      return toInvitation(await client().form101Invitation.findUniqueOrThrow({ where: { id: invitationId } }));
+    },
   };
 }

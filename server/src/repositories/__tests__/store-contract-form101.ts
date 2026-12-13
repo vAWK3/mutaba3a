@@ -125,6 +125,47 @@ export function describeLedgerStoreForm101Contract(name: string, makeStore: () =
       expect(await store.form101.lastAccepted(org, employeeId)).toBeNull();
     });
 
+    it('MUT-1902: one live invitation per employee and year; lookups by digest; the flow’s patch; a decision once', async () => {
+      const store = await makeStore();
+      const { user, org, employeeId } = await setup(store);
+      const inv = (taxYear: number, digest: string) => ({ id: randomUUID(), organizationId: org, employeeId, taxYear, tokenDigest: digest.padEnd(64, '0'), contactKind: 'MOBILE' as const, contactSealed: 'v1.sealed', locale: 'ar', expiresAt: plus(14 * 86_400_000), createdByUserId: user.id, at: T0 });
+      const first = await store.form101.createInvitation(inv(2027, `a${unique()}`));
+      const second = await store.form101.createInvitation(inv(2027, `b${unique()}`));
+      const other = await store.form101.createInvitation(inv(2028, `c${unique()}`));
+      if (first.kind !== 'created' || second.kind !== 'created' || other.kind !== 'created') throw new Error('create');
+      expect((await store.form101.getInvitation(first.invitation.id))!.revokedAt).toEqual(T0);
+      expect((await store.form101.currentInvitation(org, employeeId, 2027))!.id).toBe(second.invitation.id);
+      expect((await store.form101.findInvitationByDigest(second.invitation.tokenDigest))!.id).toBe(second.invitation.id);
+      expect(await store.form101.updateInvitation(second.invitation.id, { codeAttempts: 2, lockedUntil: plus(1), passcodeHash: 'h', passcodeSetAt: plus(2) })).toMatchObject({ codeAttempts: 2, lockedUntil: plus(1), passcodeHash: 'h', failedAttempts: 0 });
+      expect(await store.form101.updateInvitation(randomUUID(), { codeAttempts: 1 })).toBeNull();
+      expect(await store.form101.revokeInvitations(org, employeeId, 2027, plus(3))).toBe(true);
+      expect(await store.form101.revokeInvitations(org, employeeId, 2027, plus(4))).toBe(false);
+      expect(await store.form101.currentInvitation(org, employeeId, 2027)).toBeNull();
+      expect((await store.form101.currentInvitation(org, employeeId, 2028))!.id).toBe(other.invitation.id);
+      expect(await store.form101.createInvitation({ ...inv(2027, `d${unique()}`), employeeId: randomUUID() })).toEqual({ kind: 'not_found' });
+
+      const created = await store.form101.createVersion(create(org, employeeId));
+      if (created.kind !== 'created') throw new Error('version');
+      const decision = { status: 'ACCEPTED' as const, reviewedByUserId: user.id, signedPdfAttachmentId: randomUUID(), signedAt: plus(5), signatureMethod: 'UPLOAD' as const, signatureValidationAt: plus(5), at: plus(5) };
+      expect(await store.form101.decide(org, created.version.id, decision)).toEqual({ kind: 'locked' });
+      await store.form101.lock(org, created.version.id, lockInput(plus(4)));
+      expect(await store.form101.decide(org, created.version.id, decision)).toMatchObject({ kind: 'ok', value: { status: 'ACCEPTED', acceptedAt: plus(5), signatureMethod: 'UPLOAD', reviewedByUserId: user.id } });
+      expect(await store.form101.decide(org, created.version.id, { status: 'REJECTED', reviewedByUserId: user.id, rejectedReason: 'x', at: plus(6) })).toEqual({ kind: 'locked' });
+      expect((await store.form101.lastAccepted(org, employeeId))!.version.id).toBe(created.version.id);
+    });
+
+    it('MUT-1902: completes the employee’s pending payroll files only', async () => {
+      const store = await makeStore();
+      const { org, employeeId } = await setup(store);
+      const id = randomUUID();
+      await store.payroll.startFile({ id, organizationId: org, employeeId, kind: 'EMPLOYEE_DOCUMENT', filename: 'id.jpg', mimeType: 'image/jpeg', sizeBytes: 10, storageKey: `org/${org}/payroll/${id}`, requestId: null, at: T0 });
+      const stranger = await setup(store);
+      expect(await store.form101.completeFiles({ organizationId: org, employeeId: stranger.employeeId, files: [{ id, generation: '1' }], at: plus(1) })).toEqual([]);
+      expect(await store.form101.completeFiles({ organizationId: org, employeeId, files: [{ id, generation: '7' }], at: plus(1) })).toEqual([id]);
+      expect(await store.payroll.getFile(org, id)).toMatchObject({ status: 'READY' });
+      expect(await store.form101.completeFiles({ organizationId: org, employeeId, files: [{ id, generation: '7' }], at: plus(2) })).toEqual([]);
+    });
+
     it('goes with the employee in the retention purge, and the profile purge', async () => {
       const store = await makeStore();
       const { org, employeeId } = await setup(store, '2018-06-30');

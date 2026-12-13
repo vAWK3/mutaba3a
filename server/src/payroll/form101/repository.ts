@@ -107,6 +107,58 @@ export interface LockForm101Input {
   at: Date;
 }
 
+/** MUT-1902: the employee's door. Token digest only; the contact sealed; the passcode an argon2 hash. */
+export type Form101ContactKind = 'MOBILE' | 'EMAIL';
+
+export interface Form101InvitationRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  taxYear: number;
+  tokenDigest: string;
+  contactKind: Form101ContactKind;
+  contactSealed: string;
+  /** The language the employee last chose (SMS and mail go out in it). */
+  locale: string;
+  /** The first sign-in must happen before this; once the passcode is set it no longer limits the door. */
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  passcodeHash: string | null;
+  passcodeSetAt: Date | null;
+  /** Wrong passcodes since the last full sign-in (a lock at each multiple of the policy's tries). */
+  failedAttempts: number;
+  lockedUntil: Date | null;
+  codeDigest: string | null;
+  codeExpiresAt: Date | null;
+  /** Wrong codes since the last full sign-in. */
+  codeAttempts: number;
+  lastSignInAt: Date | null;
+  usesCount: number;
+}
+
+/** The fields the employee's flow moves on an invitation (each optional; absent = unchanged). */
+export type Form101InvitationPatch = Partial<Pick<Form101InvitationRecord, 'locale' | 'revokedAt' | 'passcodeHash' | 'passcodeSetAt' | 'failedAttempts' | 'lockedUntil' | 'codeDigest' | 'codeExpiresAt' | 'codeAttempts' | 'lastSignInAt' | 'usesCount'>>;
+
+export interface CreateForm101InvitationInput {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  taxYear: number;
+  tokenDigest: string;
+  contactKind: Form101ContactKind;
+  contactSealed: string;
+  locale: string;
+  expiresAt: Date;
+  createdByUserId: string | null;
+  at: Date;
+}
+
+export type Form101Decision =
+  | { status: 'ACCEPTED'; reviewedByUserId: string | null; signedPdfAttachmentId: string; signedAt: Date; signatureMethod: Form101SignatureMethod; signatureValidationAt: Date; at: Date }
+  | { status: 'REJECTED'; reviewedByUserId: string | null; rejectedReason: string; at: Date };
+
 export type Form101Write<T> = { kind: 'ok'; value: T } | { kind: 'locked' } | { kind: 'not_found' };
 
 export interface Form101Repository {
@@ -121,7 +173,31 @@ export interface Form101Repository {
   updateDraft(organizationId: string, versionId: string, input: { data: StoredForm101Data; children: StoredForm101Child[]; confirmedParts: CarryOverPart[]; at: Date }): Promise<Form101Write<Form101VersionRecord>>;
   /** DRAFT → EMPLOYEE_SIGNED (rule ב.2.ו): the declaration, its hash and the two PDFs, once. */
   lock(organizationId: string, versionId: string, input: LockForm101Input): Promise<Form101Write<Form101VersionRecord>>;
+  /**
+   * EMPLOYEE_SIGNED → ACCEPTED or REJECTED (rule ב.2.ז), once: the review's own columns only (the trigger keeps the rest).
+   * `locked` when the version is not waiting for review.
+   */
+  decide(organizationId: string, versionId: string, input: Form101Decision): Promise<Form101Write<Form101VersionRecord>>;
   /** Adds a document to a DRAFT, replacing the one of the same kind and row. */
   putAttachment(input: { id: string; organizationId: string; versionId: string; kind: Form101AttachmentKind; row: number | null; attachmentId: string; at: Date }): Promise<Form101Write<Form101AttachmentRecord>>;
   listAttachments(organizationId: string, versionId: string): Promise<Form101AttachmentRecord[]>;
+  /**
+   * MUT-1902: marks payroll files (`attachments` of kind EMPLOYEE_DOCUMENT of this employee, still PENDING_UPLOAD) as
+   * READY, with their object generation: an employee's upload once verified, or a PDF the server wrote. The ids that
+   * were flipped come back.
+   */
+  completeFiles(input: { organizationId: string; employeeId: string; files: Array<{ id: string; generation: string | null }>; at: Date }): Promise<string[]>;
+
+  // ---- MUT-1902: invitations ----
+  /** A new invitation for the employee and year; the live one (if any) is revoked in the same step. */
+  createInvitation(input: CreateForm101InvitationInput): Promise<{ kind: 'created'; invitation: Form101InvitationRecord } | { kind: 'not_found' }>;
+  /** The live (not revoked) invitation of the employee and year, or null. */
+  currentInvitation(organizationId: string, employeeId: string, taxYear: number): Promise<Form101InvitationRecord | null>;
+  /** Revokes the live invitation of the employee and year; whether one was. */
+  revokeInvitations(organizationId: string, employeeId: string, taxYear: number, at: Date): Promise<boolean>;
+  /** The public door's lookup (beneath the guard). */
+  findInvitationByDigest(tokenDigest: string): Promise<Form101InvitationRecord | null>;
+  getInvitation(invitationId: string): Promise<Form101InvitationRecord | null>;
+  /** The employee's flow (codes, passcode, counters, lockout); null when the invitation is gone. */
+  updateInvitation(invitationId: string, patch: Form101InvitationPatch): Promise<Form101InvitationRecord | null>;
 }
