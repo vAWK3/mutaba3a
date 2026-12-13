@@ -305,6 +305,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.143.0': '32ecb54638b7b69453241e49982b2913efc9cd6c84d3a1b12f259916d6820293',
   // MUT-1873 (epic MUT-1368): `serverEvents` documents office_write_notice_sent (locale), the one-time notice to client owners.
   '2.144.0': 'c2289d84615af4df7c03fd2648b727ecb6af936d95ae4dd69bfb68a62dfd88d5',
+  // MUT-1913 (epic MUT-1261): quick_surface_opened (via; ios, android), the app opened from a widget, the Quick Settings tile, the control or a lock-screen widget.
+  '2.145.0': '4d0a4b69028eadd0366b8192dc68e42a4f85dce39f53a4af276fbd81c5abcfdc',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -493,6 +495,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       $pageview: ['landing'],
       landing_cta_clicked: ['landing'],
       app_first_opened: ['ios', 'android'],
+      quick_surface_opened: ['ios', 'android'],
       portal_opened: ['portal'],
       analytics_opted_in: ['portal', 'ios', 'android'],
       analytics_opted_out: ['portal', 'ios', 'android'],

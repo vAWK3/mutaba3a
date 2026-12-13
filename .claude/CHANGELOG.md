@@ -1,3 +1,7 @@
+## 2026-12-13 — Analytics 2.145.0: quick_surface_opened (MUT-1913, epic MUT-1261)
+- Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
+- `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.
+
 ## 2026-12-13 — The accountant push and mail name the sender, both sides (MUT-1815, epic MUT-1403; ADR-548)
 - Why: Basel, 2026-12-12 (option A): «رسالة جديدة من محاسبك» didn't say which office wrote, and the accountant saw no client. Overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981 / MUT-1732 push copy for these kinds (override logged in ADR-548).
 - Server: `server/src/accountant-messages/sender-name.ts` (client reads the grant's office, else the office name set for messages, else the accountant; accountant reads the business name, else the client who wrote; one line, ≤ 60 characters); `dispatch.ts` passes `names.sender` to the push and the name to both mails, read at delivery.
