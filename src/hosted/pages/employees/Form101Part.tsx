@@ -23,9 +23,11 @@ import { defaultTaxYear, form101LinkUrl, form101StateOf } from './form101Rules';
  */
 export function Form101Part({ door, employee, writable, onReview }: { door: PayrollDoor; employee: Employee; writable: boolean; onReview: (versionId: string) => void }) {
   const { t, language } = useLanguage();
-  const [year, setYear] = useState(() => defaultTaxYear(new Date()));
+  const [chosen, setYear] = useState<number | null>(null);
   const archive = useForm101Archive(door, employee.id);
-  const invitation = useForm101Invitation(door, employee.id, year);
+  // The newest year with a form, else the year to invite for (December: next year's).
+  const year = chosen ?? archive.data?.versions.reduce<number | null>((top, v) => (top === null || v.taxYear > top ? v.taxYear : top), null) ?? defaultTaxYear(new Date());
+  const invitation = useForm101Invitation(door, employee.id, year, archive.data !== undefined);
   const [pane, setPane] = useState<'main' | 'invite'>('main');
   const [fresh, setFresh] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);

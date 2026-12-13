@@ -3057,3 +3057,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 **Usage**: `<Stepper steps={[{id,label,reference}]} current done={Set} onSelect railLabel counter doneLabel />`.
 ### Form 101 page parts (MUT-1904)
 `pages/form-101/form101Rules.ts` (adapter over the shared Appendix A table: `stepsFor`, `isDrawn`, `prune`, `attachmentSlots`, `problemsOf`), `form101Labels.ts` (field, choice and document words, the declaration aids), `steps/FieldControls.tsx` (one control per table field type, `RowsEditor`), `steps/AttachmentRows.tsx` (camera first, Unchanged), `ResultScreen.tsx`. Reuse them for the employer's review (MUT-1905) rather than redrawing the form.
+
+### Form 101 employer parts (MUT-1905)
+`pages/employees/Form101Part.tsx` (the employee drawer's part: invite pane, versions), `Form101Waiting.tsx` (the group at the top of Employees), `Form101ReviewDrawer.tsx` (wide review: U/A, reject, read-only), `useForm101Chips.tsx` (problem chips), `form101Rules.ts`, `data/form101Queries.ts`. The phone (MUT-1907) mirrors them natively over the same API.

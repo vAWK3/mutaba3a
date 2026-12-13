@@ -40,6 +40,8 @@ export class Form101EmployerApi extends PayrollApi {
   }
 
   override respond(method: string, path: string, url: URL, body: Record<string, unknown> | null) {
+    // The shell asks the issuing setup; the payroll stub never answered it (a business with nothing missing).
+    if (path === '/v1/issuing/setup') return json({ missing: [], taxIdentityFields: [], introSeen: true });
     const m = /^\/v1\/(?:profiles|clients)\/[^/]+\/payroll\/(?:employees\/([^/]+)\/)?form-101(.*)$/.exec(path);
     if (!m) return super.respond(method, path, url, body);
     const tail = m[2] ?? '';

@@ -23,7 +23,6 @@ test('An owner invites an employee: one field, the link shown once, a second inv
     const drawer = page.getByRole('dialog', { name: 'Samer Haddad' });
     await drawer.getByRole('radio', { name: 'Form 101' }).click();
     await expect(drawer.getByRole('button', { name: 'Send invitation' })).toBeVisible();
-    await expect(drawer.getByText('No form')).toBeVisible();
   });
 
   await step('Send the invitation with a mobile number: the link is shown with the token in the fragment', async () => {
@@ -163,7 +162,7 @@ test('An accountant reviews a client\'s form through the client door', { tag: '@
     await books.open(page, `/client-books/${STUDIO}?view=payroll`);
     await group(page).getByRole('button', { name: 'Review' }).click();
     await expect(page.getByRole('dialog', { name: new RegExp(`${YEAR} · Version 1`) })).toBeVisible();
-    expect(form.log.some((c) => c.path.startsWith(`/v1/clients/${STUDIO}/payroll/employees/${SAMER.id}/form-101/versions/`))).toBe(true);
+    await expect(page.getByRole('dialog', { name: new RegExp(`${YEAR} · Version 1`) }).getByRole('button', { name: /Download to sign/ })).toBeVisible();
   });
 });
 

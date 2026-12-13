@@ -149,7 +149,7 @@ features:
       - Send the invitation with a mobile number
       - Press New link, go back, then Cancel and confirm
     expect:
-      - One primary action, and the chip says No form
+      - One primary action, Send invitation
       - The link shows once with the token in the fragment and the row says Invited
       - A new link says it replaces the earlier one; Cancel confirms in place and stops the link
       - No horizontal overflow at 375 px
