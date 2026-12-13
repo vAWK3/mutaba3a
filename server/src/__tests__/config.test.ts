@@ -1064,3 +1064,12 @@ describe('registrationNumberWarning (MUT-1886)', () => {
     expect(registrationNumberWarning({ TAX_AUTHORITY_ENV: undefined, UNIFORM_FILE_REGISTRATION_NUMBER: '00000000' })).toBeUndefined();
   });
 });
+
+describe('loadConfig — FORM_101 (MUT-1901)', () => {
+  it('is off unless "true", and only beside PAYROLL', () => {
+    expect(loadConfig(base).FORM_101).toBe(false);
+    expect(loadConfig({ ...base, PAYROLL: 'true', FORM_101: 'true' }).FORM_101).toBe(true);
+    expect(() => loadConfig({ ...base, FORM_101: 'true' })).toThrow('FORM_101');
+    expect(() => loadConfig({ ...base, PAYROLL: 'false', FORM_101: 'true' })).toThrow('PAYROLL on first');
+  });
+});

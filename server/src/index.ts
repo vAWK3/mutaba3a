@@ -383,7 +383,8 @@ const app = createApp({
       }
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
-  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
+  // MUT-1901: electronic Form 101 under it, dark unless FORM_101 (config refuses FORM_101 without PAYROLL).
+  payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER), form101: config.FORM_101 } : null,
   // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).
   clientIdentity: config.CLIENT_IDENTITY ? { vault: profileIdVault(config.PROFILE_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.

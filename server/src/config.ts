@@ -621,6 +621,12 @@ const envSchema = z.object({
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees fill and sign Form 101 in MTB3A, under payroll. Off
+   * until the Tax Authority lists the system and the data-protection review is done; refused without PAYROLL. Off:
+   * every Form 101 route answers 404 and /v1/me never names `form_101`. Only "true" turns it on.
+   */
+  FORM_101: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
   CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -1102,6 +1108,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }

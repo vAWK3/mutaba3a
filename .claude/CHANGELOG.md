@@ -15325,3 +15325,10 @@ Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `doc
 - Business details: fields issuing still needs carry «Needed to issue» (`TaxIdentityForm` `needed`); a save re-reads the setup. Flag off or a personal profile: nothing changes. Malafat branch dropped (Basel, AC5).
 - Events (contract 2.140.0, already in events.json): `tax_details_required_shown`, `tax_details_owner_reminded`, `tax_identity_answered.at = issue`.
 - Files: `src/hosted/components/{MissingTaxDetailsCard,IssueDocumentDrawer,TaxIdentityForm,BusinessDetailsDrawer}.tsx`, `src/hosted/data/{taxDetailsGap,useTaxDetailsCard,taxIdentityQueries}.ts`, `src/hosted/api/client.ts`, ar/en/he (Arabic and Hebrew drafts for the copy pass), `qa/` (issuing.yaml, spec, FakeApi `taxDetailsRequired`). Needs the "missing" icon from Claude Design for the card heading and the Business details row (left out). Server fix `fix(jurisdictions)`: config reads the BOI URL through the registry; IL pack fixture 1.2.0.
+
+## 2026-12-13 — Form 101: data model, Appendix A field table, rules engine, carry-over, FORM_101 flag (MUT-1901, epic MUT-1884, ADR-546)
+- Why: the first slice of electronic Form 101 (MUT-1887): the record and the executable Appendix A rules every later slice uses.
+- Server: `server/src/payroll/form101/{types,fields,rules,carry-over,seal,repository}.ts`; `pii/il-id.ts` (the pure ID check digit, re-exported by `sealed-id.ts`); store `form101` (memory `memory-form101.ts`, Postgres `prisma-form101.ts`), guard entries (reads session only, the employee's writes operator), purge catalog, memory purges; `FORM_101` config (refused without PAYROLL), `form_101` in /v1/me features.
+- Migration `20261213160000_mut1901_form101` (additive): `form101_versions`, `form101_children`, `form101_attachments`, `form101_invitations`; status CHECK, one live invitation per employee and year, one document per kind and row, the lock trigger.
+- Portal: ESLint allowlist lets `src/hosted` import `payroll/form101/(types|fields|rules|carry-over)`. No route, no OpenAPI change.
+- Tests: see TEST_PLAN "Form 101 model". Plan docs (`.claude/designs/mut-1884/`) land with this merge.

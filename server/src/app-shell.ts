@@ -28,6 +28,8 @@ export interface ApiShellDependencies {
   ownerInvites?: boolean;
   /** MUT-992 (PAYROLL): whether /v1/me may name `payroll` in features. Absent = off (the portal's local mode). */
   payroll?: boolean;
+  /** MUT-1901 (FORM_101): whether /v1/me may name `form_101` (only beside `payroll`). Absent = off. */
+  form101?: boolean;
   /** MUT-1406 (CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. Absent = off (the portal's local mode). */
   clientIdentity?: boolean;
   /** MUT-1060 (BOOKS_CHECK): whether /v1/me carries `booksCheck`. Absent = off (the portal's local mode). */
@@ -142,6 +144,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('ownerInvites', deps.ownerInvites ?? false);
     c.set('payroll', deps.payroll ?? false);
+    c.set('form101', deps.form101 ?? false);
     c.set('clientIdentity', deps.clientIdentity ?? false);
     c.set('accountantOffice', deps.accountantOffice ?? false);
     c.set('accountantWrite', deps.accountantWrite ?? false);
