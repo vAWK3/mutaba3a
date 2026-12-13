@@ -52,7 +52,7 @@ export function DocumentHistory({ profileId, doc, open, onToggle }: { profileId:
             </span>
           )}
           {items && (
-            <span className="hp-history-count" data-testid="history-count">
+            <span className="hp-history-count num" data-testid="history-count">
               {count}
             </span>
           )}

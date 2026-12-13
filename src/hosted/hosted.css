@@ -3726,7 +3726,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-history-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: 0; background: none; border: 0; border-block-start: 1px solid var(--divider); color: var(--text); font: inherit; font-weight: var(--weight-bold); text-align: start; cursor: pointer; }
 .hp-history-row:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; border-radius: var(--radius-xs); }
 .hp-history-name { flex: 1; }
-.hp-history-count { color: var(--muted); font-weight: var(--weight-regular, 400); font-variant-numeric: tabular-nums; }
+.hp-history-count { color: var(--muted); font-weight: var(--weight-regular, 400); }
 .hp-history-problem { display: inline-flex; color: var(--error); }
 .hp-history-panel { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--duration-toggle) var(--ease-spring), opacity var(--duration-toggle) var(--ease-spring), visibility 0s linear var(--duration-toggle); }
 .hp-history-panel[data-open='true'] { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
@@ -3740,10 +3740,10 @@ div.hp-msg-row-main { cursor: default; }
 .hp-history-list { list-style: none; margin: 0; padding: 0; }
 .hp-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'text time' 'person person'; column-gap: var(--space-3); padding-block: var(--space-2); border-radius: var(--radius-xs); outline: none; }
 .hp-history-text { grid-area: text; display: flex; gap: var(--space-1); align-items: flex-start; overflow-wrap: anywhere; }
-.hp-history-time { grid-area: time; color: var(--muted); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.hp-history-time { grid-area: time; color: var(--muted); font-size: var(--text-label); }
 .hp-history-person { grid-area: person; color: var(--muted); font-size: var(--text-label); }
 .hp-history-entry[data-problem] .hp-history-text { color: var(--error); }
-.hp-history-entry-icon { flex: none; margin-block-start: 2px; }
+.hp-history-entry-icon { flex: none; margin-block-start: var(--space-0-5); }
 @media (max-width: 359px) { .hp-history-entry { grid-template-areas: 'text text' 'person time'; } .hp-history-time { justify-self: end; } }
 .hp-history-all { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; }
 .hp-history-failed { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }

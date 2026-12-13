@@ -175,6 +175,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview
   'src/hosted/pages/views/PaymentsList.tsx': { ltr: 1 }, // payment number
+  'src/hosted/pages/views/issued/DocumentHistory.tsx': { auto: 2 }, // MUT-1909: an entry's text (an address inside it) and the person's name
+  'src/hosted/pages/views/issued/DocumentNotes.tsx': { auto: 2 }, // MUT-1909: a note's body and the field it is typed in
   'src/hosted/pages/auth/SignInPage.tsx': { ltr: 2 }, // email, password
   'src/hosted/pages/auth/SetupPage.tsx': { ltr: 2 }, // account email, password (the name moved to SignupBusinessStep, MUT-788)
   'src/hosted/pages/auth/SignupBusinessStep.tsx': { auto: 3, ltr: 1 }, // MUT-788: business name, address line and city; the postal code
