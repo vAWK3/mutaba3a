@@ -134,3 +134,6 @@ live_label          = false
 # software_house_name              = "נאראבנד סטודיו בע\"מ"
 # uniform_file_registration_number = "00000000"
 
+# MUT-1881 (ADR-547): Mthool's service token, an existing secret created by hand (Terraform only reads it and lets the
+# API's service account access it). Without it the Mthool door answers 503.
+# mthool_service_token_secret = "mthool-service-token"

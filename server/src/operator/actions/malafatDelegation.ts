@@ -1,5 +1,5 @@
 import { ApiError } from '../../errors.js';
-import type { LedgerStore } from '../../repositories/ports.js';
+import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
 
 /**
@@ -8,11 +8,11 @@ import { auditActorIdOf, type ActionContext } from '../actor.js';
  * transaction, so switching it on again revives nothing; each person reconnects from Malafat.
  */
 export function malafatDelegationActions({ store }: { store: LedgerStore }) {
-  async function set(organizationId: string, enabled: boolean, ctx: ActionContext, returnHosts?: readonly string[]) {
-    const integration = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
+  async function set(organizationId: string, enabled: boolean, ctx: ActionContext, returnHosts?: readonly string[], provider: IntegrationProvider = 'MALAFAT') {
+    const integration = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
     if (!integration || integration.status !== 'CONNECTED') {
       if (!(await store.organizations.getById(organizationId))) throw new ApiError('NOT_FOUND', 'No such organization');
-      throw new ApiError('CONFLICT', 'Only a profile Malafat feeds can let Malafat act for its members', { reason: 'NOT_MALAFAT_FED' });
+      throw new ApiError('CONFLICT', 'Only a profile the partner app feeds can let it act for its members', { reason: provider === 'MALAFAT' ? 'NOT_MALAFAT_FED' : 'NOT_PARTNER_CONNECTED' });
     }
     const actorId = auditActorIdOf(ctx.actor);
     const result = await store.integrations.setDelegation({
@@ -25,10 +25,10 @@ export function malafatDelegationActions({ store }: { store: LedgerStore }) {
           organizationId,
           actorType: 'ADMIN',
           actorId,
-          action: enabled ? 'organization.malafat_delegation_enabled' : 'organization.malafat_delegation_disabled',
+          action: provider === 'MALAFAT' ? (enabled ? 'organization.malafat_delegation_enabled' : 'organization.malafat_delegation_disabled') : enabled ? 'organization.partner_delegation_enabled' : 'organization.partner_delegation_disabled',
           entityType: 'organization',
           entityId: organizationId,
-          metadata: { tenantId: integration.externalTenantId },
+          metadata: { tenantId: integration.externalTenantId, provider },
           requestId: ctx.requestId,
         },
       ],

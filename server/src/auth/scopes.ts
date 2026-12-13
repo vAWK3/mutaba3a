@@ -28,6 +28,9 @@ export const SCOPES = [
   'expenses:read',
   // MUT-1740 (ADR-513 d5): Malafat pushes a firm's brand pack (PUT /v1/integration/brand-pack).
   'firm:write',
+  // MUT-1881/1882 (ADR-543): the people directory, who works where. Held by Mthool's key (and any app granted the directory).
+  'people:read',
+  'people:write',
 ] as const;
 
 /** A scope an API key may hold: the published vocabulary above. */
@@ -65,6 +68,15 @@ export const MALAFAT_REQUIRED_SCOPES: readonly KeyScope[] = [
 
 /** MUT-717: scopes Malafat's integration uses when present, reported by GET /v1/integration but never required (a key issued before it keeps working). */
 export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'firm:write'];
+
+/** MUT-1881 (ADR-514 d2): Mthool's scope set; it reads and writes the people directory, and binds and disconnects its own tenant. */
+export const MTHOOL_REQUIRED_SCOPES: readonly KeyScope[] = ['integration:read', 'integration:write', 'people:read', 'people:write'];
+export const MTHOOL_OPTIONAL_SCOPES: readonly KeyScope[] = [];
+
+/** The scopes each partner app's integration requires and uses when present (GET /v1/integration reports them). */
+export function partnerScopeSet(provider: 'MALAFAT' | 'MTHOOL'): { required: readonly KeyScope[]; optional: readonly KeyScope[] } {
+  return provider === 'MTHOOL' ? { required: MTHOOL_REQUIRED_SCOPES, optional: MTHOOL_OPTIONAL_SCOPES } : { required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES };
+}
 
 export function isKeyScope(value: string): value is KeyScope {
   return (SCOPES as readonly string[]).includes(value);

@@ -550,6 +550,7 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/accounts/{userId}/features/{feature}',
   'DELETE /v1/operator/accounts/{userId}/features/{feature}',
   // MUT-593: the per-firm Malafat switch.
+  'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
@@ -581,6 +582,7 @@ const OPERATOR_OPERATIONS = [
   // MUT-1224: the moments catalog with its switches, and the switch.
   'GET /v1/operator/moments',
   'PUT /v1/operator/moments/{momentId}',
+  'PUT /v1/operator/organizations/{organizationId}/integrations/{provider}',
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).
