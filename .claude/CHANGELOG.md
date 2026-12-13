@@ -1,3 +1,7 @@
+## 2026-12-13 — Analytics contract 2.151.0: invoice inbox opened from More (MUT-1930, epic MUT-1928)
+- Why: the phone's More sheet Invoice tile opens the invoice inbox; `invoice_inbox_opened.from` gains `more` so the door is counted truthfully.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-13 — Analytics contract 2.149.0 and 2.150.0 for the phone's More quick entries (MUT-1929, MUT-1936, MUT-1937, epic MUT-1928)
 - Why: the Flutter app's More sheet shipped against a provisional 2.149.0 copy; mini-crm's file is the source again, so the Flutter fixture is a byte copy.
 - 2.149.0: `more_item_opened.item` gains issue_document, invoice, cheque_in, cheque_out, expense, statement, shortcuts; new phone event `quick_entry_completed` (item, outcome saved | cancelled).
