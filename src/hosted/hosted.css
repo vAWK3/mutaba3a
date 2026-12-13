@@ -3716,3 +3716,66 @@ div.hp-msg-row-main { cursor: default; }
 .hp-issue-chip:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
 .hp-issue-totals dd, .hp-issue-shekel .hp-rate-text bdi { font-variant-numeric: tabular-nums; }
 .hp-chip-field { position: relative; justify-items: start; }
+
+/* MUT-1909 (epic MUT-1586, layout A): internal notes and the History row in the issued document's rail. Notes are always
+   open; History is one closed row that opens in place (grid rows 0fr → 1fr with opacity, so a second click reverses from
+   where it is; a 150 ms fade and a snap under reduced motion). Only a send that went wrong is coloured. */
+.hp-notes, .hp-history { display: grid; gap: var(--space-2); min-width: 0; }
+.hp-notes-title { margin: 0; font-size: var(--text-body); }
+.hp-history-head { margin: 0; font-size: var(--text-body); }
+.hp-history-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: 0; background: none; border: 0; border-block-start: 1px solid var(--divider); color: var(--text); font: inherit; font-weight: var(--weight-bold); text-align: start; cursor: pointer; }
+.hp-history-row:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; border-radius: var(--radius-xs); }
+.hp-history-name { flex: 1; }
+.hp-history-count { color: var(--muted); font-weight: var(--weight-regular, 400); font-variant-numeric: tabular-nums; }
+.hp-history-problem { display: inline-flex; color: var(--error); }
+.hp-history-panel { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--duration-toggle) var(--ease-spring), opacity var(--duration-toggle) var(--ease-spring), visibility 0s linear var(--duration-toggle); }
+.hp-history-panel[data-open='true'] { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.hp-history-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-history-panel { transition: opacity 150ms linear, visibility 0s linear 150ms; }
+  .hp-history-panel[data-open='true'] { transition-delay: 0s; }
+}
+.hp-history-day { display: grid; padding-block-start: var(--space-2); }
+.hp-history-day-title { margin: 0; font-size: var(--text-label); font-weight: var(--weight-bold); color: var(--muted); }
+.hp-history-list { list-style: none; margin: 0; padding: 0; }
+.hp-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'text time' 'person person'; column-gap: var(--space-3); padding-block: var(--space-2); border-radius: var(--radius-xs); outline: none; }
+.hp-history-text { grid-area: text; display: flex; gap: var(--space-1); align-items: flex-start; overflow-wrap: anywhere; }
+.hp-history-time { grid-area: time; color: var(--muted); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.hp-history-person { grid-area: person; color: var(--muted); font-size: var(--text-label); }
+.hp-history-entry[data-problem] .hp-history-text { color: var(--error); }
+.hp-history-entry-icon { flex: none; margin-block-start: 2px; }
+@media (max-width: 359px) { .hp-history-entry { grid-template-areas: 'text text' 'person time'; } .hp-history-time { justify-self: end; } }
+.hp-history-all { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; }
+.hp-history-failed { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
+.hp-history-failed p { margin: 0; }
+.hp-history-skeleton { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.hp-history-skeleton span { height: 14px; border-radius: var(--radius-xs); background: var(--qr-plate); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-history-skeleton span:last-child { width: 60%; }
+@media (prefers-reduced-motion: reduce) { .hp-history-skeleton span { animation: none; } }
+
+.hp-note-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.hp-note-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-toggle) var(--ease-spring), opacity var(--duration-toggle) var(--ease-spring); }
+.hp-note-wrap[data-leaving] { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.hp-note-wrap[data-leaving] .hp-note-clip { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .hp-note-wrap { transition: opacity 150ms linear; } .hp-note-wrap[data-leaving] { grid-template-rows: 1fr; } }
+.hp-note-clip { min-height: 0; border-radius: var(--radius-xs); }
+.hp-note { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); padding-block: var(--space-2); }
+.hp-note-body { grid-column: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-note-meta { grid-column: 1; margin: 0; font-size: var(--text-label); }
+.hp-note-menu { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin-block: calc(var(--space-2) * -1); background: none; border: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.hp-note-menu:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: -2px; }
+.hp-note .hp-popover { inset-block-start: 100%; inset-inline-end: 0; min-width: 160px; }
+.hp-note-add { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0; justify-self: start; background: none; border: 0; color: var(--accent-text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.hp-note-add:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; border-radius: var(--radius-xs); }
+.hp-note-composer { display: grid; gap: var(--space-2); }
+.hp-note-field { width: 100%; min-height: 88px; padding: var(--space-2) var(--space-3); resize: vertical; font: inherit; color: var(--text); background: var(--input-bg, var(--surface-2)); border: 1px solid var(--border-control); border-radius: var(--radius-sm); field-sizing: content; max-height: 40vh; }
+.hp-note-field:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 1px; }
+.hp-note-field[aria-invalid='true'] { border-color: var(--error); }
+.hp-note-counter { margin: 0; font-size: var(--text-label); color: var(--muted); text-align: end; }
+.hp-note-counter-over { color: var(--error); }
+.hp-note-error { display: flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--error); font-size: var(--text-label); }
+.hp-note-actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.hp-row-flash { animation: saved-flash-fade 1.5s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .hp-row-flash { animation: none; background-color: var(--accent-subtle); } }
+.hp-issued-delivery-link { text-align: start; text-decoration-line: none; color: inherit; font-size: inherit; }
+.hp-issued-delivery-link:hover { text-decoration-line: underline; }

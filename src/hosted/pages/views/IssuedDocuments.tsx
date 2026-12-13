@@ -40,6 +40,9 @@ import { mainActionOf, menuOf, NEEDS_SERVER, type ActionId } from './issuedActio
 import { deliveryOf, statusOf } from './issuedStatus';
 import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
+import { DocumentHistory } from './issued/DocumentHistory';
+import { DocumentNotes } from './issued/DocumentNotes';
+import { trackDocumentHistoryOpened } from '../../analytics/documentHistory';
 
 /**
  * MUT-570: issued documents in the portal. Documents gets two tabs where issuing is on for the profile: Issued (this
@@ -219,6 +222,10 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const documentSend = useMeOrNull()?.user.features.includes('document_send') === true;
   const canSend = documentActions && documentSend && writable;
   const [sending, setSending] = useState(false);
+  // MUT-1909: the History row opens in place; the Delivery fact's link opens it too. Counted once per page view.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyCounted = useRef(false);
+  const historyBox = useRef<HTMLDivElement>(null);
   const customerId = doc.data?.customerId ?? null;
   const sendCustomer = useCustomer(profile.id, customerId ?? '', canSend && customerId !== null);
   // MUT-1582: with the profile's "Offer to email after issuing" on, arriving from issuing opens the Send drawer by itself, once:
@@ -296,6 +303,21 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
     const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
     const mainId = mainActionOf(d, ctx);
+    const openHistory = (via: 'delivery' | 'row') => {
+      if (!historyCounted.current) {
+        historyCounted.current = true;
+        trackDocumentHistoryOpened(d.docType, embedded ? 'panel' : 'page', via);
+      }
+      setHistoryOpen(true);
+      // R5: from the Delivery fact the rail scrolls so the History row's top is in view, only when it was below the fold.
+      if (via === 'delivery') {
+        window.requestAnimationFrame(() => {
+          const box = historyBox.current;
+          if (box && box.getBoundingClientRect().top > window.innerHeight * 0.6) box.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        });
+      }
+    };
+    const toggleHistory = () => (historyOpen ? setHistoryOpen(false) : openHistory('row'));
     const printDoc = async () => {
       setBusy(true);
       try {
@@ -430,6 +452,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   <div className={stateChanged ? 'hp-issued-line-changed' : undefined} data-testid="issued-delivery">
                     <dt>{t('hosted.issue.facts.delivery')}</dt>
                     <dd>
+                      <button type="button" className="hp-link-button hp-issued-delivery-link" onClick={() => openHistory('delivery')} data-testid="issued-delivery-link">
                       {delivery.emailState === 'BOUNCED'
                         ? t('hosted.issue.delivery.BOUNCED')
                         : delivery.state === 'SENT' && delivery.emailState === 'DELIVERED'
@@ -439,6 +462,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                         : delivery.state === 'SHARED'
                           ? t('hosted.issue.delivery.SHARED', { when: formatInstantTime(delivery.at, language) })
                           : t('hosted.issue.delivery.NOT_SENT')}
+                      </button>
                     </dd>
                   </div>
                 )}
@@ -476,6 +500,10 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           )}
         </section>
       )}
+              <DocumentNotes profile={profile} doc={d} />
+              <div ref={historyBox}>
+                <DocumentHistory profileId={profile.id} doc={d} open={historyOpen} onToggle={toggleHistory} />
+              </div>
             </>
           }
           main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => onAction('view_pdf', false)} />}

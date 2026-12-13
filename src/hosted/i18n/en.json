@@ -5037,6 +5037,57 @@
         "DELIVERED": "Delivered · {when} · {to}",
         "BOUNCED": "Bounced"
       },
+      "history": {
+        "title": "History",
+        "showAll": "Show all ({n})",
+        "failed": "History didn't load.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "you": "You",
+        "former": "Former member",
+        "ev": {
+          "issued": "Issued",
+          "sent": "Sent to {to}",
+          "sentEmail": "Sent by email",
+          "sentSms": "Sent by text message",
+          "sendFailed": "Not sent · {to}",
+          "sendFailedNoTo": "Not sent",
+          "bounced": "Bounced · {to}",
+          "bouncedNoTo": "Email bounced",
+          "shared": "Shared",
+          "downloaded": "Downloaded",
+          "payment": "Payment {amount}",
+          "paymentVia": "Payment {amount} · {document}",
+          "paymentReversed": "Payment reversed {amount}",
+          "writtenOff": "Written off {amount}",
+          "writeOffUndone": "Write-off undone {amount}",
+          "writeOffUndoneByPayment": "Write-off undone {amount} · by a payment",
+          "credited": "Credit note {number} · {amount}",
+          "cancelled": "Cancelled"
+        },
+        "mark": {
+          "original": "Original",
+          "copy": "Copy"
+        },
+        "a11y": {
+          "byYou": ", by you",
+          "byName": ", by {name}"
+        }
+      },
+      "notes": {
+        "title": "Internal notes",
+        "addFirst": "Add an internal note",
+        "add": "Add a note",
+        "field": "Internal note",
+        "edited": "edited",
+        "actions": "Note actions",
+        "deleted": "Note deleted",
+        "failed": "Not saved. Try again.",
+        "left": "{n} left",
+        "over": "{n} too many",
+        "edit": "Edit",
+        "undo": "Undo"
+      },
       "facts": {
         "delivery": "Delivery"
       },

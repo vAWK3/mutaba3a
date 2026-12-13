@@ -441,6 +441,7 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   `issued_document_states` view in Postgres held to it by a parity test. The list filters by `state` and `notSent`,
   `/counts` gives the chip counts (numbers only), `/{id}/events` the document's log; `sendIssuedDocument` is the one
   send action (EMAIL, SMS; bulk send and send-after-issuing call it). Accountants never see recipients.
+- MUT-1909 (epic MUT-1586): the issued document's page (behind `document_actions`) carries, in its rail, Internal notes (always open, `…/notes`, MUT-1599) and a History row (`…/events`, MUT-1598) that opens in place; own entries read You. Notes and the log are separate queries under the document's key.
 - MUT-640 (ADR-261): issued documents print server-side as PDFs (Hebrew, Arabic, English; Professional, Modern or Minimal; black
   or blue ink), with Malafat's tri-script engine; the first produced copy is the original, later ones copies.
 - MUT-641 (ADR-265): every issued-document PDF that leaves is signed (PAdES B-T: CAdES-detached + RFC 3161 time-stamp);
