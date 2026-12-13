@@ -1,3 +1,13 @@
+## 2026-12-13 — Live SHAAM sandbox run with Basel: allocation numbers end to end, and the received-number check (MUT-1922, MUT-574, epic MUT-566)
+- Why: MUT-1922's approved case had never run on the real sandbox (headless consent fails). Basel connected the profile in his own browser.
+- Setup: local API on :8787 from main bc7ebf98b-era code with production's feature flags (derived from `production.tfvars`; MUT-1950 makes this the default), TAX_AUTHORITY_ENV=sandbox, software number 987654321. The local portal ran on :5175. Business profile with VAT number 199999996 (sandbox test user, one-time code 123456); customer 777777715.
+- Allocation numbers from the real sandbox: 305 #70050 ₪10,000 → 346029574; 305 #70051 ₪6,000 → 346090841; 320 #70043 ₪6,000 → 346054536; 320 #70046 USD $2,000 incl. VAT at BOI 3.326 (₪5,637.30 net) → 346095663. Each has its MUT-924 clearance row. Basel saw the number printed on #70050's PDF.
+- Correctly none: 305 #70052 ₪1,000 (below threshold, no request); #70049 (customer with no number); USD #70044 (no customer) and #70045 (customer country saved as AU).
+- MUT-574 live: `/v1/allocation-numbers/check` over the connected profile. The sandbox's invoice-information returns one fixed sample for any number (supplier "18", ref 888, 2023-04-16, gross 10,000.80), so mismatch logic is right but real checks need production (245024664 stays the production check). Possible parser mapping issue (`supplierTaxId` "18", VAT ≠ gross − net) noted on MUT-574.
+- Environment traps: the main checkout's Prisma client was stale (no clearance table) → 500 after a granted number (`prisma generate` fixed it; MUT-1953 covers the product side). The shell's APPLE_TEAM_ID must be unset. The dev DB's daily mail cap was used up (mail read from `/admin/v1/dev-outbox`). DOCUMENT_SEND answers 503 locally.
+- Tickets filed from the run: MUT-1949, MUT-1950, MUT-1951, MUT-1952, MUT-1953, MUT-1955, MUT-1956, MUT-1957, MUT-1958, MUT-1959.
+- No code changed.
+
 ## 2026-12-13 — Analytics contract 2.151.0: invoice inbox opened from More (MUT-1930, epic MUT-1928)
 - Why: the phone's More sheet Invoice tile opens the invoice inbox; `invoice_inbox_opened.from` gains `more` so the door is counted truthfully.
 - Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
