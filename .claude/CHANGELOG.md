@@ -1,3 +1,13 @@
+## 2026-12-13 — The employee's Form 101 page, `/101#token` (MUT-1904, story MUT-1887, epic MUT-1884; ADR-546)
+- Why: an employee completes, declares and sends Form 101 on any phone or computer, in seven steps (Basel's pick B, with his 11 refinements), behind `FORM_101` (server: off answers 404, so the page shows the dead-link line).
+- Portal: public route `/101` (`router.tsx`, `SessionBridge`), `pages/form-101/` (`Form101Page`, `SignIn`, `FormFlow`, `steps/StepScreen|FieldControls|AttachmentRows|DeclarationStep`, `ResultScreen`, `form101Api|Rules|Labels|Format|Flow`). The page is table-driven: `form101Rules.ts` reads the shared Appendix A table (steps, drawn and forbidden fields, attachment slots, instant `validate`), `form101Labels.ts` holds the words (ar/en drafts, Hebrew = the table's own names). Session only in memory; nothing in browser storage; no client analytics (the five events are the server's).
+- `components/ui/Stepper` (rail 760 px and up, segmented bar and counter on a phone). `api/client.ts`: `form101Session` header, `/v1/form-101` always remote and sessionless 401.
+- Server (no behaviour change): `payroll/form101/declaration-text.ts` (pure: the Tax Authority's declaration and copy line, `declarationText`) split out of `declaration.ts` so the portal shares the words byte for byte; eslint allowlist extended.
+- Art (Claude Design D1-D4, variant A): icons `carried-over`, `signature` (+ `-rtl`), scenes `form-locked` (M1, 760 ms, `Scene motion="form-locked"` in `hosted.css`, still on a revisit and under reduced motion) and `form-signed`; dead link reuses `link-closed`.
+- Copy: Arabic and English are drafts (arabic-copy-pass and Basel's approval pending); the declaration is verbatim in every UI language with the aid marked and absent in Hebrew.
+- Tests: `form101Rules.test.ts`, `Form101Page.test.tsx` (door, steps, declaration, results); release-qa `qa/features/portal/form-101.yaml` + `qa/specs/portal/form-101.spec.ts` (f101-signin, -signin-return, -fill, -passport, -attach, -carry, -declare, -result, -i18n) on `qa/support/form101GuestApi.ts`.
+- Deviation from the plan: the "whole form inline" is a by-part render of the answers (label and value, Edit per part) rather than page images of the PDF; the PDF copy downloads after sending.
+
 ## 2026-12-13 — Analytics 2.146.0: quick_surface_opened (MUT-1913, epic MUT-1261)
 - Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
 - `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.

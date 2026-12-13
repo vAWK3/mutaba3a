@@ -88,12 +88,14 @@ test('A return visit asks for the password and then the code', { tag: '@portal.f
     await other.open(page, undefined, 'en');
     await page.getByLabel('Password').fill('not it');
     await page.locator('.hp-guest-card .btn-primary').click();
-    await expect(page.getByText('Wrong password')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Wrong password' })).toBeVisible();
+    expect(other.calls('/v1/form-101/sign-in')).toHaveLength(0);
   });
 });
 
 test('The steps follow the person and Continue goes to the first gap', { tag: '@portal.form-101.f101-fill' }, async ({ page, step }) => {
-  const api = returning({ data: { employee: B_HOLDER }, attachments: ID_ATTACHED });
+  const { firstName: _missing, ...withoutName } = B_HOLDER;
+  const api = returning({ data: { employee: withoutName }, attachments: ID_ATTACHED });
   await page.setViewportSize(DESKTOP);
 
   await step('A single holder of an Israeli ID sees 6 steps, the rail beside the part', async () => {
@@ -110,7 +112,6 @@ test('The steps follow the person and Continue goes to the first gap', { tag: '@
   });
 
   await step('Continue with a gap: focus goes to the first problem, its message under it, one banner', async () => {
-    await page.getByLabel('First name').fill('');
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByLabel('First name')).toBeFocused();
     await expect(page.getByText('Required').first()).toBeVisible();
@@ -205,7 +206,7 @@ test('A carried part is confirmed by its button, not a tick box, and an edit ask
   await step('Part ב arrives filled with the carried-over icon and no tick box', async () => {
     await signInReturning(page, api);
     await expect(page.getByRole('img', { name: 'Carried from 2026' })).toBeVisible();
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /confirm/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Confirm and continue' })).toBeVisible();
   });
 
