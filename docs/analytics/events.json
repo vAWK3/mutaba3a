@@ -744,7 +744,7 @@
       "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): an internal note was added to a document and the server accepted it. Never the text.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "length_bucket": { "type": "enum", "values": ["1-50", "51-200", "201+"], "description": "The note's length in characters, as a bucket." },
+        "length_bucket": { "type": "enum", "values": ["up_to_50", "from_51_to_200", "over_200"], "description": "The note's length in characters, as a bucket." },
         "by": { "type": "enum", "values": ["owner", "member", "accountant"], "description": "Who wrote it." }
       }
     },
