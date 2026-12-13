@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document History Wireframes</title>
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface2:#F4F2FB;--line:#E6E2ED;--ctl:#B7B1C2;--text:#392F4B;--muted:#564E68;
+  --accent:#5E439E;--onAccent:#FDF8F0;--accentText:#5E439E;
+  --lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;
+  --butter:#F6E8B3;--butterInk:#67450A;--shadow:0 8px 28px rgba(57,47,75,.14);--scrim:rgba(34,27,45,.38);
+  --ann:#8a6d00;--annBg:#fff7d6;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--ctl:#6E6680;--text:#F4EEE4;--muted:#BAB3C8;
+    --accent:#BCA9F7;--onAccent:#2B1F3F;--accentText:#C8B7FF;
+    --lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;
+    --butter:#57451E;--butterInk:#F0DE99;--shadow:0 8px 28px rgba(0,0,0,.45);--scrim:rgba(0,0,0,.55);
+    --ann:#f0de99;--annBg:#3d3218;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--ctl:#6E6680;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--onAccent:#2B1F3F;--accentText:#C8B7FF;
+  --lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;
+  --butter:#57451E;--butterInk:#F0DE99;--shadow:0 8px 28px rgba(0,0,0,.45);--scrim:rgba(0,0,0,.55);
+  --ann:#f0de99;--annBg:#3d3218;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.num{font-family:ui-monospace,"IBM Plex Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+.ctl{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;direction:ltr;font-size:13px}
+.ctl h1{font-size:15px;margin:0 8px 0 0}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grp>span{color:var(--muted);margin-right:2px}
+.seg{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;cursor:pointer;min-height:30px}
+.seg[aria-pressed="true"]{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+.thesis{direction:ltr;margin:12px 16px 0;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted)}
+.thesis b{color:var(--text)}
+.evtlog{direction:ltr;font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin:6px 16px 0;min-height:16px}
+.stage{display:flex;flex-wrap:wrap;gap:24px;padding:16px;align-items:flex-start}
+.label{direction:ltr;font-size:12px;color:var(--muted);margin:0 0 6px}
+.portal{flex:1 1 860px;max-width:1240px;min-width:0}
+.pframe{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--bg);height:860px;overflow:hidden;display:flex;flex-direction:column}
+.phone{flex:0 0 390px}
+.fframe{position:relative;width:390px;height:844px;border:10px solid #1b1622;border-radius:48px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media (max-width:440px){.phone{flex-basis:100%}.fframe{width:100%;border-width:6px}}
+.chrome{display:flex;align-items:center;gap:10px;padding:12px 18px;flex-wrap:wrap}
+.pchip,.pill,.you{background:var(--surface);border:1px solid var(--line);border-radius:999px;min-height:44px;display:flex;align-items:center;padding:0 14px;gap:8px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#d98f5c}
+.pill span{padding:6px 10px;border-radius:999px;color:var(--muted)}
+.pill span.on{background:var(--lav);color:var(--lavInk)}
+.chrome .grow{flex:1}
+.ph{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--muted);border-radius:6px;padding:0 4px;font-size:10px;color:var(--muted);white-space:nowrap;line-height:16px;direction:ltr;vertical-align:middle}
+.ph.bad{border-color:var(--roseInk);color:var(--roseInk)}
+.ann{direction:ltr;font-size:11px;color:var(--ann);background:var(--annBg);border-radius:6px;padding:2px 6px;display:inline-block;margin:4px 0}
+.pscroll{flex:1;overflow:auto;padding:0 32px 24px}
+.back{color:var(--accentText);font-size:14px;display:inline-block;min-height:44px;line-height:44px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:.82em;font-weight:600;white-space:nowrap}
+.c-unpaid{background:var(--butter);color:var(--butterInk)}
+.c-partly{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
+.c-paid{background:var(--mint);color:var(--mintInk)}
+.sline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--muted);font-size:.9em}
+.sline b{color:var(--text);font-weight:600}
+h2.t{font-size:24px;line-height:1.2;margin:4px 0 6px;font-weight:700;letter-spacing:-.01em}
+.btn{min-height:44px;border-radius:12px;padding:0 18px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--onAccent);font-weight:600}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lnk{background:none;border:0;padding:0;color:var(--accentText);cursor:pointer;text-align:start;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.facts{display:grid;gap:10px;margin:0;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.facts div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.facts dt{color:var(--muted);font-size:.85em}
+.facts dd{margin:0;font-weight:500;text-align:end}
+.wrap{display:grid;grid-template-columns:minmax(0,640px) 320px;gap:28px;justify-content:center}
+.rail{order:2;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;align-self:start;max-height:744px;overflow:auto;padding-bottom:8px}
+.rail>*,.mainc>*{flex-shrink:0}
+bdi[dir="ltr"]{white-space:nowrap}
+.mainc{order:1;display:flex;flex-direction:column;gap:16px;min-width:0}
+.one .wrap{grid-template-columns:minmax(0,1fr)}
+.one .rail{order:0;position:static;max-height:none;overflow:visible}
+.one .mainc{order:1}
+.page{position:relative;background:#fff;color:#392F4B;border-radius:4px;box-shadow:var(--shadow);aspect-ratio:210/297;padding:6% 7%;font-size:12px;overflow:hidden}
+.fframe .page{font-size:8px}
+.page .copy{position:absolute;top:4%;inset-inline-end:6%;border:1.5px solid #b44;color:#b44;padding:0 6px;border-radius:4px;font-weight:700;transform:rotate(-6deg)}
+.page .ln{height:6px;background:#ece8f3;border-radius:3px;margin:7px 0}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 32px;background:var(--surface);border-top:1px solid var(--line);justify-content:flex-end}
+.fframe .bar{padding:10px 16px 34px}
+.fframe .bar .main{flex:1}
+.offbar{background:var(--surface2);color:var(--muted);text-align:center;font-size:13px;padding:6px}
+.moment{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+/* rows, groups */
+.sech{font-size:13px;font-weight:600;color:var(--muted);margin:6px 4px 6px}
+.rgroup{border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden;margin:0;padding:0;list-style:none}
+.rgroup>*+*{border-top:1px solid var(--line)}
+.rrow{min-height:44px;display:flex;align-items:center;gap:8px;padding:10px 14px;width:100%;background:none;border:0;text-align:start;cursor:pointer}
+.rrow:active{background:var(--surface2)}
+.rrow.act{color:var(--accentText)}
+.rrow .grow{flex:1}
+.cntm{color:var(--muted);font-size:14px}
+.nitem{padding:10px 14px;position:relative;list-style:none}
+.nitem p{margin:0 0 2px;white-space:pre-wrap;overflow-wrap:anywhere;padding-inline-end:96px}
+.meta{font-size:13px;color:var(--muted)}
+.ovf{position:absolute;top:4px;inset-inline-end:4px;min-width:44px;min-height:44px;border:0;background:none;cursor:pointer;border-radius:10px}
+.nmenu{position:absolute;top:44px;inset-inline-end:8px;z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;min-width:150px}
+.nmenu button{display:flex;width:100%;min-height:44px;align-items:center;padding:0 12px;border:0;background:none;border-radius:10px;cursor:pointer;text-align:start}
+.nmenu button:hover{background:var(--surface2)}
+.nmenu .danger{color:var(--roseInk)}
+.composer{padding:10px 14px;list-style:none}
+.composer textarea{width:100%;min-height:84px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface2);color:var(--text);font:inherit;padding:10px 12px;resize:vertical}
+.composer textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.crow{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px;flex-wrap:wrap}
+.count{margin-inline-end:auto;font-size:13px;color:var(--muted)}
+.count.over{color:var(--roseInk);font-weight:600}
+.ferr{color:var(--roseInk);font-size:13px;margin-top:6px}
+.dayh{font-size:13px;color:var(--muted);font-weight:600;padding:10px 14px 2px;list-style:none;background:var(--surface)}
+.ev{padding:6px 14px 8px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;list-style:none}
+.ev .evm{display:flex;flex-direction:column;min-width:0}
+.ev .tx{overflow-wrap:anywhere}
+.ev.bad .tx{color:var(--roseInk);font-weight:600}
+.hist>li.ev+li.ev{border-top:0}
+/* stream (B) */
+.stream{list-style:none;margin:0;padding:6px 0;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.sev{display:flex;gap:10px;align-items:baseline;padding:5px 14px;font-size:14px;color:var(--muted);list-style:none}
+.sev .d{width:6px;height:6px;border-radius:50%;background:var(--ctl);flex:none;transform:translateY(-2px)}
+.sev.bad{color:var(--roseInk);font-weight:600}
+.sev.bad .d{background:var(--roseInk)}
+.sev .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.snote{list-style:none;margin:6px 14px;padding:10px 12px;background:var(--surface2);border-radius:14px;position:relative}
+.snote p{margin:0 0 2px;white-space:pre-wrap;overflow-wrap:anywhere;padding-inline-end:96px}
+.snote .ovf{top:2px}
+/* tabs (C) */
+.segt{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px;border:1px solid var(--line)}
+.segt button{min-height:38px;border:0;background:none;border-radius:999px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.segt button[aria-selected="true"]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.fframe .segt{display:flex}
+.fframe .segt button{flex:1;justify-content:center}
+.cnt{background:var(--accent);color:var(--onAccent);font-size:11px;font-weight:500;border-radius:999px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
+/* list + panel */
+.listbg{flex:1;overflow:hidden;padding:0 32px;position:relative}
+.lrow{display:flex;gap:16px;min-height:52px;align-items:center;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.lrow.on{background:var(--lav);color:var(--lavInk)}
+.panelwrap{position:absolute;inset:0;background:var(--scrim);display:flex}
+.panel{margin-inline-start:auto;width:min(760px,100%);height:100%;background:var(--bg);display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.panelhd{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.panel .pscroll{padding:12px 24px 24px}
+/* phone */
+.sbar{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:14px;font-weight:600;direction:ltr}
+.abar{display:flex;align-items:center;gap:6px;padding:4px 10px;min-height:52px}
+.abar .ttl{flex:1;font-weight:600;font-size:17px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ibtn{min-width:44px;min-height:44px;border:0;background:none;border-radius:12px;cursor:pointer;color:var(--accentText)}
+.fscroll{flex:1;overflow:auto;padding:4px 16px 16px}
+.strip{display:flex;flex-direction:column;gap:2px;padding:8px 12px;margin:0 12px 8px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:4px 16px;margin-top:4px}
+.frow{display:flex;justify-content:space-between;gap:10px;min-height:44px;align-items:center;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.frow:last-child{border-bottom:0}
+.frow>span:first-child{color:var(--muted)}
+.fsec{margin-top:16px}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:30;display:flex}
+.sheet{margin-top:auto;width:100%;background:var(--surface);border-radius:22px 22px 0 0;display:flex;flex-direction:column;padding:8px 0 30px;animation:sin .3s cubic-bezier(.32,.72,0,1)}
+.sheet .grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 6px}
+.sheet h3{margin:4px 16px 0;font-size:17px}
+@keyframes sin{from{transform:translateY(60px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.toast{position:absolute;inset-inline-end:16px;bottom:84px;z-index:40;background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow)}
+.fframe .toast{inset-inline:16px;bottom:110px}
+.toast button{background:none;border:0;color:var(--lav);font-weight:600;cursor:pointer;min-height:36px}
+.sk{height:14px;border-radius:7px;background:var(--surface2);margin:10px 14px}
+</style>
+</head>
+<body>
+<div class="ctl" role="toolbar" aria-label="Wireframe controls">
+  <h1>MUT-1586 History and internal notes</h1>
+  <div class="grp"><span>Alternative</span>
+    <button class="seg" data-set="alt:A">A Quiet sections ★</button>
+    <button class="seg" data-set="alt:B">B One stream</button>
+    <button class="seg" data-set="alt:C">C Document | History</button>
+  </div>
+  <div class="grp"><span>Lang</span><button class="seg" data-set="lang:ar">ar</button><button class="seg" data-set="lang:en">en</button></div>
+  <div class="grp"><span>Theme</span><button class="seg" data-set="theme:light">light</button><button class="seg" data-set="theme:dark">dark</button></div>
+  <div class="grp"><span>Viewer</span><button class="seg" data-set="role:owner">Owner (Rana)</button><button class="seg" data-set="role:acct">Accountant (Lina)</button></div>
+  <div class="grp"><span>State</span>
+    <button class="seg" data-set="sc:default">Default</button>
+    <button class="seg" data-set="sc:issued">Just issued</button>
+    <button class="seg" data-set="sc:bounced">Bounced</button>
+    <button class="seg" data-set="sc:long">Long history</button>
+    <button class="seg" data-set="sc:offline">Offline</button>
+    <button class="seg" data-set="sc:failed">Save fails</button>
+    <button class="seg" data-set="sc:toolong">Note too long</button>
+    <button class="seg" data-set="sc:loading">Loading</button>
+  </div>
+  <div class="grp"><span>Phone shows</span><button class="seg" data-set="pdoc:1047">1047 ₪</button><button class="seg" data-set="pdoc:1052">1052 $ (write-off)</button></div>
+</div>
+<div id="thesis" class="thesis"></div>
+<div id="evtlog" class="evtlog" aria-live="polite"></div>
+<div class="stage">
+  <div class="portal"><p class="label">Portal · document page (desktop width, layout B: PDF at the start, rail at the end)</p><div id="desk"></div></div>
+  <div class="phone"><p class="label">Phone · iPhone 16 (390 × 844)</p><div id="phone"></div></div>
+  <div class="portal"><p class="label">Portal · Income › Documents with the 760 px document panel (MUT-1593), Tax invoice 1052 in $</p><div id="panel"></div></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var NOW = '2026-12-13T14:30';
+  var MAX = 2000;
+
+  var D = {
+    en: {
+      back: 'Documents', docType: 'Tax invoice', client: 'Customer', date: 'Date', gross: 'Total', owed: 'Still owed', delivery: 'Delivery', allocation: 'Allocation no.',
+      'st.partly': 'Partly paid', 'st.paid': 'Paid', 'st.unpaid': 'Unpaid', owedOf: 'Still owed {a} of {g}', due: 'Due {d}',
+      'del.sent': 'Sent · {when} · {to}', 'del.sentNoTo': 'Sent · {when}', 'del.shared': 'Shared · {when}', 'del.notSent': 'Not sent', 'del.bounced': 'Bounced',
+      actions: 'Actions', pay: 'Record payment', send: 'Send', sendAgain: 'Send again', download: 'Download', share: 'Share',
+      moment: '{doc} was issued',
+      'notes.title': 'Internal notes', 'notes.addFirst': 'Add an internal note', 'notes.add': 'Add a note', 'notes.field': 'Internal note',
+      save: 'Save', cancel: 'Cancel', edit: 'Edit', del: 'Delete', noteActions: 'Note actions',
+      edited: 'edited', you: 'You', former: 'Former member', deleted: 'Note deleted', undo: 'Undo', failed: 'Not saved. Try again.',
+      left: '{n} left', over: '{n} too many', 'hist.title': 'History', showAll: 'Show all ({n})', earlier: 'Earlier ({n})',
+      today: 'Today', yesterday: 'Yesterday', 'tab.doc': 'Document', 'tab.log': 'History', offline: 'Offline', sent: 'Sent',
+      notesN: '{n} notes', note1: '1 note', retry: 'Retry',
+      'ev.ISSUED': 'Issued', 'ev.SENT': 'Sent to {to}', 'ev.SENT_ACCT': 'Sent by email', 'ev.SENT_SMS_ACCT': 'Sent by text message',
+      'ev.BOUNCED': 'Bounced · {to}', 'ev.BOUNCED_ACCT': 'Email bounced', 'ev.SHARED': 'Shared', 'ev.DOWNLOADED': 'Downloaded',
+      'ev.PAYMENT': 'Payment {a}', 'ev.PAYMENT_REVERSED': 'Payment reversed {a}', 'ev.WRITTEN_OFF': 'Written off {a}',
+      'ev.WRITE_OFF_UNDONE': 'Write-off undone {a}', 'ev.WRITE_OFF_UNDONE_PAY': 'Write-off undone {a} · by a payment',
+      'mark.ORIGINAL': 'Original', 'mark.COPY': 'Copy', pdfMark: 'Copy', pdfLabel: '{doc} PDF',
+      home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers'
+    },
+    ar: {
+      back: 'المستندات', docType: 'فاتورة ضريبية', client: 'الزبون', date: 'التاريخ', gross: 'المجموع', owed: 'المتبقي', delivery: 'التسليم', allocation: 'رقم التخصيص',
+      'st.partly': 'دُفع جزئياً', 'st.paid': 'دُفع بالكامل', 'st.unpaid': 'لم يُدفع', owedOf: 'المتبقي {a} من {g}', due: 'الاستحقاق {d}',
+      'del.sent': 'أُرسل · {when} · {to}', 'del.sentNoTo': 'أُرسل · {when}', 'del.shared': 'تمّت المشاركة · {when}', 'del.notSent': 'لم يُرسَل', 'del.bounced': 'ارتدّ',
+      actions: 'الإجراءات', pay: 'تسجيل دفعة', send: 'إرسال', sendAgain: 'إرسال مرة أخرى', download: 'تنزيل', share: 'مشاركة',
+      moment: 'صدر {doc}',
+      'notes.title': 'ملاحظات داخلية', 'notes.addFirst': 'إضافة ملاحظة داخلية', 'notes.add': 'إضافة ملاحظة', 'notes.field': 'ملاحظة داخلية',
+      save: 'حفظ', cancel: 'إلغاء', edit: 'تعديل', del: 'حذف', noteActions: 'إجراءات الملاحظة',
+      edited: 'عُدّلت', you: 'أنت', former: 'عضو سابق', deleted: 'حُذفت الملاحظة', undo: 'تراجع', failed: 'لم تُحفظ. حاول مرة أخرى.',
+      left: 'باقي {n}', over: 'زيادة {n}', 'hist.title': 'السجل', showAll: 'عرض الكل ({n})', earlier: 'الأقدم ({n})',
+      today: 'اليوم', yesterday: 'أمس', 'tab.doc': 'المستند', 'tab.log': 'السجل', offline: 'غير متصل', sent: 'أُرسل',
+      notesN: '{n} ملاحظات', note1: 'ملاحظة واحدة', retry: 'إعادة المحاولة',
+      'ev.ISSUED': 'صدر', 'ev.SENT': 'أُرسل إلى {to}', 'ev.SENT_ACCT': 'أُرسل بالبريد', 'ev.SENT_SMS_ACCT': 'أُرسل برسالة نصية',
+      'ev.BOUNCED': 'ارتدّ · {to}', 'ev.BOUNCED_ACCT': 'ارتدّ البريد', 'ev.SHARED': 'تمّت المشاركة', 'ev.DOWNLOADED': 'نُزّل',
+      'ev.PAYMENT': 'دفعة {a}', 'ev.PAYMENT_REVERSED': 'أُلغيت دفعة {a}', 'ev.WRITTEN_OFF': 'شُطب {a}',
+      'ev.WRITE_OFF_UNDONE': 'تراجع عن الشطب {a}', 'ev.WRITE_OFF_UNDONE_PAY': 'تراجع عن الشطب {a} · بدفعة',
+      'mark.ORIGINAL': 'الأصل', 'mark.COPY': 'نسخة', pdfMark: 'نسخة', pdfLabel: 'ملف PDF لـ{doc}',
+      home: 'الرئيسية', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن'
+    }
+  };
+  var MONTHS = {
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
+  };
+  var PEOPLE = { rana: { en: 'Rana', ar: 'رنا' }, sami: { en: 'Sami', ar: 'سامي' }, lina: { en: 'Lina', ar: 'لينا' } };
+
+  var THESES = {
+    A: '<b>A · Quiet sections (recommended).</b> Internal notes sit under the facts as a short bare list; History is one closed row with its count that opens in place (phone: its own screen). Delivery opens it too. ' +
+       '<b>Best at:</b> nothing new to read until asked; notes are seen before acting; rows stay bare; notes and history stay two separate things, as the server keeps them. ' +
+       '<b>Costs:</b> history is one tap away; a long history scrolls inside the 320 px rail. <b>Learns from:</b> iCount (internal log beside the document), Morning (send log behind the document), Settings-style grouped rows.',
+    B: '<b>B · One stream.</b> History and notes are one conversation under the PDF, oldest to newest, the note field at the end. Delivery and a History fact jump to it. ' +
+       '<b>Best at:</b> the story reads in order (bounced, sent again, “pay in two parts”, paid ₪5,000); the accountant reads one place. ' +
+       '<b>Costs:</b> notes sit below the paper, so they are missed unless you scroll; two kinds of rows mixed; the page grows with every entry. <b>Learns from:</b> Xero History &amp; Notes, Zoho Comments &amp; History.',
+    C: '<b>C · Document | History.</b> A switch above the PDF: Document or History. History holds the internal notes pinned on top, then the events by day; the tab carries the notes count. ' +
+       '<b>Best at:</b> a long history gets the full column; the document page Basel picked stays untouched. ' +
+       '<b>Costs:</b> a hidden tab (Xero’s trap, eased by the count); switching hides the PDF; one more control on every document. <b>Learns from:</b> Daftra Activity Log tab, QuickBooks Activity, the MUT-1360 tabs.'
+  };
+
+  var S = {
+    alt: 'A', lang: 'ar', theme: 'light', role: 'owner', sc: 'default', pdoc: '1047',
+    docs: null, ui: null, log: [], undo: null
+  };
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark';
+  } catch (e) { /* sandboxed */ }
+
+  function freshUi() {
+    return { histOpen: false, showAll: false, tab: 'doc', screen: 'doc', sheet: false, compose: false, draft: '', error: false, failedOnce: false, editing: null, editDraft: '', menuFor: null, toast: null, earlier: false };
+  }
+  function resetUi() {
+    S.ui = { desk: freshUi(), panel: freshUi(), phone: freshUi() };
+    if (S.sc === 'toolong') {
+      var long = longText();
+      ['desk', 'phone', 'panel'].forEach(function (s) {
+        S.ui[s].compose = true; S.ui[s].draft = long;
+        if (s === 'phone' && S.alt !== 'B') S.ui[s].sheet = true;
+        if (S.alt === 'C') S.ui[s].tab = 'log';
+      });
+    }
+  }
+  function longText() {
+    var base = S.lang === 'ar'
+      ? 'اتفقنا مع رامي على جدول الدفعات: الدفعة الأولى بداية الشهر والثانية بعد تسليم المرحلة الثانية من المشروع. '
+      : 'We agreed with Rami on the payment schedule: the first part at the start of the month and the second after we hand over phase two. ';
+    var s = '';
+    while (s.length < MAX + 30) s += base;
+    return s.slice(0, MAX + 30);
+  }
+
+  function ev(at, k, by, extra) {
+    var e = { at: at, k: k, by: by };
+    if (extra) for (var x in extra) e[x] = extra[x];
+    return e;
+  }
+  function buildDocs() {
+    var sc = S.sc;
+    var d1 = {
+      id: '1047', docType: 'TAX_INVOICE', num: 1047, cur: 'ILS', gross: 11700, date: '2026-12-02', due: '2026-12-31', alloc: '204718833',
+      client: { en: 'Galil Construction Ltd', ar: 'شركة الجليل للبناء' },
+      events: [
+        ev('2026-12-02T09:14', 'ISSUED', 'rana'),
+        ev('2026-12-02T09:15', 'SENT', 'rana', { to: 'rami@galil-buld.co.il', ch: 'EMAIL', mark: 'ORIGINAL' }),
+        ev('2026-12-02T09:16', 'BOUNCED', 'rana', { to: 'rami@galil-buld.co.il', ch: 'EMAIL' }),
+        ev('2026-12-02T11:40', 'SENT', 'rana', { to: 'rami@galil-build.co.il', ch: 'EMAIL', mark: 'COPY' }),
+        ev('2026-12-03T08:50', 'DOWNLOADED', 'gone', { mark: 'COPY' }),
+        ev('2026-12-04T16:05', 'DOWNLOADED', 'sami', { mark: 'COPY' }),
+        ev('2026-12-08T10:30', 'PAYMENT', 'sami', { a: 5000 })
+      ],
+      notes: [
+        { id: 'n1', by: 'rana', at: '2026-12-02T11:42', body: { en: 'Rami asked to pay in two parts: ₪5,000 now, the rest at the end of the month.', ar: 'رامي طلب يدفع على دفعتين: ‎₪5,000 هلّق والباقي آخر الشهر.' } },
+        { id: 'n2', by: 'lina', at: '2026-12-09T18:05', edited: true, body: { en: 'Don’t issue a credit note for the rest before we talk.', ar: 'لا تصدروا إشعار دائن على الباقي قبل ما نحكي.' } }
+      ]
+    };
+    if (sc === 'issued') {
+      d1.date = '2026-12-13'; d1.due = '2027-01-12';
+      d1.events = [ev('2026-12-13T14:02', 'ISSUED', 'rana')];
+      d1.notes = [];
+    } else if (sc === 'bounced') {
+      d1.events = d1.events.slice(0, 3);
+      d1.notes = [];
+    } else if (sc === 'long') {
+      d1.events = d1.events.concat([
+        ev('2026-12-10T09:02', 'PAYMENT', 'sami', { a: 2000 }),
+        ev('2026-12-10T09:05', 'PAYMENT_REVERSED', 'sami', { a: 2000 }),
+        ev('2026-12-10T09:07', 'PAYMENT', 'sami', { a: 1500 }),
+        ev('2026-12-11T13:20', 'DOWNLOADED', 'lina', { mark: 'COPY' }),
+        ev('2026-12-11T13:21', 'DOWNLOADED', 'lina', { mark: 'COPY' }),
+        ev('2026-12-12T08:40', 'SENT', 'rana', { to: '052-814-2290', ch: 'SMS', mark: 'COPY' }),
+        ev('2026-12-12T08:41', 'SHARED', 'rana', { mark: 'COPY' }),
+        ev('2026-12-13T09:30', 'DOWNLOADED', 'rana', { mark: 'COPY' })
+      ]);
+      d1.notes.splice(1, 0, { id: 'n3', by: 'sami', at: '2026-12-10T09:06', body: { en: 'Recorded 2,000 by mistake and reversed it. The real transfer was 1,500.', ar: 'سجّلت 2,000 بالغلط ورجّعتها. الحوالة الحقيقية 1,500.' } });
+    }
+    var d2 = {
+      id: '1052', docType: 'TAX_INVOICE', num: 1052, cur: 'USD', gross: 2400, date: '2026-10-15', due: '2026-11-14', alloc: '204702115',
+      client: { en: 'Nour Tech Ltd', ar: 'نور تك م.ض.' },
+      events: [
+        ev('2026-10-15T10:02', 'ISSUED', 'sami'),
+        ev('2026-10-15T10:05', 'SHARED', 'sami', { mark: 'ORIGINAL' }),
+        ev('2026-11-01T09:10', 'PAYMENT', 'rana', { a: 2000 }),
+        ev('2026-11-30T17:45', 'WRITTEN_OFF', 'rana', { a: 400 }),
+        ev('2026-12-10T12:20', 'PAYMENT', 'sami', { a: 400 }),
+        ev('2026-12-10T12:20', 'WRITE_OFF_UNDONE', 'sami', { a: 400, src: 'payment' })
+      ],
+      notes: [
+        { id: 'n9', by: 'lina', at: '2026-12-10T12:40', body: { en: 'The transfer came from abroad; the $12 bank fee is on us.', ar: 'الحوالة إجت من برّا؛ عمولة البنك ‎$12 علينا.' } }
+      ]
+    };
+    S.docs = { '1047': d1, '1052': d2 };
+  }
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function t(k, v) {
+    var s = D[S.lang][k];
+    if (s == null) s = D.en[k];
+    if (s == null) return k;
+    if (v) for (var x in v) s = s.split('{' + x + '}').join(v[x]);
+    return s;
+  }
+  function ph(label, bad) { return '<span class="ph' + (bad ? ' bad' : '') + '" aria-hidden="true">' + esc(label) + '</span>'; }
+  function ltr(s) { return '<bdi dir="ltr">' + esc(s) + '</bdi>'; }
+  function amt(n, cur) {
+    var sym = cur === 'USD' ? '$' : '₪';
+    return '<bdi class="num">' + sym + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>';
+  }
+  function fdate(iso) { var m = +iso.slice(5, 7) - 1, d = +iso.slice(8, 10), y = iso.slice(0, 4); return d + ' ' + MONTHS[S.lang][m] + (y !== '2026' ? ' ' + y : ''); }
+  function ftime(iso) { return iso.slice(11, 16); }
+  function dayLabel(iso) {
+    var k = iso.slice(0, 10);
+    if (k === NOW.slice(0, 10)) return t('today');
+    if (k === '2026-12-12') return t('yesterday');
+    return fdate(iso);
+  }
+  function whenLabel(iso) { return dayLabel(iso) + ' <span class="num">' + ftime(iso) + '</span>'; }
+  function isAcct() { return S.role === 'acct'; }
+  function me() { return isAcct() ? 'lina' : 'rana'; }
+  function offline() { return S.sc === 'offline'; }
+  function personName(id) { if (!id) return ''; if (id === 'gone') return t('former'); return PEOPLE[id][S.lang]; }
+  function docTitle(d) { return t('docType') + ' ' + d.num; }
+  function bodyOf(n) { return typeof n.body === 'string' ? n.body : n.body[S.lang]; }
+  function docOf(surf) { return S.docs[surf === 'desk' ? '1047' : surf === 'panel' ? '1052' : S.pdoc]; }
+  function fromOf(surf) { return surf === 'panel' ? 'panel' : 'page'; }
+  function surfName(surf) { return surf === 'phone' ? 'ios' : 'portal'; }
+
+  function money(d) {
+    var paid = 0, wo = 0;
+    d.events.forEach(function (e) {
+      if (e.k === 'PAYMENT') paid += e.a;
+      if (e.k === 'PAYMENT_REVERSED') paid -= e.a;
+      if (e.k === 'WRITTEN_OFF') wo += e.a;
+      if (e.k === 'WRITE_OFF_UNDONE') wo -= e.a;
+    });
+    var owed = Math.max(0, d.gross - paid - wo);
+    var st = owed === 0 ? 'paid' : paid > 0 ? 'partly' : 'unpaid';
+    return { paid: paid, owed: owed, st: st };
+  }
+  function delivery(d) {
+    var last = null;
+    d.events.forEach(function (e) { if (e.k === 'SENT' || e.k === 'SHARED' || e.k === 'BOUNCED') last = e; });
+    if (!last) return { state: 'notSent' };
+    if (last.k === 'BOUNCED') return { state: 'bounced' };
+    return { state: last.k === 'SHARED' ? 'shared' : 'sent', at: last.at, to: last.to };
+  }
+  function deliveryText(d) {
+    var x = delivery(d);
+    if (x.state === 'notSent') return t('del.notSent');
+    if (x.state === 'bounced') return ph('icon: error', true) + ' ' + t('del.bounced');
+    var when = fdate(x.at) + ' <span class="num">' + ftime(x.at) + '</span>';
+    if (x.state === 'shared') return t('del.shared', { when: when });
+    return isAcct() ? t('del.sentNoTo', { when: when }) : t('del.sent', { when: when, to: ltr(x.to) });
+  }
+  function evText(e, d) {
+    var mark = e.mark ? ' · ' + t('mark.' + e.mark) : '';
+    switch (e.k) {
+      case 'SENT':
+        if (isAcct()) return (e.ch === 'SMS' ? t('ev.SENT_SMS_ACCT') : t('ev.SENT_ACCT')) + mark;
+        return t('ev.SENT', { to: ltr(e.to) }) + mark;
+      case 'BOUNCED': return isAcct() ? t('ev.BOUNCED_ACCT') : t('ev.BOUNCED', { to: ltr(e.to) });
+      case 'SHARED': case 'DOWNLOADED': return t('ev.' + e.k) + mark;
+      case 'PAYMENT': case 'PAYMENT_REVERSED': case 'WRITTEN_OFF': return t('ev.' + e.k, { a: amt(e.a, d.cur) });
+      case 'WRITE_OFF_UNDONE': return t(e.src === 'payment' ? 'ev.WRITE_OFF_UNDONE_PAY' : 'ev.WRITE_OFF_UNDONE', { a: amt(e.a, d.cur) });
+      default: return t('ev.' + e.k);
+    }
+  }
+  function isBad(e) { return e.k === 'BOUNCED' || e.k === 'SEND_FAILED'; }
+  function actorMeta(e) { return e.by === me() ? '' : personName(e.by); }
+
+  function track(name, props) {
+    var s = name + ' {' + Object.keys(props).map(function (k) { return k + ': ' + props[k]; }).join(', ') + '}';
+    S.log.unshift(s); S.log = S.log.slice(0, 3);
+  }
+  function opened(surf) { track('document_history_opened', { doc_type: docOf(surf).docType, from: fromOf(surf), surface: surfName(surf) }); }
+
+  // ---------- pieces ----------
+  function statusLine(d) {
+    var m = money(d);
+    var chip = '<span class="chip c-' + m.st + '">' + t('st.' + m.st) + '</span>';
+    if (m.st === 'paid') return '<div class="sline" role="status">' + chip + '</div>';
+    return '<div class="sline" role="status">' + chip + (m.st === 'partly' ? '<b>' + t('owedOf', { a: amt(m.owed, d.cur), g: amt(d.gross, d.cur) }) + '</b>' : '<b>' + amt(m.owed, d.cur) + '</b>') +
+      '<span>' + t('due', { d: fdate(d.due) }) + '</span></div>';
+  }
+  function factsDl(d, surf) {
+    var m = money(d);
+    var h = '<dl class="facts">' +
+      '<div><dt>' + t('client') + '</dt><dd dir="auto">' + esc(d.client[S.lang]) + '</dd></div>' +
+      '<div><dt>' + t('date') + '</dt><dd>' + fdate(d.date) + '</dd></div>' +
+      '<div><dt>' + t('gross') + '</dt><dd>' + amt(d.gross, d.cur) + '</dd></div>' +
+      (m.owed > 0 ? '<div><dt>' + t('owed') + '</dt><dd>' + amt(m.owed, d.cur) + '</dd></div>' : '') +
+      '<div><dt>' + t('delivery') + '</dt><dd><button class="lnk" data-act="gohist" data-s="' + surf + '">' + deliveryText(d) + '</button></dd></div>';
+    if (S.alt === 'B') h += '<div><dt>' + t('hist.title') + '</dt><dd><button class="lnk" data-act="gohist" data-s="' + surf + '">' + notesCount(d) + '</button></dd></div>';
+    return h + '</dl>';
+  }
+  function notesCount(d) {
+    var n = d.notes.length;
+    if (n === 0) return d.events.length + ' ›';
+    return (n === 1 ? t('note1') : t('notesN', { n: n })) + ' ›';
+  }
+  function pdfPage(d) {
+    var m = money(d);
+    return '<div class="page" role="img" aria-label="' + esc(t('pdfLabel', { doc: docTitle(d) })) + '"><span class="copy">' + t('pdfMark') + '</span>' +
+      '<div style="font-weight:700;font-size:1.3em">' + (S.lang === 'ar' ? 'استوديو كنعان للتصميم' : 'Kanaan Design Studio') + '</div>' +
+      '<div style="margin-top:8px">' + docTitle(d) + ' · ' + fdate(d.date) + '</div>' +
+      '<div class="ln" style="width:60%"></div><div class="ln" style="width:45%"></div><div class="ln" style="width:70%"></div>' +
+      '<div style="margin-top:18px" class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:80%"></div>' +
+      '<div style="margin-top:18px;text-align:end;font-weight:700">' + amt(d.gross, d.cur) + '</div>' +
+      (m.st ? '' : '') + '</div>';
+  }
+  function mainLabel(d) {
+    if (isAcct()) return t('download');
+    var x = delivery(d);
+    if (x.state === 'notSent') return t('send');
+    if (x.state === 'bounced') return t('sendAgain');
+    return money(d).owed > 0 ? t('pay') : t('download');
+  }
+  function bar(d, surf) {
+    var dis = offline() ? ' disabled' : '';
+    return '<div class="bar" role="toolbar" aria-label="' + t('actions') + '"><button class="btn"' + dis + '>' + t('actions') + '</button>' +
+      '<button class="btn main" data-act="main" data-s="' + surf + '"' + dis + '>' + mainLabel(d) + '</button></div>';
+  }
+  function toastHtml(surf) {
+    var u = S.ui[surf];
+    if (!u.toast) return '';
+    return '<div class="toast" role="status"><span>' + u.toast.text + '</span>' + (u.toast.undo ? '<button data-act="undo" data-s="' + surf + '">' + t('undo') + '</button>' : '') + '</div>';
+  }
+
+  // notes
+  function counter(len) {
+    var rem = MAX - len;
+    if (rem < 0) return { html: t('over', { n: (-rem).toLocaleString('en-US') }), over: true };
+    if (rem <= 200) return { html: t('left', { n: rem }), over: false };
+    return { html: '', over: false };
+  }
+  function saveDisabled(text) { return !text.trim() || text.length > MAX || offline(); }
+  function composer(surf, editId) {
+    var u = S.ui[surf];
+    var text = editId ? u.editDraft : u.draft;
+    var c = counter(text.length);
+    var id = surf + (editId ? '-edit' : '-new');
+    return '<li class="composer"><label class="sr" for="ta-' + id + '" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + t('notes.field') + '</label>' +
+      '<textarea id="ta-' + id + '" dir="auto" data-s="' + surf + '"' + (editId ? ' data-edit="1"' : '') + '>' + esc(text) + '</textarea>' +
+      (u.error && !editId ? '<div class="ferr" role="alert">' + ph('icon: error', true) + ' ' + t('failed') + '</div>' : '') +
+      '<div class="crow"><span class="count' + (c.over ? ' over' : '') + '" id="cnt-' + id + '" aria-live="polite">' + c.html + '</span>' +
+      '<button class="btn sm" data-act="' + (editId ? 'canceledit' : 'cancelnote') + '" data-s="' + surf + '">' + t('cancel') + '</button>' +
+      '<button class="btn sm main" id="save-' + id + '" data-act="' + (editId ? 'saveedit' : 'savenote') + '" data-s="' + surf + '"' + (saveDisabled(text) ? ' disabled' : '') + '>' + t('save') + '</button></div></li>';
+  }
+  function noteItem(n, surf, cls) {
+    var u = S.ui[surf];
+    if (u.editing === n.id) return composer(surf, n.id);
+    var own = n.by === me();
+    var who = own ? t('you') : personName(n.by);
+    var h = '<li class="' + cls + '"><p dir="auto">' + esc(bodyOf(n)) + '</p><div class="meta">' + who + ' · ' + whenLabel(n.at) + (n.edited ? ' · ' + t('edited') : '') + '</div>';
+    if (own) {
+      h += '<button class="ovf" data-act="notemenu" data-id="' + n.id + '" data-s="' + surf + '" aria-label="' + t('noteActions') + '" aria-expanded="' + (u.menuFor === n.id) + '">' + ph('icon: overflow') + '</button>';
+      if (u.menuFor === n.id) {
+        h += '<div class="nmenu" role="menu"><button role="menuitem" data-act="editnote" data-id="' + n.id + '" data-s="' + surf + '"' + (offline() ? ' disabled' : '') + '>' + t('edit') + '</button>' +
+          '<button role="menuitem" class="danger" data-act="delnote" data-id="' + n.id + '" data-s="' + surf + '"' + (offline() ? ' disabled' : '') + '>' + t('del') + '</button></div>';
+      }
+    }
+    return h + '</li>';
+  }
+  function addRow(surf, first) {
+    var useSheet = surf === 'phone' && S.alt !== 'B';
+    return '<li><button class="rrow act" data-act="' + (useSheet ? 'opensheet' : 'addnote') + '" data-s="' + surf + '">' + ph('icon: add') + ' ' + (first ? t('notes.addFirst') : t('notes.add')) + '</button></li>';
+  }
+  function notesBlock(d, surf) {
+    var u = S.ui[surf];
+    var inlineCompose = u.compose && !(surf === 'phone' && S.alt !== 'B');
+    if (S.sc === 'loading') return '<div class="rgroup"><div class="sk" style="width:70%"></div><div class="sk" style="width:40%"></div></div>';
+    if (!d.notes.length && !inlineCompose) return '<ul class="rgroup">' + addRow(surf, true) + '</ul>';
+    var h = '<h3 class="sech">' + t('notes.title') + '</h3><ul class="rgroup">';
+    d.notes.forEach(function (n) { h += noteItem(n, surf, 'nitem'); });
+    h += inlineCompose ? composer(surf) : addRow(surf, false);
+    return h + '</ul>';
+  }
+
+  // history
+  function historyList(d, limit) {
+    var items = d.events.slice().reverse();
+    var shown = limit ? items.slice(0, limit) : items;
+    var h = '<ul class="rgroup hist">', day = '';
+    shown.forEach(function (e) {
+      var k = e.at.slice(0, 10);
+      if (k !== day) { day = k; h += '<li class="dayh">' + dayLabel(e.at) + '</li>'; }
+      var who = actorMeta(e);
+      h += '<li class="ev' + (isBad(e) ? ' bad' : '') + '"><div class="evm"><span class="tx">' + (isBad(e) ? ph('icon: error', true) + ' ' : '') + evText(e, d) + '</span>' +
+        (who ? '<span class="meta">' + who + '</span>' : '') + '</div><span class="meta num">' + ftime(e.at) + '</span></li>';
+    });
+    return { html: h + '</ul>', more: items.length - shown.length, total: items.length };
+  }
+  function historySectionA(d, surf) {
+    var u = S.ui[surf];
+    if (S.sc === 'loading') return '<div class="rgroup"><div class="sk" style="width:50%"></div></div>';
+    var bad = delivery(d).state === 'bounced';
+    var phone = surf === 'phone';
+    var h = '<div id="hist-' + surf + '"><ul class="rgroup"><li><button class="rrow" data-act="' + (phone ? 'histscreen' : 'hist') + '" data-s="' + surf + '" aria-expanded="' + (!phone && u.histOpen) + '">' +
+      '<span class="grow">' + t('hist.title') + (bad ? ' ' + ph('icon: error', true) : '') + '</span><span class="cntm num">' + d.events.length + '</span>' +
+      ph(phone ? 'icon: chevron ›' : (u.histOpen ? 'icon: collapse' : 'icon: expand')) + '</button></li></ul>';
+    if (!phone && u.histOpen) {
+      var L = historyList(d, u.showAll ? 0 : 6);
+      h += '<div style="margin-top:8px">' + L.html + '</div>';
+      if (L.more > 0) h += '<button class="rrow act" data-act="showall" data-s="' + surf + '">' + t('showAll', { n: L.total }) + '</button>';
+    }
+    return h + '</div>';
+  }
+  function streamB(d, surf) {
+    var u = S.ui[surf];
+    if (S.sc === 'loading') return '<div id="hist-' + surf + '"><h3 class="sech">' + t('hist.title') + '</h3><div class="stream"><div class="sk" style="width:60%"></div><div class="sk" style="width:35%"></div></div></div>';
+    var items = d.events.map(function (e) { return { at: e.at, e: e }; }).concat(d.notes.map(function (n) { return { at: n.at, n: n }; }));
+    items.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    var limit = 7, hidden = (!u.earlier && items.length > limit) ? items.length - limit : 0;
+    var h = '<div id="hist-' + surf + '"><h3 class="sech">' + t('hist.title') + '</h3><ul class="stream">';
+    if (hidden) h += '<li><button class="rrow act" data-act="earlier" data-s="' + surf + '">' + t('earlier', { n: hidden }) + '</button></li>';
+    var day = '';
+    items.slice(hidden).forEach(function (it) {
+      var k = it.at.slice(0, 10);
+      if (k !== day) { day = k; h += '<li class="dayh" style="background:none">' + dayLabel(it.at) + '</li>'; }
+      if (it.n) { h += noteItem(it.n, surf, 'snote'); return; }
+      var e = it.e, who = actorMeta(e);
+      h += '<li class="sev' + (isBad(e) ? ' bad' : '') + '"><span class="d"></span><span class="grow">' + (isBad(e) ? ph('icon: error', true) + ' ' : '') + evText(e, d) + (who ? ' · ' + who : '') + '</span><span class="num">' + ftime(e.at) + '</span></li>';
+    });
+    h += '</ul><ul class="rgroup" style="margin-top:10px">' + (u.compose ? composer(surf) : addRow(surf, !d.notes.length)) + '</ul></div>';
+    return h;
+  }
+  function tabsC(d, surf) {
+    var u = S.ui[surf];
+    var n = d.notes.length;
+    return '<div class="segt" role="tablist"><button role="tab" aria-selected="' + (u.tab === 'doc') + '" data-act="tab" data-v="doc" data-s="' + surf + '">' + t('tab.doc') + '</button>' +
+      '<button role="tab" aria-selected="' + (u.tab === 'log') + '" data-act="tab" data-v="log" data-s="' + surf + '">' + t('tab.log') + (n ? ' <span class="cnt num" aria-label="' + (n === 1 ? t('note1') : t('notesN', { n: n })) + '">' + n + '</span>' : '') + '</button></div>';
+  }
+  function logC(d, surf) {
+    if (S.sc === 'loading') return '<div class="rgroup"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%"></div></div>';
+    return '<div id="hist-' + surf + '">' + notesBlock(d, surf) + '<div style="margin-top:16px">' + historyList(d, 0).html + '</div></div>';
+  }
+
+  // ---------- surfaces ----------
+  function railHtml(d, surf) {
+    var h = '';
+    if (surf === 'desk') h += '<span class="back">' + ph('icon: back') + ' ' + t('back') + '</span>';
+    if (S.sc === 'issued' && surf !== 'panel') h += '<div class="moment" role="status">' + ph('D? still: doc issued') + '<strong>' + t('moment', { doc: docTitle(d) }) + '</strong></div>';
+    h += '<h2 class="t">' + ph('icon: tax-invoice') + ' ' + docTitle(d) + '</h2>' + statusLine(d) + factsDl(d, surf);
+    if (S.alt === 'A') h += notesBlock(d, surf) + historySectionA(d, surf);
+    return h;
+  }
+  function mainHtml(d, surf) {
+    var u = S.ui[surf], h = '';
+    if (S.alt === 'C') {
+      h += '<div>' + tabsC(d, surf) + '</div>';
+      h += u.tab === 'log' ? logC(d, surf) : pdfPage(d);
+      return h;
+    }
+    h += pdfPage(d);
+    if (S.alt === 'B') h += streamB(d, surf);
+    return h;
+  }
+  function chrome() {
+    return '<div class="chrome"><span class="pchip"><span class="dot"></span>' + (S.lang === 'ar' ? 'استوديو كنعان' : 'Kanaan Studio') + ' ▾</span>' +
+      '<span class="pill"><span>' + t('home') + '</span><span class="on">' + t('income') + '</span><span>' + t('expenses') + '</span><span>' + t('customers') + '</span></span><span class="grow"></span></div>';
+  }
+  function deskHtml() {
+    var d = docOf('desk');
+    return '<div class="pframe" data-surf="desk">' + chrome() + (offline() ? '<div class="offbar">' + ph('icon: offline') + ' ' + t('offline') + '</div>' : '') +
+      '<div class="pscroll" data-scroll="desk"><div class="wrap"><aside class="rail" data-scroll="desk-rail">' + railHtml(d, 'desk') + '</aside><div class="mainc">' + mainHtml(d, 'desk') + '</div></div></div>' +
+      bar(d, 'desk') + toastHtml('desk') + '</div>';
+  }
+  function panelHtml() {
+    var d = docOf('panel');
+    var rows = [
+      ['1052', S.lang === 'ar' ? 'نور تك م.ض.' : 'Nour Tech Ltd', amt(2400, 'USD'), true],
+      ['1051', S.lang === 'ar' ? 'مقهى يافا' : 'Yafa Café', amt(1450, 'ILS'), false],
+      ['1050', S.lang === 'ar' ? 'عيادة د. سلمى' : 'Dr. Salma Clinic', amt(3200, 'ILS'), false],
+      ['1047', S.lang === 'ar' ? 'شركة الجليل للبناء' : 'Galil Construction Ltd', amt(11700, 'ILS'), false]
+    ];
+    var list = '<div class="listbg">' + rows.map(function (r) { return '<div class="lrow' + (r[3] ? ' on' : '') + '"><span class="num">' + r[0] + '</span><span style="flex:1">' + r[1] + '</span>' + r[2] + '</div>'; }).join('') + '</div>';
+    return '<div class="pframe" data-surf="panel">' + chrome() + list +
+      '<div class="panelwrap" style="top:68px"><div class="panel one">' +
+      '<div class="panelhd"><button class="ibtn" aria-label="close">' + ph('icon: close') + '</button><span style="flex:1"></span><button class="ibtn">' + ph('icon: chevron ‹') + '</button><button class="ibtn">' + ph('icon: chevron ›') + '</button></div>' +
+      (offline() ? '<div class="offbar">' + t('offline') + '</div>' : '') +
+      '<div class="pscroll" data-scroll="panel"><div class="wrap"><div class="rail">' + railHtml(d, 'panel') + '</div><div class="mainc">' + mainHtml(d, 'panel') + '</div></div></div>' +
+      bar(d, 'panel') + toastHtml('panel') + '</div></div></div>';
+  }
+  function phoneHtml() {
+    var d = docOf('phone'), u = S.ui.phone;
+    var h = '<div class="fframe" data-surf="phone"><div class="sbar"><span>14:30</span><span>●●● ▮</span></div>';
+    if (S.alt === 'A' && u.screen === 'history') {
+      h += '<div class="abar"><button class="ibtn" data-act="histback" data-s="phone" aria-label="' + t('back') + '">' + ph('icon: back') + '</button><div class="ttl">' + t('hist.title') + '</div><span style="width:44px"></span></div>' +
+        (offline() ? '<div class="offbar">' + t('offline') + '</div>' : '') +
+        '<div class="fscroll" data-scroll="phone-h">' + historyList(d, 0).html + '</div>' + toastHtml('phone') + '</div>';
+      return h;
+    }
+    h += '<div class="abar"><button class="ibtn" aria-label="' + t('back') + '">' + ph('icon: back') + '</button><div class="ttl">' + docTitle(d) + '</div><span style="width:44px"></span></div>';
+    if (offline()) h += '<div class="offbar">' + ph('icon: offline') + ' ' + t('offline') + '</div>';
+    h += '<div class="strip">' + statusLine(d) + '</div>';
+    if (S.alt === 'C') h += '<div style="padding:0 16px 8px">' + tabsC(d, 'phone') + '</div>';
+    h += '<div class="fscroll" data-scroll="phone">';
+    if (S.sc === 'issued') h += '<div class="moment" role="status" style="margin-bottom:8px">' + ph('D? still: doc issued') + '<strong>' + t('moment', { doc: docTitle(d) }) + '</strong></div>';
+    if (S.alt === 'C' && u.tab === 'log') {
+      h += logC(d, 'phone');
+    } else {
+      var m = money(d);
+      h += '<div class="fcard">' +
+        '<div class="frow"><span>' + t('client') + '</span><span dir="auto">' + esc(d.client[S.lang]) + '</span></div>' +
+        '<div class="frow"><span>' + t('date') + '</span><span>' + fdate(d.date) + '</span></div>' +
+        '<div class="frow"><span>' + t('gross') + '</span>' + amt(d.gross, d.cur) + '</div>' +
+        (m.owed > 0 ? '<div class="frow"><span>' + t('owed') + '</span>' + amt(m.owed, d.cur) + '</div>' : '') +
+        '<div class="frow"><span>' + t('delivery') + '</span><button class="lnk" data-act="gohist" data-s="phone">' + deliveryText(d) + '</button></div>' +
+        (S.alt === 'B' ? '<div class="frow"><span>' + t('hist.title') + '</span><button class="lnk" data-act="gohist" data-s="phone">' + notesCount(d) + '</button></div>' : '') +
+        '</div>';
+      if (S.alt === 'A') h += '<div class="fsec">' + notesBlock(d, 'phone') + '</div><div class="fsec">' + historySectionA(d, 'phone') + '</div>';
+      h += '<div class="fsec">' + pdfPage(d) + '</div>';
+      if (S.alt === 'B') h += '<div class="fsec">' + streamB(d, 'phone') + '</div>';
+    }
+    h += '</div>' + bar(d, 'phone');
+    if (u.sheet) {
+      h += '<div class="scrim" data-act="closesheet" data-s="phone"><div class="sheet" data-stop="1" role="dialog" aria-label="' + t('notes.field') + '"><div class="grab"></div><h3>' + t('notes.field') + '</h3><ul style="margin:0;padding:0">' + composer('phone') + '</ul></div></div>';
+    }
+    h += toastHtml('phone') + '</div>';
+    return h;
+  }
+
+  // ---------- render ----------
+  function render() {
+    var root = document.documentElement;
+    root.lang = S.lang; root.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    root.setAttribute('data-theme', S.theme);
+    var scrolls = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-scroll]'), function (el) { scrolls[el.getAttribute('data-scroll')] = el.scrollTop; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-set]'), function (b) {
+      var p = b.getAttribute('data-set').split(':');
+      var cur = p[0] === 'pdoc' ? S.pdoc : S[p[0]];
+      b.setAttribute('aria-pressed', String(cur === p[1]));
+    });
+    document.getElementById('thesis').innerHTML = THESES[S.alt];
+    document.getElementById('evtlog').textContent = S.log.length ? 'analytics → ' + S.log.join('   |   ') : '';
+    document.getElementById('desk').innerHTML = deskHtml();
+    document.getElementById('panel').innerHTML = panelHtml();
+    document.getElementById('phone').innerHTML = phoneHtml();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-scroll]'), function (el) {
+      var k = el.getAttribute('data-scroll');
+      if (scrolls[k] != null) el.scrollTop = scrolls[k];
+    });
+  }
+  function focusComposer(surf) {
+    window.setTimeout(function () {
+      var ta = document.querySelector('textarea[data-s="' + surf + '"]');
+      if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* ignore */ } }
+    }, 0);
+  }
+  function reveal(surf) {
+    window.setTimeout(function () {
+      var el = document.getElementById('hist-' + surf);
+      if (el && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+    }, 0);
+  }
+  var timers = {};
+  function toast(surf, text, undo) {
+    S.ui[surf].toast = { text: text, undo: !!undo };
+    if (timers[surf]) window.clearTimeout(timers[surf]);
+    timers[surf] = window.setTimeout(function () { S.ui[surf].toast = null; if (undo) S.undo = null; render(); }, undo ? 6000 : 3500);
+  }
+  function lengthBucket(n) { return n <= 50 ? '1-50' : n <= 200 ? '51-200' : '201+'; }
+
+  function onSet(key, val) {
+    if (key === 'pdoc') { S.pdoc = val; S.ui.phone = freshUi(); render(); return; }
+    S[key] = val;
+    if (key === 'sc') buildDocs();
+    if (key === 'lang' && S.sc === 'toolong') resetUi();
+    if (key !== 'theme' && key !== 'lang') resetUi();
+    render();
+  }
+
+  function onAct(act, surf, el) {
+    var u = surf ? S.ui[surf] : null;
+    var d = surf ? docOf(surf) : null;
+    switch (act) {
+      case 'hist':
+        u.histOpen = !u.histOpen; u.showAll = false;
+        if (u.histOpen) opened(surf);
+        break;
+      case 'showall': u.showAll = true; break;
+      case 'histscreen': u.screen = 'history'; opened(surf); break;
+      case 'histback': u.screen = 'doc'; break;
+      case 'gohist':
+        if (S.alt === 'A') { if (surf === 'phone') u.screen = 'history'; else { u.histOpen = true; reveal(surf); } }
+        else if (S.alt === 'B') reveal(surf);
+        else u.tab = 'log';
+        opened(surf);
+        break;
+      case 'tab':
+        u.tab = el.getAttribute('data-v');
+        if (u.tab === 'log') opened(surf);
+        break;
+      case 'earlier': u.earlier = true; break;
+      case 'addnote': u.compose = true; u.error = false; focusComposer(surf); break;
+      case 'opensheet': u.sheet = true; u.compose = true; u.error = false; focusComposer(surf); break;
+      case 'closesheet': u.sheet = false; u.compose = false; break; // the draft stays in u.draft
+      case 'cancelnote': u.compose = false; u.sheet = false; u.draft = ''; u.error = false; break;
+      case 'savenote': {
+        var text = u.draft;
+        if (saveDisabled(text)) return;
+        if (S.sc === 'failed' && !u.failedOnce) { u.error = true; u.failedOnce = true; break; }
+        d.notes.push({ id: 'n' + Date.now(), by: me(), at: NOW, body: text });
+        track('document_note_added', { doc_type: d.docType, length_bucket: lengthBucket(text.trim().length), by: isAcct() ? 'accountant' : 'owner', surface: surfName(surf) });
+        u.compose = false; u.sheet = false; u.draft = ''; u.error = false;
+        break;
+      }
+      case 'notemenu': { var id = el.getAttribute('data-id'); u.menuFor = u.menuFor === id ? null : id; break; }
+      case 'editnote': {
+        var n = find(d, el.getAttribute('data-id'));
+        u.menuFor = null; u.editing = n.id; u.editDraft = bodyOf(n); focusComposer(surf);
+        break;
+      }
+      case 'canceledit': u.editing = null; u.editDraft = ''; break;
+      case 'saveedit': {
+        var en = find(d, u.editing);
+        if (saveDisabled(u.editDraft)) return;
+        if (u.editDraft !== bodyOf(en)) { en.body = u.editDraft; en.edited = true; track('document_note_edited', { surface: surfName(surf) }); }
+        u.editing = null; u.editDraft = '';
+        break;
+      }
+      case 'delnote': {
+        var did = el.getAttribute('data-id');
+        var idx = indexOf(d, did);
+        S.undo = { doc: d, note: d.notes[idx], idx: idx };
+        d.notes.splice(idx, 1);
+        u.menuFor = null;
+        track('document_note_deleted', { surface: surfName(surf) });
+        toast(surf, t('deleted'), true);
+        break;
+      }
+      case 'undo':
+        if (S.undo) { S.undo.doc.notes.splice(S.undo.idx, 0, S.undo.note); S.undo = null; }
+        u.toast = null;
+        break;
+      case 'main': {
+        var x = delivery(d);
+        if (!isAcct() && (x.state === 'notSent' || x.state === 'bounced')) {
+          d.events.push(ev(NOW, 'SENT', me(), { to: 'rami@galil-build.co.il', ch: 'EMAIL', mark: d.events.some(function (e) { return e.mark; }) ? 'COPY' : 'ORIGINAL' }));
+          toast(surf, t('sent'));
+        }
+        break;
+      }
+      default: return;
+    }
+    render();
+  }
+  function find(d, id) { return d.notes[indexOf(d, id)]; }
+  function indexOf(d, id) { for (var i = 0; i < d.notes.length; i++) if (d.notes[i].id === id) return i; return -1; }
+
+  document.addEventListener('click', function (e) {
+    var tgt = e.target;
+    if (!tgt || !tgt.closest) return;
+    var set = tgt.closest('[data-set]');
+    if (set) { var p = set.getAttribute('data-set').split(':'); onSet(p[0], p[1]); return; }
+    var a = tgt.closest('[data-act]');
+    if (!a) return;
+    if (a.getAttribute('data-act') === 'closesheet' && tgt.closest('[data-stop]')) return;
+    onAct(a.getAttribute('data-act'), a.getAttribute('data-s'), a);
+  });
+  document.addEventListener('input', function (e) {
+    var ta = e.target;
+    if (!ta || ta.tagName !== 'TEXTAREA' || !ta.getAttribute('data-s')) return;
+    var surf = ta.getAttribute('data-s'), edit = ta.getAttribute('data-edit') === '1';
+    var u = S.ui[surf];
+    if (edit) u.editDraft = ta.value; else u.draft = ta.value;
+    var id = surf + (edit ? '-edit' : '-new');
+    var c = counter(ta.value.length);
+    var cnt = document.getElementById('cnt-' + id);
+    if (cnt) { cnt.innerHTML = c.html; cnt.className = 'count' + (c.over ? ' over' : ''); }
+    var sv = document.getElementById('save-' + id);
+    if (sv) sv.disabled = saveDisabled(ta.value);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var changed = false;
+    ['desk', 'panel', 'phone'].forEach(function (s) {
+      var u = S.ui[s];
+      if (u.menuFor) { u.menuFor = null; changed = true; }
+      else if (u.sheet) { u.sheet = false; u.compose = false; changed = true; }
+    });
+    if (changed) render();
+  });
+
+  buildDocs();
+  resetUi();
+  render();
+})();
+</script>
+</body>
+</html>
