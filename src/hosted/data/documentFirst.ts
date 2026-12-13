@@ -7,9 +7,13 @@ import { UNCATEGORIZED, type CategoryRow } from './expenseGroups';
  * MUT-1652 (ADR-497, MUT-1650 D1-D10): the pure rules of the document-first pages, so they are unit tests.
  */
 
-/** D5: Needs receipt, the Without receipt row and the documents-only list are a business profile's; a personal one keeps a plain list. */
-export function isDocumentFirst(profile: Pick<HostedProfile, 'type' | 'isPersonalDefault'>): boolean {
-  return profile.type !== 'PERSONAL' && !profile.isPersonalDefault;
+/**
+ * D5: Needs receipt, the Without receipt row and the documents-only list are a business profile's; a personal one keeps a plain list.
+ * MUT-1862: a firm's submitter cannot read Needs receipt or the Without receipt bucket (firm-wide totals), so they keep the
+ * plain list of their own expenses, with or without a receipt.
+ */
+export function isDocumentFirst(profile: Pick<HostedProfile, 'type' | 'isPersonalDefault'> & { role?: HostedProfile['role'] }): boolean {
+  return profile.type !== 'PERSONAL' && !profile.isPersonalDefault && profile.role !== 'SUBMITTER';
 }
 
 /** How many rows the bucket holds, across its currencies (a count, never a money sum). */
