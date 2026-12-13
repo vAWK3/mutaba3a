@@ -6569,3 +6569,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Portal tax details card (MUT-1856, 2026-12-13)
 `src/hosted/data/__tests__/taxDetailsGap.test.ts` (number by type, card fields, check digit, PUT body, roles, reminder window, 409 told apart); `src/hosted/components/__tests__/IssueTaxDetails.test.tsx` (owner saves then issues, empty Issue flags and sends nothing, wrong check digit, bookkeeper read-only with Remind once, complete = no card, address missing too = setup list). QA `portal.issuing.issue-profile-tax-identity-missing-owner` and `...-bookkeeper` written, not run.
+
+## Form 101 model, rules engine, carry-over (MUT-1901, 2026-12-13)
+`server/src/payroll/form101/__tests__/form101-rules.test.ts` (one case per Appendix A mandatory-when, forbidden-when and attachment rule, table integrity, sealed keys), `form101-carry-over.test.ts` (ב/ג/ו, 18/19 boundary by tax year), `repositories/__tests__/store-contract-form101.ts` (memory + Postgres: version numbers, sealed at rest, locked immutability, attachments per kind/row, purges; Postgres adds the lock trigger), `migration-mut1901.test.ts`, config `FORM_101` guard, /v1/me `form_101` in `routes-payroll-employees.test.ts`, store-guard operator list.

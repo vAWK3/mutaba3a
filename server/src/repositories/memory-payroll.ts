@@ -72,7 +72,11 @@ export class MemoryPayroll implements PayrollRepository {
   readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
   readonly #auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>;
 
-  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>) {
+  /** MUT-1901: the employee's Form 101 versions go with the employee (ON DELETE CASCADE in Postgres). */
+  readonly #onEmployeePurged: (employeeId: string) => void;
+
+  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>, onEmployeePurged: (employeeId: string) => void = () => {}) {
+    this.#onEmployeePurged = onEmployeePurged;
     this.#files = files;
     this.#appendAudit = appendAudit;
     this.#auditRows = auditRows;
@@ -415,6 +419,7 @@ export class MemoryPayroll implements PayrollRepository {
       files += 1;
     }
     this.#employees.delete(row.id);
+    this.#onEmployeePurged(row.id);
     this.#appendAudit([input.audit], input.at);
     return { files, payslips };
   }

@@ -1053,3 +1053,12 @@ describe('loadConfig — support AI drafts (MUT-1244, ADR-471)', () => {
     expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
   });
 });
+
+describe('loadConfig — FORM_101 (MUT-1901)', () => {
+  it('is off unless "true", and only beside PAYROLL', () => {
+    expect(loadConfig(base).FORM_101).toBe(false);
+    expect(loadConfig({ ...base, PAYROLL: 'true', FORM_101: 'true' }).FORM_101).toBe(true);
+    expect(() => loadConfig({ ...base, FORM_101: 'true' })).toThrow('FORM_101');
+    expect(() => loadConfig({ ...base, PAYROLL: 'false', FORM_101: 'true' })).toThrow('PAYROLL on first');
+  });
+});

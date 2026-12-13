@@ -135,6 +135,8 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-1901 (app-shell.ts, from FORM_101): whether /v1/me names `form_101` beside `payroll`. */
+    form101: boolean;
     /** MUT-1406 (app-shell.ts, from CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. */
     clientIdentity: boolean;
     /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */

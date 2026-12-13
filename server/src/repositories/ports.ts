@@ -1,4 +1,5 @@
 import type { RankRow } from '../vendors/ranking.js';
+import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
@@ -4046,6 +4047,12 @@ export interface LedgerStore {
    * accountant's doors check who may act before any call.
    */
   payroll: PayrollRepository;
+  /**
+   * MUT-1901 (epic MUT-1884, ADR "Electronic Form 101"): employees' Form 101 versions. The owner's and the accountant's
+   * reads are session only; the employee's writes (MUT-1902) run on the store beneath the guard (no person: the
+   * invitation stands in), so they are refused under every guard.
+   */
+  form101: Form101Repository;
   /** MUT-1406 (ADR-474): business profiles' tax identities (session only, like payroll; the backfill job beneath the guard). */
   taxIdentities: TaxIdentityRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
