@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js';
 import { createLocalApp } from '../createLocalApp.js';
 import { mintLocalSession } from '../mintLocalSession.js';
-import { addCustomerTaxIdCountry, LOCAL_FORMAT_VERSION, migrate, type StoredSnapshot } from '../migrations/index.js';
 
 /**
  * MUT-1853 (ADR-541): signed out, the same customer rule as the server: with the build's TAX_DETAILS_REQUIRED a business
  * customer at home is created only with its number, a business abroad keeps its country; off, nothing changes. Format 41
- * adds `taxIdCountry` (null) to every customer a device holds.
+ * (no local format change; MUT-1866 owns format 41).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -39,9 +38,9 @@ describe('MUT-1853 signed out (local mode)', () => {
     const refused = await call('/v1/customers', { method: 'POST', body: { name: 'Acme', kind: 'BUSINESS' } });
     expect(refused.status, JSON.stringify(await refused.clone().json())).toBe(422);
     expect(((await refused.json()) as Loose).error.details).toMatchObject({ field: 'taxId', reason: 'TAX_ID_REQUIRED' });
-    const abroad = await call('/v1/customers', { method: 'POST', body: { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'DE' } });
+    const abroad = await call('/v1/customers', { method: 'POST', body: { name: 'Berlin GmbH', kind: 'BUSINESS', country: 'DE' } });
     expect(abroad.status).toBe(201);
-    expect(await abroad.json()).toMatchObject({ taxIdCountry: 'DE', taxId: null });
+    expect(await abroad.json()).toMatchObject({ country: 'DE', taxId: null });
   });
 
   it('off: a business saves without a number, as before', async () => {
@@ -49,15 +48,6 @@ describe('MUT-1853 signed out (local mode)', () => {
     expect(me.user.features).not.toContain('tax_details_required');
     const saved = await call('/v1/customers', { method: 'POST', body: { name: 'Acme', kind: 'BUSINESS' } });
     expect(saved.status, JSON.stringify(await saved.clone().json())).toBe(201);
-    expect(await saved.json()).toMatchObject({ taxIdCountry: null });
-  });
-
-  it('format 40 → 41: every customer a device holds gains taxIdCountry null', () => {
-    expect(LOCAL_FORMAT_VERSION).toBe(41);
-    const v40 = { formatVersion: 40, stateVersion: 1, savedAt: new Date(), maps: { custs: new Map([['c1', { id: 'c1', name: 'Acme', kind: 'BUSINESS', taxId: null }]]) } } as unknown as StoredSnapshot;
-    expect((addCustomerTaxIdCountry(v40).maps.custs as Map<string, Loose>).get('c1')).toMatchObject({ name: 'Acme', taxIdCountry: null });
-    const migrated = migrate(v40);
-    expect(migrated.formatVersion).toBe(41);
-    expect((migrated.maps.custs as Map<string, Loose>).get('c1').taxIdCountry).toBeNull();
+    expect(await saved.json()).toMatchObject({ country: null });
   });
 });

@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { isCountryCode } from '../countries.js';
+import { isForeignCustomer } from '../issuing/export.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
@@ -16,7 +18,7 @@ import { documentsDueOf } from '../issuing/issuer-pack.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ApiError } from '../errors.js';
 import { defaultPack } from '../jurisdictions/index.js';
-import { countryCode, customerTaxIdGap, foreignTaxId, type CustomerTaxFacts } from '../tax-identity/required.js';
+import { customerTaxIdGap, type CustomerTaxFacts } from '../tax-identity/required.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -52,25 +54,31 @@ const customerJson = { content: { 'application/json': { schema: CustomerSchema }
 
 /** /v1/customers — the party money is owed by (M2 brief §2.2). */
 
-/**
- * MUT-642: a customer's VAT, company or ID number, normalised to 9 digits, or 422 TAX_ID_INVALID. MUT-1853 (Q5): a number
- * of a business abroad (`country` not the home one) is free-form, 1–32 of A–Z, 0–9, space, dot and dash.
- */
-function validTaxId(raw: string, country: string | null = null): string {
-  const home = country === null || country === defaultPack().country;
-  const taxId = home ? defaultPack().taxId.normalize(raw) : foreignTaxId(raw);
-  if (!taxId) throw new ApiError('VALIDATION_FAILED', home ? 'Not a valid VAT, company or ID number (9 digits with the check digit)' : 'A tax number is 1 to 32 letters, digits, spaces, dots or dashes', { field: 'taxId', reason: 'TAX_ID_INVALID' });
+/** MUT-642: a customer's VAT, company or ID number, normalised to 9 digits, or 422 TAX_ID_INVALID. */
+function validTaxId(raw: string): string {
+  const taxId = defaultPack().taxId.normalize(raw);
+  if (!taxId) throw new ApiError('VALIDATION_FAILED', 'Not a valid VAT, company or ID number (9 digits with the check digit)', { field: 'taxId', reason: 'TAX_ID_INVALID' });
   return taxId;
 }
 
-/** MUT-1853 (Q5): the number's country as stored: null for home (absent, null or the home country), else ISO alpha-2 (422 COUNTRY_INVALID). Refused while TAX_DETAILS_REQUIRED is off. */
-function storedCountry(c: Context<AppEnv>, raw: string | null | undefined): string | null | undefined {
-  if (raw === undefined) return undefined;
-  if (!c.get('taxDetailsRequired')) throw validationError('FEATURE_OFF', 'A tax number\'s country is not available yet', { field: 'taxIdCountry' });
-  if (raw === null) return null;
-  const code = countryCode(raw);
-  if (!code) throw new ApiError('VALIDATION_FAILED', 'A country is its two-letter ISO code', { field: 'taxIdCountry', reason: 'COUNTRY_INVALID' });
-  return code === defaultPack().country ? null : code;
+/** MUT-1866: a client's country, ISO 3166-1 alpha-2 upper case; empty = none (the issuer's); else 422 COUNTRY_INVALID. */
+function validCountry(raw: string | null | undefined): string | null {
+  const code = raw?.trim().toUpperCase() ?? '';
+  if (!code) return null;
+  if (!isCountryCode(code)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
+  return code;
+}
+
+/** MUT-1866 (ADR-262 for the home country only): a client abroad keeps their tax number as typed; at home it is the checked Israeli one. */
+function taxIdFor(raw: string | null | undefined, country: string | null): string | null {
+  const text = raw?.trim() ?? '';
+  if (!text) return null;
+  return isForeignCustomer({ country }) ? text : validTaxId(text);
+}
+
+function countryAndTaxId(rawCountry: string | undefined, rawTaxId: string | undefined): { country: string | null; taxId: string | null } {
+  const country = validCountry(rawCountry);
+  return { country, taxId: taxIdFor(rawTaxId, country) };
 }
 
 /**
@@ -139,14 +147,13 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         if (existing) return c.json(serializeCustomer(existing.customer, existing.ref), 200);
       }
 
-      const taxIdCountry = storedCountry(c, body.taxIdCountry) ?? null;
-      const taxId = body.taxId?.trim() ? validTaxId(body.taxId, taxIdCountry) : null;
+      const { country, taxId } = countryAndTaxId(body.country, body.taxId);
       const kindFields = customerKindFields(body.kind ?? 'PERSON', body.contactName);
-      assertCustomerTaxId(c, { kind: kindFields.kind, taxId, taxIdCountry }, true);
+      assertCustomerTaxId(c, { kind: kindFields.kind, taxId, country }, true);
       let customer: CustomerRecord;
       try {
         customer = await store.customers.create(
-          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, taxId, address: body.address?.trim() || null, ...kindFields, ...(taxIdCountry ? { taxIdCountry } : {}) },
+          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, country, taxId, address: body.address?.trim() || null, ...customerKindFields(body.kind ?? 'PERSON', body.contactName) },
           now,
           reference,
         );
@@ -241,21 +248,21 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.notes !== undefined) patch.notes = body.notes;
       if (body.vatTreatment !== undefined) patch.vatTreatment = body.vatTreatment;
       if (body.address !== undefined) patch.address = body.address?.trim() || null;
-      const country = storedCountry(c, body.taxIdCountry);
       // MUT-1853: the number, the kind and the country decide the rules together, so they are read against the stored
       // customer when any of them changes. A missing customer falls through to the update's 404.
-      const touchesTax = body.taxId !== undefined || body.kind !== undefined || country !== undefined;
+      const touchesTax = body.taxId !== undefined || body.kind !== undefined || body.country !== undefined;
       const current = touchesTax || body.contactName !== undefined ? await store.customers.getById(organization.id, c.req.valid('param').customerId) : null;
-      if (country !== undefined) patch.taxIdCountry = country;
-      const countryAfter = country !== undefined ? country : (current?.taxIdCountry ?? null);
-      if (body.taxId !== undefined) patch.taxId = body.taxId?.trim() ? validTaxId(body.taxId, countryAfter) : null;
-      // A move between home and abroad keeps the stored number only when it is valid for the new country.
-      else if (country !== undefined && current?.taxId) patch.taxId = validTaxId(current.taxId, countryAfter);
+      // MUT-1866: the tax number is read by the country the client has after this update; a client moving home keeps a
+      // number only if it is a valid Israeli one.
+      const countryAfter = body.country !== undefined ? validCountry(body.country) : (current?.country ?? null);
+      if (body.country !== undefined) patch.country = countryAfter;
+      if (body.taxId !== undefined) patch.taxId = taxIdFor(body.taxId, countryAfter);
+      else if (current?.taxId && body.country !== undefined) patch.taxId = taxIdFor(current.taxId, countryAfter);
       if (current && touchesTax) {
         // Q6: only a real change is held to the rule (a switch to Business, a number cleared or a move home); a form that
         // sends the same kind back while editing the phone saves as before.
-        const changed = (body.kind !== undefined && body.kind !== current.kind) || (patch.taxId !== undefined && patch.taxId !== current.taxId) || countryAfter !== current.taxIdCountry;
-        assertCustomerTaxId(c, { kind: body.kind ?? current.kind, taxId: patch.taxId !== undefined ? patch.taxId : current.taxId, taxIdCountry: countryAfter }, changed);
+        const changed = (body.kind !== undefined && body.kind !== current.kind) || (patch.taxId !== undefined && patch.taxId !== current.taxId) || countryAfter !== (current.country ?? null);
+        assertCustomerTaxId(c, { kind: body.kind ?? current.kind, taxId: patch.taxId !== undefined ? patch.taxId : current.taxId, country: countryAfter }, changed);
       }
       // MUT-1621: the kind and the contact name; the result must be valid (a contact name only on a business), and a
       // switch to PERSON clears it.

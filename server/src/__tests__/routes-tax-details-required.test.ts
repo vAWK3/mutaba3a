@@ -10,7 +10,7 @@ import { coOwnerOf, memberAs, PEPPER } from './helpers/payroll.js';
  *   - a tax invoice, invoice-receipt or credit note to such a customer without one is 409 CUSTOMER_TAX_ID_REQUIRED (no
  *     number used); receipts and payment requests never are, and print a saved number;
  *   - a business profile issues once its tax identity holds the type, the legal name and the type's number (TAX_IDENTITY);
- *   - a business abroad (taxIdCountry) is never asked, prints "DE …", and is never sent to the Tax Authority;
+ *   - a business abroad (country) is never asked, prints "DE …", and is never sent to the Tax Authority;
  *   - a bookkeeper reminds the owners at most once a day.
  * Off, every one of these is absent. Today is 2026-11-06 in this harness.
  */
@@ -67,18 +67,17 @@ describe('a business customer’s number (save)', () => {
     const refused = await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS' });
     expect(refused.status).toBe(422);
     expect(await details(refused)).toMatchObject({ field: 'taxId', reason: 'TAX_ID_REQUIRED' });
-    expect((await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS', taxIdCountry: 'IL' })).status).toBe(422);
+    expect((await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS', country: 'IL' })).status).toBe(422);
     expect((await create(h, w.on, { name: 'Dana' })).status).toBe(201);
-    expect(await read(await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS', taxId: CUSTOMER_NO }))).toMatchObject({ taxId: CUSTOMER_NO, taxIdCountry: null });
-    expect(await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'de' }))).toMatchObject({ kind: 'BUSINESS', taxId: null, taxIdCountry: 'DE' });
-    expect(await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', taxIdCountry: 'FR', taxId: ' fr 12-345.678 ' }))).toMatchObject({ taxId: 'FR 12-345.678', taxIdCountry: 'FR' });
+    expect(await read(await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS', taxId: CUSTOMER_NO }))).toMatchObject({ taxId: CUSTOMER_NO, country: null });
+    expect(await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', country: 'de' }))).toMatchObject({ kind: 'BUSINESS', taxId: null, country: 'DE' });
+    expect(await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', country: 'FR', taxId: ' fr 12-345.678 ' }))).toMatchObject({ taxId: 'fr 12-345.678', country: 'FR' });
   });
 
-  it('on: a foreign number is free-form 1–32; a bad country is 422 COUNTRY_INVALID; IL keeps the check digit', async () => {
+  it('on: a bad country is 422 COUNTRY_INVALID; IL keeps the check digit', async () => {
     const h = harness();
     const w = await invoicing(h);
-    expect(await details(await create(h, w.on, { name: 'X', kind: 'BUSINESS', taxIdCountry: 'DE', taxId: 'ü#' }))).toMatchObject({ field: 'taxId', reason: 'TAX_ID_INVALID' });
-    expect(await details(await create(h, w.on, { name: 'X', kind: 'BUSINESS', taxIdCountry: 'D1' }))).toMatchObject({ field: 'taxIdCountry', reason: 'COUNTRY_INVALID' });
+    expect(await details(await create(h, w.on, { name: 'X', kind: 'BUSINESS', country: 'D1' }))).toMatchObject({ field: 'country', reason: 'COUNTRY_INVALID' });
     expect(await details(await create(h, w.on, { name: 'X', kind: 'BUSINESS', taxId: '123' }))).toMatchObject({ field: 'taxId', reason: 'TAX_ID_INVALID' });
   });
 
@@ -89,8 +88,8 @@ describe('a business customer’s number (save)', () => {
     expect(await details(await patch(h, w.on, dana, { kind: 'BUSINESS' }))).toMatchObject({ field: 'taxId', reason: 'TAX_ID_REQUIRED' });
     const acme = await read(await create(h, w.on, { name: 'Acme', kind: 'BUSINESS', taxId: CUSTOMER_NO }));
     expect(await details(await patch(h, w.on, acme, { taxId: null }))).toMatchObject({ reason: 'TAX_ID_REQUIRED' });
-    const abroad = await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'DE' }));
-    expect(await details(await patch(h, w.on, abroad, { taxIdCountry: null }))).toMatchObject({ reason: 'TAX_ID_REQUIRED' });
+    const abroad = await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', country: 'DE' }));
+    expect(await details(await patch(h, w.on, abroad, { country: null }))).toMatchObject({ reason: 'TAX_ID_REQUIRED' });
     // An existing business without a number (saved before the flag): its phone saves, the same kind sent back too.
     const legacy = await h.store.customers.create({ organizationId: w.profileId, name: 'Old Ltd', email: null, phone: null, notes: null, kind: 'BUSINESS' }, h.now());
     expect((await patch(h, w.on, legacy, { phone: '0501234567', kind: 'BUSINESS' })).status).toBe(200);
@@ -99,10 +98,10 @@ describe('a business customer’s number (save)', () => {
   it('on: moving a customer abroad or home re-checks its stored number against the new country', async () => {
     const h = harness();
     const w = await invoicing(h);
-    const paris = await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', taxIdCountry: 'FR', taxId: 'FR12345' }));
-    expect(await details(await patch(h, w.on, paris, { taxIdCountry: null }))).toMatchObject({ field: 'taxId', reason: 'TAX_ID_INVALID' });
-    const moved = await patch(h, w.on, paris, { taxIdCountry: 'IL', taxId: CUSTOMER_NO });
-    expect(await read(moved)).toMatchObject({ taxIdCountry: null, taxId: CUSTOMER_NO });
+    const paris = await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', country: 'FR', taxId: 'FR12345' }));
+    expect(await details(await patch(h, w.on, paris, { country: null }))).toMatchObject({ field: 'taxId', reason: 'TAX_ID_INVALID' });
+    const moved = await patch(h, w.on, paris, { country: 'IL', taxId: CUSTOMER_NO });
+    expect(await read(moved)).toMatchObject({ country: 'IL', taxId: CUSTOMER_NO });
   });
 
   it('on: a bookkeeper and a co-owner are held to the same rule', async () => {
@@ -113,11 +112,10 @@ describe('a business customer’s number (save)', () => {
     }
   });
 
-  it('off: a business saves without a number and taxIdCountry is 422 FEATURE_OFF', async () => {
+  it('off: a business saves without a number', async () => {
     const h = harness(false);
     const w = await invoicing(h, { identity: false });
-    expect(await read(await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS' }))).toMatchObject({ kind: 'BUSINESS', taxId: null, taxIdCountry: null });
-    expect(await details(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'DE' }))).toMatchObject({ field: 'taxIdCountry', reason: 'FEATURE_OFF' });
+    expect(await read(await create(h, w.on, { name: 'Acme Ltd', kind: 'BUSINESS' }))).toMatchObject({ kind: 'BUSINESS', taxId: null, country: null });
   });
 });
 
@@ -161,14 +159,14 @@ describe('a business customer’s number (issue)', () => {
   it('on: a business abroad gets a tax invoice without a number; its number prints after the country and is never sent for allocation', async () => {
     const h = harness();
     const w = await invoicing(h);
-    const berlin = await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'DE' }));
+    const berlin = await read(await create(h, w.on, { name: 'Berlin GmbH', kind: 'BUSINESS', country: 'DE' }));
     expect((await issue(h, w.on, doc('TAX_INVOICE', berlin.id))).status).toBe(201);
     // Above the allocation threshold: a home business needs an allocation number (no Tax Authority here: entered by hand) …
     const acme = await read(await create(h, w.on, { name: 'Acme', kind: 'BUSINESS', taxId: CUSTOMER_NO }));
     const home = await issue(h, w.on, doc('TAX_INVOICE', acme.id, '20000.00'));
     expect(await details(home)).toMatchObject({ reason: 'ALLOCATION_NUMBER_REQUIRED' });
     // … a business abroad never does, even with a 9-digit number.
-    const paris = await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', taxIdCountry: 'FR', taxId: '123456782' }));
+    const paris = await read(await create(h, w.on, { name: 'Paris SA', kind: 'BUSINESS', country: 'FR', taxId: '123456782' }));
     const abroad = await issue(h, w.on, doc('TAX_INVOICE', paris.id, '20000.00'));
     expect(abroad.status, await abroad.clone().text()).toBe(201);
     const issued = await read(abroad);

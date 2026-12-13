@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.418.0-mut1853
+  version: 1.419.0-mut1853
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11086,6 +11086,16 @@ components:
         address:
           type: string
           nullable: true
+        country:
+          type: string
+          nullable: true
+          minLength: 2
+          maxLength: 2
+        taxIdScheme:
+          type: string
+          enum:
+            - IL_TAX_ID
+            - FOREIGN
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
         kind:
@@ -11093,10 +11103,6 @@ components:
         contactName:
           type: string
           nullable: true
-        taxIdCountry:
-          type: string
-          nullable: true
-          description: "MUT-1853 (Q5): the country of `taxId` for a business abroad (ISO 3166-1 alpha-2, never IL); null = home (Israel). Additive since 1.418.0-mut1853."
         status:
           $ref: "#/components/schemas/EntityStatus"
         archivedAt:
@@ -11133,10 +11139,11 @@ components:
         - vatTreatment
         - taxId
         - address
+        - country
+        - taxIdScheme
         - documentsPreference
         - kind
         - contactName
-        - taxIdCountry
         - status
         - archivedAt
         - externalReference
@@ -11198,16 +11205,13 @@ components:
           $ref: "#/components/schemas/VatTreatment"
         taxId:
           type: string
-          maxLength: 40
-          description: "MUT-642: 9 digits with the check digit, else 422 TAX_ID_INVALID. MUT-1853 (since 1.418.0-mut1853): abroad (`taxIdCountry`), 1–32 letters, digits, spaces, dots or dashes; with `tax_details_required`, a BUSINESS customer at home needs it (422 VALIDATION_FAILED, details.reason TAX_ID_REQUIRED, field taxId)."
-        taxIdCountry:
-          type: string
-          nullable: true
-          maxLength: 2
-          description: "MUT-1853 (Q5): the country of `taxId` for a business abroad, ISO 3166-1 alpha-2; null, absent or IL = home. 422 FEATURE_OFF without `tax_details_required`; 422 COUNTRY_INVALID otherwise malformed. Since 1.418.0-mut1853."
+          maxLength: 32
         address:
           type: string
           maxLength: 300
+        country:
+          type: string
+          maxLength: 2
         kind:
           $ref: "#/components/schemas/CustomerKind"
         contactName:
@@ -11259,17 +11263,15 @@ components:
         taxId:
           type: string
           nullable: true
-          maxLength: 40
-          description: "As on create. MUT-1853 (since 1.418.0-mut1853): with `tax_details_required`, a person may not clear the number of a BUSINESS customer at home, switch a customer without one to BUSINESS, or move one home without a number (422 TAX_ID_REQUIRED); other edits of such a customer save as before."
+          maxLength: 32
         address:
           type: string
           nullable: true
           maxLength: 300
-        taxIdCountry:
+        country:
           type: string
           nullable: true
           maxLength: 2
-          description: "MUT-1853 (Q5): as on create; a move re-checks the stored number against the new country (422 TAX_ID_INVALID). Since 1.418.0-mut1853."
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
         kind:
@@ -17555,7 +17557,7 @@ components:
               - DETAILS
               - NUMBERING
               - TAX_IDENTITY
-          description: "What blocks issuing (empty when canIssue). MUT-1853 (since 1.418.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners)."
+          description: "What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners)."
         fields:
           type: array
           items:
@@ -17569,12 +17571,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaxIdentityIssuingField"
-          description: "MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.418.0-mut1853."
+          description: "MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853."
         ownerRemindedAt:
           type: string
           nullable: true
           format: date-time
-          description: "MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.418.0-mut1853."
+          description: "MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853."
         introSeen:
           type: boolean
         hasLogo:
@@ -17639,7 +17641,7 @@ components:
             - numbering
             - footer
             - taxIdentity
-          description: "MUT-1853 (since 1.418.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`."
+          description: "MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`."
         source:
           type: string
           enum:
@@ -17871,6 +17873,23 @@ components:
               required:
                 - kind
               description: "The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none."
+            vatTreatments:
+              type: array
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                    enum:
+                      - STANDARD
+                      - ZERO_RATED_EXPORT
+                  legendKey:
+                    type: string
+                    nullable: true
+                required:
+                  - value
+                  - legendKey
+              description: "MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866."
           required:
             - currency
             - languages
@@ -17879,6 +17898,7 @@ components:
             - documentTypes
             - dealerTypes
             - clearance
+            - vatTreatments
       required:
         - country
         - live
@@ -18194,6 +18214,12 @@ components:
           allOf:
             - $ref: "#/components/schemas/Currency"
             - description: "The document's currency. ILS; MUT-667 (ADR-544): also the issuing rules' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original's currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667."
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866."
         fxRateOverride:
           type: object
           properties:
@@ -36632,7 +36658,7 @@ components:
       required:
         - remindedAt
         - sent
-      description: MUT-1853 (ADR-541). Since 1.418.0-mut1853.
+      description: MUT-1853 (ADR-541). Since 1.419.0-mut1853.
     ClientNumbering:
       type: object
       properties:
@@ -54820,7 +54846,7 @@ paths:
       tags:
         - Issuing
       summary: Issue a tax invoice, invoice-receipt, receipt or credit note
-      description: "Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.418.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper."
+      description: "Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.419.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper."
       security:
         - session: []
         - deviceSession: []
@@ -75056,7 +75082,7 @@ paths:
       tags:
         - Tax identity
       summary: Remind the owners to complete the tax details issuing needs
-      description: "MUT-1853 (ADR-541, Q4). A firm's bookkeeper only (owners and co-owners fill the details themselves: 403 READ_ONLY_PROFILE, details.reason ROLE; so does a submitter), on a business profile whose tax identity lacks what issuing needs (else 409 CONFLICT, details.reason NOTHING_MISSING). Every owner who keeps accountant notices on gets one push and one mail naming the missing fields, never a value. At most once per profile in 24 hours: a call inside the window answers 200 with the earlier `remindedAt` and `sent` false. Audited tax_identity.owner_reminded (field names only). 404 while TAX_DETAILS_REQUIRED or CLIENT_IDENTITY is off. Since 1.418.0-mut1853."
+      description: "MUT-1853 (ADR-541, Q4). A firm's bookkeeper only (owners and co-owners fill the details themselves: 403 READ_ONLY_PROFILE, details.reason ROLE; so does a submitter), on a business profile whose tax identity lacks what issuing needs (else 409 CONFLICT, details.reason NOTHING_MISSING). Every owner who keeps accountant notices on gets one push and one mail naming the missing fields, never a value. At most once per profile in 24 hours: a call inside the window answers 200 with the earlier `remindedAt` and `sent` false. Audited tax_identity.owner_reminded (field names only). 404 while TAX_DETAILS_REQUIRED or CLIENT_IDENTITY is off. Since 1.419.0-mut1853."
       security:
         - session: []
         - deviceSession: []

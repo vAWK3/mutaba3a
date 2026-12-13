@@ -85,6 +85,11 @@ export interface JurisdictionPack {
     readonly rateOn: (date: string) => number;
     /** Whether a single line of a document may be marked VAT-exempt (MUT-743). */
     readonly perLineExemption: boolean;
+    /**
+     * MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may be issued under, in the order shown, with the key
+     * of the legend it prints (null: none). STANDARD always; ZERO_RATED_EXPORT where the country zero-rates export.
+     */
+    readonly treatments: readonly { readonly value: 'STANDARD' | 'ZERO_RATED_EXPORT'; readonly legendKey: string | null }[];
     /** MUT-782: the periods a client files VAT for (Israel: monthly, 2-monthly, yearly) and what each business type starts with. */
     readonly periods: {
       readonly defaultKind: typeof defaultVatPeriodKind;

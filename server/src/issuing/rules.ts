@@ -33,6 +33,8 @@ export interface IssuingRules {
     }>;
     /** The tax authority's pre-issue clearance, or null where the country has none. */
     clearance: { kind: string } | null;
+    /** MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, with the legend key it prints; STANDARD only while the owner's gate is off. */
+    vatTreatments: Array<{ value: 'STANDARD' | 'ZERO_RATED_EXPORT'; legendKey: string | null }>;
   } | null;
 }
 
@@ -72,6 +74,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
         entryTypes: { owed: [...d.entryTypes.owed], received: [...d.entryTypes.received] },
       })),
       clearance: pack.clearance ? { kind: pack.clearance.kind } : null,
+      vatTreatments: pack.vat.treatments.filter((t) => foreignOn || t.value === 'STANDARD').map((t) => ({ value: t.value, legendKey: t.legendKey })),
     },
   };
 }

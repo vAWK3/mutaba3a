@@ -1,4 +1,5 @@
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
+import { isForeignCustomer } from './issuing/export.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
@@ -257,10 +258,11 @@ export function serializeCustomer(c: CustomerRecord, reference?: ExternalReferen
     vatTreatment: c.vatTreatment,
     taxId: c.taxId,
     address: c.address,
+    country: c.country ?? null,
+    taxIdScheme: isForeignCustomer(c) ? ('FOREIGN' as const) : ('IL_TAX_ID' as const),
     documentsPreference: c.documentsPreference,
     kind: c.kind,
     contactName: c.contactName,
-    taxIdCountry: c.taxIdCountry ?? null,
     status: c.status,
     archivedAt: iso(c.archivedAt),
     externalReference: serializeReference(reference),

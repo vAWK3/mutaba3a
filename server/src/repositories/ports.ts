@@ -1049,17 +1049,17 @@ export interface CustomerRecord {
   notes: string | null;
   /** Default VAT treatment for this customer's items (M3; e.g. OUT_OF_SCOPE for a foreign client). Null = inherit STANDARD_RATED. */
   vatTreatment: VatTreatment | null;
-  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. */
+  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
   taxId: string | null;
   address: string | null;
+  /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country. */
+  country: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
   /** MUT-1621: a person or a business. */
   kind: CustomerKind;
   /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
   contactName: string | null;
-  /** MUT-1853 (ADR-541, Q5): the country of `taxId` (ISO 3166-1 alpha-2) when it is not the profile's own; null = home (Israel). */
-  taxIdCountry: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1077,10 +1077,9 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   kind?: CustomerKind;
   contactName?: string | null;
-  /** MUT-1853: null or absent = home. */
-  taxIdCountry?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1092,12 +1091,11 @@ export interface UpdateCustomerPatch {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
   kind?: CustomerKind;
   contactName?: string | null;
-  /** MUT-1853: null = home. */
-  taxIdCountry?: string | null;
 }
 
 export interface ProjectRecord {

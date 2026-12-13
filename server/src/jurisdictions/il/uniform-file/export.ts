@@ -1,6 +1,7 @@
 import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
+import { HOME_COUNTRY } from '../../../issuing/export.js';
 import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
 import { customerAccount, customerKeyOf, RETAINED, WALK_IN_NAME, type BookAccount } from './accounts.js';
 import { encodeLine, FieldOverflowError, isoDate } from './format.js';
@@ -185,8 +186,8 @@ export function israelTime(at: Date): IsraelTime {
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
 const nineDigits = (value: unknown): string | null => (typeof value === 'string' && /^\d{9}$/.test(value) ? value : null);
-/** MUT-1853 (Q5): the customer's Israeli number only; a business abroad's (`taxIdCountry` on the snapshot) is never reported. */
-const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['taxIdCountry'] ? null : nineDigits(customer['taxId']));
+/** MUT-1853 (Q5): the customer's Israeli number only; a client abroad's (`country` on the snapshot, not IL) is never reported. */
+const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['country'] && customer['country'] !== HOME_COUNTRY ? null : nineDigits(customer['taxId']));
 
 const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
 

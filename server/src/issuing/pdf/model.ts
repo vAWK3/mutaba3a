@@ -1,6 +1,7 @@
 import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
+import { HOME_COUNTRY } from '../export.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
@@ -158,7 +159,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const customerName = str(customer['name']);
   // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
   const customerTaxId = str(customer['taxId']);
-  const customerTax = customerTaxId && str(customer['taxIdCountry']) ? `${str(customer['taxIdCountry'])} ${customerTaxId}` : customerTaxId;
+  const customerCountry = str(customer['country']);
+  const customerTax = customerTaxId && customerCountry && customerCountry !== HOME_COUNTRY ? `${customerCountry} ${customerTaxId}` : customerTaxId;
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });

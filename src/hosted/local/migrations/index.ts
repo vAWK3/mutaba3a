@@ -430,10 +430,10 @@ export function addChequeBankName(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map([...cheques].map(([id, c]) => [id, { ...c, bankName: null }])) } };
 }
 
-/** MUT-1853, 40 → 41: a customer gains `taxIdCountry` (a business abroad); every customer a device holds is at home: null. */
-export function addCustomerTaxIdCountry(snapshot: StoredSnapshot): StoredSnapshot {
-  const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxIdCountry'>>;
-  return { ...snapshot, maps: { ...snapshot.maps, custs: new Map([...custs].map(([id, c]) => [id, { ...c, taxIdCountry: null }])) } };
+/** MUT-1866, 40 → 41: a customer gains a country (ISO 3166-1 alpha-2); null on every customer a device holds (the issuer's country). */
+export function addCustomerCountry(snapshot: StoredSnapshot): StoredSnapshot {
+  const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'country'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, custs: new Map([...custs].map(([id, c]) => [id, { ...c, country: null }])) } };
 }
 
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
@@ -510,7 +510,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 37, to: 38, migrate: addReturnHosts },
   { from: 38, to: 39, migrate: addAgreementInterval },
   { from: 39, to: 40, migrate: addChequeBankName },
-  { from: 40, to: 41, migrate: addCustomerTaxIdCountry },
+  { from: 40, to: 41, migrate: addCustomerCountry },
 ];
 
 /**

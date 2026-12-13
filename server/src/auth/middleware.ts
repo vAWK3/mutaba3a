@@ -172,7 +172,7 @@ export type AppEnv = {
     /**
      * MUT-1853 (app-shell.ts, from TAX_DETAILS_REQUIRED, ADR-541): /v1/me names `tax_details_required`; a business
      * customer needs its number to be created (or switched to Business) and to get a tax document; a business profile's
-     * tax identity gates issuing (`TAX_IDENTITY`). Off, none of it applies and `taxIdCountry` is refused (422 FEATURE_OFF).
+     * tax identity gates issuing (`TAX_IDENTITY`). Off, none of it applies.
      */
     taxDetailsRequired: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */

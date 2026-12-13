@@ -54,6 +54,8 @@ export interface ApprovalRequest {
   vatAmount: number;
   paymentAmountIncludingVat: number;
   items: ApprovalItem[];
+  /** MUT-1866: a client abroad (ISO 3166-1 alpha-2); absent for a client in Israel. */
+  customerCountryCode?: string;
 }
 
 export type ApprovalAnswer =
@@ -363,6 +365,7 @@ export function approvalBody(r: ApprovalRequest) {
     payment_amount: r.paymentAmount,
     vat_amount: r.vatAmount,
     payment_amount_including_vat: r.paymentAmountIncludingVat,
+    ...(r.customerCountryCode ? { customer_country_code: r.customerCountryCode } : {}),
     items: r.items.map((i) => ({
       index: i.index,
       category: i.category,

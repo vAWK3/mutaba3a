@@ -7,13 +7,13 @@ import type { TaxIdentityRecord } from './records.js';
  * MUT-1853 (epic MUT-1401, ADR-541): tax details are required, both ways, while TAX_DETAILS_REQUIRED is on. Pure rules, no
  * store: the routes read what they need and ask here.
  *
- *   customer save   a BUSINESS customer at home (no `taxIdCountry`, or the issuer country's) has its number when it is
+ *   customer save   a BUSINESS customer at home (no `country`, or the issuer country's) has its number when it is
  *                   created, switched to Business, or its number or country is changed. Any other edit of an existing
  *                   business without a number saves as before (Basel, Q6: caught only when invoiced).
  *   issue           a document type in the pack's `issuing.customerTaxIdRequiredFor` to such a customer needs its number.
  *   profile         a business profile's tax identity holds the pack's `taxIdentity.requiredForIssuing`.
  *
- * A business abroad (another `taxIdCountry`) is never asked: its number is optional and free-form (Basel, Q5).
+ * A business abroad (another `country`) is never asked: its number is optional and free-form (Basel, Q5).
  */
 
 export type TaxIdentityField = TaxIdentityIssuingField;
@@ -22,12 +22,12 @@ export type TaxIdentityField = TaxIdentityIssuingField;
 export interface CustomerTaxFacts {
   kind: CustomerKind;
   taxId: string | null;
-  taxIdCountry: string | null;
+  country: string | null;
 }
 
 /** Whether a customer's number is the home country's (null country = the issuer's own, Israel today). */
-export function domesticCustomer(customer: Pick<CustomerTaxFacts, 'taxIdCountry'>, homeCountry: string): boolean {
-  return customer.taxIdCountry === null || customer.taxIdCountry === homeCountry;
+export function domesticCustomer(customer: Pick<CustomerTaxFacts, 'country'>, homeCountry: string): boolean {
+  return customer.country === null || customer.country === homeCountry;
 }
 
 /** A BUSINESS customer at home with no number: what the save and issue rules refuse. */
@@ -72,16 +72,4 @@ export function taxIdentityGaps(facts: TaxIdentityIssuingFacts | null, rule: Jur
   const has = number === 'companyNumber' ? filled(facts?.companyNumber) : !!facts?.hasIdNumber || filled(facts?.vatFileNumber);
   if (!has) gaps.push(number);
   return gaps;
-}
-
-/** A foreign customer's number (MUT-1853 Q5): trimmed, upper-cased, 1–32 of A–Z, 0–9, space, dot and dash; else null. */
-export function foreignTaxId(raw: string): string | null {
-  const value = raw.trim().toUpperCase().replace(/\s+/g, ' ');
-  return /^[A-Z0-9 .-]{1,32}$/.test(value) ? value : null;
-}
-
-/** An ISO 3166-1 alpha-2 country code, upper-cased; else null. */
-export function countryCode(raw: string): string | null {
-  const value = raw.trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(value) ? value : null;
 }

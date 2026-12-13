@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
-import { countryCode, customerTaxIdGap, customerTaxIdRequiredToIssue, foreignTaxId, issuingFactsOf, taxIdentityGaps, type CustomerTaxFacts, type TaxIdentityIssuingFacts } from '../required.js';
+import { customerTaxIdGap, customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type CustomerTaxFacts, type TaxIdentityIssuingFacts } from '../required.js';
 
 /** MUT-1853 (ADR-541): the pure rules behind TAX_DETAILS_REQUIRED, with the Israeli pack's data. */
 const RULE = IL_PACK.taxIdentity.requiredForIssuing;
 const facts = (over: Partial<TaxIdentityIssuingFacts> = {}): TaxIdentityIssuingFacts => ({ businessType: 'COMPANY', legalName: 'Barmajiyat Ltd.', companyNumber: '515251312', vatFileNumber: null, hasIdNumber: false, ...over });
-const business = (over: Partial<CustomerTaxFacts> = {}): CustomerTaxFacts => ({ kind: 'BUSINESS', taxId: null, taxIdCountry: null, ...over });
+const business = (over: Partial<CustomerTaxFacts> = {}): CustomerTaxFacts => ({ kind: 'BUSINESS', taxId: null, country: null, ...over });
 
 describe('taxIdentityGaps', () => {
   it('names the type and the legal name when there is no identity; the number follows the type', () => {
@@ -43,32 +43,20 @@ describe('taxIdentityGaps', () => {
 describe('the customer rules', () => {
   it('save: a business at home without a number is refused only when the write touches it', () => {
     expect(customerTaxIdGap(business(), true, 'IL')).toBe(true);
-    expect(customerTaxIdGap(business({ taxIdCountry: 'IL' }), true, 'IL')).toBe(true);
+    expect(customerTaxIdGap(business({ country: 'IL' }), true, 'IL')).toBe(true);
     expect(customerTaxIdGap(business({ taxId: '   ' }), true, 'IL')).toBe(true);
     expect(customerTaxIdGap(business(), false, 'IL')).toBe(false);
     expect(customerTaxIdGap(business({ taxId: '516123452' }), true, 'IL')).toBe(false);
-    expect(customerTaxIdGap(business({ taxIdCountry: 'DE' }), true, 'IL')).toBe(false);
-    expect(customerTaxIdGap({ kind: 'PERSON', taxId: null, taxIdCountry: null }, true, 'IL')).toBe(false);
+    expect(customerTaxIdGap(business({ country: 'DE' }), true, 'IL')).toBe(false);
+    expect(customerTaxIdGap({ kind: 'PERSON', taxId: null, country: null }, true, 'IL')).toBe(false);
   });
 
   it('issue: only the pack’s tax documents (Q2), only a business at home without a number', () => {
     for (const docType of ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE'] as const) expect(customerTaxIdRequiredToIssue(business(), docType, IL_PACK), docType).toBe(true);
     for (const docType of ['RECEIPT', 'PAYMENT_REQUEST'] as const) expect(customerTaxIdRequiredToIssue(business(), docType, IL_PACK), docType).toBe(false);
     expect(customerTaxIdRequiredToIssue(null, 'TAX_INVOICE', IL_PACK)).toBe(false);
-    expect(customerTaxIdRequiredToIssue(business({ taxIdCountry: 'FR' }), 'TAX_INVOICE', IL_PACK)).toBe(false);
-    expect(customerTaxIdRequiredToIssue({ kind: 'PERSON', taxId: null, taxIdCountry: null }, 'TAX_INVOICE', IL_PACK)).toBe(false);
+    expect(customerTaxIdRequiredToIssue(business({ country: 'FR' }), 'TAX_INVOICE', IL_PACK)).toBe(false);
+    expect(customerTaxIdRequiredToIssue({ kind: 'PERSON', taxId: null, country: null }, 'TAX_INVOICE', IL_PACK)).toBe(false);
   });
 
-  it('a foreign number is trimmed, upper-cased, 1–32 of A–Z 0–9 space dot dash', () => {
-    expect(foreignTaxId(' de  123.45-6 ')).toBe('DE 123.45-6');
-    expect(foreignTaxId('')).toBeNull();
-    expect(foreignTaxId('x'.repeat(33))).toBeNull();
-    expect(foreignTaxId('ü#')).toBeNull();
-  });
-
-  it('a country is two letters', () => {
-    expect(countryCode(' de ')).toBe('DE');
-    expect(countryCode('DEU')).toBeNull();
-    expect(countryCode('D1')).toBeNull();
-  });
 });
