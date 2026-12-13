@@ -85,8 +85,9 @@ describe('issuing in a foreign currency (MUT-667)', () => {
     const h = accountantHarness();
     const w = await profile(h);
     await rates(h, [['JOD', '2026-11-05', '5.1234']]);
-    const doc = await read(await issue(h, w.on, invoice(w.business, { currency: 'JOD', lines: [{ description: 'Design', kind: 'SERVICE', quantity: '1', unitPrice: '1000.500' }] })));
-    expect(doc).toMatchObject({ currency: 'JOD', net: '1000.500', fx: { rate: '5.12340000', netBase: '5125.96', vatBase: '922.67', grossBase: '6048.63' } });
+    const doc = await read(await issue(h, w.on, invoice(w.business, { currency: 'JOD', lines: [{ description: 'Design', kind: 'SERVICE', quantity: '1', unitPrice: '100.500' }] })));
+    // 100.500 JOD × 5.1234 = ₪514.90 (514.9017); VAT 18% of it = ₪92.68.
+    expect(doc).toMatchObject({ currency: 'JOD', net: '100.500', vat: '18.090', fx: { rate: '5.12340000', netBase: '514.90', vatBase: '92.68', grossBase: '607.58' } });
   });
 
   it('no rate within a week: 422 FX_RATE_UNAVAILABLE and nothing is numbered', async () => {

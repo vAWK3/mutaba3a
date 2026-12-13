@@ -156,6 +156,14 @@ describe('ExpensesList: document-first (MUT-1652, MUT-1650 D1/D5/D7/D8)', () => 
     expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
   });
 
+  it('a firm submitter keeps the plain list of their own expenses: no receipt filter, no bucket or Needs receipt read (MUT-1862)', async () => {
+    const SUBMITTER = profile({ role: 'SUBMITTER', firm: true, owned: false, type: 'BUSINESS', access: { expenses: 'read-write', customers: 'read', payments: 'none', capture: 'none', summaries: 'none' } });
+    const { api } = portal(`/p/${ORG_A}/expenses?view=receipts`, { 'GET /v1/me': () => ok(me([SUBMITTER])), 'GET /v1/expenses': () => ok(page([expense({ title: 'Associate filing stamp' })])) });
+    await screen.findByText('Associate filing stamp');
+    expect(api.calls.find((c) => c.url.pathname === '/v1/expenses')?.url.searchParams.get('receipt')).toBeNull();
+    expect(api.calls.some((c) => c.url.pathname === '/v1/expenses/without-receipt' || c.url.pathname === '/v1/expenses/needs-receipt')).toBe(false);
+  });
+
   it('the row opens the drawer from the URL: a currency switch, categories with %, and Needs a receipt takes the mark off', async () => {
     const unwaived: unknown[] = [];
     const { router } = portal(`/p/${ORG_A}/expenses?view=receipts`, {

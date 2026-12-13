@@ -10,6 +10,10 @@
 - Gate: operator feature `issuing_foreign_currency` (off). No portal or phone change here (MUT-1868, MUT-1869); the PDF and uniform file in shekels are MUT-1867.
 - Analytics 2.138.0: `document_issued.currency_kind`, `rate_source`; `document_issue_refused.currency_kind` and the fx codes; `fx_rate_overridden`.
 - Files: `server/prisma/{schema.prisma,migrations/20261213120000_mut667_foreign_currency}`, `server/src/jurisdictions/{pack.ts,il/index.ts,il/representative-rate.ts,il/tax-authority/service.ts}`, `server/src/issuing/{compose,fx,legal-amounts,foreign-currency,rules,issuer-pack,documents-due}.ts`, `server/src/routes/{issuing,portal-routes}.ts`, `server/src/{schemas,serializers,features,config,app,index}.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/auth/store-guard.ts`, `server/src/scripts/rollback-check.ts`, `server/DEPLOYMENT.md`, `docs/analytics/events.json`; tests `compose-fx`, `representative-rate`, `routes-issuing-foreign-currency`, `migration-mut667`, rules, documents-due.
+## 2026-12-13 — Reports "Where it went" lists a category whose net is below zero (MUT-1854, bug, Basel's pick A)
+- Why: `shareRows` dropped rows with `minor <= 0`, so a category netted below zero by a supplier credit (Food −₪200) vanished while Spent showed it.
+- `shareRows` keeps non-zero rows: positives and Uncategorized first, net-below-zero rows last with their negative amount, share 0 and `credit: true`; shares are computed on the positive total. `CategoryBars` draws no bar and no percent for a `credit` row.
+- Files: `src/hosted/data/reports.ts`, `src/hosted/data/expenseGroups.ts`, `src/hosted/components/groups/CategoryBars.tsx`, `src/hosted/data/__tests__/reports.test.ts`. Spec `portal.reports.credit-note-lowers-spend` unchanged (not run, sprint build mode).
 
 ## 2026-12-13 — Accountant question list for the Tax Authority registrations (MUT-1884, MUT-567)
 - Why: one list for the accountant covering MUT-567's five open questions plus the Form 101 signing, late-acceptance, VAT-file and entity/licence questions, so answers map back to tickets.
@@ -25,6 +29,11 @@
 - Why: Basel: identity is Barmajiyat's, not MTB3A's; every app signs in with one account, MTB3A stays the core. Firebase Auth has no documented passkeys, so passkeys run in their own service under two RP IDs (`mtb3a.com` legacy, `brmajiyat.com` new), then one.
 - GCP/Firebase project `barmajiyat-identity` (331837787372) created by hand (billing linked, Identity Toolkit, Firebase and IAM Credentials APIs on); Identity Platform upgrade not enabled. Terraform import: MUT-1875 (tech-debt, epic MUT-804).
 - Docs only, no code: `.claude/designs/barmajiyat-identity.md`, ADR-541 and an override note on ADR-514 d5 in `.claude/DECISIONS.md`.
+
+## 2026-12-12 — A firm submitter's own expenses without a receipt are listed (MUT-1862, bug)
+- Why: since MUT-1418/ADR-486 the Expenses Receipts view lists only expenses with a receipt on a business profile, and a SUBMITTER cannot read Needs receipt or the Without receipt bucket (firm-wide totals, 403), so their own receipt-less expense showed nowhere.
+- Portal: `isDocumentFirst` is false for role SUBMITTER (plain list, the server already narrows to their own rows); the Needs receipt count read and the Without receipt bucket are no longer requested for them. Server gate unchanged. No contract change.
+- Files: `src/hosted/data/documentFirst.ts`, `src/hosted/pages/expenses/useExpenseViewFacts.ts`, tests `documentFirst.test.ts`, `ExpensesList.test.tsx`. QA: existing `portal-selfservice.malafat-delegation.submitter-expense`.
 ## 2026-12-12 — Connect your own AI: on for everyone, with the person's own switch (MUT-1158, epic MUT-432, ADR-539)
 - Why: Basel (2026-12-03): connecting an AI over MCP needed the operator's `agent_access` grant and nobody found it. Now it is on for everyone and each person can turn it off.
 - Server (API 1.416.0-mut1158, no migration): env `AGENT_ACCESS_FOR_ALL` (config, `.env.example`, Terraform `agent_access_for_all` default false, set true in production at release); `features.ts` gains the deny flag `agent_access_off`, `hasAgentAccess` and `agentAccessOf`; `PUT /v1/me/agent-access {on}` (`features.setAgentAccess`, memory and Prisma, store guard `sessionOnly`): off revokes the person's agent grants in the same transaction (`switch_off`), on clears the flag; `/v1/me` gains `agentAccess: {on}`; agent auth, the consent page and decision, the grants list and Get started use the new rule.

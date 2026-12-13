@@ -650,6 +650,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       period_downloaded: ['portal', 'ios', 'android'],
       document_issued: ['portal', 'ios', 'android'],
       document_issue_refused: ['portal', 'ios', 'android'],
+      // MUT-667 (contract 2.138.0): the person's own exchange rate saved in the issue drawer.
+      fx_rate_overridden: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
@@ -892,8 +894,13 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       paid_other: 'boolean',
       cash_change: 'boolean',
       cash_limit_warned: 'boolean',
+      // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
+      currency_kind: ['base', 'foreign'],
+      rate_source: ['official', 'issuer'],
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
+    expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
+    expect(shape('fx_rate_overridden')).toEqual({ currency_kind: ['foreign'], direction: ['up', 'down', 'none'], far: 'boolean' });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
     expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
