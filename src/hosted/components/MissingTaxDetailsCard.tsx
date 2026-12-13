@@ -10,6 +10,7 @@ import { fieldLabelKeyOf, fieldProblemOf, ownerNamesOf, reminderHolds, type TaxD
 import type { TaxDetailsCardState } from '../data/useTaxDetailsCard';
 import { useOnline } from '../data/useOnline';
 import { BusinessTypeChoice } from './BusinessTypeChoice';
+import { MissingMark } from './MissingMark';
 
 /**
  * MUT-1856 (epic MUT-1401, ADR-541; wireframe A, picked by Basel 2026-12-12): a business profile issues nothing until its tax
@@ -99,7 +100,8 @@ export function MissingTaxDetailsCard({ profile, setup, role, state }: { profile
   return (
     <section className="hp-banner hp-banner-warning hp-tax-details-card" aria-label={t('hosted.taxIdentity.title')} data-testid="tax-details-card" data-role={role}>
       <div className="hp-tax-details-body">
-        <p>
+        <p className="hp-tax-details-title">
+          <MissingMark size={20} />
           <b>{t('hosted.taxIdentity.title')}</b>
         </p>
         {bookkeeper ? <BookkeeperLines profile={profile} setup={setup} /> : <TaxDetailsFields state={state} busy={state.saving} />}

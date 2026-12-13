@@ -71,7 +71,7 @@ export function prismaForm101(client: () => PrismaClient): Form101Repository {
   return {
     createVersion: async (input) =>
       client().$transaction(async (tx) => {
-        const employee = await tx.employee.findFirst({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null }, select: { id: true } });
+        const employee = await tx.directoryEmployee.findFirst({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null }, select: { id: true } });
         if (!employee) return { kind: 'not_found' as const };
         const last = await tx.form101Version.aggregate({ where: { employeeId: input.employeeId, taxYear: input.taxYear }, _max: { versionNo: true } });
         const row = await tx.form101Version.create({
@@ -159,7 +159,7 @@ export function prismaForm101(client: () => PrismaClient): Form101Repository {
     createInvitation: async (input) =>
       client().$transaction(async (tx) => {
         // The employee's row, locked: two invitations for one employee queue here, so the partial unique index never trips.
-        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "directory_employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
         if (locked.length === 0) return { kind: 'not_found' as const };
         await tx.form101Invitation.updateMany({ where: { employeeId: input.employeeId, taxYear: input.taxYear, revokedAt: null }, data: { revokedAt: input.at } });
         const { at, ...fields } = input;

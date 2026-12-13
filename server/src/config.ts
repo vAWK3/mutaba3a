@@ -803,6 +803,8 @@ const envSchema = z.object({
   MONTHLY_SUMMARY_DAILY_SENDS: z.coerce.number().int().min(1).max(10_000).default(40),
   /** MUT-360 D2: the nightly Scheduler job's X-Job-Token (Terraform-generated). Unset = /jobs/* answers 503. */
   MUTABA3A_JOB_TOKEN: secret('MUTABA3A_JOB_TOKEN').optional(),
+  /** MUT-1881 (ADR-543): Mthool's backend calls /partner/v1/MTHOOL/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
+  MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it

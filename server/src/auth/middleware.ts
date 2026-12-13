@@ -6,7 +6,7 @@ import type { PostingActor } from '../agreements/posting.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, IntegrationProvider, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
 import { grantAudit } from '../accountants/grants.js';
 import { officeClientGrant } from '../accountants/office.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
@@ -92,6 +92,12 @@ export interface SessionIdentity {
   via?: DelegatedVia;
 }
 
+/** The profile a partner app's service call acts on: the tenant it named, through its CONNECTED integration. */
+export interface PartnerTenant {
+  provider: IntegrationProvider;
+  organization: Organization;
+}
+
 export type AppEnv = {
   Variables: {
     requestId: string;
@@ -100,6 +106,8 @@ export type AppEnv = {
     /** MUT-434: set by authenticateAgent() on /mcp only — the person, their grant and its scopes. */
     agent: AgentIdentity;
     now: () => Date;
+    /** MUT-1881: set on /partner/v1/{provider}/people/* — the tenant the app named and the profile its connection holds. */
+    partnerTenant: PartnerTenant;
     /** Set by authenticate(); the store guard (store-guard.ts) every repository call consults. Absent on /admin, health and sign-in. */
     storeGuard: StoreGuard;
     /** Set by the If-Match middleware on PATCH routes. */
@@ -432,7 +440,7 @@ async function authenticateDelegated(c: Context<AppEnv>, bearer: string, options
   if (client?.kind !== 'CONFIDENTIAL' || client.disabledAt) throw delegationEnded();
   const user = await store.users.getById(grant.userId);
   if (!user || user.status !== 'ACTIVE' || isAccountGone(user.closure, now)) throw delegationEnded();
-  const firm = await delegatedFirm(store, grant.tenantId);
+  const firm = await delegatedFirm(store, grant.tenantId, client.provider);
   if (!firm) throw delegationEnded();
   await enforceRateLimit(c, options.rateLimiter, `delegated:${grant.id}`, now, 'Too many requests for this connection');
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) await store.oauth.touchGrant(grant.id, now);

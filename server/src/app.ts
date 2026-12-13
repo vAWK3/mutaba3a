@@ -36,6 +36,8 @@ import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, t
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
 import { payrollJobRoutes } from './routes/payroll-jobs.js';
 import { PayrollService } from './payroll/service.js';
+import { PEOPLE_ENDPOINTS, PEOPLE_PARTNER_ENDPOINTS, peopleRoutes } from './platform/people/routes.js';
+import { PeopleService } from './platform/people/service.js';
 import { GuestUploads } from './payroll/guest.js';
 import { UPLOAD_LINK_POLICY } from './payroll/links.js';
 import { UPLOAD_LINK_ENDPOINTS, uploadLinkRoutes } from './routes/upload-links.js';
@@ -112,6 +114,8 @@ import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
 import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
+import { partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
 import { adminAuth, adminRoutes, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
@@ -351,6 +355,8 @@ export interface AppDependencies {
   billingSessionLimiter?: RateLimiter;
   /** MUT-360 D2: the nightly Scheduler job's token. Null or absent = /jobs/* answers 503 JOBS_NOT_CONFIGURED. */
   jobToken?: string | null;
+  /** MUT-1881: each partner app's service token for /partner/v1/* (MTHOOL_SERVICE_TOKEN). Absent = that app's calls answer 503. */
+  partnerServiceTokens?: PartnerServiceTokens;
   /** Per-IP budget for the Stripe webhook. Defaults to STRIPE_WEBHOOK_POLICY. */
   stripeWebhookIpLimiter?: RateLimiter;
   /** MUT-255: per-person budget for starting receipts-library uploads. Defaults to RECEIPT_UPLOAD_POLICY. */
@@ -794,7 +800,7 @@ const NO_MINIMUM_BUILD_CONFIG: MinimumBuildConfig = { ios: {}, android: {}, disa
  * still 404 as JSON, never silently serve the SPA shell to an Apple/Google
  * crawler.
  */
-const PORTAL_EXCLUDED_PREFIXES = ['/v1/', '/admin/', '/jobs/', '/dev/attachments/', '/oauth/'];
+const PORTAL_EXCLUDED_PREFIXES = ['/v1/', '/admin/', '/jobs/', '/partner/', '/dev/attachments/', '/oauth/'];
 const PORTAL_EXCLUDED_EXACT = new Set([
   '/health',
   '/ready',
@@ -1027,7 +1033,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1711 (ADR-508): accountant-client conversations (ACCOUNTANT_THREADS, and only with ACCOUNTANT_MESSAGES).
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
-    { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS, ...PEOPLE_ENDPOINTS, ...PEOPLE_PARTNER_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1902 (ADR-546): Form 101, the employee's door and the employer's invitations (FORM_101, inside PAYROLL).
     { endpoints: new Set([...FORM_101_PUBLIC_ENDPOINTS, ...FORM_101_EMPLOYER_ENDPOINTS]), on: Boolean(deps.payroll?.form101), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1406 (ADR-474): a business profile's tax identity.
@@ -1089,6 +1095,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.
   app.use('/v1/operator/*', operatorGate());
   app.use('/admin/*', adminAuth(deps.adminToken));
+  // MUT-1881: a partner app's backend, with its own service token (no person signs in on these).
+  app.use('/partner/v1/:provider/*', partnerServiceAuth(deps.partnerServiceTokens ?? {}));
+  app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
@@ -1606,6 +1615,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail }));
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
+  app.route('/', partnerProvisioningRoutes(deps.store));
+  app.route('/', partnerEntitlementsRoutes(deps.store));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
@@ -1932,6 +1943,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       }),
     }),
   );
+  // MUT-1882 (ADR-543, Mthool ADR 0001): the people directory for a partner app's key; the ID-number vault is payroll's,
+  // so PAYROLL off answers 404 here too. Registered always, so the contract doesn't depend on PAYROLL.
+  const peopleVault = deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper);
+  app.route('/', peopleRoutes({ store, service: new PeopleService({ store, vault: peopleVault }) }));
+  // MUT-1881: the same directory through a partner app's own door; the tenant check above holds the profile, so the base store is safe.
+  app.route('/', peopleRoutes({ store: deps.store, service: new PeopleService({ store: deps.store, vault: peopleVault }), door: 'partner' }));
   // MUT-1406 (ADR-474): the tax identity, owner's door; registered always, answering 404 while CLIENT_IDENTITY is off.
   // MUT-1853 (Q4): a bookkeeper's reminder to the owners, sent over the base store's owners (as the accountant's change mail).
   app.route('/', taxIdentityRoutes({ store, vault: clientIdentityVault, remind: { baseStore: deps.store, mailer, push: deps.push ?? DISABLED_PUSH, logger: deps.logger, settings: sessions } }));
@@ -2026,6 +2043,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     in: 'header',
     name: 'X-Job-Token',
     description: 'The nightly Cloud Scheduler job (MUTABA3A_JOB_TOKEN, MUT-360). Opens /jobs/* only.',
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'serviceToken', {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-Service-Token',
+    description: 'A partner app’s backend (MTHOOL_SERVICE_TOKEN, MUT-1881). Opens /partner/v1/* for that app only.',
   });
   app.openAPIRegistry.registerComponent('securitySchemes', 'googleOidc', {
     type: 'http',

@@ -239,6 +239,9 @@ export default {
         'server/src/email/domains/**',
         // MUT-468: the mail frame and its art, opened from the outbox as a mail app would.
         'server/src/email/templates/**',
+        // MUT-1815: who the accountant-message push and mail name (the mail is read from the outbox).
+        'server/src/accountant-messages/{sender-name,dispatch}.ts',
+        'server/src/push/{messages,ports}.ts',
         'server/src/email/mailer.ts',
         'src/hosted/public/mail/**',
         // MUT-115: passkeys need a real WebAuthn relying party, so their flows run here (Chromium's virtual authenticator).

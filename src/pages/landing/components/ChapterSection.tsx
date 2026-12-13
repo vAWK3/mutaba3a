@@ -10,7 +10,8 @@ interface ChapterSectionProps {
   part: string;
   title: string;
   body: string;
-  visual: ReactNode;
+  /** Left out while a chapter has no picture yet: the copy then spans the row alone. */
+  visual?: ReactNode;
   /** Put the visual on the reading-start side instead of the end. */
   flip?: boolean;
   /** Anything the chapter adds under its paragraph, in the copy column (MUT-173: the phone platforms). */
@@ -49,7 +50,7 @@ export function ChapterSection({ part, title, body, visual, flip = false, extra,
     <section
       data-part={part}
       aria-labelledby={headingId}
-      className={`landing-section landing-chapter${flip ? ' landing-chapter--flip' : ''}`}
+      className={`landing-section landing-chapter${flip ? ' landing-chapter--flip' : ''}${visual ? '' : ' landing-chapter--copy-only'}`}
     >
       <div className="landing-container landing-chapter-layout">
         <div className="landing-chapter-copy">
@@ -60,9 +61,11 @@ export function ChapterSection({ part, title, body, visual, flip = false, extra,
           <p className="landing-chapter-body">{body}</p>
           {extra}
         </div>
-        <figure ref={figureRef} className="landing-chapter-visual">
-          {visual}
-        </figure>
+        {visual && (
+          <figure ref={figureRef} className="landing-chapter-visual">
+            {visual}
+          </figure>
+        )}
       </div>
     </section>
   );

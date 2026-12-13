@@ -1,4 +1,4 @@
-import type { IntegrationRecord, LedgerStore } from '../repositories/ports.js';
+import type { IntegrationProvider, IntegrationRecord, LedgerStore } from '../repositories/ports.js';
 
 /**
  * MUT-593 (ADR-254): Malafat acting as one person, on one firm. A delegated token resolves to the person (the session
@@ -41,15 +41,18 @@ export const DELEGATED_PROFILE_PATH_ROUTES: ReadonlySet<string> = new Set([
   'DELETE /v1/profiles/:profileId/share-links/:linkId',
 ]);
 
-/** The firm a tenant's delegated tokens act on: a CONNECTED Malafat integration with the operator's switch on. */
-export async function delegatedFirm(store: LedgerStore, tenantId: string): Promise<IntegrationRecord | null> {
-  const integration = await store.integrations.findByProviderAndTenant('MALAFAT', tenantId);
+/**
+ * The firm a tenant's delegated tokens act on: a CONNECTED integration of the client's partner app (Malafat by default,
+ * MUT-1881: Mthool too) with the operator's switch on.
+ */
+export async function delegatedFirm(store: LedgerStore, tenantId: string, provider: IntegrationProvider = 'MALAFAT'): Promise<IntegrationRecord | null> {
+  const integration = await store.integrations.findByProviderAndTenant(provider, tenantId);
   return integration && integration.status === 'CONNECTED' && integration.delegationEnabledAt !== null ? integration : null;
 }
 
 /** Consent (ADR-254 §7, R6): a person may let Malafat act for them only on a delegated firm they are a member of. */
-export async function mayDelegate(store: LedgerStore, userId: string, tenantId: string): Promise<boolean> {
-  const firm = await delegatedFirm(store, tenantId);
+export async function mayDelegate(store: LedgerStore, userId: string, tenantId: string, provider: IntegrationProvider = 'MALAFAT'): Promise<boolean> {
+  const firm = await delegatedFirm(store, tenantId, provider);
   return firm !== null && (await store.memberships.find(userId, firm.organizationId)) !== null;
 }
 

@@ -1411,6 +1411,19 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-1881 (ADR-547): Mthool's service token for /partner/v1/MTHOOL/*; only when mthool_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.mthool_service_token_enabled ? [var.mthool_service_token_secret] : []
+          content {
+            name = "MTHOOL_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         dynamic "env" {
           for_each = local.front_door_enabled ? [local.front_door_token_secret] : []
           content {
@@ -1613,6 +1626,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
+    google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,
