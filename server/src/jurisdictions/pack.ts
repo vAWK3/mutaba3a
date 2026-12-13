@@ -6,6 +6,7 @@ import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAlloc
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
 import type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
+import type { RepresentativeRateDeps } from './il/representative-rate.js';
 
 
 /**
@@ -26,6 +27,17 @@ export interface JurisdictionPack {
     readonly issuing: readonly string[];
     /** The refusal text's name for the list ("shekels (ILS)"). */
     readonly issuingLabel: string;
+    /**
+     * MUT-667 (ADR-544): the foreign currencies a document may also be issued in, with its shekel (base) equivalent at the
+     * pack's official rate, behind the operator feature `issuing_foreign_currency`. Absent where the country has none.
+     */
+    readonly foreign?: {
+      readonly currencies: readonly string[];
+      /** The official rate's source, as stored on a document (Israel: BOI, the Bank of Israel representative rate). */
+      readonly rateSource: string;
+      /** The official rate for a document dated `date`: base per 1 unit of `currency`; null when there is none. */
+      readonly rateOn: (deps: RepresentativeRateDeps, date: string, currency: string) => Promise<{ rate: string; publishedOn: string } | null>;
+    };
   };
   readonly taxId: {
     /** The stored form of a person's or company's tax number, or null when it is not a valid one. */

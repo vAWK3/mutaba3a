@@ -1,5 +1,6 @@
 import { hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import { isLive } from './jurisdictions.js';
+import { issuingCurrenciesOf } from './foreign-currency.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from './types.js';
 
 /**
@@ -16,7 +17,8 @@ export interface IssuingRules {
   rulesVersion: string | null;
   /** Null when the country is not live: the client shows "not available yet". */
   rules: {
-    currency: { base: string; issuing: string[] };
+    /** MUT-667 (ADR-544): `foreign` is what issuing also takes with its shekel equivalent, while the owner's gate is on (else empty); `rateSource` names the official rate (BOI), null with none. */
+    currency: { base: string; issuing: string[]; foreign: string[]; rateSource: string | null };
     languages: { available: string[]; default: string };
     taxId: { scheme: string; pattern: string; maxLength: number };
     vat: { perLineExemption: boolean };
@@ -39,7 +41,8 @@ export type PackFinder = (country: string) => JurisdictionPack | undefined;
 const registered: PackFinder = (country) => (hasPack(country) ? packFor(country) : undefined);
 
 /** `live` is the server's INVOICING_JURISDICTIONS: a country answers only when it is on that list AND has a pack. */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered): IssuingRules {
+/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. */
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
   return {
@@ -47,7 +50,12 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
     live: true,
     rulesVersion: pack.version,
     rules: {
-      currency: { base: pack.currency.base, issuing: [...pack.currency.issuing] },
+      currency: {
+        base: pack.currency.base,
+        issuing: issuingCurrenciesOf(pack, foreignOn),
+        foreign: foreignOn ? [...(pack.currency.foreign?.currencies ?? [])] : [],
+        rateSource: foreignOn ? (pack.currency.foreign?.rateSource ?? null) : null,
+      },
       languages: { available: [...pack.languages.available], default: pack.languages.default },
       taxId: { scheme: pack.taxId.scheme, pattern: pack.taxId.pattern, maxLength: pack.taxId.maxLength },
       vat: { perLineExemption: pack.vat.perLineExemption },

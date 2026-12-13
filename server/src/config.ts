@@ -1,4 +1,5 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
+import { BOI_RATES_DEFAULT_URL } from './jurisdictions/il/representative-rate.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -93,6 +94,13 @@ const envSchema = z.object({
     .default('https://api.frankfurter.dev/v1/latest'),
   FX_RATES_TTL_MINUTES: z.coerce.number().int().min(15).max(1440).default(240),
   FX_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(3000),
+  /** MUT-667 (ADR-544): the Bank of Israel SDMX endpoint for representative rates (a foreign-currency document's shekel equivalent). */
+  BOI_RATES_URL: z
+    .string()
+    .url()
+    .refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)')
+    .default(BOI_RATES_DEFAULT_URL),
+  BOI_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(5000),
   /** MUT-642: Israel's open-data CKAN `datastore_search` (data.gov.il) and the two registries' resource ids. */
   DATA_GOV_IL_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').default('https://data.gov.il/api/3/action/datastore_search'),
   DATA_GOV_IL_COMPANIES_RESOURCE: z.string().min(1).default('f004176c-b85f-4542-8901-7b3176f9a054'),

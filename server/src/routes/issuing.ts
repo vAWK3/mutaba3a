@@ -42,11 +42,16 @@ import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { assertChequesOn, issuedChequeOf } from '../cheques/service.js';
 import { cashLimitWarning, lineInputsOf, mirrorOf, paymentLineRows, type CashLimitWarning } from '../issuing/payment-lines.js';
 import { bundleLines, checkedPaymentLines } from './issuing-payment-lines.js';
-import { formatMoney, type Currency } from '../money.js';
+import { formatMoney, isSupportedCurrency, type Currency } from '../money.js';
+import type { Logger } from '../logger.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
 import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
+import { fxColumnsOf, legalAmountsOfComposed, lineBaseOf } from '../issuing/legal-amounts.js';
+import { foreignCurrencyOn, withIssuingCurrencies } from '../issuing/foreign-currency.js';
+import { canonicalRate, farFromProposed, ISSUER_RATE_SOURCE, parseOverrideRate, type FxRateChoice } from '../issuing/fx.js';
+import type { RepresentativeRateDeps } from '../jurisdictions/il/representative-rate.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
@@ -90,7 +95,7 @@ import {
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
-import { serializeComposedTotals, serializeDocumentEvent, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
+import { serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -514,8 +519,19 @@ export interface DocumentSendDeps {
   sms: { transport: SmsTransport; senderId: string } | null;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS): OpenAPIHono<AppEnv> {
+/** MUT-667 (ADR-544): where the official rates come from (BOI_RATES_URL); `url` null = the stored rates only. */
+export interface IssuingFx {
+  url: string | null;
+  timeoutMs: number;
+  fetch?: typeof fetch;
+  now?: () => Date;
+  logger?: Pick<Logger, 'warn'>;
+}
+
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  // MUT-667 (ADR-544): the official rates a foreign-currency document is issued at; no `fx` = the stored rates only.
+  const rateDeps: RepresentativeRateDeps = { store, url: fx?.url ?? null, timeoutMs: fx?.timeoutMs ?? 5000, attempts: new Map(), ...(fx?.fetch ? { fetch: fx.fetch } : {}), ...(fx?.logger ? { logger: fx.logger } : {}), ...(fx?.now ? { now: fx.now } : {}) };
   // MUT-725: a counted refusal on a Malafat firm sends `issuing_refused` (codes only).
   // MUT-1738: Malafat acting as the person changes nothing in issuing without a fresh step-up assertion.
   for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, countIssuingRefusals(events), delegatedIssuingStepUp(store));
@@ -558,7 +574,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
-      const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1853 (ADR-541): a tax document to a business at home needs its number; refused before numbering, so no number is used.
@@ -634,7 +650,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
           input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
-            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
+            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
         }
       }
@@ -833,7 +849,47 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return { outstandingMinor, paidMinor, maximumMinor };
   }
 
-  function composeFrom(body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null) {
+  /**
+   * MUT-667 (ADR-544, T3/T3b): the rate a foreign-currency document is issued at, read before anything is numbered, or
+   * null for a base-currency document (and for a currency the profile can't issue in: compose refuses it). A credit
+   * note keeps its original's rate and source. The person's own rate replaces the official one and keeps it beside.
+   */
+  async function fxChoiceFor(body: IssueBody, pack: JurisdictionPack, foreignOn: boolean, documentDate: string, original: IssuedDocumentRecord | null): Promise<FxRateChoice | null> {
+    const base = pack.currency.base;
+    const override = body.fxRateOverride?.rate;
+    if (body.currency === base) {
+      if (override !== undefined) throw validationError('FX_RATE_NOT_APPLICABLE', 'A document in the base currency has no exchange rate', { field: 'fxRateOverride' });
+      return null;
+    }
+    const foreign = pack.currency.foreign;
+    if (!foreignOn || !foreign || !foreign.currencies.includes(body.currency)) return null;
+    if (original) {
+      if (override !== undefined) throw validationError('FX_RATE_FIXED_BY_ORIGINAL', 'A credit note keeps its original document\'s rate', { field: 'fxRateOverride' });
+      if (original.currency !== body.currency || !original.baseCurrency || !original.fxRate || !original.fxRateDate || !original.fxRateSource) {
+        throw validationError('CURRENCY_MISMATCH', 'A credit note is in its original document\'s currency', { field: 'currency' });
+      }
+      const proposed = original.fxRateProposed && original.fxRateProposedSource && original.fxRateProposedDate ? { rate: original.fxRateProposed, rateDate: original.fxRateProposedDate, source: original.fxRateProposedSource } : null;
+      return { baseCurrency: original.baseCurrency, rate: original.fxRate, rateDate: original.fxRateDate, source: original.fxRateSource, proposed };
+    }
+    const official = await foreign.rateOn(rateDeps, documentDate, body.currency);
+    if (override !== undefined) {
+      const rate = parseOverrideRate(override);
+      if (official && farFromProposed(rate, official.rate)) rateDeps.logger?.warn({ code: 'fx_rate_override_far', currency: body.currency }, 'own rate more than 10% from the official one');
+      return { baseCurrency: base, rate, rateDate: documentDate, source: ISSUER_RATE_SOURCE, proposed: official ? { rate: canonicalRate(official.rate), rateDate: official.publishedOn, source: foreign.rateSource } : null };
+    }
+    if (!official) throw validationError('FX_RATE_UNAVAILABLE', `No official ${body.currency} rate is available for ${documentDate}; try again later or set a rate`, { field: 'currency', currency: body.currency });
+    return { baseCurrency: base, rate: canonicalRate(official.rate), rateDate: official.publishedOn, source: foreign.rateSource, proposed: null };
+  }
+
+  /** The issue, the preview and the draft: the rate first (T3), then the pure compose with the profile's currencies. */
+  async function composeIssue(organization: Organization, body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null) {
+    const foreignOn = await foreignCurrencyOn(store, organization);
+    const documentDate = pastMoneyDate(body.documentDate, today, 'documentDate');
+    const fx = await fxChoiceFor(body, packFor(issuer.country), foreignOn, documentDate, original);
+    return composeFrom(body, issuer, today, original, foreignOn, fx);
+  }
+
+  function composeFrom(body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null, foreignOn: boolean, fx: FxRateChoice | null) {
     const documentDate = pastMoneyDate(body.documentDate, today, 'documentDate');
     if (original && documentDate < original.documentDate) {
       throw new ApiError('VALIDATION_FAILED', `A credit note can't be dated before its tax invoice (${original.documentDate})`, { field: 'documentDate', reason: 'DATE_BEFORE_ORIGINAL', originalDate: original.documentDate });
@@ -858,10 +914,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(asksForOwed || !body.dueDate, 'dueDate', 'only a tax invoice or a payment request has a due date');
     needs(!body.fromEntry || (body.fromEntry.kind === 'owed') === asksForOwed, 'fromEntry', 'a tax invoice or a payment request is issued for an Owed entry; an invoice-receipt or a receipt for a Received one');
     needs(!body.fromEntry || body.docType !== 'CREDIT_NOTE', 'fromEntry', 'a credit note is issued from its tax invoice, not from an entry');
-    const pack = packFor(issuer.country);
-    const base = pack.currency.base as Currency;
+    const pack = withIssuingCurrencies(packFor(issuer.country), foreignOn);
+    // MUT-667: amounts are typed in the document's own currency (JOD has three decimals).
+    const base = (isSupportedCurrency(body.currency) ? body.currency : pack.currency.base) as Currency;
     const input: ComposeInput = {
       pack,
+      fx,
       docType: body.docType,
       currency: body.currency,
       documentDate,
@@ -906,7 +964,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       automaticOn,
       nextNumber: counters.find((k) => k.docType === body.docType)?.next ?? 1,
       documentDate,
-      net: serializeComposedTotals({ ...composed, currency: body.currency }).net,
+      // MUT-667: what the Tax Authority is asked about: the shekel net of a foreign-currency document.
+      net: formatMoney({ minor: legalAmountsOfComposed(body.currency, composed).netMinor, currency: legalAmountsOfComposed(body.currency, composed).currency as Currency }),
       customerTaxId,
       requestUrl: tax.manualAllocationUrl ?? clearance.DEFAULT_MANUAL_ALLOCATION_URL,
       // MUT-1642: no Tax Authority connection on this server (the pilot): nobody can connect yet.
@@ -1323,7 +1382,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const asked = c.req.valid('query').country;
       const country = asked ?? (await store.issuing.getIssuer(organization.id))?.country ?? DEFAULT_COUNTRY;
       c.header('cache-control', 'private, max-age=300');
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions')), 200);
+      // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization)), 200);
     },
   );
 
@@ -1415,7 +1475,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-1607: a transfer that would be refused at issue is refused here too.
       await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
-      const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), original);
+      const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, customer, now);
       // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
@@ -1424,10 +1484,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
       const warnings = cashWarning ? [{ code: cashWarning.code, limit: formatMoney({ minor: cashWarning.limitMinor, currency: cashWarning.currency as Currency }), currency: cashWarning.currency }] : [];
       const facts = await creditNoteFacts(organization.id, original, composed.grossMinor);
-      const base = packFor(issuer.country).currency.base as Currency;
-      const shown = (minor: bigint) => formatMoney({ minor, currency: base });
+      // MUT-667: the document's own currency (a foreign one too), with its shekel equivalent beside (`fx`).
+      const own = (isSupportedCurrency(body.currency) ? body.currency : packFor(issuer.country).currency.base) as Currency;
+      const shown = (minor: bigint) => formatMoney({ minor, currency: own });
       const creditNote = facts ? { outstanding: shown(facts.outstandingMinor), paid: shown(facts.paidMinor), maximum: shown(facts.maximumMinor) } : null;
-      return c.json({ ...serializeComposedTotals({ ...composed, currency: base }), allocation, creditNote, warnings }, 200);
+      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: 'STANDARD' as const, allocation, creditNote, warnings }, 200);
     },
   );
 
@@ -1438,7 +1499,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Issue a tax invoice, invoice-receipt, receipt or credit note',
       description:
-        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.417.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.',
+        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.418.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDocumentRequestSchema) },
@@ -1733,7 +1794,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const body = splitBundle(c.req.valid('json'));
         const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
-        const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
+        const { documentDate, composed } = await composeIssue(organization, body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
         // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
@@ -1777,7 +1838,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           createdByUserId: sessionAuth(c).user.id,
           requestKey: '',
           dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
-          lines: composed.lines.map((l) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
+          // MUT-667: the draft prints the shekel equivalent the issue would freeze.
+          ...fxColumnsOf(composed, null),
+          lines: composed.lines.map((l, i) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: lineBaseOf(composed, i) })),
         };
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
         const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });

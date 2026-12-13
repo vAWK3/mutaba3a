@@ -1,4 +1,5 @@
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -90,6 +91,8 @@ import type {
   IssuerDetailsRecord,
   VatClientView,
   FxDailyRateRecord,
+  RepresentativeRateRecord,
+  RepresentativeRateRepository,
   FxDailyRateRepository,
   VatRhythm,
   ReminderRepository,
@@ -1791,6 +1794,20 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  private readonly representativeRateRows = new Map<string, RepresentativeRateRecord>();
+
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates. */
+  readonly representativeRates: RepresentativeRateRepository = {
+    latestOnOrBefore: async (currency, date) => {
+      let best: RepresentativeRateRecord | null = null;
+      for (const row of this.representativeRateRows.values()) if (row.currency === currency && row.publishedOn <= date && (!best || row.publishedOn > best.publishedOn)) best = row;
+      return best ? { ...best } : null;
+    },
+    putMany: async (records) => {
+      for (const r of records) if (!this.representativeRateRows.has(`${r.currency}|${r.publishedOn}`)) this.representativeRateRows.set(`${r.currency}|${r.publishedOn}`, { ...r });
+    },
+  };
+
   /** MUT-950: plan-limit changes. */
   readonly planLimits: PlanLimitsRepository = {
     rows: async () => this.planLimitRows.map((r) => ({ ...r })),
@@ -3190,7 +3207,8 @@ export class MemoryLedgerStore implements LedgerStore {
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
-      lines: composed.lines.map((l) => ({
+      ...fxColumnsOf(composed, input.vatTreatment),
+      lines: composed.lines.map((l, i) => ({
         index: l.index,
         description: l.description.trim(),
         kind: l.kind,
@@ -3201,6 +3219,7 @@ export class MemoryLedgerStore implements LedgerStore {
         pricesIncludeVat: l.pricesIncludeVat,
         vatRateBasisPoints: l.vatRateBasisPoints,
         vatMinor: l.vatMinor,
+        netBaseMinor: lineBaseOf(composed, i),
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));

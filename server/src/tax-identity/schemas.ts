@@ -69,4 +69,4 @@ export const TaxDetailsReminderSchema = z
     remindedAt: z.string().datetime().openapi({ description: 'When the owners were reminded: now, or the earlier reminder of the last 24 hours (then nothing new was sent).' }),
     sent: z.boolean().openapi({ description: 'true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent.' }),
   })
-  .openapi('TaxDetailsReminder', { description: 'MUT-1853 (ADR-541). Since 1.417.0-mut1853.' });
+  .openapi('TaxDetailsReminder', { description: 'MUT-1853 (ADR-541). Since 1.418.0-mut1853.' });

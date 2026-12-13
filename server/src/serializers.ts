@@ -1037,6 +1037,39 @@ export function serializeComposedTotals(d: { currency: string; subtotalMinor: bi
   };
 }
 
+/** MUT-667 (ADR-544): a foreign-currency document's shekel equivalent and the rate it was taken at; null otherwise. */
+export interface FxFigures {
+  baseCurrency: string;
+  rate: string;
+  rateDate: string;
+  source: string;
+  proposed: { rate: string; rateDate: string; source: string } | null;
+  netBaseMinor: bigint;
+  vatBaseMinor: bigint;
+  grossBaseMinor: bigint;
+}
+
+export function serializeFx(fx: FxFigures | null | undefined) {
+  if (!fx) return null;
+  return {
+    baseCurrency: fx.baseCurrency,
+    rate: fx.rate,
+    rateDate: fx.rateDate,
+    source: fx.source,
+    proposed: fx.proposed ? { ...fx.proposed } : null,
+    netBase: amt(fx.netBaseMinor, fx.baseCurrency),
+    vatBase: amt(fx.vatBaseMinor, fx.baseCurrency),
+    grossBase: amt(fx.grossBaseMinor, fx.baseCurrency),
+  };
+}
+
+/** A stored document's figures as `FxFigures`; null on a base-currency document. */
+export function fxOfDocument(d: Pick<IssuedDocumentRecord, 'baseCurrency' | 'fxRate' | 'fxRateDate' | 'fxRateSource' | 'fxRateProposed' | 'fxRateProposedSource' | 'fxRateProposedDate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>): FxFigures | null {
+  if (!d.baseCurrency || !d.fxRate || !d.fxRateDate || !d.fxRateSource || d.netBaseMinor == null || d.vatBaseMinor == null || d.grossBaseMinor == null) return null;
+  const proposed = d.fxRateProposed && d.fxRateProposedDate && d.fxRateProposedSource ? { rate: d.fxRateProposed, rateDate: d.fxRateProposedDate, source: d.fxRateProposedSource } : null;
+  return { baseCurrency: d.baseCurrency, rate: d.fxRate, rateDate: d.fxRateDate, source: d.fxRateSource, proposed, netBaseMinor: d.netBaseMinor, vatBaseMinor: d.vatBaseMinor, grossBaseMinor: d.grossBaseMinor };
+}
+
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
 export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number) {
   const currency = d.currency as Currency;
@@ -1116,6 +1149,8 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     jurisdiction: d.jurisdiction,
     jurisdictionPackVersion: d.jurisdictionPackVersion,
     printedDueDate: d.dueDate ?? null,
+    fx: serializeFx(fxOfDocument(d)),
+    vatTreatment: d.vatTreatment === 'ZERO_RATED_EXPORT' ? ('ZERO_RATED_EXPORT' as const) : ('STANDARD' as const),
     displayNumber: documentNumberLabel(d.docType, d.number),
     paymentRequest:
       d.docType === 'PAYMENT_REQUEST' && facts

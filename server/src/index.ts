@@ -537,6 +537,8 @@ const app = createApp({
   registry,
   taxAuthority,
   uniformFileSoftware: { registrationNumber: config.UNIFORM_FILE_REGISTRATION_NUMBER, houseVatId: config.SOFTWARE_HOUSE_VAT_ID, houseName: config.SOFTWARE_HOUSE_NAME },
+  // MUT-667 (ADR-544): official rates for documents in a foreign currency (read only while issuing_foreign_currency is granted).
+  representativeRates: { url: config.BOI_RATES_URL, timeoutMs: config.BOI_RATES_TIMEOUT_MS },
   manualAllocationUrl: config.TAX_AUTHORITY_MANUAL_ALLOCATION_URL ?? null,
   reporter,
   minimumBuild: {

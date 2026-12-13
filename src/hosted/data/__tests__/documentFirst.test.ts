@@ -25,6 +25,11 @@ describe('isDocumentFirst (D5)', () => {
     expect(isDocumentFirst({ type: 'PERSONAL', isPersonalDefault: false })).toBe(false);
     expect(isDocumentFirst({ type: null, isPersonalDefault: true })).toBe(false);
   });
+
+  it('is never a firm submitter\'s: they list all their own expenses (MUT-1862)', () => {
+    expect(isDocumentFirst({ type: 'BUSINESS', isPersonalDefault: false, role: 'SUBMITTER' })).toBe(false);
+    expect(isDocumentFirst({ type: 'BUSINESS', isPersonalDefault: false, role: 'OWNER' })).toBe(true);
+  });
 });
 
 describe('the bucket row (D7)', () => {
