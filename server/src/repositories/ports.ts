@@ -1049,9 +1049,11 @@ export interface CustomerRecord {
   notes: string | null;
   /** Default VAT treatment for this customer's items (M3; e.g. OUT_OF_SCOPE for a foreign client). Null = inherit STANDARD_RATED. */
   vatTreatment: VatTreatment | null;
-  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. */
+  /** MUT-642: VAT, company or ID number (9 digits, validated); printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
   taxId: string | null;
   address: string | null;
+  /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country. */
+  country: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
   /** MUT-1621: a person or a business. */
@@ -1075,6 +1077,7 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   kind?: CustomerKind;
   contactName?: string | null;
 }
@@ -1088,6 +1091,7 @@ export interface UpdateCustomerPatch {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  country?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
   kind?: CustomerKind;
@@ -4080,6 +4084,8 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
   fxDaily: FxDailyRateRepository;
+  /** MUT-667 (ADR-544): the Bank of Israel representative rates, kept for ever (public reference data). */
+  representativeRates: RepresentativeRateRepository;
   /** MUT-1060 (ADR-432): books-check runs, their findings and the dismissals. */
   booksCheck: BooksCheckRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
@@ -7889,6 +7895,8 @@ export interface IssuedDocumentLineRecord {
   pricesIncludeVat: boolean;
   vatRateBasisPoints: number;
   vatMinor: bigint;
+  /** MUT-667 (ADR-544): the line's net in the base currency on a foreign-currency document; null (or absent) otherwise. */
+  netBaseMinor?: bigint | null;
 }
 
 export interface IssuedPaymentDetails {
@@ -8027,6 +8035,25 @@ export interface IssuedDocumentRecord {
   /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
   dueDate: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
+  /**
+   * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
+   * base-currency document and every document before. Read the legal figures through `legalAmountsOf`.
+   */
+  baseCurrency?: string | null;
+  /** Base per 1 unit of `currency`, canonical 8-decimal string. */
+  fxRate?: string | null;
+  fxRateDate?: IsoDate | null;
+  /** BOI (the pack's official rate) | ISSUER (the person's own). */
+  fxRateSource?: string | null;
+  /** The person set their own rate: the rate proposed to them, its source and date (null when none was available). */
+  fxRateProposed?: string | null;
+  fxRateProposedSource?: string | null;
+  fxRateProposedDate?: IsoDate | null;
+  netBaseMinor?: bigint | null;
+  vatBaseMinor?: bigint | null;
+  grossBaseMinor?: bigint | null;
+  /** MUT-667/MUT-1866: STANDARD | ZERO_RATED_EXPORT; null = standard (documents before). */
+  vatTreatment?: string | null;
 }
 
 /** MUT-643 (D5): what happens to the part of a credit note the client already paid. */
@@ -8113,6 +8140,8 @@ export interface IssueDocumentInput {
    * a person recorded; a 320 or 400 a Received a person captured. Same customer, currency and amount.
    */
   fromEntry: { kind: 'receivable' | 'payment'; id: string; /** MUT-85 (ADR-372): a payment's share for this Owed only (a lump sum). */ shareOf?: string } | null;
+  /** MUT-1866: the document's VAT treatment (STANDARD | ZERO_RATED_EXPORT); absent or null = standard, stored null. */
+  vatTreatment?: string | null;
   /** MUT-572 fills it; null until then. */
   allocationNumber: string | null;
   /** MUT-711: where a given `allocationNumber` came from (API when absent); an `allocate` outcome names its own. */
@@ -9702,6 +9731,24 @@ export interface FxDailyRateRepository {
   get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
   /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
   put(record: FxDailyRateRecord): Promise<void>;
+}
+
+/** MUT-667 (ADR-544): one Bank of Israel representative rate: shekels per 1 unit of `currency`, as published on a day. */
+export interface RepresentativeRateRecord {
+  currency: string;
+  /** YYYY-MM-DD, the day the Bank published it. */
+  publishedOn: string;
+  /** A canonical 8-decimal string, never a float. */
+  rate: string;
+  source: 'BOI';
+  fetchedAt: Date;
+}
+
+export interface RepresentativeRateRepository {
+  /** The latest rate of `currency` published on or before `date`, or null. */
+  latestOnOrBefore(currency: string, date: string): Promise<RepresentativeRateRecord | null>;
+  /** Stores what the Bank published; a (currency, day) already stored is kept as it is (a published rate never changes). */
+  putMany(records: RepresentativeRateRecord[]): Promise<void>;
 }
 
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----

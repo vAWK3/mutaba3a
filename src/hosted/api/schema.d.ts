@@ -26464,7 +26464,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26561,7 +26561,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26621,7 +26621,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -26904,7 +26904,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED). */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -61819,6 +61819,9 @@ export interface components {
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
             address: string | null;
+            country: string | null;
+            /** @enum {string} */
+            taxIdScheme: "IL_TAX_ID" | "FOREIGN";
             documentsPreference: components["schemas"]["DocumentsPreference"];
             kind: components["schemas"]["CustomerKind"];
             contactName: string | null;
@@ -61859,6 +61862,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            country?: string;
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
@@ -61876,6 +61880,7 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             taxId?: string | null;
             address?: string | null;
+            country?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string | null;
@@ -64499,6 +64504,10 @@ export interface components {
                 currency: {
                     base: string;
                     issuing: string[];
+                    /** @description MUT-667 (ADR-544): the currencies a document may also be issued in, with its shekel equivalent at the official rate (Israel: USD, EUR, JOD), while the profile owner holds `issuing_foreign_currency`; empty otherwise. Since 1.417.0-mut667. */
+                    foreign: string[];
+                    /** @description MUT-667: the official rate of `foreign` (Israel: BOI, the Bank of Israel representative rate); null when `foreign` is empty. Since 1.417.0-mut667. */
+                    rateSource: string | null;
                 };
                 /** @description Document languages offered (a subset of he, ar, en) and the one a new business starts with. */
                 languages: {
@@ -64542,6 +64551,12 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
+                vatTreatments: {
+                    /** @enum {string} */
+                    value: "STANDARD" | "ZERO_RATED_EXPORT";
+                    legendKey: string | null;
+                }[];
             } | null;
         };
         /**
@@ -64595,11 +64610,44 @@ export interface components {
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
             }[];
+            fx: components["schemas"]["IssuedFx"];
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             allocation: components["schemas"]["IssueAllocation"];
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];
         };
+        /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
+        IssuedFx: {
+            /** @description The currency of the legal figures (ILS) */
+            baseCurrency: string;
+            /**
+             * @description Base per 1 unit of the document's currency, 8 decimals
+             * @example 3.65120000
+             */
+            rate: string;
+            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
+            rateDate: string;
+            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
+            source: string;
+            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
+            proposed: {
+                rate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                rateDate: string;
+                source: string;
+            } | null;
+            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
+            netBase: string;
+            /** @description VAT computed in the base currency from `netBase`: the VAT due */
+            vatBase: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            grossBase: string;
+        } | null;
         /** @description MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711. */
         IssueAllocation: {
             /**
@@ -64651,11 +64699,20 @@ export interface components {
             docType: components["schemas"]["IssuedDocType"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             documentDate: string;
+            currency: components["schemas"]["Currency"] & unknown;
             /**
-             * @description Shekels only in v1 (D4)
+             * @description MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.
              * @enum {string}
              */
-            currency: "ILS";
+            vatTreatment?: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667. */
+            fxRateOverride?: {
+                /**
+                 * @description Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)
+                 * @example 3.6512
+                 */
+                rate: string;
+            };
             language: components["schemas"]["DocumentLanguage"];
             /**
              * Format: uuid
@@ -65037,6 +65094,12 @@ export interface components {
             jurisdictionPackVersion: string;
             /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
             printedDueDate: string | null;
+            fx: components["schemas"]["IssuedFx"] & unknown;
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
             /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
