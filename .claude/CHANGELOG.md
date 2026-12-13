@@ -1,3 +1,9 @@
+## 2026-12-13 — Analytics contract 2.149.0 and 2.150.0 for the phone's More quick entries (MUT-1929, MUT-1936, MUT-1937, epic MUT-1928)
+- Why: the Flutter app's More sheet shipped against a provisional 2.149.0 copy; mini-crm's file is the source again, so the Flutter fixture is a byte copy.
+- 2.149.0: `more_item_opened.item` gains issue_document, invoice, cheque_in, cheque_out, expense, statement, shortcuts; new phone event `quick_entry_completed` (item, outcome saved | cancelled).
+- 2.150.0: `issue_document_started.from` gains more and capture (the More tile and the Capture pill); `expenses_place_opened` gains `from` (expenses | more); `cheques_to_clear_opened.from` gains more. Basel's comment on MUT-1936 named an `issue_document_opened` event; the existing `issue_document_started` already counts that tap, so it gains the values instead of a second event.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-13 — Allocation number end to end: real sandbox run blocked at the consent step; local run against a stand-in (MUT-1922, epic MUT-566)
 - Why: the approved case (a tax invoice above the threshold, a real number back, the number on the document) was never recorded on the real Tax Authority sandbox. No code changed.
 - Real sandbox, NOT done: with TAX_AUTHORITY_ENV=sandbox (Keychain client) and sandbox test user 199999996 / 1234QQ the login works (the one-time code is six digits, `123456`, not `1234QQ`) and the consent screen "אישור הרשאה" shows, but pressing it in a headless browser ends on `login-api.taxes.gov.il/oauthidp` with `401 Unauthorized` (twice), so no token was issued and no dealer was tried. Needs a person's own browser (as on MUT-638). No dealer number is confirmed as approved; 777777715 is the one the local tests use.
