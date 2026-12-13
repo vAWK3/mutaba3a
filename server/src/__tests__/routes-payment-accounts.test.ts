@@ -104,7 +104,8 @@ describe('MUT-1472: payment accounts CRUD', () => {
     expect((await add(rana, { kind: 'CARD', tail: '1234', expiry: '12/29' })).status).toBe(422);
     expect((await add(rana, { kind: 'CARD', tail: '1234', cvv: '123' })).status).toBe(422);
     expect(await list(rana)).toEqual([]);
-    expect(h.logs.join('\n')).not.toMatch(/4580|5678|9012/);
+    // The refused number never reaches the logs. Not a bare 4-digit match: log lines carry random request ids that can hold 4580, 5678 or 9012 by chance.
+    expect(h.logs.join('\n')).not.toMatch(/4580[ -]?1234|1234[ -]?5678|5678[ -]?9012|4580123456789012/);
   });
 
   it('one live account per kind, bank code and tail (409 DUPLICATE_ACCOUNT); an archived twin frees it; restoring onto a live twin is refused', async () => {
