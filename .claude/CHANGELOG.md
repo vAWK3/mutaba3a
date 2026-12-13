@@ -1,3 +1,9 @@
+## 2026-12-13 — Form 101 system spec document, generated from the field table (MUT-1906, epic MUT-1884)
+- Why: the Tax Authority asks for a system spec with the 0101/130 א registration; the field table must not drift from it.
+- Script: `scripts/form101-spec.ts` (`npm run form101:spec`, `--check`) renders `server/src/payroll/form101/fields.ts` into the Hebrew generated section of `docs/operations/tax-authority/filing-pack/spec/form-101-system-spec.md` (every field, presence, conditions, values, forbidden-when, attachments, the Q4 rows), with the rules reference and a table version. The rest of the document (rules ב.2 mapped to endpoints, identity and lock, signing U/A, archive and retention, data protection) is hand-written, a draft for review; portal screens wait for MUT-1905.
+- Table: `fields.ts` gains `Predicate.desc` (Hebrew wording of built conditions) and `both()`; no behaviour change.
+- Test: `scripts/__tests__/form101-spec.test.ts` fails when the committed section differs from the render. Limit: the table version hashes the rendered conditions, so a change to a predicate's logic with the same wording is not seen.
+- Docs: form 02 and `register.md` point at the spec; F101-TABLE manual feature `qa/features/portal/form-101.yaml` (result and table version owed in register Q4).
 ## 2026-12-13 — Filing pack: late-acceptance letter draft and the applicant check (MUT-1885, epic MUT-1884)
 - Why: Basel wants Form 101 accepted late for tax year 2027 (deadline 2026-08-31 passed); every form must repeat the applicant block exactly.
 - Docs: `docs/operations/tax-authority/filing-pack/forms/02a-late-acceptance-request-2027.md` (Hebrew DRAFT to Rishumtochnot@taxes.gov.il; facts from the repo, the rest ⚠ placeholders; sent only after accountant question 7 and Basel's approval, never by an agent); `applicant.md` names the check; register row 2.

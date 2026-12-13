@@ -21,7 +21,10 @@ export interface RuleContext {
   stage?: 'fill' | 'lock';
 }
 
-export type Predicate = (data: Form101Data, ctx: RuleContext, row: number) => boolean;
+export type Predicate = ((data: Form101Data, ctx: RuleContext, row: number) => boolean) & {
+  /** Hebrew wording of a built condition, for the generated spec document (MUT-1906). */
+  desc?: string;
+};
 
 export type FieldType = 'boolean' | 'text' | 'date' | 'il-id' | 'passport' | 'email' | 'phone' | 'count' | 'amount' | 'enum' | 'enum[]' | 'rows';
 
@@ -100,16 +103,18 @@ const spouseIdForbidden: Predicate = (d) => notMarried(d, {} as RuleContext, 0) 
 const spousePassportForbidden: Predicate = (d) => notMarried(d, {} as RuleContext, 0) || d.spouse?.hasIlId === true;
 const spouseIncomeTypesForbidden: Predicate = (d) => notMarried(d, {} as RuleContext, 0) || d.spouse?.incomeNone === true;
 
-const relief = (key: keyof NonNullable<Form101Data['reliefs']>): Predicate => (d) => d.reliefs?.[key] === true;
-const noRelief = (key: keyof NonNullable<Form101Data['reliefs']>): Predicate => (d) => noIlId(d, {} as RuleContext, 0) || d.reliefs?.[key] !== true;
+const described = (desc: string, fn: (...a: Parameters<Predicate>) => boolean): Predicate => Object.assign(fn, { desc });
+const relief = (key: keyof NonNullable<Form101Data['reliefs']>): Predicate => described(`סעיף ${key} מסומן`, (d) => d.reliefs?.[key] === true);
+const noRelief = (key: keyof NonNullable<Form101Data['reliefs']>): Predicate => described(`אין תעודת זהות ישראלית או שסעיף ${key} אינו מסומן`, (d) => noIlId(d, {} as RuleContext, 0) || d.reliefs?.[key] !== true);
 const notResident: Predicate = (d) => noIlId(d, {} as RuleContext, 0) || d.employee?.ilResident === false;
 const childReliefs: Predicate = (d) => d.reliefs?.r7ChildrenInCustody === true || d.reliefs?.r8Children === true;
 const noChildReliefs: Predicate = (d) => noIlId(d, {} as RuleContext, 0) || !childReliefs(d, {} as RuleContext, 0);
 const r5Forbidden: Predicate = (d) => noIlId(d, {} as RuleContext, 0) || notMarried(d, {} as RuleContext, 0);
 const spouseDisabled: Predicate = (d) => d.reliefs?.r5SpouseNoIncome === true && d.reliefs?.r5SpouseDisabled === true;
 
-const coordination = (kind: (typeof TAX_COORDINATION_KINDS)[number]): Predicate => (d) => d.taxCoordination?.kind === kind;
-const notCoordination = (kind: (typeof TAX_COORDINATION_KINDS)[number]): Predicate => (d) => d.taxCoordination?.kind !== kind;
+const coordination = (kind: (typeof TAX_COORDINATION_KINDS)[number]): Predicate => described(`תיאום מס: ${kind}`, (d) => d.taxCoordination?.kind === kind);
+const notCoordination = (kind: (typeof TAX_COORDINATION_KINDS)[number]): Predicate => described(`תיאום מס אינו ${kind}`, (d) => d.taxCoordination?.kind !== kind);
+const both = (a: Predicate, b: Predicate): Predicate => described(`${a.desc ?? a.name} וגם ${b.desc ?? b.name}`, (d, c, r) => a(d, c, r) && b(d, c, r));
 
 const always: Predicate = () => true;
 
@@ -155,8 +160,8 @@ export const FORM_101_FIELDS: readonly FieldSpec[] = [
   C('name', 'שם הילד/ה', 'text', { presence: 'conditional', mandatoryWhen: childRowStarted, carry: 'C', sensitive: true }),
   C('idNumber', 'מספר זהות הילד/ה', 'il-id', { presence: 'conditional', mandatoryWhen: childRowStarted, carry: 'C', sensitive: true }),
   C('birthDate', 'תאריך לידה', 'date', { presence: 'conditional', mandatoryWhen: childRowStarted, carry: 'C', sensitive: true, under19InYear: true }),
-  C('inCustody', 'הילד/ה בחזקתי', 'boolean', { forbiddenWhen: (d, c, r) => noIlId(d, c, r) || childCoreMissing(d, c, r) }),
-  C('childAllowance', 'מקבל/ת קצבת ילדים מביטוח לאומי', 'boolean', { forbiddenWhen: (d, c, r) => noIlId(d, c, r) || childCustodyUnset(d, c, r) }),
+  C('inCustody', 'הילד/ה בחזקתי', 'boolean', { forbiddenWhen: described('אין תעודת זהות ישראלית או שחסרים שם, מספר זהות או תאריך לידה של הילד/ה', (d, c, r) => noIlId(d, c, r) || childCoreMissing(d, c, r)) }),
+  C('childAllowance', 'מקבל/ת קצבת ילדים מביטוח לאומי', 'boolean', { forbiddenWhen: described('אין תעודת זהות ישראלית או שלא נקבע אם הילד/ה בחזקתו', (d, c, r) => noIlId(d, c, r) || childCustodyUnset(d, c, r)) }),
 
   // Part ד: income from this employer.
   { part: 'D', key: 'income.startDate', he: 'תאריך תחילת העבודה בשנת המס', type: 'date', presence: 'mandatory' },
@@ -230,7 +235,7 @@ export const FORM_101_FIELDS: readonly FieldSpec[] = [
 export const FORM_101_GROUPS: readonly GroupSpec[] = [
   { part: 'D', key: 'income.kind', he: 'סוג ההכנסה ממעסיק זה (לפחות אחד)', anyOf: ['income.salaryType', 'income.pension', 'income.scholarship'] },
   { part: 'F', key: 'spouse.income', he: 'הכנסת בן/בת הזוג (אין, או לפחות סוג אחד)', anyOf: ['spouse.incomeNone', 'spouse.incomeTypes'], when: married },
-  { part: 'H', key: 'reliefs.childCounts', he: 'מספר הילדים לפי גיל (סעיפים 7, 8)', anyOf: ['reliefs.childCounts.bornInYear', 'reliefs.childCounts.age1to5', 'reliefs.childCounts.age6to17', 'reliefs.childCounts.age18'], when: (d, c, r) => hasIlId(d, c, r) && childReliefs(d, c, r), verify: 'Q4' },
+  { part: 'H', key: 'reliefs.childCounts', he: 'מספר הילדים לפי גיל (סעיפים 7, 8)', anyOf: ['reliefs.childCounts.bornInYear', 'reliefs.childCounts.age1to5', 'reliefs.childCounts.age6to17', 'reliefs.childCounts.age18'], when: both(hasIlId, childReliefs), verify: 'Q4' },
 ];
 
 export const FORM_101_ATTACHMENTS: readonly AttachmentSpec[] = [
@@ -238,18 +243,18 @@ export const FORM_101_ATTACHMENTS: readonly AttachmentSpec[] = [
   { part: 'B', kind: 'PASSPORT', he: 'צילום דרכון', when: noIlId },
   { part: 'B', kind: 'STAY_PERMIT', he: 'צילום אשרת שהייה מרשות האוכלוסין וההגירה', when: noIlId },
   { part: 'B', kind: 'SEPARATION_APPROVAL', he: 'אישור פקיד השומה (פרוד/ה)', when: separated },
-  { part: 'H', kind: 'DISABILITY_CERTIFICATE', he: 'תעודת נכה / עיוור', when: (d, c, r) => hasIlId(d, c, r) && relief('r2Disabled')(d, c, r) },
-  { part: 'H', kind: 'DISABILITY_COMPENSATION', he: 'אישור על קצבה חודשית לפי חוק הנכים', when: (d, c, r) => hasIlId(d, c, r) && relief('r2bDisabilityCompensation')(d, c, r) },
-  { part: 'H', kind: 'LOCALITY_FORM_1312A', he: 'טופס 1312א מהרשות המקומית', when: (d, c, r) => hasIlId(d, c, r) && relief('r3Locality')(d, c, r) },
-  { part: 'H', kind: 'IMMIGRANT_CERTIFICATE', he: 'תעודת עולה / תושב חוזר', when: (d, c, r) => hasIlId(d, c, r) && relief('r4Immigrant')(d, c, r) },
-  { part: 'H', kind: 'SPOUSE_DISABILITY_CERTIFICATE', he: 'תעודת נכה / עיוור של בן/בת הזוג', when: (d, c, r) => hasIlId(d, c, r) && spouseDisabled(d, c, r) },
-  { part: 'H', kind: 'CUSTODY_JUDGMENT', he: 'פסק דין גירושין או אישור פקיד השומה', when: (d, c, r) => hasIlId(d, c, r) && relief('r10ChildrenNotInCustody')(d, c, r) },
-  { part: 'H', kind: 'MAINTENANCE_JUDGMENT', he: 'פסק דין למזונות', when: (d, c, r) => hasIlId(d, c, r) && relief('r10ChildrenNotInCustody')(d, c, r) },
-  { part: 'H', kind: 'CHILD_DISABILITY_ALLOWANCE', he: 'אישור קצבת ילד נכה מביטוח לאומי לשנה השוטפת', when: (d, c, r) => hasIlId(d, c, r) && relief('r11DisabledChildren')(d, c, r) },
-  { part: 'H', kind: 'ALIMONY_JUDGMENT', he: 'פסק דין למזונות לבן/בת הזוג לשעבר', when: (d, c, r) => hasIlId(d, c, r) && relief('r12Alimony')(d, c, r), verify: 'Q4' },
-  { part: 'H', kind: 'DISCHARGE_CERTIFICATE', he: 'תעודת שחרור / סיום שירות', when: (d, c, r) => hasIlId(d, c, r) && relief('r14Soldier')(d, c, r), verify: 'Q4' },
-  { part: 'H', kind: 'FORM_119', he: 'טופס 119', when: (d, c, r) => hasIlId(d, c, r) && relief('r15Degree')(d, c, r) },
-  { part: 'H', kind: 'RESERVE_ELIGIBILITY', he: 'אישור זכאות ממערך המילואים', when: (d, c, r) => hasIlId(d, c, r) && relief('r16Reserve')(d, c, r) },
+  { part: 'H', kind: 'DISABILITY_CERTIFICATE', he: 'תעודת נכה / עיוור', when: both(hasIlId, relief('r2Disabled')) },
+  { part: 'H', kind: 'DISABILITY_COMPENSATION', he: 'אישור על קצבה חודשית לפי חוק הנכים', when: both(hasIlId, relief('r2bDisabilityCompensation')) },
+  { part: 'H', kind: 'LOCALITY_FORM_1312A', he: 'טופס 1312א מהרשות המקומית', when: both(hasIlId, relief('r3Locality')) },
+  { part: 'H', kind: 'IMMIGRANT_CERTIFICATE', he: 'תעודת עולה / תושב חוזר', when: both(hasIlId, relief('r4Immigrant')) },
+  { part: 'H', kind: 'SPOUSE_DISABILITY_CERTIFICATE', he: 'תעודת נכה / עיוור של בן/בת הזוג', when: both(hasIlId, spouseDisabled) },
+  { part: 'H', kind: 'CUSTODY_JUDGMENT', he: 'פסק דין גירושין או אישור פקיד השומה', when: both(hasIlId, relief('r10ChildrenNotInCustody')) },
+  { part: 'H', kind: 'MAINTENANCE_JUDGMENT', he: 'פסק דין למזונות', when: both(hasIlId, relief('r10ChildrenNotInCustody')) },
+  { part: 'H', kind: 'CHILD_DISABILITY_ALLOWANCE', he: 'אישור קצבת ילד נכה מביטוח לאומי לשנה השוטפת', when: both(hasIlId, relief('r11DisabledChildren')) },
+  { part: 'H', kind: 'ALIMONY_JUDGMENT', he: 'פסק דין למזונות לבן/בת הזוג לשעבר', when: both(hasIlId, relief('r12Alimony')), verify: 'Q4' },
+  { part: 'H', kind: 'DISCHARGE_CERTIFICATE', he: 'תעודת שחרור / סיום שירות', when: both(hasIlId, relief('r14Soldier')), verify: 'Q4' },
+  { part: 'H', kind: 'FORM_119', he: 'טופס 119', when: both(hasIlId, relief('r15Degree')) },
+  { part: 'H', kind: 'RESERVE_ELIGIBILITY', he: 'אישור זכאות ממערך המילואים', when: both(hasIlId, relief('r16Reserve')) },
   { part: 'I', kind: 'NO_INCOME_PROOF', he: 'אישור על היעדר הכנסה', when: coordination('NO_INCOME_UNTIL_START') },
   { part: 'I', kind: 'PAYSLIP', he: 'תלוש שכר לכל הכנסה', when: coordination('OTHER_SALARY'), perRowOf: 'taxCoordination.lines' },
   { part: 'I', kind: 'COORDINATION_APPROVAL', he: 'אישור פקיד השומה לתיאום מס', when: coordination('ASSESSOR_APPROVED') },
