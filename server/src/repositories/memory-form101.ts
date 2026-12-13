@@ -2,7 +2,7 @@ import type { Form101AttachmentRecord, Form101Full, Form101InvitationRecord, For
 import type { AttachmentRecord } from './ports.js';
 
 /** The repository's methods, as own properties (the store guard's catalog test reads them). */
-export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'lastAccepted', 'updateDraft', 'lock', 'decide', 'putAttachment', 'listAttachments', 'completeFiles', 'createInvitation', 'currentInvitation', 'revokeInvitations', 'findInvitationByDigest', 'getInvitation', 'updateInvitation'] as const satisfies ReadonlyArray<keyof Form101Repository>;
+export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'listQueue', 'acceptedYears', 'lastAccepted', 'updateDraft', 'lock', 'decide', 'putAttachment', 'listAttachments', 'completeFiles', 'createInvitation', 'currentInvitation', 'revokeInvitations', 'findInvitationByDigest', 'getInvitation', 'updateInvitation'] as const satisfies ReadonlyArray<keyof Form101Repository>;
 
 const newestFirst = (a: Form101VersionRecord, b: Form101VersionRecord) => b.taxYear - a.taxYear || b.versionNo - a.versionNo;
 const copyVersion = (v: Form101VersionRecord): Form101VersionRecord => structuredClone(v);
@@ -111,6 +111,22 @@ export class MemoryForm101 implements Form101Repository {
 
   async listVersions(organizationId: string, employeeId: string, taxYear?: number): Promise<Form101VersionRecord[]> {
     return [...this.#versions.values()].filter((v) => v.organizationId === organizationId && v.employeeId === employeeId && (taxYear === undefined || v.taxYear === taxYear)).sort(newestFirst).map(copyVersion);
+  }
+
+  async listQueue(organizationId: string, page: Parameters<Form101Repository['listQueue']>[1]): Promise<Form101VersionRecord[]> {
+    const key = (v: Form101VersionRecord) => `${v.lockedAt!.toISOString()}|${v.id}`;
+    const after = page.after ? `${page.after.lockedAt.toISOString()}|${page.after.id}` : null;
+    return [...this.#versions.values()]
+      .filter((v) => v.organizationId === organizationId && v.status === 'EMPLOYEE_SIGNED' && (after === null || key(v) > after))
+      .sort((a, b) => (key(a) < key(b) ? -1 : 1))
+      .slice(0, page.limit)
+      .map(copyVersion);
+  }
+
+  async acceptedYears(organizationId: string): Promise<Array<{ employeeId: string; taxYear: number }>> {
+    const seen = new Map<string, { employeeId: string; taxYear: number }>();
+    for (const v of this.#versions.values()) if (v.organizationId === organizationId && v.status === 'ACCEPTED') seen.set(`${v.employeeId}|${v.taxYear}`, { employeeId: v.employeeId, taxYear: v.taxYear });
+    return [...seen.values()];
   }
 
   async lastAccepted(organizationId: string, employeeId: string): Promise<Form101Full | null> {

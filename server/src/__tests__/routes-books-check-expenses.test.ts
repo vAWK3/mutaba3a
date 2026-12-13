@@ -36,7 +36,7 @@ describe('books check: expenses (MUT-1422)', () => {
     const found = report.findings.filter((f: { rule: string }) => f.rule === 'R11');
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ confidence: 'SUGGESTED', action: 'PAY_BILL', actionArgs: { billId: late.id, vendor: 'Ramallah Print House', amountMinor: '58500', currency: 'ILS', dueOn: '2026-11-20' } });
-    expect(report.run.counts.byRule).toMatchObject({ R11: 1, R12: 0, R13: 0, R14: 0 });
+    expect(report.run.counts.byRule).toMatchObject({ R11: 1, R12: 0, R13: 0, R14: 0, R15: 0 });
   });
 
   it('R12: a paid bill with no proof is a finding after the grace days, and a receipt on it clears it', async () => {

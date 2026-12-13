@@ -112,3 +112,49 @@ export const Form101VersionListSchema = z
   .openapi('Form101VersionList');
 export const Form101DownloadRequestSchema = z.object({ versionId: z.string().uuid() }).openapi('Form101DownloadRequest');
 export const Form101DownloadSchema = z.object({ url: z.string().url(), expiresAt: z.string().datetime(), filename: z.string() }).openapi('Form101Download');
+
+// ---- MUT-1903: the employer's review -------------------------------------------------------------------------------
+
+export const Form101VersionParamSchema = EmployeeIdParamSchema.extend({ versionId: z.string().uuid().openapi({ param: { name: 'versionId', in: 'path' } }) });
+export const Form101AttachmentParamSchema = Form101VersionParamSchema.extend({ attachmentId: z.string().uuid().openapi({ param: { name: 'attachmentId', in: 'path' } }) });
+
+const VersionSummary = z
+  .object({
+    id: z.string().uuid(),
+    taxYear,
+    versionNo: z.number().int(),
+    status: z.enum(FORM_101_STATUSES),
+    lockedAt: z.string().datetime().nullable(),
+    acceptedAt: z.string().datetime().nullable(),
+    rejectedAt: z.string().datetime().nullable(),
+    rejectedReason: z.string().nullable(),
+    signedAt: z.string().datetime().nullable().openapi({ description: 'U: the signature’s time-stamp (or the server’s verification when it has none); A: when MTB3A signed.' }),
+    signatureMethod: z.enum(['UPLOAD', 'IN_APP']).nullable(),
+  })
+  .openapi('Form101VersionSummary');
+
+export const Form101QueueQuerySchema = z.object({ cursor: z.string().max(200).optional() });
+export const Form101QueueSchema = z
+  .object({
+    items: z.array(z.object({ versionId: z.string().uuid(), employeeId: z.string().uuid(), firstName: z.string().nullable(), lastName: z.string().nullable(), taxYear, versionNo: z.number().int(), lockedAt: z.string().datetime() })),
+    next: z.string().nullable(),
+  })
+  .openapi('Form101Queue');
+
+export const Form101ArchiveQuerySchema = z.object({ taxYear: z.coerce.number().int().min(2000).max(2100).optional() });
+export const Form101ArchiveSchema = z.object({ versions: z.array(VersionSummary), missing: z.boolean().nullable().openapi({ description: 'With taxYear: true when that year has no accepted form (defective, rule ב.3.א).' }) }).openapi('Form101Archive');
+
+export const Form101ReviewQuerySchema = z.object({ reveal: z.enum(['true', 'false']).optional() });
+export const Form101ReviewSchema = z
+  .object({
+    version: VersionSummary,
+    data: z.record(z.string(), z.unknown()).openapi({ description: 'The form; ID and passport numbers as their last 4 unless revealed.' }),
+    attachments: z.array(z.object({ id: z.string().uuid(), kind: AttachmentKind, row: z.number().int().nullable() })),
+    declaration: z.object({ text: z.string().nullable(), hash: z.string().nullable(), locale: z.string().nullable() }),
+    signing: z.enum(['upload', 'inApp']).openapi({ description: 'Which adapter is live here: upload (sign with your own certificate) or inApp.' }),
+  })
+  .openapi('Form101Review');
+
+export const Form101PdfQuerySchema = z.object({ file: z.enum(['to-sign', 'copy', 'signed']) });
+export const Form101RejectRequestSchema = z.object({ reason: z.string().trim().min(1).max(500) }).openapi('Form101RejectRequest');
+export const Form101DecisionSchema = VersionSummary;

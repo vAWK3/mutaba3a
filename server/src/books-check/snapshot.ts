@@ -1,4 +1,5 @@
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
+import { form101MissingOf } from './rules/r15-form101-missing.js';
 import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSiblingRows, BooksCheckSnapshotRows, ExpenseReceiptRecord, ExpenseRecord, LedgerStore, Organization } from '../repositories/ports.js';
@@ -165,6 +166,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
     vendors: rows.vendors,
     bills,
     writtenOff: rows.writtenOff.map((w) => ({ id: w.id, version: w.version, currency: w.currency, amountMinor: w.writtenOffMinor, writtenOffOn: w.writtenOffOn, taxInvoiceNumber: w.taxInvoiceNumber, customerName: w.customerName })),
+    form101Missing: [],
     paidWithSince,
     needsReceiptIds,
     fxRates: new Map(),
@@ -196,13 +198,25 @@ async function taxIdentityOpenOf(taxIdentities: Pick<LedgerStore['taxIdentities'
   return taxIdentityStateOf(state) !== 'ANSWERED';
 }
 
+/** MUT-1903 (R15): where the employees and their accepted years are read (beneath the guard; the route checked access). */
+export interface Form101Source {
+  payroll: Pick<LedgerStore['payroll'], 'listEmployees'>;
+  form101: Pick<LedgerStore['form101'], 'acceptedYears'>;
+}
+
+async function form101MissingFor(source: Form101Source | null, organization: Organization, today: IsoDate) {
+  if (!source || !isBusinessProfile(organization)) return [];
+  const [employees, accepted] = await Promise.all([source.payroll.listEmployees(organization.id), source.form101.acceptedYears(organization.id)]);
+  return form101MissingOf(employees, accepted, today);
+}
+
 export interface LoadedSnapshot {
   snapshot: Snapshot;
   fxSkipped: number;
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
@@ -211,7 +225,7 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the widest window (MUT-1654).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
-  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider) };
+  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today) };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

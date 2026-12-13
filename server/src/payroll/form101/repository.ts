@@ -167,6 +167,10 @@ export interface Form101Repository {
   getVersion(organizationId: string, versionId: string): Promise<Form101Full | null>;
   /** Every version of an employee (one tax year, or all), newest year first, then newest version first. */
   listVersions(organizationId: string, employeeId: string, taxYear?: number): Promise<Form101VersionRecord[]>;
+  /** MUT-1903: the review queue: EMPLOYEE_SIGNED versions of the profile, oldest sent first, a page at a time. */
+  listQueue(organizationId: string, page: { limit: number; after?: { lockedAt: Date; id: string } | undefined }): Promise<Form101VersionRecord[]>;
+  /** MUT-1903 (Books check): the (employee, tax year) pairs of the profile that have an ACCEPTED version. */
+  acceptedYears(organizationId: string): Promise<Array<{ employeeId: string; taxYear: number }>>;
   /** The employee's latest ACCEPTED version in any year (carry-over reads it), or null. */
   lastAccepted(organizationId: string, employeeId: string): Promise<Form101Full | null>;
   /** Replaces a DRAFT's data, children and confirmed parts. */

@@ -1073,3 +1073,11 @@ describe('loadConfig — FORM_101 (MUT-1901)', () => {
     expect(() => loadConfig({ ...base, PAYROLL: 'false', FORM_101: 'true' })).toThrow('PAYROLL on first');
   });
 });
+
+describe('loadConfig — FORM_101_SIGNER (MUT-1903)', () => {
+  it('upload by default; in-app signing only with FORM_101_SIGNER_A; production upload needs the CA bundle', () => {
+    expect(loadConfig(base).FORM_101_SIGNER).toBe('upload');
+    expect(() => loadConfig({ ...base, FORM_101_SIGNER: 'inApp' })).toThrow('FORM_101_SIGNER_A');
+    expect(loadConfig({ ...base, FORM_101_SIGNER: 'inApp', FORM_101_SIGNER_A: 'true' }).FORM_101_SIGNER).toBe('inApp');
+  });
+});

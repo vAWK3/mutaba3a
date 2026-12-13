@@ -32,6 +32,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1901..1903 (epic MUT-1884, ADR-546): electronic Form 101, dark (`FORM_101` off). Migration `20261213160000_mut1901_form101` (additive: four new tables, a trigger).** API 1.421.0-mut1902 and 1.422.0-mut1903 ship it dark; run the migration with the release. `FORM_101` stays off in production until (1) the Tax Authority lists the system (MUT-1888), (2) Basel's lawyer has done the data-protection review of the Form 101 data (children, health-related reliefs, IDs), and (3) `FORM_101_TRUST_ANCHORS` holds the PEM bundle of the Israeli licensed CAs (Comsign, PersonalID), fingerprints recorded in ADR-546 (the config refuses FORM_101 with upload signing in production without it). `FORM_101_SIGNER=inApp` needs `FORM_101_SIGNER_A=true`, which waits for the Tax Authority's answer (accountant question 6). Codes go by SMS through the MUT-1436 transport (`SMS_SENDER_ID`). A manual QA with a real smart-card signature (Adobe/ComsignTrust) is part of F101-REVIEW before the flag turns on.
 - [ ] **MUT-1886: the registration certificate number (operator step, when the Tax Authority's certificate arrives).** Set
       `uniform_file_registration_number` (env `UNIFORM_FILE_REGISTRATION_NUMBER`, 8 digits) in `production.tfvars`, deploy, re-run the
       simulator on a fresh export (no 1006 error), and record the number and the run in

@@ -233,7 +233,6 @@ describe('STORE_ACCESS', () => {
       'firmInvitations.findByDigest',
       'firmInvitations.signup',
       // MUT-1901 (MUT-1902's public routes): the employee's Form 101 writes, with the invitation standing in for a person.
-      'form101.completeFiles',
       'form101.createVersion',
       'form101.findInvitationByDigest',
       'form101.getInvitation',

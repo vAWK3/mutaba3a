@@ -56,6 +56,8 @@ export const TEMPLATE_IDS = [
   'two-factor-changed',
   'security-alert',
   'tax-authority-reconnect',
+  // MUT-1903: an employee is told their Form 101 was accepted or rejected (the employer's name only).
+  'form101-decision',
   'plan-change-scheduled',
   'customer-setup',
   'customer-setup-cancelled',
@@ -577,6 +579,8 @@ export interface TemplateVars {
    * `ended`. `link` opens the profile's invoicing setup, whose Tax Authority step connects again. No date (ADR-159 §5).
    */
   'tax-authority-reconnect': { stage: 'soon' | 'ended'; daysLeft: number; profileName: string; link: string };
+  /** MUT-1903 (ux.md Messages): nothing but the employer's name, the year and the decision; no reason, ID or content. */
+  'form101-decision': { employerName: string; taxYear: number; decision: 'accepted' | 'rejected' };
   /** MUT-734 (ADR-291): a downgrade (or the move to Starter) was scheduled; the plan changes on `changesOn` (the period end). */
   'plan-change-scheduled': { plan: 'starter' | 'solo' | 'business' | 'firm'; changesOn: CalendarDay; manageLink: string };
 }
