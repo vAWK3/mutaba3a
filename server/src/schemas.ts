@@ -8183,18 +8183,22 @@ export const IssuedDocumentEventSchema = z
   .object({
     at: z.string().datetime(),
     kind: z.enum(DOCUMENT_EVENT_KINDS),
-    actorUserId: uuid.nullable().openapi({ description: 'Who did it; null when no person did (a Malafat-fed payment).' }),
+    actorUserId: uuid.nullable().openapi({ description: 'Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment).' }),
+    actor: z.object({ id: uuid, name: z.string() }).nullable().openapi({ description: 'MUT-1598: who did it, with the display name (accountants see names too). Null when no person did it or the account is gone. Since 1.423.0-mut1598.' }),
+    isSelf: z.boolean().openapi({ description: 'MUT-1598: the caller did it; the clients print "You" in place of the name. Since 1.423.0-mut1598.' }),
     channel: z.enum(['EMAIL', 'SMS', 'SHARE']).nullable(),
     to: z.string().nullable().openapi({ description: 'The address or number sent to (SENT, SEND_FAILED, BOUNCED); always null for an accountant.' }),
     copyIndex: z.number().int().nullable().openapi({ description: 'The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED.' }),
-    amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED and CREDITED, in the document\'s own currency.' }),
+    copyMark: z.enum(['ORIGINAL', 'COPY']).nullable().openapi({ description: 'MUT-1598: the mark the paper carries (ADR-261: the original, then every copy reads Copy), on the same kinds as `copyIndex`. Since 1.423.0-mut1598.' }),
+    source: z.enum(['undo', 'payment']).nullable().openapi({ description: 'MUT-1598: WRITE_OFF_UNDONE only: undone by the person, or reopened by a payment. Since 1.423.0-mut1598.' }),
+    amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document\'s own currency.' }),
     number: z.number().int().nullable().openapi({ description: 'ISSUED: the document\'s number; CREDITED: the credit note\'s; PAYMENT on a payment request: the 320/400\'s; CANCELLED: the cancellation\'s.' }),
     docType: IssuedDocTypeSchema.nullable().openapi({ description: 'PAYMENT on a payment request: the referring document\'s type.' }),
   })
   .openapi('IssuedDocumentEvent');
 export const IssuedDocumentEventsSchema = z
   .object({ items: z.array(IssuedDocumentEventSchema) })
-  .openapi('IssuedDocumentEvents', { description: 'MUT-1641: a document\'s log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641.' });
+  .openapi('IssuedDocumentEvents', { description: 'MUT-1641: a document\'s log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641.' });
 // ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
 const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
 const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);

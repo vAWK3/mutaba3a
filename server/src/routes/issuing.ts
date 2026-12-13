@@ -96,6 +96,7 @@ import {
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
+import { actorNamesOf } from '../issuing/actor-names.js';
 import { serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -1603,7 +1604,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: "A document's log",
       description:
-        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641.',
+        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), WRITTEN_OFF and WRITE_OFF_UNDONE (written off as not to be paid, and its undo, on its own Owed), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Each entry carries `actor` (id and display name), `isSelf` (the caller did it) and, on sends, shares and downloads, `copyMark` (ORIGINAL or COPY). Accountants (read grant) get it with every `to` null and the names. Since 1.362.0-mut1641; names, isSelf, copyMark and write-offs since 1.423.0-mut1598.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { params: IssuedDocumentIdParamSchema },
@@ -1616,7 +1617,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!events) throw new ApiError('NOT_FOUND', 'No such document');
       const document = (await store.issuing.getById(organization.id, documentId))!;
       const hideRecipients = sessionAuth(c).access === 'accountant';
-      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients)) }, 200);
+      const viewer = { userId: sessionAuth(c).user.id, names: await actorNamesOf(store, events.map((e) => e.actorUserId)) };
+      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients, viewer)) }, 200);
     },
   );
 

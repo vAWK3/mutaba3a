@@ -395,7 +395,8 @@ import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/pa
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
 import { deliveryOf, type DeliveryCopy } from '../issuing/delivery.js';
-import { documentEventsOf, type DocumentEvent } from '../issuing/document-events.js';
+import type { Currency } from '../money.js';
+import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit, type DocumentEvent } from '../issuing/document-events.js';
 import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
@@ -2774,8 +2775,12 @@ export class MemoryLedgerStore implements LedgerStore {
     const docs = [...this.issuedDocMap.values()].filter((x) => x.organizationId === d.organizationId);
     const allocations = d.receivableId ? [...this.allocs.values()].filter((a) => a.organizationId === d.organizationId && a.receivableId === d.receivableId) : [];
     const cancellation = this.issuedCancellations.get(d.id);
+    const writeOffs = d.receivableId && d.docType !== 'PAYMENT_REQUEST'
+      ? this.events.filter((e) => e.organizationId === d.organizationId && e.entityType === 'receivable' && e.entityId === d.receivableId && (WRITE_OFF_AUDIT_ACTIONS as readonly string[]).includes(e.action)).flatMap((e) => writeOffOfAudit(e, d.currency as Currency) ?? [])
+      : [];
     return documentEventsOf({
       document: d,
+      writeOffs,
       copies: (this.issuedCopies.get(d.id) ?? []).map((c) => {
         const delivery = this.deliveryMap.get(`${d.id}:${c.copyIndex}`);
         return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient ?? null, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
