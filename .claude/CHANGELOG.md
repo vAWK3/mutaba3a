@@ -1,3 +1,8 @@
+## 2026-12-13 — Accountant question list for the Tax Authority registrations (MUT-1884, MUT-567)
+- Why: one list for the accountant covering MUT-567's five open questions plus the Form 101 signing, late-acceptance, VAT-file and entity/licence questions, so answers map back to tickets.
+- Docs only: `docs/operations/tax-authority/accountant-questions.md` (English list with a summary table; Hebrew version marked DRAFT for Basel's review, not sent). No code, no deploy, no change to the register.
+- Files: `docs/operations/tax-authority/accountant-questions.md`, `.claude/CHANGELOG.md`.
+
 ## 2026-12-13 — MUT-710 gaps 2 and 3 verified end to end; forged Tax Authority callbacks now counted and alerted (ADR-420 addendum)
 - Why: Basel's top priority is the SHAAM registrations plan; the pen test (2027-01-11..25) needs the SHAAM-facing surface frozen. Gap 2 (12-month encrypted auth log incl. Tax Authority token issue/refresh) and gap 3 (attack alerts, customer notice) were built in MUT-1151; re-verified: `terraform test` auth_log (5 runs, 365-day bucket, pinned sink, enabled) and security_alerts (2 runs) pass; 25 server tests pass. No Terraform apply, no deploy.
 - Gap found: the unauthenticated callback `/v1/issuing/tax-authority/callback` left no trace when its `state` was forged, replayed or expired (someone trying to plant a connection). Now each one writes an `auth_event` `tax_authority.connect_failed` with `outcome: bad_state` (no person, never the code or state), counted per IP digest in 10-minute windows (store scope `callback`); at `ATTACK_CALLBACK_FAILURES` (default 10) it opens one high incident `tax_authority_callback_forged` and logs `security.attack_suspected` (`callback:<n>`), which the existing operator alert policy already pages on.
