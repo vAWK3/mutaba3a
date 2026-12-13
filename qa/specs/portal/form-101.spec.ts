@@ -94,7 +94,8 @@ test('A return visit asks for the password and then the code', { tag: '@portal.f
 });
 
 test('The steps follow the person and Continue goes to the first gap', { tag: '@portal.form-101.f101-fill' }, async ({ page, step }) => {
-  const { firstName: _missing, ...withoutName } = B_HOLDER;
+  const withoutName: Record<string, unknown> = { ...B_HOLDER };
+  delete withoutName.firstName;
   const api = returning({ data: { employee: withoutName }, attachments: ID_ATTACHED });
   await page.setViewportSize(DESKTOP);
 
