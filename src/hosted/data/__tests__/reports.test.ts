@@ -256,6 +256,19 @@ describe('shaping for the page (rows arrive already shaped)', () => {
     ]);
   });
 
+  it('lists a category whose net is below zero after the others, with its negative amount and no share (MUT-1854)', () => {
+    const rows = [
+      { key: 'name:food', name: 'Food', amounts: new Map([['ILS', -20000]]) },
+      { key: 'name:fuel', name: 'Fuel', amounts: new Map([['ILS', 30000]]) },
+      { key: 'none', name: 'Uncategorized', amounts: new Map([['ILS', 10000]]) },
+    ] as Parameters<typeof shareRows>[0];
+    expect(shareRows(rows, ils).map((r) => [r.key, r.total, r.share, r.credit ?? false])).toEqual([
+      ['name:fuel', '300.00', 75, false],
+      ['none', '100.00', 25, false],
+      ['name:food', '-200.00', 0, true],
+    ]);
+  });
+
   it('makes month points for insights, marking money with no client', () => {
     const [sept] = monthPoints(c, ['2026-09'], ils);
     expect(sept).toEqual({ month: '2026-09', received: 9000, spent: 0, categories: [], clients: [{ key: 'p1:no-client', name: 'No client', amount: 9000, none: true }] });
