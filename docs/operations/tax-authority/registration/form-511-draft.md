@@ -63,6 +63,7 @@ books and the attachments must come from that run.
   - **תנועות כספיות:** ☑ קבלה (400). ☐ קבלה על תרומות, יציאה מקופה, הפקדת בנק.
   - **רכש:** none issued (expenses are recorded from suppliers' documents, not issued).
   - **מלאי, ייצור:** none (items are listed in M100 with no stock management).
+- **מודול הנהלת חשבונות מוצהר (MUT-1886):** the file declares it in A000: field 1013 = 2 (double entry), field 1014 = 1 (balanced per transaction); without books (a closed profile's archive) 1013 = 0. The files produced: INI.TXT and BKMVDATA.TXT with A100, B100, B110, C100, D110, D120, M100, Z900. Attachment: the simulator report of 2026-12-04, `../uniform-file/simulator-report-2026-12-04-summary.png`, `-checks.png`, `-totals.png`; a fresh run replaces it once the certificate number is set. Field 1006 comes from `UNIFORM_FILE_REGISTRATION_NUMBER` (zeros until the certificate arrives).
 
 ## ו. מאפייני התוכנה
 
