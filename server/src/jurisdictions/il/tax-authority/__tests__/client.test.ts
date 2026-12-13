@@ -84,6 +84,16 @@ describe('a held number (sandbox dealer 777777723)', () => {
   it('reads error 460 as held, not refused', () => {
     expect(HELD_ERROR_CODES.has(460)).toBe(true);
   });
+
+  it('reads error 461 (the unapproved invoice exists, no decision sent; sandbox dealer 777777731) as held, so the choices are offered again', async () => {
+    const { c } = client(() => ok({ status: 400, message: { errors: [{ code: 461, message: 'The unapproved invoice exists. No decision was sent', param: 'invoice_id', location: 'request' }] } }, 400));
+    expect(await c.approve('tok', REQUEST)).toEqual({ kind: 'held', message: 'The unapproved invoice exists. No decision was sent' });
+  });
+
+  it('still refuses an error that is neither 460 nor 461', async () => {
+    const { c } = client(() => ok({ status: 400, message: { errors: [{ code: 434, message: 'Invoice date is too old for approval', param: 'invoice_date', location: 'request' }] } }, 400));
+    expect(await c.approve('tok', REQUEST)).toMatchObject({ kind: 'refused' });
+  });
 });
 
 describe('a decision (sandbox error 446, 2026-12-13)', () => {

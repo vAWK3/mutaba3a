@@ -169,7 +169,9 @@ export interface TaxAuthorityClientOptions {
  * these codes is read as held; anything else as refused (fix and send again).
  */
 // 460 "Invoice not approved" (param vat_number): the sandbox's held dealer 777777723 answers it (live check, 2026-11-22).
-export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460]);
+// 461 "The unapproved invoice exists. No decision was sent" (param invoice_id): the sandbox's dealer 777777731 answers it on the first
+// request and on a retry, so it is the same held state with the choices offered (live check, 2026-12-13).
+export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460, 461]);
 
 const DECISION_PATH: Record<DecisionChoice, string> = { CANCEL: 'Cancel', CONTINUE: 'Continue', FURTHER_OBJECTION: 'FurtherObjection' };
 
