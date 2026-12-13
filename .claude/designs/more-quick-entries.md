@@ -5,6 +5,44 @@ Planner session, 2026-12-13. Basel's ask: the phone's More holds one-tap entries
 Status: **design only. No UI code until Basel approves a wireframe** (`more-quick-entries/wireframes.html`).
 Jira: epic and tickets listed at the end. Related bug: MUT-1927 (empty Shortcuts screen has no way to add).
 
+
+## Revision 2: Basel's answers (2026-12-13), these win over anything below
+
+1. **Layout: C on the phone** (tile grid with icon and illustration), **falling back to A** (rows) when text is large
+   or the screen is narrow. Rule: the tile name must fit in two lines at the current text scale; otherwise the block
+   renders as rows. Tile text fits by shrinking within a floor (no `auto_size_text` package in pubspec: use `FittedBox`
+   or a `LayoutBuilder` check with the floor, no new dependency). Threshold is a unit-tested pure function of text
+   scale and tile width, so QA can force it. Illustrations: Claude Design brief for tile art if Basel wants more than the
+   custom icons (rule: icons only from our set; missing art goes to Claude Design).
+2. **More becomes the home of everything that is not the main loop.** Other screens get lighter; their extras move here.
+3. **New entries Basel asked for:** Issue document (a main entry), Cheque in and out (scan), Statement (bank and
+   credit card together: one entry, the statement flow already covers both account kinds), Expense (receipts; bills
+   come from receipts with a due date or from scanned invoices, there is no add-bill flow, so Bills is a queue below).
+4. **Books check can live here**, as a queue (below), not as an entry.
+
+### What else we have: two kinds of thing, two blocks
+**Add (entries, start new work, tiles):** Issue document · Invoice (scan or upload) · Cheque in · Cheque out ·
+Expense (receipt) · Statement · Shortcuts.
+**Open (queues, things waiting, rows with a count that shows only when above zero, "status only when wrong"):**
+To review · Books check · Needs receipt · Cheques to clear (out) · Bills · To file · To issue · VAT desk.
+Today these are scattered: Expenses' places block (`expenses_places_block.dart`: To review, Books check, Needs receipt,
+To clear, Bills), the Recent feed's strips (To file, To issue, Bills, statement rows, Needs receipt) and
+`vat_client_card` (To file). Moving them is the declutter Basel asked for. **Risk to decide:** a queue with a count
+on a screen gets seen; behind More it does not. Proposal: the ✦ in the bar shows one dot when any Open queue is non-zero
+(not a number, nothing else added to the bar). Without the dot, nobody notices a failed Books check.
+**Navigation rows (unchanged):** Income, Customers, Reports, Exchange, Groups, Client books.
+
+Resulting More sheet, top to bottom: Add tiles (C) · Open rows with counts · navigation rows. Long: the sheet scrolls,
+Add first, so the thumb sees tiles without scrolling.
+
+Not in More (still where they are): Payment received (starts from an Owed row), Add customer or vendor (Capture's
+pickers), Documents upload (MUT-1840 standalone app).
+
+Issue document: `IssueDocumentScreen` already opens from Capture's ⋯ menu (MUT-573, route `documents/:profile/issue`
+with optional `IssueStart`). The entry opens it for Capture's target profile; where invoicing is off for the profile the
+tile is hidden. "A main entry point on the capture screen": that is a separate ask from More (a Capture button);
+this epic puts it in More first; whether Capture also gets a button is open question 6.
+
 ## 1. What exists today (verified in code, 2026-12-13)
 
 - **Phone ✦ More** is a bottom sheet over Capture (`lib/presentation/screens/shell/special_sheet.dart`, MUT-1441).
@@ -137,3 +175,6 @@ extraction touches their logic (it must not change behaviour; analysis per ticke
 3. Cheque in / out as two rows (recommended)?
 4. Shortcuts hosted as a row that opens the screen (recommended), or the pins inline as rows in More?
 5. Arabic words for the rows after the copy pass.
+6. Issue document: only a More tile, or also a button on Capture itself (which is already crowded)?
+7. Open block and the ✦ dot: move the queues into More and show one dot on ✦ when any is non-zero?
+8. Which queues move first (suggest Books check, Needs receipt, Cheques to clear, Bills) and which stay (To review stays on its own Capture button?)

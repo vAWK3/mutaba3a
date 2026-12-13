@@ -65,6 +65,34 @@ h1{font-size:20px}h2{font-size:15px;margin:0 0 8px}p.n{font-size:12px;color:#666
 </div></div><div class="cap">C: tile grid. Compact, but tiles wrap badly at the largest text size and break Hebrew/Arabic name lengths.</div></div>
 </div>
 
+<h2>Revision 2: C with fallback to A, plus Open queues (Basel's pick, 2026-12-13)</h2>
+<div class="row">
+<div class="col"><div class="phone rec"><div class="sheet"><div class="grab"></div>
+<div class="t">المزيد</div>
+<div class="grid">
+<div class="tile"><i></i>إصدار مستند</div><div class="tile"><i></i>فاتورة</div>
+<div class="tile"><i></i>شيك وارد</div><div class="tile"><i></i>شيك صادر</div>
+<div class="tile"><i></i>مصروف</div><div class="tile"><i></i>كشف حساب</div>
+<div class="tile"><i></i>الاختصارات</div></div>
+<div class="sep"></div>
+<div class="r"><i></i>فحص الدفاتر<b>3 ‹</b></div>
+<div class="r"><i></i>بحاجة لإيصال<b>5 ‹</b></div>
+<div class="r"><i></i>شيكات للصرف<b>2 ‹</b></div>
+<div class="r"><i></i>فواتير للدفع<b>1 ‹</b></div>
+</div></div><div class="cap">Normal text: tiles (C) with Open rows; a row shows only when its count is above 0. Scroll for navigation rows.</div></div>
+<div class="col"><div class="phone"><div class="sheet"><div class="grab"></div>
+<div class="t">المزيد</div>
+<div class="r"><i></i>إصدار مستند<b>‹</b></div>
+<div class="r"><i></i>فاتورة<b>‹</b></div>
+<div class="r"><i></i>شيك وارد<b>‹</b></div>
+<div class="r"><i></i>شيك صادر<b>‹</b></div>
+<div class="r"><i></i>مصروف<b>‹</b></div>
+<div class="r"><i></i>كشف حساب<b>‹</b></div>
+<div class="r"><i></i>الاختصارات<b>‹</b></div>
+<div class="sep"></div>
+<div class="r"><i></i>فحص الدفاتر<b>3 ‹</b></div>
+</div></div><div class="cap">Large text or narrow screen: same content as rows (A). Rule is a tested function of text scale and tile width.</div></div>
+</div>
 <h2>Flow after a tap (reuses what exists)</h2>
 <div class="row">
 <div class="col" style="width:640px;font-size:13px;direction:ltr;line-height:1.7">
