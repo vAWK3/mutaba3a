@@ -2,6 +2,7 @@
 - Why: Basel, 2026-12-12 (option A): «رسالة جديدة من محاسبك» didn't say which office wrote, and the accountant saw no client. Overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981 / MUT-1732 push copy for these kinds (override logged in ADR-547).
 - Server: `server/src/accountant-messages/sender-name.ts` (client reads the grant's office, else the office name set for messages, else the accountant; accountant reads the business name, else the client who wrote; one line, ≤ 60 characters); `dispatch.ts` passes `names.sender` to the push and the name to both mails, read at delivery.
 - Copy: `push/messages.ts` «رسالة جديدة من {name}» / "New message from {name}" / «הודעה חדשה מ-{name}», generic line when no name; mails `accountant-message` and `client-message` fall back the same way. Arabic and Hebrew isolate the name (U+2068/2069). arabic-copy-pass: checker clean, second model unchanged; draft until Basel approves.
+- Release-QA: `qa/features/portal-selfservice/accountant-mail.yaml` + `qa/specs/portal-selfservice/accountant-mail.spec.ts` (client mail names the office in en/ar; accountant mail names the business, never the text or amount), helper `qa/support/accountantMessagesApi.ts`; the live harness now turns ACCOUNTANT_MESSAGES and ACCOUNTANT_THREADS on. 2 passed; `release-qa lint` clean. The push itself has no page to record (unit-tested).
 - No phone change (the server writes the push's words). No API contract change.
 
 ## 2026-12-13 — Form 101 system spec document, generated from the field table (MUT-1906, epic MUT-1884)
