@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-574 phase 2</title><link rel="stylesheet" href="wf.css"></head>
+<body>
+<nav class="top"><a href="index.html">← All options</a></nav>
+<h1>Phase 2: checks in context (optional)</h1>
+<p class="lede">Same route, with the expense's own values compared. Only problems show; a good check leaves the drawer as it was. A mismatch never blocks saving or approving.</p>
+
+<h2>Expense drawer / sheet: the allocation-number field</h2>
+<div class="row">
+<div><p class="label">Portal · empty fields: Fill</p>
+<div class="card" style="width:360px"><p class="label">Allocation number</p><div class="field"><span>245024664</span><span class="btn ghost">Fill</span></div><p class="note">Fill sets supplier, date, amount and VAT that are still empty. Fields already typed are compared, never replaced.</p></div></div>
+<div><p class="label">Portal · typed amount differs</p>
+<div class="card" style="width:360px"><p class="label">Amount</p><div class="field">₪6,500.00</div><div class="problem">Doesn’t match: amount · Tax Authority ₪7,080.00 <u>Use it</u></div></div></div>
+<div><p class="label">Phone · scan found the number</p>
+<div class="phone" style="height:420px"><div class="sheet" style="top:30px"><div class="grab"></div><b>Expense</b><div class="field">Acme Digital Ltd.</div><div class="field">₪7,080.00</div><div class="field">245024664</div><p class="note">Filled on its own after the scan read the number (empty fields only).</p></div></div></div>
+</div>
+
+<h2>To review / invoice inbox: check on approve</h2>
+<div class="row">
+<div><p class="label">Portal · row after Approve, when it doesn't match</p>
+<div class="card" style="width:520px"><b>Acme Digital Ltd.</b> · ₪6,500.00 · 2 أيلول 2026 <span class="chip">Approved</span><div class="problem">Doesn’t match: amount</div></div></div>
+<div><p class="label">Portal · couldn't check (service down)</p>
+<div class="card" style="width:520px"><b>Acme Digital Ltd.</b> · ₪7,080.00 <span class="chip">Approved</span><div class="problem">Couldn’t check</div></div></div>
+</div>
+<p class="note">Open question for phase 2: keep the last result on the expense (a stored field, one migration) so the problem line still shows tomorrow on the list, or check again each time the drawer opens (no storage, one call per open).</p>
+</body></html>

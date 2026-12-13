@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-574 wireframes</title><link rel="stylesheet" href="wf.css"></head>
+<body>
+<h1>MUT-574 · Check an allocation number</h1>
+<p class="lede">Pick one option for phase 1 (the tool in More), and say whether phase 2 (checks inside the expense drawer, To review and the invoice inbox) comes now or later. No UI is coded until you pick.</p>
+
+<h2>Where the row goes</h2>
+<table>
+<tr><th></th><th>Portal</th><th>Phone</th></tr>
+<tr><td>Menu</td><td>✦ Special features menu (top corner), after Currency exchange, before Groups</td><td>More tab sheet, after Currency exchange, before Groups</td></tr>
+<tr><td>Profile</td><td colspan="2">The profile in the chip. With several profiles, the chip switches as everywhere else.</td></tr>
+<tr><td>Not connected</td><td><code>/p/…/profiles/…/invoicing?step=taxAuthority</code></td><td>The invoicing setup's Tax Authority step</td></tr>
+</table>
+
+<h2>Phase 1: the tool in More</h2>
+<ul>
+<li><a href="option-a.html"><b>A. One page, answer below</b></a>: field + Check, the answer card, then Add as expense.</li>
+<li><a href="option-b.html"><b>B. Straight to the expense draft</b></a>: Check opens the expense drawer or sheet already filled.</li>
+<li><a href="option-c.html"><b>C. Scan first</b></a>: the phone opens on the camera; typing is the second way.</li>
+</ul>
+<h2>Phase 2: in context (optional)</h2>
+<ul><li><a href="phase-2-in-context.html">The allocation-number field, To review and the invoice inbox</a></li></ul>
+
+<h2>Copy (drafts; Arabic goes through the copy pass)</h2>
+<table>
+<tr><th>Key</th><th>en</th><th>ar</th><th>he</th></tr>
+<tr><td>row</td><td>Check an allocation number</td><td>تحقّق من رقم تخصيص</td><td>בדיקת מספר הקצאה</td></tr>
+<tr><td>field</td><td>Allocation number</td><td>رقم التخصيص</td><td>מספר הקצאה</td></tr>
+<tr><td>check</td><td>Check</td><td>تحقّق</td><td>בדיקה</td></tr>
+<tr><td>scan</td><td>Scan</td><td>امسح</td><td>סריקה</td></tr>
+<tr><td>add</td><td>Add as expense</td><td>أضِفه كمصروف</td><td>הוספה כהוצאה</td></tr>
+<tr><td>couldnt</td><td>Couldn’t check</td><td>تعذّر التحقق</td><td>לא ניתן היה לבדוק</td></tr>
+<tr><td>unknown</td><td>The Tax Authority doesn’t know this number</td><td>سلطة الضرائب لا تعرف هذا الرقم</td><td>רשות המסים לא מכירה את המספר</td></tr>
+<tr><td>mismatch</td><td>Doesn’t match: {field}</td><td>لا يطابق: {field}</td><td>לא תואם: {field}</td></tr>
+<tr><td>fields</td><td>Supplier · VAT number · Date · Amount · VAT</td><td>المورّد · رقم المشتغل · التاريخ · المبلغ · ض.ق.م</td><td>ספק · מספר עוסק · תאריך · סכום · מע״מ</td></tr>
+</table>
+<p class="note">No "checked" chip anywhere: a good answer is just the details. Problem lines only (doesn't match, couldn't check). "Unknown" and "service down" both read Couldn't check; unknown adds its one line.</p>
+</body></html>

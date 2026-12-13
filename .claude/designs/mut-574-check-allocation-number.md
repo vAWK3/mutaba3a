@@ -119,6 +119,8 @@ Never the number, a VAT number, a name or an amount. The server writes an audit 
 
 Basel's rule: no UI before an approved wireframe; status chips only for problem states. Wireframes in `.claude/designs/mut-574-wireframes/` (`index.html` links them). Two phases, so Basel can pick "More only for now" or "More plus in-context":
 
+**Where.** Phone: a new `SpecialItem` row in the More sheet (`screens/shell/special_items.dart`), after Currency exchange and before Groups. Portal: the matching ✦ Special features menu (`shell/specialItems.ts`; the portal has no "More" label, `hosted.you.groups.more` is unused), same position. The profile is the chip's. Not connected: `/p/$id/profiles/$editId/invoicing?step=taxAuthority` (phone: the invoicing setup's Tax Authority step).
+
 **Phase 1, the More tool (leading).** Three options, each on desktop portal and phone:
 - **A. One page, answer below.** A number field (paste, or the scan button on the phone) and Check; the answer card shows issuer, VAT number, date, amount, VAT; "Add as expense" under it.
 - **B. Answer as the expense draft.** Check opens the expense drawer/sheet already filled, the reported fields marked as from the Tax Authority; Save is the only action.
