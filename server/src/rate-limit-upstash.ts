@@ -4,18 +4,22 @@ import type { SharedWindowResult, SharedWindowStore } from './rate-limit-shared.
 
 /**
  * MUT-872 (ADR-550): `SharedWindowStore` on Upstash Redis over its REST API (no connection to hold, so it suits Cloud
- * Run). The sliding window is @upstash/ratelimit's: two counters per key, each expiring with its window, so a key
- * leaves Redis one window after its last request (the TTL; the day budgets live 24 hours, the minute ones 60 seconds).
+ * Run). The sliding window is @upstash/ratelimit's: one counter per (key, fixed window), each set to expire
+ * `2 × window + 1 s` after its last request (its own PEXPIRE, read in the package's source), so a key leaves Redis
+ * at most two windows and a second after its last request: 2 minutes for the per-minute budgets, 2 days for the
+ * daily ones. Nothing is kept longer.
  *
  * `analytics` stays off (nothing but the counters reaches Upstash) and so does the library's in-memory block cache
  * (a refused key is asked again, so every instance sees the same answer). A call slower than `TIMEOUT_MS` counts as
- * unreachable: the caller's degraded path answers instead of the request waiting on the network.
+ * unreachable: the caller's degraded path answers instead of the request waiting on the network. The Redis client's own
+ * retries are off (it would otherwise retry in the background for seconds after the fallback answered) and so is its
+ * SDK telemetry header.
  */
 const TIMEOUT_MS = 1_500;
 const PREFIX = 'mtb3a:rl';
 
 export function createUpstashWindowStore(options: { url: string; token: string; redis?: Redis }): SharedWindowStore {
-  const redis = options.redis ?? new Redis({ url: options.url, token: options.token });
+  const redis = options.redis ?? new Redis({ url: options.url, token: options.token, retry: false, enableTelemetry: false });
   const limiters = new Map<string, Ratelimit>();
 
   const limiterOf = (name: string, limit: number, windowMs: number): Ratelimit => {

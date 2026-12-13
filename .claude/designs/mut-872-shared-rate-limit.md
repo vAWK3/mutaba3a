@@ -21,6 +21,8 @@ region where possible); fail-soft. **i18n.** None (no user-facing text). **Cost.
 
 **Not in scope (tech-debt).** `SignInThrottle` lockout counters, the in-process timers (TD-215) and the OAuth/in-memory stores stay per instance, so `max_instances` stays 1 by default until MUT-1898 is done.
 
+**Privacy.** Upstash (AWS Frankfurt, eu-central-1) is named in the policy's "Who else handles your data" and "Information stored outside Israel" sections (en, ar; Basel approved 2026-12-13; no Hebrew policy in this repo). Web release first, then the server (MUT-732 order).
+
 **Operator.** Secrets already created by Basel; apply adds the accessor and env (`docs/operations/before-release.md`).
 
 ## QA scenarios
