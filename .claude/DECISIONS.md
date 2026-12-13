@@ -10262,4 +10262,6 @@ Renumber at merge if another branch took 538.
 5. **Failure policy:** the original (copy 0, kept 7 years) refuses with SIGNING_UNAVAILABLE; a copy degrades to B-T and logs `signature_ltv_degraded`; a revoked signer chain refuses every copy (SIGNING_NOT_CONFIGURED, CERTIFICATE_REVOKED).
 6. **Verification:** `checkSignedPdf` checks every signature and allows after a signature only new objects, the catalog's /DSS, /Extensions and added signature fields, and signature widgets added to a page's /Annots. `checkLongTermValidation` validates offline from the DSS at a later date.
 
+7. **B-LTA (MUT-1865, 2026-12-13), now the default:** after the DSS, a document time-stamp (`/DocTimeStamp`, `ETSI.RFC3161`) in its own incremental update, from the same time-stamp authority and verification as the signature's; then a DSS revision for its authority's chain. Same failure policy (the original refuses; a copy leaves as B-LT). Renewing the archive time-stamp before the authority's certificate ends is out of scope (originals are INSERT-only); `signature_tsa_short_lived` is logged when it ends within 8 years.
+
 **Why:** the originals are kept 7 tax years; without revocation data they stop validating when the certificates end. **Reversible:** the kill switch; no schema change. **Cost:** up to ~4 OCSP calls per cold signature, none when warm; ~10-20 KB per PDF.

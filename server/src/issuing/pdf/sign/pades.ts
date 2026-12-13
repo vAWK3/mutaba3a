@@ -1,5 +1,7 @@
 import { X509Certificate } from 'node:crypto';
-import type { SigningKey } from './cms.js';
+import * as asn1js from 'asn1js';
+import { toArrayBuffer, type SigningKey } from './cms.js';
+import { addDocumentTimestamp } from './document-timestamp.js';
 import { appendDss, vriKeyOf, type DssEntry } from './dss.js';
 import { signPdf, type SignatureDetails } from './pdf.js';
 import { RevocationError, type RevocationSource } from './revocation.js';
@@ -8,13 +10,16 @@ import type { Timestamper } from './timestamp.js';
 import { checkSignedPdf, type SignatureEntry, type SignatureLevel } from './verify.js';
 
 /**
- * MUT-855 (design D1, D5): the level a signature leaves at. B-T is MUT-641's signature with its time-stamp; B-LT adds,
- * in an incremental update, the DSS with the revocation data of the signer's and the time-stamp authority's chains.
+ * MUT-855, MUT-1865 (design D1, D5, D10): the level a signature leaves at. B-T is MUT-641's signature with its
+ * time-stamp; B-LT adds, in an incremental update, the DSS with the revocation data of the signer's and the time-stamp
+ * authority's chains; B-LTA adds a document time-stamp over all of that, then the DSS for its own authority.
  * `ISSUING_SIGNATURE_LEVEL=B-T` is the kill switch if a revocation source misbehaves in production.
  */
-export const SIGNATURE_LEVELS = ['B-T', 'B-LT'] as const satisfies readonly SignatureLevel[];
+export const SIGNATURE_LEVELS = ['B-T', 'B-LT', 'B-LTA'] as const satisfies readonly SignatureLevel[];
 export type IssuingSignatureLevel = (typeof SIGNATURE_LEVELS)[number];
-export const DEFAULT_SIGNATURE_LEVEL: IssuingSignatureLevel = 'B-LT';
+export const DEFAULT_SIGNATURE_LEVEL: IssuingSignatureLevel = 'B-LTA';
+/** MUT-1865 (D10): a document time-stamp authority whose certificate ends sooner than this is logged (originals are kept 7 tax years). */
+export const ARCHIVE_TIMESTAMP_HORIZON_MS = 8 * 365 * 86_400_000;
 
 export interface SigningLog {
   warn(details: Record<string, unknown>, message: string): void;
@@ -64,23 +69,58 @@ export async function addLongTermValidation(signed: Uint8Array, signerChain: rea
   return appendDss(signed, [{ ...entry, vriKey: vriKeyOf(signature.contents) }]);
 }
 
+/** The token in a document time-stamp's /Contents, without the slot's zero padding (its VRI key, as iText computes it). */
+function tokenOf(contents: Uint8Array): Uint8Array {
+  return contents.subarray(0, asn1js.fromBER(toArrayBuffer(contents)).offset);
+}
+
 /**
- * Signs at the configured level. Never returns an unsigned file. When long-term data can't be had (a revocation source
- * down or unverifiable), the original refuses (it would stay B-T for good: originals are INSERT-only) and a copy leaves
- * as B-T with a `signature_ltv_degraded` warning; a revoked signer chain refuses either.
+ * B-LTA (MUT-1865, D10): the B-LT file with a document time-stamp revision, then a DSS revision for the document
+ * time-stamp authority's chain (Acrobat shows "LTV enabled" only when the last time-stamp's chain is covered too).
+ */
+export async function addArchiveTimestamp(longTerm: Uint8Array, timestamper: Timestamper, revocation: RevocationSource, options: { log?: SigningLog; now?: Date } = {}): Promise<Uint8Array> {
+  const stamped = await addDocumentTimestamp(longTerm, timestamper);
+  const check = checkSignedPdf(stamped);
+  const stamp = check.signatures.filter((s) => s.kind === 'document-timestamp').at(-1);
+  if (!check.intact || !stamp?.timestamp?.certificate) throw new Error(`The time-stamped file does not verify: ${check.problems.join('; ')}`);
+  const tsa = new X509Certificate(stamp.timestamp.certificate);
+  const now = options.now ?? new Date();
+  if (new Date(tsa.validTo).getTime() < now.getTime() + ARCHIVE_TIMESTAMP_HORIZON_MS) {
+    options.log?.warn({ event: 'signature_tsa_short_lived', authority: tsa.subject.replace(/\n/g, ', '), validTo: new Date(tsa.validTo).toISOString() }, 'the document time-stamp authority\'s certificate ends within 8 years: originals need a newer archive time-stamp before then');
+  }
+  const entry = await dssEntryFor(stamp, null, revocation);
+  return appendDss(stamped, [{ ...entry, vriKey: vriKeyOf(tokenOf(stamp.contents)) }]);
+}
+
+/**
+ * Signs at the configured level. Never returns an unsigned file. When a level can't be reached (a revocation source
+ * or the document time-stamp authority down or unverifiable), the original refuses (it would stay lower for good:
+ * originals are INSERT-only) and a copy leaves at the level reached with a `signature_ltv_degraded` warning; a revoked
+ * signer chain refuses either.
  */
 export async function signDocument(pdf: Uint8Array, details: SignatureDetails, key: SigningKey, timestamper: Timestamper, options: PadesOptions): Promise<Uint8Array> {
   const signed = await signPdf(pdf, details, key, timestamper);
   if (options.level === 'B-T') return signed;
-  try {
-    return await addLongTermValidation(signed, key.chain, options.revocation);
-  } catch (error) {
+  const degrade = (error: unknown, level: 'B-T' | 'B-LT') => {
     if (error instanceof SigningSetupError || options.original) throw error;
     options.log?.warn(
-      { event: 'signature_ltv_degraded', level: 'B-T', wanted: options.level, signer: subjects(key.chain.slice(0, 1))[0], reason: error instanceof Error ? error.message : String(error) },
-      'issued document copy signed without long-term validation data (B-T); the original would have refused',
+      { event: 'signature_ltv_degraded', level, wanted: options.level, signer: subjects(key.chain.slice(0, 1))[0], reason: error instanceof Error ? error.message : String(error) },
+      `issued document copy signed at ${level} instead of ${options.level}; the original would have refused`,
     );
+  };
+  let longTerm: Uint8Array;
+  try {
+    longTerm = await addLongTermValidation(signed, key.chain, options.revocation);
+  } catch (error) {
+    degrade(error, 'B-T');
     return signed;
+  }
+  if (options.level === 'B-LT') return longTerm;
+  try {
+    return await addArchiveTimestamp(longTerm, timestamper, options.revocation, options.log ? { log: options.log } : {});
+  } catch (error) {
+    degrade(error, 'B-LT');
+    return longTerm;
   }
 }
 

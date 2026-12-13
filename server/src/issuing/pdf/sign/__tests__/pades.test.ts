@@ -93,7 +93,7 @@ describe('PAdES B-LT (MUT-855)', () => {
     expect(checkSignedPdf(await signer.sign(await pdfOnce, DETAILS, { original: true })).level).toBe('B-T');
     expect(post).not.toHaveBeenCalled();
     const lt = documentSignerFrom({ NODE_ENV: 'development', ISSUING_SIGNING_TIMEOUT_MS: 5000 })!;
-    expect(checkSignedPdf(await lt.sign(await pdfOnce, DETAILS, { original: true })).level).toBe('B-LT');
+    expect(checkSignedPdf(await lt.sign(await pdfOnce, DETAILS, { original: true })).level).toBe('B-LTA');
   });
 
   it('a later revision that changes the signed document is reported; one that only adds a DSS is not', async () => {

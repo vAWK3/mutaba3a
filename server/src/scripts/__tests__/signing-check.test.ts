@@ -31,6 +31,6 @@ describe('signing:check (MUT-1212)', () => {
     const signed = await devDocumentSigner().sign(pdf, DETAILS);
     const line = describeSignedPdf('lt.pdf', signed);
     expect(line).toMatchObject({ ok: true });
-    expect(line.line).toMatch(/; level B-LT; LTV: ok$/);
+    expect(line.line).toMatch(/; level B-LTA; LTV: ok$/);
   });
 });
