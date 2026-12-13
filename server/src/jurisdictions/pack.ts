@@ -122,7 +122,7 @@ export interface JurisdictionPack {
    * The tax authority's pre-issue clearance (Israel: the allocation number, ADR-264). Absent where the country has none.
    * Israel-shaped until MUT-742/743 generalise it (the neutral `clearance` plan feature).
    */
-  readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
+  readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationAmountsQualify' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
   /**
    * MUT-1481 (L5, ADR-534): the most cash one document should take, per payer kind, in `currency`. A warning only, never a
    * refusal. Absent where the country has no such law (no warning).

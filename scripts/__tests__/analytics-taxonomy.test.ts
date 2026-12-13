@@ -319,6 +319,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.150.0': 'e3218dd3f8e2871cda8d09bce048a2c1f18633951440ebc92ccfb3ab259ae892',
   // MUT-1930 (epic MUT-1928): invoice_inbox_opened.from gains more (the ✦ More sheet's Invoice tile).
   '2.151.0': '41d7f52b720badfa232cd3ad6a395bac3da729020da2e69e9b429fe062a34e16',
+  // MUT-1966 (MUT-1951, epic MUT-566): allocation_skipped_shown, issue_client_form_opened, issue_client_form_closed; document_issued gains allocation_skipped; customer_saved gains opened_from.
+  '2.152.0': '8bef567a14fe69c74dd7acc5ae07f7a8fef53749aea66a4a4862655051d529d3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -551,6 +553,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      allocation_skipped_shown: ['portal', 'ios', 'android'],
+      issue_client_form_opened: ['portal', 'ios', 'android'],
+      issue_client_form_closed: ['portal', 'ios', 'android'],
       allocation_number_checked: ['portal', 'ios', 'android'],
       allocation_number_filled: ['portal', 'ios', 'android'],
       documents_list_filtered: ['portal', 'ios', 'android'],
@@ -935,6 +940,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_issued')).toEqual({
       doc_type: DOC_TYPES,
       allocation: ['api', 'manual', 'none'],
+      // MUT-1966 (2.152.0): why no allocation number was requested.
+      allocation_skipped: ['none', 'customer_no_number', 'no_customer'],
       // MUT-1481 (2.129.0): how a receipt or invoice-receipt was paid.
       payment_lines: ['one', 'two_to_three', 'four_plus'],
       paid_cash: 'boolean',

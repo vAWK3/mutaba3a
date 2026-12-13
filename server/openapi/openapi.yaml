@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.425.0-mut574
+  version: 1.426.0-mut1966
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -18077,6 +18077,18 @@ components:
           description: "MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667."
         allocation:
           $ref: "#/components/schemas/IssueAllocation"
+        allocationSkipped:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
+              enum:
+                - CUSTOMER_NO_NUMBER
+                - NO_CUSTOMER
+          required:
+            - reason
+          description: "MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer's country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966."
         creditNote:
           $ref: "#/components/schemas/CreditNoteFacts"
         warnings:
@@ -18096,6 +18108,7 @@ components:
         - fx
         - vatTreatment
         - allocation
+        - allocationSkipped
         - creditNote
         - warnings
     IssuedFx:

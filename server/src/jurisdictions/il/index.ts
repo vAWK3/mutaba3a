@@ -3,7 +3,7 @@ import { IL_CLIENT_NUMBERING_DEFAULTS } from './client-numbering.js';
 import { IL_DEALER } from './dealers.js';
 import { aboveAllocationThreshold, ALLOCATION_THRESHOLDS, allocationNumberRequired, normalizeAllocationNumber } from './allocation-number.js';
 import { IL_DOCUMENT_TYPES } from './documents.js';
-import { allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCATION_URL, manualAllocator, needsAllocation, statusOf } from './tax-authority/service.js';
+import { allocationAmountsQualify, allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCATION_URL, manualAllocator, needsAllocation, statusOf } from './tax-authority/service.js';
 import { IL_STATUTORY_FILE } from './uniform-file/statutory-file.js';
 import { buildPcn874, vatDetailedAvailability } from './pcn874/index.js';
 import { normalizeTaxId } from './tax-id.js';
@@ -68,7 +68,7 @@ export const IL_PACK: JurisdictionPack = {
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
   cashLimits: IL_CASH_LIMITS,
-  clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
+  clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationAmountsQualify, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,
   vatDetailedReport: { availability: vatDetailedAvailability, build: buildPcn874 },
 };
