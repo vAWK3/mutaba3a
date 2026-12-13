@@ -208,6 +208,8 @@ export interface CategoryRow {
   count: number;
   /** Whole percent of the currency total. */
   share: number;
+  /** A net-below-zero row (supplier credit): listed after the others, no bar, no share (MUT-1854). */
+  credit?: boolean;
 }
 
 export function categoryRows(block: CurrencyBlock, names: Map<string, string>, uncategorized: string): CategoryRow[] {

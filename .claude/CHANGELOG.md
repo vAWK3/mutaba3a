@@ -1,3 +1,8 @@
+## 2026-12-13 — Reports "Where it went" lists a category whose net is below zero (MUT-1854, bug, Basel's pick A)
+- Why: `shareRows` dropped rows with `minor <= 0`, so a category netted below zero by a supplier credit (Food −₪200) vanished while Spent showed it.
+- `shareRows` keeps non-zero rows: positives and Uncategorized first, net-below-zero rows last with their negative amount, share 0 and `credit: true`; shares are computed on the positive total. `CategoryBars` draws no bar and no percent for a `credit` row.
+- Files: `src/hosted/data/reports.ts`, `src/hosted/data/expenseGroups.ts`, `src/hosted/components/groups/CategoryBars.tsx`, `src/hosted/data/__tests__/reports.test.ts`. Spec `portal.reports.credit-note-lowers-spend` unchanged (not run, sprint build mode).
+
 ## 2026-12-13 — Accountant question list for the Tax Authority registrations (MUT-1884, MUT-567)
 - Why: one list for the accountant covering MUT-567's five open questions plus the Form 101 signing, late-acceptance, VAT-file and entity/licence questions, so answers map back to tickets.
 - Docs only: `docs/operations/tax-authority/accountant-questions.md` (English list with a summary table; Hebrew version marked DRAFT for Basel's review, not sent). No code, no deploy, no change to the register.
