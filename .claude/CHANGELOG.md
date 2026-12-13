@@ -2,7 +2,7 @@
 - Why: the log missed write-offs and showed ids only; Basel confirmed ADR-261's copy mark rule and wants own entries to read "You".
 - Server (no migration): `GET /v1/issued-documents/{id}/events` gains WRITTEN_OFF and WRITE_OFF_UNDONE (from the Owed's audit rows), `actor {id,name}`, `isSelf`, `copyMark`, `source`; API 1.423.0. Files: `issuing/document-events.ts`, `issuing/actor-names.ts`, `repositories/prisma.ts` and `memory.ts` (`documentEvents`), `serializers.ts`, `schemas.ts`, `routes/issuing.ts`.
 - Analytics 2.145.0: `document_history_opened`, `document_note_added`, `document_note_edited`, `document_note_deleted` (apps; no text, names or amounts). The phone repo's copy of `events.json` follows with its ticket.
-- Tests: unit (`document-events.test.ts`), route (`routes-issuing-states.test.ts`), store contract (write-off, undo, write-off), taxonomy pin; MUT-1600: `issuing/pdf/__tests__/copy-mark.test.ts`, view copy in ar/en. ADR-261 "Confirmed" note and ADR-547 (number at merge) in DECISIONS.
+- Tests: unit (`document-events.test.ts`), route (`routes-issuing-states.test.ts`), store contract (write-off, undo, write-off), taxonomy pin; MUT-1600: `issuing/pdf/__tests__/copy-mark.test.ts`, view copy in ar/en. ADR-261 "Confirmed" note and ADR-549 in DECISIONS.
 
 ## 2026-12-13 — The accountant push and mail name the sender, both sides (MUT-1815, epic MUT-1403; ADR-548)
 - Why: Basel, 2026-12-12 (option A): «رسالة جديدة من محاسبك» didn't say which office wrote, and the accountant saw no client. Overrides ADR-352's no-name rule, ADR-300 d3 and MUT-981 / MUT-1732 push copy for these kinds (override logged in ADR-548).
