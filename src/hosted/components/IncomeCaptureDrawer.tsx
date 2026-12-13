@@ -1,3 +1,4 @@
+import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -109,6 +110,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const create = useCreateIncome(profile.id);
   const issueAfterSave = useIssueAfterSave(profile);
   const offerIssue = issueAfterSave.offer && !!onOfferIssue;
+  // MUT-1868: a USD, EUR or JOD entry takes the same offer once the pack lists the currency (the gate).
+  const rules = useIssuingRules(profile.id, offerIssue);
   const setupHint = useSetupHint(profile);
   const askPreference = useAskDocumentsPreference();
   const customers = useCustomerDirectory(profile.id);
@@ -287,10 +290,10 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         };
       };
       const offerToast = (preference: DocumentsPreference) => {
-        const offers = offerIssue && saved.currency === 'ILS' ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference) : [];
+        const offers = offerIssue && issuableCurrency(saved.currency, rules.data) ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference) : [];
         const toAction = (offer: (typeof offers)[number]) => ({ label: t(`hosted.issue.offer.${offer.docType}`), onAction: () => onOfferIssue?.(offer) });
         // MUT-722: where the setup can't issue yet, the same toast says so once a day, with Set up at the first missing step.
-        const hint = !offers.length && saved.currency === 'ILS' && !!onSetUpInvoicing && setupHint.due && setupHint.takeToday();
+        const hint = !offers.length && issuableCurrency(saved.currency, rules.data) && !!onSetUpInvoicing && setupHint.due && setupHint.takeToday();
         showToast(message, {
           tone: 'info',
           icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
@@ -299,7 +302,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           ...(hint ? hintOf() : {}),
         });
       };
-      const mustAsk = offerIssue && !!askPreference && saved.currency === 'ILS' && !!saved.customerId && !!client && !client.documentsPreference;
+      const mustAsk = offerIssue && !!askPreference && issuableCurrency(saved.currency, rules.data) && !!saved.customerId && !!client && !client.documentsPreference;
       if (mustAsk && askPreference) {
         showToast(message, { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
         askPreference({ customerId: saved.customerId!, customerName: client!.name, onAnswered: offerToast });

@@ -1,0 +1,19 @@
+app: portal
+area: documents-due
+title: To issue (Documents › To issue)
+tier: secondary
+# MUT-1868: a USD, EUR or JOD item is issuable like a shekel one while the foreign-currency feature is on.
+paths:
+  - src/hosted/pages/views/DocumentsDuePage.tsx
+  - src/hosted/pages/views/issueStartForDue.ts
+features:
+  - id: foreign-currency-issuable
+    title: A USD item in To issue opens the Issue drawer in its currency
+    tier: secondary
+    tickets: [MUT-1868]
+    steps:
+      - Open Documents › To issue with a 4,250.00 USD owed of a client in Israel
+      - Choose Issue on the row
+    expect:
+      - The row shows Issue and no reason line, and its amount reads in dollars
+      - The drawer opens with the client and the 4,250.00 line, and its totals read Total (USD)

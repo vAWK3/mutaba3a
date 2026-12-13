@@ -7,7 +7,7 @@ import { OFFERS, type OfferCatalogs, type OfferEntry } from '../billing/offer.js
 import { mailOfferOf, pilotOfferOrNothing } from '../billing/offer-read.js';
 import { runPilotEnd, type PilotEndMailRunOptions } from '../billing/pilot-end-job.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
-import { StripeGatewayError } from '../billing/stripe/gateway.js';
+import { StripeGatewayError } from '../billing/stripe/errors.js';
 import type { Mailer } from '../email/ports.js';
 import type { PushService } from '../push/service.js';
 import { ApiError } from '../errors.js';

@@ -197,6 +197,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
   // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
   'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
+  // MUT-1853: the bookkeeper's reminder to complete the business details; the existing art only (no new picture).
+  'tax-details-reminder': { mood: 'hello', header: 'spot-email', chip: 'edit' },
   // MUT-1873: the accountant can now add and edit; the existing art only.
   'office-write-notice': { mood: 'hello', header: 'spot-email', chip: 'edit' },
   // MUT-1356: a card trial's reminders (the calendar, then the clock on its last day) and its first charge; existing art only.
@@ -272,6 +274,8 @@ export const STORE_BADGES: Record<StoreId, { file: string; alt: string; width: n
 export const ART_FILES: readonly string[] = [
   ...new Set([
     ...Object.values(STORE_BADGES).map((badge) => badge.file),
+    // MUT-1852: the earlier-welcome how-to's four drawings, each with its mirrored file (scripts/mail-step-art.mjs).
+    ...[1, 2, 3, 4].flatMap((n) => [`step-record-${n}-2x.png`, `step-record-${n}-rtl-2x.png`]),
     ...(['client', 'receipt', 'insights'] as const).flatMap((chip) => (['en', 'ar'] as const).map((locale) => stepChipFor(chip, locale).file)),
     ...Object.values(LOOK).flatMap((look) => [
       ...(WIDE_HEADERS.has(look.header)

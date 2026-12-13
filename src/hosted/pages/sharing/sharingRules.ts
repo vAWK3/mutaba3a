@@ -306,6 +306,7 @@ export function downloadErrorOf(error: unknown): Line {
   if (!(error instanceof ApiError)) return { key: 'hosted.sharing.download.errors.unreachable' };
   const reason = apiErrorReason(error);
   if (error.status === 422 && reason === 'PERIOD_TOO_LARGE') return { key: 'hosted.sharing.download.errors.tooLarge' };
+  if (error.status === 422 && error.code === 'NOT_AVAILABLE') return { key: 'hosted.sharing.download.errors.gone' };
   if (error.status === 422) return { key: 'hosted.sharing.download.errors.range' };
   if (error.status === 429) return { key: 'hosted.sharing.download.errors.rate' };
   if (error.status === 404) return { key: 'hosted.sharing.download.errors.gone' };

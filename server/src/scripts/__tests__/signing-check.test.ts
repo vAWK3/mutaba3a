@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { printPdf } from '../../pdf/print.js';
+import { devDocumentSigner } from '../../issuing/pdf/sign/index.js';
 import { devSigningAuthority } from '../../issuing/pdf/sign/keys.js';
 import { signPdf } from '../../issuing/pdf/sign/pdf.js';
 import { localTimestamper } from '../../issuing/pdf/sign/timestamp.js';
@@ -22,5 +23,14 @@ describe('signing:check (MUT-1212)', () => {
     const unsigned = describeSignedPdf('plain.pdf', pdf);
     expect(unsigned.ok).toBe(false);
     expect(unsigned.line).toMatch(/^plain.pdf: NOT intact/);
+    expect(good.line).toMatch(/; level B-T$/);
+  });
+
+  it('MUT-855: prints the level and, from B-LT up, the long-term validation from the file alone', async () => {
+    const pdf = await printPdf({ content: [{ text: 'MTB3A LTV check' }], defaultStyle: { font: 'PlexLatin' } });
+    const signed = await devDocumentSigner().sign(pdf, DETAILS);
+    const line = describeSignedPdf('lt.pdf', signed);
+    expect(line).toMatchObject({ ok: true });
+    expect(line.line).toMatch(/; level B-LTA; LTV: ok$/);
   });
 });

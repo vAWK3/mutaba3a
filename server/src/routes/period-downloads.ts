@@ -38,6 +38,7 @@ import {
   SELECTION_MAX_FILES,
   SELECTION_TYPE,
   ISSUED_SELECTION_TYPE,
+  VAT_DETAILED_TYPE,
   issuedSelectionLines,
   issuedSelectionZip,
   mintTicket,
@@ -58,6 +59,7 @@ import { resolveIssuedFilter, type IssuedSelectionFilter } from '../issuing/sele
 import { ErrorEnvelopeSchema, IssuedZipTicketRequestSchema, IssuedZipTicketSchema, PeriodDownloadStreamRequestSchema, PeriodDownloadTicketQuerySchema, PeriodDownloadTicketSchema } from '../schemas.js';
 import { issuingProfileOf, renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
 import { PERSON_OR_MALAFAT } from './security.js';
+import { buildVatDetailed, vatDetailedOffer, vatDetailedProfileOf, vatPeriodOfMonths } from '../vat-periods/detailed-report.js';
 
 /**
  * MUT-314 (ADR-248): download a period of one profile, in two steps (D3).
@@ -110,11 +112,16 @@ export interface PeriodDownloadRouteOptions {
   shareLinks: boolean;
   /** MUT-1170: the issued documents' renderer and signer (hosted only); null where there is none (no copies then). */
   issuedPdf?: IssuedPdf | null;
+  /** MUT-1323 (VAT_DETAILED_REPORT): the detailed VAT report (PCN874) as `type=vat-detailed`. Absent = off: the type is refused. */
+  vatDetailed?: boolean;
   logger: Pick<Logger, 'error' | 'info'>;
 }
 
 /** A ticket for a period (not a selection). */
 type PeriodClaims = TicketClaims & { type: DownloadType };
+
+/** MUT-1323: the detailed VAT report is plain ASCII, CRLF lines (docs/operations/tax-authority/pcn874/spec.md). */
+const PCN874_MIME = 'text/plain; charset=us-ascii';
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const stripUndefined = (o: object): object => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -141,14 +148,14 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       path: '/v1/period-downloads/ticket',
       tags: ['Your data'],
       summary: 'Start a period download: its size, and a ticket for the stream',
-      description: `MUT-314 (ADR-248). Whole calendar months (\`from\`…\`to\`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. \`type=report\` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); \`type=receipts\` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) \`type=documents\`: one zip with \`receipts/\` (what the receipts zip holds), \`issued/\` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; \`issued/\` only for someone who can read the profile's issued documents, and \`estimate.issued\` counts them (0 otherwise). Over ${PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour} starts an hour: 429. Over the row cap, the zip's byte cap or (documents) ${PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments} issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.`,
+      description: `MUT-314 (ADR-248). Whole calendar months (\`from\`…\`to\`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. \`type=report\` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); \`type=receipts\` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) \`type=documents\`: one zip with \`receipts/\` (what the receipts zip holds), \`issued/\` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; \`issued/\` only for someone who can read the profile's issued documents, and \`estimate.issued\` counts them (0 otherwise). Over ${PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour} starts an hour: 429. Over the row cap, the zip's byte cap or (documents) ${PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments} issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads. Since 1.417.0 (MUT-1323, VAT_DETAILED_REPORT) \`type=vat-detailed\`: the detailed VAT report (PCN874) of the one VAT period of the profile whose months are \`from\`…\`to\` (one month, two for a bimonthly filer), once it has ended, for an Israeli licensed dealer or company that issues in MTB3A, to someone who reads its issued documents (owners, bookkeepers, accountants; never a submitter or a link). 422 NOT_AVAILABLE with details.reason NOT_LICENSED_DEALER, ISSUES_ELSEWHERE, PERIOD_OPEN or NOT_A_VAT_PERIOD otherwise; \`vatDetailed\` says what the file holds.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read'), requireScope('payments:read'), requireScope('attachments:read')] as const,
       request: { query: PeriodDownloadTicketQuerySchema },
       responses: {
         200: { description: 'The ticket', content: { 'application/json': { schema: PeriodDownloadTicketSchema } } },
         404: errorResponse('No such profile for you, or period downloads are off on this server'),
-        422: errorResponse('VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE'),
+        422: errorResponse('VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE; NOT_AVAILABLE (vat-detailed)'),
         429: errorResponse('RATE_LIMITED'),
       },
     }),
@@ -156,8 +163,10 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       const auth = sessionAuth(c);
       const query = c.req.valid('query');
       const now = c.get('now')();
+      if (query.type === VAT_DETAILED_TYPE && !options.vatDetailed) throw new ApiError('VALIDATION_FAILED', 'Unknown download type', { field: 'type' });
       await checkMintBudget(c, services.mintLimiter, `user:${auth.user.id}`);
       const range = monthRange(query, todayIn(auth.organization.timezone, now));
+      if (query.type === VAT_DETAILED_TYPE) return c.json(await mintVatDetailed(c, query.from, query.to, query.lang ?? auth.user.locale, now), 200);
       const asOf = resolveAsOf(query.asOf, now);
       const minted = await mintDownload(store, {
         pepper: settings.pepper,
@@ -236,7 +245,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       path: '/v1/period-downloads/stream',
       tags: ['Your data'],
       summary: 'Download a period: the file a ticket names',
-      description: `MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: ${XLSX_MIME} with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed \`missing\` in index.csv. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.`,
+      description: `MUT-314 (ADR-248). The ticket from GET /v1/period-downloads/ticket or POST /v1/share-links/download-ticket, in the body (a form post works: the browser's own downloader saves the file), within 120 seconds; a share link's also carries its viewer token. Access is checked again here, so a revoke after the ticket wins. The report: ${XLSX_MIME} with Content-Length. The receipts: application/zip, streamed; a receipt the bucket can't give is listed \`missing\` in index.csv. The detailed VAT report (MUT-1323): ${PCN874_MIME} with Content-Length and X-Excluded-Expenses, audited as period.vat_detailed_downloaded. 404 (one answer for every cause) for a bad, expired or no longer authorised ticket; 429 with Retry-After when this server is busy. Audited as period.downloaded.`,
       security: [],
       request: {
         // Not `required`: each validator then runs only for its own content type (a JSON call, or the portal's form).
@@ -248,7 +257,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       responses: {
         200: {
           description: 'The file, as an attachment',
-          content: { [XLSX_MIME]: { schema: { type: 'string', format: 'binary' } }, [ZIP_MIME]: { schema: { type: 'string', format: 'binary' } } },
+          content: { [XLSX_MIME]: { schema: { type: 'string', format: 'binary' } }, [ZIP_MIME]: { schema: { type: 'string', format: 'binary' } }, [PCN874_MIME]: { schema: { type: 'string', format: 'binary' } } },
         },
         303: { description: 'A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578)' },
         404: errorResponse('NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE'),
@@ -296,10 +305,87 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
    * a session (never a link or a delegated grant), on a profile that still issues and that Malafat doesn't write.
    */
   async function issuedStillReadable(c: Context<AppEnv>, claims: TicketClaims, organization: Organization): Promise<boolean> {
-    if (claims.type !== 'documents' || claims.iss !== true || claims.kind === 'link' || claims.gid) return false;
+    if (claims.type !== 'documents' || claims.iss !== true) return false;
+    return issuingStillOpen(c, claims, organization);
+  }
+
+  /** MUT-1170 / MUT-1323: a person's ticket (never a link's or a delegated grant's) on a profile that still issues here. */
+  async function issuingStillOpen(c: Context<AppEnv>, claims: TicketClaims, organization: Organization): Promise<boolean> {
+    if (claims.kind === 'link' || claims.gid) return false;
     if (!(await invoicingOn(baseStore, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')))) return false;
     // MUT-725: with MALAFAT_FIRM_ISSUING on, a Malafat firm's documents are its own (invoicingOn passed above).
     return c.get('malafatFirmIssuing') || (await profileWriterOf(baseStore, organization.id)) !== 'MALAFAT';
+  }
+
+  /**
+   * MUT-1323: the detailed VAT report's ticket. The months must be one VAT period of the profile that the file is offered
+   * for (vat-periods/detailed-report.ts); the caller must read the profile's issued documents (a submitter doesn't). The
+   * file is built here once for its counts, and again by the stream.
+   */
+  async function mintVatDetailed(c: Context<AppEnv>, from: string, to: string, lang: TicketClaims['lang'], now: Date) {
+    const auth = sessionAuth(c);
+    const profile = await vatDetailedProfileOf(store, auth.organization);
+    const offer = vatDetailedOffer(profile, vatPeriodOfMonths(profile.kind, profile.issuer?.country ?? null, from, to), todayIn(auth.organization.timezone, now));
+    if (!offer.ok) throw new ApiError('NOT_AVAILABLE', 'The detailed VAT report is not available for these months', { reason: offer.reason });
+    if (!(await issuedReadable(c))) throw new ApiError('NOT_FOUND', 'Not found');
+    const file = await buildVatDetailed(store, profile, offer.period, now);
+    const { ticket, expiresAt } = mintTicket(
+      settings.pepper,
+      {
+        type: VAT_DETAILED_TYPE,
+        kind: auth.access === 'accountant' ? 'accountant' : 'member',
+        org: auth.organization.id,
+        sub: auth.user.id,
+        from: offer.period.startDate,
+        to: offer.period.endDate,
+        asOf: now.toISOString(),
+        lang,
+        sid: auth.session?.id ?? null,
+        gid: auth.via?.grantId ?? null,
+        vatPeriod: offer.period.key,
+      },
+      now,
+    );
+    return {
+      type: 'vat-detailed' as const,
+      ticket,
+      expiresAt: expiresAt.toISOString(),
+      filename: file.filename,
+      estimate: { expenses: file.inputs, income: 0, receipts: 0, receiptBytes: 0, issued: file.sales },
+      vatDetailed: { period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded },
+    };
+  }
+
+  /**
+   * MUT-1323: the detailed VAT report itself. Offered again (the flag, the dealer, issuing here, the profile's period kind)
+   * and read under the caller's own access: never a link, a submitter or a role without expenses. Plain ASCII with
+   * Content-Length; the expenses left out are counted in X-Excluded-Expenses and the audit row.
+   */
+  async function respondVatDetailed(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, release: () => void): Promise<Response> {
+    if (!(await issuingStillOpen(c, claims, organization))) throw downloadUnavailable();
+    const now = c.get('now')();
+    const profile = await vatDetailedProfileOf(store, organization);
+    const period = vatPeriodOfMonths(profile.kind, profile.issuer?.country ?? null, claims.from?.slice(0, 7) ?? '', claims.to.slice(0, 7));
+    const offer = vatDetailedOffer(profile, period?.key === claims.vatPeriod ? period : null, todayIn(organization.timezone, now));
+    if (!offer.ok) throw downloadUnavailable();
+    const file = await buildVatDetailed(store, profile, offer.period, now);
+    await baseStore.audit.append({
+      organizationId: organization.id,
+      actorType: 'USER',
+      actorId: claims.sub,
+      action: 'period.vat_detailed_downloaded',
+      entityType: 'organization',
+      entityId: organization.id,
+      metadata: { type: claims.type, kind: claims.kind, period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded },
+      requestId: c.get('requestId'),
+    });
+    c.header('Content-Disposition', contentDisposition(file.filename));
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('X-Excluded-Expenses', String(file.excluded));
+    c.header('Content-Type', PCN874_MIME);
+    c.header('Content-Length', String(file.bytes.byteLength));
+    release();
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200);
   }
 
   /**
@@ -348,11 +434,14 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
     // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
     if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
-    if (claims.type !== 'report' && claims.type !== ISSUED_SELECTION_TYPE && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+    // MUT-1323: the detailed VAT report is a person's who sees all the profile's expenses, while the flag is on.
+    if (claims.type === VAT_DETAILED_TYPE && (!options.vatDetailed || claims.kind === 'link' || noExpenses || uploadsOnlyBy !== null)) throw downloadUnavailable();
+    if (claims.type !== 'report' && claims.type !== ISSUED_SELECTION_TYPE && claims.type !== VAT_DETAILED_TYPE && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
     const release = services.slots.tryAcquire();
     if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
     try {
       if (claims.type === ISSUED_SELECTION_TYPE) return await respondIssuedSelection(c, claims, organization, release);
+      if (claims.type === VAT_DETAILED_TYPE) return await respondVatDetailed(c, claims, organization, release);
       if (claims.type === SELECTION_TYPE) return await respondSelection(c, claims, organization, uploadsOnlyBy, release);
       return await respond(c, claims as PeriodClaims, organization, shareLinkId, release);
     } catch (error) {

@@ -37,7 +37,7 @@ function harness(people: EarlierPerson[], over: Partial<EarlierDeps> = {}, resul
     }),
     approved: true, out: (l) => out.push(l), err: (l) => err.push(l), event: (e) => events.push(e), links: LINKS, ...over,
   };
-  const run = (apply: boolean, limit: number | null = null, only: string | null = null) => runEarlierAccountsMail(deps, { apply, createdBefore: BEFORE, limit, only });
+  const run = (apply: boolean, limit: number | null = null, only: string | null = null, again = false) => runEarlierAccountsMail(deps, { apply, createdBefore: BEFORE, limit, only, again });
   return { run, sent, issued, out, err, events, claimed, people };
 }
 
@@ -124,6 +124,22 @@ describe('earlier accounts mail (MUT-1852)', () => {
     const none = harness([person('a')]);
     expect(await none.run(true, null, 'nobody@example.test')).toBe(2);
     expect(none.sent).toEqual([]);
+  });
+
+  it('--again sends a second copy to one account under a one-off key, and the account stays claimed for the full run (MUT-1852)', async () => {
+    const h = harness([person('a'), person('b')]);
+    const target = h.people[0]!.email;
+    expect(await h.run(true, null, target)).toBe(0);
+    expect(h.sent).toHaveLength(1);
+    expect(await h.run(true, null, target)).toBe(0);
+    expect(h.sent).toHaveLength(1);
+    expect(await h.run(true, null, target, true)).toBe(0);
+    expect(h.sent).toHaveLength(2);
+    expect(h.sent[1]!.key).toMatch(/:again:\d+$/);
+    expect(h.sent[1]!.key.startsWith(h.sent[0]!.key)).toBe(true);
+    h.sent.length = 0;
+    await h.run(true);
+    expect(h.sent.map((m) => m.to)).toEqual([h.people[1]!.email]);
   });
 });
 

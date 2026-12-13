@@ -118,6 +118,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference.
   'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 5, auto: 2 },
+  'src/hosted/components/issuing/RateOverridePopover.tsx': { ltr: 1 }, // MUT-1868: the rate is typed digits
+  'src/hosted/components/issuing/ShekelEquivalent.tsx': { auto: 1 }, // MUT-1868: the rate row mixes a word, digits and a date
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
   'src/hosted/components/SendDocumentDrawer.tsx': { ltr: 2 }, // MUT-1411: the address to send to (B)
   'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 2, auto: 2 }, // MUT-1412: registration numbers (B) and names (D) in the read view

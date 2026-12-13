@@ -291,8 +291,16 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.136.0': 'b52e6b91cd92486110e9f449c5d517ce519428f3eaad4539f51267fcca752604',
   // MUT-1852 (epic MUT-466): `serverEvents` documents earlier_mail_sent (audience, locale), the one-time mail to earlier accounts.
   '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
-  // MUT-1873 (epic MUT-1368): `serverEvents` documents office_write_notice_sent (locale), the one-time notice to client owners. 2.138.0 is MUT-1853's.
-  '2.139.0': '303004f5ba192f8a03275b0ff2bfb0f21e51138347abfb256b77ad41d906b2cb',
+  // MUT-667 (epic MUT-566, ADR-544): document_issued gains currency_kind and rate_source; document_issue_refused gains currency_kind and the currency_not_supported / fx_rate_* codes; fx_rate_overridden (currency_kind, direction, far).
+  '2.138.0': '928a229e5e2758c6429ffb3e8ebc062243d8c51b4562b535a00eb1e891942b22',
+  // MUT-1866 (epic MUT-566, ADR-544): document_issued and document_issue_refused gain vat_treatment; the refusal codes gain zero_rated_needs_foreign_customer and vat_treatment_not_applicable; customer_saved gains foreign.
+  '2.139.0': '300a0c32f49774193d5e4293fc4cc536e3ac17aea22d61556df126df3d35a3c4',
+  // MUT-1853 (epic MUT-1401, ADR-541): tax details required: document_issue_refused.code += customer_tax_id_required, profile_tax_details_required; customer_saved += tax_id_added, abroad, where; tax_identity_answered.at += issue; customer_tax_id_required_shown, tax_details_required_shown, tax_details_owner_reminded, tax_details_reminder_opened; serverEvents.issuing_refused.reason += customer_tax_id_required. Renumbered onto MUT-1866's 2.139.0; `abroad` dropped, customer_saved.foreign (MUT-1866) says it.
+  '2.140.0': 'e4257e7b5eeffe448df9b51090b56b4f9d6ae8b15d9dc8b12d858be981fae933',
+  // MUT-1323 (epic MUT-566): period_downloaded.file gains vat_detailed (the detailed VAT report, PCN874).
+  '2.141.0': 'e4feb28629721b5ab54788ca38adbce1c0af0ff8e29c1412ec676c32a24f32d7',
+  // MUT-1873 (epic MUT-1368): `serverEvents` documents office_write_notice_sent (locale), the one-time notice to client owners.
+  '2.142.0': '7cf464ef6e7317484cf91bba4f24e39ecf6072885b478b7d1714da2d087fa983',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -545,6 +553,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
       expenses_place_opened: ['ios', 'android'],
       customer_statement_opened: ['ios', 'android'],
+      customer_tax_id_required_shown: ['portal', 'ios', 'android'],
+      tax_details_required_shown: ['portal', 'ios', 'android'],
+      tax_details_owner_reminded: ['portal', 'ios', 'android'],
+      tax_details_reminder_opened: ['portal', 'ios', 'android'],
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],
@@ -648,6 +660,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       period_downloaded: ['portal', 'ios', 'android'],
       document_issued: ['portal', 'ios', 'android'],
       document_issue_refused: ['portal', 'ios', 'android'],
+      // MUT-667 (contract 2.138.0): the person's own exchange rate saved in the issue drawer.
+      fx_rate_overridden: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
@@ -829,7 +843,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {
@@ -890,8 +904,15 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       paid_other: 'boolean',
       cash_change: 'boolean',
       cash_limit_warned: 'boolean',
+      // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
+      currency_kind: ['base', 'foreign'],
+      rate_source: ['official', 'issuer'],
+      // MUT-1866 (2.139.0): export at 0% VAT.
+      vat_treatment: ['standard', 'zero_rated_export'],
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
+    expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
+    expect(shape('fx_rate_overridden')).toEqual({ currency_kind: ['foreign'], direction: ['up', 'down', 'none'], far: 'boolean' });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
     expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });

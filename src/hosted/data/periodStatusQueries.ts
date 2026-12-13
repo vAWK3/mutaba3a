@@ -75,3 +75,24 @@ export function useUpdateReminderPrefs() {
     onError: () => queryClient.invalidateQueries({ queryKey: REMINDER_PREFS_KEY }),
   });
 }
+
+/**
+ * MUT-1323: the latest ended VAT period whose detailed VAT report (PCN874) the owner may download, or null: not offered
+ * (VAT_DETAILED_REPORT off, not a licensed dealer or company issuing here), or not the owner's to read. Read whatever the
+ * reminders' switch, so its own key.
+ */
+export function useOwnerVatDetailed(profileId: string) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'vatDetailed'),
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }): Promise<Schemas['VatDetailedPeriod'] | null> => {
+      try {
+        return (await api.periodStatus(profileId, signal)).vatDetailed ?? null;
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+        throw error;
+      }
+    },
+  });
+}

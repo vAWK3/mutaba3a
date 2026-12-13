@@ -220,6 +220,8 @@ export const ERROR_CODES = {
    */
   ADDRESS_NOT_ACCEPTING: 410,
   VALIDATION_FAILED: 422,
+  /** MUT-1323: the detailed VAT report isn't offered for these months; `details.reason` NOT_LICENSED_DEALER, ISSUES_ELSEWHERE, PERIOD_OPEN or NOT_A_VAT_PERIOD. */
+  NOT_AVAILABLE: 422,
   /** MUT-1233: a product-news draft needs a subject and a body in Arabic and English before it can be approved; `details.problems` names the languages. */
   PRODUCT_NEWS_INCOMPLETE: 422,
   /** MUT-980: a message body has a currency sign or code beside a number (no amounts in messages, ADR-159 §5). */

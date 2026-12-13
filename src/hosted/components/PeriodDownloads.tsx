@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { Button } from '../../components/ui/Button';
-import type { PeriodDownloadTicket, PeriodDownloadType } from '../api/client';
+import type { PeriodDownloadTicket, ProfileDownloadType } from '../api/client';
 import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem, type Mint } from '../data/periodDownload';
 
 /**
@@ -15,6 +15,8 @@ import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, notePressed, submitDownlo
  * Used by the client book (a profile mint) and a share link's page (the link's mint).
  * MUT-578: a post the stream refused comes back to this page with `#download-error=…`; the panel opens with that problem
  * in the slot of the file that was pressed (the report when unknown), as the alert it already uses for a refused mint.
+ * MUT-1323: a client book also offers the detailed VAT report (PCN874) of the client's latest ended VAT period, as a
+ * third row named with its own months (`vatDetailed`); a share link never has it.
  */
 
 /** A new `asOf` and when the panel took it (event handlers only, never during render). */
@@ -28,29 +30,40 @@ function isStale(window: { openedAt: number }): boolean {
 }
 
 type Slot = { kind: 'loading' } | { kind: 'ready'; ticket: PeriodDownloadTicket; mintedAt: number; spent: boolean } | { kind: 'problem'; problem: DownloadProblem };
-const TYPES: readonly PeriodDownloadType[] = ['report', 'receipts'];
+const PERIOD_TYPES = ['report', 'receipts'] as const;
+
+/** MUT-1323: the detailed VAT report's row: its period in words, and its own mint (the period's months, not the panel's). */
+export interface VatDetailedDownload {
+  label: string;
+  mint: (asOf: string) => Promise<PeriodDownloadTicket>;
+}
 
 interface PeriodDownloadsProps {
   mint: Mint;
   viewerToken?: string;
+  vatDetailed?: VatDetailedDownload | null;
   /** Called once a file's form went to the stream (the period_downloaded count). */
-  onDownloaded: (type: PeriodDownloadType) => void;
+  onDownloaded: (type: ProfileDownloadType) => void;
 }
 
-export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownloadsProps) {
+const loadingSlots = (): Record<ProfileDownloadType, Slot> => ({ report: { kind: 'loading' }, receipts: { kind: 'loading' }, 'vat-detailed': { kind: 'loading' } });
+
+export function PeriodDownloads({ mint, viewerToken, vatDetailed, onDownloaded }: PeriodDownloadsProps) {
   const { t } = useLanguage();
+  const types: readonly ProfileDownloadType[] = vatDetailed ? [...PERIOD_TYPES, 'vat-detailed'] : PERIOD_TYPES;
   // MUT-578: read once on the first render (the address is stripped as it is read), so the panel opens already showing it.
-  const [refusal] = useState(() => takeRefusedDownload(TYPES, 'report'));
+  const [refusal] = useState(() => takeRefusedDownload(types, 'report'));
   const [open, setOpen] = useState<{ asOf: string; openedAt: number } | null>(() => (refusal ? freshWindow() : null));
-  const [slots, setSlots] = useState<Record<PeriodDownloadType, Slot>>(() => ({
-    report: refusal?.slot === 'report' ? { kind: 'problem', problem: refusal.problem } : { kind: 'loading' },
-    receipts: refusal?.slot === 'receipts' ? { kind: 'problem', problem: refusal.problem } : { kind: 'loading' },
-  }));
+  const [slots, setSlots] = useState<Record<ProfileDownloadType, Slot>>(() => {
+    const initial = loadingSlots();
+    if (refusal) initial[refusal.slot as ProfileDownloadType] = { kind: 'problem', problem: refusal.problem };
+    return initial;
+  });
 
   /** Mints one file into its slot; a stale `asOf` (422 AS_OF) is taken again once. Returns the ticket, or null. */
-  async function mintInto(type: PeriodDownloadType, asOf: string, retried = false): Promise<PeriodDownloadTicket | null> {
+  async function mintInto(type: ProfileDownloadType, asOf: string, retried = false): Promise<PeriodDownloadTicket | null> {
     try {
-      const ticket = await mint(type, asOf);
+      const ticket = type === 'vat-detailed' ? await vatDetailed!.mint(asOf) : await mint(type, asOf);
       setSlots((current) => ({ ...current, [type]: { kind: 'ready', ticket, mintedAt: Date.now(), spent: false } }));
       return ticket;
     } catch (error) {
@@ -67,21 +80,21 @@ export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownl
 
   const minted = useRef(false);
   useEffect(() => {
-    // The other file's ticket, so its size shows beside the refused one; minted once.
+    // The other files' tickets, so their sizes show beside the refused one; minted once.
     if (!refusal || !open || minted.current) return;
     minted.current = true;
-    void mintInto(TYPES.find((type) => type !== refusal.slot)!, open.asOf);
+    for (const type of types) if (type !== refusal.slot) void mintInto(type, open.asOf);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
 
   function openPanel() {
     const window = freshWindow();
     setOpen(window);
-    setSlots({ report: { kind: 'loading' }, receipts: { kind: 'loading' } });
-    for (const type of TYPES) void mintInto(type, window.asOf);
+    setSlots(loadingSlots());
+    for (const type of types) void mintInto(type, window.asOf);
   }
 
-  async function download(type: PeriodDownloadType) {
+  async function download(type: ProfileDownloadType) {
     if (!open) return;
     // Open past 20 hours: a new asOf for this and later downloads (the estimates are minted again with it)
     let asOf = open.asOf;
@@ -109,21 +122,30 @@ export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownl
   }
   return (
     <section className="hp-downloads hp-downloads-open" aria-label={t('hosted.clientBooks.download.label')}>
-      {TYPES.map((type) => (
-        <DownloadRow key={type} type={type} slot={slots[type]} onDownload={() => void download(type)} />
+      {types.map((type) => (
+        <DownloadRow key={type} type={type} slot={slots[type]} vatLabel={vatDetailed?.label} onDownload={() => void download(type)} />
       ))}
     </section>
   );
 }
 
-function DownloadRow({ type, slot, onDownload }: { type: PeriodDownloadType; slot: Slot; onDownload: () => void }) {
+const ROW_LABELS: Record<ProfileDownloadType, string> = {
+  report: 'hosted.clientBooks.download.report',
+  receipts: 'hosted.clientBooks.download.receipts',
+  'vat-detailed': 'hosted.clientBooks.download.vatDetailed',
+};
+
+function DownloadRow({ type, slot, vatLabel, onDownload }: { type: ProfileDownloadType; slot: Slot; vatLabel: string | undefined; onDownload: () => void }) {
   const { t, language } = useLanguage();
   const tp = useTp();
-  const label = t(type === 'report' ? 'hosted.clientBooks.download.report' : 'hosted.clientBooks.download.receipts');
+  const label = t(ROW_LABELS[type]);
   const estimate = slot.kind === 'ready' ? slot.ticket.estimate : null;
+  const excluded = slot.kind === 'ready' ? (slot.ticket.vatDetailed?.excluded ?? 0) : 0;
   const detail = !estimate
     ? null
-    : type === 'report'
+    : type === 'vat-detailed'
+      ? [vatLabel, excluded > 0 ? tp('hosted.clientBooks.download.vatExcluded', excluded) : null].filter(Boolean).join(' · ')
+      : type === 'report'
       ? tp('hosted.clientBooks.download.entries', estimate.expenses + estimate.income)
       : estimate.receipts === 0
         ? t('hosted.clientBooks.download.noReceipts')

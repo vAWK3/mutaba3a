@@ -67,6 +67,8 @@ if (!url) {
     'pilot_end_notices',
     // MUT-1093: ECB rates by day are public reference data (no profile, no person).
     'fx_daily_rates',
+    // MUT-667: Bank of Israel representative rates are public reference data (no profile, no person).
+    'representative_rates',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
     'share_link_viewers',
     // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.

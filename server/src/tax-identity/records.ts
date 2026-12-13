@@ -1,6 +1,7 @@
 import type { SealedIdNumber } from '../repositories/ports.js';
 import type { FieldChanges } from './business-type.js';
 import type { TaxIdentityPlainValues } from './plan-write.js';
+import type { TaxIdentityIssuingFacts } from './required.js';
 
 /** MUT-1406 (ADR-474): a business profile's tax identity as stored (`profile_tax_identities`). */
 export interface TaxIdentityRecord extends TaxIdentityPlainValues, SealedIdNumber {
@@ -10,6 +11,8 @@ export interface TaxIdentityRecord extends TaxIdentityPlainValues, SealedIdNumbe
   answeredByUserId: string | null;
   laterAt: Date | null;
   ownerSeenAt: Date | null;
+  /** MUT-1853 (ADR-541, Q4): a bookkeeper last reminded the owners to complete these details. */
+  ownerRemindedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -58,6 +61,16 @@ export interface TaxIdentityRepository {
   markLater(organizationId: string, at: Date): Promise<TaxIdentityRecord>;
   /** The owner opened Business details: stamps `ownerSeenAt` (the row is created when absent). The version stays. */
   markOwnerSeen(organizationId: string, at: Date): Promise<TaxIdentityRecord>;
+  /**
+   * MUT-1853 (ADR-541): what issuing reads of a profile's identity (whether each number is there, never a number) and the
+   * last owner reminder; null when the profile has no row. A read any principal that may issue on the profile makes.
+   */
+  issuingFactsOf(organizationId: string): Promise<(TaxIdentityIssuingFacts & { ownerRemindedAt: Date | null }) | null>;
+  /**
+   * MUT-1853 (Q4): stamps `ownerRemindedAt` = `at` unless a reminder was stamped after `since` (the row is created when
+   * absent). `claimed` false = one was already sent in the window; `remindedAt` is the stamp that stands. Atomic.
+   */
+  claimOwnerReminder(organizationId: string, at: Date, since: Date): Promise<{ claimed: boolean; remindedAt: Date }>;
   /** Rows with no ID and no company number whose issuer number is a person's (not 51, 52 or 58), by profile id. */
   listIdBackfill(after: string | null, limit: number): Promise<TaxIdentityIdBackfill[]>;
   /** Seals the backfilled ID onto a row that still has none and no company number; false when it already has one. */

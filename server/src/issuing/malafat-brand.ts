@@ -43,7 +43,8 @@ export function brandedIssuer(issuer: IssuerDetailsRecord, pack: BrandPackRecord
 }
 
 export interface MissingItem {
-  item: 'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering' | 'footer';
+  /** MUT-1853: `taxIdentity` = the profile's tax identity in MTB3A (Business details) lacks what issuing needs; no Malafat link. */
+  item: 'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering' | 'footer' | 'taxIdentity';
   source: 'brand' | 'invoicing';
   /** False for what does not stop issuing (a footer too long to print). */
   required: boolean;
@@ -51,10 +52,11 @@ export interface MissingItem {
   fixUrl?: string;
 }
 
-const TAB: Record<MissingItem['item'], string> = { firmName: 'identity', address: 'identity', footer: 'documents', vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing' };
+/** Malafat's tab for each item; `taxIdentity` has none (it is fixed in MTB3A), so it never gets a `fixUrl`. */
+const TAB: Record<MissingItem['item'], string | null> = { firmName: 'identity', address: 'identity', footer: 'documents', vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing', taxIdentity: null };
 
 /** What a managed firm still lacks to issue in `language` (required items first), from the pack and the invoicing items. */
-export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string): MissingItem[] {
+export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string, taxIdentityGaps: readonly string[] = []): MissingItem[] {
   const identity = pack ? brandIdentityFor(pack, language) : { firmName: null, address: null };
   const out: MissingItem[] = [];
   if (!identity.firmName && !issuer?.legalName.trim()) out.push({ item: 'firmName', source: 'brand', required: true });
@@ -62,6 +64,8 @@ export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<Iss
   if (!issuer?.vatId) out.push({ item: 'vatId', source: 'invoicing', required: true });
   if (!issuer?.dealerType) out.push({ item: 'dealerType', source: 'invoicing', required: true });
   if (!setup?.numberingAnsweredAt) out.push({ item: 'numbering', source: 'invoicing', required: true });
+  // MUT-1853 (ADR-541): the firm's tax identity lives in MTB3A; only TAX_DETAILS_REQUIRED passes gaps here.
+  if (taxIdentityGaps.length > 0) out.push({ item: 'taxIdentity', source: 'invoicing', required: true });
   if (pack?.footerTooLong) out.push({ item: 'footer', source: 'brand', required: false });
   return out;
 }
@@ -71,7 +75,9 @@ export function withFixUrls(items: readonly MissingItem[], links: BrandPackRecor
   if (!links) return [...items];
   return items.map((i) => {
     const template = i.source === 'brand' ? links.brand : links.invoicing;
-    const url = fillTemplate(template, TAB[i.item], i.item);
+    const tab = TAB[i.item];
+    if (tab === null) return i;
+    const url = fillTemplate(template, tab, i.item);
     if (!url) return i;
     if (returnTo) url.searchParams.set('returnTo', returnTo);
     return { ...i, fixUrl: url.toString() };

@@ -1,4 +1,5 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
+import { BOI_RATES_DEFAULT_URL } from './jurisdictions/il/representative-rate.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -93,6 +94,13 @@ const envSchema = z.object({
     .default('https://api.frankfurter.dev/v1/latest'),
   FX_RATES_TTL_MINUTES: z.coerce.number().int().min(15).max(1440).default(240),
   FX_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(3000),
+  /** MUT-667 (ADR-544): the Bank of Israel SDMX endpoint for representative rates (a foreign-currency document's shekel equivalent). */
+  BOI_RATES_URL: z
+    .string()
+    .url()
+    .refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)')
+    .default(BOI_RATES_DEFAULT_URL),
+  BOI_RATES_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(5000),
   /** MUT-642: Israel's open-data CKAN `datastore_search` (data.gov.il) and the two registries' resource ids. */
   DATA_GOV_IL_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').default('https://data.gov.il/api/3/action/datastore_search'),
   DATA_GOV_IL_COMPANIES_RESOURCE: z.string().min(1).default('f004176c-b85f-4542-8901-7b3176f9a054'),
@@ -154,6 +162,7 @@ const envSchema = z.object({
   TWO_FACTOR_ISSUING_GATE_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // MUT-1151 (ADR-420): failed sign-ins in 10 minutes that open a credential-stuffing incident and page the operator.
   ATTACK_IP_FAILURES: z.coerce.number().int().min(5).max(10_000).default(30),
+  ATTACK_CALLBACK_FAILURES: z.coerce.number().int().min(3).max(10_000).default(10),
   ATTACK_SITE_FAILURES: z.coerce.number().int().min(20).max(100_000).default(200),
   /**
    * MUT-736 (ADR-282): every business profile issues invoices, receipts and credit notes, with no operator grant; /v1/me
@@ -493,6 +502,13 @@ const envSchema = z.object({
    */
   BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1853 (epic MUT-1401, ADR-541): tax details are required. On, /v1/me names `tax_details_required`; a business
+   * customer is created (or switched to Business) only with its number, and gets a tax invoice, invoice-receipt or credit
+   * note only with it; a business profile issues only once its tax identity is complete; a bookkeeper may remind the
+   * owners. Off (the default): none of it. Turn on only after the phone build with MUT-1857/1858 is live (before-release.md).
+   */
+  TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
@@ -566,6 +582,8 @@ const envSchema = z.object({
   INBOUND_HMAC_SECRET: z.string().min(32, 'at least 32 characters').optional(),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1323: the detailed VAT report (PCN874) as a period download. Off: the type is refused and never offered. On in production only after the Tax Authority's checker accepts the fixture (AC6). */
+  VAT_DETAILED_REPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -879,6 +897,13 @@ const envSchema = z.object({
     .refine((value) => /^https?:\/\//.test(value), 'must be an http(s) URL')
     .optional(),
   ISSUING_SIGNING_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
+  /**
+   * MUT-855 (PAdES, design D1): the level issued-document signatures leave at. B-LT (default) adds a DSS with the
+   * revocation data of the signer's and the time-stamp authority's chains, read from the URLs in the certificates;
+   * B-T is the kill switch (MUT-641's signature and time-stamp only) if a revocation source misbehaves. MUT-1865:
+   * B-LTA (default) adds a document time-stamp after the DSS, and the DSS for its authority; B-LT stops before it.
+   */
+  ISSUING_SIGNATURE_LEVEL: z.enum(['B-T', 'B-LT', 'B-LTA']).default('B-LTA'),
 });
 
 const APP_ASSOCIATION_KEYS = ['APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'ANDROID_PACKAGE_NAME', 'ANDROID_SHA256_FINGERPRINTS'] as const;

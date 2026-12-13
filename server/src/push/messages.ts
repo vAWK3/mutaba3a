@@ -61,7 +61,11 @@ const REPLY_TITLE: Record<UserLocale, string> = { ar: 'رد من دعم MTB3A', 
 const supportAlertCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: ALERT_STAGE[locale][Math.min(ALERT_STAGE[locale].length - 1, Math.max(0, Math.trunc(v.stage ?? 0)))]!, body: categoryOf(locale, v) });
 const supportReplyCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: REPLY_TITLE[locale], body: categoryOf(locale, v) });
 
-const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
+type Names = Readonly<Record<string, string>>;
+/** MUT-1853: "‹profile›: " before the line, or nothing when no name was given. */
+const profileLead = (n: Names) => (n.profile?.trim() ? `${n.profile.trim()}: ` : '');
+
+const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   // MUT-981 (epic MUT-977, copy deck MUT-979): a lock screen shows only that a message came; never its text or a name.
   accountant_message: {
@@ -85,6 +89,13 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     ar: () => ({ title: AR_TITLE, body: 'إيصالاتك جاهزة للمراجعة' }),
     en: () => ({ title: EN_TITLE, body: 'Your receipts are read and ready to check' }),
     he: () => ({ title: HE_TITLE, body: 'הקבלות שלך נקראו ומוכנות לבדיקה' }),
+  },
+  // MUT-1853 (Q4): a bookkeeper's reminder to the owners. Names the profile (Basel, 2026-12-12, as MUT-1814/1815 reversed
+  // ADR-352 for these senders); never the bookkeeper. data.profileId opens Business details.
+  tax_details_reminder: {
+    ar: (_v, n) => ({ title: AR_TITLE, body: `${profileLead(n)}أكمِل تفاصيل المصلحة للإصدار` }),
+    en: (_v, n) => ({ title: EN_TITLE, body: profileLead(n) ? `${profileLead(n)}complete the business details to issue` : 'Complete the business details to issue' }),
+    he: (_v, n) => ({ title: HE_TITLE, body: `${profileLead(n)}השלימו את פרטי העסק כדי להפיק` }),
   },
   accountant_accepted: {
     ar: () => ({ title: AR_TITLE, body: 'محاسبك قبل الدعوة' }),
@@ -143,7 +154,7 @@ const CHECKIN: Record<UserLocale, Record<1 | 2 | 3, PushCopy>> = {
 };
 const checkinCopy = (locale: UserLocale) => (v: Vars): PushCopy => CHECKIN[locale][v.variant === 2 || v.variant === 3 ? v.variant : 1];
 
-export function renderPush(kind: PushKind, vars: Vars, locale: UserLocale): PushCopy {
+export function renderPush(kind: PushKind, vars: Vars, locale: UserLocale, names: Names = {}): PushCopy {
   const copy = COPY[kind];
-  return copy[locale](vars);
+  return copy[locale](vars, names);
 }
