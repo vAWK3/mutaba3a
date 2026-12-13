@@ -10355,7 +10355,7 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 
 **Consequences.** A phone left on a desk shows who wrote; the person can turn previews off in the OS. No phone change: the server writes the push's words. **Reversible:** pass no `names` and the copy is the generic line again.
 
-## ADR-550: Internal notes on issued documents are their own rows, read by nothing that leaves MTB3A (MUT-1599, epic MUT-1586), 2026-12-13
+## ADR-551: Internal notes on issued documents are their own rows, read by nothing that leaves MTB3A (MUT-1599, epic MUT-1586), 2026-12-13
 
 **Context.** People working on the books want notes on an issued document that the customer never sees; `issued_documents.notes` is the printed note and is part of the legal record (INSERT-only).
 
