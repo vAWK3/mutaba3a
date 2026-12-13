@@ -363,8 +363,9 @@ export interface IssuedPdf {
    * MUT-641 (ADR-265): signs a document's PDF before it leaves (every copy and the original; never the draft preview).
    * Null when this server has no signer: the routes then answer 503 SIGNING_NOT_CONFIGURED rather than send a file
    * that isn't the legal original. A rejection is a signing outage: 503 SIGNING_UNAVAILABLE, nothing sent.
+   * MUT-855: `original` marks the copy kept as the original, which refuses rather than leave without long-term data.
    */
-  sign: ((doc: IssuedDocumentRecord, pdf: Uint8Array, signedAt: Date) => Promise<Uint8Array>) | null;
+  sign: ((doc: IssuedDocumentRecord, pdf: Uint8Array, signedAt: Date, options?: { original?: boolean }) => Promise<Uint8Array>) | null;
   /** MUT-641: told when a signing failed (the key, the time-stamp authority), so an outage is seen. */
   signingFailed?(details: { organizationId: string; documentId: string; error: unknown }): void;
   /** MUT-646: whether the PDF engine can draw this logo (checked once, at upload). */
@@ -1586,7 +1587,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const signingResponse = {
       503: {
         description:
-          'MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE).',
+          'MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE, CERTIFICATE_REVOKED).',
         content: { 'application/json': { schema: ErrorEnvelopeSchema } },
       },
     } as const;
@@ -1618,10 +1619,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
      * that isn't the certificate's) is SIGNING_NOT_CONFIGURED with its reason, since trying again won't help; anything
      * else (KMS or the time-stamp authority down, after one retry inside the signer) is SIGNING_UNAVAILABLE.
      */
-    async function signed(c: Context<AppEnv>, doc: IssuedDocumentRecord, bytes: Uint8Array, retry: string): Promise<Uint8Array> {
+    async function signed(c: Context<AppEnv>, doc: IssuedDocumentRecord, bytes: Uint8Array, retry: string, original = false): Promise<Uint8Array> {
       const sign = signer();
       try {
-        return await sign(doc, bytes, c.get('now')());
+        return await sign(doc, bytes, c.get('now')(), { original });
       } catch (error) {
         issuedPdf?.signingFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
         // Duck-typed: the signer's error class is Node-only and this file also runs in the browser (it has no PDFs there).
@@ -1660,7 +1661,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const asCopy = async () => signed(c, doc, await render('COPY')(), 'Try again shortly with the same Idempotency-Key to get the same copy.');
       const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
       if (keeper !== null) return keeper === copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : asCopy();
-      const bytes = await signed(c, doc, await render('ORIGINAL')(), 'Try again shortly: the next produced copy is still the original.');
+      const bytes = await signed(c, doc, await render('ORIGINAL')(), 'Try again shortly: the next produced copy is still the original.', true);
       const kept = await store.issuing.keepOriginalPdf(doc.organizationId, doc.id, { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), copyIndex }, c.get('now')());
       if (!kept) throw new ApiError('NOT_FOUND', 'No such document');
       return kept.copyIndex === copyIndex ? kept.bytes : asCopy();

@@ -1289,7 +1289,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-640: hosted only; the signed-out portal's local app passes none.
     issuedPdf: {
       render: (doc, options) => renderIssuedDocumentPdf(doc, options, { lookV2: deps.documentLookV2 === true }),
-      sign: deps.documentSigner ? (doc, pdf, signedAt) => deps.documentSigner!.sign(pdf, signatureDetailsOf(doc, signedAt)) : null,
+      sign: deps.documentSigner ? (doc, pdf, signedAt, options) => deps.documentSigner!.sign(pdf, signatureDetailsOf(doc, signedAt), options) : null,
       signingFailed: ({ organizationId, documentId, error }) => deps.logger.error({ organizationId, documentId, err: error, signer: deps.documentSigner?.kind }, 'issued document could not be signed; nothing was sent'),
       logoPrints,
       logoFailed: ({ organizationId, documentId, error }) => deps.logger.warn({ organizationId, documentId, err: error }, 'issued document printed without its logo'),

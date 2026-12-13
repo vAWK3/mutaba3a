@@ -7,7 +7,7 @@ export class SigningSetupError extends Error {
   constructor(
     message: string,
     /** Machine-readable, for the 503's details.reason. */
-    readonly reason: 'CERTIFICATE_NOT_VALID' | 'KEY_MISMATCH' | 'CHAIN_INVALID' | 'KEY_ALGORITHM' | 'SIGNATURE_TOO_LARGE' | 'KEY_UNAVAILABLE',
+    readonly reason: 'CERTIFICATE_NOT_VALID' | 'KEY_MISMATCH' | 'CHAIN_INVALID' | 'KEY_ALGORITHM' | 'SIGNATURE_TOO_LARGE' | 'KEY_UNAVAILABLE' | 'CERTIFICATE_REVOKED',
   ) {
     super(message);
     this.name = 'SigningSetupError';
