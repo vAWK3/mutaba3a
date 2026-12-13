@@ -23,7 +23,7 @@ async function signedOut(taxDetailsRequired: boolean) {
     app.fetch(
       new Request(`http://local${path}`, {
         method: init.method ?? 'GET',
-        headers: { Authorization: `Bearer ${token}`, ...profile, 'Content-Type': 'application/json', ...(init.method === 'POST' ? { 'Idempotency-Key': `tax-${++key}` } : {}) },
+        headers: { Authorization: `Bearer ${token}`, ...profile, 'Content-Type': 'application/json', ...(init.method === 'POST' ? { 'Idempotency-Key': `tax-details-${++key}` } : {}) },
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       }),
     );
@@ -35,9 +35,9 @@ async function signedOut(taxDetailsRequired: boolean) {
 describe('MUT-1853 signed out (local mode)', () => {
   it('on: names the feature; a business at home needs its number, abroad it keeps its country', async () => {
     const { call, me } = await signedOut(true);
-    expect(me.features).toContain('tax_details_required');
+    expect(me.user.features).toContain('tax_details_required');
     const refused = await call('/v1/customers', { method: 'POST', body: { name: 'Acme', kind: 'BUSINESS' } });
-    expect(refused.status).toBe(422);
+    expect(refused.status, JSON.stringify(await refused.clone().json())).toBe(422);
     expect(((await refused.json()) as Loose).error.details).toMatchObject({ field: 'taxId', reason: 'TAX_ID_REQUIRED' });
     const abroad = await call('/v1/customers', { method: 'POST', body: { name: 'Berlin GmbH', kind: 'BUSINESS', taxIdCountry: 'DE' } });
     expect(abroad.status).toBe(201);
@@ -46,9 +46,9 @@ describe('MUT-1853 signed out (local mode)', () => {
 
   it('off: a business saves without a number, as before', async () => {
     const { call, me } = await signedOut(false);
-    expect(me.features).not.toContain('tax_details_required');
+    expect(me.user.features).not.toContain('tax_details_required');
     const saved = await call('/v1/customers', { method: 'POST', body: { name: 'Acme', kind: 'BUSINESS' } });
-    expect(saved.status).toBe(201);
+    expect(saved.status, JSON.stringify(await saved.clone().json())).toBe(201);
     expect(await saved.json()).toMatchObject({ taxIdCountry: null });
   });
 

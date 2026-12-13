@@ -52,8 +52,10 @@ describe('the flag', () => {
     for (const on of [true, false]) {
       const h = harness(on);
       const p = await person(h);
-      const me = await read(await h.app.request('/v1/me', { headers: p.auth }));
-      expect(me.features.includes('tax_details_required')).toBe(on);
+      const res = await h.app.request('/v1/me', { headers: p.auth });
+      const me = await read(res);
+      expect(res.status, JSON.stringify(me).slice(0, 300)).toBe(200);
+      expect(me.user.features.includes('tax_details_required')).toBe(on);
     }
   });
 });
