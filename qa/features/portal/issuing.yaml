@@ -106,3 +106,13 @@ features:
       - Read the label of the notes field in the drawer
     expect:
       - The field is labelled ملاحظات, not a key name, and the console holds no "Translation not a string" warning
+  - id: client-country-set-in-details
+    title: A country set in the client's details is never asked again on the invoice, and the question saves only the country
+    tier: secondary
+    tickets: [MUT-1958]
+    steps:
+      - Open the page of a client whose country is Australia, choose Add details, choose Israel in Country and Save
+      - Open To issue and choose Issue on a USD owed of that client
+    expect:
+      - The save sends country IL (never null)
+      - The drawer shows the totals with no Where is the client based question

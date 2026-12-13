@@ -257,7 +257,11 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const countryAfter = body.country !== undefined ? validCountry(body.country) : (current?.country ?? null);
       if (body.country !== undefined) patch.country = countryAfter;
       if (body.taxId !== undefined) patch.taxId = taxIdFor(body.taxId, countryAfter);
-      else if (current?.taxId && body.country !== undefined) patch.taxId = taxIdFor(current.taxId, countryAfter);
+      else if (current?.taxId && body.country !== undefined) {
+        // MUT-1958: re-read against the new country (a move home with a foreign number is 422), but write it only when it changes.
+        const reread = taxIdFor(current.taxId, countryAfter);
+        if (reread !== current.taxId) patch.taxId = reread;
+      }
       if (current && touchesTax) {
         // Q6: only a real change is held to the rule (a switch to Business, a number cleared or a move home); a form that
         // sends the same kind back while editing the phone saves as before.

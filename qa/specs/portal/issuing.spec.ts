@@ -260,3 +260,24 @@ test('the issue drawer labels its Notes field in Arabic with no missing-translat
     expect(warnings).toEqual([]);
   });
 });
+
+/** MUT-1958: Israel chosen in the client's details saves as IL (null is "no country", which the drawer asks about). */
+test('a country set in the client details is not asked again on the invoice', { tag: '@portal.issuing.client-country-set-in-details' }, async ({ page, step }) => {
+  const api = world('AU');
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the page of a client whose country is Australia, choose Add details, choose Israel in Country and Save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`);
+    await page.getByRole('button', { name: 'Add details' }).click();
+    await page.getByLabel('Country').selectOption({ label: 'Israel' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))?.body).toMatchObject({ country: 'IL' });
+  });
+
+  await step('Open To issue and choose Issue on a USD owed of that client', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
+    await expect(drawer.getByTestId('country-ask')).toHaveCount(0);
+  });
+});
