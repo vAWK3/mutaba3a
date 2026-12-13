@@ -117,11 +117,11 @@ export function LandingPage() {
           visual={<RecordPaymentMock />}
           flip
         />
-        {/* MUT-1874: no picture until the landing-cheques scene is delivered (Claude Design). */}
         <ChapterSection
           part="chapter-cheques"
           title={t('landing.chapters.cheques.title')}
           body={t('landing.chapters.cheques.body')}
+          art={<LandingScene name="cheques" size={96} />}
         />
         <ChapterSection
           part="chapter-businesses"

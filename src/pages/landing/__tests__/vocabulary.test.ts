@@ -21,6 +21,7 @@ const ALLOWED_KEYS = new Set([
   'landing.chapters.forward.chip', // the same chip on the forward chapter
   'landing.faq.free.aPrices', // plans: "paid monthly or yearly"
   'landing.faq.bills.a', // supplier bills: money out, "you record each payment"
+  'landing.chapters.cheques.body', // cheques you "pay with": money out
   'landing.chapters.invoices.body', // "payment requests" is a document name
   'landing.faq.invoices.a', // "payment requests" is a document name
   // Still says what a client "paid": its Review Desk wording is not decided yet (MUT-1204 follow-up).

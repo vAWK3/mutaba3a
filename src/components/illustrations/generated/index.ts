@@ -235,6 +235,8 @@ import { HelpNotFoundRtlScene } from './HelpNotFoundRtlScene';
 import { HelpNotFoundScene } from './HelpNotFoundScene';
 import { LandingAccountantShareRtlScene } from './LandingAccountantShareRtlScene';
 import { LandingAccountantShareScene } from './LandingAccountantShareScene';
+import { LandingChequesRtlScene } from './LandingChequesRtlScene';
+import { LandingChequesScene } from './LandingChequesScene';
 import { LandingInvoicesRtlScene } from './LandingInvoicesRtlScene';
 import { LandingInvoicesScene } from './LandingInvoicesScene';
 import { LandingReceiptsRtlScene } from './LandingReceiptsRtlScene';
@@ -538,6 +540,8 @@ export const SCENE_ART = {
   'help-not-found': HelpNotFoundScene,
   'landing-accountant-share-rtl': LandingAccountantShareRtlScene,
   'landing-accountant-share': LandingAccountantShareScene,
+  'landing-cheques-rtl': LandingChequesRtlScene,
+  'landing-cheques': LandingChequesScene,
   'landing-invoices-rtl': LandingInvoicesRtlScene,
   'landing-invoices': LandingInvoicesScene,
   'landing-receipts-rtl': LandingReceiptsRtlScene,

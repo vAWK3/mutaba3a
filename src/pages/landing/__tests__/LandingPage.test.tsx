@@ -114,6 +114,7 @@ describe('LandingPage structure', () => {
       'Every cheque, to the end.'
     );
     expect(part('chapter-cheques').querySelector('.landing-chapter-visual')).toBeNull();
+    expect(part('chapter-cheques').querySelector('[data-scene="cheques"] svg')).not.toBeNull();
     expect(
       within(part('chapter-businesses')).getByRole('heading', { level: 2 })
     ).toHaveTextContent('Every business you run.');
