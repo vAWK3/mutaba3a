@@ -1,3 +1,4 @@
+import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -2314,6 +2315,15 @@ export class MemoryLedgerStore implements LedgerStore {
   private vatDealerTypeOf(organizationId: string): DealerType | null {
     const type = this.taxIdentities.businessTypeOf(organizationId);
     return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
+  }
+
+  /** MUT-1962 (ADR-554): the owners' copy onto the issuer details, as Postgres' `applyIssuerCopy` (version + 1 on a change). */
+  private applyIssuerCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void {
+    const issuer = this.issuerMap.get(organizationId);
+    const changed = copyChanges(issuer ?? null, copy);
+    if (!issuer || changed.length === 0) return;
+    for (const f of changed) Object.assign(issuer, { [f]: copy[f] });
+    Object.assign(issuer, { version: issuer.version + 1, updatedAt: at });
   }
 
   /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
@@ -7975,6 +7985,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!issuer || (issuer.legalName === legalName && issuer.dealerType === dealerType)) return;
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
+    applyCopy: (organizationId, copy, at) => this.applyIssuerCopy(organizationId, copy, at),
   });
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
