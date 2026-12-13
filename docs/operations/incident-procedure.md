@@ -1,10 +1,10 @@
 # Security incident procedure (MUT-1154)
 
-The written procedure the SHAAM security appendix §9–11 and commitment letter 7(5) ask Narabnd for, and privacy
+The written procedure the SHAAM security appendix §9–11 and commitment letter 7(5) ask the software house (Basel Sader, personally) for, and privacy
 regulation 11(c) asks to review every year. It covers MTB3A: the API, the portal, the phone app and the Tax Authority
 connection.
 
-- **Owner:** Basel Sader (Narabnd Studio Ltd).
+- **Owner:** Basel Sader, as the software house.
 - **Deputy:** _to be named by Basel_ (acts when the owner can't be reached within 1 hour).
 - **Last reviewed:** 2026-12-04 (first version). **Next review: 2027-12-03.** At each review run the tabletop drill (§8),
   update this file, and write the date here.

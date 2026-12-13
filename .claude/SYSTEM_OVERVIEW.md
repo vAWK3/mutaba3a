@@ -837,3 +837,6 @@ MUT-1732: a client starts the conversation by grant (`POST /v1/threads`, `starta
 
 ### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-547)
 Mthool joins Malafat as an `IntegrationProvider` with its own scope set; an operator connects a profile to a partner tenant, and a partner app provisions or finds its profile through `/partner/v1/{provider}/profiles`. The people directory (`server/src/platform/people`, tables `directory_employees`, `employee_payroll`, `people_events`) holds who works where, reachable by a `people:*` key or by the app's service-token door; payroll keeps its paperwork on the same ids.
+
+## MUT-1904 — The employee's Form 101 page (2026-12-13, ADR-546, epic MUT-1884), behind `FORM_101`
+Public portal route `/101#token` (`pages/form-101/`): the employee signs in (first visit: code, then a password; return: password, then code), fills the parts that apply to them in a stepper (ב, ג with an Israeli ID, ו when married, ד·ה, ח with an ID, ט), reads the whole form, ticks the Tax Authority's Hebrew declaration, types the password again and sends. It speaks to the public `/v1/form-101/*` door only, keeps its session in memory, and the screens follow the shared Appendix A table. The employer's side is MUT-1905 (portal) and MUT-1907 (phone). The phone app does not claim `/101`, so the link opens the browser.

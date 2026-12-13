@@ -1,17 +1,17 @@
 # Online software registration (רישום תוכנה חדשה): answers to copy
 
-Form: https://secapp.taxes.gov.il/mm-rishum-tochna/main/new-software-home (מאפייני התוכנה). Applicant: Narabnd Studio Ltd.
+Form: https://secapp.taxes.gov.il/mm-rishum-tochna/main/new-software-home (מאפייני התוכנה). Applicant: Basel Sader, personally (not Narabnd Studio Ltd; decision 2026-12-08, MUT-700).
 Prepared 2026-12-06 (MUT-567). Same facts as `form-511-draft.md`. **⚠ = confirm before submitting.**
 
 ## Before you start
 
-- Narabnd is a company, so first register its corporate details in the Tax Authority's personal area and give a digital
-  authorisation to the person filling the form, ticking «בקשה לרישום תוכנה להנהלת חשבונות».
+- The applicant is an individual: sign in to the Tax Authority's personal area as Basel (registered 2026-12-13, MUT-638 step 1),
+  with the authorisation «בקשה לרישום תוכנה להנהלת חשבונות» ticked. No corporate registration or digital authorisation is needed.
 - **⚠ The API question below decides timing.** The Tax Authority's guide (תוספת 1, 3.2026) says transmitting the uniform
   file by API "is a condition for registering the software". MTB3A doesn't do it yet (MUT-1321). Production for that API
   isn't open yet, only the sandbox. Recommended: build MUT-1321 against the sandbox, then submit with «כן».
   If you submit now, answer «לא» with the reason given below, and expect the Tax Authority to come back on it.
-- ⚠ Narabnd as the software house (MUT-700) and its licence from Barmajiyat (MUT-748) are still open.
+- ⚠ Whether Barmajiyat Ltd must give Basel a licence or written permission to operate the software (MUT-748) is still open.
 - ⚠ Production still runs in europe-west1 (`config/gcp.json`). Don't describe the data as held in Israel yet.
 
 ## פרטים כלליים
@@ -143,5 +143,5 @@ registration. Which types to add next: MUT-1325.
 
 ## Not part of this form
 
-- Connecting Narabnd to the SHAAM Open API for allocation numbers (MUT-638) is a separate process, with its own
+- Connecting Basel (the software house) to the SHAAM Open API for allocation numbers (MUT-638) is a separate process, with its own
   commitment letter and security appendix (MUT-710).

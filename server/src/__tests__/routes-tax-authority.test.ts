@@ -232,10 +232,26 @@ describe('allocation numbers (MUT-572)', () => {
     const doc = await read(continued);
     expect(doc).toMatchObject({ number: 1, allocationNumber: null });
     const heldId = client.approvals[0]!.request.invoiceId;
+    // 2026-12-13 (sandbox error 446): every decision names the person, as the Approval does.
+    const who = client.approvals[0]!.request.userName;
+    expect(who).toBeTruthy();
     expect(client.decisions).toEqual([
-      { choice: 'FURTHER_OBJECTION', invoiceId: heldId },
-      { choice: 'CONTINUE', invoiceId: heldId },
+      { choice: 'FURTHER_OBJECTION', invoiceId: heldId, userName: who },
+      { choice: 'CONTINUE', invoiceId: heldId, userName: who },
     ]);
+  });
+
+  it("a decision the Tax Authority refuses says why (2026-12-13: error 446 was hidden as a null message)", async () => {
+    const { h, client } = harness();
+    const w = await profile(h);
+    await connect(h, w.on);
+    client.answers = [{ kind: 'held', message: 'Invoice held' }];
+    const heldKey = idem();
+    await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...heldKey }));
+    client.decisionRefusal = { ok: false, message: null, errors: [{ code: 446, message: 'Requeried one of the two fields: user ID or user name', param: 'user_id / user_name' }] };
+    const refused = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'CANCEL' }, w.on));
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'ALLOCATION_DECISION_REFUSED', errors: [{ code: 446, param: 'user_id / user_name' }] });
   });
 
   it('a refused request says why, and takes no number', async () => {

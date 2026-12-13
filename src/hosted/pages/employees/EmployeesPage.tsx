@@ -13,6 +13,10 @@ import { useIsLocalMode } from '../../session/mode';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { PageHeader } from '../views/shared';
 import { EmployeeDrawer } from './EmployeeDrawer';
+import { Form101Waiting } from './Form101Waiting';
+import { useForm101Chips } from './useForm101Chips';
+import { Form101ReviewDrawer } from './Form101ReviewDrawer';
+import { FORM_101_FEATURE, parseReviewKey, reviewKeyOf } from './form101Rules';
 import { EMPLOYEE_DRAWER_KEYS, employeesOpen, fullName, progressOf, sortEmployees, type EmployeesSearch } from './employeeRules';
 
 /**
@@ -38,6 +42,9 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
   const writable = useWritableFor(profile);
   const door = useMemo<PayrollDoor>(() => ({ kind: 'profile', profileId: profile.id }), [profile.id]);
   const employees = useEmployees(door);
+  const form101On = Boolean(me.user.features?.includes(FORM_101_FEATURE));
+  const chips = useForm101Chips(door, employees.data?.items ?? [], form101On, profile.id);
+  const review = parseReviewKey(search.form101);
   // "Added by …": the accountants' names where the owner can read them; one active accountant is named, several are not guessed.
   const accountants = useAccountants(profile.id);
 
@@ -51,6 +58,9 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
       },
       replace: replace || employee === undefined,
     } as never);
+
+  const setReview = (employeeId: string, versionId: string) =>
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...prev, ...omitShellOverlay({ form101: reviewKeyOf(employeeId, versionId) }) }) } as never);
 
   const authorOf = (userId: string | null): string | null => {
     if (!userId || userId === me.user.id) return null;
@@ -82,9 +92,9 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
           return total === 0 ? '—' : t('hosted.employees.progress', { n: String(done), total: String(total) });
         },
       },
-      { key: 'status', header: t('hosted.employees.columns.status'), cell: (row) => (row.status === 'LEFT' ? <span className="hp-emp-chip hp-emp-chip--na">{t('hosted.employees.status.left')}</span> : null) },
+      { key: 'status', header: t('hosted.employees.columns.status'), cell: (row) => (row.status === 'LEFT' ? <span className="hp-emp-chip hp-emp-chip--na">{t('hosted.employees.status.left')}</span> : chips.chipOf(row.id)) },
     ],
-    [t],
+    [t, chips],
   );
 
   return (
@@ -96,6 +106,7 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
           {addButton}
         </PageHeader>
       )}
+      {form101On && <Form101Waiting door={door} onReview={(employeeId, versionId) => setReview(employeeId, versionId)} />}
       <QueryView queries={[employees]} data={employees.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.employees.empty')} action={addButton} />}>
         {(data) => <HostedTable label={t('hosted.employees.title')} columns={columns} rows={sortEmployees(data.items, language)} rowKey={(row) => row.id} onRowClick={(row) => setEmployee(row.id)} />}
       </QueryView>
@@ -107,10 +118,12 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
           actor="owner"
           writable={writable}
           authorOf={authorOf}
+          onReview={setReview}
           onClose={() => setEmployee(undefined)}
           onOpen={(id) => setEmployee(id, true)}
         />
       )}
+      {review && <Form101ReviewDrawer door={door} employeeId={review.employeeId} versionId={review.versionId} writable={writable} onClose={() => setEmployee(undefined)} />}
     </>
   );
 }

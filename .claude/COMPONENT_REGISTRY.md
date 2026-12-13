@@ -3053,3 +3053,13 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 ### MissingMark (MUT-1853)
 **Location**: `src/hosted/components/MissingMark.tsx`
 **Purpose**: the `missing` icon for tax details still owed before a business profile can issue; picks `MissingRtlIcon` in right-to-left reading. Decoration, or an image named by `label`. Used by `MissingTaxDetailsCard` and the profile page's Business details row.
+
+### Stepper (MUT-1904)
+**Location**: `src/components/ui/Stepper.tsx` (+ `.css`)
+**Purpose**: a step rail with progress: at 760 px and wider a rail at the inline start (finished steps carry a check and can be clicked to go back, later ones are muted), on a phone a 4 px segmented bar and "3 of 5". `aria-current="step"` on the current one. Words come from the caller. Not `StatusSegment` (a segment control). Used by the employee's Form 101 page (`pages/form-101/FormFlow.tsx`).
+**Usage**: `<Stepper steps={[{id,label,reference}]} current done={Set} onSelect railLabel counter doneLabel />`.
+### Form 101 page parts (MUT-1904)
+`pages/form-101/form101Rules.ts` (adapter over the shared Appendix A table: `stepsFor`, `isDrawn`, `prune`, `attachmentSlots`, `problemsOf`), `form101Labels.ts` (field, choice and document words, the declaration aids), `steps/FieldControls.tsx` (one control per table field type, `RowsEditor`), `steps/AttachmentRows.tsx` (camera first, Unchanged), `ResultScreen.tsx`. Reuse them for the employer's review (MUT-1905) rather than redrawing the form.
+
+### Form 101 employer parts (MUT-1905)
+`pages/employees/Form101Part.tsx` (the employee drawer's part: invite pane, versions), `Form101Waiting.tsx` (the group at the top of Employees), `Form101ReviewDrawer.tsx` (wide review: U/A, reject, read-only), `useForm101Chips.tsx` (problem chips), `form101Rules.ts`, `data/form101Queries.ts`. The phone (MUT-1907) mirrors them natively over the same API.

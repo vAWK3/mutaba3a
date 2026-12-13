@@ -25,17 +25,23 @@ export function employeesOpen(me: { user?: { features?: readonly string[] } } & 
 /** The page's own search: `?employee=<id>` opens one employee's drawer, `?employee=new` the add form. */
 export interface EmployeesSearch {
   employee?: string;
+  /** MUT-1905: the review drawer, `<employeeId>:<versionId>` (form101Rules.parseReviewKey). */
+  form101?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseEmployeesSearch(raw: Record<string, unknown>): EmployeesSearch {
   const value = raw.employee;
-  return typeof value === 'string' && (value === 'new' || UUID.test(value)) ? { employee: value } : {};
+  const review = raw.form101;
+  return {
+    ...(typeof value === 'string' && (value === 'new' || UUID.test(value)) ? { employee: value } : {}),
+    ...(typeof review === 'string' && /^[0-9a-f-]{36}:[0-9a-f-]{36}$/i.test(review) ? { form101: review } : {}),
+  };
 }
 
 /** The page's drawer key, so opening a drawer touches nothing else in the URL. */
-export const EMPLOYEE_DRAWER_KEYS = ['employee'] as const;
+export const EMPLOYEE_DRAWER_KEYS = ['employee', 'form101'] as const;
 
 /** The link an employee opens: the token travels in the fragment only, never a path or a query (ADR-396). */
 export function uploadLinkUrl(origin: string, token: string): string {

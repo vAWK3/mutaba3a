@@ -108,13 +108,28 @@ export interface FileStatusItem {
 
 export type FileStatusAnswer = { kind: 'statuses'; items: FileStatusItem[] } | { kind: 'unauthorized' } | { kind: 'unavailable' };
 
+/** A held invoice's choice (InvoiceDecisionApi): who decides is required, as on the Approval (sandbox error 446). */
+export interface DecisionRequest {
+  invoiceId: string;
+  vatNumber: number;
+  accountingSoftwareNumber: number;
+  userName: string;
+}
+
+/** `message` is the plain text it answers with; `errors` are its coded refusals (empty when accepted). */
+export interface DecisionAnswer {
+  ok: boolean;
+  message: string | null;
+  errors: Extract<ApprovalAnswer, { kind: 'refused' }>['errors'];
+}
+
 export interface TaxAuthorityClient {
   readonly environment: string;
   authorizeUrl(state: string): string;
   exchangeCode(code: string): Promise<TaxAuthorityTokens>;
   refresh(refreshToken: string): Promise<TaxAuthorityTokens>;
   approve(accessToken: string, request: ApprovalRequest): Promise<ApprovalAnswer>;
-  decide(accessToken: string, choice: DecisionChoice, request: { invoiceId: string; vatNumber: number; accountingSoftwareNumber: number }): Promise<{ ok: boolean; message: string | null }>;
+  decide(accessToken: string, choice: DecisionChoice, request: DecisionRequest): Promise<DecisionAnswer>;
   /** MUT-1321: the links to upload a period's INI and BKM files. */
   uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer>;
   /** MUT-1321: start the resumable upload for one link and send the bytes in the guide's chunks. */
@@ -154,7 +169,9 @@ export interface TaxAuthorityClientOptions {
  * these codes is read as held; anything else as refused (fix and send again).
  */
 // 460 "Invoice not approved" (param vat_number): the sandbox's held dealer 777777723 answers it (live check, 2026-11-22).
-export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460]);
+// 461 "The unapproved invoice exists. No decision was sent" (param invoice_id): the sandbox's dealer 777777731 answers it on the first
+// request and on a retry, so it is the same held state with the choices offered (live check, 2026-12-13).
+export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460, 461]);
 
 const DECISION_PATH: Record<DecisionChoice, string> = { CANCEL: 'Cancel', CONTINUE: 'Continue', FURTHER_OBJECTION: 'FurtherObjection' };
 
@@ -207,14 +224,16 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
     return { kind: 'refused', errors };
   }
 
-  async decide(accessToken: string, choice: DecisionChoice, request: { invoiceId: string; vatNumber: number; accountingSoftwareNumber: number }) {
+  async decide(accessToken: string, choice: DecisionChoice, request: DecisionRequest): Promise<DecisionAnswer> {
     const response = await this.send(`${this.options.baseUrl}/InvoiceDecisionApi/v1/${DECISION_PATH[choice]}`, accessToken, {
-      invoice_id: request.invoiceId,
+      invoice_id: request.invoiceId.slice(0, 50),
       vat_number: request.vatNumber,
       accounting_software_number: request.accountingSoftwareNumber,
+      // Error 446 (sandbox, 2026-12-13): one of user_id or user_name is required, as on the Approval.
+      user_name: request.userName.slice(0, 25),
     });
     const answer = (await response.json().catch(() => null)) as { message?: unknown } | null;
-    return { ok: response.ok, message: typeof answer?.message === 'string' ? answer.message : null };
+    return { ok: response.ok, message: typeof answer?.message === 'string' ? answer.message : null, errors: errorsOf(answer?.message) };
   }
 
   async uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer> {
