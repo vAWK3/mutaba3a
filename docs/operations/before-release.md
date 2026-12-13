@@ -32,6 +32,15 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-872 (epic MUT-1884, ADR-550): the rate limits move to Upstash. Secrets already created (Basel, 2026-12-13, mtb3a-production, values set): `mutaba3a-api-upstash-redis-rest-url` and `mutaba3a-api-upstash-redis-rest-token`.**
+      Terraform only reads them (`data "google_secret_manager_secret"` in `upstash.tf`), so there is nothing to import: `terraform apply`
+      adds the API's accessor role and the `UPSTASH_REDIS_REST_*` env on Cloud Run. The API refuses to start on production without them, so
+      the secrets must exist with a version before the revision rolls (they do). After the release: the log must not show
+      `shared rate limit store unreachable`, and 61 requests to `GET /v1/public/fx-rates` inside a minute from one address answer 429 on the
+      61st whichever instance serves it. **Privacy policy:** the Upstash wording (approved, en + ar; policy dated 13 December 2026) is in
+      `landing.json`; it goes live with the web release, which comes BEFORE the server release (MUT-732 order), so the policy names Upstash
+      before Upstash is used. `max_instances` stays 1 until you raise it (`production.tfvars`): sign-in lockouts and the
+      in-process timers are still per instance (MUT-1898). Rotate: new token in Upstash, new secret version, redeploy.
 - [ ] **MUT-1901..1903 (epic MUT-1884, ADR-546): electronic Form 101, dark (`FORM_101` off). Migration `20261213160000_mut1901_form101` (additive: four new tables, a trigger).** API 1.421.0-mut1902 and 1.422.0-mut1903 ship it dark; run the migration with the release. `FORM_101` stays off in production until (1) the Tax Authority lists the system (MUT-1888), (2) Basel's lawyer has done the data-protection review of the Form 101 data (children, health-related reliefs, IDs), and (3) `FORM_101_TRUST_ANCHORS` holds the PEM bundle of the Israeli licensed CAs (Comsign, PersonalID), fingerprints recorded in ADR-546 (the config refuses FORM_101 with upload signing in production without it). `FORM_101_SIGNER=inApp` needs `FORM_101_SIGNER_A=true`, which waits for the Tax Authority's answer (accountant question 6). Codes go by SMS through the MUT-1436 transport (`SMS_SENDER_ID`). A manual QA with a real smart-card signature (Adobe/ComsignTrust) is part of F101-REVIEW before the flag turns on.
 - [ ] **MUT-1886: the registration certificate number (operator step, when the Tax Authority's certificate arrives).** Set
       `uniform_file_registration_number` (env `UNIFORM_FILE_REGISTRATION_NUMBER`, 8 digits) in `production.tfvars`, deploy, re-run the

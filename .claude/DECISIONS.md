@@ -10241,6 +10241,18 @@ Renumber at merge if another branch took 538.
 
 **Why:** one business set up once; one owner for money and entitlements. **Reversible:** costly once apps rely on it. **Cost:** every app's signup depends on this server.
 
+## ADR-550: Rate limits are counted in Upstash Redis so they hold across Cloud Run instances; `max_instances` may rise (closes TD-017; MUT-872, epic MUT-1884), 2026-12-13
+
+Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a month plus a VPC connector).
+1. **One factory.** Every limiter is built with `limiterFor(name, limit, windowMs)`; `name` is a fixed string, the budget's identity across instances.
+2. **Upstash through a port.** `SharedWindowStore` (REST, `@upstash/ratelimit` sliding window). Keys are HMAC-SHA256 under the session pepper per budget; no raw address or id in Redis. Keys expire `2 × window + 1 s` after their last request (the library's own PEXPIRE).
+3. **Fail soft.** If Upstash is unreachable or slow (1.5 s) the instance counts in its own memory (the old budget), warns once a minute and counts the fallbacks. Never a 5xx, never unlimited.
+4. **Config.** `UPSTASH_REDIS_REST_URL` + `_TOKEN` both or neither, required on production and staging; dev and tests use the in-process limiter. Secrets in Secret Manager (`mutaba3a-api-upstash-redis-rest-*`).
+5. **`max_instances`** validation raised from 1 to 10; default stays 1. The DB-connection precondition is the ceiling. Sign-in lockout counters (`SignInThrottle`), in-process timers (TD-215) are still per instance (MUT-1898), so raising it is Basel's call.
+6. Amends the "one instance until TD-017" consequence of ADR-091-era decisions (above) for the rate limiter only. Upstash is a new sub-processor: `docs/operations/rate-limit-store-upstash.md`.
+
+**Why:** the pen test needs limits that hold when the service scales. **Reversible:** yes (unset the env, in dev); production needs the secrets once set.
+
 ## ADR-544: Issued documents in a foreign currency carry a frozen rate and shekel figures; the Israel pack lists the foreign currencies (MUT-667, epic MUT-566; overrides ADR-260 d7 for the IL pack, builds on ADR-287 d2 and ADR-004)
 
 **Status:** Accepted (Basel, 2026-11-22: in v1 of issuing, export included; 2026-12-10: the Bank of Israel representative rate published on or before the document date, frozen; 2026-12-12: the person may set their own rate; Gulf currencies stay out, ADR-166 stands).
@@ -10342,3 +10354,16 @@ Renumber at merge if another branch took 538.
 5. Every other push kind keeps ADR-352: no names, except `tax_details_reminder`'s profile name (ADR-541).
 
 **Consequences.** A phone left on a desk shows who wrote; the person can turn previews off in the OS. No phone change: the server writes the push's words. **Reversible:** pass no `names` and the copy is the generic line again.
+
+## ADR-551: Internal notes on issued documents are their own rows, read by nothing that leaves MTB3A (MUT-1599, epic MUT-1586), 2026-12-13
+
+**Context.** People working on the books want notes on an issued document that the customer never sees; `issued_documents.notes` is the printed note and is part of the legal record (INSERT-only).
+
+**Decisions.**
+1. **Own table** `issued_document_notes`, insert and soft-delete (`deletedAt`), the body editable by its author (`editedAt`). No foreign keys; kept 7 years with the document and deleted with it by the retention sweep; the account purge keeps the note and drops its author id.
+2. **Who** (Basel, 2026-12-13, A): everyone who can open the document reads and adds notes, an accountant with a read or write grant included; only the author edits, deletes and restores. A person's session only.
+3. **Gate.** The routes are tagged `issuing:read` (a note never changes the document). Accountants pass through two listed sets, `ACCOUNTANT_NOTE_ROUTES` (method gate) and `ACCOUNTANT_NOTE_WRITES` (store guard), never derived. Each store write appends its own audit row (ids only), so no `control` method opens for an accountant.
+4. **Never outward.** Only the notes routes, the stores and the store guard name the port; a source-scan test fails otherwise, and a content test checks the PDFs, the document JSON, the log and the sent mail.
+
+**Consequences.** A new reader of notes (an export, a phone sync) must be added to the scan's allowlist on purpose. **Reversible:** drop the routes and the table.
+

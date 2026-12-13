@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../errors.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { AppEnv } from '../middleware.js';
-import { ACCOUNTANT_EXTRA_READS, ACCOUNTANT_REFUSED_READS, PROFILE_FEED_READS, STORE_ACCESS, accountantStoreGuard, requestScopedStore, shareLinkStoreGuard, unguarded, type MethodAccess } from '../store-guard.js';
+import { ACCOUNTANT_EXTRA_READS, ACCOUNTANT_NOTE_WRITES, ACCOUNTANT_REFUSED_READS, PROFILE_FEED_READS, STORE_ACCESS, accountantStoreGuard, requestScopedStore, shareLinkStoreGuard, unguarded, type MethodAccess } from '../store-guard.js';
 import { accountantMayRead, accountantScopes } from '../writability.js';
 
 /**
@@ -37,7 +37,8 @@ describe('accountantStoreGuard (MUT-559 D2)', () => {
     const guard = accountantStoreGuard();
     for (const [repo, methods] of Object.entries(STORE_ACCESS)) {
       for (const [method, access] of Object.entries(methods as Record<string, MethodAccess>)) {
-        if ((isRead(access) || ACCOUNTANT_EXTRA_READS.has(`${repo}.${method}`)) && !ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) {
+        // MUT-1599: the accountant's own internal notes are the one write every grant makes.
+        if (((isRead(access) || ACCOUNTANT_EXTRA_READS.has(`${repo}.${method}`)) && !ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) || ACCOUNTANT_NOTE_WRITES.has(`${repo}.${method}`)) {
           expect(() => guard.assertCanCall(repo, method), `${repo}.${method}`).not.toThrow();
         } else {
           let thrown: unknown;
