@@ -3725,3 +3725,20 @@ div.hp-msg-row-main { cursor: default; }
 .hp-issue-chip:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
 .hp-issue-totals dd, .hp-issue-shekel .hp-rate-text bdi { font-variant-numeric: tabular-nums; }
 .hp-chip-field { position: relative; justify-items: start; }
+
+/* MUT-1905: the employer's Form 101 (waiting group, the drawer's part, the review drawer). */
+.hp-emp-waiting { margin: 0 0 var(--space-4); }
+.hp-emp-waiting h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); }
+.hp-emp-waiting ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-emp-waiting li { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border); }
+.hp-emp-f101, .hp-emp-f101-pane, .hp-f101-decision, .hp-f101-pane { display: grid; gap: var(--space-3); align-content: start; }
+.hp-emp-f101-year { display: flex; align-items: center; gap: var(--space-2); }
+.hp-emp-f101-year h3 { margin: 0; }
+.hp-emp-f101-versions, .hp-f101-attachments { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-emp-f101-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.hp-emp-f101-name { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.hp-f101-form { display: grid; gap: var(--space-3); }
+.hp-f101-attachments li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.hp-f101-drop { display: grid; place-items: center; min-height: 88px; border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3); }
+.hp-f101-drop--on { border-color: var(--accent-text, var(--primary)); background: var(--field-bg, transparent); }
+.hp-f101-outcome { display: flex; align-items: center; gap: var(--space-2); margin: 0; }

@@ -180,7 +180,7 @@ function Pane({ section, edited, search }: { section: ProfileSection; edited: Ho
     case 'invoicing':
       return <InvoicingSetupPage profile={edited} initialStep={search.step} embedded />;
     case 'employees':
-      return <EmployeesPage profile={edited} search={search.employee ? { employee: search.employee } : {}} embedded />;
+      return <EmployeesPage profile={edited} search={{ ...(search.employee ? { employee: search.employee } : {}), ...(search.form101 ? { form101: search.form101 } : {}) }} embedded />;
     case 'categories':
       return <CategoriesPane edited={edited} />;
     case 'members':

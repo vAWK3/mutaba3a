@@ -1975,6 +1975,29 @@ export const api = {
     request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/download`, { query: { disposition } }),
   createPayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<UploadLinkCreated>('POST', `${employeePath(door, employeeId)}/upload-link`),
   revokePayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/upload-link`),
+  // MUT-1905 (story MUT-1887, ADR-546): the employer's Form 101, both doors. The invitation's token is in the creation answer only.
+  form101Invitation: (door: PayrollDoor, employeeId: string, taxYear: number, signal?: AbortSignal) =>
+    request<Schemas['Form101CurrentInvitation']>('GET', `${employeePath(door, employeeId)}/form-101/invitations`, { query: { taxYear }, signal }),
+  createForm101Invitation: (door: PayrollDoor, employeeId: string, body: Schemas['CreateForm101InvitationRequest']) =>
+    request<Schemas['Form101InvitationCreated']>('POST', `${employeePath(door, employeeId)}/form-101/invitations`, { body }),
+  revokeForm101Invitation: (door: PayrollDoor, employeeId: string, taxYear: number) => request<void>('DELETE', `${employeePath(door, employeeId)}/form-101/invitations`, { query: { taxYear } }),
+  form101Queue: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['Form101Queue']>('GET', `${payrollBase(door)}/form-101/queue`, { signal }),
+  form101Archive: (door: PayrollDoor, employeeId: string, taxYear?: number, signal?: AbortSignal) =>
+    request<Schemas['Form101Archive']>('GET', `${employeePath(door, employeeId)}/form-101`, { query: { taxYear }, signal }),
+  form101Review: (door: PayrollDoor, employeeId: string, versionId: string, reveal = false, signal?: AbortSignal) =>
+    request<Schemas['Form101Review']>('GET', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}`, { query: { reveal: reveal ? 'true' : undefined }, signal }),
+  form101AttachmentDownload: (door: PayrollDoor, employeeId: string, versionId: string, attachmentId: string) =>
+    request<Schemas['Form101Download']>('GET', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}/attachments/${encodeURIComponent(attachmentId)}/download`),
+  form101Pdf: (door: PayrollDoor, employeeId: string, versionId: string, file: 'to-sign' | 'copy' | 'signed') =>
+    request<Schemas['Form101Download']>('GET', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}/pdf`, { query: { file } }),
+  /** U: the PDF signed with the employer's own certificate, as the body. */
+  form101UploadSigned: (door: PayrollDoor, employeeId: string, versionId: string, file: Blob) =>
+    request<Schemas['Form101VersionSummary']>('POST', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}/signed`, { file }),
+  /** A: MTB3A signs on the employer's behalf. */
+  form101Accept: (door: PayrollDoor, employeeId: string, versionId: string) =>
+    request<Schemas['Form101VersionSummary']>('POST', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}/accept`),
+  form101Reject: (door: PayrollDoor, employeeId: string, versionId: string, reason: string) =>
+    request<Schemas['Form101VersionSummary']>('POST', `${employeePath(door, employeeId)}/form-101/versions/${encodeURIComponent(versionId)}/reject`, { body: { reason } }),
   payrollPayslips: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Schemas['PayslipList']>('GET', `${employeePath(door, employeeId)}/payslips`, { signal }),
   payrollPayslipDownload: (door: PayrollDoor, employeeId: string, payslipId: string) =>
     request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/download`),

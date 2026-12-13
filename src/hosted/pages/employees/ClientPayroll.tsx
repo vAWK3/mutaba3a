@@ -10,6 +10,9 @@ import { useEmployees, useEmployeesPayslips, useUploadPayslip } from '../../data
 import { todayInZone } from '../../format/dates';
 import { useMe } from '../../session/me';
 import { EmployeeDrawer } from './EmployeeDrawer';
+import { Form101ReviewDrawer } from './Form101ReviewDrawer';
+import { Form101Waiting } from './Form101Waiting';
+import { FORM_101_FEATURE } from './form101Rules';
 import { PAYSLIP_FILE_MAX_BYTES, activeInMonth, fileProblem, fullName, isPayrollMonth, monthLabel, payrollMonthOf, payslipOfMonth, progressOf, shiftMonth, sortEmployees } from './employeeRules';
 
 /**
@@ -32,6 +35,8 @@ export function ClientPayroll({ profileId, ownerName, month: monthParam, employe
   const me = useMe();
   const door = useMemo<PayrollDoor>(() => ({ kind: 'client', profileId }), [profileId]);
   const employees = useEmployees(door);
+  const form101On = Boolean(me.user.features?.includes(FORM_101_FEATURE));
+  const [review, setReview] = useState<{ employeeId: string; versionId: string } | null>(null);
   const month = monthParam && isPayrollMonth(monthParam) ? monthParam : payrollMonthOf(todayInZone('Asia/Jerusalem'));
   const rows = useMemo(() => sortEmployees(employees.data?.items ?? [], language), [employees.data, language]);
   const slips = useEmployeesPayslips(door, rows);
@@ -78,6 +83,7 @@ export function ClientPayroll({ profileId, ownerName, month: monthParam, employe
           {t('hosted.employees.add')}
         </Button>
       </div>
+      {form101On && <Form101Waiting door={door} onReview={(employeeId, versionId) => setReview({ employeeId, versionId })} />}
       {employees.isError ? (
         <Unreachable onRetry={() => void employees.refetch()} />
       ) : !employees.data ? (
@@ -87,7 +93,8 @@ export function ClientPayroll({ profileId, ownerName, month: monthParam, employe
       ) : (
         <HostedTable label={t('hosted.employees.title')} columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => setEmployee(row.id)} />
       )}
-      {employee && <EmployeeDrawer key={employee} door={door} employeeId={employee} actor="accountant" canFile authorOf={authorOf} onClose={() => setEmployee(undefined)} onOpen={(id) => setEmployee(id, true)} />}
+      {employee && <EmployeeDrawer key={employee} door={door} employeeId={employee} actor="accountant" canFile authorOf={authorOf} onReview={(employeeId, versionId) => setReview({ employeeId, versionId })} onClose={() => setEmployee(undefined)} onOpen={(id) => setEmployee(id, true)} />}
+      {review && <Form101ReviewDrawer door={door} employeeId={review.employeeId} versionId={review.versionId} writable onClose={() => setReview(null)} />}
     </section>
   );
 }
