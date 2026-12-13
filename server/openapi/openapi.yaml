@@ -3736,25 +3736,7 @@ components:
                   - $ref: "#/components/schemas/VatPeriodView"
                   - nullable: true
               vatDetailed:
-                type: object
-                nullable: true
-                properties:
-                  key:
-                    type: string
-                    example: 2026-B5
-                  from:
-                    type: string
-                    description: "First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket."
-                    example: 2026-09
-                  to:
-                    type: string
-                    description: Last month, YYYY-MM.
-                    example: 2026-10
-                required:
-                  - key
-                  - from
-                  - to
-                description: "MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323."
+                $ref: "#/components/schemas/VatDetailedPeriod"
             required:
               - profileId
               - kind
@@ -3771,6 +3753,26 @@ components:
         - BIMONTHLY
         - YEARLY
         - NONE
+    VatDetailedPeriod:
+      type: object
+      nullable: true
+      properties:
+        key:
+          type: string
+          example: 2026-B5
+        from:
+          type: string
+          description: "First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket."
+          example: 2026-09
+        to:
+          type: string
+          description: Last month, YYYY-MM.
+          example: 2026-10
+      required:
+        - key
+        - from
+        - to
+      description: "Null when not offered: VAT_DETAILED_REPORT off, not an Israeli licensed dealer or company issuing in MTB3A, or no ended period."
     SetVatPeriodKindResponse:
       type: object
       properties:
@@ -4932,25 +4934,7 @@ components:
             - toDeposit
           description: "MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443."
         vatDetailed:
-          type: object
-          nullable: true
-          properties:
-            key:
-              type: string
-              example: 2026-B5
-            from:
-              type: string
-              description: "First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket."
-              example: 2026-09
-            to:
-              type: string
-              description: Last month, YYYY-MM.
-              example: 2026-10
-          required:
-            - key
-            - from
-            - to
-          description: "MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323."
+          $ref: "#/components/schemas/VatDetailedPeriod"
       required:
         - profileId
         - rhythm

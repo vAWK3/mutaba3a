@@ -58996,25 +58996,26 @@ export interface components {
                 setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
                 recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
-                /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.420.0-mut1323. */
-                vatDetailed?: {
-                    /** @example 2026-B5 */
-                    key: string;
-                    /**
-                     * @description First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.
-                     * @example 2026-09
-                     */
-                    from: string;
-                    /**
-                     * @description Last month, YYYY-MM.
-                     * @example 2026-10
-                     */
-                    to: string;
-                } | null;
+                vatDetailed?: components["schemas"]["VatDetailedPeriod"];
             }[];
         };
         /** @enum {string} */
         VatPeriodKind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+        /** @description Null when not offered: VAT_DETAILED_REPORT off, not an Israeli licensed dealer or company issuing in MTB3A, or no ended period. */
+        VatDetailedPeriod: {
+            /** @example 2026-B5 */
+            key: string;
+            /**
+             * @description First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.
+             * @example 2026-09
+             */
+            from: string;
+            /**
+             * @description Last month, YYYY-MM.
+             * @example 2026-10
+             */
+            to: string;
+        } | null;
         SetVatPeriodKindResponse: {
             kind: components["schemas"]["VatPeriodKind"];
         };
@@ -59502,21 +59503,7 @@ export interface components {
                     count: number;
                 }[];
             } | null;
-            /** @description MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.420.0-mut1323. */
-            vatDetailed?: {
-                /** @example 2026-B5 */
-                key: string;
-                /**
-                 * @description First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.
-                 * @example 2026-09
-                 */
-                from: string;
-                /**
-                 * @description Last month, YYYY-MM.
-                 * @example 2026-10
-                 */
-                to: string;
-            } | null;
+            vatDetailed?: components["schemas"]["VatDetailedPeriod"];
         };
         PeriodStatusPeriod: {
             /** @example 2026-B5 */
