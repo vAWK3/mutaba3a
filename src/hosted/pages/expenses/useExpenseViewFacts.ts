@@ -14,8 +14,9 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   const { language } = useLanguage();
   const local = useIsLocalMode();
   const receipts = useReceiptsAvailability(profile.id);
+  // MUT-1862: a firm's submitter cannot read it (403), so it is not asked for.
   // MUT-1423: paid expenses without a receipt (a bill payment's, a direct one) are listed whether or not statements are on.
-  const needs = useNeedsReceipt(profile.id, !local);
+  const needs = useNeedsReceipt(profile.id, !local && profile.role !== 'SUBMITTER');
   // MUT-1424: the cheques paid with that are still to clear (CHEQUES on, signed in); null otherwise.
   const chequesOn = useChequesOn() && !local;
   const toClear = useToClear(profile.id, 'ISSUED', chequesOn);
@@ -24,8 +25,8 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
     library: receipts.availability === 'on',
     toReview: receipts.toReview ?? 0,
     bills: billsVisible(profile, local),
-    needs: local ? null : needsCountOf(needs.data),
-    needsText: local ? undefined : needsCountText(needsCountsByCurrency(needs.data), language),
+    needs: local || profile.role === 'SUBMITTER' ? null : needsCountOf(needs.data),
+    needsText: local || profile.role === 'SUBMITTER' ? undefined : needsCountText(needsCountsByCurrency(needs.data), language),
     ready: receipts.availability !== 'checking',
   };
 }
