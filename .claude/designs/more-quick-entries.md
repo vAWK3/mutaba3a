@@ -186,3 +186,15 @@ extraction touches their logic (it must not change behaviour; analysis per ticke
 6. Issue document: only a More tile, or also a button on Capture itself (which is already crowded)?
 7. Open block and the ✦ dot: move the queues into More and show one dot on ✦ when any is non-zero?
 8. Which queues move first (suggest Books check, Needs receipt, Cheques to clear, Bills) and which stay (To review stays on its own Capture button?)
+
+## Revision 4: Issue document button on Capture (draft, 2026-12-13)
+Wireframe: `more-quick-entries/capture-issue-button.html`, three places. Capture today: top bar (Account, streak, plan chip,
+To review, profile chip), Expense/Receipt doors, Received/Owed line (income only), amount, chips (fixed 48 pt), keypad, Save,
+floating bar.
+- **A (recommended): a pill on the Received/Owed line**, shown only while the entry is income and invoicing is on for the
+  profile. Nothing moves, no new row, it appears where income is being recorded. Opens `IssueDocumentScreen`
+  (`IssueStart` can carry the typed amount and client).
+- B: top bar beside To review. Always visible, but the bar is already full (large text or a long profile name squeezes it).
+- C: a second wide button under Save. Easiest to see, competes with Save and pushes the keypad on small phones.
+Decision needed: A, B or C. Both the pill and the More tile open the same screen; one analytics value `issue_document_opened`
+with `from: capture | more`.

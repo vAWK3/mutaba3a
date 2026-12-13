@@ -1,0 +1,50 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Capture: Issue document button (draft)</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f4f1ea;margin:0;padding:24px;color:#222}
+h1{font-size:20px}p.n,.cap{font-size:12px;color:#555;direction:ltr;max-width:320px}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:300px;height:580px;border:2px solid #333;border-radius:28px;background:#fff;position:relative;overflow:hidden;font-size:13px}
+.top{display:flex;gap:6px;align-items:center;padding:8px 10px;height:30px}
+.chip{border:1px solid #bbb;border-radius:14px;padding:3px 9px;font-size:12px;white-space:nowrap}
+.sp{flex:1}.doors{display:flex;margin:6px 14px;background:#eee;border-radius:10px;padding:3px}.doors span{flex:1;text-align:center;padding:8px;border-radius:8px}.doors .on{background:#d9d0f0;font-weight:600}
+.rec{display:flex;justify-content:space-between;align-items:center;margin:4px 14px;height:34px}
+.seg{display:flex;background:#eee;border-radius:8px;padding:2px}.seg span{padding:4px 12px;border-radius:6px}.seg .on{background:#fff}
+.amt{text-align:center;font-size:40px;margin:26px 0 6px}.chips{height:48px;display:flex;gap:6px;justify-content:center;align-items:center}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 24px}.pad b{background:#eee;border-radius:8px;text-align:center;padding:9px 0;font-weight:400}
+.save{margin:8px 14px;background:#333;color:#fff;border-radius:12px;text-align:center;padding:11px}
+.hi{outline:2px solid #c8a400;outline-offset:2px;background:#fff6cf}
+.bar{position:absolute;bottom:8px;left:14px;right:14px;height:38px;border:1px solid #ccc;border-radius:20px;background:#fafafa;display:flex;justify-content:space-around;align-items:center;font-size:11px}
+.rc{outline:2px solid #c8a400;outline-offset:3px}
+</style></head><body>
+<h1>Capture: Issue document button (DRAFT for Basel). Gold = the new button.</h1>
+<p class="n">Capture's top bar already holds Account, streak, plan chip, To review and the profile chip. The keypad area is fixed so it never moves. Three places for the button.</p>
+<div class="row">
+
+<div><div class="phone rc"><div class="top"><span class="chip">☺</span><span class="chip">مراجعة 2</span><span class="sp"></span><span class="chip">● عمل</span></div>
+<div class="doors"><span>مصروف</span><span>إيصال</span></div>
+<div class="rec"><div class="seg"><span class="on">مقبوض</span><span>مستحق</span></div><span class="chip hi">إصدار مستند</span></div>
+<div class="amt">₪ 0</div><div class="chips"><span class="chip">كل الفئات…</span></div>
+<div class="pad"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>.</b><b>0</b><b>⌫</b></div>
+<div class="save">احفظ</div>
+<div class="bar"><span>الدخل</span><span>المصاريف</span><span>⌨</span><span>الرسائل</span><span>✦</span></div></div>
+<div class="cap">A (recommended): on the Received/Owed line, only while the entry is income and invoicing is on for the profile. Issuing is an income act, so it appears where income is being recorded. No new row, nothing moves. Hidden for Expense/Receipt.</div></div>
+
+<div><div class="phone"><div class="top"><span class="chip">☺</span><span class="chip">مراجعة 2</span><span class="chip hi">إصدار</span><span class="sp"></span><span class="chip">● عمل</span></div>
+<div class="doors"><span class="on">مصروف</span><span>إيصال</span></div>
+<div class="rec"><span></span></div>
+<div class="amt">₪ 0</div><div class="chips"><span class="chip">طعام</span><span class="chip">وقود</span><span class="chip">الكل…</span></div>
+<div class="pad"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>.</b><b>0</b><b>⌫</b></div>
+<div class="save">احفظ</div>
+<div class="bar"><span>الدخل</span><span>المصاريف</span><span>⌨</span><span>الرسائل</span><span>✦</span></div></div>
+<div class="cap">B: top bar beside To review (next to it, as you suggested for easy access). Always visible, but the bar is full: at large text or with a long profile name the chip truncates or the profile chip is squeezed. Needs a short word («إصدار»).</div></div>
+
+<div><div class="phone"><div class="top"><span class="chip">☺</span><span class="chip">مراجعة 2</span><span class="sp"></span><span class="chip">● عمل</span></div>
+<div class="doors"><span class="on">مصروف</span><span>إيصال</span></div>
+<div class="rec"><span></span></div>
+<div class="amt">₪ 0</div><div class="chips"><span class="chip">طعام</span><span class="chip">وقود</span><span class="chip">الكل…</span></div>
+<div class="pad"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>.</b><b>0</b><b>⌫</b></div>
+<div class="save">احفظ</div>
+<div class="save hi" style="background:#fff;color:#222;border:1px solid #333;margin-top:0">إصدار مستند</div>
+<div class="bar"><span>الدخل</span><span>المصاريف</span><span>⌨</span><span>الرسائل</span><span>✦</span></div></div>
+<div class="cap">C: a second wide button under Save. Easiest to find, but it competes with Save, the primary action, and pushes the keypad up on short phones (iPhone SE).</div></div>
+</div></body></html>
