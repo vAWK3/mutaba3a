@@ -86,6 +86,8 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       const receipt = await issued(store, issueInput(o.business.id, o.user.id, 'RECEIPT', '2024-03-10'));
       const copy = await store.issuing.recordCopy(o.business.id, receipt.id, { producedByUserId: o.user.id, channel: 'DOWNLOAD' }, T0);
       await store.issuing.keepOriginalPdf(o.business.id, receipt.id, { bytes: PNG, sha256: 'b'.repeat(64), copyIndex: copy!.copyIndex }, T0);
+      // MUT-1599: an internal note on it, kept with it and swept with it.
+      await store.documentNotes.add(o.business.id, receipt.id, { body: 'Paid by transfer', requestKey: `n-${unique()}` }, { userId: o.user.id, requestId: null }, T0);
       const customer = await store.customers.create({ organizationId: o.business.id, name: 'Acme Ltd.', email: null, phone: null, notes: null }, T0);
       const request = await issued(store, issueInput(o.business.id, o.user.id, 'PAYMENT_REQUEST', '2026-11-22', customer.id));
       // Cancelled at 01:00 on 1 January 2027 in Israel: the request counts from 2027-01-01, so it is kept through 2034-12-31.
@@ -101,6 +103,8 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       // Survived the purge.
       expect(await store.issuing.getById(o.business.id, receipt.id)).toMatchObject({ id: receipt.id, number: receipt.number });
       expect((await store.issuing.getOriginalPdf(o.business.id, receipt.id))?.sha256).toBe('b'.repeat(64));
+      // MUT-1599: the note survives too, without its author (the person is gone).
+      expect(await store.documentNotes.list(o.business.id, receipt.id)).toEqual([expect.objectContaining({ body: 'Paid by transfer', createdByUserId: null })]);
       const closed = { organizationId: o.business.id, legalName: label, vatId: o.vatId, documents: 2, cancellations: 1, oldestDocumentDate: '2024-03-10', newestDocumentDate: '2027-01-01' };
       expect(await store.issuingRetention.getClosed(o.business.id)).toEqual(closed);
       expect(await store.issuingRetention.listClosed({ query: label.toUpperCase() }, 10)).toEqual([closed]);
@@ -113,8 +117,9 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       expect(await store.issuing.getById(o.business.id, receipt.id)).not.toBeNull();
       const firstAt = new Date('2032-01-01T00:00:00Z');
       const first = await store.issuingRetention.sweep(o.business.id, sweepCutoff(firstAt), firstAt);
-      // The receipt, its line, its payment line (MUT-1481), its copy and its kept original.
-      expect(first).toMatchObject({ kind: 'swept', documents: 1, cancellations: 0, rows: 5, remaining: 1, profileRows: false });
+      // The receipt, its line, its payment line (MUT-1481), its copy, its kept original and its internal note (MUT-1599).
+      expect(first).toMatchObject({ kind: 'swept', documents: 1, cancellations: 0, rows: 6, remaining: 1, profileRows: false });
+      expect(await store.documentNotes.list(o.business.id, receipt.id)).toEqual([]);
       if (first.kind !== 'swept') throw new Error('not swept');
       expect(await store.issuing.getById(o.business.id, receipt.id)).toBeNull();
       expect(await store.issuing.getOriginalPdf(o.business.id, receipt.id)).toBeNull();
@@ -146,7 +151,7 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
 
       // Audited where the profile can't be: the retention log.
       expect(await store.issuingRetention.events(o.business.id)).toEqual([
-        { id: first.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: firstAt, metadata: { documents: 1, cancellations: 0, rows: 5, remaining: 1, oldestDocumentDate: '2024-03-10', newestDocumentDate: '2024-03-10', profileRows: false } },
+        { id: first.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: firstAt, metadata: { documents: 1, cancellations: 0, rows: 6, remaining: 1, oldestDocumentDate: '2024-03-10', newestDocumentDate: '2024-03-10', profileRows: false } },
         { id: last.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: lastAt, metadata: { documents: 1, cancellations: 1, rows: last.rows, remaining: 0, oldestDocumentDate: '2027-01-01', newestDocumentDate: '2027-01-01', profileRows: true } },
       ]);
     });

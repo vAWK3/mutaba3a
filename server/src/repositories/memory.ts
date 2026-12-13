@@ -1,4 +1,5 @@
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
@@ -86,6 +87,7 @@ import type {
   IssuedDocumentCounterRecord,
   IssuedDocumentFilter,
   IssuedDocumentRecord,
+  IssuedDocumentNoteRepository,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
@@ -7955,6 +7957,16 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
   });
+  /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
+  private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
+  /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
+  readonly documentNotes: IssuedDocumentNoteRepository = {
+    list: (organizationId, documentId) => this.documentNoteRows.list(organizationId, documentId),
+    add: (organizationId, documentId, note, actor, at) => this.documentNoteRows.add(organizationId, documentId, note, actor, at),
+    edit: (organizationId, documentId, noteId, body, actor, at) => this.documentNoteRows.edit(organizationId, documentId, noteId, body, actor, at),
+    remove: (organizationId, documentId, noteId, actor, at) => this.documentNoteRows.remove(organizationId, documentId, noteId, actor, at),
+    restore: (organizationId, documentId, noteId, actor) => this.documentNoteRows.restore(organizationId, documentId, noteId, actor),
+  };
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   private readonly officeEntryRows = new MemoryOfficeEntries();
   /** MUT-1725: the repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
@@ -8499,6 +8511,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1407: their client records and numbering ranges.
       this.clientRecords.forgetPerson(userId);
       this.officeEntryRows.forgetPerson(userId);
+      this.documentNoteRows.forgetPerson(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
@@ -8628,6 +8641,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
+    rows += this.documentNoteRows.dropDocument(doc.id);
     this.issuedDocMap.delete(doc.id);
     return rows;
   }

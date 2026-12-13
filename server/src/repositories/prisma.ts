@@ -36,6 +36,7 @@ import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
+import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -6794,6 +6795,8 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
+  /** MUT-1599: internal notes on issued documents. */
+  readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);

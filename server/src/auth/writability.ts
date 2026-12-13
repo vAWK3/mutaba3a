@@ -275,6 +275,19 @@ export function accountantMayWrite(endpoint: string, routeScopes: readonly Scope
   return routeScopes.length > 0 && routeScopes.every((s) => holds.has(s));
 }
 
+/**
+ * MUT-1599 (epic MUT-1586, Q1 recommended A): writes every accountant with a grant makes, read or write: internal notes on
+ * the client's issued documents. Tagged `issuing:read` (a note never changes the document; whoever opens it may note it),
+ * they pass the accountant's method gate and then the same scope check a GET gets; the store guard opens only the notes
+ * writes (ACCOUNTANT_NOTE_WRITES) and the route keeps edits and deletes to the author. Listed, never derived.
+ */
+export const ACCOUNTANT_NOTE_ROUTES: ReadonlySet<string> = new Set([
+  'POST /v1/issued-documents/:documentId/notes',
+  'PATCH /v1/issued-documents/:documentId/notes/:noteId',
+  'DELETE /v1/issued-documents/:documentId/notes/:noteId',
+  'POST /v1/issued-documents/:documentId/notes/:noteId/restore',
+]);
+
 /** MUT-559: every refusal an accountant meets (any write, a GET outside their scopes, a write below the routes). */
 export function accountantReadOnly(): ApiError {
   return new ApiError('READ_ONLY_PROFILE', 'This profile was shared with you to read; only its owner can change it', { reason: 'ACCOUNTANT_READ_ONLY' });

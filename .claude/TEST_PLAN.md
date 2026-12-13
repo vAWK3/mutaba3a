@@ -6589,3 +6589,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Copy: `push.test.ts` (both kinds × ar/en/he with a name, bidi-isolated in ar/he; empty or blank name keeps the generic line); `templates.test.ts` (both mails fall back to the generic sender per locale; Hebrew isolates the name).
 - Dispatch: `routes-accountant-messages.test.ts` (client push and mail name the accountant; an office name set for messages names both), `routes-accountant-threads*.test.ts` (client's push names the accountant; accountant's push names the business).
 - Release-QA: see the CHANGELOG entry (mail on each side through the live API outbox; a push can't be observed in a browser).
+
+## Internal notes on issued documents (MUT-1599, 2026-12-13)
+- Routes: `server/src/__tests__/routes-issued-document-notes.test.ts` (owner add/list/edit/delete/restore, oldest first, author and `mine`; idempotent add; 1-2000 chars; 404 for another profile's or another document's note; audit rows ids only; read-grant accountant reads, adds and changes their own, 403 NOT_NOTE_AUTHOR on the owner's and back; writing office adds and still issues nothing; ended access refused; no note in the original, a copy, the share copy, the view copy, the draft preview, the document JSON, the list, the log or the sent mail).
+- Never outward: `server/src/__tests__/document-notes-never-leave.test.ts` (source scan: only the notes routes, stores and store guard name the port).
+- Guards: `server/src/auth/__tests__/document-notes-guard.test.ts` (member session, API key, read and write grant, share link, period download, agent); `accountant-store-guard.test.ts`, `accountant-route-matrix.test.ts`, `route-security.test.ts` updated.
+- Store contract: `server/src/repositories/__tests__/store-contract-document-notes.ts` on memory and Postgres (`store-prisma-document-notes.test.ts`, test:db); the retention contract sweeps a note with its document and the purge keeps it without its author.
+- Release-QA: none in this ticket (server only); recorded with the portal and phone tickets (`portal.income.document-notes`, MUT-1909/1910).
