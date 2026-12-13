@@ -475,6 +475,40 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.inRange(w.b.id, '2026-01-01', '2026-12-31')).toEqual([]);
     });
 
+    it('MUT-875: pages the documents of one type in a range by number or by date, keyset, whole', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const dates = ['2026-11-01', '2026-11-05', '2026-11-05', '2026-11-12', '2026-11-12', '2026-11-12', '2026-11-20'];
+      const invoices: Awaited<ReturnType<typeof w.issued>>[] = [];
+      for (const [i, documentDate] of dates.entries()) invoices.push(await w.issued(store, w.issue({ documentDate }), i + 1));
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', customerId: null, documentDate: '2026-11-12' }), 20);
+      const range = { from: '2026-11-02', to: '2026-11-20' };
+      const walk = async (by: 'number' | 'date', limit: number, docType: 'TAX_INVOICE' | 'RECEIPT' = 'TAX_INVOICE') => {
+        const pages: string[][] = [];
+        let after: { documentDate: string; number: number } | null = null;
+        for (;;) {
+          const page = await store.issuing.inRangePage(w.a.id, { ...range, docType, by, after, limit });
+          if (page.length === 0) break;
+          pages.push(page.map((d) => d.id));
+          if (page.length < limit) break;
+          const last = page[page.length - 1]!;
+          after = { documentDate: last.documentDate, number: last.number };
+        }
+        return pages;
+      };
+      // The range keeps the second to the seventh invoice; either order, pages of 2 then of 100 hold the same documents.
+      const inRange = invoices.slice(1).map((d) => d.id);
+      expect(await walk('number', 2)).toEqual([inRange.slice(0, 2), inRange.slice(2, 4), inRange.slice(4)]);
+      expect((await walk('date', 2)).flat()).toEqual(inRange);
+      expect(await walk('date', 100)).toEqual([inRange]);
+      expect(await walk('number', 6)).toEqual([inRange]);
+      expect(await walk('date', 1, 'RECEIPT')).toEqual([[receipt.id]]);
+      const page = await store.issuing.inRangePage(w.a.id, { ...range, docType: 'TAX_INVOICE', by: 'date', after: null, limit: 3 });
+      expect(page).toEqual((await store.issuing.inRange(w.a.id, range.from, range.to)).filter((d) => d.docType === 'TAX_INVOICE').slice(0, 3));
+      expect(page[0]!.lines.length).toBeGreaterThan(0);
+      expect(await store.issuing.inRangePage(w.b.id, { ...range, docType: 'TAX_INVOICE', by: 'number', after: null, limit: 10 })).toEqual([]);
+    });
+
     it('MUT-1170: counts the documents dated in a range, both ends inclusive, issued by a moment', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -23,7 +23,10 @@ import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
+import { defaultPack, packFor, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileExpense, type UniformFileHouse, type UniformFileStreamBooks } from '../jurisdictions/index.js';
+import { collectBytes } from '../http/collect-bytes.js';
+import { pullStream } from '../http/pull-stream.js';
+import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
@@ -191,7 +194,6 @@ export async function creditedOriginalsOf(store: LedgerStore, organizationId: st
 const DAY_MS = 86_400_000;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 const BOOKS_PAGE = 500;
-const OWED_CHUNK = 500;
 
 /** MUT-1156: a profile's live expenses dated in the range (either end open), every page. */
 async function expensesForBooks(store: LedgerStore, organizationId: string, range: { from?: string; to: string }): Promise<UniformFileExpense[]> {
@@ -209,58 +211,45 @@ async function expensesForBooks(store: LedgerStore, organizationId: string, rang
 }
 
 /**
- * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the range's documents: the range's expenses and
- * categories, everything before the range (opening balances), which tax invoices are settled (cash basis: they post
- * income) and the refunds credit notes paid out.
+ * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the documents: the range's expenses and categories,
+ * the expenses before the range (opening balances) and the refunds credit notes paid out. MUT-875: the documents
+ * themselves (the range's, and everything before it) and which tax invoices are settled come a page at a time from
+ * `storeUniformFileSource`; the expenses are small rows, held whole.
  */
-async function uniformFileBooksOf(store: LedgerStore, organizationId: string, documents: readonly IssuedDocumentRecord[], range: { from: string; to: string }): Promise<UniformFileBooks> {
+async function uniformFileBooksOf(store: LedgerStore, organizationId: string, range: { from: string; to: string }): Promise<UniformFileStreamBooks> {
   const before = dayBefore(range.from);
   const hasHistory = range.from > EARLIEST_ISSUING_DATE;
-  const [historyDocuments, expenses, historyExpenses, categories, refunds] = await Promise.all([
-    hasHistory ? store.issuing.inRange(organizationId, EARLIEST_ISSUING_DATE, before) : [],
+  const [expenses, historyExpenses, categories, refunds] = await Promise.all([
     expensesForBooks(store, organizationId, range),
     hasHistory ? expensesForBooks(store, organizationId, { to: before }) : [],
     store.expenseCategories.list(organizationId, { includeArchived: true }),
     store.refunds.list(organizationId, {}),
   ]);
-  const invoices = [...historyDocuments, ...documents].filter((d) => d.docType === 'TAX_INVOICE');
-  const owedIds = [...new Set(invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
-  const owed = new Map<string, { settled: boolean }>();
-  for (let i = 0; i < owedIds.length; i += OWED_CHUNK) {
-    for (const r of await store.receivables.getByIds(organizationId, owedIds.slice(i, i + OWED_CHUNK))) owed.set(r.id, { settled: r.paidMinor + r.creditedMinor >= r.grossMinor });
-  }
-  // An invoice with no Owed behind it was issued against money already received.
-  const settled = new Set(invoices.filter((d) => !d.receivableId || owed.get(d.receivableId)?.settled === true).map((d) => d.id));
   return {
     expenses,
     categories: new Map(categories.map((c) => [c.id, c.name])),
-    historyDocuments,
     historyExpenses,
-    settled,
     refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
   };
 }
 
 /**
- * MUT-569: the uniform file's zip for these documents. MUT-644: also the operator's archive of a closed profile.
+ * MUT-569: the uniform file for the documents of a range. MUT-644: also the operator's archive of a closed profile.
  * MUT-741: built by the issuer's jurisdiction pack (Israel's uniform file); a country without one has nothing to download.
  * MUT-1156: with `books` (the download), the file also carries the double-entry journal; the archive is documents only.
+ * MUT-875: the documents are read a page at a time, first to check and count, then as the zip (or BKMVDATA) is pulled.
  */
-export async function uniformFileZipOf(
+export async function uniformFileOf(
   store: LedgerStore,
   house: UniformFileHouse,
-  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
-): Promise<{ file: UniformFile; zip: Uint8Array }> {
-  const { organizationId, issuer, documents, range, now, lang } = input;
+  input: { organizationId: string; issuer: IssuerDetailsRecord; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
+): Promise<StatutoryFileBuild> {
+  const { organizationId, issuer, range, now, lang } = input;
   const statutoryFile = packFor(issuer.country).statutoryFile;
   if (!statutoryFile) throw new ApiError('NOT_FOUND', 'This country has no uniform file');
-  const originals = await creditedOriginalsOf(store, organizationId, documents);
-  const books = input.books ? await uniformFileBooksOf(store, organizationId, documents, range) : null;
-  return statutoryFile.zipOf({ house, coreVersion: ISSUING_CORE_VERSION, issuer, documents, originals, range, now, lang, books });
+  const books = input.books ? await uniformFileBooksOf(store, organizationId, range) : null;
+  return statutoryFile.build({ house, coreVersion: ISSUING_CORE_VERSION, issuer, source: storeUniformFileSource(store, organizationId, range), range, now, lang, books });
 }
-
-/** No document predates this (the issuing core shipped in 2026; the uniform file's dates are 8 digits). */
-const EARLIEST_ISSUING_DATE = '2000-01-01';
 
 /** A real calendar day (the regex lets 2026-02-31 through). */
 const isCalendarDay = (iso: string) => {
@@ -2194,9 +2183,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const issuer = await mustIssuer(organization.id);
     const caseNumber = Number(issuer.vatId);
     if (!Number.isInteger(caseNumber)) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
-    const documents = await store.issuing.inRange(organization.id, range.from, range.to);
-    const { file } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range, now, lang: 'he', books: true });
-    return { caseNumber, ini: new Uint8Array(file.ini), bkm: new Uint8Array(file.bkmv) };
+    const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range, now, lang: 'he', books: true });
+    // The upload takes the file whole: BKMVDATA is held once, as bytes, never with the documents beside it.
+    return { caseNumber, ini: file.ini, bkm: await collectBytes(file.bkmv()) };
   } });
 
   app.openapi(
@@ -2223,15 +2212,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const now = c.get('now')();
       assertUniformRange(organization, now, from, to);
       const issuer = await mustIssuer(organization.id);
-      const documents = await store.issuing.inRange(organization.id, from, to);
-      const { file, zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range: { from, to }, now, lang, books: true });
+      const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range: { from, to }, now, lang, books: true });
       // A member's export is recorded; an accountant reads under a read-only store, like every issuing read (no audit).
-      if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: documents.length, records: file.totalRecords });
-      return c.body(new Uint8Array(zip), 200, {
+      if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: file.documents, records: file.totalRecords });
+      // MUT-875: streamed; the counts in the headers come from the first pass over the documents.
+      const body = pullStream(file.zip(), { onError: (error) => fx?.logger?.warn({ err: error, organizationId: organization.id }, 'uniform file download failed mid-stream') });
+      return c.body(body, 200, {
         'content-type': packFor(issuer.country).statutoryFile!.mime,
         'content-disposition': `attachment; filename="OPENFRMT-${issuer.vatId}-${from}_${to}.zip"`,
         'cache-control': 'no-store',
-        'x-uniform-file-documents': String(documents.length),
+        'x-uniform-file-documents': String(file.documents),
         'x-uniform-file-records': String(file.totalRecords),
       });
     },

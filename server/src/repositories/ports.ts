@@ -8277,6 +8277,16 @@ export interface IssuedNumberGap {
   missing: number[];
 }
 
+/** MUT-875: a page of `inRangePage`; see there. */
+export interface IssuedRangePageQuery {
+  from: IsoDate;
+  to: IsoDate;
+  docType: IssuedDocType;
+  by: 'number' | 'date';
+  after: { documentDate: IsoDate; number: number } | null;
+  limit: number;
+}
+
 export interface IssuingRepository {
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
@@ -8346,6 +8356,12 @@ export interface IssuingRepository {
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
+  /**
+   * MUT-875 (TD-323): one page of the documents of one type dated `from`…`to`, with lines and payment lines, for the uniform
+   * file's stream. `by: 'number'` runs by number (keyset on `after.number`); `by: 'date'` by document date then number
+   * (keyset on both). `after` null starts at the beginning; a page shorter than `limit` is the last.
+   */
+  inRangePage(organizationId: string, query: IssuedRangePageQuery): Promise<IssuedDocumentRecord[]>;
   /** MUT-1170: how many documents are dated `from`…`to` (both inclusive) and were issued at or before `issuedBy` (a period download's estimate). */
   countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */

@@ -2601,17 +2601,21 @@ export class PrismaLedgerStore implements LedgerStore {
         where: { organizationId, documentDate: { gte: from, lte: to } },
         orderBy: [{ docType: 'asc' }, { number: 'asc' }],
       });
-      // Lines in chunks: a whole history can pass Postgres's bind-parameter limit in one IN list.
-      const byDocument = new Map<string, IssuedLineRow[]>();
-      for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
-        const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);
-        const lines = await this.prisma.issuedDocumentLine.findMany({ where: { organizationId, documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
-        for (const line of lines) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line]);
-      }
-      const paymentLines = await paymentLinesByDocument(this.prisma, rows.map((r) => r.id));
-      return rows
-        .map((row) => issuedRecord(row, byDocument.get(row.id) ?? [], paymentLines.get(row.id) ?? []))
-        .sort((a, b) => DOC_TYPE_RANK[a.docType] - DOC_TYPE_RANK[b.docType] || a.number - b.number);
+      return (await issuedRecordsOf(this.prisma, organizationId, rows)).sort((x, y) => DOC_TYPE_RANK[x.docType] - DOC_TYPE_RANK[y.docType] || x.number - y.number);
+    },
+    inRangePage: async (organizationId, q) => {
+      const { after } = q;
+      const keyset: Prisma.IssuedDocumentWhereInput = !after
+        ? {}
+        : q.by === 'number'
+          ? { number: { gt: after.number } }
+          : { OR: [{ documentDate: { gt: after.documentDate } }, { documentDate: after.documentDate, number: { gt: after.number } }] };
+      const rows = await this.prisma.issuedDocument.findMany({
+        where: { organizationId, docType: q.docType, documentDate: { gte: q.from, lte: q.to }, ...keyset },
+        orderBy: q.by === 'date' ? [{ documentDate: 'asc' }, { number: 'asc' }] : [{ number: 'asc' }],
+        take: q.limit,
+      });
+      return issuedRecordsOf(this.prisma, organizationId, rows);
     },
     gaps: async (organizationId) => {
       const [counters, numbers] = await Promise.all([
@@ -9725,6 +9729,18 @@ function paymentLineData(documentId: string, organizationId: string, line: Issue
     cardIssuer: line.cardIssuer,
     tenderedMinor: line.tenderedMinor,
   };
+}
+
+/** The rows as records, in the order given: their lines (chunked: a whole history can pass Postgres's bind-parameter limit in one IN list) and payment lines. */
+async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
+  const byDocument = new Map<string, IssuedLineRow[]>();
+  for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
+    const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);
+    const lines = await db.issuedDocumentLine.findMany({ where: { organizationId, documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
+    for (const line of lines) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line]);
+  }
+  const paymentLines = await paymentLinesByDocument(db, rows.map((r) => r.id));
+  return rows.map((row) => issuedRecord(row, byDocument.get(row.id) ?? [], paymentLines.get(row.id) ?? []));
 }
 
 /** MUT-1481: each document's payment lines, by document id (chunked like the lines: a whole history can be large). */

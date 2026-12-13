@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { UNIFORM_FILE_HOUSE_PLACEHOLDER } from '../jurisdictions/il/uniform-file/export.js';
+import { expectStreamedFile } from './helpers/uniform-reference.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read } from './helpers/accountants.js';
 
 /**
@@ -26,7 +27,8 @@ describe('uniform file simulator fixture in a foreign currency (MUT-1867, AC6)',
     const h = accountantHarness({ uniformFileSoftware: HOUSE });
     const owner = await person(h);
     for (const feature of ['invoicing', 'issuing_foreign_currency']) expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/${feature}`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
-    const on = owner.on(await businessOf(h, owner, 'Sample Studio'));
+    const profileId = await businessOf(h, owner, 'Sample Studio');
+    const on = owner.on(profileId);
     expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
     expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
     await h.store.representativeRates.putMany([
@@ -65,6 +67,8 @@ describe('uniform file simulator fixture in a foreign currency (MUT-1867, AC6)',
     expect(records.filter((r) => r.startsWith('C100'))).toHaveLength(6);
     expect(records.some((r) => r.startsWith('C100') && r.includes('USD'))).toBe(true);
     expect(records.some((r) => r.startsWith('C100') && r.includes('JOD'))).toBe(true);
+    // MUT-875: byte for byte the file the in-memory builder makes of the same documents.
+    await expectStreamedFile(h.store, profileId, { zip, range: { from: '2026-11-01', to: '2026-11-06' }, producedAt: h.now(), house: HOUSE });
     if (OUT) {
       mkdirSync(OUT, { recursive: true });
       writeFileSync(join(OUT, 'INI.TXT'), ini);

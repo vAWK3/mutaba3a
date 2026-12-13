@@ -2679,6 +2679,13 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
         .sort((a, b) => DOC_TYPE_RANK[a.docType] - DOC_TYPE_RANK[b.docType] || a.number - b.number)
         .map(cloneIssued),
+    inRangePage: async (organizationId, q) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && d.docType === q.docType && d.documentDate >= q.from && d.documentDate <= q.to)
+        .sort((a, b) => (q.by === 'date' && a.documentDate !== b.documentDate ? (a.documentDate < b.documentDate ? -1 : 1) : a.number - b.number))
+        .filter((d) => !q.after || (q.by === 'number' ? d.number > q.after.number : d.documentDate > q.after.documentDate || (d.documentDate === q.after.documentDate && d.number > q.after.number)))
+        .slice(0, q.limit)
+        .map(cloneIssued),
     cancelPaymentRequest: async (organizationId, documentId, cancel, at): Promise<CancelPaymentRequestResult> => {
       const replay = [...this.issuedCancellations.values()].find((c) => c.organizationId === organizationId && c.requestKey === cancel.requestKey);
       if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: { ...replay }, created: false } : { kind: 'not_found' };
