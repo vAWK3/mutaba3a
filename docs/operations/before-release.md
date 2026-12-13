@@ -32,6 +32,11 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1886: the registration certificate number (operator step, when the Tax Authority's certificate arrives).** Set
+      `uniform_file_registration_number` (env `UNIFORM_FILE_REGISTRATION_NUMBER`, 8 digits) in `production.tfvars`, deploy, re-run the
+      simulator on a fresh export (no 1006 error), and record the number and the run in
+      `docs/operations/tax-authority/filing-pack/register.md`. Until then production logs a startup warning while
+      `TAX_AUTHORITY_ENV=production` and the number is `00000000`.
 - [ ] **MUT-1323: the detailed VAT report (PCN874).** Ships with `vat_detailed_report = false`. Basel runs
       `docs/operations/tax-authority/pcn874/fixture/PCN874.TXT` through Sha'am's PCN874 checker and saves the result next to the
       fixture; only then set `vat_detailed_report = true` in `production.tfvars`. No migration.

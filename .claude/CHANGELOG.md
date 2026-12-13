@@ -1,3 +1,8 @@
+## 2026-12-13 — The bookkeeping module declared in the registration; a startup warning for the placeholder certificate number (MUT-1886, epic MUT-1884)
+- Why: the file already writes A000 1013 = 2 / 1014 = 1 with books (MUT-1156, ADR-397); the filing and the operator steps now say so.
+- Docs: Form 511 section ה and `filing-pack/forms/01-bookkeeping-registration.md` declare the module, the files (INI/BKMVDATA with A100, B100, B110, C100, D110, D120, M100, Z900) and the 2026-12-04 simulator report as attachment; register row 1; `docs/operations/before-release.md` operator step for the certificate number.
+- Server (no migration, no API change): `registrationNumberWarning` in `config.ts`, logged once at startup by `index.ts` while `TAX_AUTHORITY_ENV=production` and `UNIFORM_FILE_REGISTRATION_NUMBER` is `00000000` (a warning, never a refusal). Tests: `__tests__/config.test.ts`; 1013/1014 with and without books are already asserted in `uniform-file/__tests__/export-books.test.ts`.
+- Open: AC 3 (certificate in config, fresh simulator run) waits for the certificate.
 ## 2026-12-12 — Detailed VAT report (PCN874) as a period download (MUT-1323, epic MUT-566, ADR-542)
 - Why: accountants file the detailed VAT report (דוח מע"מ מפורט) for licensed dealers; MTB3A had the uniform file but not PCN874.
 - Core (ea3cf79cd): `server/src/jurisdictions/il/pcn874/` (layout cited by field from `docs/operations/tax-authority/pcn874/spec.md`, `buildPcn874`, `vatDetailedAvailability`), the fixture `docs/operations/tax-authority/pcn874/fixture/PCN874.TXT`.
