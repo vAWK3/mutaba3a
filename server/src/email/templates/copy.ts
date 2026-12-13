@@ -2369,8 +2369,8 @@ const accountantMessage: Copy<'accountant-message'> = {
 
 /**
  * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name (MUT-1815: or the
- * client's own) and one link, never the text (a mail covers every message of the next 15 minutes). Draft: arabic-copy-pass
- * checker clean, waits for Basel or a native reviewer. The footer is the accountant-notices category's way out.
+ * client's own) and one link, never the text (a mail covers every message of the next 15 minutes). ar/he approved by Basel
+ * 2026-12-13 (MUT-1815). The footer is the accountant-notices category's way out.
  */
 const clientMessage: Copy<'client-message'> = {
   ar: ({ profileName, link, offLink }) => ({
