@@ -15,7 +15,7 @@ import { DOMAIN_CHECK_BUDGET_MS } from '../email/domains/dns-checker.js';
 import type { EmailDomainClass } from '../repositories/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
-import { SlidingWindowRateLimiter, type RateLimiter } from '../rate-limit.js';
+import { limiterFor, type PrunableRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
 import { AccountRecoveryRequestSchema, DeviceSignInCodeRequestSchema, ErrorEnvelopeSchema, SelfServiceAcceptedSchema, SelfServiceDoorsSchema, SignInCodeRequestSchema, SignupRequestSchema } from '../schemas.js';
@@ -106,11 +106,11 @@ export function deviceSignupOpen(options: Pick<SelfServiceOptions, 'deviceSignup
 }
 
 /** MUT-1044: the per-day limiters the phone's create path uses, built once per server. */
-export function deviceSignupLimiters(): { deviceSignupAskLimiter: SlidingWindowRateLimiter; deviceSignupMailLimiter: SlidingWindowRateLimiter; deviceSignupCreateLimiter: SlidingWindowRateLimiter } {
+export function deviceSignupLimiters(): { deviceSignupAskLimiter: PrunableRateLimiter; deviceSignupMailLimiter: PrunableRateLimiter; deviceSignupCreateLimiter: PrunableRateLimiter } {
   return {
-    deviceSignupAskLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.askIpPerDay, DAY_MS),
-    deviceSignupMailLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.mailsPerDay, DAY_MS),
-    deviceSignupCreateLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.createIpPerDay, DAY_MS),
+    deviceSignupAskLimiter: limiterFor('deviceSignupAsk', DEVICE_SIGNUP_POLICY.askIpPerDay, DAY_MS),
+    deviceSignupMailLimiter: limiterFor('deviceSignupMail', DEVICE_SIGNUP_POLICY.mailsPerDay, DAY_MS),
+    deviceSignupCreateLimiter: limiterFor('deviceSignupCreate', DEVICE_SIGNUP_POLICY.createIpPerDay, DAY_MS),
   };
 }
 
@@ -124,9 +124,9 @@ export function defaultSelfServiceOptions(): SelfServiceOptions {
   return {
     signupEnabled: false,
     turnstile: createTurnstileVerifier({ secret: TURNSTILE_TEST_SECRETS.pass }),
-    ipLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.ipPerHour, HOUR_MS),
-    addressMinuteLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerMinute),
-    addressDayLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerDay, 24 * HOUR_MS),
+    ipLimiter: limiterFor('selfServiceIp', SELF_SERVICE_POLICY.ipPerHour, HOUR_MS),
+    addressMinuteLimiter: limiterFor('addressMinute', SELF_SERVICE_POLICY.addressPerMinute),
+    addressDayLimiter: limiterFor('addressDay', SELF_SERVICE_POLICY.addressPerDay, 24 * HOUR_MS),
     floors: { signupMs: SELF_SERVICE_POLICY.signupFloorMs, recoveryMs: SELF_SERVICE_POLICY.recoveryFloorMs, screenMs: DOMAIN_CHECK_BUDGET_MS },
     deviceSignup: false,
     ...deviceSignupLimiters(),

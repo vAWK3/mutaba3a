@@ -322,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 10, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 13, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -374,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 10 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 13 كانون الأول 2026');
   });
 });
 
@@ -601,7 +601,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hostedOf()).toContain('europe-west1 region (Belgium)');
       expect(hostedOf()).not.toContain('me-west1');
       expect(hostedOf()).not.toContain('il-central-1');
-      expect(document.querySelector('main')?.textContent).toContain('Last updated December 10, 2026');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 13, 2026');
     });
 
     it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {

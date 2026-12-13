@@ -144,6 +144,15 @@
 - Why: Basel: identity is Barmajiyat's, not MTB3A's; every app signs in with one account, MTB3A stays the core. Firebase Auth has no documented passkeys, so passkeys run in their own service under two RP IDs (`mtb3a.com` legacy, `brmajiyat.com` new), then one.
 - GCP/Firebase project `barmajiyat-identity` (331837787372) created by hand (billing linked, Identity Toolkit, Firebase and IAM Credentials APIs on); Identity Platform upgrade not enabled. Terraform import: MUT-1875 (tech-debt, epic MUT-804).
 - Docs only, no code: `.claude/designs/barmajiyat-identity.md`, ADR-541 and an override note on ADR-514 d5 in `.claude/DECISIONS.md`.
+## 2026-12-13 — Rate limits shared across instances on Upstash Redis (MUT-872, epic MUT-1884, ADR-550; closes TD-017 for the limiter)
+- Why: limits were per Cloud Run instance, so `max_instances` was pinned to 1; the pen test (11-25 Jan 2027) needs limits that hold when the service scales. Basel chose Upstash (free tier) over Memorystore.
+- Server: `limiterFor(name, limit, windowMs)` builds every limiter (about 45 sites moved, routes unchanged); `rate-limit-shared.ts` (port, HMAC-hashed keys, fall back to the in-process window with a warning and a counter when Upstash is unreachable), `rate-limit-upstash.ts` (`@upstash/ratelimit` sliding window, keys expire with their window). Env `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (both or neither; required on production and staging; unset in dev and tests = in-process).
+- Terraform (not applied): `upstash.tf` reads the two hand-made Secret Manager secrets (data sources, no suffix; Basel created them with values) and grants the API read access, env wiring in `main.tf`, `max_instances` validation 1..10 (default 1; the DB-connection precondition is the ceiling). No credential in any file.
+- Docs: `.claude/designs/mut-872-shared-rate-limit.md`, ADR-550, `docs/operations/rate-limit-store-upstash.md` (sub-processor record for the SHAAM appendix and privacy list), operator step in `docs/operations/before-release.md`.
+- Privacy policy (en, ar; approved by Basel 2026-12-13; dated 13 December 2026): Upstash named in "Who else handles your data" and "Information stored outside Israel" (both variants); web release before server. Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `PrivacyPolicyPage.test.tsx`.
+- Left per instance (tech-debt MUT-1898): `SignInThrottle` lockouts, in-process timers (TD-215).
+- Files: `server/src/{rate-limit,rate-limit-shared,rate-limit-upstash,config,index,app}.ts`, `server/src/{support/limits,routes/oauth,routes/self-service}.ts`, `server/package.json`, `server/.env.example`, `server/infrastructure/terraform/{upstash.tf,main.tf,variables.tf,tests/shared_rate_limit.tftest.hcl}`.
+- Tests: `rate-limit-shared.test.ts`, `config.test.ts`, Terraform plan test.
 
 ## 2026-12-12 — A firm submitter's own expenses without a receipt are listed (MUT-1862, bug)
 - Why: since MUT-1418/ADR-486 the Expenses Receipts view lists only expenses with a receipt on a business profile, and a SUBMITTER cannot read Needs receipt or the Without receipt bucket (firm-wide totals, 403), so their own receipt-less expense showed nowhere.
