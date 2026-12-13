@@ -8,6 +8,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import { TaxDetailsReminderSchema, TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
+import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import type { SessionSettings } from '../auth/middleware.js';
 import type { Mailer } from '../email/ports.js';
 import { defaultPack, packFor } from '../jurisdictions/index.js';
@@ -109,12 +110,13 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       path: BASE,
       tags,
       summary: 'Edit the business profile’s tax identity',
-      description: `Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (\`fieldChanges\`). Audited tax_identity.updated with the field names only.${SINCE}`,
+      description: `Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (\`fieldChanges\`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with \`one_business_identity\`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer).${SINCE}`,
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema, body: { required: true, content: { 'application/json': { schema: UpdateTaxIdentityRequestSchema } } } },
       responses: {
         200: { description: 'Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL', content: { 'application/json': { schema: TaxIdentitySchema } } },
         ...DOOR_ERRORS,
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter); TWO_FACTOR_SETUP_REQUIRED (MUT-1962: a change to what documents print needs the second sign-in step)'),
         409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)'),
         422: errorResponse('VALIDATION_FAILED, details.reason TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED, details.field'),
       },
@@ -122,7 +124,7 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
     async (c) => {
       const { organization, userId } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
-      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now });
+      const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now, ...(c.get('oneBusinessIdentity') ? { copy: { secondStep: () => assertTwoFactor(c, store) } } : {}) });
       if (written.changedFields.length > 0) await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields, as: 'owner' });
       return c.json(serializeTaxIdentity(written.record, { door: 'owner', warnings: written.warnings }), 200);
     },

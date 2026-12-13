@@ -1,6 +1,6 @@
 # MUT-1949: one business identity (Invoicing reads the profile's business details)
 
-Status: plan, 2026-12-13. Planner only: no product code, no migration applied. Epic MUT-566. Priority: Highest (Basel, 2026-12-13).
+Status: **decided** 2026-12-13 (Basel accepted D1–D9 and the four-ticket split: MUT-1962 server, MUT-1963 reconcile, MUT-1964 portal, MUT-1965 phone). ADR-554. Server built in MUT-1962. Epic MUT-566. Priority: Highest (Basel, 2026-12-13).
 Relates: MUT-1406 (tax identity, ADR-474), MUT-646 (invoicing setup), MUT-1853 (tax details required, ADR-541), MUT-1617 (required details at issue), MUT-788/789 (signup business address), MUT-1580/1606 (transfer details, ADR-488), MUT-1948 (Business details form redesign), MUT-1951 (add customer while issuing).
 
 ## 1. Problem
@@ -224,7 +224,7 @@ QA specs ride with P and F.
 - Server: `business_identity_write_through { source: issuer_put, client: phone|portal|api }` counted (log metric, no values), to see when old phone builds stop writing through; `business_identity_drift` daily count.
 Success: the second ask disappears (no `PUT /v1/issuer` with identity fields from new clients); `business_identity_drift` stays 0; Invoicing step 1 completion time falls.
 
-## 13. Decisions for Basel
+## 13. Decisions (all accepted by Basel, 2026-12-13, as recommended)
 
 - **D1 Owner.** Business details (tax identity) owns name, type and number; the profile owns the address; Invoicing shows them and links to Business details. *Recommended.*
 - **D2 Where the address is edited.** In Business details (added to the MUT-1948 redesign), not in Invoicing. *Recommended.*

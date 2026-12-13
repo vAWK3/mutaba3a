@@ -2377,9 +2377,11 @@ export const UpdateProfileRequestSchema = z
     billTermDays: z.number().int().min(0).max(365).optional(),
     /** MUT-1606 (ADR-488): customers pay by transfer; null = not asked (Later). BUSINESS only (409 NOT_BUSINESS); 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
     customersPayByTransfer: z.boolean().nullable().optional(),
+    /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY; 422 FEATURE_OFF while off): the business's address, owned by the profile and copied onto the details printed on documents. BUSINESS only (409 NOT_BUSINESS); once invoicing is set up a change needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED). Additive since 1.426.0-mut1962. */
+    address: OrganizationAddressSchema.optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, address' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -7504,9 +7506,9 @@ export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('Docume
 export const IssuerDetailsRequestSchema = z
   .object({
     legalName: z.string().trim().max(200).optional().openapi({ description: 'The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language.' }),
-    vatId: z.string().regex(/^\d{9}$/, '9 digits').openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).' }),
+    vatId: z.string().regex(/^\d{9}$/, '9 digits').optional().openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.426.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.' }),
     country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740.' }),
-    dealerType: DealerTypeSchema,
+    dealerType: DealerTypeSchema.optional().openapi({ description: 'Required, except with `one_business_identity` (see vatId).' }),
     address: z.string().trim().max(300).nullable().optional(),
     city: z.string().trim().max(100).nullable().optional(),
     phone: z.string().trim().max(40).nullable().optional(),
@@ -7515,6 +7517,7 @@ export const IssuerDetailsRequestSchema = z
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: the default for new documents (default false)' }),
   })
   .openapi('IssuerDetailsRequest');
+export type IssuerDetailsRequest = z.infer<typeof IssuerDetailsRequestSchema>;
 
 export const IssuerDetailsSchema = z
   .object({
@@ -7835,6 +7838,26 @@ const MissingItemSchema = z
   })
   .openapi('IssuingMissingItem');
 
+/** MUT-1962 (MUT-1949, ADR-554): the business's identity as the Invoicing step shows it (Business details own it). */
+export const IssuingIdentitySchema = z
+  .object({
+    legalName: z.string().nullable(),
+    businessType: BusinessTypeSchema.nullable(),
+    number: z
+      .object({
+        kind: z.enum(['companyNumber', 'vatFileNumber', 'idNumber']).openapi({ description: 'Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID.' }),
+        value: z.string().nullable().openapi({ description: 'The number; null for an ID number (only its last 4 are shown here).' }),
+        last4: z.string(),
+      })
+      .nullable()
+      .openapi({ description: 'The number documents print; null while the type has none.' }),
+    address: z.object({ line1: z.string(), city: z.string() }).nullable().openapi({ description: 'The profile’s address; null while it has none.' }),
+    gaps: z.array(TaxIdentityFieldSchema).openapi({ description: 'What Business details still lack to issue (as `taxIdentityFields`).' }),
+    addressMissing: z.boolean(),
+    complete: z.boolean().openapi({ description: 'No gaps and an address.' }),
+  })
+  .openapi('IssuingIdentity');
+
 export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
@@ -7852,6 +7875,7 @@ export const IssuingSetupSchema = z
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),
     missingItems: z.array(MissingItemSchema).optional().openapi({ description: 'MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740.' }),
     managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
+    identity: IssuingIdentitySchema.optional().openapi({ description: 'MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.426.0-mut1962.' }),
   })
   .openapi('IssuingSetup');
 

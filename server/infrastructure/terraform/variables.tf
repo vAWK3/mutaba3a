@@ -766,6 +766,12 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "one_business_identity" {
+  description = "MUT-1962 (MUT-1949, ADR-554): sets ONE_BUSINESS_IDENTITY=true: `one_business_identity` in /v1/me features; Business details own the legal name, business type and printed number, the profile owns its address (PATCH /v1/profiles takes it); the issuer details hold a copy the server writes in the owner's transaction; PUT /v1/issuer writes through to the owners; the setup read carries `identity`; the daily drift job runs. Needs client_identity. No migration. false (default) = none of it. Turn on only after the reconcile job (MUT-1963) has run (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool

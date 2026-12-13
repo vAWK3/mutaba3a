@@ -364,21 +364,29 @@ export async function auditPerson(c: Context<AppEnv>, store: LedgerStore, user: 
  */
 export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor' | 'integrations' | 'stepUp'>): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    // MUT-1738 (ADR-513 d3): Malafat acting as the person proves a fresh two-step with a signed assertion on every
-    // call, whatever TWO_FACTOR_ISSUING_GATE_ENABLED says. A delegated call never reaches the session check below.
-    const auth = c.get('auth');
-    if (auth?.kind === 'session' && auth.via) {
-      // Off (MALAFAT_FIRM_ISSUING), the route's own gate answers 404 as before.
-      if (c.get('malafatFirmIssuing')) await assertDelegatedStepUp(c, store);
-      return next();
-    }
-    // TWO_FACTOR_ISSUING_GATE_ENABLED off (the default until the screens ship): issuing is open as before MUT-710.
-    if (c.get('twoFactorIssuingGate') !== true) return next();
-    const session = c.get('identity')?.session ?? null;
-    const state = session ? await store.twoFactor.get(c.get('identity').user.id) : null;
-    if (!session || !state || !session.twoFactorAt) {
-      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null, reason: 'TWO_STEP_REQUIRED' });
-    }
+    await assertTwoFactor(c, store);
     await next();
   };
+}
+
+/**
+ * The check `requireTwoFactor` makes, for a route that needs the second step only for some writes (MUT-1962, ADR-554:
+ * a Business details edit that changes what documents print, once invoicing is set up).
+ */
+export async function assertTwoFactor(c: Context<AppEnv>, store: Pick<LedgerStore, 'twoFactor' | 'integrations' | 'stepUp'>): Promise<void> {
+  // MUT-1738 (ADR-513 d3): Malafat acting as the person proves a fresh two-step with a signed assertion on every
+  // call, whatever TWO_FACTOR_ISSUING_GATE_ENABLED says. A delegated call never reaches the session check below.
+  const auth = c.get('auth');
+  if (auth?.kind === 'session' && auth.via) {
+    // Off (MALAFAT_FIRM_ISSUING), the route's own gate answers 404 as before.
+    if (c.get('malafatFirmIssuing')) await assertDelegatedStepUp(c, store);
+    return;
+  }
+  // TWO_FACTOR_ISSUING_GATE_ENABLED off (the default until the screens ship): issuing is open as before MUT-710.
+  if (c.get('twoFactorIssuingGate') !== true) return;
+  const session = c.get('identity')?.session ?? null;
+  const state = session ? await store.twoFactor.get(c.get('identity').user.id) : null;
+  if (!session || !state || !session.twoFactorAt) {
+    throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null, reason: 'TWO_STEP_REQUIRED' });
+  }
 }
