@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accountant Invites Wireframes</title>
+<style>
+/* MUT-1425 wireframes. Colour values are the repo's brand tokens (src/styles/brand/mutaba3a-theme.css = MColors), as in wireframes.html. */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --surface-3:#ECE8F2; --scrim:rgba(34,27,45,.32); --page:#EFE9DF; --ph:#795DBA; --ink-band:#15111c;
+  --r-sm:12px; --r-md:14px; --r-lg:18px; --r-card:24px; --pill:999px;
+  --f-body:"Thmanyah Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+    --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; color-scheme: dark;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font-family:var(--f-body); font-size:15px; line-height:1.45; }
+button, input, textarea, select { font:inherit; color:inherit; }
+button { cursor:pointer; }
+button:disabled { cursor:not-allowed; opacity:.5; }
+.press:active { transform:scale(.97); transition:transform 100ms ease-out; }
+
+/* Toolbar and notes (English, for Basel) */
+.tools { position:sticky; top:0; z-index:60; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--line); direction:ltr; }
+.tools h1 { font-size:15px; margin:0 6px 0 0; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:var(--pill); overflow:hidden; }
+.seg button { border:0; background:transparent; padding:5px 12px; min-height:32px; }
+.seg button[aria-pressed="true"] { background:var(--primary-hover); color:var(--on-primary); }
+.tools label { display:inline-flex; gap:6px; align-items:center; font-size:13px; color:var(--ink2); }
+.tools select { padding:4px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); }
+.theses { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; padding:16px; direction:ltr; }
+.thesis { text-align:start; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:12px 14px; }
+.thesis[aria-pressed="true"] { border:2px solid var(--primary); padding:11px 13px; }
+.thesis h2 { font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+.thesis p { margin:3px 0; font-size:13px; color:var(--ink2); }
+.thesis b { color:var(--ink); }
+.rec { font-size:11px; background:var(--mint); color:var(--mint-ink); border-radius:var(--pill); padding:1px 8px; }
+.stage { display:flex; flex-wrap:wrap; gap:24px; padding:0 16px 32px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:8px; max-width:100%; }
+.cap { font-size:12px; color:var(--ink2); direction:ltr; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+.cap b { color:var(--ink); }
+.scroller { max-width:calc(100vw - 32px); overflow-x:auto; }
+.anno { direction:ltr; font-size:12px; color:var(--butter-ink); background:var(--butter); border-radius:8px; padding:4px 8px; margin:6px 0; text-align:left; }
+.linkbtn { border:0; background:none; color:var(--primary-hover); text-decoration:underline; padding:4px; font-size:13px; }
+:root[data-theme="dark"] .linkbtn { color:var(--primary); }
+
+/* Frames */
+.desk { position:relative; width:1024px; height:700px; background:var(--canvas); border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; flex:none; }
+.phone { position:relative; width:390px; height:844px; background:var(--canvas); border:10px solid var(--ink-band); border-radius:52px; overflow:hidden; display:flex; flex-direction:column; flex:none; }
+
+/* Shared bits */
+.ic { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 3px; border:1px dashed var(--ph); border-radius:6px; font-size:8px; line-height:1; color:var(--ph); font-family:var(--f-num); white-space:nowrap; direction:ltr; flex:none; }
+.ic.d { border-style:dotted; border-width:2px; background:var(--butter); color:var(--butter-ink); border-color:var(--butter-ink); }
+.dot { display:inline-block; width:8px; height:8px; border-radius:var(--pill); background:var(--primary); flex:none; }
+.count { display:inline-flex; min-width:20px; height:20px; padding:0 6px; border-radius:var(--pill); background:var(--primary-hover); color:var(--on-primary); font-size:12px; align-items:center; justify-content:center; font-family:var(--f-num); }
+.chip { display:inline-flex; align-items:center; gap:4px; border-radius:var(--pill); padding:1px 8px; font-size:12px; background:var(--field); color:var(--ink2); white-space:nowrap; }
+.chip.warn { background:var(--butter); color:var(--butter-ink); }
+.chip.err { background:var(--rose); color:var(--rose-ink); }
+.chip.ok { background:var(--mint); color:var(--mint-ink); }
+.btn { border:1px solid transparent; border-radius:var(--r-sm); padding:8px 14px; min-height:40px; background:var(--field); white-space:nowrap; }
+.btn.pri { background:var(--primary-hover); color:var(--on-primary); }
+:root[data-theme="dark"] .btn.pri { background:var(--primary); }
+.btn.sec { background:transparent; border-color:var(--line); }
+.btn.sm { min-height:32px; padding:4px 10px; font-size:13px; }
+.btn.link { background:transparent; color:var(--primary-hover); padding:6px 8px; min-height:32px; }
+:root[data-theme="dark"] .btn.link { color:var(--primary); }
+.btn.block { width:100%; min-height:48px; }
+.muted { color:var(--ink2); }
+.small { font-size:13px; }
+.xs { font-size:12px; }
+.num { font-family:var(--f-num); }
+.grow { flex:1; }
+.row-flex { display:flex; align-items:center; gap:8px; }
+.toast { position:absolute; z-index:40; inset-inline-start:50%; transform:translateX(50%); bottom:24px; background:var(--ink); color:var(--canvas); border-radius:var(--r-md); padding:10px 14px; display:flex; gap:12px; align-items:center; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); white-space:nowrap; }
+[dir="ltr"] .toast { transform:translateX(-50%); }
+.toast button { border:0; background:transparent; color:var(--lav); font-weight:600; padding:4px; }
+.banner { border-radius:var(--r-md); padding:10px 12px; font-size:14px; margin-bottom:12px; }
+.banner.err { background:var(--rose); color:var(--rose-ink); }
+.banner.info { background:var(--field); color:var(--ink2); }
+.banner.warn { background:var(--butter); color:var(--butter-ink); }
+.skel { height:14px; border-radius:6px; background:var(--surface-3); }
+.avatar { width:34px; height:34px; border-radius:var(--pill); background:var(--lav); color:var(--lav-ink); display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex:none; }
+.avatar.lg { width:48px; height:48px; font-size:16px; }
+
+/* Portal chrome */
+.ptop { height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line); background:var(--canvas); }
+.brand { font-weight:700; letter-spacing:.02em; }
+.secpill { display:inline-flex; border:1px solid var(--line); border-radius:var(--pill); background:var(--surface); padding:3px; gap:2px; }
+.secpill span { padding:4px 12px; border-radius:var(--pill); font-size:14px; color:var(--ink2); }
+.secpill span.on { background:var(--field); color:var(--ink); font-weight:600; }
+.pchip { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:var(--pill); padding:6px 12px; background:var(--surface); position:relative; min-height:36px; }
+.pchip .dot { position:absolute; top:2px; inset-inline-end:2px; }
+.pbody { flex:1; overflow:auto; padding:22px 28px; position:relative; }
+.phead { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.phead h1 { font-size:24px; margin:0; flex:1; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; }
+.tab { border:0; background:transparent; padding:10px 14px; min-height:44px; color:var(--ink2); border-bottom:2px solid transparent; display:inline-flex; gap:6px; align-items:center; }
+.tab[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--primary-hover); font-weight:600; }
+.chips { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+.fchip { border:1px solid var(--line); background:var(--surface); border-radius:var(--pill); padding:4px 12px; min-height:32px; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+.fchip[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); border-color:transparent; }
+table.t { width:100%; border-collapse:separate; border-spacing:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; font-size:14px; }
+table.t th { text-align:start; font-weight:500; font-size:12px; color:var(--ink2); padding:8px 12px; border-bottom:1px solid var(--line); background:var(--canvas); }
+table.t td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+table.t tr:last-child td { border-bottom:0; }
+table.t tr.in td { background:var(--field); }
+table.t tr.faded td { color:var(--ink2); }
+table.t td.act { text-align:end; white-space:nowrap; }
+.who b { display:block; font-weight:600; }
+.who span { display:block; font-size:12px; color:var(--ink2); }
+.pillst { display:inline-flex; border-radius:var(--pill); padding:2px 10px; font-size:12px; }
+.pillst.late { background:var(--rose); color:var(--rose-ink); }
+.pillst.due { background:var(--butter); color:var(--butter-ink); }
+.pillst.ok { color:var(--ink2); }
+.empty { text-align:center; padding:56px 16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.scrim { position:absolute; inset:0; background:var(--scrim); z-index:10; }
+.scrim.clear { background:transparent; }
+.drawer { position:absolute; z-index:12; inset-block:0; inset-inline-end:0; width:440px; background:var(--surface); border-inline-start:1px solid var(--line); box-shadow:0 0 40px rgba(0,0,0,.18); display:flex; flex-direction:column; animation:slidein 300ms cubic-bezier(.2,.9,.3,1) both; }
+@keyframes slidein { from { transform:translateX(-24px); opacity:0; } to { transform:none; opacity:1; } }
+[dir="ltr"] .drawer { animation-name:slideinl; }
+@keyframes slideinl { from { transform:translateX(24px); opacity:0; } to { transform:none; opacity:1; } }
+.dhead { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); position:relative; }
+.dhead b { flex:1; font-size:17px; }
+.dbody { flex:1; overflow:auto; padding:16px; }
+.dfoot { border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:8px; justify-content:flex-end; }
+.x { border:0; background:transparent; width:40px; height:40px; border-radius:var(--pill); font-size:18px; }
+.field { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
+.field label { font-size:13px; color:var(--ink2); }
+.field input, .field textarea { border:1px solid var(--line); background:var(--field); border-radius:var(--r-sm); padding:10px 12px; min-height:44px; color:var(--ink); }
+.field textarea { min-height:72px; resize:vertical; }
+.field .hint { font-size:12px; color:var(--mint-ink); }
+.field .error { font-size:12px; color:var(--rose-ink); }
+.popover { position:absolute; z-index:11; top:58px; width:300px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 12px 32px rgba(0,0,0,.18); padding:6px; }
+.mrow { width:100%; display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 10px; border:0; background:transparent; text-align:start; border-radius:var(--r-sm); }
+.mrow:hover { background:var(--field); }
+.mrow.action { color:var(--primary-hover); }
+.sep { height:1px; background:var(--line); margin:6px 4px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:14px 16px; }
+.reqcard { display:flex; gap:12px; align-items:center; background:var(--lav); color:var(--lav-ink); border-radius:var(--r-lg); padding:12px 14px; margin-bottom:16px; }
+.reqcard .t { flex:1; min-width:0; }
+.reqcard .t b { display:block; color:var(--ink); }
+.reqcard .t span { font-size:13px; }
+.lanes { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.lane h3 { font-size:14px; color:var(--ink2); margin:0 0 8px; font-weight:500; }
+.lrow { display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; margin-bottom:8px; font-size:14px; }
+.lrow .grow span { display:block; font-size:12px; color:var(--ink2); }
+
+/* Accept content */
+.asker { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+.asker b { display:block; font-size:17px; }
+.asker span { display:block; font-size:13px; color:var(--ink2); }
+.quote { background:var(--lav); color:var(--ink); border-radius:var(--r-lg); padding:10px 12px; margin:0 0 16px; font-size:14px; white-space:pre-wrap; }
+.picks h4 { margin:0 0 8px; font-size:13px; color:var(--ink2); font-weight:500; display:flex; align-items:center; gap:6px; }
+.pick { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-md); margin-bottom:8px; background:var(--surface); cursor:pointer; }
+.pick input { width:22px; height:22px; accent-color:var(--primary-hover); flex:none; }
+.pick .grow b { display:block; font-weight:600; }
+.pick .grow span { display:block; font-size:12px; color:var(--ink2); }
+.pick.off { opacity:.6; cursor:default; }
+.ends { font-size:12px; color:var(--ink2); margin-top:4px; }
+.menu { position:absolute; z-index:14; top:54px; inset-inline-end:12px; width:220px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:0 12px 28px rgba(0,0,0,.2); padding:6px; }
+.danger { color:var(--rose-ink); }
+
+/* Phone */
+.status { height:44px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:0 26px; font-size:14px; font-weight:600; direction:ltr; }
+.phead2 { display:flex; align-items:center; gap:8px; padding:6px 16px 10px; }
+.phead2 h2 { margin:0; font-size:28px; flex:1; }
+.pscreen { flex:1; overflow:auto; padding:0 16px 16px; position:relative; }
+.tabbar { height:82px; flex:none; display:flex; justify-content:space-around; align-items:flex-start; padding-top:10px; border-top:1px solid var(--line); background:var(--surface); font-size:11px; color:var(--ink2); }
+.tabbar div { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.tabbar .on { color:var(--primary-hover); }
+.sheet { position:absolute; z-index:22; inset-inline:0; bottom:0; max-height:88%; background:var(--surface); border-radius:28px 28px 0 0; box-shadow:0 -10px 40px rgba(0,0,0,.25); display:flex; flex-direction:column; animation:rise 350ms cubic-bezier(.2,.9,.3,1) both; }
+@keyframes rise { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .drawer, .push { animation:fade 200ms ease both !important; } }
+@keyframes fade { from { opacity:0; } to { opacity:1; } }
+.grab { width:40px; height:5px; border-radius:var(--pill); background:var(--line); margin:8px auto 2px; flex:none; }
+.shead { display:flex; align-items:center; padding:4px 12px 4px 16px; position:relative; }
+.shead b { flex:1; font-size:17px; }
+.sbody { overflow:auto; padding:8px 16px 16px; }
+.sfoot { padding:10px 16px 30px; display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--line); }
+.push { position:absolute; z-index:30; top:52px; inset-inline:10px; background:var(--surface); border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,.25); padding:12px 14px; display:flex; gap:10px; align-items:center; text-align:start; border:0; animation:drop 300ms cubic-bezier(.2,.9,.3,1) both; }
+@keyframes drop { from { transform:translateY(-30px); opacity:0; } to { transform:none; opacity:1; } }
+.push .grow b { display:block; font-size:14px; }
+.push .grow span { display:block; font-size:13px; color:var(--ink2); }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; margin-bottom:16px; }
+.list .mrow { border-radius:0; border-bottom:1px solid var(--line); min-height:52px; }
+.list .mrow:last-child { border-bottom:0; }
+.sectionh { font-size:13px; color:var(--ink2); margin:14px 4px 6px; }
+@media (max-width: 600px) { .phone { width:100%; max-width:390px; } .tools { gap:6px 8px; } .theses { padding:12px 16px; } .stage { padding:0 16px 24px; } }
+</style>
+</head>
+<body>
+<div class="tools" id="tools">
+  <h1>MUT-1425 · invites both ways</h1>
+  <div class="seg" role="group" aria-label="Alternative" id="altSeg">
+    <button type="button" data-act="alt" data-arg="A">A</button><button type="button" data-act="alt" data-arg="B">B</button><button type="button" data-act="alt" data-arg="C">C</button>
+  </div>
+  <div class="seg" role="group" aria-label="Language" id="langSeg">
+    <button type="button" data-act="lang" data-arg="ar">ع</button><button type="button" data-act="lang" data-arg="en">EN</button>
+  </div>
+  <div class="seg" role="group" aria-label="Theme" id="themeSeg">
+    <button type="button" data-act="theme" data-arg="light">Light</button><button type="button" data-act="theme" data-arg="dark">Dark</button>
+  </div>
+  <label>Desk <select id="deskState"><option value="normal">With invites</option><option value="empty">Empty (no clients, no invites)</option><option value="offline">Offline</option></select></label>
+  <label>Send result <select id="sendResult"><option value="ok">Sent</option><option value="client">Already on the desk (note)</option><option value="cooloff">Declined, cool-off</option><option value="daily">30 today</option><option value="week">5 to this address</option><option value="offline">Offline</option></select></label>
+  <label>Client <select id="clientState"><option value="several">Several profiles</option><option value="one">One profile</option><option value="shared">One already shared</option><option value="full">One profile full</option><option value="expired">Expired</option><option value="mismatch">Signed into another account</option><option value="offline">Offline</option></select></label>
+  <button type="button" class="linkbtn" data-act="reset">Reset</button>
+</div>
+
+<div class="theses" id="theses"></div>
+<div class="stage">
+  <div class="col">
+    <div class="cap"><b>Accountant · portal desk</b> 1024×700 · /client-books <span id="deskHint"></span></div>
+    <div class="scroller"><div class="desk" id="desk"></div></div>
+  </div>
+  <div class="col">
+    <div class="cap"><b>Client · portal</b> 1024×700 · Amal Haddad, signed in <button type="button" class="linkbtn" data-act="mailLink">Open the mail link</button></div>
+    <div class="scroller"><div class="desk" id="client"></div></div>
+  </div>
+  <div class="col">
+    <div class="cap"><b>Client · phone</b> 390×844 <button type="button" class="linkbtn" data-act="push">Simulate push</button></div>
+    <div class="phone" id="phone"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ACC = { name: 'رنا نصّار', office: 'مكتب نصّار للمحاسبة', email: 'rana@nassar-cpa.ps', initials: 'ر ن' };
+  var NOTE = 'صباح الخير أمل، هذا طلب الربط اللي حكينا عنه على التلفون. رنا';
+  var CLIENT = { name: 'أمل حدّاد', email: 'amal.haddad@gmail.com' };
+
+  var L = {
+    ar: {
+      brand: 'متابعة', deskTitle: 'دفاتر العملاء', pillClients: 'العملاء', pillMsgs: 'الرسائل', pillOffice: 'المكتب',
+      tabClients: 'العملاء', tabInvites: 'الدعوات', tabFees: 'الرسوم',
+      addClient: 'إضافة عميل', inviteClient: 'دعوة عميل', waitingBtn: 'بانتظار', search: 'ابحث عن عميل',
+      colClient: 'العميل', colFiled: 'آخر تقديم', colStatus: 'الحالة', colInv: 'الفواتير', colRec: 'الإيصالات',
+      colWho: 'مَن', colWhen: 'متى', colWay: '', colState: '',
+      fAll: 'الكل', fIn: 'تنتظرك', fOut: 'أرسلتها', fInvites: 'الدعوات', fActive: 'نشط', fAwait: 'بانتظار التفعيل',
+      dirIn: 'دعاك', pending: 'بانتظار الرد', ends: 'ينتهي {d}', sentOn: 'أُرسلت {d}', acceptedOn: 'قُبلت {d}', declined: 'رُفضت', expired: 'انتهت',
+      again: 'أرسل مجدداً', againAfter: 'أرسل مجدداً بعد {d}', accept: 'قبول', decline: 'رفض', cancelInv: 'إلغاء الدعوة',
+      tCancelled: 'أُلغيت الدعوة', undo: 'تراجع', tResent: 'أُرسلت مجدداً إلى {e}', tAddedIn: '«{p}» في العملاء الآن', tDeclinedIn: 'رُفضت الدعوة',
+      emptyInv: 'لا دعوات', emptyClients: 'لم تضف عملاء بعد',
+      fEmail: 'البريد الإلكتروني', fName: 'اسم العميل', fNote: 'رسالة (اختياري)', send: 'إرسال', setupNow: 'إنشاء الحساب معه الآن',
+      sentTo: 'أُرسلت إلى {e}', done: 'تم',
+      errCool: 'رفض هذا البريد دعوتك. أرسل مجدداً بعد {d}.', errDaily: 'بلغت 30 دعوة اليوم. حاول غداً.', errWeek: 'أرسلت 5 دعوات لهذا البريد هذا الأسبوع. حاول بعد {d}.',
+      errOffline: 'تعذّر الوصول إلى متابعة. تحقّق من الاتصال وأرسل مجدداً.', noteClient: '«{p}» عندك بالفعل', offline: 'أنت غير متصل',
+      filed: 'قُدّم {d}', late: 'متأخر {n} أيام', due: 'يستحق خلال {n} أيام', okSt: 'لا شيء ينتظر', locked: 'مقفل',
+      homeTitle: 'الإيصالات والمهام', laneAdd: 'أضف', laneWait: 'بانتظار', reqTitle: 'طلب ربط من {n}', view: 'عرض',
+      profilesH: 'الملفات', shared: 'مشارك', full: 'ممتلئ', personal: 'شخصي', business: 'نشاط تجاري', withPartner: 'مع سامي حدّاد',
+      tAcc1: 'تشارك «{p}» مع {n}', tAccN: 'تشارك {c} ملفات مع {n}', tDec: 'رُفض الطلب', block: 'حظر', tBlock: 'حُظر {n}',
+      expiredT: 'انتهى الطلب', close: 'إغلاق', mmT: 'أُرسلت هذه الدعوة إلى بريد آخر', mmB: 'أُرسلت إلى {i}، وأنت مسجّل باسم {e}.', signOut: 'تسجيل الخروج والدخول بحساب آخر',
+      info: 'يطّلع على الدخل والمصروفات والإيصالات والفواتير', settingsOf: 'إعدادات «{p}»', newProfile: '+ ملف جديد',
+      sharingTitle: 'مشاركة «{p}»', requestsH: 'طلبات', accountantsH: 'المحاسبون', since: 'منذ {d}', inviteByMail: 'دعوة بالبريد', stop: 'إيقاف',
+      pushTitle: 'متابعة', pushBody: 'طلب ربط من {o}', now: 'الآن', homeP: 'الرئيسية', accessP: 'وصول المحاسب', back: 'رجوع',
+      tbHome: 'الرئيسية', tbIncome: 'الدخل', tbAdd: 'إضافة', tbExp: 'المصروفات', tbMore: 'المزيد',
+      w1: 'إيصال «محطة الأمل» · بلا فئة', w2: 'فاتورة 0034 · متأخرة 5 أيام', w3: 'كشف بنك كانون الأول', a1: 'صوّر إيصالاً', a2: 'أصدر فاتورة',
+      today: 'اليوم', newCount: '{c} طلبات'
+    },
+    en: {
+      brand: 'MTB3A', deskTitle: 'Client books', pillClients: 'Clients', pillMsgs: 'Messages', pillOffice: 'Office',
+      tabClients: 'Clients', tabInvites: 'Invites', tabFees: 'Fees',
+      addClient: 'Add client', inviteClient: 'Invite a client', waitingBtn: 'Waiting', search: 'Search clients',
+      colClient: 'Client', colFiled: 'Last filed', colStatus: 'Status', colInv: 'Invoices', colRec: 'Receipts',
+      colWho: 'Who', colWhen: 'When', colWay: '', colState: '',
+      fAll: 'All', fIn: 'Waiting for you', fOut: 'Sent', fInvites: 'Invites', fActive: 'Active', fAwait: 'Awaiting claim',
+      dirIn: 'Invited you', pending: 'Waiting for reply', ends: 'Ends {d}', sentOn: 'Sent {d}', acceptedOn: 'Accepted {d}', declined: 'Declined', expired: 'Expired',
+      again: 'Send again', againAfter: 'Send again after {d}', accept: 'Accept', decline: 'Decline', cancelInv: 'Cancel invite',
+      tCancelled: 'Invite cancelled', undo: 'Undo', tResent: 'Sent again to {e}', tAddedIn: '{p} is in Clients now', tDeclinedIn: 'Invite declined',
+      emptyInv: 'No invites', emptyClients: 'No clients yet',
+      fEmail: 'Email', fName: 'Client name', fNote: 'Message (optional)', send: 'Send', setupNow: 'Set up the account together now',
+      sentTo: 'Sent to {e}', done: 'Done',
+      errCool: 'This address declined. Send again after {d}.', errDaily: "You've sent 30 invites today. Try tomorrow.", errWeek: '5 invites to this address this week. Try after {d}.',
+      errOffline: "Couldn't reach MTB3A. Check your connection and send again.", noteClient: '{p} is already on your desk', offline: "You're offline",
+      filed: 'Filed {d}', late: '{n} days late', due: 'Due in {n} days', okSt: 'Nothing waiting', locked: 'Locked',
+      homeTitle: 'Receipts & to-dos', laneAdd: 'Add', laneWait: 'Waiting', reqTitle: 'Connection request from {n}', view: 'View',
+      profilesH: 'Profiles', shared: 'Shared', full: 'Full', personal: 'Personal', business: 'Business', withPartner: 'with Sami Haddad',
+      tAcc1: '{p} is shared with {n}', tAccN: '{c} profiles shared with {n}', tDec: 'Request declined', block: 'Block', tBlock: '{n} blocked',
+      expiredT: 'This request has ended', close: 'Close', mmT: 'This invite was sent to another address', mmB: "It was sent to {i}, and you're signed in as {e}.", signOut: 'Sign out and use another account',
+      info: 'Sees income, expenses, receipts and invoices', settingsOf: '{p} settings', newProfile: '+ New profile',
+      sharingTitle: 'Sharing {p}', requestsH: 'Requests', accountantsH: 'Accountants', since: 'Since {d}', inviteByMail: 'Invite by email', stop: 'Stop',
+      pushTitle: 'MTB3A', pushBody: 'Connection request from {o}', now: 'now', homeP: 'Home', accessP: 'Accountant access', back: 'Back',
+      tbHome: 'Home', tbIncome: 'Income', tbAdd: 'Add', tbExp: 'Expenses', tbMore: 'More',
+      w1: 'Receipt "Al-Amal station" · no category', w2: 'Invoice 0034 · 5 days late', w3: 'December bank statement', a1: 'Scan a receipt', a2: 'Issue an invoice',
+      today: 'Today', newCount: '{c} requests'
+    }
+  };
+
+  var MONTHS = {
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  };
+
+  var CLIENTS = [
+    { name: 'عيسى للتصميم', owner: 'سامر عيسى', filed: '2026-12-11', st: 'ok', inv: 4, rec: 11 },
+    { name: 'כהן ייעוץ', owner: 'דניאל כהן', filed: '2026-11-15', st: 'due', n: 1, inv: 2, rec: 6 },
+    { name: 'مطبعة الشرق', owner: 'فادي حنا', filed: '2026-10-15', st: 'late', n: 30, inv: 9, rec: 23 },
+    { name: 'ستوديو رؤى', owner: 'رؤى سليمان', filed: '2026-11-15', st: 'ok', inv: 3, rec: 8 },
+    { name: 'גלריה אור', owner: 'אור בן דוד', filed: '2026-11-15', st: 'due', n: 4, inv: 1, rec: 5 }
+  ];
+
+  function seedInvites() {
+    return [
+      { id: 'rami', dir: 'in', name: 'رامي جبران', profile: 'جبران للتجارة', email: 'rami@jubran-trade.ps', state: 'pending', at: '2026-12-14T10:05' },
+      { id: 'noa', dir: 'in', name: 'נועה לוי', profile: 'סטודיו נועה', email: 'noa@studio-noa.co.il', state: 'pending', at: '2026-12-13T09:40' },
+      { id: 'amal', dir: 'out', name: 'أمل حدّاد', email: 'amal.haddad@gmail.com', state: 'pending', at: '2026-12-14T08:12', ends: '2026-12-28' },
+      { id: 'yousef', dir: 'out', name: 'يوسف الخطيب', email: 'yousef.khatib@hotmail.com', state: 'pending', at: '2026-12-10T16:30', ends: '2026-12-24' },
+      { id: 'mahmoud', dir: 'out', name: 'محمود عودة', email: 'm.odeh@gmail.com', state: 'declined', at: '2026-12-12T11:20', again: '2026-12-19' },
+      { id: 'laila', dir: 'out', name: 'ليلى منصور', email: 'laila@mansour-pharm.ps', state: 'expired', at: '2026-11-30T09:00' },
+      { id: 'samer', dir: 'out', name: 'سامر عيسى', profile: 'عيسى للتصميم', email: 'samer@issa.design', state: 'accepted', at: '2026-12-11T13:02' },
+      { id: 'daniel', dir: 'in', name: 'דניאל כהן', profile: 'כהן ייעוץ', email: 'daniel@cohen-consult.co.il', state: 'accepted', at: '2026-12-09T08:45' }
+    ];
+  }
+
+  function freshState() {
+    return {
+      alt: 'B', lang: 'ar', theme: 'light',
+      deskState: 'normal', sendResult: 'ok', clientState: 'several',
+      invites: seedInvites(), clients: CLIENTS.slice(),
+      deskTab: 'invites', deskFilter: 'all', deskDrawer: null, deskSetup: false, deskSent: null, deskErr: null, deskToast: null, cFilterInv: false,
+      cView: 'home', cSheet: false, cOpen: false, cMenu: false, cPicks: {}, cToast: null, cAnswered: null,
+      pView: 'home', pSheet: false, pChip: false, pPush: false, pMenu: false, pPicks: {}, pToast: null, pAnswered: null
+    };
+  }
+  var S = freshState();
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function t(k, v) {
+    var s = (L[S.lang] && L[S.lang][k]) != null ? L[S.lang][k] : k;
+    if (v) Object.keys(v).forEach(function (key) { s = s.split('{' + key + '}').join(v[key]); });
+    return s;
+  }
+  function bdi(s) { return '<bdi dir="auto">' + esc(s) + '</bdi>'; }
+  function fmt(iso, withTime) {
+    var y = +iso.slice(0, 4), m = +iso.slice(5, 7), d = +iso.slice(8, 10);
+    var out = S.lang === 'ar' ? d + ' ' + MONTHS.ar[m - 1] : d + ' ' + MONTHS.en[m - 1];
+    if (y !== 2026) out += ' ' + y;
+    if (withTime && iso.length > 10) out += ' ' + iso.slice(11, 16);
+    return out;
+  }
+  function initials(name) { var p = name.split(' '); return p.length > 1 ? p[0].charAt(0) + ' ' + p[1].charAt(0) : name.charAt(0); }
+
+  /* ---------- Accountant desk ---------- */
+  var desk = document.getElementById('desk');
+  var clientEl = document.getElementById('client');
+  var phone = document.getElementById('phone');
+
+  function waitingCount() { return S.invites.filter(function (i) { return i.state === 'pending'; }).length; }
+
+  function portalTop(chipHtml) {
+    return '<div class="ptop"><span class="brand">' + t('brand') + '</span>' +
+      '<span class="secpill"><span class="on">' + t('pillClients') + '</span><span>' + t('pillMsgs') + '</span><span>' + t('pillOffice') + '</span></span>' +
+      '<span class="grow"></span>' + (chipHtml || '') + '<span class="avatar">' + esc(ACC.initials) + '</span></div>';
+  }
+
+  function stateCell(i) {
+    if (i.state === 'pending') return '<span class="muted small">' + t('pending') + (i.ends ? ' · ' + t('ends', { d: fmt(i.ends) }) : '') + '</span>';
+    if (i.state === 'accepted') return '<span class="muted small">' + t('acceptedOn', { d: fmt(i.at) }) + '</span>';
+    if (i.state === 'declined') return '<span class="chip warn">' + t('declined') + '</span> <span class="muted xs">' + fmt(i.at) + '</span>';
+    if (i.state === 'expired') return '<span class="chip warn">' + t('expired') + '</span> <span class="muted xs">' + fmt(i.at) + '</span>';
+    return '';
+  }
+  function actionCell(i) {
+    var off = S.deskState === 'offline' ? ' disabled' : '';
+    if (i.dir === 'in' && i.state === 'pending') return '<button type="button" class="btn sm sec press" data-act="inDecline" data-arg="' + i.id + '"' + off + '>' + t('decline') + '</button> <button type="button" class="btn sm pri press" data-act="inAccept" data-arg="' + i.id + '"' + off + '>' + t('accept') + '</button>';
+    if (i.dir === 'out' && i.state === 'pending') return '<button type="button" class="btn sm link press" data-act="outCancel" data-arg="' + i.id + '"' + off + '>' + t('cancelInv') + '</button>' + (i.id === 'yousef' ? ' <button type="button" class="btn sm sec press" data-act="outResend" data-arg="' + i.id + '"' + off + '>' + t('again') + '</button>' : '');
+    if (i.state === 'expired') return '<button type="button" class="btn sm sec press" data-act="outResend" data-arg="' + i.id + '"' + off + '>' + t('again') + '</button>';
+    if (i.state === 'declined' && i.dir === 'out') return '<button type="button" class="btn sm sec" disabled title="' + esc(t('againAfter', { d: fmt(i.again) })) + '">' + t('againAfter', { d: fmt(i.again) }) + '</button>';
+    return '';
+  }
+  function whoCell(i) {
+    var sub = i.profile ? '«' + i.profile + '» · ' + i.email : i.email;
+    return '<div class="who"><b>' + bdi(i.name) + '</b><span>' + bdi(sub) + '</span></div>';
+  }
+  function whenCell(i) {
+    return '<span class="small">' + (i.dir === 'in' ? '<span class="ic">set: accountant</span> ' + t('dirIn') + ' · ' : t('sentOn', { d: '' }).trim() + ' ') + '<span class="num">' + fmt(i.at, true) + '</span></span>';
+  }
+  function sortedInvites(list) {
+    var rank = function (i) { return i.dir === 'in' && i.state === 'pending' ? 0 : i.state === 'pending' ? 1 : 2; };
+    return list.slice().sort(function (a, b) { return rank(a) - rank(b) || (a.at < b.at ? 1 : -1); });
+  }
+  function filteredInvites() {
+    var list = S.deskState === 'empty' ? [] : S.invites;
+    if (S.deskFilter === 'in') list = list.filter(function (i) { return i.dir === 'in'; });
+    if (S.deskFilter === 'out') list = list.filter(function (i) { return i.dir === 'out'; });
+    return sortedInvites(list);
+  }
+  function invitesTable(list) {
+    if (!list.length) return '<div class="empty"><span class="ic d">D? still: invites-empty</span><h2 style="margin:0">' + t('emptyInv') + '</h2><button type="button" class="btn pri press" data-act="openSend">' + t('inviteClient') + '</button></div>';
+    return '<table class="t"><thead><tr><th>' + t('colWho') + '</th><th>' + t('colWhen') + '</th><th></th><th></th></tr></thead><tbody>' +
+      list.map(function (i) {
+        return '<tr class="' + (i.dir === 'in' && i.state === 'pending' ? 'in' : (i.state === 'accepted' ? 'faded' : '')) + '"><td>' + whoCell(i) + '</td><td>' + whenCell(i) + '</td><td>' + stateCell(i) + '</td><td class="act">' + actionCell(i) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function clientStatus(c) {
+    if (c.st === 'late') return '<span class="pillst late">' + t('late', { n: c.n }) + '</span>';
+    if (c.st === 'due') return '<span class="pillst due">' + t('due', { n: c.n }) + '</span>';
+    return '<span class="pillst ok">' + t('okSt') + '</span>';
+  }
+  function clientsRows(includeInvites) {
+    var rows = '';
+    if (includeInvites) {
+      sortedInvites(S.invites.filter(function (i) { return i.state !== 'accepted'; })).forEach(function (i) {
+        rows += '<tr class="' + (i.dir === 'in' && i.state === 'pending' ? 'in' : '') + '"><td>' + whoCell(i) + '</td><td colspan="2">' + (i.dir === 'in' ? whenCell(i) : stateCell(i)) + '</td><td></td><td></td><td class="act">' + actionCell(i) + '</td></tr>';
+      });
+    }
+    if (!S.cFilterInv) {
+      S.clients.forEach(function (c) {
+        rows += '<tr><td><div class="who"><b>' + bdi(c.name) + '</b><span>' + bdi(c.owner) + '</span></div></td><td class="small">' + (c.filed ? t('filed', { d: fmt(c.filed) }) : '—') + '</td><td>' + (c.fresh ? '<span class="pillst ok">' + t('okSt') + '</span>' : clientStatus(c)) + '</td><td class="num">' + c.inv + '</td><td class="num">' + c.rec + '</td><td></td></tr>';
+      });
+    }
+    return '<table class="t"><thead><tr><th>' + t('colClient') + '</th><th>' + t('colFiled') + '</th><th>' + t('colStatus') + '</th><th>' + t('colInv') + '</th><th>' + t('colRec') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function sendDrawer() {
+    var title = S.alt === 'B' ? t('inviteClient') : t('addClient');
+    var off = S.deskState === 'offline';
+    if (S.deskSent) {
+      return '<div class="scrim" data-act="closeDesk"></div><div class="drawer" role="dialog" aria-label="' + esc(title) + '"><div class="dhead"><b>' + title + '</b><button type="button" class="x press" data-act="closeDesk" aria-label="close">×</button></div>' +
+        '<div class="dbody"><h3 style="margin:0 0 6px">' + t('sentTo', { e: '' }).trim() + '</h3><p class="muted" style="margin:0 0 12px">' + bdi(S.deskSent) + '</p>' +
+        '<button type="button" class="btn link press" data-act="undoSend">' + t('cancelInv') + '</button>' +
+        '<div class="anno">Identical pane whether or not the address has an account (D2). No code, no card here.</div></div>' +
+        '<div class="dfoot"><button type="button" class="btn pri press" data-act="closeDesk">' + t('done') + '</button></div></div>';
+    }
+    var err = S.deskErr;
+    var banner = err === 'cooloff' ? t('errCool', { d: fmt('2026-12-19') }) : err === 'daily' ? t('errDaily') : err === 'week' ? t('errWeek', { d: fmt('2026-12-18') }) : err === 'offline' ? t('errOffline') : '';
+    return '<div class="scrim" data-act="closeDesk"></div><div class="drawer" role="dialog" aria-label="' + esc(title) + '"><div class="dhead"><b>' + title + '</b><button type="button" class="x press" data-act="closeDesk" aria-label="close">×</button></div>' +
+      '<div class="dbody">' + (off ? '<div class="banner info">' + t('offline') + '</div>' : '') + (banner ? '<div class="banner err" role="alert">' + banner + '</div>' : '') +
+      '<div class="field"><label for="f-email">' + t('fEmail') + '</label><input id="f-email" type="email" dir="ltr" value="' + (err === 'cooloff' ? 'm.odeh@gmail.com' : err === 'client' ? 'samer@issa.design' : 'hiba.saleh@gmail.com') + '">' +
+      (S.sendResult === 'client' ? '<span class="hint">' + t('noteClient', { p: 'عيسى للتصميم' }) + '</span>' : '') + '</div>' +
+      '<div class="field"><label for="f-name">' + t('fName') + '</label><input id="f-name" dir="auto" value="' + (err === 'cooloff' ? 'محمود عودة' : 'هبة صالح') + '"></div>' +
+      '<div class="field"><label for="f-note">' + t('fNote') + '</label><textarea id="f-note" dir="auto">أهلا هبة، هذا طلب الربط مع مكتبنا.</textarea></div>' +
+      (S.alt === 'B' ? '' : '<button type="button" class="btn link press" data-act="toggleSetup" aria-expanded="' + S.deskSetup + '">' + t('setupNow') + '</button>' +
+        (S.deskSetup ? '<div class="anno">Today\'s Add client fields open here (business, country, language of the mail, trial), then the code pane and Take card. This path provisions, so on an address with an account it is the one place that can tell the accountant (Q1).</div>' : '')) +
+      (S.alt === 'B' ? '<div class="anno">B: this drawer only invites. «إضافة عميل» stays its own drawer (today\'s provisioning) beside it in the header.</div>' : '<div class="anno">A/C: one door. Email, name, note by default; provisioning is the disclosure above.</div>') +
+      '</div><div class="dfoot"><button type="button" class="btn sec press" data-act="closeDesk">' + t('close') + '</button><button type="button" class="btn pri press" data-act="doSend"' + (off ? ' disabled' : '') + '>' + t('send') + '</button></div></div>';
+  }
+
+  function waitingDrawer() {
+    var inc = sortedInvites(S.invites.filter(function (i) { return i.dir === 'in'; }));
+    var out = sortedInvites(S.invites.filter(function (i) { return i.dir === 'out'; }));
+    var sec = function (h, list) {
+      return '<div class="sectionh">' + h + '</div>' + (list.length ? list.map(function (i) {
+        return '<div class="card" style="padding:10px 12px;margin-bottom:8px;border-radius:14px">' + whoCell(i) + '<div class="row-flex" style="margin-top:6px;flex-wrap:wrap">' + (i.dir === 'in' ? whenCell(i) : stateCell(i)) + '<span class="grow"></span>' + actionCell(i) + '</div></div>';
+      }).join('') : '<p class="muted small">' + t('emptyInv') + '</p>');
+    };
+    return '<div class="scrim" data-act="closeDesk"></div><div class="drawer" role="dialog" aria-label="' + esc(t('tabInvites')) + '"><div class="dhead"><b>' + t('tabInvites') + '</b><button type="button" class="x press" data-act="closeDesk" aria-label="close">×</button></div>' +
+      '<div class="dbody">' + sec(t('fIn'), S.deskState === 'empty' ? [] : inc) + sec(t('fOut'), S.deskState === 'empty' ? [] : out) + '</div></div>';
+  }
+
+  function renderDesk() {
+    var w = waitingCount();
+    var empty = S.deskState === 'empty';
+    var head = '<div class="phead"><h1>' + t('deskTitle') + '</h1>';
+    if (!empty) head += '<span class="secpill" style="padding:6px 12px;color:var(--ink2);font-size:14px">' + t('search') + '</span>';
+    if (S.alt === 'A') head += (!empty && w ? '<button type="button" class="btn sec press" data-act="openWaiting">' + t('waitingBtn') + ' <span class="count">' + w + '</span></button>' : '') + '<button type="button" class="btn pri press" data-act="openSend">' + t('addClient') + '</button>';
+    if (S.alt === 'B') head += '<button type="button" class="btn sec press" data-act="noop">' + t('addClient') + '</button><button type="button" class="btn pri press" data-act="openSend">' + t('inviteClient') + '</button>';
+    if (S.alt === 'C') head += '<button type="button" class="btn pri press" data-act="openSend">' + t('addClient') + '</button>';
+    head += '</div>';
+
+    var body = '';
+    if (S.deskState === 'offline') body += '<div class="banner info">' + t('offline') + '</div>';
+    if (S.alt === 'B') {
+      body += '<div class="tabs" role="tablist"><button type="button" role="tab" class="tab press" data-act="deskTab" data-arg="clients" aria-selected="' + (S.deskTab === 'clients') + '">' + t('tabClients') + ' <span class="muted">· ' + (empty ? 0 : S.clients.length) + '</span></button>' +
+        '<button type="button" role="tab" class="tab press" data-act="deskTab" data-arg="invites" aria-selected="' + (S.deskTab === 'invites') + '">' + t('tabInvites') + (!empty && w ? ' <span class="count">' + w + '</span>' : '') + '</button>' +
+        '<button type="button" role="tab" class="tab press" data-act="noop" aria-selected="false">' + t('tabFees') + '</button></div>';
+      if (S.deskTab === 'invites') {
+        var inN = S.invites.filter(function (i) { return i.dir === 'in'; }).length, outN = S.invites.length - inN;
+        if (!empty) body += '<div class="chips" role="group">' + [['all', t('fAll'), S.invites.length], ['in', t('fIn'), inN], ['out', t('fOut'), outN]].map(function (f) {
+          return '<button type="button" class="fchip press" data-act="deskFilter" data-arg="' + f[0] + '" aria-pressed="' + (S.deskFilter === f[0]) + '">' + f[1] + ' <span class="num muted">' + f[2] + '</span></button>';
+        }).join('') + '</div>';
+        body += invitesTable(filteredInvites());
+      } else {
+        body += empty ? '<div class="empty"><h2 style="margin:0">' + t('emptyClients') + '</h2><button type="button" class="btn pri press" data-act="openSend">' + t('inviteClient') + '</button></div>' : clientsRows(false);
+      }
+    } else if (empty) {
+      body += '<div class="empty"><span class="ic d">D? still: client-books-empty (shipped scene)</span><h2 style="margin:0">' + t('emptyClients') + '</h2><button type="button" class="btn pri press" data-act="openSend">' + t('addClient') + '</button></div>';
+    } else {
+      if (S.alt === 'C') {
+        var invN = S.invites.filter(function (i) { return i.state !== 'accepted'; }).length;
+        body += '<div class="chips" role="group"><button type="button" class="fchip press" data-act="cInv" data-arg="0" aria-pressed="' + !S.cFilterInv + '">' + t('fAll') + ' <span class="num muted">' + (S.clients.length + invN) + '</span></button><button type="button" class="fchip" aria-pressed="false">' + t('fAwait') + ' <span class="num muted">0</span></button><button type="button" class="fchip" aria-pressed="false">' + t('fActive') + ' <span class="num muted">' + S.clients.length + '</span></button><button type="button" class="fchip press" data-act="cInv" data-arg="1" aria-pressed="' + S.cFilterInv + '">' + t('fInvites') + ' <span class="num muted">' + invN + '</span></button></div>';
+      }
+      body += clientsRows(S.alt === 'C');
+    }
+    var overlay = S.deskDrawer === 'send' ? sendDrawer() : S.deskDrawer === 'waiting' ? waitingDrawer() : '';
+    var toast = S.deskToast ? '<div class="toast" role="status">' + S.deskToast.text + (S.deskToast.undo ? '<button type="button" data-act="deskUndo">' + t('undo') + '</button>' : '') + '</div>' : '';
+    desk.innerHTML = portalTop('') + '<div class="pbody">' + head + body + '</div>' + overlay + toast;
+    document.getElementById('deskHint').textContent = S.alt === 'A' ? '· the list is behind «بانتظار»' : S.alt === 'B' ? '· «الدعوات» tab' : '· invites are rows in the client table';
+  }
+
+  /* ---------- Client accept content (portal drawer and phone sheet share it) ---------- */
+  function profilesFor() {
+    var all = [
+      { id: 'bakery', name: 'مخبز أمل', kind: 'business' },
+      { id: 'design', name: 'تصميم أمل', kind: 'business', partner: true },
+      { id: 'personal', name: 'أمل حدّاد', kind: 'personal' }
+    ];
+    if (S.clientState === 'one') return [all[0]];
+    if (S.clientState === 'shared') all[1].shared = true;
+    if (S.clientState === 'full') all[2].full = true;
+    return all;
+  }
+  function picksOf(surface) { return surface === 'p' ? S.pPicks : S.cPicks; }
+  function defaultPicks(surface) {
+    var p = picksOf(surface);
+    if (S.clientState === 'one' && p.bakery === undefined) p.bakery = true;
+  }
+  function acceptContent(surface) {
+    var cs = S.clientState;
+    if (cs === 'expired') return { body: '<div class="asker"><span class="avatar lg">' + esc(ACC.initials) + '</span><div><b>' + t('expiredT') + '</b><span>' + bdi(ACC.name) + ' · ' + bdi(ACC.office) + '</span></div></div>', foot: '<button type="button" class="btn sec block press" data-act="closeAccept" data-arg="' + surface + '">' + t('close') + '</button>' };
+    if (cs === 'mismatch') return { body: '<h3 style="margin:0 0 8px">' + t('mmT') + '</h3><p class="muted" style="margin:0">' + t('mmB', { i: '<bdi dir="ltr">' + CLIENT.email + '</bdi>', e: '<bdi dir="ltr">amal@bakery-amal.ps</bdi>' }) + '</p><div class="anno">Shipped hosted.accountantInvite.mismatch.* (mail link opened in another account). In-app the request never shows to the other account.</div>', foot: '<button type="button" class="btn pri block press" data-act="closeAccept" data-arg="' + surface + '">' + t('signOut') + '</button>' };
+    defaultPicks(surface);
+    var picks = picksOf(surface);
+    var any = Object.keys(picks).some(function (k) { return picks[k]; });
+    var off = cs === 'offline';
+    var rows = profilesFor().map(function (p) {
+      var dis = p.shared || p.full;
+      var sub = (p.kind === 'personal' ? t('personal') : t('business')) + (p.partner ? ' · ' + t('withPartner') : '');
+      return '<label class="pick' + (dis ? ' off' : '') + '"><input type="checkbox" data-act="pick" data-arg="' + surface + ':' + p.id + '"' + ((p.shared || picks[p.id]) ? ' checked' : '') + (dis || off ? ' disabled' : '') + '><span class="grow"><b>' + bdi(p.name) + '</b><span>' + sub + '</span></span>' + (p.shared ? '<span class="chip">' + t('shared') + '</span>' : p.full ? '<span class="chip warn">' + t('full') + '</span>' : '') + '</label>';
+    }).join('');
+    var body = (off ? '<div class="banner info">' + t('offline') + '</div>' : '') +
+      '<div class="asker"><span class="avatar lg">' + esc(ACC.initials) + '</span><div><b>' + bdi(ACC.name) + '</b><span>' + bdi(ACC.office) + '</span><span dir="ltr" style="text-align:start">' + ACC.email + '</span></div></div>' +
+      '<p class="quote" dir="auto">' + esc(NOTE) + '</p>' +
+      '<div class="picks"><h4>' + t('profilesH') + ' <span class="ic" title="' + esc(t('info')) + '" aria-label="' + esc(t('info')) + '">set: info</span></h4>' + rows + '</div>' +
+      '<div class="ends">' + t('ends', { d: fmt('2026-12-28') }) + '</div>';
+    var foot = '<button type="button" class="btn pri ' + (surface === 'p' ? 'block ' : '') + 'press" data-act="doAccept" data-arg="' + surface + '"' + (!any || off ? ' disabled' : '') + '>' + t('accept') + '</button>' +
+      '<button type="button" class="btn sec ' + (surface === 'p' ? 'block ' : '') + 'press" data-act="doDecline" data-arg="' + surface + '"' + (off ? ' disabled' : '') + '>' + t('decline') + '</button>';
+    return { body: body, foot: foot };
+  }
+  function moreMenu(surface, open) {
+    return '<button type="button" class="x press" data-act="menu" data-arg="' + surface + '" aria-label="more" aria-expanded="' + open + '">⋯</button>' +
+      (open ? '<div class="menu" role="menu"><button type="button" role="menuitem" class="mrow danger" data-act="doBlock" data-arg="' + surface + '">' + t('block') + '</button></div>' : '');
+  }
+  function acceptedText(picks) {
+    var chosen = profilesFor().filter(function (p) { return picks[p.id] && !p.shared; });
+    return chosen.length === 1 ? t('tAcc1', { p: chosen[0].name, n: ACC.name }) : t('tAccN', { c: chosen.length, n: ACC.name });
+  }
+
+  /* ---------- Client portal ---------- */
+  function requestCard(surface) {
+    return '<div class="reqcard"><span class="ic">set: accountant</span><div class="t"><b>' + t('reqTitle', { n: ACC.office }) + '</b><span>' + bdi(ACC.name) + ' · ' + t('ends', { d: fmt('2026-12-28') }) + '</span></div><button type="button" class="btn pri sm press" data-act="openAccept" data-arg="' + surface + '">' + t('view') + '</button></div>';
+  }
+  function homeLanes() {
+    return '<div class="lanes"><div class="lane"><h3>' + t('laneAdd') + '</h3><div class="lrow"><span class="ic">set: scan</span><span class="grow">' + t('a1') + '</span></div><div class="lrow"><span class="ic">set: invoice</span><span class="grow">' + t('a2') + '</span></div></div>' +
+      '<div class="lane"><h3>' + t('laneWait') + '</h3><div class="lrow"><span class="grow">' + t('w1') + '<span>' + fmt('2026-12-13') + '</span></span></div><div class="lrow"><span class="grow">' + t('w2') + '<span>' + fmt('2026-12-09') + '</span></span></div><div class="lrow"><span class="grow">' + t('w3') + '<span>' + fmt('2026-12-01') + '</span></span></div></div></div>';
+  }
+  function renderClient() {
+    var open = !S.cAnswered;
+    var dot = open && (S.alt === 'A' || S.alt === 'C') ? '<span class="dot"></span>' : '';
+    var chip = '<button type="button" class="pchip press" data-act="cChip">● ' + bdi('مخبز أمل') + ' ▾' + dot + '</button>';
+    var top = '<div class="ptop"><span class="brand">' + t('brand') + '</span><span class="secpill"><span class="on">' + t('homeP') + '</span><span>' + t('tbIncome') + '</span><span>' + t('tbExp') + '</span></span><span class="grow"></span>' + chip + '<span class="avatar">أ ح</span></div>';
+    var body;
+    if (S.alt === 'C' && S.cView === 'sharing') {
+      body = '<div class="phead"><button type="button" class="btn link press" data-act="cHome">‹ ' + t('back') + '</button><h1>' + t('sharingTitle', { p: 'مخبز أمل' }) + '</h1></div>' +
+        (open ? '<div class="sectionh">' + t('requestsH') + '</div>' + requestCard('c') : '') +
+        '<div class="sectionh">' + t('accountantsH') + '</div><div class="list"><div class="mrow"><span class="avatar">ج م</span><span class="grow"><b>' + bdi('جورج مسلّم') + '</b><span class="muted xs" style="display:block">' + t('since', { d: fmt('2026-03-02') }) + '</span></span><button type="button" class="btn sm sec">' + t('stop') + '</button></div></div>' +
+        '<button type="button" class="btn sec press">' + t('inviteByMail') + '</button>' +
+        '<div class="anno">C: the request lives where access lives, on each owned profile\'s Sharing. The same request shows on all three of Amal\'s profiles.</div>';
+    } else {
+      body = '<div class="phead"><h1>' + t('homeTitle') + '</h1></div>' + (S.alt === 'B' && open ? requestCard('c') : '') + homeLanes() +
+        (S.alt === 'A' ? '<div class="anno">A: the door is the chip (dot). Open it.</div>' : S.alt === 'C' ? '<div class="anno">C: chip › «إعدادات مخبز أمل» › Sharing.</div>' : '<div class="anno">B: one card on Home, whichever profile is open, until answered or expired.</div>');
+    }
+    var overlay = '';
+    if (S.cSheet) {
+      var rows = '';
+      if (S.alt === 'A' && open) rows += '<button type="button" class="mrow action" data-act="openAccept" data-arg="c"><span class="ic">set: accountant</span><span class="grow">' + t('reqTitle', { n: ACC.name }) + '</span><span class="dot"></span></button><div class="sep"></div>';
+      rows += '<div class="mrow"><span class="grow">● ' + bdi('مخبز أمل') + '</span><span>✓</span></div><div class="mrow"><span class="grow">' + bdi('تصميم أمل') + '</span></div><div class="mrow"><span class="grow">' + bdi('أمل حدّاد') + ' · ' + t('personal') + '</span></div><div class="sep"></div>' +
+        '<button type="button" class="mrow" data-act="' + (S.alt === 'C' ? 'cSharing' : 'noop') + '"><span class="grow">' + t('settingsOf', { p: 'مخبز أمل' }) + '</span>' + (S.alt === 'C' && open ? '<span class="dot"></span>' : '') + '</button><button type="button" class="mrow action">' + t('newProfile') + '</button>';
+      overlay += '<div class="scrim clear" data-act="cChipClose"></div><div class="popover" style="inset-inline-end:64px">' + rows + '</div>';
+    }
+    if (S.cOpen) {
+      var c = acceptContent('c');
+      overlay += '<div class="scrim" data-act="closeAccept" data-arg="c"></div><div class="drawer" role="dialog" aria-label="' + esc(t('reqTitle', { n: ACC.name })) + '"><div class="dhead"><b>' + t('reqTitle', { n: ACC.office }) + '</b>' + moreMenu('c', S.cMenu) + '<button type="button" class="x press" data-act="closeAccept" data-arg="c" aria-label="close">×</button></div><div class="dbody">' + c.body + '</div><div class="dfoot">' + c.foot + '</div></div>';
+    }
+    var toast = S.cToast ? '<div class="toast" role="status">' + S.cToast.text + (S.cToast.undo ? '<button type="button" data-act="cUndo">' + t('undo') + '</button>' : '') + '</div>' : '';
+    clientEl.innerHTML = top + '<div class="pbody">' + body + '</div>' + overlay + toast;
+  }
+
+  /* ---------- Phone ---------- */
+  function renderPhone() {
+    var open = !S.pAnswered;
+    var dot = open && (S.alt === 'A' || S.alt === 'C') ? '<span class="dot" style="position:absolute;top:2px;inset-inline-end:2px"></span>' : '';
+    var status = '<div class="status"><span>09:41</span><span>●●● ▮</span></div>';
+    var screen;
+    if (S.alt === 'C' && S.pView === 'access') {
+      screen = '<div class="phead2"><button type="button" class="btn link press" data-act="pHome">‹ ' + t('back') + '</button></div><div class="phead2" style="padding-top:0"><h2 style="font-size:24px">' + t('accessP') + '</h2></div><div class="pscreen">' +
+        (open ? '<div class="sectionh">' + t('requestsH') + '</div>' + requestCard('p') : '') +
+        '<div class="sectionh">' + t('accountantsH') + '</div><div class="list"><div class="mrow"><span class="avatar">ج م</span><span class="grow"><b>' + bdi('جورج مسلّم') + '</b><span class="muted xs" style="display:block">' + t('since', { d: fmt('2026-03-02') }) + '</span></span></div></div></div>';
+    } else {
+      screen = '<div class="phead2"><h2>' + t('homeP') + '</h2><button type="button" class="pchip press" data-act="pChip" style="position:relative">' + bdi('مخبز أمل') + ' ▾' + dot + '</button></div><div class="pscreen">' +
+        (S.alt === 'B' && open ? requestCard('p') : '') +
+        '<div class="sectionh">' + t('laneWait') + '</div><div class="list"><div class="mrow"><span class="grow">' + t('w1') + '<span class="muted xs" style="display:block">' + fmt('2026-12-13') + '</span></span></div><div class="mrow"><span class="grow">' + t('w2') + '<span class="muted xs" style="display:block">' + fmt('2026-12-09') + '</span></span></div><div class="mrow"><span class="grow">' + t('w3') + '</span></div></div>' +
+        '<div class="sectionh">' + t('laneAdd') + '</div><div class="list"><div class="mrow"><span class="ic">set: scan</span><span class="grow">' + t('a1') + '</span></div></div></div>';
+    }
+    var tabbar = '<div class="tabbar"><div class="on"><span class="ic">set: home</span>' + t('tbHome') + '</div><div><span class="ic">set: income</span>' + t('tbIncome') + '</div><div><span class="ic">set: add</span>' + t('tbAdd') + '</div><div><span class="ic">set: expenses</span>' + t('tbExp') + '</div><div><span class="ic">set: more</span>' + t('tbMore') + '</div></div>';
+    var overlay = '';
+    if (S.pPush) overlay += '<button type="button" class="push press" data-act="pushTap"><span class="ic">set: app</span><span class="grow"><b>' + t('pushTitle') + ' · <span class="muted xs">' + t('now') + '</span></b><span>' + t('pushBody', { o: ACC.office }) + '</span></span></button>';
+    if (S.pChip) {
+      var rows = '';
+      if (S.alt === 'A' && open) rows += '<button type="button" class="mrow action" data-act="openAccept" data-arg="p"><span class="ic">set: accountant</span><span class="grow">' + t('reqTitle', { n: ACC.name }) + '</span><span class="dot"></span></button>';
+      rows += '<div class="mrow"><span class="grow">● ' + bdi('مخبز أمل') + '</span><span>✓</span></div><div class="mrow"><span class="grow">' + bdi('تصميم أمل') + '</span></div><div class="mrow"><span class="grow">' + bdi('أمل حدّاد') + ' · ' + t('personal') + '</span></div>' +
+        '<button type="button" class="mrow" data-act="' + (S.alt === 'C' ? 'pAccess' : 'noop') + '"><span class="grow">' + t('settingsOf', { p: 'مخبز أمل' }) + '</span>' + (S.alt === 'C' && open ? '<span class="dot"></span>' : '') + '</button>';
+      overlay += '<div class="scrim" data-act="pChipClose" style="z-index:20"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="sbody"><div class="list">' + rows + '</div></div></div>';
+    }
+    if (S.pSheet) {
+      var c = acceptContent('p');
+      overlay += '<div class="scrim" data-act="closeAccept" data-arg="p" style="z-index:20"></div><div class="sheet" role="dialog" aria-label="' + esc(t('reqTitle', { n: ACC.name })) + '"><div class="grab"></div><div class="shead"><b></b>' + moreMenu('p', S.pMenu) + '<button type="button" class="x press" data-act="closeAccept" data-arg="p" aria-label="close">×</button></div><div class="sbody">' + c.body + '</div><div class="sfoot">' + c.foot + '</div></div>';
+    }
+    var toast = S.pToast ? '<div class="toast" role="status" style="bottom:100px">' + S.pToast.text + (S.pToast.undo ? '<button type="button" data-act="pUndo">' + t('undo') + '</button>' : '') + '</div>' : '';
+    phone.innerHTML = status + screen + tabbar + overlay + toast;
+  }
+
+  /* ---------- Theses and toolbar ---------- */
+  var THESES = {
+    A: ['Quiet door', 'One «إضافة عميل» that branches silently; waiting items behind a count beside it, in a drawer. Client: a dot on the profile chip, the request as a row in the chip sheet.', 'Zero new chrome. Cost: the accountant can\'t see who\'s waiting at a glance; a person-level request hangs off one profile\'s chip.', 'Gusto, Karbon'],
+    B: ['One invitations list', 'A «الدعوات» tab on the desk: both directions, all states, filters, history; «دعوة عميل» beside «إضافة عميل». Client: push/mail, and one card at the top of Home until answered.', 'Who hasn\'t answered, both ways, at a glance; the client table stays bare; the request comes to the person. Cost: a new tab and one Home card.', 'Slack Connect, TaxDome, Google Drive'],
+    C: ['Inline where the work is', 'Invites are rows in the client table (incoming on top with Accept/Decline) plus a filter chip; one «إضافة عميل». Client: the request sits on each profile\'s Sharing page.', 'Fewest concepts, matches today\'s Awaiting claim rows. Cost: non-clients and finished invites clutter the client table; the client\'s door is three taps deep and repeated on every profile.', 'Canopy, Xero Users']
+  };
+  function renderTheses() {
+    document.getElementById('theses').innerHTML = ['A', 'B', 'C'].map(function (k) {
+      var th = THESES[k];
+      return '<button type="button" class="thesis" data-act="alt" data-arg="' + k + '" aria-pressed="' + (S.alt === k) + '"><h2>' + k + ' · ' + th[0] + (k === 'B' ? ' <span class="rec">Recommended</span>' : '') + '</h2><p><b>Thesis.</b> ' + esc(th[1]) + '</p><p><b>Trade.</b> ' + esc(th[2]) + '</p><p><b>Learns from.</b> ' + th[3] + '</p></button>';
+    }).join('');
+  }
+  function syncTools() {
+    [['altSeg', S.alt], ['langSeg', S.lang], ['themeSeg', S.theme]].forEach(function (p) {
+      Array.prototype.forEach.call(document.getElementById(p[0]).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-arg') === p[1])); });
+    });
+    document.getElementById('deskState').value = S.deskState;
+    document.getElementById('sendResult').value = S.sendResult;
+    document.getElementById('clientState').value = S.clientState;
+  }
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.setAttribute('data-theme', S.theme);
+    syncTools(); renderTheses(); renderDesk(); renderClient(); renderPhone();
+  }
+
+  var timers = {};
+  function toast(slot, text, undo, undoFn) {
+    S[slot] = { text: text, undo: !!undo, fn: undoFn || null };
+    clearTimeout(timers[slot]);
+    timers[slot] = setTimeout(function () { S[slot] = null; render(); }, 5000);
+  }
+  function findInv(id) { for (var i = 0; i < S.invites.length; i++) if (S.invites[i].id === id) return S.invites[i]; return null; }
+
+  var ACTIONS = {
+    alt: function (a) { S.alt = a; S.deskDrawer = null; S.cSheet = S.cOpen = S.pChip = S.pSheet = false; S.cView = 'home'; S.pView = 'home'; S.deskTab = a === 'B' ? 'invites' : 'clients'; },
+    lang: function (a) { S.lang = a; },
+    theme: function (a) { S.theme = a; },
+    reset: function () { var k = { alt: S.alt, lang: S.lang, theme: S.theme }; S = freshState(); S.alt = k.alt; S.lang = k.lang; S.theme = k.theme; S.deskTab = k.alt === 'B' ? 'invites' : 'clients'; },
+    noop: function () {},
+    deskTab: function (a) { S.deskTab = a; },
+    deskFilter: function (a) { S.deskFilter = a; },
+    cInv: function (a) { S.cFilterInv = a === '1'; },
+    openSend: function () { S.deskDrawer = 'send'; S.deskSent = null; S.deskErr = null; S.deskSetup = false; },
+    openWaiting: function () { S.deskDrawer = 'waiting'; },
+    closeDesk: function () { S.deskDrawer = null; S.deskSent = null; S.deskErr = null; },
+    toggleSetup: function () { S.deskSetup = !S.deskSetup; },
+    doSend: function () {
+      var r = S.sendResult;
+      if (r === 'cooloff' || r === 'daily' || r === 'week' || r === 'offline') { S.deskErr = r; return; }
+      var email = r === 'client' ? 'samer@issa.design' : 'hiba.saleh@gmail.com';
+      S.invites.unshift({ id: 'new' + Date.now(), dir: 'out', name: r === 'client' ? 'سامر عيسى' : 'هبة صالح', email: email, state: 'pending', at: '2026-12-14T11:02', ends: '2026-12-28' });
+      if (S.deskState === 'empty') S.deskState = 'normal';
+      S.deskSent = email; S.deskErr = null;
+    },
+    undoSend: function () { S.invites.shift(); S.deskDrawer = null; S.deskSent = null; toast('deskToast', t('tCancelled')); },
+    inAccept: function (id) {
+      var i = findInv(id); i.state = 'accepted';
+      S.clients.unshift({ name: i.profile, owner: i.name, filed: null, st: 'ok', inv: 0, rec: 0, fresh: true });
+      toast('deskToast', t('tAddedIn', { p: i.profile }));
+    },
+    inDecline: function (id) { var i = findInv(id); i.state = 'declined'; i.at = '2026-12-14T11:05'; toast('deskToast', t('tDeclinedIn'), true, function () { i.state = 'pending'; }); },
+    outCancel: function (id) {
+      var idx = S.invites.indexOf(findInv(id)); var removed = S.invites.splice(idx, 1)[0];
+      toast('deskToast', t('tCancelled'), true, function () { S.invites.splice(idx, 0, removed); });
+    },
+    outResend: function (id) { var i = findInv(id); i.state = 'pending'; i.at = '2026-12-14T11:04'; i.ends = '2026-12-28'; toast('deskToast', t('tResent', { e: i.email })); },
+    deskUndo: function () { if (S.deskToast && S.deskToast.fn) S.deskToast.fn(); S.deskToast = null; },
+    mailLink: function () { S.cOpen = true; S.cSheet = false; S.cMenu = false; },
+    cChip: function () { S.cSheet = !S.cSheet; },
+    cChipClose: function () { S.cSheet = false; },
+    cSharing: function () { S.cView = 'sharing'; S.cSheet = false; },
+    cHome: function () { S.cView = 'home'; },
+    openAccept: function (s) { if (s === 'p') { S.pSheet = true; S.pChip = false; S.pMenu = false; } else { S.cOpen = true; S.cSheet = false; S.cMenu = false; } },
+    closeAccept: function (s) { if (s === 'p') { S.pSheet = false; S.pMenu = false; } else { S.cOpen = false; S.cMenu = false; } },
+    menu: function (s) { if (s === 'p') S.pMenu = !S.pMenu; else S.cMenu = !S.cMenu; },
+    doAccept: function (s) {
+      var p = s === 'p' ? 'p' : 'c'; var text = acceptedText(picksOf(s));
+      S[p + 'Answered'] = 'accepted'; ACTIONS.closeAccept(s); toast(p + 'Toast', text);
+      var a = findInv('amal'); if (a) { a.state = 'accepted'; a.profile = 'مخبز أمل'; }
+    },
+    doDecline: function (s) {
+      var p = s === 'p' ? 'p' : 'c';
+      S[p + 'Answered'] = 'declined'; ACTIONS.closeAccept(s);
+      toast(p + 'Toast', t('tDec'), true, function () { S[p + 'Answered'] = null; });
+    },
+    doBlock: function (s) {
+      var p = s === 'p' ? 'p' : 'c';
+      S[p + 'Answered'] = 'blocked'; ACTIONS.closeAccept(s);
+      toast(p + 'Toast', t('tBlock', { n: ACC.name }), true, function () { S[p + 'Answered'] = null; });
+    },
+    cUndo: function () { if (S.cToast && S.cToast.fn) S.cToast.fn(); S.cToast = null; },
+    pUndo: function () { if (S.pToast && S.pToast.fn) S.pToast.fn(); S.pToast = null; },
+    push: function () { S.pPush = true; S.pAnswered = null; S.pSheet = false; S.pChip = false; },
+    pushTap: function () { S.pPush = false; S.pSheet = true; },
+    pChip: function () { S.pChip = true; },
+    pChipClose: function () { S.pChip = false; },
+    pAccess: function () { S.pView = 'access'; S.pChip = false; },
+    pHome: function () { S.pView = 'home'; }
+  };
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || el.disabled) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'pick') return;
+    var fn = ACTIONS[act];
+    if (!fn) return;
+    e.preventDefault();
+    fn(el.getAttribute('data-arg'));
+    render();
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.getAttribute && el.getAttribute('data-act') === 'pick') {
+      var parts = el.getAttribute('data-arg').split(':');
+      picksOf(parts[0])[parts[1]] = el.checked;
+      render();
+      return;
+    }
+    if (el.id === 'deskState') { S.deskState = el.value; S.deskDrawer = null; render(); }
+    if (el.id === 'sendResult') { S.sendResult = el.value; render(); }
+    if (el.id === 'clientState') { S.clientState = el.value; S.cPicks = {}; S.pPicks = {}; S.cAnswered = null; S.pAnswered = null; render(); }
+  });
+
+  try {
+    var saved = window.localStorage.getItem('mut1425-wf');
+    if (saved) { var o = JSON.parse(saved); if (o.alt) S.alt = o.alt; if (o.lang) S.lang = o.lang; if (o.theme) S.theme = o.theme; S.deskTab = S.alt === 'B' ? 'invites' : 'clients'; }
+  } catch (err) { /* storage blocked in the viewer: defaults */ }
+  var baseRender = render;
+  render = function () { baseRender(); try { window.localStorage.setItem('mut1425-wf', JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (err) { /* ignore */ } };
+  render();
+})();
+</script>
+</body>
+</html>

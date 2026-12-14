@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversation Files Wireframes</title>
+<style>
+/* MUT-1714 (MUT-1427 S4) wireframes. Tokens = the repo's brand tokens (src/styles/brand/mutaba3a-theme.css = MColors), as in wireframes.html (MUT-1427). */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --surface-3:#ECE8F2; --scrim:rgba(34,27,45,.32); --page:#EFE9DF; --ph:#795DBA; --os:#F2F2F7; --os-ink:#1C1C1E;
+  --r-sm:12px; --r-md:14px; --r-lg:18px; --r-card:24px; --pill:999px;
+  --f-body:"Thmanyah Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+    --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; --os:#1C1C1E; --os-ink:#F2F2F7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; --os:#1C1C1E; --os-ink:#F2F2F7; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font-family:var(--f-body); font-size:15px; line-height:1.45; }
+button { font:inherit; color:inherit; cursor:pointer; }
+textarea, input { font:inherit; color:var(--ink); }
+
+/* Tool bar (English, for Basel) */
+.tools { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--line); direction:ltr; }
+.tools h1 { font-size:15px; margin:0 8px 0 0; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:var(--pill); overflow:hidden; }
+.seg button { border:0; background:transparent; padding:5px 12px; min-height:32px; }
+.seg button[aria-pressed="true"] { background:var(--primary); color:var(--on-primary); }
+.tools label { display:inline-flex; gap:6px; align-items:center; font-size:13px; color:var(--ink2); }
+.tools select { font:inherit; padding:4px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); max-width:100%; }
+.theses { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; padding:16px; direction:ltr; }
+.thesis { text-align:start; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:12px 14px; }
+.thesis[aria-pressed="true"] { border:2px solid var(--primary); padding:11px 13px; }
+.thesis h2 { font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+.thesis p { margin:2px 0; font-size:13px; color:var(--ink2); }
+.thesis b { color:var(--ink); }
+.rec { font-size:11px; background:var(--mint); color:var(--mint-ink); border-radius:var(--pill); padding:1px 8px; }
+
+.stage { display:flex; flex-wrap:wrap; gap:24px; padding:0 16px 24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:8px; max-width:100%; }
+.cap { font-size:12px; color:var(--ink2); direction:ltr; }
+.scroller { max-width:100%; overflow-x:auto; }
+.desk { position:relative; width:1024px; height:700px; background:var(--canvas); border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+.phone { position:relative; width:390px; height:844px; background:var(--canvas); border:10px solid #15111c; border-radius:52px; overflow:hidden; display:flex; flex-direction:column; flex:none; }
+
+/* Icon placeholders: set icons say "set: name"; missing ones are D? (Claude Design brief, after the pick). */
+.ic { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 3px; border:1px dashed var(--ph); border-radius:6px; font-size:8px; line-height:1; color:var(--ph); font-family:var(--f-num); white-space:nowrap; direction:ltr; flex:none; }
+.ic.d { border-style:dotted; border-width:2px; background:var(--butter); color:var(--butter-ink); border-color:var(--butter-ink); }
+.ic.big { min-width:40px; height:40px; font-size:9px; border-radius:10px; }
+.btn { border:1px solid transparent; border-radius:var(--r-sm); padding:8px 14px; min-height:40px; background:var(--field); }
+.btn.pri { background:var(--primary-hover); color:var(--on-primary); }
+.btn.pri[disabled] { opacity:.45; cursor:default; }
+.btn.sec { background:transparent; border-color:var(--line); }
+.btn.link { background:transparent; color:var(--primary-hover); padding:4px 6px; min-height:32px; text-decoration:underline; }
+:root[data-theme="dark"] .btn.link { color:var(--primary); }
+.iconbtn { position:relative; border:1px solid var(--line); background:var(--surface); border-radius:var(--pill); width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; padding:0; flex:none; }
+.iconbtn.bare { border:0; background:transparent; }
+.iconbtn[aria-expanded="true"] { background:var(--lav); border-color:var(--lav); }
+.muted { color:var(--ink2); }
+.small { font-size:13px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.chip { display:inline-flex; align-items:center; gap:4px; border-radius:var(--pill); padding:1px 8px; font-size:12px; background:var(--field); color:var(--ink2); white-space:nowrap; }
+.chip.err { background:var(--rose); color:var(--rose-ink); }
+
+/* Portal */
+.ptop { height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line); }
+.brand { font-weight:700; }
+.pill { border:1px solid var(--line); border-radius:var(--pill); padding:6px 14px; background:var(--surface); }
+.grow { flex:1; }
+.pbody { flex:1; overflow:hidden; padding:24px 32px; }
+.pbody h1 { font-size:24px; margin:0 0 16px; }
+.skel { height:56px; border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); margin-bottom:8px; display:flex; align-items:center; padding:0 16px; color:var(--ink2); font-size:13px; }
+.scrim { position:absolute; inset:0; background:var(--scrim); z-index:10; }
+.drawer { position:absolute; z-index:12; inset-block:0; inset-inline-end:0; width:460px; background:var(--surface); border-inline-start:1px solid var(--line); box-shadow:0 0 40px rgba(0,0,0,.18); display:flex; flex-direction:column; }
+.dhead { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
+.dhead .t { flex:1; min-width:0; }
+.dhead .t b { display:block; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dhead .t span { font-size:13px; color:var(--ink2); }
+.dbody { flex:1; overflow:auto; padding:16px; position:relative; }
+.dfoot { border-top:1px solid var(--line); padding:12px 16px; position:relative; }
+
+/* Thread (the shipped support look: you at the reading start, the other side across) */
+.thread { display:grid; gap:6px; }
+.day { justify-self:center; font-size:12px; color:var(--ink2); margin:8px 0 2px; }
+.bub { max-width:85%; padding:8px 12px; border-radius:var(--r-lg); overflow-wrap:anywhere; }
+.bub.mine { justify-self:start; background:var(--surface-3); }
+.bub.theirs { justify-self:end; background:var(--lav); }
+.bub .by { display:block; font-size:12px; color:var(--ink2); margin-bottom:2px; }
+.bub .tm { display:block; font-size:11px; color:var(--ink2); font-family:var(--f-num); margin-top:2px; text-align:end; }
+.bub .txt { display:block; white-space:pre-wrap; }
+.bub.fresh { animation: rise 250ms cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .bub.fresh { animation:none; } .bar i { transition:none; } }
+.note { font-size:12px; color:var(--ink2); justify-self:start; }
+.fail { justify-self:start; font-size:12px; color:var(--rose-ink); display:flex; gap:6px; align-items:center; }
+
+/* File row inside a bubble (the hp-receipt-row look) */
+.frow { display:flex; align-items:center; gap:10px; min-width:240px; padding:8px 10px; margin:2px 0 4px; border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); text-align:start; width:100%; }
+button.frow:hover { border-color:var(--primary); }
+.frow .fn { flex:1; min-width:0; }
+.frow .fn b { display:block; font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.frow .fn span { display:block; font-size:12px; color:var(--ink2); }
+.fstate { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink2); }
+.fstate.err { color:var(--rose-ink); }
+.bar { height:4px; border-radius:var(--pill); background:var(--line); overflow:hidden; margin-top:4px; }
+.bar i { display:block; height:100%; background:var(--primary); transition:width .3s; }
+.thumb { width:220px; height:150px; border-radius:var(--r-md); border:1px dashed var(--ph); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--ph); margin:2px 0 4px; background:var(--surface); }
+
+/* Composer */
+.comp { display:flex; flex-direction:column; gap:8px; }
+.comp textarea { width:100%; min-height:44px; max-height:120px; resize:none; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; background:var(--field); }
+.comp .rowc { display:flex; align-items:center; gap:8px; }
+.fchip { display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:var(--r-md); background:var(--lav); color:var(--lav-ink); max-width:100%; }
+[dir="rtl"] .fchip { padding:6px 10px 6px 6px; }
+.fchip.err { background:var(--rose); color:var(--rose-ink); }
+.fchip .fn { flex:1; min-width:0; }
+.fchip .fn b { display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fchip .fn span { display:block; font-size:12px; }
+.fchip .x { border:0; background:transparent; width:44px; height:44px; border-radius:var(--pill); display:inline-flex; align-items:center; justify-content:center; }
+.banner { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:var(--r-sm); background:var(--rose); color:var(--rose-ink); font-size:13px; }
+
+/* Overlays */
+.menu { position:absolute; z-index:20; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:0 12px 28px rgba(0,0,0,.22); padding:6px; width:220px; }
+.mrow { width:100%; display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 10px; border:0; background:transparent; text-align:start; border-radius:var(--r-sm); }
+.mrow:hover { background:var(--field); }
+.osdlg { position:absolute; z-index:30; inset-inline-start:50%; top:90px; transform:translateX(-50%); width:560px; background:var(--os); color:var(--os-ink); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.35); padding:14px; direction:ltr; font-family:system-ui,sans-serif; }
+.osdlg h4 { margin:0 0 8px; font-size:13px; }
+.osdlg .osrow { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:transparent; color:inherit; padding:8px 10px; border-radius:6px; font-size:13px; text-align:left; }
+.osdlg .osrow:hover { background:rgba(120,120,128,.18); }
+.osdlg .osrow.dim { opacity:.45; }
+.osdlg .osrow span:first-child { direction:rtl; unicode-bidi:plaintext; }
+.osfoot { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12px; opacity:.8; }
+.drop { position:absolute; z-index:25; inset:8px; border:2px dashed var(--primary); border-radius:var(--r-lg); background:color-mix(in srgb, var(--lav) 88%, transparent); display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:var(--lav-ink); font-size:17px; font-weight:600; }
+.viewer { position:absolute; z-index:40; inset:0; background:rgba(15,12,20,.78); display:flex; align-items:center; justify-content:center; }
+.vbox { width:720px; height:620px; background:var(--surface); border-radius:var(--r-lg); display:flex; flex-direction:column; overflow:hidden; }
+.page { flex:1; margin:16px auto; width:60%; background:#fff; border:1px solid #ddd; border-radius:4px; padding:28px; display:flex; flex-direction:column; gap:10px; }
+.page i { display:block; height:8px; border-radius:4px; background:#e3e0e8; }
+.page i.s { width:40%; } .page i.m { width:70%; } .page i.h { height:14px; width:55%; background:#cfc9da; }
+.photo { flex:1; margin:16px; border:1px dashed var(--ph); border-radius:var(--r-md); display:flex; align-items:center; justify-content:center; color:var(--ph); font-size:13px; }
+
+/* Phone */
+.status { height:44px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:0 26px; font-size:13px; font-family:var(--f-num); direction:ltr; }
+.ftop { height:56px; flex:none; display:flex; align-items:center; gap:6px; padding:0 8px; border-bottom:1px solid var(--line); }
+.ftop .t { flex:1; min-width:0; }
+.ftop .t b { display:block; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ftop .t span { font-size:12px; color:var(--ink2); }
+.fbody { flex:1; overflow:auto; padding:8px 14px 12px; position:relative; }
+.ffoot { flex:none; border-top:1px solid var(--line); padding:8px 8px 30px; background:var(--surface); position:relative; }
+.pcomp { display:flex; align-items:flex-end; gap:4px; }
+.pcomp textarea { flex:1; min-height:44px; resize:none; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; background:var(--field); }
+.tbtn { border:0; background:transparent; color:var(--primary-hover); font-weight:700; min-height:44px; padding:0 10px; }
+.tbtn[disabled] { opacity:.4; }
+:root[data-theme="dark"] .tbtn { color:var(--primary); }
+.sheet { position:absolute; z-index:22; inset-inline:0; bottom:0; background:var(--surface); border-radius:24px 24px 0 0; padding:8px 14px 30px; box-shadow:0 -8px 30px rgba(0,0,0,.2); }
+.grab { width:40px; height:5px; border-radius:var(--pill); background:var(--line); margin:4px auto 12px; }
+.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.tile { border:1px solid var(--line); background:var(--field); border-radius:var(--r-lg); min-height:88px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+.strip { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+.strip button { aspect-ratio:1; border:1px dashed var(--ph); border-radius:10px; background:var(--surface); color:var(--ph); font-size:9px; font-family:var(--f-num); }
+.full { position:absolute; z-index:30; inset:0; background:var(--canvas); display:flex; flex-direction:column; }
+.full.dark { background:#0f0c14; color:#f4eee4; }
+.full .ftop { border-color:transparent; }
+.ossheet { position:absolute; z-index:24; inset-inline:0; bottom:0; background:var(--os); color:var(--os-ink); border-radius:14px 14px 0 0; padding:10px 14px 30px; font-family:system-ui,sans-serif; }
+.ossheet .apps { display:flex; gap:14px; margin:10px 0; direction:ltr; }
+.ossheet .apps div { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:11px; }
+.ossheet .apps i { width:54px; height:54px; border-radius:13px; background:rgba(120,120,128,.25); display:block; }
+.ossheet .apps .me i { background:var(--primary); }
+.osfiles { flex:1; padding:16px; font-family:system-ui,sans-serif; direction:ltr; }
+.osfiles div { padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
+
+.notes { padding:0 16px 40px; direction:ltr; max-width:1100px; font-size:13px; color:var(--ink2); }
+.notes h3 { color:var(--ink); font-size:14px; margin:12px 0 4px; }
+.notes ul { margin:0; padding-inline-start:18px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  var store = null;
+  try { store = window.localStorage; } catch (e) { store = null; }
+  function load(k, d) { try { var v = store && store.getItem('mut1714wf.' + k); return v || d; } catch (e) { return d; } }
+  function save(k, v) { try { if (store) store.setItem('mut1714wf.' + k, v); } catch (e) { /* sandboxed viewer */ } }
+
+  /* ---------- Copy deck (mut-1714-ux.md §5; "shipped" keys reused as is) ---------- */
+  var L = {
+    ar: {
+      attach: 'إرفاق', add: 'إضافة', file: 'ملف', photo: 'صورة', camera: 'الكاميرا', remove: 'إزالة', send: 'إرسال', reply: 'ردّ',
+      write: 'اكتب رسالة', addMsg: 'أضف رسالة', uploading: 'جارٍ الرفع… {p}%', scanning: 'جارٍ فحص هذا الملف…',
+      infected: 'محظور: قد يكون هذا الملف ضارًا', scanFailed: 'تعذّر فحص هذا الملف', notSent: 'لم تُرسل.', offline: 'لم تُرسل. أنت غير متصل.',
+      retry: 'أعد المحاولة', queued: 'بانتظار الإرسال', tooLarge: '{name}: حجم الملف أكبر من 10 ميغابايت.', wrongType: '{name}: اختر ملف PDF أو JPEG أو PNG.',
+      open: 'افتح {name}', download: 'تحميل', share: 'مشاركة', close: 'إغلاق', back: 'رجوع', drop: 'أفلت الملف هنا', toAcc: 'رسالة إلى {name}',
+      receipts: 'إيصالات مصاريف', invoices: 'فواتير أصدرتُها', oneFile: 'ملف واحد', you: 'أنت', today: 'اليوم', home: 'الإيصالات والمهام', clientBooks: 'دفاتر العملاء',
+      mb: '{n} ميغابايت', kb: '{n} كيلوبايت', stub: 'صف (بلا تغيير)', msgFrom: 'من محاسبك'
+    },
+    en: {
+      attach: 'Attach', add: 'Add', file: 'File', photo: 'Photo', camera: 'Camera', remove: 'Remove', send: 'Send', reply: 'Reply',
+      write: 'Write a message', addMsg: 'Add a message', uploading: 'Uploading… {p}%', scanning: 'Checking this file…',
+      infected: 'Blocked: this file may be harmful', scanFailed: "We couldn't check this file", notSent: 'Not sent.', offline: "Not sent. You're offline.",
+      retry: 'Retry', queued: 'Waiting to send', tooLarge: '{name}: the file is larger than 10 MB.', wrongType: '{name}: choose a PDF, JPEG or PNG file.',
+      open: 'Open {name}', download: 'Download', share: 'Share', close: 'Close', back: 'Back', drop: 'Drop the file here', toAcc: 'Message to {name}',
+      receipts: 'Expense receipts', invoices: 'Invoices I issued', oneFile: '1 file', you: 'You', today: 'Today', home: 'Receipts & to-dos', clientBooks: 'Client books',
+      mb: '{n} MB', kb: '{n} KB', stub: 'Row (unchanged)', msgFrom: 'From your accountant'
+    },
+    he: {
+      attach: 'צירוף', add: 'הוספה', file: 'קובץ', photo: 'תמונה', camera: 'מצלמה', remove: 'הסרה', send: 'שליחה', reply: 'תשובה',
+      write: 'כתבו הודעה', addMsg: 'הוספת הודעה', uploading: 'מתבצעת העלאה… {p}%', scanning: 'בודקים את הקובץ…',
+      infected: 'נחסם: ייתכן שהקובץ מזיק', scanFailed: 'לא הצלחנו לבדוק את הקובץ', notSent: 'לא נשלח.', offline: 'לא נשלח. אין חיבור.',
+      retry: 'ניסיון חוזר', queued: 'ממתין לשליחה', tooLarge: '{name}: הקובץ גדול מ-10 מ״ב.', wrongType: '{name}: יש לבחור קובץ PDF,‏ JPEG או PNG.',
+      open: 'פתיחת {name}', download: 'הורדה', share: 'שיתוף', close: 'סגירה', back: 'חזרה', drop: 'שחררו את הקובץ כאן', toAcc: 'הודעה אל {name}',
+      receipts: 'קבלות הוצאות', invoices: 'חשבוניות שהפקתי', oneFile: 'קובץ אחד', you: 'את/ה', today: 'היום', home: 'קבלות ומשימות', clientBooks: 'כרטסות לקוחות',
+      mb: '{n} מ״ב', kb: '{n} ק״ב', stub: 'שורה (ללא שינוי)', msgFrom: 'מרואה החשבון'
+    }
+  };
+  var N = {
+    rana: { ar: 'رنا نصّار', en: 'Rana Nassar', he: 'ראנה נסאר' },
+    amal: { ar: 'أمل خوري', en: 'Amal Khoury', he: "אמל ח'ורי" },
+    bakery: { ar: 'مخبز أمل', en: "Amal's Bakery", he: 'המאפייה של אמל' }
+  };
+  var M = {
+    vat: { ar: 'مرحباً، تقرير ضريبة القيمة المضافة عن تشرين الثاني يُقدَّم حتى 15 كانون الأول. أرسلوا فواتير الشهر قبل 10 كانون الأول.', en: "Hi, the November VAT report is due 15 December. Please send the month's invoices before 10 December.", he: 'שלום, דוח המע"מ לנובמבר מוגש עד 15 בדצמבר. שלחו את חשבוניות החודש לפני 10 בדצמבר.' },
+    transfer: { ar: 'في تحويل ‎₪4,200 بتاريخ 28 تشرين الثاني، شو هو؟', en: "There's a ₪4,200 transfer on 28 November. What is it?", he: 'יש העברה של ‎₪4,200 מ-28 בנובמבר. מה זה?' },
+    cafe: { ar: 'هاي دفعة من مقهى الميناء على طلبية الكعك.', en: "That's Al-Mina Café paying for the ka'ak order.", he: 'זה תשלום מקפה אל-מינא על הזמנת הכעכים.' },
+    flour: { ar: 'تمام، سجّلتها. بتقدري تبعتي إيصال الطحين قبل الأحد؟', en: 'Got it, recorded. Can you send the flour receipt before Sunday?', he: 'מעולה, רשמתי. תוכלי לשלוח את קבלת הקמח לפני יום ראשון?' },
+    capC: { ar: 'هاي إيصال الطحين.', en: "Here's the flour receipt.", he: 'הנה קבלת הקמח.' },
+    capA: { ar: 'هاي كشف تشرين الثاني للتوقيع.', en: "Here's the November statement to sign.", he: 'הנה הדוח של נובמבר לחתימה.' }
+  };
+  var D = { d10: { ar: '10 كانون الأول', en: '10 December', he: '10 בדצמבר' } };
+  var F = {
+    rcpt: { name: { ar: 'إيصال مطاحن الجليل.pdf', en: 'Galilee Mills receipt.pdf', he: 'קבלה טחנות הגליל.pdf' }, type: 'PDF', size: [1.8, 'mb'], img: false },
+    photo: { name: { ar: 'IMG_4127.jpg', en: 'IMG_4127.jpg', he: 'IMG_4127.jpg' }, type: 'JPEG', size: [3.1, 'mb'], img: true },
+    scan: { name: { ar: 'مسح 14 كانون الأول 09:12.pdf', en: 'Scan 14 December 09:12.pdf', he: 'סריקה 14 בדצמבר 09:12.pdf' }, type: 'PDF', size: [0.9, 'mb'], img: false },
+    shot: { name: { ar: 'لقطة شاشة 09.14.png', en: 'Screenshot 09.14.png', he: 'צילום מסך 09.14.png' }, type: 'PNG', size: [640, 'kb'], img: true },
+    big: { name: { ar: 'إيصالات تشرين الثاني.pdf', en: 'November receipts.pdf', he: 'קבלות נובמבר.pdf' }, type: 'PDF', size: [14.2, 'mb'], img: false },
+    docx: { name: { ar: 'كشف البنك.docx', en: 'Bank statement.docx', he: 'דף חשבון.docx' }, type: 'DOCX', size: [220, 'kb'], img: false },
+    stmt: { name: { ar: 'كشف ضريبة القيمة المضافة تشرين الثاني.pdf', en: 'November VAT statement.pdf', he: 'דוח מע"מ נובמבר.pdf' }, type: 'PDF', size: [420, 'kb'], img: false }
+  };
+
+  var STATES = [
+    ['compose', 'Composer, nothing picked'], ['entry', 'Attach control opened'], ['sharein', 'C: file dragged onto the drawer / shared in from WhatsApp'], ['picked', 'File picked, not sent yet'],
+    ['uploading', 'Uploading (62%)'], ['scanning', 'Sent: file being checked'], ['ready', 'Ready: open or download'],
+    ['preview', 'Receiver opens the file'], ['failed', 'Upload failed'], ['toolarge', 'Too big (14.2 MB)'],
+    ['wrongtype', 'Wrong type (.docx)'], ['offline', 'Offline'], ['infected', 'Blocked as harmful'], ['scanfailed', "Couldn't be checked"]
+  ];
+  var THESES = {
+    A: { name: 'A · Paperclip and a chip', thesis: 'A paperclip at the reading start of the composer. The picked file becomes a chip above the text (upload starts at once) and goes out with the text as one message, like mail. Phone: the paperclip opens a small menu: Photo · Camera · File.', best: 'Smallest change to the shipped composer; one control; text and file in one message (the AC exactly); Send stays where it is.', cost: 'The file is small in the composer; you do not see a photo large before it goes.', learns: 'Gmail / Outlook compose, Intercom Messenger, Slack (file chip above the message box).' },
+    B: { name: 'B · Plus, then look before you send', thesis: 'A + opens File · Photo · Camera (on the phone with your last photos in a strip). The picked file opens large with one "Add a message" line and Send: you see the receipt before it goes. Images show as a picture in the bubble.', best: 'Most confident send for photos of receipts (blurry? cropped?); fastest path for a recent photo; most familiar on the phone.', cost: 'An extra screen every time; a picture in the bubble needs a thumbnail served after the scan (new server work); recent-photo strip needs full photo permission.', learns: 'WhatsApp, iMessage, Telegram (attach sheet and send preview with caption).' },
+    C: { name: 'C · The file comes from where it is', thesis: 'The file enters where the person already has it: on the portal drag it onto the drawer or paste a screenshot; on the phone share it from any app (Files, Photos, WhatsApp, Mail) and pick «Message to Rana» in the share step. The paperclip stays as the fallback.', best: 'Starts where they already are (a receipt in WhatsApp or Mail goes to the accountant without saving it first); no new screen; reuses the shipped share step.', cost: 'Share-in and drop are invisible until learned; the share step gains a third choice for every share; most work to build (share routing, drop, paste).', learns: 'Slack and Front (drop anywhere, paste), Karbon / Canopy client portals (upload by drop), the iOS share sheet.' }
+  };
+
+  /* ---------- State ---------- */
+  var S = { alt: load('alt', 'A'), lang: load('lang', 'ar'), theme: load('theme', 'light'), viewer: load('viewer', 'client'), st: 'compose', pick: null, fresh: false };
+  var timer = null;
+  function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+  function later(ms, fn) { clearTimer(); timer = setTimeout(function () { timer = null; fn(); render(); }, ms); }
+
+  function t(k, v) {
+    var s = (L[S.lang] && L[S.lang][k]); if (s == null) s = L.en[k]; if (s == null) return k;
+    if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); });
+    return s;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function loc(o) { return o[S.lang] || o.en; }
+  function rtl() { return S.lang !== 'en'; }
+  function ic(name, missing, big) { return '<span class="ic' + (missing ? ' d' : '') + (big ? ' big' : '') + '" aria-hidden="true" title="' + (missing ? 'Needs a Claude Design icon: ' : 'From our icon set: ') + esc(name) + '">' + (missing ? 'D? ' : '') + esc(name) + '</span>'; }
+  function fname(k) { return loc(F[k].name); }
+  function fmeta(k) { var f = F[k]; return f.type + ' · ' + t(f.size[1], { n: f.size[0] }); }
+  function sending() { return ['compose', 'entry', 'sharein', 'picked', 'uploading', 'failed', 'toolarge', 'wrongtype', 'offline'].indexOf(S.st) >= 0; }
+  function myFile() { if (S.pick) return S.pick; return S.viewer === 'acc' ? 'stmt' : 'rcpt'; }
+  function myCaption() { return S.viewer === 'acc' ? 'capA' : 'capC'; }
+  function sendLabel(surface) { return surface === 'p' ? t('reply') : t('send'); }
+
+  /* ---------- Thread data ---------- */
+  function baseMsgs() {
+    var acc = S.viewer === 'acc';
+    return [
+      { from: acc ? 'me' : 'them', body: 'transfer', day: 'd10', time: '16:40' },
+      { from: acc ? 'them' : 'me', body: 'cafe', day: 'd10', time: '17:02' },
+      { from: acc ? 'me' : 'them', body: 'flour', day: 'today', time: '08:45' }
+    ];
+  }
+  /* The file message, by state. Sending states: the viewer sends their own file. After sending: Amal's receipt, mine as the client, theirs as the accountant. */
+  function fileMsg(surface) {
+    var st = S.st, a = S.alt;
+    if (sending()) {
+      var mine = { from: 'me', body: myCaption(), day: 'today', time: '09:14', file: myFile() };
+      if (st === 'uploading' && a === 'B') { mine.fstate = 'up'; return mine; }
+      if (st === 'failed' && a === 'B') { mine.fstate = 'fail'; return mine; }
+      if (st === 'offline' && (surface === 'p')) { mine.fstate = 'queued'; return mine; }
+      if (st === 'offline' && a === 'B') { mine.fstate = 'offline'; return mine; }
+      return null;
+    }
+    var m = { from: S.viewer === 'acc' ? 'them' : 'me', body: 'capC', day: 'today', time: '09:14', file: S.viewer === 'acc' ? 'rcpt' : (S.pick || 'rcpt'), fresh: S.fresh };
+    m.fstate = st === 'scanning' ? 'scan' : st === 'infected' ? 'inf' : st === 'scanfailed' ? 'sfail' : 'ready';
+    return m;
+  }
+
+  function fileBlock(m, surface) {
+    var k = m.file, f = F[k], s = m.fstate, out = '';
+    if (S.alt === 'B' && f.img && s === 'ready') out += '<button class="thumb" data-act="openfile" aria-label="' + esc(t('open', { name: fname(k) })) + '">[photo of the receipt]</button>';
+    var inner = ic('file') + '<span class="fn"><b dir="auto">' + esc(fname(k)) + '</b><span>' + esc(fmeta(k)) + '</span></span>';
+    if (s === 'ready') {
+      out += '<div style="display:flex;gap:4px;align-items:center"><button class="frow" data-act="openfile" aria-label="' + esc(t('open', { name: fname(k) })) + '">' + inner + '</button>' +
+        (surface === 'd' ? '<button class="iconbtn bare" data-act="noop" aria-label="' + esc(t('download')) + '">' + ic('download') + '</button>' : '') + '</div>';
+    } else {
+      out += '<div class="frow">' + inner + '</div>';
+    }
+    if (s === 'up') out += '<div class="fstate">' + esc(t('uploading', { p: 62 })) + '</div><div class="bar"><i style="width:62%"></i></div>';
+    if (s === 'scan') out += '<div class="fstate">' + ic('pending') + esc(t('scanning')) + '</div>';
+    if (s === 'inf') out += '<div class="fstate err"><span class="chip err">' + esc(t('infected')) + '</span></div>';
+    if (s === 'sfail') out += '<div class="fstate err">' + esc(t('scanFailed')) + '</div>';
+    return out;
+  }
+
+  function bubbles(surface) {
+    var msgs = baseMsgs(), fm = fileMsg(surface);
+    if (fm) msgs.push(fm);
+    var out = '<div class="thread">', last = null;
+    msgs.forEach(function (m) {
+      if (m.day !== last) { out += '<div class="day">' + esc(m.day === 'today' ? t('today') : loc(D[m.day])) + '</div>'; last = m.day; }
+      var mine = m.from === 'me';
+      var by = mine ? t('you') : (S.viewer === 'acc' ? loc(N.amal) : loc(N.rana));
+      out += '<div class="bub ' + (mine ? 'mine' : 'theirs') + (m.fresh ? ' fresh' : '') + '"><span class="by' + (mine ? ' sr' : '') + '">' + esc(by) + '</span>' +
+        (m.file ? fileBlock(m, surface) : '') + '<span class="txt" dir="auto">' + esc(loc(M[m.body])) + '</span><span class="tm">' + esc(m.time) + '</span></div>';
+      if (m.fstate === 'fail') out += '<div class="fail">' + ic('error') + esc(t('notSent')) + ' <button class="btn link" data-act="retry">' + esc(t('retry')) + '</button></div>';
+      if (m.fstate === 'offline') out += '<div class="fail">' + ic('offline') + esc(t('offline')) + ' <button class="btn link" data-act="retry">' + esc(t('retry')) + '</button></div>';
+      if (m.fstate === 'queued') out += '<div class="note">' + esc(t('queued')) + '</div>';
+    });
+    return out + '</div>';
+  }
+
+  /* ---------- Composer pieces ---------- */
+  function chip(surface) {
+    var st = S.st, k = myFile();
+    if (['picked', 'uploading', 'failed'].indexOf(st) < 0 && !(st === 'offline' && S.alt !== 'B' && surface === 'd')) return '';
+    var line = st === 'uploading' ? '<span>' + esc(t('uploading', { p: 62 })) + '</span>' : st === 'failed' ? '<span>' + esc(t('notSent')) + '</span>' : '<span>' + esc(fmeta(k)) + '</span>';
+    return '<div class="fchip' + (st === 'failed' ? ' err' : '') + '">' + ic('file') + '<span class="fn"><b dir="auto">' + esc(fname(k)) + '</b>' + line +
+      (st === 'uploading' ? '<div class="bar"><i style="width:62%"></i></div>' : '') + '</span>' +
+      (st === 'failed' ? '<button class="btn link" data-act="retry">' + esc(t('retry')) + '</button>' : '') +
+      '<button class="x" data-act="unpick" aria-label="' + esc(t('remove')) + '">' + ic('close') + '</button></div>';
+  }
+  function problem(surface) {
+    if (S.st === 'toolarge') return '<div class="banner" role="alert">' + ic('error') + '<span dir="auto">' + esc(t('tooLarge', { name: fname('big') })) + '</span></div>';
+    if (S.st === 'wrongtype') return '<div class="banner" role="alert">' + ic('error') + '<span dir="auto">' + esc(t('wrongType', { name: fname('docx') })) + '</span></div>';
+    if (S.st === 'offline' && S.alt !== 'B' && surface === 'd') return '<div class="banner" role="alert">' + ic('offline') + '<span>' + esc(t('offline')) + '</span></div>';
+    return '';
+  }
+  function draftText(surface) { return ['picked', 'uploading', 'failed'].indexOf(S.st) >= 0 || (S.st === 'offline' && S.alt !== 'B' && surface === 'd') ? loc(M[myCaption()]) : ''; }
+  function canSend() { return ['picked', 'uploading'].indexOf(S.st) >= 0; }
+  function attachBtn(where) {
+    var open = S.st === 'entry';
+    if (S.alt === 'B') return '<button class="iconbtn' + (where === 'p' ? ' bare' : '') + '" data-act="attach" aria-label="' + esc(t('add')) + '" aria-expanded="' + open + '">' + ic('add') + '</button>';
+    return '<button class="iconbtn' + (where === 'p' ? ' bare' : '') + '" data-act="attach" aria-label="' + esc(t('attach')) + '" aria-expanded="' + open + '">' + ic('attach') + '</button>';
+  }
+
+  /* ---------- Desktop portal ---------- */
+  function deskComposer() {
+    var send = S.st === 'offline' && S.alt !== 'B' ? t('retry') : t('send');
+    return '<div class="comp">' + problem('d') + chip('d') +
+      '<textarea rows="2" dir="auto" aria-label="' + esc(t('write')) + '" placeholder="' + esc(t('write')) + '">' + esc(draftText('d')) + '</textarea>' +
+      '<div class="rowc">' + attachBtn('d') + '<span class="grow"></span><button class="btn pri" data-act="' + (S.st === 'offline' ? 'retry' : 'send') + '"' + (canSend() || S.st === 'offline' ? '' : ' disabled') + '>' + esc(send) + '</button></div></div>';
+  }
+  function osDialog() {
+    var rows = [['rcpt', false], ['shot', false], ['big', false], ['docx', true]];
+    return '<div class="scrim" data-act="dismiss" style="z-index:29"></div><div class="osdlg" role="dialog" aria-label="System file dialog"><h4>System file dialog (browser filter: PDF, JPEG, PNG) · Downloads</h4>' +
+      rows.map(function (r) { return '<button class="osrow' + (r[1] ? ' dim' : '') + '" data-act="pick" data-f="' + r[0] + '"><span>' + esc(fname(r[0])) + '</span><span>' + esc(F[r[0]].size[0] + (F[r[0]].size[1] === 'mb' ? ' MB' : ' KB')) + '</span></button>'; }).join('') +
+      '<div class="osfoot"><span>Dimmed = hidden by the filter; reachable via "All files" or a drop (C)</span><span>Cancel · Open</span></div></div>';
+  }
+  function deskPreviewStep() {
+    var k = myFile();
+    return '<div class="dhead"><button class="iconbtn bare" data-act="unpick" aria-label="' + esc(t('back')) + '">' + ic('back') + '</button><div class="t"><b dir="auto">' + esc(fname(k)) + '</b><span>' + esc(fmeta(k)) + '</span></div></div>' +
+      '<div class="dbody" style="display:flex;flex-direction:column">' + (F[k].img ? '<div class="photo">[the picture, large]</div>' : '<div class="page" style="width:80%"><i class="h"></i><i></i><i class="m"></i><i></i><i class="s"></i><i></i><i class="m"></i></div>') + '</div>' +
+      '<div class="dfoot"><div class="comp"><textarea rows="1" dir="auto" aria-label="' + esc(t('addMsg')) + '" placeholder="' + esc(t('addMsg')) + '">' + esc(loc(M[myCaption()])) + '</textarea><div class="rowc"><span class="grow"></span><button class="btn pri" data-act="send">' + esc(t('send')) + '</button></div></div></div>';
+  }
+  function deskViewer() {
+    var k = S.viewer === 'acc' ? 'rcpt' : (S.pick || 'rcpt');
+    return '<div class="viewer" role="dialog"><div class="vbox"><div class="dhead"><div class="t"><b dir="auto">' + esc(fname(k)) + '</b><span>' + esc(fmeta(k)) + '</span></div>' +
+      '<button class="btn sec" data-act="noop">' + ic('download') + ' ' + esc(t('download')) + '</button><button class="iconbtn bare" data-act="closeview" aria-label="' + esc(t('close')) + '">' + ic('close') + '</button></div>' +
+      (F[k].img ? '<div class="photo">[the picture]</div>' : '<div class="page"><i class="h"></i><i></i><i class="m"></i><i></i><i class="s"></i><i></i><i class="m"></i><i></i><i class="s"></i></div>') +
+      '<div class="cap" style="padding:0 16px 10px">Reuses ReceiptPreview / ClientDocumentPreview (MUT-1714 AC2)</div></div></div>';
+  }
+  function desk() {
+    var acc = S.viewer === 'acc';
+    var title = acc ? loc(N.bakery) : loc(N.rana), sub = acc ? loc(N.amal) : t('msgFrom');
+    var page = '<h1>' + esc(acc ? t('clientBooks') : t('home')) + '</h1>' + [0, 1, 2, 3, 4, 5].map(function () { return '<div class="skel">' + esc(t('stub')) + '</div>'; }).join('');
+    var drawer;
+    if (S.alt === 'B' && S.st === 'picked') drawer = deskPreviewStep();
+    else drawer = '<div class="dhead"><div class="t"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div><button class="iconbtn bare" data-act="noop" aria-label="more">' + ic('overflow') + '</button><button class="iconbtn bare" data-act="noop" aria-label="' + esc(t('close')) + '">' + ic('close') + '</button></div>' +
+      '<div class="dbody">' + bubbles('d') + (S.alt === 'C' && S.st === 'sharein' ? '<button class="drop" data-act="pick" data-f="shot">' + ic('attach', false, true) + '<span>' + esc(t('drop')) + '</span><span class="small muted">(click = simulate dropping a screenshot)</span></button>' : '') + '</div>' +
+      '<div class="dfoot">' + deskComposer() + '</div>';
+    var over = '';
+    if (S.st === 'entry') over += osDialog();
+    if (S.st === 'preview') over += deskViewer();
+    return '<div class="desk" dir="' + (rtl() ? 'rtl' : 'ltr') + '"><div class="ptop"><span class="brand">MTB3A</span><span class="pill">' + esc(acc ? t('clientBooks') : t('home')) + '</span><span class="grow"></span><span class="pill" dir="auto">' + esc(loc(N.bakery)) + '</span></div>' +
+      '<div class="pbody">' + page + '</div><div class="scrim"></div><div class="drawer">' + drawer + '</div>' + over + '</div>';
+  }
+
+  /* ---------- Phone ---------- */
+  function phoneComposer() {
+    var send = canSend();
+    return problem('p').replace('class="banner"', 'class="banner" style="margin:0 6px 8px"') + (chip('p') ? '<div style="margin:0 6px 8px">' + chip('p') + '</div>' : '') +
+      '<div class="pcomp">' + attachBtn('p') + '<textarea rows="1" dir="auto" aria-label="' + esc(t('write')) + '" placeholder="' + esc(t('write')) + '">' + esc(draftText('p')) + '</textarea>' +
+      '<button class="tbtn" data-act="send"' + (send ? '' : ' disabled') + '>' + esc(t('reply')) + '</button></div>';
+  }
+  function phoneMenuA() {
+    return '<div class="scrim" data-act="dismiss" style="background:transparent;z-index:19"></div><div class="menu" role="menu" style="bottom:96px;inset-inline-start:10px">' +
+      '<button class="mrow" data-act="pick" data-f="photo">' + ic('photo', true) + '<span>' + esc(t('photo')) + '</span></button>' +
+      '<button class="mrow" data-act="pick" data-f="scan">' + ic('scan') + '<span>' + esc(t('camera')) + '</span></button>' +
+      '<button class="mrow" data-act="pick" data-f="rcpt">' + ic('file') + '<span>' + esc(t('file')) + '</span></button></div>';
+  }
+  function phoneSheetB() {
+    var strip = ''; for (var i = 0; i < 8; i++) strip += '<button data-act="pick" data-f="photo">[photo ' + (i + 1) + ']</button>';
+    return '<div class="scrim" data-act="dismiss" style="z-index:21"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="tiles">' +
+      '<button class="tile" data-act="pick" data-f="photo">' + ic('photo', true, true) + '<span>' + esc(t('photo')) + '</span></button>' +
+      '<button class="tile" data-act="pick" data-f="scan">' + ic('scan', false, true) + '<span>' + esc(t('camera')) + '</span></button>' +
+      '<button class="tile" data-act="pick" data-f="rcpt">' + ic('file', false, true) + '<span>' + esc(t('file')) + '</span></button></div>' +
+      '<div class="strip">' + strip + '</div></div>';
+  }
+  function phoneShareC() {
+    return '<div class="full" style="z-index:23"><div class="status"><span>09:13</span><span>5G</span></div><div class="osfiles"><b>WhatsApp · Amal ↔ Galilee Mills (system app)</b><div>📄 ' + esc(fname('rcpt')) + '</div><div>…</div></div>' +
+      '<div class="ossheet"><b style="font-size:13px">' + esc(fname('rcpt')) + '</b><div class="apps"><div class="me"><i></i>MTB3A</div><div><i></i>Mail</div><div><i></i>Files</div><div><i></i>Notes</div></div>' +
+      '<div style="direction:' + (rtl() ? 'rtl' : 'ltr') + ';background:var(--surface);color:var(--ink);border-radius:14px;padding:10px;margin-top:6px;font-family:var(--f-body)">' +
+      '<div class="small muted" style="padding:0 6px 6px">' + esc(t('oneFile')) + ' · shipped share-kind step, one new row</div>' +
+      '<button class="mrow" data-act="noop">' + ic('receipt') + '<span>' + esc(t('receipts')) + '</span></button>' +
+      '<button class="mrow" data-act="noop">' + ic('taxInvoice') + '<span>' + esc(t('invoices')) + '</span></button>' +
+      '<button class="mrow" data-act="pick" data-f="rcpt" style="background:var(--lav)">' + ic('accountant') + '<span>' + esc(t('toAcc', { name: S.viewer === 'acc' ? loc(N.amal) : loc(N.rana) })) + '</span></button></div></div></div>';
+  }
+  function phonePreviewB() {
+    var k = myFile();
+    return '<div class="full dark"><div class="status"><span>09:13</span><span>5G</span></div><div class="ftop"><button class="iconbtn bare" data-act="unpick" aria-label="' + esc(t('close')) + '" style="color:#f4eee4">' + ic('close') + '</button><div class="t"><b dir="auto">' + esc(fname(k)) + '</b><span style="color:#bab3c8">' + esc(fmeta(k)) + '</span></div></div>' +
+      (F[k].img ? '<div class="photo" style="color:#bca9f7;border-color:#bca9f7">[the photo, full screen]</div>' : '<div class="page" style="width:82%"><i class="h"></i><i></i><i class="m"></i><i></i><i class="s"></i><i></i></div>') +
+      '<div style="display:flex;gap:6px;padding:8px 10px 30px;align-items:flex-end"><textarea rows="1" dir="auto" style="flex:1;min-height:44px;border-radius:22px;border:0;padding:10px 14px;background:#2e273c;color:#f4eee4" aria-label="' + esc(t('addMsg')) + '" placeholder="' + esc(t('addMsg')) + '"></textarea>' +
+      '<button class="btn pri" data-act="send" style="border-radius:22px;min-height:44px">' + esc(t('send')) + '</button></div></div>';
+  }
+  function phoneViewer() {
+    var k = S.viewer === 'acc' ? 'rcpt' : (S.pick || 'rcpt');
+    return '<div class="full"><div class="status"><span>09:20</span><span>5G</span></div><div class="ftop"><button class="iconbtn bare" data-act="closeview" aria-label="' + esc(t('back')) + '">' + ic('back') + '</button><div class="t"><b dir="auto">' + esc(fname(k)) + '</b><span>' + esc(fmeta(k)) + '</span></div>' +
+      '<button class="iconbtn bare" data-act="noop" aria-label="' + esc(t('share')) + '">' + ic('share') + '</button></div>' +
+      (F[k].img ? '<div class="photo">[the photo, pinch to zoom]</div>' : '<div class="page" style="width:86%"><i class="h"></i><i></i><i class="m"></i><i></i><i class="s"></i><i></i><i class="m"></i></div>') +
+      '<div class="cap" style="padding:0 16px 30px">Reuses receipt_viewer_screen.dart (pdfrx); Share = save to Files / send on</div></div>';
+  }
+  function phone() {
+    var acc = S.viewer === 'acc';
+    var screen = '<div class="status"><span>09:14</span><span>5G ▮▮▮</span></div>' +
+      '<div class="ftop"><button class="iconbtn bare" data-act="noop" aria-label="' + esc(t('back')) + '">' + ic('back') + '</button><div class="t"><b>' + esc(acc ? loc(N.bakery) : loc(N.rana)) + '</b><span>' + esc(acc ? loc(N.amal) : t('msgFrom')) + '</span></div><button class="iconbtn bare" data-act="noop" aria-label="more">' + ic('overflow') + '</button></div>' +
+      '<div class="fbody">' + bubbles('p') + '</div><div class="ffoot">' + phoneComposer() + '</div>';
+    var over = '';
+    if (S.st === 'entry') over = S.alt === 'B' ? phoneSheetB() : phoneMenuA();
+    if (S.st === 'sharein') over = phoneShareC();
+    if (S.st === 'picked' && S.alt === 'B') over = phonePreviewB();
+    if (S.st === 'preview') over = phoneViewer();
+    return '<div class="phone" dir="' + (rtl() ? 'rtl' : 'ltr') + '">' + screen + over + '</div>';
+  }
+
+  /* ---------- Page ---------- */
+  function seg(group, opts, cur) { return '<span class="seg" role="group" aria-label="' + group + '">' + opts.map(function (o) { return '<button data-set="' + group + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === cur) + '">' + o[1] + '</button>'; }).join('') + '</span>'; }
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    document.documentElement.setAttribute('lang', S.lang);
+    var tools = '<div class="tools"><h1>MUT-1714 · a file on a conversation message</h1>' +
+      seg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']], S.alt) + seg('viewer', [['client', 'Client (Amal)'], ['acc', 'Accountant (Rana)']], S.viewer) +
+      seg('lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עב']], S.lang) + seg('theme', [['light', 'Light'], ['dark', 'Dark']], S.theme) +
+      '<label>State <select data-set="st" aria-label="State">' + STATES.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === S.st ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn sec" data-act="reset">Restart flow</button>' + (S.alt === 'C' ? '<button class="btn sec" data-act="sharein">Simulate drop / share-in</button>' : '') + '</div>';
+    var theses = '<div class="theses">' + ['A', 'B', 'C'].map(function (k) {
+      var x = THESES[k];
+      return '<button class="thesis" data-set="alt" data-v="' + k + '" aria-pressed="' + (k === S.alt) + '"><h2>' + esc(x.name) + (k === 'A' ? ' <span class="rec">recommended</span>' : '') + '</h2><p>' + esc(x.thesis) + '</p><p><b>Best at:</b> ' + esc(x.best) + '</p><p><b>Costs:</b> ' + esc(x.cost) + '</p><p><b>Learns from:</b> ' + esc(x.learns) + '</p></button>';
+    }).join('') + '</div>';
+    var who = S.viewer === 'acc' ? 'Rana (accountant)' : 'Amal (client)';
+    var stage = '<div class="stage"><div class="col"><div class="cap">Portal · conversation drawer at 1024×700 · ' + who + (sending() ? ' sending' : (S.viewer === 'acc' ? ' receiving Amal\'s file' : ' after sending')) + '</div><div class="scroller">' + desk() + '</div></div>' +
+      '<div class="col"><div class="cap">Phone · 390×844 (iPhone 16) · Flutter conversation_thread_screen</div><div class="scroller">' + phone() + '</div></div></div>';
+    var notes = '<div class="notes"><h3>How to use</h3><ul><li>Click the attach control (paperclip in A and C, + in B), pick a file, Send: the flow runs uploading → checking → ready on its own. Click the file in a bubble to open it.</li>' +
+      '<li>"Viewer" flips who is looking: in sending states the viewer sends their own file; in checking/ready/blocked the accountant view shows Amal\'s receipt arriving.</li>' +
+      '<li>Dashed boxes are icons from our set (set name). Dotted yellow "D?" = no icon in the set yet (photo): a Claude Design brief after the pick, never a stand-in.</li>' +
+      '<li>All strings marked "shipped" in mut-1714-ux.md are existing keys; new ones are drafts until the Arabic copy pass.</li></ul></div>';
+    var app = document.getElementById('app');
+    if (app) app.innerHTML = tools + theses + stage + notes;
+    S.fresh = false;
+  }
+
+  function setState(st) { clearTimer(); if (st === 'sharein' && S.alt !== 'C') st = 'entry'; S.st = st; if (st === 'toolarge') S.pick = 'big'; else if (st === 'wrongtype') S.pick = 'docx'; else if (st === 'compose') S.pick = null; else if (S.pick === 'big' || S.pick === 'docx') S.pick = null; }
+  function afterSend() {
+    S.fresh = true;
+    if (S.alt === 'B') { S.st = 'uploading'; later(1200, function () { S.st = 'scanning'; S.fresh = false; later(1800, function () { S.st = 'ready'; }); }); }
+    else { S.st = 'scanning'; later(1800, function () { S.st = 'ready'; }); }
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-set],[data-act]') : null;
+    if (!el) return;
+    var set = el.getAttribute('data-set');
+    if (set && el.tagName !== 'SELECT') {
+      var v = el.getAttribute('data-v');
+      if (set === 'alt' || set === 'viewer') { S[set] = v; save(set, v); setState('compose'); }
+      else { S[set] = v; save(set, v); }
+      render(); return;
+    }
+    var act = el.getAttribute('data-act');
+    if (!act || act === 'noop') return;
+    if (act === 'attach') { setState(S.st === 'entry' ? 'compose' : 'entry'); }
+    else if (act === 'dismiss') { setState('compose'); }
+    else if (act === 'pick') {
+      var f = el.getAttribute('data-f');
+      clearTimer();
+      if (f === 'big') setState('toolarge');
+      else if (f === 'docx') setState('wrongtype');
+      else {
+        S.pick = f;
+        if (S.alt === 'B') S.st = 'picked';
+        else { S.st = 'uploading'; later(1100, function () { S.st = 'picked'; }); }
+      }
+    }
+    else if (act === 'unpick') { setState('compose'); }
+    else if (act === 'send') { if (S.st === 'picked' || S.st === 'uploading') { clearTimer(); afterSend(); } }
+    else if (act === 'retry') { clearTimer(); afterSend(); }
+    else if (act === 'openfile') { clearTimer(); S.st = 'preview'; }
+    else if (act === 'closeview') { S.st = 'ready'; }
+    else if (act === 'sharein') { setState('sharein'); }
+    else if (act === 'reset') { S.pick = null; setState('compose'); }
+    render();
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el && el.getAttribute && el.getAttribute('data-set') === 'st') { var keep = S.pick; setState(el.value); if (['picked', 'uploading', 'failed', 'offline', 'scanning', 'ready', 'preview', 'infected', 'scanfailed'].indexOf(S.st) >= 0 && keep && keep !== 'big' && keep !== 'docx') S.pick = keep; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

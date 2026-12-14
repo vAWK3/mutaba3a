@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Held items in Issue all</title>
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface2:#F5EFE6;--line:#E6E2ED;--ink:#392F4B;--muted:#6B6280;
+  --primary:#795DBA;--on-primary:#FFFFFF;--primary-sub:#ECE6F8;
+  --warn-ink:#67450A;--warn:#F6E8B3;--err-ink:#742B35;--err:#FFCED5;--ok-ink:#00513E;--ok:#BAEBD4;
+  --shadow:0 10px 32px rgba(57,47,75,.16);--scrim:rgba(34,27,45,.32)
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface2:#382F48;--line:#4B435A;--ink:#F4EEE4;--muted:#BDB4CC;
+  --primary:#BCA9F7;--on-primary:#221B2D;--primary-sub:#3B3157;
+  --warn-ink:#F0DE99;--warn:#57451E;--err-ink:#FFC2CB;--err:#62313A;--ok-ink:#A5E9CA;--ok:#134E39;
+  --shadow:0 10px 32px rgba(0,0,0,.5);--scrim:rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface2:#382F48;--line:#4B435A;--ink:#F4EEE4;--muted:#BDB4CC;
+  --primary:#BCA9F7;--on-primary:#221B2D;--primary-sub:#3B3157;
+  --warn-ink:#F0DE99;--warn:#57451E;--err-ink:#FFC2CB;--err:#62313A;--ok-ink:#A5E9CA;--ok:#134E39;
+  --shadow:0 10px 32px rgba(0,0,0,.5);--scrim:rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"SF Pro Text","Segoe UI",Tahoma,Arial,sans-serif}
+button{font:inherit;color:inherit}
+.ctl{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;direction:ltr}
+.ctl h1{font-size:14px;margin:0 6px 0 0}
+.ctl .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ctl .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 10px;font-size:13px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.sim{border:1px dashed var(--line);background:var(--surface);border-radius:9px;padding:5px 10px;font-size:13px;cursor:pointer;min-height:32px}
+.sim:disabled{opacity:.45;cursor:default}
+.thesis{max-width:1180px;margin:14px auto 0;padding:0 16px;direction:ltr;font-size:13.5px;color:var(--muted)}
+.thesis b{color:var(--ink)}
+.stage{max-width:1180px;margin:12px auto 0;padding:0 16px 24px}
+.portal{position:relative;display:flex;min-height:620px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.nav{width:200px;flex:none;border-inline-end:1px solid var(--line);background:var(--surface);padding:16px 12px;font-size:14px}
+.nav div{padding:7px 10px;border-radius:8px;color:var(--muted)}.nav .on{background:var(--primary-sub);color:var(--ink);font-weight:600}
+.main{flex:1;min-width:0;padding:18px 22px 80px}
+.page-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.page-h h2{margin:0;font-size:20px}
+.switch{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px}
+.switch span{padding:5px 12px;border-radius:8px;font-size:13.5px;color:var(--muted)}.switch .on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.filters{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--muted)}
+.sel{border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--surface);color:var(--ink)}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.ghead{display:flex;align-items:center;gap:10px;padding:8px 16px;min-height:52px;border-bottom:1px solid var(--line)}
+.ghead h3{margin:0;font-size:15.5px;flex:1;min-width:0}
+.chk{width:17px;height:17px;border:1.5px solid var(--line);border-radius:4px;flex:none}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:6px 13px;font-size:13.5px;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.link{border-color:transparent;background:transparent;color:var(--primary);padding-inline:6px}
+.btn.danger{color:var(--err-ink);border-color:var(--err-ink)}
+.btn.block{width:100%;justify-content:center;min-height:44px}
+.btn:focus-visible,.sim:focus-visible,.seg button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.rows{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);position:relative}
+.row:last-child{border-bottom:0}
+.what{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.what .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:600;border-radius:99px;padding:1px 9px;background:var(--primary-sub);color:var(--ink)}
+.meta{font-size:13px;color:var(--muted)}
+.why{font-size:13px;color:var(--err-ink)}
+.st{font-size:13px;color:var(--warn-ink);display:inline-flex;align-items:center;gap:5px}
+.st.ok{color:var(--ok-ink)}
+.amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.acts{display:flex;align-items:center;gap:4px;flex:none;position:relative}
+.ico{width:18px;height:18px;flex:none}
+.ico.sm{width:15px;height:15px}
+.held-ico{color:var(--warn-ink)}
+.menu{position:absolute;top:calc(100% + 4px);inset-inline-end:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:6;min-width:200px;padding:4px}
+.menu button{display:block;width:100%;text-align:start;border:0;background:transparent;padding:9px 12px;border-radius:7px;cursor:pointer;font-size:14px;min-height:40px}
+.menu button:hover{background:var(--surface2)}
+.menu .danger{color:var(--err-ink)}
+.confirm{background:var(--surface2);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.confirm p{margin:0;flex:1;min-width:180px;font-weight:600}
+.block-held{background:var(--warn);border-bottom:1px solid var(--line)}
+.block-held .bh{display:flex;align-items:center;gap:8px;padding:8px 16px 4px;font-weight:600;color:var(--warn-ink)}
+.block-held .bh span{flex:1}
+.block-held .row{border-bottom-color:color-mix(in oklab,var(--warn-ink) 18%,transparent)}
+.block-held .row:last-child{border-bottom:0}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;background:var(--warn);color:var(--warn-ink);border:0;cursor:pointer;min-height:30px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:8}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:420px;max-width:100%;background:var(--surface);z-index:9;display:flex;flex-direction:column;border-inline-start:1px solid var(--line);box-shadow:var(--shadow)}
+.dh{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+.dh span{flex:1}
+.db{flex:1;overflow:auto;padding:16px 18px}
+.df{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{border:0;background:transparent;cursor:pointer;padding:6px;border-radius:8px;min-width:36px;min-height:36px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:var(--surface2)}
+.card .c1{font-weight:600}
+.banner{border-radius:11px;padding:11px 12px;display:flex;gap:10px;margin-bottom:14px;background:var(--warn);color:var(--ink)}
+.banner .ico{color:var(--warn-ink);margin-top:2px}
+.banner.ok{background:var(--ok)}.banner.ok .ico{color:var(--ok-ink)}
+.stack{display:flex;flex-direction:column;gap:8px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:8px 0 14px}
+.dl dt{color:var(--muted)}.dl dd{margin:0;font-variant-numeric:tabular-nums}
+.inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface2);color:var(--ink);font-size:15px;letter-spacing:.08em}
+.ta{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface2);font-size:14px;line-height:1.6;white-space:pre-wrap}
+.to{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.pill{background:var(--primary-sub);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;display:inline-flex;gap:5px;align-items:center}
+.step{font-size:13px;color:var(--muted);margin-bottom:8px}
+.small{font-size:12.5px;color:var(--muted)}
+.toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:11px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:12;max-width:calc(100% - 32px);box-shadow:var(--shadow);font-size:14px}
+.toast.err{background:var(--err);color:var(--err-ink)}
+.ph{border:1.5px dashed var(--line);border-radius:8px;padding:4px 8px;font-size:11.5px;color:var(--muted);display:inline-block}
+.notes{max-width:1180px;margin:0 auto;padding:0 16px 48px;direction:ltr;font-size:13.5px;color:var(--muted)}
+.notes h3{color:var(--ink);font-size:14px;margin:18px 0 6px}
+.notes li{margin-bottom:4px}
+bdi.num{direction:ltr;unicode-bidi:isolate}
+@media (max-width:760px){
+  .nav{display:none}
+  .main{padding:14px 12px 80px}
+  .row{flex-wrap:wrap}
+  .acts{width:100%;justify-content:flex-end}
+  .drawer{width:100%}
+  .ghead{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:no-preference){.drawer{animation:slide .22s cubic-bezier(.2,.8,.2,1)}.toast{animation:rise .2s ease-out}}
+@keyframes slide{from{transform:translateX(var(--from,100%))}to{transform:none}}
+[dir="rtl"] .drawer{--from:-100%}
+@keyframes rise{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<div class="thesis" id="thesis"></div>
+<div class="stage"><div class="portal" id="portal"></div></div>
+<div class="notes" id="notes"></div>
+<script>
+(function () {
+  'use strict';
+
+  // Icons: copied from the custom set (assets/icons/source/*.svg).
+  var ICONS = {
+    pending: '<path d="M6 2h12M6 22h12M7 2v3.5a5 5 0 0 0 2.5 4.3L12 12l2.5-2.2A5 5 0 0 0 17 5.5V2M7 22v-3.5a5 5 0 0 1 2.5-4.3L12 12l2.5 2.2a5 5 0 0 1 2.5 4.3V22"/><circle cx="12" cy="18.3" r="1.7" fill="currentColor" stroke="none"/>',
+    accountant: '<circle cx="12" cy="6" r="3"/><path d="M4.5 19.5a7.5 7.5 0 0 1 15 0"/><rect x="8.5" y="15" width="7" height="6.5" rx="1.5"/><circle cx="12" cy="18.25" r="1.3" fill="currentColor" stroke="none"/>',
+    edit: '<path d="M5.5 14.5L15 5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9.5 18.5z"/><path d="M5.5 14.5L4 20l5.5-1.5"/><circle cx="19" cy="20" r="1.6" fill="currentColor" stroke="none"/>',
+    close: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+    success: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    overflow: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1"/>',
+    support: '<rect x="2.5" y="7" width="16" height="12" rx="2"/><path d="M3.5 8.5l7 5 7-5"/><circle cx="20" cy="5" r="2.5" fill="currentColor" stroke="none"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  }
+
+  function arForm(n) { return n === 0 ? 'zero' : n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : n % 100 >= 11 ? 'many' : 'other'; }
+  function heForm(n) { return n === 1 ? 'one' : 'other'; }
+  function enForm(n) { return n === 1 ? 'one' : 'other'; }
+
+  // Copy deck. "NEW" marks strings that do not exist yet (see mut-864-ux.md); everything else is an existing key.
+  var T = {
+    ar: {
+      dir: 'rtl', income: 'الدخل', toIssue: 'للإصدار', nfi: 'خارج الفوترة', older: 'أقدم من', any: 'أي تاريخ',
+      issueAll: 'إصدار الكل', issue: 'إصدار', cancel: 'إلغاء', back: 'رجوع', send: 'أرسل', copy: 'نسخ',
+      confirmAll: { one: 'إصدار مستند واحد لـ {c}؟ الإصدار نهائي.', two: 'إصدار مستندين لـ {c}؟ الإصدار نهائي.', few: 'إصدار {n} مستندات لـ {c}؟ الإصدار نهائي.', many: 'إصدار {n} مستندًا لـ {c}؟ الإصدار نهائي.', other: 'إصدار {n} مستند لـ {c}؟ الإصدار نهائي.', zero: '' },
+      issueN: { one: 'إصدار واحد', two: 'إصدار اثنين', few: 'إصدار {n}', many: 'إصدار {n}', other: 'إصدار {n}', zero: '' },
+      issuedN: { zero: 'لم يصدر أي مستند لـ {c}.', one: 'صدر مستند واحد لـ {c}.', two: 'صدر مستندان لـ {c}.', few: 'صدرت {n} مستندات لـ {c}.', many: 'صدر {n} مستندًا لـ {c}.', other: 'صدر {n} مستند لـ {c}.' },
+      heldN: { one: 'علّقت سلطة الضرائب مستندًا واحدًا.', two: 'علّقت سلطة الضرائب مستندين.', few: 'علّقت سلطة الضرائب {n} مستندات.', many: 'علّقت سلطة الضرائب {n} مستندًا.', other: 'علّقت سلطة الضرائب {n} مستند.', zero: '' },
+      refusedN: { one: 'تعذّر إصدار مستند واحد.', two: 'تعذّر إصدار مستندين.', few: 'تعذّر إصدار {n} مستندات.', many: 'تعذّر إصدار {n} مستندًا.', other: 'تعذّر إصدار {n} مستند.', zero: '' },
+      forOwed: 'للمستحق {n}', forRec: 'للدفعة {n}',
+      kinds: { TAX_INVOICE: 'فاتورة ضريبية', TAX_INVOICE_RECEIPT: 'فاتورة ضريبية وإيصال' },
+      refusedLine: 'رفضت سلطة الضرائب طلب رقم التخصيص. راجِع رقم الزبون والمبالغ.',
+      notIls: 'أرفق فاتورة صادرة من جهة أخرى، أو علّمها خارج الفوترة.',
+      heldLine: 'علّقت سلطة الضرائب رقم التخصيص. لم يصدر المستند.',
+      approvedLine: 'وافق المحاسب على إصدار الفاتورة المعلّقة بلا رقم.',
+      wait: 'بانتظار قرار المحاسب', heldShort: 'علّقته سلطة الضرائب', review: 'طُلبت مراجعة', approved: 'تمت الموافقة',
+      heldTitle: 'معلّقة', askAcc: 'اسأل المحاسب', askHelp: 'اطلب المساعدة', manual: 'أدخِل رقماً يدوياً', cancelInv: 'أوقف الفاتورة',
+      issueWithout: 'أصدِر بلا رقم', q: '{a}؟', cancelled: 'أُوقفت الفاتورة.', issuedOne: 'صدر {d}.', sent: 'أُرسلت.',
+      showOriginal: 'عرض الخطأ الأصلي', of: '{i} من {n}', next: 'التالي', more: 'المزيد',
+      alloc: { title: 'تحتاج هذه الفاتورة إلى رقم تخصيص', why: 'اطلبه من موقع سلطة الضرائب وأدخِله هنا.', inv: 'رقم الفاتورة', date: 'التاريخ', net: 'المبلغ قبل الضريبة', vat: 'الرقم الضريبي للزبون', open: 'فتح صفحة التخصيص في موقع سلطة الضرائب', label: 'رقم التخصيص (9 أرقام)' },
+      toAcc: 'إلى المحاسب', toSup: 'إلى دعم MTB3A', accName: 'سامي حدّاد · مكتب الأمين',
+      msg: function (rows) { return 'لم أستطع إصدار ' + rows.map(function (r) { return r.kind + ' للزبون ' + r.client + ' بمبلغ ' + r.amount; }).join('\n') + '\nالرمز: ALLOCATION_HELD'; },
+      months: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+      noClient: 'بلا زبون', empty: 'لا شيء للإصدار.', nav: ['الرئيسية', 'الدخل', 'المصاريف', 'الزبائن', 'المستندات'],
+      issueAs: 'أصدِر {t}'
+    },
+    en: {
+      dir: 'ltr', income: 'Income', toIssue: 'To issue', nfi: 'Not for invoice', older: 'Older than', any: 'Any date',
+      issueAll: 'Issue all', issue: 'Issue', cancel: 'Cancel', back: 'Back', send: 'Send', copy: 'Copy',
+      confirmAll: { one: 'Issue {n} document for {c}? Issuing is final.', other: 'Issue {n} documents for {c}? Issuing is final.' },
+      issueN: { one: 'Issue {n}', other: 'Issue {n}' },
+      issuedN: { one: '{n} document issued for {c}.', other: '{n} documents issued for {c}.' },
+      heldN: { one: '{n} held by the Tax Authority.', other: '{n} held by the Tax Authority.' },
+      refusedN: { one: "{n} couldn't be issued.", other: "{n} couldn't be issued." },
+      forOwed: 'For Owed {n}', forRec: 'For payment {n}',
+      kinds: { TAX_INVOICE: 'Tax invoice', TAX_INVOICE_RECEIPT: 'Tax invoice-receipt' },
+      refusedLine: "The Tax Authority refused the allocation number. Check the client's number and the amounts.",
+      notIls: 'Attach an invoice issued elsewhere, or mark it not for invoice.',
+      heldLine: 'The Tax Authority put the allocation number on hold. Nothing was issued.',
+      approvedLine: 'Your accountant approved issuing the held invoice without a number.',
+      wait: 'Waiting for your accountant', heldShort: 'Held by the Tax Authority', review: 'Review requested', approved: 'Approved',
+      heldTitle: 'Held', askAcc: 'Ask the accountant', askHelp: 'Ask for help', manual: 'Enter a number by hand', cancelInv: 'Cancel the invoice',
+      issueWithout: 'Issue without a number', q: '{a}?', cancelled: 'Invoice cancelled.', issuedOne: '{d} issued.', sent: 'Sent.',
+      showOriginal: 'Show original error', of: '{i} of {n}', next: 'Next', more: 'More',
+      alloc: { title: 'This invoice needs an allocation number', why: "Request it on the Tax Authority's site and enter it here.", inv: 'Invoice number', date: 'Date', net: 'Amount before VAT', vat: "Client's VAT number", open: "Open the Tax Authority's allocation page", label: 'Allocation number (9 digits)' },
+      toAcc: 'To your accountant', toSup: 'To MTB3A support', accName: 'Sami Haddad · Al-Amin Office',
+      msg: function (rows) { return "I couldn't issue " + rows.map(function (r) { return 'a ' + r.kind.toLowerCase() + ' to ' + r.client + ' for ' + r.amount; }).join('\n') + '\nCode: ALLOCATION_HELD'; },
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      noClient: 'No client', empty: 'Nothing to issue.', nav: ['Home', 'Income', 'Expenses', 'Clients', 'Documents'],
+      issueAs: 'Issue {t}'
+    },
+    he: {
+      dir: 'rtl', income: 'הכנסות', toIssue: 'להפקה', nfi: 'לא לחשבונית', older: 'ישנים מ-', any: 'כל תאריך',
+      issueAll: 'הפקת הכול', issue: 'הפקה', cancel: 'ביטול', back: 'חזרה', send: 'שליחה', copy: 'העתקה',
+      confirmAll: { one: 'להפיק {n} מסמך עבור {c}? ההפקה היא סופית.', other: 'להפיק {n} מסמכים עבור {c}? ההפקה היא סופית.' },
+      issueN: { one: 'הפקה ({n})', other: 'הפקה ({n})' },
+      issuedN: { one: '{n} מסמך הופק עבור {c}.', other: '{n} מסמכים הופקו עבור {c}.' },
+      heldN: { one: 'רשות המסים עצרה מסמך אחד.', other: 'רשות המסים עצרה {n} מסמכים.' },
+      refusedN: { one: 'לא ניתן להפיק {n} מסמך.', other: 'לא ניתן להפיק {n} מסמכים.' },
+      forOwed: 'עבור חוב פתוח {n}', forRec: 'עבור תשלום {n}',
+      kinds: { TAX_INVOICE: 'חשבונית מס', TAX_INVOICE_RECEIPT: 'חשבונית מס קבלה' },
+      refusedLine: 'רשות המסים סירבה לתת מספר הקצאה. בדקו את מספר הלקוח ואת הסכומים.',
+      notIls: 'צרפו חשבונית שהופקה במקום אחר, או סמנו כלא להפקה.',
+      heldLine: 'רשות המסים עצרה את מספר ההקצאה. המסמך לא הופק.',
+      approvedLine: 'רואה החשבון אישר להפיק את החשבונית העצורה ללא מספר.',
+      wait: 'ממתין להחלטת רואה החשבון', heldShort: 'נעצר ברשות המסים', review: 'נתבקשה בחינה מחדש', approved: 'אושר',
+      heldTitle: 'עצורים', askAcc: 'שאלו את רואה החשבון', askHelp: 'בקשת עזרה', manual: 'הזנת מספר ידנית', cancelInv: 'ביטול החשבונית',
+      issueWithout: 'הפקה ללא מספר', q: '{a}?', cancelled: 'החשבונית בוטלה.', issuedOne: '{d} הופק.', sent: 'נשלח.',
+      showOriginal: 'הצגת השגיאה המקורית', of: '{i} מתוך {n}', next: 'הבא', more: 'עוד',
+      alloc: { title: 'לחשבונית הזו נדרש מספר הקצאה', why: 'בקשו אותו באתר רשות המסים והזינו אותו כאן.', inv: 'מספר חשבונית', date: 'תאריך', net: 'סכום לפני מע״מ', vat: 'מספר עוסק של הלקוח', open: 'פתיחת דף ההקצאה של רשות המסים', label: 'מספר הקצאה (9 ספרות)' },
+      toAcc: 'אל רואה החשבון', toSup: 'אל התמיכה של MTB3A', accName: 'סמי חדאד · משרד אל-אמין',
+      msg: function (rows) { return 'לא הצלחתי להפיק ' + rows.map(function (r) { return r.kind + ' ללקוח ' + r.client + ' על סך ' + r.amount; }).join('\n') + '\nקוד: ALLOCATION_HELD'; },
+      months: ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'],
+      noClient: 'ללא לקוח', empty: 'אין מה להפיק.', nav: ['בית', 'הכנסות', 'הוצאות', 'לקוחות', 'מסמכים'],
+      issueAs: 'הפקת {t}'
+    }
+  };
+
+  var THESIS = {
+    A: '<b>A · The row keeps its place.</b> A held item stays where it was in its client group. Its Issue button becomes the one thing the owner can do next (Ask the accountant, or Issue without a number once approved); Enter a number by hand and Cancel the invoice sit behind ⋯. Best at: nothing moves, so spatial memory holds. Costs: with several held items the group fills with status lines (Basel\'s "no clutter"). Learns from: Gmail\'s inline "Undo / Retry" on a failed send; Linear\'s row-level status.',
+    B: '<b>B · Held first, in its own block (recommended).</b> Issue all lifts what the Tax Authority held into a "Held · N" block at the top of that client\'s group. Its rows stay bare; a status word appears only when it changes something (Approved, Review requested). One "Ask the accountant" covers the whole block; Issue without a number shows on the row once the accountant approved. Best at: grouping, one ask per client, survives reload. Costs: an item moves from its row into the block (we animate it there). Learns from: Stripe Dashboard\'s "Needs attention" section, Xero\'s "Awaiting approval" tab.',
+    C: '<b>C · Decide one by one.</b> When Issue all ends with held items, a side panel opens and walks them: "Held · 1 of 3", the item, its allowed actions as full buttons, Next. The list marks held rows with the pending icon only; a "Held · N" chip on the group head reopens the panel. Best at: focus when there are many. Costs: the owner usually has nothing to decide (the accountant does), so the walk is mostly "Next"; a modal over the list for one item. Learns from: Xero bank reconciliation, Superhuman triage.'
+  };
+
+  var CLIENTS = [
+    { id: 'nada', name: 'شركة الندى للتصميم م.ض', vat: '514238871' },
+    { id: 'cohen', name: 'מאפיית כהן בע״מ', vat: '515602298' },
+    { id: 'khalil', name: 'مكتب أبو خليل للمحاماة', vat: '557310460' }
+  ];
+  function seedItems() {
+    return [
+      { id: 'o1042', gid: 'nada', kind: 'TAX_INVOICE', ek: 'owed', num: '1042', amount: 18880, date: '2026-12-02' },
+      { id: 'o1047', gid: 'nada', kind: 'TAX_INVOICE', ek: 'owed', num: '1047', amount: 12390, date: '2026-12-08' },
+      { id: 'r2203', gid: 'nada', kind: 'TAX_INVOICE_RECEIPT', ek: 'rec', num: '2203', amount: 23600, date: '2026-12-11' },
+      { id: 'o1051', gid: 'cohen', kind: 'TAX_INVOICE', ek: 'owed', num: '1051', amount: 14160, date: '2026-11-27' },
+      { id: 'o1055', gid: 'cohen', kind: 'TAX_INVOICE', ek: 'owed', num: '1055', amount: 31270, date: '2026-12-09' },
+      { id: 'r2210', gid: 'cohen', kind: 'TAX_INVOICE_RECEIPT', ek: 'rec', num: '2210', amount: 11800, date: '2026-12-12' },
+      { id: 'o1060', gid: 'khalil', kind: 'TAX_INVOICE', ek: 'owed', num: '1060', amount: 27140, date: '2026-12-10' },
+      { id: 'r2215', gid: 'khalil', kind: 'TAX_INVOICE_RECEIPT', ek: 'rec', num: '2215', amount: 4000, cur: 'USD', date: '2026-12-13', notIssuable: true }
+    ];
+  }
+
+  var S;
+  function fresh() {
+    var keep = S ? { alt: S.alt, lang: S.lang, theme: S.theme, scen: S.scen, acct: S.acct } : { alt: 'B', lang: 'ar', theme: 'light', scen: 'many', acct: true };
+    S = { alt: keep.alt, lang: keep.lang, theme: keep.theme, scen: keep.scen, acct: keep.acct, items: seedItems(), holds: {}, refused: {}, done: {}, confirm: null, menu: null, drawer: null, toast: null, moved: {}, nextDoc: 1088 };
+  }
+  try { var saved = JSON.parse(localStorage.getItem('mut864-ui') || 'null'); if (saved) { fresh(); S.alt = saved.alt || 'B'; S.lang = saved.lang || 'ar'; S.theme = saved.theme || 'light'; } } catch (e) { /* sandboxed viewer */ }
+  if (!S) fresh();
+  function persist() { try { localStorage.setItem('mut864-ui', JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) { /* ignore */ } }
+
+  function L() { return T[S.lang]; }
+  function fill(s, v) { return String(s).replace(/\{(\w+)\}/g, function (_, k) { return v[k] != null ? v[k] : ''; }); }
+  function plural(table, n, v) {
+    var form = S.lang === 'ar' ? arForm(n) : S.lang === 'he' ? heForm(n) : enForm(n);
+    var s = table[form] != null ? table[form] : table.other;
+    return fill(s, Object.assign({ n: n }, v || {}));
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function money(item) {
+    var n = item.amount.toLocaleString('en-US', { minimumFractionDigits: 2 });
+    return '<bdi class="num">' + (item.cur === 'USD' ? '$ ' : '₪ ') + n + '</bdi>';
+  }
+  function moneyText(item) { return (item.cur === 'USD' ? '$ ' : '₪ ') + item.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }); }
+  function day(iso) { var p = iso.split('-'); return Number(p[2]) + ' ' + L().months[Number(p[1]) - 1]; }
+  function client(gid) { for (var i = 0; i < CLIENTS.length; i++) if (CLIENTS[i].id === gid) return CLIENTS[i]; return null; }
+  function item(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
+  function live(gid) { return S.items.filter(function (i) { return i.gid === gid && !S.done[i.id]; }); }
+  function openHold(id) { var h = S.holds[id]; return h && h.status !== 'CANCELLED' ? h : null; }
+  function issuableNow(gid) { return live(gid).filter(function (i) { return !i.notIssuable && !openHold(i.id); }); }
+  function heldIn(gid) { return live(gid).filter(function (i) { return openHold(i.id); }); }
+  function allHeld() { return S.items.filter(function (i) { return !S.done[i.id] && openHold(i.id); }); }
+
+  // What the owner may do on a hold: exactly the drawer's set (ADR-560, IssueDocumentDrawer refusal panel).
+  function allowed(id) {
+    var h = openHold(id); if (!h) return [];
+    if (h.status === 'CONTINUE_APPROVED') return ['issueWithout', 'cancelInv'];
+    return S.acct ? ['askAcc', 'manual', 'cancelInv'] : ['manual', 'cancelInv', 'askHelp'];
+  }
+  function statusWord(id, inBlock) {
+    var h = openHold(id); if (!h) return '';
+    if (h.status === 'CONTINUE_APPROVED') return '<span class="st ok">' + icon('success', 'sm') + esc(L().approved) + '</span>';
+    if (h.status === 'REVIEW_REQUESTED') return '<span class="st">' + icon('pending', 'sm') + esc(L().review) + '</span>';
+    if (inBlock) return '';
+    return '<span class="st">' + icon('pending', 'sm') + esc(S.acct ? L().wait : L().heldShort) + '</span>';
+  }
+  function label(a) { return L()[a]; }
+
+  // ---------- rendering ----------
+  function ctl() {
+    function seg(key, opts) {
+      return '<div class="seg" role="group">' + opts.map(function (o) {
+        return '<button type="button" data-set="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (String(S[key]) === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div>';
+    }
+    var anyHeld = allHeld().some(function (i) { return openHold(i.id).status === 'HELD'; });
+    return '<h1>MUT-864 · Held items in Issue all</h1>' +
+      '<div class="grp"><span class="lbl">Alternative</span>' + seg('alt', [['A', 'A · In the row'], ['B', 'B · Held block'], ['C', 'C · One by one']]) + '</div>' +
+      '<div class="grp"><span class="lbl">Language</span>' + seg('lang', [['ar', 'عربي'], ['en', 'English'], ['he', 'עברית']]) + '</div>' +
+      '<div class="grp"><span class="lbl">Theme</span>' + seg('theme', [['light', 'Light'], ['dark', 'Dark']]) + '</div>' +
+      '<div class="grp"><span class="lbl">Tax Authority answers</span>' + seg('scen', [['none', 'All issued'], ['one', '1 held'], ['many', 'Many held'], ['mixed', 'Held + refused']]) + '</div>' +
+      '<div class="grp"><span class="lbl">Accountant on the profile</span>' + seg('acct', [['true', 'Yes'], ['false', 'No']]) + '</div>' +
+      '<div class="grp"><span class="lbl">Simulate</span>' +
+      '<button class="sim" type="button" data-act="simApprove"' + (S.acct && anyHeld ? '' : ' disabled') + '>Accountant approves one</button>' +
+      '<button class="sim" type="button" data-act="simReview"' + (S.acct && anyHeld ? '' : ' disabled') + '>Accountant asks for a review</button>' +
+      '<button class="sim" type="button" data-act="reload">Reload page</button>' +
+      '<button class="sim" type="button" data-act="reset">Start over</button></div>';
+  }
+
+  function actionButton(a, id, primary) {
+    var cls = a === 'cancelInv' ? 'btn link' : primary ? 'btn primary' : 'btn';
+    var ic = a === 'askAcc' ? icon('accountant', 'sm') : a === 'askHelp' ? icon('support', 'sm') : a === 'manual' ? icon('edit', 'sm') : '';
+    return '<button type="button" class="' + cls + '" data-act="' + a + '" data-id="' + id + '">' + ic + esc(label(a)) + '</button>';
+  }
+  function overflow(id, list) {
+    if (!list.length) return '';
+    var open = S.menu === id;
+    return '<button type="button" class="btn link" data-act="menu" data-id="' + id + '" aria-haspopup="menu" aria-expanded="' + open + '" aria-label="' + esc(L().more) + '">' + icon('overflow') + '</button>' +
+      (open ? '<div class="menu" role="menu">' + list.map(function (a) { return '<button type="button" role="menuitem" class="' + (a === 'cancelInv' ? 'danger' : '') + '" data-act="' + a + '" data-id="' + id + '">' + esc(label(a)) + '</button>'; }).join('') + '</div>' : '');
+  }
+  function confirmRow(id) {
+    var c = S.confirm; if (!c || c.id !== id) return '';
+    var a = c.type;
+    return '<div class="confirm" role="group"><p>' + esc(fill(L().q, { a: label(a) })) + '</p>' +
+      '<button type="button" class="btn" data-act="confirmNo">' + esc(L().cancel) + '</button>' +
+      '<button type="button" class="btn ' + (a === 'cancelInv' ? 'danger' : 'primary') + '" data-act="confirmYes">' + esc(label(a)) + '</button></div>';
+  }
+
+  function rowMeta(it) {
+    var l = L();
+    return '<div class="what"><div class="top"><span class="badge">' + esc(l.kinds[it.kind]) + '</span>' +
+      '<span class="meta">' + esc(fill(it.ek === 'owed' ? l.forOwed : l.forRec, { n: it.num })) + ' · ' + esc(day(it.date)) + '</span></div>';
+  }
+  function plainRow(it) {
+    var l = L();
+    var why = it.notIssuable ? '<span class="meta">' + esc(l.notIls) + '</span>' : S.refused[it.id] ? '<span class="why">' + esc(l.refusedLine) + '</span>' : '';
+    var acts = it.notIssuable ? '' : '<button type="button" class="btn" data-act="openIssue" data-id="' + it.id + '">' + esc(l.issue) + '</button>';
+    return '<li class="row"><span class="chk"></span>' + rowMeta(it) + why + '</div><span class="amt">' + money(it) + '</span><div class="acts">' + acts + '</div></li>';
+  }
+
+  // A: the held row in place.
+  function heldRowA(it) {
+    var list = allowed(it.id); var first = list[0]; var rest = list.slice(1);
+    return '<li class="row" data-held="' + it.id + '"><span class="chk"></span>' + rowMeta(it) + statusWord(it.id, false) + '</div><span class="amt">' + money(it) + '</span>' +
+      '<div class="acts">' + actionButton(first, it.id, first === 'issueWithout') + overflow(it.id, rest) + '</div></li>' + confirmRow(it.id);
+  }
+  // B: bare rows in the Held block.
+  function heldRowB(it) {
+    var list = allowed(it.id);
+    var vis = list[0] === 'issueWithout' ? actionButton('issueWithout', it.id, true) : '';
+    var rest = list[0] === 'issueWithout' ? list.slice(1) : list.filter(function (a) { return a !== 'askAcc'; });
+    return '<li class="row"><span class="chk"></span>' + rowMeta(it) + statusWord(it.id, true) + '</div><span class="amt">' + money(it) + '</span>' +
+      '<div class="acts">' + vis + overflow(it.id, rest) + '</div></li>' + confirmRow(it.id);
+  }
+  // C: the list only marks the row.
+  function heldRowC(it) {
+    var h = openHold(it.id);
+    var mark = h.status === 'CONTINUE_APPROVED' ? '<span class="st ok">' + icon('success', 'sm') + '</span>' : '<span class="held-ico" title="' + esc(L().heldTitle) + '">' + icon('pending', 'sm') + '</span>';
+    return '<li class="row"><span class="chk"></span>' + rowMeta(it) + '</div>' + mark + '<span class="amt">' + money(it) + '</span><div class="acts">' +
+      '<button type="button" class="btn link" data-act="stepAt" data-id="' + it.id + '">' + esc(L().heldTitle) + '</button></div></li>';
+  }
+
+  function groupHTML(c) {
+    var l = L();
+    var items = live(c.id); if (!items.length) return '';
+    var n = issuableNow(c.id).length;
+    var held = heldIn(c.id);
+    var head = '<div class="ghead"><span class="chk"></span><h3 dir="auto">' + esc(c.name) + '</h3>';
+    if (S.alt === 'C' && held.length) head += '<button type="button" class="chip" data-act="stepGroup" data-gid="' + c.id + '">' + icon('pending', 'sm') + esc(l.heldTitle) + ' · ' + held.length + '</button>';
+    if (n > 0 && !(S.confirm && S.confirm.type === 'all' && S.confirm.gid === c.id)) {
+      head += '<button type="button" class="btn primary" data-act="issueAll" data-gid="' + c.id + '">' + esc(n < items.length ? l.issueAll + ' · ' + n : l.issueAll) + '</button>';
+    }
+    head += '</div>';
+    if (S.confirm && S.confirm.type === 'all' && S.confirm.gid === c.id) {
+      head += '<div class="confirm"><p>' + esc(plural(l.confirmAll, n, { c: c.name })) + '</p><button type="button" class="btn" data-act="confirmNo">' + esc(l.cancel) + '</button><button type="button" class="btn primary" data-act="confirmYes">' + esc(plural(l.issueN, n)) + '</button></div>';
+    }
+    var body = '';
+    if (S.alt === 'B' && held.length) {
+      body += '<div class="block-held" data-testid="held-block"><div class="bh">' + icon('pending', 'sm') + '<span>' + esc(l.heldTitle) + ' · ' + held.length + '</span>' +
+        (S.acct && held.some(function (i) { return openHold(i.id).status !== 'CONTINUE_APPROVED'; }) ? '<button type="button" class="btn" data-act="askGroup" data-gid="' + c.id + '">' + icon('accountant', 'sm') + esc(l.askAcc) + '</button>' : '') +
+        '</div><ul class="rows">' + held.map(heldRowB).join('') + '</ul></div>';
+      body += '<ul class="rows">' + items.filter(function (i) { return !openHold(i.id); }).map(plainRow).join('') + '</ul>';
+    } else {
+      body += '<ul class="rows">' + items.map(function (i) {
+        if (!openHold(i.id)) return plainRow(i);
+        return S.alt === 'A' ? heldRowA(i) : S.alt === 'C' ? heldRowC(i) : heldRowB(i);
+      }).join('') + '</ul>';
+    }
+    return '<section class="group" aria-label="' + esc(c.name) + '">' + head + body + '</section>';
+  }
+
+  function drawerHTML() {
+    var d = S.drawer; if (!d) return '';
+    var l = L();
+    var head = function (title) { return '<div class="dh"><span>' + esc(title) + '</span><button type="button" class="x" data-act="closeDrawer" aria-label="close">' + icon('close') + '</button></div>'; };
+    if (d.mode === 'manual' || d.mode === 'issue') {
+      var it = item(d.id); var c = client(it.gid);
+      var net = (it.amount / 1.18).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      var manual = d.mode === 'manual';
+      return '<div class="scrim" data-act="closeDrawer"></div><aside class="drawer" role="dialog" aria-label="' + esc(l.kinds[it.kind]) + '">' + head(l.kinds[it.kind]) +
+        '<div class="db"><div class="card"><div class="c1" dir="auto">' + esc(c.name) + '</div><div class="meta">' + esc(fill(it.ek === 'owed' ? l.forOwed : l.forRec, { n: it.num })) + ' · ' + money(it) + '</div></div>' +
+        (manual ? '<h3 style="font-size:15px;margin:0 0 4px">' + esc(l.alloc.title) + '</h3><p class="small" style="margin:0 0 8px">' + esc(l.alloc.why) + '</p>' +
+          '<dl class="dl"><dt>' + esc(l.alloc.inv) + '</dt><dd><bdi class="num">' + S.nextDoc + '</bdi></dd><dt>' + esc(l.alloc.date) + '</dt><dd><bdi class="num">14/12/2026</bdi></dd><dt>' + esc(l.alloc.net) + '</dt><dd><bdi class="num">₪ ' + net + '</bdi></dd><dt>' + esc(l.alloc.vat) + '</dt><dd><bdi class="num">' + c.vat + '</bdi></dd></dl>' +
+          '<p><a href="#" data-act="noop" style="color:var(--primary)">' + esc(l.alloc.open) + '</a></p>' +
+          '<label class="small" for="alloc-in">' + esc(l.alloc.label) + '</label><input id="alloc-in" class="inp" dir="ltr" inputmode="numeric" maxlength="9" value="346110927">'
+          : '<p class="small">[existing issue drawer, filled in from the entry]</p>') +
+        '</div><div class="df"><button type="button" class="btn" data-act="closeDrawer">' + esc(l.cancel) + '</button><button type="button" class="btn primary" data-act="drawerIssue" data-id="' + it.id + '">' + esc(fill(l.issueAs, { t: l.kinds[it.kind] })) + '</button></div></aside>';
+    }
+    if (d.mode === 'ask') {
+      var rows = d.ids.map(function (id) { var x = item(id); return { kind: l.kinds[x.kind], client: client(x.gid).name, amount: moneyText(x) }; });
+      var toSupport = !S.acct;
+      return '<div class="scrim" data-act="closeDrawer"></div><aside class="drawer" role="dialog" aria-label="' + esc(toSupport ? l.askHelp : l.askAcc) + '">' + head(toSupport ? l.askHelp : l.askAcc) +
+        '<div class="db"><div class="to"><span class="pill">' + icon(toSupport ? 'support' : 'accountant', 'sm') + esc(toSupport ? l.toSup : l.toAcc) + '</span>' + (toSupport ? '' : '<span class="small">' + esc(l.accName) + '</span>') + '</div>' +
+        '<div class="ta" contenteditable="true" dir="auto">' + esc(l.msg(rows)) + '</div></div>' +
+        '<div class="df"><button type="button" class="btn" data-act="closeDrawer">' + esc(l.back) + '</button><button type="button" class="btn primary" data-act="sendAsk">' + esc(l.send) + '</button></div></aside>';
+    }
+    if (d.mode === 'step') {
+      var ids = d.ids.filter(function (id) { return openHold(id) && !S.done[id]; });
+      if (!ids.length) return '';
+      var at = Math.min(d.at, ids.length - 1); var id = ids[at]; var x = item(id); var h = openHold(id); var cl = client(x.gid);
+      var list = allowed(id);
+      var conf = S.confirm && S.confirm.id === id;
+      var btns = conf
+        ? '<p style="font-weight:600;margin:0 0 8px">' + esc(fill(l.q, { a: label(S.confirm.type) })) + '</p><div class="stack"><button type="button" class="btn block ' + (S.confirm.type === 'cancelInv' ? 'danger' : 'primary') + '" data-act="confirmYes">' + esc(label(S.confirm.type)) + '</button><button type="button" class="btn block" data-act="confirmNo">' + esc(l.cancel) + '</button></div>'
+        : '<div class="stack">' + list.map(function (a, i) { return '<button type="button" class="btn block ' + (i === 0 ? 'primary' : a === 'cancelInv' ? 'danger' : '') + '" data-act="' + a + '" data-id="' + id + '">' + esc(label(a)) + '</button>'; }).join('') + '</div>';
+      return '<div class="scrim" data-act="closeDrawer"></div><aside class="drawer" role="dialog" aria-label="' + esc(l.heldTitle) + '">' + head(l.heldTitle + ' · ' + fill(l.of, { i: at + 1, n: ids.length })) +
+        '<div class="db"><div class="card"><div class="c1" dir="auto">' + esc(cl.name) + '</div><div class="meta">' + esc(l.kinds[x.kind]) + ' · ' + esc(fill(x.ek === 'owed' ? l.forOwed : l.forRec, { n: x.num })) + ' · ' + esc(day(x.date)) + '</div><div class="amt" style="margin-top:4px">' + money(x) + '</div></div>' +
+        (h.status === 'CONTINUE_APPROVED'
+          ? '<div class="banner ok">' + icon('success') + '<div>' + esc(l.approvedLine) + '</div></div>'
+          : '<div class="banner">' + icon('pending') + '<div><div>' + esc(l.heldLine) + '</div>' + (h.status === 'REVIEW_REQUESTED' ? '<div class="small">' + esc(l.review) + '</div>' : S.acct ? '<div class="small">' + esc(l.wait) + '</div>' : '') + '<button type="button" class="btn link" data-act="noop" style="padding-inline:0">' + esc(l.showOriginal) + '</button></div></div>') +
+        btns + '</div>' +
+        '<div class="df"><button type="button" class="btn" data-act="stepPrev"' + (at === 0 ? ' disabled' : '') + '>' + esc(l.back) + '</button><button type="button" class="btn" data-act="stepNext"' + (at >= ids.length - 1 ? ' disabled' : '') + '>' + esc(l.next) + '</button></div></aside>';
+    }
+    return '';
+  }
+
+  function render() {
+    var l = L();
+    document.documentElement.lang = S.lang;
+    document.documentElement.setAttribute('data-theme', S.theme);
+    document.getElementById('ctl').innerHTML = ctl();
+    document.getElementById('thesis').innerHTML = THESIS[S.alt];
+    var portal = document.getElementById('portal');
+    portal.setAttribute('dir', l.dir);
+    var groups = CLIENTS.map(groupHTML).join('');
+    portal.innerHTML =
+      '<nav class="nav">' + l.nav.map(function (n, i) { return '<div class="' + (i === 1 ? 'on' : '') + '">' + esc(n) + '</div>'; }).join('') + '</nav>' +
+      '<div class="main"><div class="page-h"><h2>' + esc(l.income) + '</h2><div class="switch"><span class="on">' + esc(l.toIssue) + '</span><span>' + esc(l.nfi) + '</span></div>' +
+      '<div class="filters">' + esc(l.older) + ' <span class="sel">' + esc(l.any) + '</span></div></div>' +
+      (groups || '<div class="empty">' + esc(l.empty) + '</div>') + '</div>' +
+      drawerHTML() +
+      (S.toast ? '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.text) + '</div>' : '');
+  }
+
+  var toastTimer = null;
+  function toast(text, err) {
+    S.toast = { text: text, err: !!err };
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { S.toast = null; render(); }, 5200);
+  }
+
+  // ---------- behaviour ----------
+  function runIssueAll(gid) {
+    var l = L(); var c = client(gid);
+    var list = issuableNow(gid);
+    var issued = 0, held = 0, refused = 0;
+    list.forEach(function (it, i) {
+      var out = 'issued';
+      if (S.scen === 'one' && i === 1) out = 'held';
+      if (S.scen === 'many' && i > 0) out = 'held';
+      if (S.scen === 'mixed') out = i === 1 ? 'held' : i === 2 || (list.length === 2 && i === 0) ? 'refused' : 'issued';
+      if (S.scen === 'one' && list.length === 1) out = 'held';
+      if (out === 'issued') { S.done[it.id] = true; delete S.refused[it.id]; issued++; }
+      else if (out === 'held') { S.holds[it.id] = { status: 'HELD', heldKey: 'due:' + it.id }; delete S.refused[it.id]; held++; }
+      else { S.refused[it.id] = 'ALLOCATION_REFUSED'; refused++; }
+    });
+    var parts = [plural(l.issuedN, issued, { c: c.name })];
+    if (held) parts.push(plural(l.heldN, held));
+    if (refused) parts.push(plural(l.refusedN, refused));
+    toast(parts.join(' '), held + refused > 0 && issued === 0);
+    if (S.alt === 'C' && held) S.drawer = { mode: 'step', ids: heldIn(gid).map(function (i) { return i.id; }), at: 0 };
+  }
+  function issueDocLabel() { var n = S.nextDoc++; return n; }
+  function finishIssued(id) {
+    var it = item(id); var l = L();
+    S.done[id] = true;
+    if (S.holds[id]) S.holds[id].status = 'ISSUED';
+    toast(fill(l.issuedOne, { d: l.kinds[it.kind] + ' ' + issueDocLabel() }));
+  }
+  function afterStepAction() {
+    if (S.drawer && S.drawer.mode === 'step') {
+      var left = S.drawer.ids.filter(function (x) { return openHold(x) && !S.done[x]; });
+      if (!left.length) S.drawer = null; else S.drawer.at = Math.min(S.drawer.at, left.length - 1);
+    }
+  }
+
+  function act(a, el) {
+    var id = el.getAttribute('data-id'); var gid = el.getAttribute('data-gid');
+    var l = L();
+    if (a !== 'menu') S.menu = null;
+    switch (a) {
+      case 'issueAll': S.confirm = { type: 'all', gid: gid }; break;
+      case 'confirmNo': S.confirm = null; break;
+      case 'confirmYes': {
+        var c = S.confirm; S.confirm = null;
+        if (!c) break;
+        if (c.type === 'all') runIssueAll(c.gid);
+        else if (c.type === 'cancelInv') { S.holds[c.id].status = 'CANCELLED'; toast(l.cancelled); afterStepAction(); }
+        else if (c.type === 'issueWithout') { finishIssued(c.id); afterStepAction(); }
+        break;
+      }
+      case 'menu': S.menu = S.menu === id ? null : id; break;
+      case 'cancelInv': case 'issueWithout': S.confirm = { type: a, id: id }; break;
+      case 'manual': S.drawer = { mode: 'manual', id: id, back: S.drawer }; break;
+      case 'askAcc': case 'askHelp': S.drawer = { mode: 'ask', ids: [id], back: S.drawer }; break;
+      case 'askGroup': S.drawer = { mode: 'ask', ids: heldIn(gid).filter(function (i) { return openHold(i.id).status !== 'CONTINUE_APPROVED'; }).map(function (i) { return i.id; }) }; break;
+      case 'sendAsk': S.drawer = S.drawer.back || null; toast(l.sent); break;
+      case 'openIssue': S.drawer = { mode: 'issue', id: id }; break;
+      case 'drawerIssue': { var back = S.drawer && S.drawer.back; S.drawer = back || null; finishIssued(id); afterStepAction(); break; }
+      case 'closeDrawer': S.drawer = S.drawer && S.drawer.back ? S.drawer.back : null; S.confirm = null; break;
+      case 'stepGroup': S.drawer = { mode: 'step', ids: heldIn(gid).map(function (i) { return i.id; }), at: 0 }; break;
+      case 'stepAt': { var it = item(id); var ids = heldIn(it.gid).map(function (i) { return i.id; }); S.drawer = { mode: 'step', ids: ids, at: Math.max(0, ids.indexOf(id)) }; break; }
+      case 'stepPrev': S.drawer.at = Math.max(0, S.drawer.at - 1); S.confirm = null; break;
+      case 'stepNext': S.drawer.at = S.drawer.at + 1; S.confirm = null; break;
+      case 'simApprove': { var h = allHeld().filter(function (i) { var s = openHold(i.id).status; return s === 'HELD' || s === 'REVIEW_REQUESTED'; })[0]; if (h) S.holds[h.id].status = 'CONTINUE_APPROVED'; break; }
+      case 'simReview': { var r = allHeld().filter(function (i) { return openHold(i.id).status === 'HELD'; })[0]; if (r) S.holds[r.id].status = 'REVIEW_REQUESTED'; break; }
+      case 'reload': S.confirm = null; S.menu = null; S.drawer = null; S.toast = null; S.refused = {}; break;
+      case 'reset': fresh(); break;
+      default: break;
+    }
+    render();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-act],[data-set]') : null;
+    if (!t) { if (S.menu) { S.menu = null; render(); } return; }
+    if (t.tagName === 'A') e.preventDefault();
+    var set = t.getAttribute('data-set');
+    if (set) {
+      var v = t.getAttribute('data-val');
+      if (set === 'acct') S.acct = v === 'true'; else S[set] = v;
+      if (set === 'alt' || set === 'scen' || set === 'acct') { S.confirm = null; S.menu = null; S.drawer = null; }
+      persist(); render(); return;
+    }
+    act(t.getAttribute('data-act'), t);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && (S.drawer || S.menu || S.confirm)) { S.drawer = null; S.menu = null; S.confirm = null; render(); }
+  });
+
+  document.getElementById('notes').innerHTML =
+    '<h3>How to try it</h3><ol><li>Pick a Tax Authority answer, then press Issue all on a client and confirm.</li><li>Act on a held item: Ask the accountant, Enter a number by hand, Cancel the invoice (confirm in place).</li><li>Simulate "Accountant approves one": the item turns Approved and offers Issue without a number (one tap, confirm in place).</li><li>Reload page: the result toast is gone, the holds are still there (they come from GET /v1/issuing/allocation-holds, joined to the To issue items).</li><li>Accountant on the profile = No: only Enter a number by hand, Cancel the invoice and Ask for help (support), as in the drawer today.</li></ol>' +
+    '<h3>Phone</h3><p>The Flutter app has no Issue all: its To issue screen (to_issue_screen.dart) issues one row at a time through the issue wizard, which already handles a held refusal. So this page shows the portal only. Once the server puts the hold on each To issue item, the phone\'s To issue row should show the same status (pending icon + "Waiting for your accountant" / "Approved") and open the wizard on the held state; that is a phone follow-up, listed in mut-864-ux.md.</p>' +
+    '<h3>Placeholders</h3><p>[D? motion: a held item travelling from its row into the Held block (B)] is for the moments pass. All icons here are copies of the custom set (pending, accountant, edit, success, overflow, support, close).</p>';
+
+  render();
+})();
+</script>
+</body>
+</html>
