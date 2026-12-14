@@ -69,12 +69,13 @@ through the heavy-gate queue.
 | O2 | No plan with AI reads on any profile | 403 `PLAN_REQUIRED` |
 | O3 | Without the agreement | 409 `AI_AGREEMENT_REQUIRED`, nothing claimed or read |
 | O4 | Starter first opt-in, 10 waiting receipts, 1 used this week | backfill asks for 2 |
-| O5 | Turn off from Settings | consent cleared; `prompts.receiptAi.stoppedAt` set |
+| O5 | Turn off from Settings | consent column cleared; `prompts.receiptAi` gets `turn_off` (`offAt` set, no show spent); the `receipt_ai` agreement answer untouched |
 | O6 | View for Starter with flag on | `available: true`, `cap.window: 'week'`, `cap.limit: 3`, `resetsOn` next Sunday |
 | O7 | View for Solo | `cap.window: 'month'` |
-| O8 | `ask` true | available, off, prompt due, no settings "no", no offer dismissal |
-| O9 | `ask` false after a `later` within 7 days; true after 7 days; false after the second `later` | per policy |
-| O10 | `offer` false at the weekly cap | as at the monthly cap today |
+| O8 | `ask` for a person never asked, AI off | `'start'` |
+| O9 | AI on | `ask: null`, whatever the counter |
+| O10 | `offer` | true exactly when `ask === 'review'` and not at the cap (old clients) |
+| O11 | `missedCount` | receipts and cheques of the person's profiles with a required field missing after OCR, last 30 days |
 
 ### 1.7 Cheque reader — `cheques/read/__tests__/reader.test.ts`
 | # | Case | Expect |
@@ -97,23 +98,34 @@ through the heavy-gate queue.
 | R2 | Room left | `aiSkipped: null` |
 | R3 | Not opted in | `aiSkipped: null` (the client knows from `receiptAi.on`) |
 
-### 1.10 Prompt policy and moments — `prompts/__tests__/policy.test.ts`, `moments/__tests__/eligibility.test.ts`
+### 1.10 The ask — `prompts/__tests__/policy.test.ts`, `prompts/__tests__/receipt-ai-ask.test.ts`, `moments/__tests__/eligibility.test.ts`
 | # | Case | Expect |
 |---|---|---|
-| P1 | `promptPolicy('receiptAi')` | user scope, hide 7 days, max 2 shows, stops accept/stop |
-| P2 | `later` then 6 days | not due; 7 days → due; second `later` → never |
-| P3 | Eligibility: due + available + off | `ask.receipt_ai` eligible |
-| P4 | Already on / flag off / settings "no" / offer dismissed | not eligible |
-| P5 | Catalog test | entry valid against the catalog schema; goal `receipt_ai_on` known |
+| P1 | `promptPolicy('receiptAi')` | user scope, `maxShows: 3`, `windowDays: 365`, answers later/accept/turn_off, no stops |
+| P2 | `windowDays` generic rule | the first show after `windowStartedAt + 365 days` starts a new window with `timesShown 1` and `used` cleared |
+| P3 | Order for a new person | start (signup) → review → home |
+| P4 | review gap | review not due until 3 days after start; due at 3 days |
+| P5 | home gap | home not due until 14 days after review |
+| P6 | No gap document for 30 days after review is due | home goes before review; review stays third |
+| P7 | Three shows in the window, whatever the answers | nothing due until the window ends |
+| P8 | `accept` then AI turned off in Settings 2 days later | nothing for 30 days (`offAt`); then the next unused approach, if shows remain |
+| P9 | `turn_off` | spends no show |
+| P10 | AI on | never due (the counter is not touched) |
+| P11 | Person who dismissed the old offer (`receiptAiOfferDismissedVersion` set) | still due (column not read) |
+| P12 | Plan `none` / flag off / local mode | not due, nothing spent |
+| P13 | Review approach needs the gate to refuse only for `not_opted_in` | at the payer's cap or plan `none`: not due |
+| P14 | Answer route with an approach that is not the due one | 409 `ASK_NOT_DUE`, nothing spent |
+| P15 | Eligibility | exactly one of `ask.receipt_ai.start/.review/.home` eligible at a time |
+| P16 | Catalog test | three entries valid; goal `receipt_ai_on` known; `.review` non-interrupting |
+| P17 | offer-dismissed route | records `later` for `review` |
+| P18 | Two windows | a person can see the start screen again 12 months after their first ask |
 
-### 1.11 Migration data step — `server/prisma/__tests__/` (test:db)
+### 1.11 Migration — `server/prisma/__tests__/` (test:db)
 | # | Case | Expect |
 |---|---|---|
-| D1 | Agreed yes to `receipt_ai`, consent column null | `prompts.receiptAi.stoppedAt` set |
-| D2 | Offer dismissed | stopped |
-| D3 | Never answered | untouched (due) |
-| D4 | AI on | untouched |
-| D5 | Other `prompts` keys | kept byte for byte |
+| D1 | Migration applies on a copy of production's schema | creates `usage_week_counters` only |
+| D2 | `users.prompts` | byte for byte unchanged for every person (no "never ask" marks) |
+| D3 | Rollback | drop table only |
 
 ### 1.12 Analytics — `analytics/__tests__/limit-reached.test.ts`, `scripts/__tests__/analytics-taxonomy.test.ts`
 | # | Case | Expect |
@@ -127,9 +139,9 @@ through the heavy-gate queue.
 ### 1.13 Routes / OpenAPI
 | # | Case | Expect |
 |---|---|---|
-| API1 | `GET /v1/me` | `receiptAi.ask`, `receiptAi.cap.window` present and typed |
-| API2 | `PUT /v1/me/receipt-ai {at:'onboarding'}` | 200; unknown `at` → 422 |
-| API3 | `POST /v1/me/prompts/receiptAi/answer {answer:'fewer'}` | 422 |
+| API1 | `GET /v1/me` | `receiptAi.ask` (`start\|review\|home\|null`), `missedCount`, `cap.window` present and typed |
+| API2 | `PUT /v1/me/receipt-ai {at:'onboarding', approach:'start'}` | 200; unknown `at` or `approach` → 422 |
+| API3 | `POST /v1/me/prompts/receiptAi/answer {answer:'fewer'}` | 422; `{answer:'later'}` without `approach` → 422 |
 | API4 | `GET /v1/plans` | `aiReadsPerWeek` on every public plan |
 | API5 | `openapi:check` | minor bump, additive only |
 
@@ -137,36 +149,43 @@ through the heavy-gate queue.
 
 | # | File | Case | Expect |
 |---|---|---|---|
-| PT1 | `pages/auth/__tests__/signupPath.test.ts` | `ai` stage after `business` and after `scan3` only when `ask` | order as designed; skipped when `ask` false |
+| PT1 | `pages/auth/__tests__/signupPath.test.ts` | `ai` stage after `business` and after `scan3` only when `ask === 'start'` | order as designed; skipped otherwise |
 | PT2 | `pages/auth/__tests__/SignupAiStep.test.tsx` | renders the `receipt_ai` entry's title, three points, two buttons in Arabic RTL | strings from the catalog keys (no new copy) |
-| PT3 | same | Agree | consent PUT (yes, prompt, portal) → receipt-ai PUT `{on:true, at:'onboarding'}` → prompt `accept` → navigates on |
-| PT4 | same | Not now | prompt `later`; no consent PUT; navigates on |
+| PT3 | same | Agree | consent PUT (yes, prompt, portal) → receipt-ai PUT `{on:true, at:'onboarding', approach:'start'}` → prompt `accept` → navigates on |
+| PT4 | same | Not now | prompt `later` (start); no consent PUT; navigates on |
 | PT5 | same | Save fails | toast `saveFailed`, path continues |
-| PT6 | `moments/__tests__/ReceiptAiAskMoment.test.tsx` | arbiter picks `ask.receipt_ai` on Home, no overlay | shown; hidden on another page or with a drawer open |
-| PT7 | `components/__tests__/ReceiptAiSwitchRow.test.tsx` | `cap.window: 'week'` | «1 من 3 هذا الأسبوع» |
-| PT8 | same | off from the row | prompt `stop`; `ai_consent_answered {no, settings}` |
-| PT9 | `pages/__tests__/Receipts.test.tsx` | `aiSkipped: 'limit'` on a Starter owner | one line with the reset day and See plans; no offer |
-| PT10 | same | `aiSkipped: 'limit'` for a member who can't upgrade | line without See plans |
-| PT11 | `analytics/__tests__/aiConsent.test.ts` | each answer path | one `ai_consent_answered` with the right `answer`/`at`; nothing in QA mode |
-| PT12 | i18n parity test | new keys exist in ar, en, he | parity green |
-| PT13 | `direction.test.ts` / 375 px | the step and the line at 375 px RTL | no horizontal scroll, logical properties only |
+| PT6 | `moments/__tests__/ReceiptAiStartMoment.test.tsx` | existing person, `ask.receipt_ai.start` chosen | full card over Home; answers as PT3/PT4 with `at:'prompt'` |
+| PT7 | `components/__tests__/ReceiptAiOffer.test.tsx` | `ask === 'review'`, receipt with a gap | the line «اقرأ الناقص بالذكاء الاصطناعي» with Read / Not now |
+| PT8 | same | `ask` is `home` or null, or no gap | nothing |
+| PT9 | same | Read without a current yes | agreement first, then `readFirst` this receipt; with a yes, straight to the read |
+| PT10 | cheque confirm drawer test | read left a required field empty, `ask === 'review'` | the same line; Read re-reads the cheque with AI |
+| PT11 | `moments/__tests__/ReceiptAiHomeMoment.test.tsx` | `ask.receipt_ai.home` on Home, no overlay | drawer with the count line above the title; count 0 → no line; hidden on another page or with a drawer open |
+| PT12 | `components/__tests__/ReceiptAiSwitchRow.test.tsx` | `cap.window: 'week'` | «1 من 3 هذا الأسبوع» |
+| PT13 | same | off from the row | prompt `turn_off`; `ai_consent_answered {no, settings, approach:null}` |
+| PT14 | `pages/__tests__/Receipts.test.tsx` | `aiSkipped: 'limit'` on a Starter owner | one quiet line with the reset day and See plans; no review ask |
+| PT15 | same | `aiSkipped: 'limit'` for a member who can't upgrade | line without See plans |
+| PT16 | `analytics/__tests__/aiConsent.test.ts` | each answer path | one `ai_consent_answered` with the right `answer`/`at`/`approach`; nothing in QA mode |
+| PT17 | i18n parity test | `askHome` (ICU plural, ar 1/2/few/other), `usedWeek`, `limitWeek` in ar, en, he | parity green |
+| PT18 | `direction.test.ts` / 375 px | each approach and the line at 375 px RTL | no horizontal scroll, logical properties only |
 
 ## 3. Phone tests (Flutter, read here, written in the Flutter worktree)
 
 | # | File | Case | Expect |
 |---|---|---|---|
-| FT1 | `test/presentation/screens/signup/signup_flow_ai_step_test.dart` | business and private paths with `ask` | AI step last; Agree turns on; Not now `later`; both finish to Capture |
-| FT2 | `test/presentation/moments/receipt_ai_ask_moment_test.dart` | `ask.receipt_ai` chosen | sheet shown; answers recorded |
-| FT3 | `test/presentation/screens/receipts/receipt_review_limit_test.dart` | `aiSkipped: limit` | the reset line; See plans for an owner |
-| FT4 | `test/presentation/screens/settings/receipt_ai_tile_test.dart` | weekly window | «1 من 3 هذا الأسبوع» |
-| FT5 | analytics contract twin test | `ai_consent_answered` in the Dart contract, same enums | green |
-| FT6 | golden / RTL | the step on iPhone SE (375×667) Arabic | fits without scroll of the buttons |
+| FT1 | `test/presentation/screens/signup/signup_flow_ai_step_test.dart` | business and private paths with `ask == start` | AI step last; Agree turns on; Not now `later`; both finish to Capture |
+| FT2 | `test/presentation/moments/receipt_ai_start_moment_test.dart` | existing person, start chosen | full screen; answers recorded |
+| FT3 | `test/presentation/screens/receipts/receipt_ai_offer_test.dart` | `ask == review`, receipt or cheque with a gap | the line; Read → agreement if needed → read |
+| FT4 | `test/presentation/moments/receipt_ai_home_moment_test.dart` | home chosen | bottom sheet with the count line; answers recorded |
+| FT5 | `test/presentation/screens/receipts/receipt_review_limit_test.dart` | `aiSkipped: limit` | the quiet reset line; See plans for an owner |
+| FT6 | `test/presentation/screens/settings/receipt_ai_tile_test.dart` | weekly window; off | «1 من 3 هذا الأسبوع»; `turn_off` sent |
+| FT7 | analytics contract twin test | `ai_consent_answered` in the Dart contract, same enums incl. `approach` | green |
+| FT8 | golden / RTL | each approach on iPhone SE (375×667) Arabic | buttons visible without scrolling |
 
 ## 4. Release-QA (recorded)
 
 The scenarios in brief §10 become `qa/features/portal/{setup,moments,receipts}.yaml` entries and
 `qa/specs/portal/*.spec.ts` tests tagged `@portal.<area>.<id>`, each user action in `step(...)`; phone in
-`mutaba3a-flutter/mutaba3a/qa/features/ios/{signup,moments,receipts,cheques}.yaml`. The clock moves (7 days, next
+`mutaba3a-flutter/mutaba3a/qa/features/ios/{signup,moments,receipts,cheques}.yaml`. The clock moves (3 and 14 days between approaches, 30 days after Settings off, 12 months for a new window, next
 Sunday) use the QA server's test clock. Every spec runs once to green (`release-qa run --attach --only <id>`);
 `release-qa lint` clean with no new unmapped files. Telemetry off; the fake model (`RECEIPT_AI_FAKE=true`).
 
@@ -174,11 +193,11 @@ Sunday) use the QA server's test clock. Every spec runs once to green (`release-
 
 - Every non-AI meter: `record(event, cap)` with no week cap behaves as before (M6).
 - Paid plans' AI behaviour: unchanged except cheque consent (Q1), which is the intended fix.
-- The review offer (MUT-1011) still shows for paid people who never answered and are not prompted yet.
-- Usage ask (`consent.usage_analytics`) and `ask.receipt_ai` never show in the same tab (arbiter budget).
+- The review offer (MUT-1011) now shows only as approach (b); old clients reading `offer` see it exactly when (b) is due.
+- Usage ask (`consent.usage_analytics`) and `ask.receipt_ai.start/.home` never show in the same tab (arbiter budget).
 - Local mode: no step, no moment, no AI.
 
 ## 6. Coverage
 
-New pure modules (`week.ts`, policy entry, gate changes) at 100%; repository and routes ≥ 80%; portal step and
+New pure modules (`week.ts`, `receipt-ai-ask.ts`, the `windowDays` rule, gate changes) at 100%; repository and routes ≥ 80%; portal step and
 moment ≥ 80%. TEST_PLAN.md gets the MUT-1647 section when the build lands.

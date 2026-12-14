@@ -1,7 +1,7 @@
 # MUT-1647: AI reads on consent, metered, with a Starter taste of 3 a week
 
-Design brief (CLAUDE.md Phase 1). Planning only: no code is written until Basel approves this brief and picks a
-wireframe. Ticket: MUT-1647 (parent MUT-1235). Related: MUT-1006 (receipt AI decisions), MUT-1013 (opt-in, cap,
+Design brief (CLAUDE.md Phase 1). Revised 2026-12-14 with Basel's answers (§13): wireframe A + C
+(`mut-1647-wireframes/option-ac.html`), three ask approaches, at most 3 asks a person a year. Ticket: MUT-1647 (parent MUT-1235). Related: MUT-1006 (receipt AI decisions), MUT-1013 (opt-in, cap,
 meter), MUT-1253 (the `receipt_ai` agreement), MUT-1319 (Anthropic API, ADR-464), MUT-1478 (cheque reader), MUT-1361
 (statement AI step, ADR-536), MUT-731 (Starter), MUT-949/950 (plan limits as data), MUT-603 (soft-ask policy,
 ADR-383), MUT-1224/1226 (moments arbiter, ADR-441/443). Branch `feature/mut-1647-ai-reads`.
@@ -27,18 +27,25 @@ reads per week".
 
 From the ticket, made testable:
 
-1. **Onboarding ask.** A new person on the portal (`/setup` path) and on the phone (`/welcome` signup flow) sees the
-   existing `receipt_ai` agreement (same catalog entry, version 2, same strings, no new legal text) once, as the
-   last step of either path, when AI reading is available on the deployment (`RECEIPT_AI` on). "أوافق وأشغّل /
-   Agree and turn on" records the yes (`PUT /v1/me/consents/receipt_ai`, source `prompt`) and turns reading on
-   (`PUT /v1/me/receipt-ai {on:true, at:'onboarding'}`). "ليس الآن / Not now" leaves it off and spends one show of
-   the `receiptAi` soft ask.
-2. **Asked again once.** After Not now (at onboarding or from the prompt), the same agreement is asked once more,
-   no sooner than 7 days later, on Home, through the moments arbiter (`ask.receipt_ai`). A second Not now ends the
-   ask; the switch in You › App stays.
-3. **Existing people.** A person who has never answered (AI off, no yes to `receipt_ai`, never turned it off from
-   Settings, never answered the review offer's Not now) gets the same one-time prompt on Home, with the same
-   once-more-after-Not-now rule. Someone who turned AI off on purpose is never prompted.
+1. **Three approaches, not one drawer three times** (Basel, 2026-12-14, answer 4). While AI reading is off, a person
+   is asked through three different approaches, in order, each at most once per window (§4.1 S4):
+   - **(a) Start:** a full step. New people: the last step of signup (portal `/setup`, phone `/welcome`). Existing
+     people: one start screen the first time they open the app after this ships.
+   - **(b) In the review:** one line inside the review of a receipt or cheque whose OCR missed a required field,
+     shown only when the AI would actually have filled it (consent is the only thing missing: the plan and the
+     payer's room allow the read). It replaces today's review offer (MUT-1011).
+   - **(c) Home drawer:** the agreement drawer on Home through the moments arbiter, led by the person's own count of
+     receipts that were missing fields.
+   Every approach ends in the existing `receipt_ai` agreement (catalog v2, same strings, no new legal text) before
+   anything is recorded. "أوافق وأشغّل / Agree and turn on" records the yes (`PUT /v1/me/consents/receipt_ai`,
+   source `prompt`) and turns reading on (`PUT /v1/me/receipt-ai {on:true, at}`). "ليس الآن / Not now" leaves it off
+   and spends that ask.
+2. **At most 3 asks per person per rolling 12 months** (answer 5), counted from the first ask of the window,
+   whatever the earlier answers were: people who turned AI off in Settings and people who dismissed the old review
+   offer can be asked again. Nobody is ever marked "never ask". A person with AI on is never asked.
+3. **Spacing and skips.** At least 3 days between (a) and (b), at least 14 days between (b) and (c); no ask within
+   30 days of the person turning AI off in Settings; an ask is skipped (not spent) whenever AI is on, AI is not
+   available to the person, or the arbiter has already shown an interrupting moment in that tab.
 4. **Runs whenever consented.** With consent on (current consent version), a read where OCR misses a required field
    goes to the AI on every plan with an AI-read limit (Starter, Solo, Business, Firm, Accountant; Malafat as Firm):
    receipts (date, total or vendor missing; low-confidence total re-check), cheques (number, bank, branch, account,
@@ -119,27 +126,64 @@ From the ticket, made testable:
   (Starter counts). The backfill (`withinCaps`) uses the smaller of month room and week room, so a Starter first
   opt-in backfills at most 3 receipts.
 
-**S4. The one-time ask (ADR-383 + ADR-441, no new columns).**
-- `prompts/policy.ts`: new fixed key `receiptAi`: scope user, `hideDays: 7`, `maxShows: 2`, answers
-  `later | accept | stop`, stops `accept | stop`. Two shows in all = the onboarding (or first prompt) and one more.
-- Moments catalog: `{ "id": "ask.receipt_ai", "class": "consent", "surfaces": ["phone","portal"], "interrupting":
-  true, "source": { "kind": "prompt", "key": "receiptAi", "scope": "user" }, "goal": "receipt_ai_on",
-  "goalWindowDays": 7 }`. `eligibility.ts` adds the server-side predicate (like `inviteAccountant`): due under the
-  policy **and** `receiptAi.available` **and** not `receiptAi.on` **and** no `receipt_ai` answer `no` from settings
-  **and** `offerDismissedVersion` null. The goal `receipt_ai_on` is added to `moments/goals.ts`.
-- The onboarding step answers the same key: Agree → `accept`; Not now → `later` (spends one of the two shows; the
-  moment comes back after 7 days, once).
-- Turning AI off from Settings writes `stop` on `receiptAi` (never prompted again) and the consent engine answer is
-  not touched (the agreement stays agreed; ADR-386).
-- **Data migration (one-off, in the same migration):** for every person with a yes to `receipt_ai` and
-  `receiptAiConsentAt IS NULL` (agreed once, then turned off), set `prompts.receiptAi = {stoppedAt: now}`; for
-  every person with `receiptAiOfferDismissedVersion` set, the same. Everyone else is due.
-- `/v1/me.receiptAi` gains `ask: boolean` (the soft ask is due and eligible: what the onboarding step reads to decide
-  whether to show) and `cap.window: 'week' | 'month'` (the window with less room left now; Starter shows week).
+**S4. The ask: three approaches, 3 a year (ADR-383 extended + ADR-441, no new columns).**
+
+*Policy.* `prompts/policy.ts` gains one optional field, `windowDays`: the show count belongs to a window that starts
+at the first show and lasts `windowDays`; the first show after it ends starts a new window with a count of 0. New
+fixed key:
+
+```ts
+receiptAi: { scope: 'user', hideDays: 3, maxShows: 3, windowDays: 365,
+             answers: ['later', 'accept', 'turn_off'], stops: [] }
+```
+
+- No answer stops it for good (answer 5). `accept` spends the show and turns AI on; eligibility (below) then keeps
+  the ask away for as long as AI is on. `turn_off` (the Settings switch turned off) spends nothing and starts a
+  30-day cool-off. `later` spends the show.
+- The state stays in `users.prompts.receiptAi` (JSON, no column): `{ windowStartedAt, timesShown, lastShownAt,
+  lastAnswer, used: ('start'|'review'|'home')[], offAt }`. `used` resets with the window.
+
+*Which approach is next* (`prompts/receipt-ai-ask.ts`, new, pure; the server decides, clients only render):
+1. Not eligible when AI is on, `RECEIPT_AI` is off, the person has no plan with AI reads on any profile (plan
+   `none` / legacy Freelancer), local mode, `timesShown ≥ 3` in the window, or `now < offAt + 30 days`.
+2. Next approach = the first of `start → review → home` not in `used`, with its own gap since `lastShownAt`:
+   `review` ≥ 3 days, `home` ≥ 14 days, `start` (only when it is not the first ask of a new window) ≥ 14 days.
+3. `review` waits for its trigger (a receipt or cheque in review with a missing required field, and the gate
+   refuses only for `not_opted_in`). If it has been due 30 days with no trigger, `home` goes first and `review`
+   stays available as the third.
+4. A new window starts again at `start`: an existing person sees the start screen on their next app open.
+
+*Moments catalog* (one counter, three entries, all `source: {kind:'prompt', key:'receiptAi', scope:'user'}`,
+goal `receipt_ai_on`, added to `moments/goals.ts`):
+- `ask.receipt_ai.start`: interrupting, phone + portal (existing people; for new people the signup step is the
+  same approach and records the same show).
+- `ask.receipt_ai.review`: non-interrupting, client detector `review_gap` (the review names it as a candidate;
+  the server confirms the gate and the policy).
+- `ask.receipt_ai.home`: interrupting, phone + portal, Home only, no overlay open.
+`eligibility.ts` makes exactly one of them eligible at a time, from `receipt-ai-ask.ts`.
+
+*The old review offer* (MUT-1011, `receiptAi.offer`, `POST /v1/me/receipt-ai/offer-dismissed`,
+`receiptAiOfferDismissedVersion`) is folded into approach (b): `offer` stays on the wire for old clients and is
+true exactly when `review` is the next approach; the offer-dismissed route records `later` on `receiptAi`. The
+column stays (no destructive migration) and is no longer read.
+
+*Settings.* Turning AI off writes `turn_off` (cool-off, nothing spent). The consent engine answer is not touched
+(the agreement stays agreed, ADR-386), so a later yes from any approach turns AI on without asking the agreement
+again; the agreement shows only to people without a current yes.
+
+*No data migration for the ask* (answer 5): nobody is marked; everyone without AI on starts a fresh window at their
+first ask. Existing `prompts` keys are untouched.
+
+`/v1/me.receiptAi` gains `ask: 'start' | 'review' | 'home' | null` (the approach that is due now, for the signup
+step and the review to read) and `cap.window: 'week' | 'month'` (the window with less room left now; Starter shows
+week). `offer` stays as described.
 
 **S5. Analytics (contract `docs/analytics/events.json`, minor bump).**
-- Client event `ai_consent_answered {answer: 'yes'|'later'|'no', at: 'onboarding'|'prompt'|'settings'}`, portal and
-  phone, sent after the answer is stored. `no` only from Settings (the switch turned off); `later` = Not now. The
+- Client event `ai_consent_answered {answer: 'yes'|'later'|'no', at: 'onboarding'|'prompt'|'settings', approach:
+  'start'|'review'|'home'|null}`, portal and phone, sent after the answer is stored. `at` is the ticket's: the signup
+  step is `onboarding`, the existing-person start screen, the review line and the Home drawer are `prompt`, the
+  switch is `settings`. `approach` (added here; null from Settings) says which of the three approaches it was, so
+  each approach's yes rate can be read. `no` only from Settings (the switch turned off); `later` = Not now. The
   existing `receipt_ai_toggled {on, surface}` stays for the switch.
 - Server event `ai_read_limit_reached {plan, window, environment}`: from the API (reads happen in jobs; a client
   never sees most refusals), production API only (ADR-236, behind `telemetry-gate.ts`), once per payer per window.
@@ -147,34 +191,45 @@ From the ticket, made testable:
   `<subjectKey>:<window>:<period>`, whose unique `(kind, entityKey)` makes the second hit a duplicate. No person,
   no amount, no text.
 
-### 4.2 Portal (`src/hosted/**`)
+### 4.2 Portal (`src/hosted/**`) — Basel's pick: A + C
 
-- **P1 onboarding step.** `signupPath.ts`: `PathStage` gains `'ai'`; `pathStartFor` unchanged; after the business
-  step's `onCreated` and after scan3's Scan, go to `'ai'` when `me.receiptAi.ask` is true, else straight on (Home /
-  Capture / Subscribe overlay as today). `SignupAiStep.tsx` renders the existing `ConsentAsk` for
-  `RECEIPT_AI_AGREEMENT` inside `SetupLayout` (wireframe pick decides card vs drawer framing). Agree →
-  `useReceiptAiAgreement({source:'prompt'})` then `setReceiptAi({on:true, at:'onboarding'})`, prompt answer
-  `accept`; Not now → prompt answer `later`. Either way, continue to where the path was going.
-- **P2 the one-time prompt.** `moments/ReceiptAiAskMoment.tsx` (pattern: `UsageAskMoment.tsx`), mounted by the shell
-  when the arbiter chooses `ask.receipt_ai` on Home with no overlay open (rules of `useUsageAsk`). Same component as
-  P1's body.
-- **P3 limit state.** `ReceiptReview` shows one line under the fields when the receipt's `aiSkipped === 'limit'`
-  (new on the receipt wire) or when the cheque read answers it: `hosted.receiptAi.limitWeek` / existing `atCap` with
-  the reset date, plus `hosted.billing.starter.seePlans` (existing key) for a Starter owner who can upgrade. The offer
-  (`ReceiptAiOffer`) is already hidden at the cap. `ReceiptAiSwitchRow` shows `usedWeek` when `cap.window === 'week'`.
-- **P4** `ReceiptAiSwitchRow` turning off sends prompt `stop` and `ai_consent_answered {no, settings}`; turning on
-  from the row sends `{yes, settings}` after the agreement.
+- **P1 approach (a), the start step.** New people: `signupPath.ts` `PathStage` gains `'ai'`; after the business
+  step's `onCreated` and after scan3's Scan, go to `'ai'` when `me.receiptAi.ask === 'start'`, else straight on
+  (Home / Capture / Subscribe overlay as today). `SignupAiStep.tsx` renders the existing `ConsentAsk` for
+  `RECEIPT_AI_AGREEMENT` in a card inside `SetupLayout` (option A). Existing people: `moments/ReceiptAiStartMoment.tsx`
+  renders the same card full-page over Home on the first open (`ask.receipt_ai.start`). Agree →
+  `useReceiptAiAgreement({source:'prompt'})` then `setReceiptAi({on:true, at})`, prompt answer `accept`; Not now →
+  prompt answer `later`. Either way, continue to where the path was going.
+- **P2 approach (b), in the review (option C's place).** `ReceiptAiOffer.tsx` becomes the review approach: shown when
+  `me.receiptAi.ask === 'review'` and the receipt has a gap (`aiReadGap`), same for the cheque confirm drawer
+  (MUT-1415) when the read left a required field empty. One line and two buttons; Read opens the agreement (only
+  without a current yes) and then reads this document first (`readFirst` for a receipt; a re-read for a cheque).
+  The review names the candidate `ask.receipt_ai.review` to the arbiter when it opens.
+- **P3 approach (c), the Home drawer (option A).** `moments/ReceiptAiHomeMoment.tsx` (pattern: `UsageAskMoment.tsx`),
+  mounted by the shell when the arbiter chooses `ask.receipt_ai.home` on Home with no overlay open (rules of
+  `useUsageAsk`): the `ConsentAsk` drawer with one lead line above the title, the person's own count
+  (`missedCount`, receipts and cheques with a missing field in the last 30 days; the line is left out at 0).
+- **P4 limit state (option A's quiet line).** `ReceiptReview` and the cheque confirm drawer show one line under the
+  fields when `aiSkipped === 'limit'`: `hosted.receiptAi.limitWeek` / existing `atCap` with the reset date, plus
+  `hosted.billing.starter.seePlans` (existing key) for a Starter owner who can upgrade. No banner: the limit is not
+  an error and the person has nothing to fix (DESIGN.md minimal copy). `ReceiptAiSwitchRow` shows `usedWeek` when
+  `cap.window === 'week'`.
+- **P5** `ReceiptAiSwitchRow` turning off sends prompt `turn_off` and `ai_consent_answered {no, settings}`; turning
+  on from the row sends `{yes, settings}` after the agreement.
 
 ### 4.3 Phone (`mutaba3a-flutter/mutaba3a`, read-only in this plan)
 
-- **F1 onboarding step.** `SignupFlowScreen`: after `BusinessSetupFlow.onCreated` and after the private tour's last
-  screen, a `SignupAiStep` (same `SignupStepSwitcher` transition) when `me.receiptAi.ask`; it shows the consent sheet
-  body from `consent_sheet.dart` for `receipt_ai` full-screen, then `_finish()`.
-- **F2 the prompt.** A `ReceiptAiAskMoment` in `presentation/moments/` registered in `moment_host.dart` for
-  `ask.receipt_ai`, calling `agreeToReceiptAi(context, ref, source: ConsentSource.prompt)` and the prompt answer.
-- **F3 limit state.** `receipt_review_sheet.dart` and the cheque confirm sheet show the same one line;
-  `receipt_ai_tile.dart` shows the weekly count.
-- **F4** `app_{ar,en,he}.arb` keys mirroring the portal's; analytics contract twin
+- **F1 approach (a).** `SignupFlowScreen`: after `BusinessSetupFlow.onCreated` and after the private tour's last
+  screen, a `SignupAiStep` (same `SignupStepSwitcher` transition) when `me.receiptAi.ask == 'start'`; the consent
+  sheet body from `consent_sheet.dart` for `receipt_ai` full-screen, then `_finish()`. Existing people: a
+  `ReceiptAiStartMoment` (full screen) for `ask.receipt_ai.start` in `moment_host.dart`.
+- **F2 approach (b).** `receipt_ai_offer.dart` becomes the review approach in `receipt_review_sheet.dart`, and the
+  cheque confirm sheet gets the same line.
+- **F3 approach (c).** A `ReceiptAiHomeMoment` (bottom sheet) for `ask.receipt_ai.home`, calling
+  `agreeToReceiptAi(context, ref, source: ConsentSource.prompt)` and the prompt answer, with the count line.
+- **F4 limit state.** The same quiet line in the receipt review and the cheque confirm sheet; `receipt_ai_tile.dart`
+  shows the weekly count.
+- **F5** `app_{ar,en,he}.arb` keys mirroring the portal's; analytics contract twin
   (`domain/services/analytics/analytics_contract.dart`).
 
 ## 5. API contracts and error states
@@ -183,26 +238,29 @@ All changes additive (OpenAPI minor bump; `openapi:check`).
 
 | Call | Change | Errors |
 |---|---|---|
-| `GET /v1/me` | `receiptAi.ask: boolean`; `receiptAi.cap.window: 'week'\|'month'`; `available` true for Starter | — |
-| `PUT /v1/me/receipt-ai` `{on, readFirst?, at?}` | `at: 'onboarding'\|'prompt'\|'settings'` (optional, for the audit row's metadata; default `settings`). Starter allowed. | 403 `PLAN_REQUIRED` (no plan with AI reads on any profile), 409 `AI_AGREEMENT_REQUIRED`, 404 (readFirst not the person's To-review receipt), 422 `readFirst` with `on:false` |
-| `POST /v1/me/prompts/receiptAi/answer` `{answer}` | new key under the existing route | 404 unknown key (old server), 422 answer not in `later\|accept\|stop` |
-| `PUT /v1/me/consents/receipt_ai` | unchanged (`source: prompt` from onboarding and the prompt) | as today |
+| `GET /v1/me` | `receiptAi.ask: 'start'\|'review'\|'home'\|null`; `receiptAi.missedCount: number`; `receiptAi.cap.window: 'week'\|'month'`; `available` true for Starter; `offer` = (`ask === 'review'`) for old clients | — |
+| `PUT /v1/me/receipt-ai` `{on, readFirst?, at?, approach?}` | `at: 'onboarding'\|'prompt'\|'settings'`, `approach: 'start'\|'review'\|'home'` (optional, for the audit row's metadata; default `settings`). Starter allowed. `on:false` records `turn_off` on the ask. | 403 `PLAN_REQUIRED` (no plan with AI reads on any profile), 409 `AI_AGREEMENT_REQUIRED`, 404 (readFirst not the person's To-review receipt), 422 `readFirst` with `on:false` |
+| `POST /v1/me/prompts/receiptAi/answer` `{answer, approach}` | new key under the existing route; `approach` required for `later`/`accept` and must equal the approach that is due | 404 unknown key (old server), 409 `ASK_NOT_DUE` (not the due approach: a stale client), 422 answer not in `later\|accept` |
+| `POST /v1/me/receipt-ai/offer-dismissed` | kept for old clients: records `later` for approach `review` | as today |
+| `PUT /v1/me/consents/receipt_ai` | unchanged (`source: prompt` from every approach) | as today |
 | `GET /v1/plans`, operator limits endpoints | `aiReadsPerWeek` on each plan | operator write: 422 `ai-week-over-month`, `range`, `order` |
 | Receipt wire (`ExpenseReceipt`, review) | `aiSkipped: 'limit' \| null` (optional; null = not skipped for the limit) | — |
 | `POST /v1/cheques/read` | `aiSkipped: 'limit' \| null` | as today; never an error for the limit |
-| Moments arbiter routes | unchanged; the catalog gains `ask.receipt_ai` | — |
+| Moments arbiter routes | unchanged; the catalog gains `ask.receipt_ai.start`, `.review`, `.home` | — |
 
 Error states in the UI: the agreement save fails → toast `hosted.receiptAi.saveFailed` (existing), the step still
-continues (onboarding is never blocked); the prompt answer fails → logged, the moment ends for this session; an old
-API without the `receiptAi` key (404) → the client treats `ask` as false.
+continues (onboarding is never blocked); the prompt answer fails → logged, the moment ends for this session (the
+show is not spent, so the same approach can come back); an old API without `ask` → the client treats it as null.
 
 ## 6. Data model and migration
 
 ### 6.1 Migration `2026121xxxxxxx_mut1647_ai_reads_week`
 1. `CREATE TABLE usage_week_counters` (as S2), PK and index.
-2. Data: `UPDATE users SET prompts = jsonb_set(...'receiptAi', {"stoppedAt": now()})` for the two groups in S4.
+2. No data step: the ask marks nobody (answer 5). The ask's state lives in the existing `users.prompts` JSON and is
+   created at a person's first ask.
 3. No column changes on `users` or `plan_limit_changes` (fields are rows; the new field is a code value until the
-   operator writes one). No backfill of week counters: the week starts empty on release day.
+   operator writes one). `receiptAiOfferDismissedVersion` stays and is no longer read. No backfill of week
+   counters: the week starts empty on release day.
 Warn the orchestrator before merging (a Prisma migration restarts the dev server).
 
 ### 6.2 Rolling 7 days vs calendar week
@@ -221,72 +279,97 @@ month, one reset date to show, and the burst it allows is at most 6 reads (≈ $
 ## 7. Reuse analysis (COMPONENT_REGISTRY / PATTERNS)
 
 - **Reused as is:** `ConsentAsk` (portal), `consent_sheet.dart` (phone), `useReceiptAiAgreement`,
-  `agreeToReceiptAi`, the `receipt_ai` catalog entry and strings, ADR-383 prompt policy and routes, the moments
-  arbiter and its consent-moment pattern (`UsageAskMoment`), `usage.record`'s conditional upsert, `limitsOf`
-  resolver, `hardCapOf`, `SetupLayout`, `SignupStepSwitcher`, `hosted.billing.starter.seePlans`, `receiptAi.atCap`.
+  `agreeToReceiptAi`, the `receipt_ai` catalog entry and strings, the review offer's line and buttons (MUT-1011
+  copy), ADR-383 prompt routes, the moments arbiter and its consent-moment pattern (`UsageAskMoment`),
+  `usage.record`'s conditional upsert, `limitsOf` resolver, `hardCapOf`, `SetupLayout`, `SignupStepSwitcher`,
+  `hosted.billing.starter.seePlans`, `receiptAi.atCap`.
 - **Extended:** `PlanLimits` (one field), `UsageRepository.record` (optional week cap), `receiptAiGate` (week),
-  `ReceiptAiView` (`ask`, `window`), `PathStage` (`ai`), phone signup flow (one step), moments catalog (one entry).
-- **New:** `usage/week.ts`, `usage_week_counters`, `SignupAiStep` (portal and phone, thin wrappers), the two
-  moment widgets. No new visual component: every frame is an existing component in a new place.
-- No new pattern beyond "a meter may have a weekly hard cap beside the monthly one" (PATTERNS gets one line under
-  the hard-cap pattern).
+  ADR-383 `PromptPolicy` (optional `windowDays`), `ReceiptAiView` (`ask`, `missedCount`, `window`), `PathStage`
+  (`ai`), `ReceiptAiOffer` / `receipt_ai_offer.dart` (become approach b, also on cheques), phone signup flow (one
+  step), moments catalog (three entries on one key).
+- **New:** `usage/week.ts`, `usage_week_counters`, `prompts/receipt-ai-ask.ts` (which approach is next, pure),
+  `SignupAiStep` (portal and phone, thin wrappers), the start and Home moment widgets. No new visual component: every
+  frame is an existing component in a new place.
+- New patterns, each one line in PATTERNS.md: "a meter may have a weekly hard cap beside the monthly one" and "a
+  soft ask may count its shows per rolling window (`windowDays`) and rotate its approaches".
 
 ## 8. Impact
 
-- **Privacy:** consent is now required on cheques (fix). The agreement wording (v2) says "receipts and invoices";
-  cheques and statements were already read under it (MUT-1478, MUT-1361). No version bump (ticket: no new legal
-  text); Decision 8.
+- **Privacy:** consent is now required on cheques (fix, built first). The agreement wording (v2) says "receipts and
+  invoices"; cheques and statements were already read under it (MUT-1478, MUT-1361). No version bump (ticket: no
+  new legal text); Decision 8.
 - **Cost:** section 11. The Starter scan cap (12 a month) already bounds Starter AI reads to about 2–3 a week in
   practice; the weekly limit mostly guards bursts.
 - **Plans and copy:** website pricing table and terms read `GET /v1/plans` (MUT-953); Starter now shows "3 AI reads a
   week". That copy goes through `arabic-copy-pass` with this ticket's keys. The yearly recap's Starter comparison
   changes (S1).
-- **Moments budget:** `ask.receipt_ai` is interrupting; the arbiter's per-tab budget keeps it from stacking with the
-  usage ask (it waits its turn).
-- **Release order:** server first (additive), then portal, then phone; an old client ignores `ask` and `window`.
+- **Moments budget:** `ask.receipt_ai.start` and `.home` are interrupting; the arbiter's per-tab budget keeps them
+  from stacking with the usage ask. `.review` is inline and never interrupts.
+- **The old review offer goes away as its own thing:** people who dismissed it (offer-dismissed) are no longer
+  exempt; they get the review approach again within the 3-a-year limit (answer 5).
+- **Release order:** server first (additive), then portal, then phone; an old client ignores `ask` and `window` and
+  still shows the review offer from `offer` (which now follows the policy).
   The flag stays `RECEIPT_AI`; production already runs it.
-- **Local mode:** no AI (unchanged); the onboarding step never shows signed out (`ask` absent there).
+- **Local mode:** no AI (unchanged); no approach ever shows signed out (`ask` absent there).
 - **Tech debt to file (MUT-804):** none introduced; the cheque consent gap is fixed here, so no ticket.
 
 ## 9. i18n (ar / en / he)
 
 Existing keys reused unchanged: `consentAsk.receiptAi.title|point1|point2|point3|accept|decline`,
-`receiptAi.atCap`, `receiptAi.saveFailed`, `billing.starter.seePlans`. New keys (portal `src/hosted/i18n/*.json`, phone
-`app_*.arb` twins). **Arabic and Hebrew are DRAFT** until the `arabic-copy-pass` skill and Basel (or a native
-reviewer) approve them; English via `/slopmonster`.
+`receiptAi.offer|offerRead|offerNotNow` (MUT-1011, already approved in all three), `receiptAi.atCap`,
+`receiptAi.saveFailed`, `billing.starter.seePlans`. New keys (portal `src/hosted/i18n/*.json`, phone `app_*.arb`
+twins). **Arabic and Hebrew are DRAFT** until the `arabic-copy-pass` skill and Basel (or a native reviewer) approve
+them; English via `/slopmonster`.
+
+**Copy per approach** (each approach has its own words; the agreement that follows is the same legal text):
+
+| Approach | What the person reads first | en | ar | he |
+|---|---|---|---|---|
+| (a) start | the agreement title, nothing before it | Read receipts with AI? | قراءة الإيصالات بالذكاء الاصطناعي؟ (existing) | לקרוא קבלות עם AI? (existing) |
+| (b) review | one line + Read / Not now, then the agreement only without a current yes | Fill the gaps with AI · Read · Not now | اقرأ الناقص بالذكاء الاصطناعي · اقرأ · ليس الآن (existing) | השלמת החסר עם AI · קריאה · לא עכשיו (existing) |
+| (c) Home | the person's count above the agreement title (left out at 0) | `hosted.receiptAi.askHome` | draft, below | draft, below |
+
+New keys:
 
 | Key | en | ar (draft) | he (draft) |
 |---|---|---|---|
+| `hosted.receiptAi.askHome` | `{n, plural, one {1 document was missing fields in the last 30 days} other {# documents were missing fields in the last 30 days}}` | `{n, plural, one {مستند واحد بخانات ناقصة في آخر 30 يومًا} two {مستندان بخانات ناقصة في آخر 30 يومًا} few {# مستندات بخانات ناقصة في آخر 30 يومًا} other {# مستندًا بخانات ناقصة في آخر 30 يومًا}}` | `{n, plural, one {מסמך אחד עם שדות חסרים ב-30 הימים האחרונים} other {# מסמכים עם שדות חסרים ב-30 הימים האחרונים}}` |
 | `hosted.receiptAi.usedWeek` | `{used} of {cap} this week` | `{used} من {cap} هذا الأسبوع` | `{used} מתוך {cap} השבוע` |
 | `hosted.receiptAi.limitWeek` | `This week's AI reads are used · Resets {date}` | `انتهت قراءات هذا الأسبوع · تتجدّد {date}` | `קריאות ה-AI של השבוע נוצלו · מתחדש {date}` |
-| `hosted.receiptAi.typeThem` | `Type the missing fields` | `اكتب الخانات الناقصة` | `הקלידו את השדות החסרים` |
 
 `{date}` is a weekday and day: «الأحد 21 كانون الأول» (Levantine months via `getLocale`, Western digits, DESIGN.md);
 Hebrew «יום א׳ 21 בדצמבר». No explainer sentences; the three agreement points are the existing legal text. The
 plan table's "3 AI reads a week" uses the plans copy keys of MUT-952/953 (`{n} قراءات بالذكاء الاصطناعي في
-الأسبوع`, draft) and is part of the same copy pass.
+الأسبوع`, draft) and is part of the same copy pass. (The earlier `typeThem` key is dropped: option B was not picked.)
 
 ## 10. QA scenarios (Phase 5)
 
 Portal (`qa/features/portal/*.yaml`, specs in `qa/specs/portal/`), phone (`mutaba3a-flutter/mutaba3a/qa/features/ios/`).
-Every spec runs with the QA fake model (`RECEIPT_AI_FAKE=true`) and telemetry off.
+Every spec runs with the QA fake model (`RECEIPT_AI_FAKE=true`), telemetry off, and the QA server's test clock for
+the day gaps.
 
 | id | Where | Steps (as the person would say them) | Promise |
 |---|---|---|---|
-| `portal.setup.ai-agree` (setup.yaml) | portal | Open a fresh setup link, choose For my own expenses, set a password, skip the passkey, go through the three receipt screens, see «قراءة الإيصالات بالذكاء الاصطناعي؟», press «أوافق وأشغّل» | consent PUT (yes, prompt, portal), then PUT receipt-ai {on, at:onboarding}; Capture opens; You › App switch on |
-| `portal.setup.ai-later` | portal | Same with For a business; press «ليس الآن» | prompt answer `later`; Home opens; switch off; nothing read |
-| `portal.moments.ai-ask-existing` (moments.yaml) | portal | As an existing Starter person who never answered, open Home | the agreement shows once; Agree turns it on |
-| `portal.moments.ai-ask-once-more` | portal | Answer Not now; move the clock 7 days; open Home; Not now again; move 7 more days | shown exactly twice, never a third time |
-| `portal.moments.ai-off-never-asked` | portal | As a person who turned AI off in You › App, open Home | no ask |
+| `portal.setup.ai-agree` (setup.yaml) | portal | Open a fresh setup link, choose For my own expenses, set a password, skip the passkey, go through the three receipt screens, see «قراءة الإيصالات بالذكاء الاصطناعي؟», press «أوافق وأشغّل» | consent PUT (yes, prompt, portal), then PUT receipt-ai {on, at:onboarding, approach:start}; Capture opens; You › App switch on |
+| `portal.setup.ai-later` | portal | Same with For a business; press «ليس الآن» | prompt `later` (start); Home opens; switch off; nothing read |
+| `portal.ai-ask.review` (moments.yaml) | portal | After Not now at signup, move the clock 3 days, upload a receipt the OCR half-reads, open its review | the line «اقرأ الناقص بالذكاء الاصطناعي» shows; Read → agreement → this receipt is read first |
+| `portal.ai-ask.home` | portal | Not now on the review line, move the clock 14 days, open Home | the drawer shows with «3 مستندات بخانات ناقصة في آخر 30 يومًا» above the agreement |
+| `portal.ai-ask.three-then-quiet` | portal | Not now on all three; move the clock 30 days; open Home and a half-read review | nothing shows until 12 months after the first ask |
+| `portal.ai-ask.new-year` | portal | Move the clock 12 months after the first ask; open the app | the start screen shows again (a new window) |
+| `portal.ai-ask.existing-start` | portal | As an existing Starter person who never answered, open the app | the start screen shows once (approach a) |
+| `portal.ai-ask.after-turn-off` | portal | Turn AI off in You › App; open a half-read review the same day; move the clock 30 days; open it again | no ask in the 30 days; then the review line |
+| `portal.ai-ask.yes-never-asked` | portal | Agree from the review line; open Home 14 days later | no ask while AI is on |
 | `portal.receipts.ai-starter-fills` (receipts.yaml) | portal | As a Starter person with AI on, upload a receipt the OCR half-reads | the fields fill «From the receipt — check it»; switch row «1 من 3 هذا الأسبوع» |
-| `portal.receipts.ai-starter-limit` | portal | Upload a fourth half-read receipt in the same week | fields stay empty; one line «انتهت قراءات هذا الأسبوع · تتجدّد الأحد …» and See plans |
+| `portal.receipts.ai-starter-limit` | portal | Upload a fourth half-read receipt in the same week | fields stay empty; one quiet line «انتهت قراءات هذا الأسبوع · تتجدّد الأحد …» and See plans |
+| `portal.cheques.ai-ask-review` (cheques.yaml) | portal | AI off, read a cheque photo with a blurred number | the review line shows in the cheque drawer; no AI read before Read |
 | `portal.receipts.ai-no-consent-no-read` | portal | As a Solo person with AI off, upload a half-read receipt and read a cheque photo | no AI read on either (no AI_READ counted) |
 | `ios.signup.ai-agree` | phone | New install, sign in, private path, three screens, agree | on; Capture |
-| `ios.signup.ai-later` | phone | Business path, Not now | off; asked once more after 7 days on Home |
-| `ios.receipts.ai-starter-limit` | phone | Fourth half-read receipt in a week on Starter | empty fields and the reset line |
-| `ios.cheques.ai-needs-consent` | phone | Scan a cheque with a blurred number while AI is off | fields empty, no AI read |
+| `ios.signup.ai-later` | phone | Business path, Not now; 3 days later a half-read receipt; Not now; 14 days later open Home | the review line, then the Home sheet with the count; never the same approach twice |
+| `ios.receipts.ai-starter-limit` | phone | Fourth half-read receipt in a week on Starter | empty fields and the quiet reset line |
+| `ios.cheques.ai-needs-consent` | phone | Scan a cheque with a blurred number while AI is off | fields empty, no AI read, the review line |
 
-`paths` cover: `signupPath.ts`, `SetupPage.tsx`, `SignupAiStep.tsx`, `ReceiptAiAskMoment.tsx`, `ReceiptReview`,
+`paths` cover: `signupPath.ts`, `SetupPage.tsx`, `SignupAiStep.tsx`, `ReceiptAiStartMoment.tsx`,
+`ReceiptAiHomeMoment.tsx`, `ReceiptAiOffer.tsx`, `ReceiptReview`, the cheque confirm drawer,
 `ReceiptAiSwitchRow.tsx`, and the phone files named in 4.3. Tier `secondary` for all (AI is optional).
 
 ## 11. Cost estimate (Starter, 3 AI reads a week, per active person, per year)
@@ -335,40 +418,53 @@ shows how often Starter hits the 3.
 
 ## 12. Build order
 
-1. **Server** (one branch, Opus or Sonnet builder):
-   S1 limits field + validator + schemas → S2 `usage/week.ts`, migration, `record(…, weekCap)` (Prisma + local twin)
-   → S3 gate/meter/view/opt-in + cheque consent fix → S4 prompt key, moment entry, eligibility, migration data step →
-   S5 analytics contract + `ai_read_limit_reached`. Checks: server typecheck, lint, `openapi:check`, `npm --prefix
-   server test`, root suite (root imports server code).
-2. **Portal:** P1 setup step → P2 moment → P3 limit line + weekly count → P4 switch analytics; i18n ar/en/he (draft →
-   arabic-copy-pass); `release-qa lint`; specs pass once.
+1. **Server** (one branch; the builder starts with the cheque consent fix, answer 7):
+   S3a cheque consent fix → S1 limits field + validator + schemas → S2 `usage/week.ts`, migration, `record(…,
+   weekCap)` (Prisma + local twin) → S3 gate/meter/view/opt-in → S4 `windowDays` in the policy, `receiptAi` key,
+   `receipt-ai-ask.ts`, three moment entries, eligibility, offer folded in → S5 analytics contract +
+   `ai_read_limit_reached`. Checks: server typecheck, lint, `openapi:check`, `npm --prefix server test`, root suite
+   (root imports server code).
+2. **Portal:** P1 start step (signup + existing-person start) → P2 review approach (receipts, cheques) → P3 Home
+   drawer → P4 limit line + weekly count → P5 switch analytics; i18n ar/en/he (draft → arabic-copy-pass);
+   `release-qa lint`; specs pass once.
 3. **Operator console:** the limits editor shows `aiReadsPerWeek` (wherever MUT-951's editor lives; it renders
    `LIMIT_FIELDS`, so likely the label only).
-4. **Phone:** F1 → F2 → F3 → F4 (Flutter repo, its own worktree).
+4. **Phone:** F1 → F2 → F3 → F4 → F5 (Flutter repo, its own worktree).
 5. **QA:** the scenarios in section 10, portal then phone, on the shared simulators per the QA standard.
 
 ## 13. Decisions for Basel
 
-1. **Weekly window: calendar week from Sunday 00:00 (Israel time).** Recommended: yes. Race-free like the month, one
-   reset day to show, worst burst 6 reads.
-2. **Starter: 3 a week, monthly ceiling 18 so the week is the only number people see.** Recommended: yes. One limit
-   to explain, still operator-editable.
-3. **Starter gets the Sonnet second look like paying plans.** Recommended: yes. A taste should show the real quality;
-   ≈ $0.60 vs $0.11 per active person a year.
-4. **Not now asks once more after 7 days, on Home; a second Not now ends it.** Recommended: 7 days. Long enough not
-   to nag, short enough that they still remember the first scan.
-5. **The onboarding step is the last step of both signup paths (after the business form, after the receipt tour).**
-   Recommended: yes. It sits next to scanning, where the choice makes sense.
-6. **First opt-in backfill on Starter reads at most the week's room (3).** Recommended: yes. Same rule as today,
-   bounded by the new window.
-7. **Cheque AI reads require the person's consent (fix the gap found in planning).** Recommended: fix in this ticket.
-   Today a paid person who never agreed has cheque photos sent to the AI.
-8. **Keep agreement v2's wording (it names receipts and invoices; cheques and statements are read under it too).**
+Answered 2026-12-14 (Basel, through the coordinator):
+
+1. **Weekly window: calendar week from Sunday 00:00 Israel time.** Yes.
+2. **Starter: 3 a week, monthly ceiling 18.** Yes.
+3. **Starter gets the Sonnet second look.** Yes.
+4. **Up to three asks, each a different approach** (changed). Planned as (a) start step → (b) the review of a
+   document with a gap → (c) the Home drawer with the person's count; gaps 3 and 14 days (§4.1 S4).
+5. **No permanent "never ask"; at most 3 asks per person per rolling 12 months from the first ask** (changed). One
+   counter with point 4; a person with AI on is never asked; no data migration marks anyone.
+6. **Starter's first turn-on backfill is capped at the week's room.** Yes.
+7. **Fix the cheque AI consent gap in this ticket, first.** Yes.
+8. **Wireframe: A + C**: A's drawer for the start step and Home, C's in-review ask as approach (b), A's quiet line for
+   the limit (`option-ac.html`). Banner not used: the limit is not an error and needs no action, so the quiet line
+   follows the minimal-copy rule; no reason found for the banner.
+
+Still open (each with a recommended default; the build goes ahead with the default unless Basel says otherwise):
+
+9. **Keep agreement v2's wording** (it names receipts and invoices; cheques and statements are read under it too).
    Recommended: keep, no version bump now; add "cheques and statements" at the next legal wording change.
-9. **`ai_read_limit_reached` is sent by the API, once per payer per week (or month).** Recommended: API. Reads run in
-   jobs, so the clients miss most limit hits.
-10. **People who turned AI off, or answered the review offer's Not now, are never prompted.** Recommended: yes.
-    They already answered.
-11. **Over-cap gift never lifts AI reads (unchanged, 2026-12-02).** Recommended: keep.
-12. **Wireframe: A, B or C** (`.claude/designs/mut-1647-wireframes/index.html`). Recommended: **A**. Reuses the
-    consent drawer people already know, no new component.
+10. **`ai_read_limit_reached` is sent by the API**, once per payer per week (or month). Recommended: API. Reads run in
+    jobs, so the clients miss most limit hits.
+11. **Over-cap gift never lifts AI reads** (unchanged, 2026-12-02). Recommended: keep.
+12. **New: 30 days of quiet after someone turns AI off in Settings.** Recommended: 30 days. Asking right after a
+    deliberate "off" reads as not listening; it still counts within the 3 a year.
+13. **New: the gaps between asks.** Recommended: (a)→(b) at least 3 days, (b)→(c) at least 14 days, and (c) goes
+    before (b) when no document with a gap turns up within 30 days. The review ask needs a real gap; Home should
+    not follow it too soon.
+14. **New: existing people's approach (a) is a one-time start screen** on their first app open after release, and a
+    new 12-month window starts again at (a). Recommended: yes. It is the "ask at start" for people who signed up
+    before this.
+15. **New: the old review offer is folded into approach (b)** (its own Not now no longer exempts anyone).
+    Recommended: yes. One ask system instead of two that could both show.
+16. **New: `ai_consent_answered` gets an `approach` property** (start / review / home) beside the ticket's `at`.
+    Recommended: yes. It shows which approach earns the yes.
