@@ -2,7 +2,7 @@ import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
-import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
+import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, EXPIRED_MARK, PAYMENT_REQUEST_NOTICE, QUOTE_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
@@ -23,8 +23,10 @@ export interface PdfRenderOptions {
   /** MUT-1618: the signature and stamp images the document's own snapshot names (loaded by the caller, like the logo). */
   signatureImage?: Uint8Array | null;
   stampImage?: Uint8Array | null;
-  /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). */
+  /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). MUT-1975: a quote's too. */
   cancelledAs?: number | null;
+  /** MUT-1975: a quote's copy produced after its valid-until date (the profile's day) prints the expired mark. */
+  expired?: boolean;
 }
 
 export interface LabelValue {
@@ -225,6 +227,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
+  // MUT-1975 (ADR-567): until when a quote stands.
+  if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);
@@ -249,10 +253,14 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const grandKind = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
+  const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
+  // MUT-1975 (ADR-567): a quote's notice; a copy after its valid-until date adds the expired mark. Never its conversions (N7).
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
-      ? [PAYMENT_REQUEST_NOTICE[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
-      : null;
+      ? [PAYMENT_REQUEST_NOTICE[language], ...cancelled].join(' · ')
+      : doc.docType === 'QUOTE'
+        ? [QUOTE_NOTICE[language], ...(options.expired ? [EXPIRED_MARK[language]] : []), ...cancelled].join(' · ')
+        : null;
   const payment = paymentRows(doc, l, money);
   return {
     language,
