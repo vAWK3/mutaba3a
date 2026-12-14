@@ -127,7 +127,7 @@ function PayslipCell({ door, employee, month, payslip }: { door: PayrollDoor; em
 
   return (
     <span className="hp-emp-cell" data-testid={`payslip-cell-${employee.id}`} data-problem={problem || undefined}>
-      {payslip ? <span className="hp-emp-chip hp-emp-chip--confirmed">{t('hosted.employees.payroll.filed')}</span> : <span className="hp-emp-chip hp-emp-chip--pending">{t('hosted.employees.payroll.missing')}</span>}
+      {payslip ? <span className={`hp-emp-chip hp-emp-chip--${payslip.salary ? (payslip.salary.paid ? 'paid' : 'unpaid') : 'confirmed'}`}>{t(payslip.salary ? (payslip.salary.paid ? 'hosted.employees.payslips.paid' : 'hosted.employees.payslips.unpaid') : 'hosted.employees.payroll.filed')}</span> : <span className="hp-emp-chip hp-emp-chip--pending">{t('hosted.employees.payroll.missing')}</span>}
       <input
         ref={input}
         type="file"

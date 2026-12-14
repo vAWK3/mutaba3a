@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateEmployeeRequest, type EmployeeSummary, type Payslip, type Employee, type PayrollChecklistItem, type PayrollDoor, type UpdateEmployeeRequest } from '../api/client';
+import { api, ApiError, type CreateEmployeeRequest, type EmployeeSummary, type Payslip, type Employee, type PayrollChecklistItem, type PayrollDoor, type UpdateEmployeeRequest } from '../api/client';
 import { profileKey } from '../session/me';
 import { putToSignedUrl } from './receiptUpload';
 
@@ -113,6 +113,36 @@ export async function uploadPayslipFile(door: PayrollDoor, employeeId: string, m
 export function useUploadPayslip(door: PayrollDoor, employeeId: string) {
   const refetch = useRefetchPayroll(door);
   return useMutation({ mutationFn: ({ month, file }: { month: string; file: File }) => uploadPayslipFile(door, employeeId, month, file), onSuccess: () => refetch(employeeId) });
+}
+
+/**
+ * MUT-1575 (ADR-559): a payslip's proposed pay. The read waits for the scan (422 ATTACHMENT_NOT_READY, tried again every
+ * two seconds for half a minute); any other failure leaves no proposal and the person types the amount. Never kept
+ * (gcTime 0): the amount is a proposal, and it is never logged.
+ */
+export function usePayslipReading(door: PayrollDoor, employeeId: string, payslipId: string) {
+  return useQuery({
+    queryKey: profileKey(door.profileId, 'payroll', doorKey(door), 'payslip-reading', payslipId),
+    queryFn: () => api.readPayslip(door, employeeId, payslipId),
+    retry: (count, failure) => count < 15 && failure instanceof ApiError && failure.status === 422,
+    retryDelay: 2000,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useLinkPayslipExpense(door: PayrollDoor, employeeId: string) {
+  const refetch = useRefetchPayroll(door);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payslipId, expenseId }: { payslipId: string; expenseId: string }) => api.linkPayslipExpense(door, employeeId, payslipId, expenseId),
+    onSuccess: () => {
+      refetch(employeeId);
+      // The expense it made or proved changes the books' lists.
+      void queryClient.invalidateQueries({ queryKey: profileKey(door.profileId) });
+    },
+  });
 }
 
 export function useWithdrawPayslip(door: PayrollDoor, employeeId: string) {

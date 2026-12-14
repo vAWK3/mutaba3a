@@ -55,7 +55,7 @@ import { OfficeSetupDrawer } from './OfficeSetupDrawer';
 import { useManagerChoices } from '../../data/clientManagerQueries';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
-import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
+import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
@@ -781,6 +781,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                 return (
                   <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} search={{ view: 'payroll', month: payslips.month } as never} className="hp-desk-payslips" data-complete={count.done >= count.of || undefined}>
                     {t('hosted.employees.payroll.count', { n: String(count.done), total: String(count.of) })}
+                    {paidCount(payslips.by.get(row.client.profileId)) > 0 && ` · ${t('hosted.desk.paidCount', { n: String(paidCount(payslips.by.get(row.client.profileId))) })}`}
                   </Link>
                 );
               },

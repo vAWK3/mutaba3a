@@ -160,6 +160,11 @@ describe('what the page is', () => {
 describe('MUT-1422: the expense gaps', () => {
   const bill = { billId: id(900), vendor: 'Ramallah Print House', amountMinor: '58500', currency: 'ILS', dueOn: '2026-11-20', paidOn: '2026-11-25' };
 
+  it('R16 (MUT-1575): a Salaries expense with no payslip, grouped with the missing documents, opens the Employees', () => {
+    const row = rowOf(finding({ rule: 'R16', confidence: 'SUGGESTED', action: 'ADD_PAYSLIP', actionArgs: { expenseId: E(1), month: '2026-11' }, expenseIds: [E(1)] }, 16), subjects);
+    expect(row).toMatchObject({ kind: 'noreceipt', cause: { key: 'R16' }, action: { type: 'addPayslip', expenseId: E(1), month: '2026-11', labelKey: 'act.R16' } });
+  });
+
   it('R10: the expense whose payment was left open opens its drawer, grouped under How was it paid?', () => {
     const row = rowOf(finding({ rule: 'R10', confidence: 'SUGGESTED', action: 'ANSWER_PAID_WITH', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 10), subjects);
     expect(row).toMatchObject({ kind: 'paywith', cause: { key: 'R10' }, action: { type: 'expense', expenseId: E(1), labelKey: 'act.R10' } });

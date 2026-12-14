@@ -73,6 +73,7 @@ export type ChecklistGroup = Schemas['ChecklistGroup'];
 export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest'];
 export type UpdateEmployeeRequest = Schemas['UpdateEmployeeRequest'];
 export type Payslip = Schemas['Payslip'];
+export type PayslipReading = Schemas['PayslipReading'];
 export type PayrollDownload = Schemas['PayrollDownload'];
 export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
 export type UploadLinkCreated = Schemas['UploadLinkCreated'];
@@ -2025,6 +2026,10 @@ export const api = {
     request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
   completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
     request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
+  /** MUT-1575 (ADR-559): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
+  readPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<PayslipReading>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/read`),
+  linkPayslipExpense: (door: PayrollDoor, employeeId: string, payslipId: string, expenseId: string) =>
+    request<Payslip>('PUT', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/expense`, { body: { expenseId } }),
   withdrawPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}`),
   /** MUT-996: the desk's read: per readable client, the employees active in the month and how many have a payslip. No `month` = the server's (previous month until the 15th). */
   payrollMonthStatus: (month: string | undefined, signal?: AbortSignal) => request<PayrollMonthStatus>('GET', '/v1/clients/payroll/month-status', { query: { month }, signal }),

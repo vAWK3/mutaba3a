@@ -10,7 +10,7 @@ export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'bill
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -41,7 +41,7 @@ export interface Side {
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
 export interface Cause {
-  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R14' | 'R3' | 'R4' | 'same' | 'close';
+  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R14' | 'R16' | 'R3' | 'R4' | 'same' | 'close';
   vars?: Record<string, string>;
 }
 
@@ -58,6 +58,8 @@ export type RowAction =
   | { type: 'writtenOff'; labelKey: string }
   /** MUT-1422 (R11, R12): opens the bill: Pay bill, or the bill with its payment and documents. */
   | { type: 'bill'; labelKey: string; billId: string; pane: 'pay' | null }
+  /** MUT-1575 (R16): opens the profile's Employees, where the payslip is filed and its salary step finds this expense. */
+  | { type: 'addPayslip'; labelKey: string; expenseId: string; month: string }
   /** Files a picked file onto the expense. */
   | { type: 'addReceipt'; labelKey: string; expenseId: string }
   | { type: 'none' };
@@ -196,6 +198,12 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       const extra = str(args.deleteExpenseId) ?? finding.expenseIds[1] ?? '';
       const sides = [expense(extra), expense(keep)];
       return done(sides[0]!, sides, { key: 'R6' }, { type: 'apply', labelKey: 'act.R6' });
+    }
+    case 'R16': {
+      // MUT-1575 (ADR-559): a Salaries expense no payslip proves; filing the payslip attaches it here (same amount, its month).
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      return done(side, [side], { key: 'R16' }, { type: 'addPayslip', labelKey: 'act.R16', expenseId: id, month: str(args.month) ?? '' });
     }
     case 'R9':
       return done(null, [], { key: 'R9' }, { type: 'businessDetails', labelKey: 'act.R9' });

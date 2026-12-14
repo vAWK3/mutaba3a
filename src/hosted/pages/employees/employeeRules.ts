@@ -1,6 +1,7 @@
 import { getLocale } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
-import { ApiError, apiErrorReason, type Employee, type EmployeeSummary, type HostedProfile, type Me, type PayrollChecklistItem } from '../../api/client';
+import { currencyExponent, type Currency } from '../../../lib/utils';
+import { ApiError, apiErrorReason, type Employee, type EmployeeSummary, type HostedProfile, type Me, type PayrollChecklistItem, type PayslipReading } from '../../api/client';
 
 /**
  * MUT-995 (epic MUT-989, ux.md §1-§5): the owner's Employees place, as pure rules so each is a unit test. Who gets the
@@ -211,6 +212,50 @@ export function activeInMonth(employee: Pick<EmployeeSummary, 'startOn' | 'endOn
 /** The month a month-status row sums up as "3/5", or null where the client has no employee that month. */
 export function monthCount(row: { active: number; withPayslip: number } | undefined): { done: number; of: number } | null {
   return row && row.active > 0 ? { done: row.withPayslip, of: row.active } : null;
+}
+
+/** MUT-1575: of the filed payslips, how many have a salary expense that says how it was paid (the desk's month line). */
+export function paidCount(row: { paid?: number | undefined } | undefined): number {
+  return row?.paid ?? 0;
+}
+
+/** MUT-1575 (ADR-559): minor units as the plain decimal an amount field holds ("725000" ILS becomes "7250.00"). */
+export function minorToAmountText(minor: string, currency: Currency): string {
+  const exponent = currencyExponent(currency);
+  const digits = minor.replace(/^0+(?=\d)/, '').padStart(exponent + 1, '0');
+  return `${digits.slice(0, digits.length - exponent)}.${digits.slice(digits.length - exponent)}`;
+}
+
+/** MUT-1575: the day a payslip's expense is dated: the month's last day, or today when the month has not ended. */
+export function salaryExpenseDate(month: string, today: string): string {
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  return last < today ? last : today;
+}
+
+/**
+ * MUT-1575: what the confirm step starts from: the read amount (only when one figure was read), the first matching
+ * expense (only while the amount still is the read one), and whether to warn that the month or the name differ.
+ */
+export function salaryStart(reading: Pick<PayslipReading, 'status' | 'netMinor' | 'currency' | 'candidates' | 'monthAgrees' | 'employeeAgrees'> | null) {
+  const amount = reading?.status === 'READ' && reading.netMinor ? minorToAmountText(reading.netMinor, reading.currency as Currency) : '';
+  return { amount, attachTo: reading?.candidates[0]?.expenseId ?? null, check: reading?.monthAgrees === false || reading?.employeeAgrees === false };
+}
+
+/** The candidates the person may still attach to: only while the typed amount is the read one. */
+export function candidatesFor(reading: Pick<PayslipReading, 'netMinor' | 'currency' | 'candidates'> | null, amountText: string): PayslipReading['candidates'] {
+  if (!reading?.netMinor) return [];
+  return minorToAmountText(reading.netMinor, reading.currency as Currency) === normalizeAmountText(amountText, reading.currency as Currency) ? reading.candidates : [];
+}
+
+/** "7,250", "7250.5" and "7250.50" are one amount: the typed text as the plain decimal, or '' when it isn't one. */
+export function normalizeAmountText(text: string, currency: Currency): string {
+  const clean = text.trim().replace(/[,\s]/g, '');
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(clean);
+  if (!m) return '';
+  const exponent = currencyExponent(currency);
+  const fraction = (m[2] ?? '').padEnd(exponent, '0');
+  if (fraction.length > exponent) return '';
+  return `${m[1]!.replace(/^0+(?=\d)/, '')}.${fraction}`;
 }
 
 /** The payslip of `month` among an employee's payslips, or undefined (a live one: the list holds live files only). */

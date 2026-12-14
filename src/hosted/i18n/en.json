@@ -1687,7 +1687,8 @@
         "R4": "No receipt",
         "same": "Same amount",
         "close": "Close amount",
-        "R9": "Business type not set"
+        "R9": "Business type not set",
+        "R16": "No payslip"
       },
       "act": {
         "R10": "Answer",
@@ -1704,7 +1705,8 @@
         "R7c": "Choose category",
         "R7v": "Choose vendor",
         "R7vat": "Add VAT",
-        "R9": "Set"
+        "R9": "Set",
+        "R16": "Add payslip"
       },
       "r8": {
         "here": "This profile",
@@ -5845,6 +5847,7 @@
       },
       "viaLink": "Via your link",
       "payslipsLine": "Payslips {month}: {n} of {total}",
+      "paidCount": "{n} paid",
       "trial": {
         "title": "Free trial",
         "titlePlan": "Free trial · {plan}",
@@ -7421,7 +7424,21 @@
         "checking": "Checking file",
         "upload": "Upload payslip",
         "withdraw": "Withdraw",
-        "month": "Month"
+        "month": "Month",
+        "paid": "Paid",
+        "unpaid": "Unpaid",
+        "addSalary": "Add salary"
+      },
+      "salary": {
+        "reading": "Reading",
+        "amount": "Net pay",
+        "check": "Check the month and the name",
+        "match": "Salary expense",
+        "attach": "Attach to {date}",
+        "create": "New expense",
+        "amountMissing": "Enter the amount",
+        "confirm": "Confirm",
+        "later": "Later"
       },
       "payroll": {
         "tab": "Payroll",

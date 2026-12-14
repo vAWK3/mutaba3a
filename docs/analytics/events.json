@@ -1,5 +1,5 @@
 {
-  "version": "2.153.0",
+  "version": "2.154.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1423,6 +1423,28 @@
       "description": "MUT-996 / MUT-997: the accountant filed a payslip (the server answered 200). Never the month, the employee or the file.",
       "properties": {
         "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." }
+      }
+    },
+    "payroll_payslip_read": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1575 (epic MUT-989, ADR-559): a filed payslip was read for its net pay (the server answered 200). Never the amount, the month, the employee or the file.",
+      "properties": {
+        "status": { "type": "enum", "values": ["read", "unsure", "none"], "description": "One net pay found, several different figures, or nothing readable (the person types it)." }
+      }
+    },
+    "payroll_salary_expense_confirmed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1575 (ADR-559): the person confirmed the salary expense of a payslip (the server linked it, 200). Never the amount, the month or the employee.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["created", "attached"], "description": "A new expense was made, or an existing Salaries expense was attached." },
+        "how_paid": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer to How was it paid?; unpaid = Not paid yet, none = not asked (attached)." }
+      }
+    },
+    "payroll_payslip_ask_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1575 (ADR-559): the person opened the payslip filing from a Salaries expense that asks for its payslip. Never the expense, the amount or the employee.",
+      "properties": {
+        "source": { "type": "enum", "values": ["books_check"], "description": "Where the ask was shown." }
       }
     },
     "payroll_bulk_confirmed": {

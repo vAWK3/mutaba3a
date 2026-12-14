@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { monthCount, monthName } from '../employees/employeeRules';
+import { monthCount, monthName, paidCount } from '../employees/employeeRules';
 import type { AccountantClientWithStats } from '../../api/client';
 import { ViaLinkBadge } from './DeskBadge';
 import { TrialBadge } from './DeskTrial';
@@ -24,7 +24,7 @@ interface DeskListProps {
   label: string;
   onContact: (row: DeskRow) => void;
   /** MUT-996: the month's payslip counts by client profile, where payroll is on and some client has an employee. */
-  payslips?: { month: string; by: ReadonlyMap<string, { active: number; withPayslip: number }> } | null;
+  payslips?: { month: string; by: ReadonlyMap<string, { active: number; withPayslip: number; paid?: number }> } | null;
   /** MUT-1408: the matched value to show under a client's name while a search is on. */
   hints?: ReadonlyMap<string, string | null>;
 }
@@ -78,7 +78,7 @@ function DeskListRow({ row, item, now, onContact, payslips, hint }: { row: DeskR
         {overdueBills > 0 && <div className="hp-desk-cant hp-desk-list-sub">{tp('hosted.desk.overdueBills', overdueBills)}</div>}
         {writtenOffInvoiced > 0 && <div className="hp-desk-cant hp-desk-list-sub">{t('hosted.desk.writtenOffInvoiced', { count: writtenOffInvoiced })}</div>}
         {slips && payslips && (
-          <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}</div>
+          <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}{paidCount(payslips.by.get(row.client!.profileId)) > 0 && ` · ${t('hosted.desk.paidCount', { n: String(paidCount(payslips.by.get(row.client!.profileId))) })}`}</div>
         )}
       </div>
       <DeskPill pill={pill} />

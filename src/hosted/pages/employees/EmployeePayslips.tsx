@@ -2,17 +2,17 @@ import { useId, useRef, useState } from 'react';
 import { DateField } from '../../../components/ui/DateField';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { ApiError, api, type Employee, type PayrollDoor } from '../../api/client';
+import { ApiError, api, type Employee, type PayrollDoor, type Payslip } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { openPayrollDownload, usePayslips, useUploadPayslip, useWithdrawPayslip } from '../../data/payrollQueries';
+import { SalaryStep } from './SalaryStep';
 import { todayInZone } from '../../format/dates';
 import { PAYSLIP_FILE_MAX_BYTES, fileProblem, isPayrollMonth, monthLabel, payrollMonthOf } from './employeeRules';
 
 /**
- * MUT-995 / MUT-996: the Payslips part, newest month first. The owner reads and downloads; only the accountant files
- * (`canFile`): a month and a PDF (at most 5 MB), a second file for the same month replaces the first (the earlier one
+ * MUT-995 / MUT-996: the Payslips part, newest month first. The owner and the accountant file alike (MUT-1575, `canFile`): a month and a PDF (at most 5 MB), a second file for the same month replaces the first (the earlier one
  * stays in the audit trail), and Withdraw takes one back. A file still being scanned (MUT-56) says "Checking file".
  */
 export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoor; employee: Employee; canFile: boolean }) {
@@ -20,6 +20,8 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
   const showToast = useToast();
   const query = usePayslips(door, employee.id);
   const withdraw = useWithdrawPayslip(door, employee.id);
+  // MUT-1575: the payslip whose salary step is open (just filed, or Add salary on a row).
+  const [stepFor, setStepFor] = useState<Payslip | null>(null);
   if (query.isError) return <Unreachable onRetry={() => void query.refetch()} />;
   if (!query.data) return <Skeleton />;
   const rows = [...query.data.items].sort((a, b) => b.month.localeCompare(a.month));
@@ -42,7 +44,8 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
 
   return (
     <>
-      {canFile && <FilePayslip door={door} employee={employee} />}
+      {canFile && !stepFor && <FilePayslip door={door} employee={employee} onFiled={setStepFor} />}
+      {canFile && stepFor && <SalaryStep key={stepFor.id} door={door} employee={employee} payslip={stepFor} onDone={() => setStepFor(null)} />}
       {rows.length === 0 ? (
         <p className="hp-emp-empty">{t('hosted.employees.payslips.empty')}</p>
       ) : (
@@ -51,6 +54,7 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
             <li key={payslip.id} className="hp-emp-item" data-testid={`payslip-${payslip.month}`}>
               <div className="hp-emp-item-head">
                 <span className="hp-emp-item-name">{monthLabel(payslip.month, language)}</span>
+                {payslip.salary && <span className={`hp-emp-chip hp-emp-chip--${payslip.salary.paid ? 'paid' : 'unpaid'}`}>{t(payslip.salary.paid ? 'hosted.employees.payslips.paid' : 'hosted.employees.payslips.unpaid')}</span>}
                 {payslip.scanStatus === 'CLEAN' ? (
                   <Button type="button" variant="secondary" size="sm" onClick={() => void download(payslip.id)}>
                     {t('hosted.employees.payslips.download')}
@@ -61,6 +65,11 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
               </div>
               {canFile && (
                 <div className="hp-emp-actions">
+                  {!payslip.salary && payslip.scanStatus === 'CLEAN' && (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setStepFor(payslip)}>
+                      {t('hosted.employees.payslips.addSalary')}
+                    </Button>
+                  )}
                   <Button type="button" variant="ghost" size="sm" onClick={() => void take(payslip.id)}>
                     {t('hosted.employees.payslips.withdraw')}
                   </Button>
@@ -75,7 +84,7 @@ export function EmployeePayslips({ door, employee, canFile }: { door: PayrollDoo
 }
 
 /** One month and one PDF for this employee (the accountant's single upload; MUT-997 adds the bulk one). */
-function FilePayslip({ door, employee }: { door: PayrollDoor; employee: Employee }) {
+function FilePayslip({ door, employee, onFiled }: { door: PayrollDoor; employee: Employee; onFiled: (payslip: Payslip) => void }) {
   const { t } = useLanguage();
   const ids = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -96,8 +105,9 @@ function FilePayslip({ door, employee }: { door: PayrollDoor; employee: Employee
     }
     setProblem(null);
     try {
-      await upload.mutateAsync({ month, file });
+      const filed = await upload.mutateAsync({ month, file });
       void trackPortal('payroll_payslip_uploaded', { mode: 'single' });
+      onFiled(filed);
     } catch (failure) {
       setProblem(failure instanceof ApiError && failure.status >= 400 && failure.status < 500 ? 'month' : 'unreachable');
     }

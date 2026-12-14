@@ -1,3 +1,12 @@
+## 2026-12-14 - MUT-1575: file a payslip, read its pay into a salary expense, say how it was paid (server + portal; ADR-559; epic MUT-989)
+- Why: Basel (2026-12-09/10, pilot): the owner files payslips, the net pay becomes a Salaries expense that says how it was paid, a Salaries expense with no payslip asks for one, and a month reads Paid or Unpaid.
+- Owner files: `assertAccountantAction` removed; start, complete and withdraw answer the owner and co-owner on `/v1/profiles/{id}/payroll` as the accountant on `/v1/clients/{id}/payroll`.
+- `POST …/payslips/{id}/read`: pdfjs on the PDF text layer in memory (no OCR, no model; `payroll/payslip-reader.ts`), net pay in minor units of the profile currency, the month, `employeeAgrees`, and up to 5 Salaries expense candidates (same amount, month or next, unlinked). A proposal only; audit `payroll.payslip.read` carries the status code. Scanned PDF = NONE.
+- `PUT …/payslips/{id}/expense`: links the payslip to an expense (one live payslip per expense; 409 EXPENSE_ALREADY_LINKED). Migration `20261214150000_mut1575_payslip_expense` (`payslips.expenseId`, partial unique index). A replacement payslip inherits the link. Payslip view gains `salary {expenseId, paid}`; desk month status gains `paid`.
+- Books check R16 `ADD_PAYSLIP` (ENGINE_VERSION 7): a Salaries expense no live payslip proves; R4 and Needs receipt step aside for it. Runs while PAYROLL is on (R15 still needs FORM_101).
+- Portal: Payslips part files for the owner too, then one salary step (amount, match or new, How paid, Confirm / Later); Paid / Unpaid chips and a desk "n paid"; Books check R16 row opens Employees.
+- Events (contract 2.154.0): `payroll_payslip_read`, `payroll_salary_expense_confirmed`, `payroll_payslip_ask_opened`. API 1.431.0-mut1575. The phone is a follow-up Flutter ticket.
+
 ## 2026-12-14 - MUT-1970: one business identity across the suite (server; ADR-557, behind ONE_BUSINESS_IDENTITY)
 - Why: Basel (2026-12-14): an owner enters business details once, in any app, and every app shows the same details; partner apps read from MTB3A and write only through it; Malafat's brand overlay stops overriding the address and legal identity.
 - Scopes `business:read` / `business:write` (vocabulary + MALAFAT and MTHOOL optional sets; `partnerHoldsScope`).
