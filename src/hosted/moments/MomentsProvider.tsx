@@ -16,6 +16,7 @@ import { trialWelcomeOfferPending } from '../session/trialWelcomeOffer';
 import { destinationOf } from '../shell/destinations';
 import { usePilotMilestones } from '../data/pilotMilestoneQueue';
 import { pilotRecapSheetOf } from '../data/pilotEnd';
+import { receiptAiAskIs } from '../data/receiptAi';
 import { usePilot, usePilotStarter } from '../data/pilotQueries';
 import { blockedByDeepLink, entryOf, landingOf, leftLanding } from './momentLanding';
 import { recordNotSeen, recordShown } from './momentLedger';
@@ -101,6 +102,8 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
     pilotStarterDue: !local && starter.sheet !== null,
     pilotQueued,
     saving,
+    receiptAiStart: !local && receiptAiAskIs(me, 'start'),
+    receiptAiHome: !local && receiptAiAskIs(me, 'home'),
   };
 }
 
