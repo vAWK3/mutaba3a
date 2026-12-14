@@ -1,6 +1,6 @@
 # MUT-1975: Quote (הצעת מחיר) as an issued non-tax document that converts to an invoice
 
-**Status:** Design brief, revised on 2026-12-14 after Basel's answers (section 16). Option A is chosen; amend at convert and partial conversion are now in scope. The new decisions in 16.2 still wait for him. Nothing is built.
+**Status:** Design brief, revised on 2026-12-14 after Basel's answers (section 16; N1-N8 answered in 16.2, N6 and the Starter reading unconfirmed). Option A is chosen; amend at convert and partial conversion are in scope. **Server built** (both slices, 16.3 lists what changed); portal and phone not yet.
 
 **Epic:** MUT-1588 (Quotes and more document types). This brief is the spike MUT-1603's deliverable and replaces MUT-671's build scope (closed as a duplicate). MUT-2010 (the customer accepts from a link) builds on it.
 
@@ -8,7 +8,7 @@
 - Wireframes: `.claude/designs/mut-1975-wireframes/index.html` (option A, portal and phone, Arabic RTL; B and C are kept as files but are no longer offered).
 - Test plan: `mut-1975-quote-tests.md`.
 
-**Proposed ADR-567** (renumber at merge if 567 is taken): "A quote is an issued non-tax document outside every tax file. It converts in shares into payment requests, tax invoices or invoice-receipts until it is covered, and each conversion is an insert-only record of what was quoted, what was issued and why it differed."
+**ADR-568** (renumbered: MUT-1647 took 567): "A quote is an issued non-tax document outside every tax file. It converts in shares into payment requests, tax invoices or invoice-receipts until it is covered, and each conversion is an insert-only record of what was quoted, what was issued and why it differed."
 
 ---
 
@@ -294,7 +294,7 @@ Businesses send a price offer (הצעת מחיר / عرض سعر) before the wor
 **What the phone needs**
 - **Model:** `IssuedDocType.quote`. Every exhaustive switch (`issued_pdf.dart` labels, `analyticsDocTypeOf`) handles it, and the compiler finds them.
 - **Data:** `QuoteFacts` with its conversions; `IssueStart.fromQuote`.
-- **Issue screen:** a Valid until row; the Quote `TypeCard` («ليس مستنداً ضريبياً»).
+- **Issue screen:** a Valid until row; the Quote `TypeCard` («ليس مستندًا ضريبيًا»).
 - **Convert:**
   - a **convert sheet**: target (only if more than one), then How much (Full · Percent · Amount, with the remaining line);
   - then the issue screen with editable lines;
@@ -441,7 +441,7 @@ Minimal copy: states, labels and actions. Dates use Levantine months via `getLoc
 | Key (portal; phone ARB camelCase) | ar (DRAFT) | en | he |
 |---|---|---|---|
 | `hosted.issue.types.QUOTE` / `issueDocQuote` | عرض سعر | Quote | הצעת מחיר |
-| `hosted.issue.notTaxDocumentNote` / `quoteNotTax` | ليس مستنداً ضريبياً. | Not a tax document. | אינו מסמך מס. |
+| `hosted.issue.notTaxDocumentNote` / `quoteNotTax` | ليس مستندًا ضريبيًا. | Not a tax document. | אינו מסמך מס. |
 | `hosted.issue.validUntil` / `quoteValidUntil` | ساري حتى | Valid until | בתוקף עד |
 | `hosted.issue.quote.until` | حتى {date} | Until {date} | עד {date} |
 | `…status.EXPIRED` | منتهي | Expired | פג תוקף |
@@ -576,13 +576,26 @@ These run on the shared simulators (phone, plus tablet in portrait and landscape
 6. **D-B6 Editing:** quotes are immutable. To revise, use Similar, then cancel the old one.
 7. **D-B7 Targets:** tax invoice, payment request and tax invoice-receipt. An exempt dealer gets a payment request (see N6).
 
-### 16.2 New decisions raised by the answers (recommended default first)
+### 16.2 Answered (Basel, 2026-12-14, through the coordinator)
 
-1. **N1 What a partial conversion's lines are.** **One share line** («50% من عرض السعر QT-0007»), split only by VAT treatment, rather than every quote line scaled by 50%. It is how advances are billed, and quantities like 0.5 × "5-page website" read oddly. The person can still edit it.
-2. **N2 What the remainder's lines are after an earlier share.** **One "Remaining balance of quote QT-0007" line**, not the full lines minus the advances. Listing and deducting is MUT-669's final invoice and needs the accountant's answer first.
-3. **N3 How coverage counts when the price was amended.** **By the share the person chose** (All, 50% or an amount), not by the issued total. A negotiated discount then closes the quote instead of leaving a phantom remainder. The difference is in the record as delta and outcome.
-4. **N4 Partial credit note on a converted invoice.** **It keeps its whole share.** Only a full credit (or a cancelled payment request) gives the share back, so there are no fractional shares to reason about.
-5. **N5 Cancelling a partly converted quote.** **Allowed.** It closes the remainder and keeps the issued shares. It's the honest way to say "the rest of the job won't happen".
-6. **N6 Exempt dealer, paid on the spot.** **Targets: payment request and receipt (400).** A receipt is the exempt dealer's counterpart of the invoice-receipt in our own dealer rules (`entryTypes.received`), and it keeps "paid on the spot" for everyone.
-7. **N7 Who sees the outcome and note.** **Members and the accountant (read), never the PDF or the customer.** It's the business's negotiation record, and the accountant may need it to understand a price change.
-8. **N8 Percent precision.** **Up to 2 decimals (12.5%); the amount is rounded half up to the agora.** That covers real deposit terms without odd remainders. The last conversion (All) always takes the exact remainder.
+1. **N1 yes.** A partial share is one line («50% من عرض السعر QT-0007»), split only by VAT treatment (one line per treatment, in the quote's proportion, largest remainder).
+2. **N2 yes.** The rest after a share is one "Remaining balance of quote QT-0007" line. **Addition from Basel:** the advances and the remainder must read correctly on the client's existing statement (כרטסת). What the statement already showed: each share's document on its own line (a payment request or tax invoice on the Owed line it posts, an invoice-receipt or receipt on its Owed and Received lines), with its type and number. What was missing and is added (server, `statements/tags.ts`): each such document's tag names its quote (`fromQuote: { id, number: "QT-0007", percent }`), so the card reads quote → advances → remainder with no MUT-669 deduction invoice. The quote itself never appears (it posts nothing). The portal's StatementDrawer shows the reference with the portal slice.
+3. **N3 yes.** A share counts as the share chosen (All, a percent, an amount), never the issued total.
+4. **N4 yes.** A partial credit note keeps the whole share; only a full credit, or a cancelled payment request, returns it.
+5. **N5 yes.** Cancelling a partly converted quote closes what is left and keeps the issued shares. A fully converted quote has nothing to cancel (409 QUOTE_CONVERTED).
+6. **N6 not answered.** The recommended default is built: an exempt dealer converts to a payment request **or a receipt (400)**. **Default, unconfirmed.**
+7. **N7 yes.** Members and the accountant read the outcome and note; never the PDF or the customer.
+8. **N8 yes.** Up to 2 decimals; the share rounds half up to the agora; All takes the exact remainder.
+9. **Starter cap at convert.** A conversion that would be the fourth document of the month is refused with the usual cap-reached path (409 PLAN_LIMIT, upgrade and gift). **Coordinator's reading, unconfirmed.**
+
+### 16.3 What the build changed from this brief (server, 2026-12-14)
+
+- **Numbering.** MUT-1647 took API 1.439.0, analytics 2.160.0, ADR-567 and migration 20261214200000: this ticket is API **1.440.0-mut1975**, analytics **2.161.0**, **ADR-568**, migrations **20261214210000** (enum), **20261214210100** (validUntil, view), **20261214210200** (quote_conversions, view).
+- **A start read.** The drawer needs the lines a conversion starts with before it has any, so the server answers them: `GET /v1/issued-documents/{id}/convert-start?docType&mode&percent&amount` → `{ covers, remainingAfter, start: { lines, discount, pricesIncludeVat } }`. The preview's `fromQuote` answers `{ covers, remainingAfter, amended, deltaPercent }` (deltaPercent is a one-decimal string).
+- **A race code.** A FULL conversion is refused with 409 **QUOTE_CHANGED** when another conversion landed between the read and the issue (its starting lines would have been other ones). Percent and amount shares are re-derived under the quote's lock and answer SHARE_EXCEEDS_REMAINING as designed.
+- **Refusal order.** A target outside `quoteTargets` is answered before the document is composed, so an exempt dealer's tax invoice from a quote reads QUOTE_TARGET_NOT_ALLOWED, not EXEMPT_DEALER_TAX_INVOICE.
+- **Analytics bucket names.** The contract refuses values that start with a digit: `valid_days` is `under_15 | from_15_to_30 | from_31_to_60 | over_60`, `quote_age` is `same_day | under_7 | from_7_to_30 | over_30`.
+- **Share line for an amount.** «جزء من عرض السعر QT-0007» / «חלק מהצעת מחיר QT-0007» / "Part of quote QT-0007" (Arabic draft, for the arabic-copy-pass). No share line names the document type it becomes; type names stay in the labels tables (MUT-2025 glossary).
+- **Events log.** CONVERTED (on a quote, with the document and the share) and FROM_QUOTE (on the converted document), with two portal history keys so the log reads them.
+- **Arabic spelling.** «ليس مستندًا ضريبيًا» (tanween on the letter before the alif, MUT-2026 draft glossary).
+- **Words.** Basel may rename "Convert" to issue-from-quote wording (تحويل / המרה mean currency conversion and bank transfer). The server spells no convert word in anything a person reads except English API error messages; code identifiers, routes and analytics keep `convert`.
