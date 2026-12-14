@@ -3,6 +3,7 @@ import { MAX_ATTACHMENT_BYTES, storageKey } from '../../attachments/rules.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import { ApiError } from '../../errors.js';
 import { formatMoney, type Currency } from '../../money.js';
+import { loadReceiptAiGate, receiptAiGate } from '../../receipts/ai/gate.js';
 import type { ReceiptAiModel } from '../../receipts/ai/model.js';
 import { OcrReadError, type OcrClient } from '../../receipts/ocr-client.js';
 import { scanLimitError } from '../../expenses/receipts-compose.js';
@@ -95,6 +96,10 @@ function filled(ocr: ChequeFields, ai: ChequeFields): ChequeFields {
 async function aiFill(deps: ChequeReadDeps, input: ChequeReadInput, stamp: UsageStamp, readId: string): Promise<ChequeFields | null> {
   const { model, ocr, store } = deps;
   if (!model?.readCheque) return null;
+  // MUT-1647: the AI reads the photo only for an uploader who turned AI reading on (the receipts' consent, the same
+  // gate); not opted in = nothing sent, nothing counted. The model is present only while RECEIPT_AI is on.
+  const verdict = receiptAiGate(await loadReceiptAiGate(store, { organization: input.organization, uploaderUserId: input.userId }, deps.now(), true));
+  if (!verdict.ok && verdict.reason !== 'cap') return null;
   // The AI read counts against the payer's AI-read cap first; at the cap nothing is sent (the fields stay empty).
   const cap = hardCapOf(stamp.plan, 'AI_READS', stamp.caps, stamp.limits) ?? 0;
   const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'FILL', entityKey: readId, organizationId: input.organization.id }, deps.now()), cap);

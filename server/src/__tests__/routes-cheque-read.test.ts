@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { createApp } from '../app.js';
+import { RECEIPT_AI_CONSENT_VERSION } from '../receipts/ai/consent.js';
 import { FakeReceiptAiModel } from '../receipts/ai/fake-model.js';
 import type { ChequeFields } from '../cheques/read/extract.js';
 import { OcrReadError, type OcrClient, type OcrReadInput, type OcrResult } from '../receipts/ocr-client.js';
@@ -59,7 +60,7 @@ class CountingModel extends FakeReceiptAiModel {
   }
 }
 
-async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boolean } = {}) {
+async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boolean; optIn?: boolean } = {}) {
   const store = new MemoryLedgerStore();
   const logs: string[] = [];
   const ocr = new FakeOcr();
@@ -85,6 +86,8 @@ async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boole
   const created = await provisionUser(app, { email, displayName: 'Rana Saleh', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
   // The payer's plan: Solo, which has AI reads.
   expect((await app.request('/admin/v1/billing/grants', json({ userId: created.user.id, tier: 'SOLO', reason: 'MUT-1478 test' }, admin))).status).toBe(201);
+  // MUT-1647: the AI reads a cheque only for a person who turned AI reading on (the receipts' consent).
+  if (options.optIn !== false) await store.users.setReceiptAi(created.user.id, { version: RECEIPT_AI_CONSENT_VERSION }, clock.now, []);
   const res = await app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
   const [membership] = await store.memberships.listByUser(created.user.id);
@@ -132,6 +135,19 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
     expect(body.aiRead).toBe(true);
     // From the AI: the MICR fields and the amount; from OCR: the date it did read.
     expect(body.fields).toMatchObject({ number: '00000042', bankCode: '12', amount: '42.00', date: '2027-01-15', payeeName: 'Rana Saleh' });
+  });
+
+  it('MUT-1647: a person who never turned AI reading on has nothing sent to the AI and no AI read counted', async () => {
+    const { scan, ocr, model, store, firm } = await setup({ optIn: false });
+    ocr.lines = [line('Haddad Trading', 30), line('15/01/2027', 60), line('לפקודת Rana Saleh', 90)];
+    const res = await scan();
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(model.cheques).toBe(0);
+    expect(body.aiRead).toBe(false);
+    expect(ocr.calls.some((c) => c.aiImage === 'only')).toBe(false);
+    const counters = await store.usage.countersFor(`user:${firm.userId}`, ['2026-12']);
+    expect(counters.find((c) => c.meter === 'AI_READS')?.count ?? 0).toBe(0);
   });
 
   it('MUT-1827: says notCheque when no printed line was read, even after the AI fallback; a partial read is still a cheque', async () => {
