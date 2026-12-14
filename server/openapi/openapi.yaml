@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.435.0-mut1990
+  version: 1.436.0-mut1714
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4785,9 +4785,12 @@ components:
           description: The accountant's name when they wrote it; null for a client's message.
         body:
           type: string
+          description: May be empty when the message carries a file.
         createdAt:
           type: string
           format: date-time
+        file:
+          $ref: "#/components/schemas/ThreadFile"
         broadcast:
           type: boolean
           description: The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client.
@@ -4798,6 +4801,40 @@ components:
         - authorName
         - body
         - createdAt
+        - file
+    ThreadFile:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+        state:
+          type: string
+          enum:
+            - checking
+            - ready
+            - blocked
+          description: "ready: the other side can open it (GET …/files/{fileId}/download). checking: not scanned yet. blocked: the scan refused it; it is never served."
+      required:
+        - id
+        - filename
+        - mimeType
+        - sizeBytes
+        - state
+      description: "MUT-1714: the one file on the message, or null. Since 1.436.0-mut1714."
+    AttachmentMimeType:
+      type: string
+      enum:
+        - application/pdf
+        - image/jpeg
+        - image/png
     StartThreadRequest:
       type: object
       properties:
@@ -4825,12 +4862,19 @@ components:
         - message
         - deferredUntil
     ClientThreadMessageRequest:
-      allOf:
-        - $ref: "#/components/schemas/ThreadMessageRequest"
-        - type: object
-          properties:
-            help:
-              $ref: "#/components/schemas/AskForHelp"
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          default: ""
+          description: Required unless `fileId` is given.
+        fileId:
+          type: string
+          format: uuid
+          description: "MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714."
+        help:
+          $ref: "#/components/schemas/AskForHelp"
     AskForHelp:
       type: object
       properties:
@@ -4846,15 +4890,74 @@ components:
       required:
         - code
       description: "Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours."
-    ThreadMessageRequest:
+    ThreadFileUploadResponse:
       type: object
       properties:
-        body:
+        file:
+          $ref: "#/components/schemas/ThreadFile"
+        upload:
+          $ref: "#/components/schemas/SignedUpload"
+      required:
+        - file
+        - upload
+    SignedUpload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum:
+            - PUT
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - method
+        - headers
+        - expiresAt
+    ThreadFileUploadRequest:
+      type: object
+      properties:
+        filename:
           type: string
           minLength: 1
-          maxLength: 2000
+          maxLength: 200
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
       required:
-        - body
+        - filename
+        - mimeType
+        - sizeBytes
+      additionalProperties: false
+    AttachmentDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        filename:
+          type: string
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+      required:
+        - url
+        - expiresAt
+        - filename
+        - mimeType
     AccountantBlock:
       type: object
       properties:
@@ -4908,6 +5011,18 @@ components:
         - lastMessageAt
         - unread
         - lastFrom
+    ThreadMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          default: ""
+          description: Required unless `fileId` is given.
+        fileId:
+          type: string
+          format: uuid
+          description: "MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714."
     ReportingRhythm:
       type: object
       properties:
@@ -10983,12 +11098,6 @@ components:
         - TO_REVIEW
         - FILED
       description: "MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense."
-    AttachmentMimeType:
-      type: string
-      enum:
-        - application/pdf
-        - image/jpeg
-        - image/png
     BooksCheckExpenseSubject:
       type: object
       properties:
@@ -14698,24 +14807,6 @@ components:
       required:
         - items
         - nextCursor
-    AttachmentDownload:
-      type: object
-      properties:
-        url:
-          type: string
-          format: uri
-        expiresAt:
-          type: string
-          format: date-time
-        filename:
-          type: string
-        mimeType:
-          $ref: "#/components/schemas/AttachmentMimeType"
-      required:
-        - url
-        - expiresAt
-        - filename
-        - mimeType
     ExpensePage:
       type: object
       properties:
@@ -15721,28 +15812,6 @@ components:
       required:
         - receipt
         - upload
-    SignedUpload:
-      type: object
-      properties:
-        url:
-          type: string
-          format: uri
-        method:
-          type: string
-          enum:
-            - PUT
-        headers:
-          type: object
-          additionalProperties:
-            type: string
-        expiresAt:
-          type: string
-          format: date-time
-      required:
-        - url
-        - method
-        - headers
-        - expiresAt
     CreateReceiptUploadRequest:
       type: object
       properties:
@@ -21842,6 +21911,18 @@ components:
                     createdAt:
                       type: string
                       format: date-time
+                    file:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        filename:
+                          type: string
+                      required:
+                        - id
+                        - filename
+                      description: "MUT-1714: the message's file; its bytes come from GET /v1/records-export/conversation-files/{fileId}. Absent without one. Since 1.436.0-mut1714."
                   required:
                     - from
                     - mine
@@ -31776,6 +31857,8 @@ components:
         booksCheckReceiptFiles:
           type: integer
         momentEvents:
+          type: integer
+        threadFiles:
           type: integer
       required:
         - deleted
@@ -44416,7 +44499,7 @@ paths:
       tags:
         - Accountant threads
       summary: Write to the accountant in a conversation (MUT-1711)
-      description: "In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711."
+      description: "In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). `fileId` sends a READY file you uploaded here (`body` may then be empty; 404 for any other file). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711."
       security:
         - session: []
         - deviceSession: []
@@ -44497,6 +44580,182 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/files:
+    post:
+      tags:
+        - Accountant threads
+      summary: Start a file upload in a conversation (MUT-1714)
+      description: PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once the accountant's access ended. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadFileUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFileUploadResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/files/{fileId}/complete:
+    post:
+      tags:
+        - Accountant threads
+      summary: "Finish a file upload: verify the object and mark the file READY (MUT-1714)"
+      description: Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFile"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: UPLOAD_INCOMPLETE or UPLOAD_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/files/{fileId}/download:
+    get:
+      tags:
+        - Accountant threads
+      summary: A short-lived signed download URL for a message's file (MUT-1714)
+      description: A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - attachment
+              - inline
+            default: attachment
+            description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          required: false
+          description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentDownload"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: ATTACHMENT_NOT_READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -44790,6 +45049,206 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/files:
+    post:
+      tags:
+        - Accountant threads
+      summary: Start a file upload in a conversation (MUT-1714)
+      description: PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once your access ended; 403 THREAD_BLOCKED when the client blocked you. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadFileUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFileUploadResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: THREAD_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/files/{fileId}/complete:
+    post:
+      tags:
+        - Accountant threads
+      summary: "Finish a file upload: verify the object and mark the file READY (MUT-1714)"
+      description: Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFile"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: UPLOAD_INCOMPLETE or UPLOAD_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/files/{fileId}/download:
+    get:
+      tags:
+        - Accountant threads
+      summary: A short-lived signed download URL for a message's file (MUT-1714)
+      description: A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - attachment
+              - inline
+            default: attachment
+            description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          required: false
+          description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentDownload"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: ATTACHMENT_NOT_READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -61225,6 +61684,60 @@ paths:
             format: uuid
           required: true
           name: receiptId
+          in: path
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/records-export/conversation-files/{fileId}:
+    get:
+      tags:
+        - Your data
+      summary: A conversation message's file, for the records file (MUT-1714)
+      description: The bytes of a file on a message in one of the profile's accountant conversations, scanned clean (MUT-56), as a download; an owner of the profile only (conversations are the owners'). 422 ATTACHMENT_NOT_READY with details.state for a file not clean; 404 for anything else. Only while ACCOUNTANT_THREADS is on. Since 1.436.0-mut1714.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
           in: path
       responses:
         "200":

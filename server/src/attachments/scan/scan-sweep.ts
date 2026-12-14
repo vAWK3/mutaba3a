@@ -33,8 +33,8 @@ export interface ScanSweepSummary {
 }
 
 // MUT-507: invoice-inbox items are audited as theirs (`income_invoice.scanned`, `.quarantined`, `.scan_failed`).
-const AUDIT_PREFIX = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice' } as const satisfies Record<ScanKind, string>;
-const ENTITY = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice' } as const satisfies Record<ScanKind, string>;
+const AUDIT_PREFIX = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice', thread_file: 'thread_file' } as const satisfies Record<ScanKind, string>;
+const ENTITY = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice', thread_file: 'support_message_file' } as const satisfies Record<ScanKind, string>;
 
 /**
  * MUT-56 (D2, D7): the only trigger. Fails what has run out of tries or time, then claims ONE row at a time (a lease, so an
@@ -47,7 +47,7 @@ export async function runSweep(deps: ScanSweepDeps, now: () => Date, budgetMs: n
   const summary: ScanSweepSummary = { clean: 0, infected: 0, retried: 0, failed: 0, budgetSpent: false };
   const started = Date.now();
   const audit = (t: ScanTarget, action: string, metadata: Record<string, unknown>) =>
-    store.audit.append({ organizationId: t.organizationId, actorType: 'SYSTEM' as AuditActorType, actorId: null, action: `${AUDIT_PREFIX[t.kind]}.${action}`, entityType: ENTITY[t.kind], entityId: t.id, metadata: { filename: t.filename, ...metadata }, requestId: null });
+    store.audit.append({ organizationId: t.organizationId, actorType: 'SYSTEM' as AuditActorType, actorId: null, action: `${AUDIT_PREFIX[t.kind]}.${action}`, entityType: ENTITY[t.kind], entityId: t.id, metadata: { ...(t.kind === 'thread_file' ? {} : { filename: t.filename }), ...metadata }, requestId: null });
 
   for (const t of await store.scans.failExhausted(now(), SCAN_MAX_ATTEMPTS, SCAN_GIVE_UP_MS)) {
     summary.failed += 1;

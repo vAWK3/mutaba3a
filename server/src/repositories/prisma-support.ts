@@ -1,6 +1,6 @@
-import { Prisma, type PrismaClient, type SupportCall, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
+import { Prisma, type PrismaClient, type SupportCall, type SupportMessageFile, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
 import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
-import type { ConversationKind, ConversationThreadRecord, SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
+import { ThreadFileUnavailable, type ConversationKind, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadPatch, type SupportThreadRecord } from '../support/records.js';
 import type { JsonObject, UserLocale } from './ports.js';
 
 /**
@@ -58,6 +58,28 @@ const toMessage = (row: SupportMessage): SupportMessageRecord => ({
   authorName: row.authorName,
   sendId: row.sendId,
   createdAt: row.createdAt,
+});
+
+const toFile = (row: SupportMessageFile): SupportMessageFileRecord => ({
+  id: row.id,
+  threadId: row.threadId,
+  organizationId: row.organizationId,
+  messageId: row.messageId,
+  uploadedByUserId: row.uploadedByUserId,
+  filename: row.filename,
+  mimeType: row.mimeType,
+  sizeBytes: row.sizeBytes,
+  storageKey: row.storageKey,
+  status: row.status,
+  scanStatus: row.scanStatus,
+  objectGeneration: row.objectGeneration,
+  scanAttempts: row.scanAttempts,
+  scanLeaseUntil: row.scanLeaseUntil,
+  scanQueuedAt: row.scanQueuedAt,
+  scannedAt: row.scannedAt,
+  scanEngine: row.scanEngine,
+  createdAt: row.createdAt,
+  completedAt: row.completedAt,
 });
 
 const toConversation = (row: SupportThread): ConversationThreadRecord => ({
@@ -388,11 +410,16 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       return rows.flatMap((r) => (byId.has(r.id) ? [{ thread: byId.get(r.id)!, unread: r.unread, profileName: r.profileName ?? '', lastFrom: r.lastAuthor === 'accountant' ? ('accountant' as const) : ('client' as const) }] : []));
     },
 
-    appendConversationMessage: async ({ threadId, message, writerUserId }) =>
+    appendConversationMessage: async ({ threadId, message, writerUserId, fileId }) =>
       db().$transaction(async (tx) => {
         const exists = await tx.supportThread.findFirst({ where: { id: threadId, ...conversationWhere }, select: { id: true } });
         if (!exists) return null;
         const created = await tx.supportMessage.create({ data: { ...message, threadId } });
+        // MUT-1714: the file joins the message in this transaction; one that is not this person's READY, unsent file of this thread rolls it all back.
+        if (fileId) {
+          const { count } = await tx.supportMessageFile.updateMany({ where: { id: fileId, threadId, messageId: null, status: 'READY', uploadedByUserId: writerUserId }, data: { messageId: created.id } });
+          if (count !== 1) throw new ThreadFileUnavailable();
+        }
         const thread = await tx.supportThread.update({ where: { id: threadId }, data: { lastMessageAt: message.createdAt, updatedAt: message.createdAt } });
         if (writerUserId) await markReadTx(tx, threadId, writerUserId, message.createdAt);
         return { thread: toConversation(thread), message: toMessage(created) };
@@ -401,6 +428,26 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     markRead: async ({ threadId, userId, at }) => {
       await markReadTx(db(), threadId, userId, at);
     },
+
+    startThreadFile: async ({ at, ...input }) => toFile(await db().supportMessageFile.create({ data: { ...input, createdAt: at } })),
+
+    getThreadFile: async (id) => {
+      const row = await db().supportMessageFile.findUnique({ where: { id } });
+      return row ? toFile(row) : null;
+    },
+
+    completeThreadFile: async ({ threadId, id, generation, at }) => {
+      // Only a PENDING_UPLOAD file flips (a repeat reads it as it is), and starts the scan clock.
+      await db().supportMessageFile.updateMany({ where: { id, threadId, status: 'PENDING_UPLOAD' }, data: { status: 'READY', objectGeneration: generation, scanQueuedAt: at, completedAt: at } });
+      const row = await db().supportMessageFile.findFirst({ where: { id, threadId } });
+      return row ? toFile(row) : null;
+    },
+
+    threadFilesOf: async (threadId) => new Map((await db().supportMessageFile.findMany({ where: { threadId, messageId: { not: null } } })).map((r) => [r.messageId!, toFile(r)] as const)),
+
+    unsentThreadFilesBefore: async (before, limit) => (await db().supportMessageFile.findMany({ where: { messageId: null, createdAt: { lt: before } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toFile),
+
+    deleteUnsentThreadFile: async (id) => (await db().supportMessageFile.deleteMany({ where: { id, messageId: null } })).count === 1,
 
     readsOf: async (userId, threadIds) => {
       if (threadIds.length === 0) return new Map();

@@ -680,6 +680,7 @@ model User {
   /// MUT-1711 (ADR-508): the conversations this person is the accountant side of (SET NULL: the thread stays with the
   /// client, read-only), and what they last read in each non-support thread.
   supportThreadsAsCounterparty SupportThread[]    @relation("SupportThreadCounterparty")
+  supportMessageFiles     SupportMessageFile[]  @relation("SupportMessageFileUploader")
   supportThreadReads      SupportThreadRead[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
@@ -5530,6 +5531,8 @@ model SupportThread {
   organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   messages     SupportMessage[]
+  /// MUT-1714: the files uploaded in this conversation, sent or not yet.
+  files        SupportMessageFile[]
   views        SupportThreadView[]
   calls        SupportCall[]
   counterparty User?           @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
@@ -5566,10 +5569,49 @@ model SupportMessage {
   author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
   send   AccountantMessageSend? @relation(fields: [sendId], references: [id], onDelete: SetNull)
   call   SupportCall?
+  /// MUT-1714: the one file this message carries (at most one; support_message_files.messageId is unique).
+  file   SupportMessageFile?
 
   @@index([threadId, createdAt])
   @@index([sendId])
   @@map("support_messages")
+}
+
+/// MUT-1714 (epic MUT-1403, ADR-508 amendment): the file on a conversation message, in a table of its own like
+/// `expense_receipts` (the generic `attachments` must belong to a customer, project or payment, and their routes are
+/// API-key only). One file per message (`messageId` unique; null until the message is sent). The bytes live under
+/// org/{organizationId}/thread-files/{id}, inside the profile's prefix, so a profile purge removes them. Served only when
+/// READY and scanned CLEAN. A file never sent is removed after 24 hours by the daily prune.
+model SupportMessageFile {
+  id               String           @id @default(uuid()) @db.Uuid
+  threadId         String           @db.Uuid
+  organizationId   String           @db.Uuid
+  messageId        String?          @unique @db.Uuid
+  uploadedByUserId String?          @db.Uuid
+  filename         String           @db.VarChar(200)
+  mimeType         String
+  sizeBytes        Int
+  storageKey       String
+  status           AttachmentStatus @default(PENDING_UPLOAD)
+  scanStatus       ScanStatus       @default(PENDING)
+  /// The verified object's version (the scan and every download are pinned to it); the ticket's `generation`.
+  objectGeneration String?
+  scanAttempts     Int              @default(0)
+  scanLeaseUntil   DateTime?
+  scanQueuedAt     DateTime?
+  scannedAt        DateTime?
+  scanEngine       String?          @db.VarChar(80)
+  createdAt        DateTime
+  completedAt      DateTime?
+
+  thread     SupportThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message    SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy User?          @relation("SupportMessageFileUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([threadId])
+  @@index([status, createdAt])
+  @@index([scanStatus, scanQueuedAt])
+  @@map("support_message_files")
 }
 
 /// MUT-1711 (ADR-508): what one person last read in a non-support thread (a profile's co-owners each have their own

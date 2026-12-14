@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { readableBooksOf, type ResolverDeps } from '../accountant-messages/recipients.js';
 import type { AppEnv } from '../auth/middleware.js';
+import type { AttachmentStorage } from '../attachments/storage.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent } from '../idempotency.js';
@@ -14,10 +15,18 @@ import type { ThreadLimiters } from '../support/kinds/accountant-rules.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import type { ThreadAccess } from '../support/kinds/policy.js';
 import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } from '../support/records.js';
-import { clientOpensThread, conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, startableOf, writeInThread, type ThreadDeps } from '../support/threads.js';
+import { completeThreadFile, downloadThreadFile, startThreadFile, threadFileView, type ThreadFileDeps, type ThreadFileView } from '../support/thread-files.js';
+import { clientOpensThread, conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, startableOf, writeInThread } from '../support/threads.js';
 import { PERSON } from './security.js';
 import {
   AccountantBlockParamSchema,
+  ClientThreadFileParamSchema,
+  ThreadFileDownloadQuerySchema,
+  ThreadFileDownloadSchema,
+  ThreadFileParamSchema,
+  ThreadFileSchema,
+  ThreadFileUploadRequestSchema,
+  ThreadFileUploadResponseSchema,
   AccountantBlockSchema,
   AccountantInboxQuerySchema,
   AccountantInboxSchema,
@@ -42,6 +51,9 @@ import {
  *   GET  /v1/threads/{id}                       one, with its messages
  *   POST /v1/threads/{id}/messages              write (Idempotency-Key); 409 THREAD_ENDED once the accountant's access ended
  *   POST /v1/threads/{id}/seen                  read up to now (idempotent)
+ *   POST /v1/threads/{id}/files                 MUT-1714: start a file upload (pdf, jpeg, png, 10 MB): a signed PUT URL
+ *   POST /v1/threads/{id}/files/{fileId}/complete   verify the upload (READY); then send it with `fileId` on a message
+ *   GET  /v1/threads/{id}/files/{fileId}/download   a signed URL, only once the scan says clean
  *   POST|DELETE /v1/me/accountant-message-blocks/{accountantUserId}   block / unblock one accountant (Idempotency-Key)
  * The accountant (under /v1/clients, ADR-343; an ACTIVE grant and the book readable, else 404):
  *   GET  /v1/clients/threads                    the inbox over every client: unread first, then latest
@@ -49,6 +61,7 @@ import {
  *   POST /v1/clients/{profileId}/threads        open it (or get it) (Idempotency-Key)
  *   POST /v1/clients/{profileId}/threads/{id}/messages   write (Idempotency-Key); 403 THREAD_BLOCKED, 429 cadence or rate
  *   POST /v1/clients/{profileId}/threads/{id}/seen       read up to now
+ *   POST /v1/clients/{profileId}/threads/{id}/files, …/files/{fileId}/complete, …/files/{fileId}/download   MUT-1714: as the client's
  * Someone else's thread is 404, never 403 (ADR-470 d2). Every route answers 404 while ACCOUNTANT_THREADS is off (app.ts's
  * dark-launch table, before auth), and in the portal's local mode, which registers none of them.
  */
@@ -58,6 +71,9 @@ export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
   'GET /v1/threads/:id',
   'POST /v1/threads/:id/messages',
   'POST /v1/threads/:id/seen',
+  'POST /v1/threads/:id/files',
+  'POST /v1/threads/:id/files/:fileId/complete',
+  'GET /v1/threads/:id/files/:fileId/download',
   'POST /v1/me/accountant-message-blocks/:accountantUserId',
   'DELETE /v1/me/accountant-message-blocks/:accountantUserId',
   'GET /v1/clients/threads',
@@ -65,6 +81,9 @@ export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
   'POST /v1/clients/:profileId/threads',
   'POST /v1/clients/:profileId/threads/:id/messages',
   'POST /v1/clients/:profileId/threads/:id/seen',
+  'POST /v1/clients/:profileId/threads/:id/files',
+  'POST /v1/clients/:profileId/threads/:id/files/:fileId/complete',
+  'GET /v1/clients/:profileId/threads/:id/files/:fileId/download',
 ]);
 
 /** Every endpoint here (the dark-launch switch answers 404 for each while ACCOUNTANT_THREADS is off). */
@@ -82,6 +101,11 @@ export interface ThreadRouteOptions {
   logger: Logger;
   /** A write starts a delivery run at once (fire and forget); the minute job is the backstop. */
   dispatchSoon: (now: Date) => void;
+  /** MUT-1714: where the files' bytes live; null (no bucket) answers 503 on the file routes. */
+  storage: AttachmentStorage | null;
+  urlTtlSeconds: number;
+  /** MUT-56: false while ATTACHMENT_SCAN is off. */
+  scanning: boolean;
 }
 
 const LIST_DEFAULT = 20;
@@ -121,15 +145,16 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const app = new OpenAPIHono<AppEnv>();
   const resolver: ResolverDeps = { store: baseStore, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), pushEnabled: options.push.enabled };
-  const deps: ThreadDeps = { store, resolver, limiters: options.limiters, events: options.events, logger: options.logger };
+  const deps: ThreadFileDeps = { store, resolver, limiters: options.limiters, events: options.events, logger: options.logger, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds, scanning: options.scanning };
 
-  const messageView = (m: SupportMessageRecord, userId: string) => ({
+  const messageView = (m: SupportMessageRecord, userId: string, file: ThreadFileView | null) => ({
     id: m.id,
     from: m.authorKind === 'accountant' ? ('accountant' as const) : ('client' as const),
     mine: m.authorUserId === userId,
     authorName: m.authorKind === 'accountant' ? m.authorName : null,
     body: m.body,
     createdAt: m.createdAt.toISOString(),
+    file,
     ...(m.authorKind === 'accountant' && m.authorUserId === userId && m.sendId !== null ? { broadcast: true } : {}),
   });
 
@@ -155,12 +180,22 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
   }
 
   async function detailOf(thread: ConversationThreadRecord, access: ThreadAccess, userId: string) {
-    const messages = await store.support.messages(thread.id, { includeNotes: false });
+    const [messages, files] = await Promise.all([store.support.messages(thread.id, { includeNotes: false }), store.support.threadFilesOf(thread.id)]);
+    const fileOf = (m: SupportMessageRecord) => {
+      const f = files.get(m.id);
+      return f ? threadFileView(f, options.scanning) : null;
+    };
     const youBlocked = access.side === 'client' && thread.counterpartyUserId ? (await baseStore.accountantMessages.blockedAmong(thread.counterpartyUserId, [userId])).has(userId) : undefined;
     const blocked = access.side === 'accountant' ? (await baseStore.accountantMessages.blockedAmong(userId, await clientSideOf(resolver, thread.organizationId))).size > 0 : undefined;
     // MUT-1732: the client's own mute of this accountant (push and email), for the phone's switch.
     const muted = access.side === 'client' && thread.counterpartyUserId ? (await baseStore.accountantMessages.mutedAmong(thread.counterpartyUserId, [userId])).has(userId) : undefined;
-    return { ...(await summaryOf(thread, access, userId, messages)), ...(blocked === undefined ? {} : { blocked }), ...(youBlocked === undefined ? {} : { youBlocked }), ...(muted === undefined ? {} : { muted }), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId)) };
+    return { ...(await summaryOf(thread, access, userId, messages)), ...(blocked === undefined ? {} : { blocked }), ...(youBlocked === undefined ? {} : { youBlocked }), ...(muted === undefined ? {} : { muted }), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId, fileOf(m))) };
+  }
+
+  /** The file just sent with a message, as the message shows it. */
+  async function sentFileOf(fileId: string | undefined): Promise<ThreadFileView | null> {
+    const file = fileId ? await store.support.getThreadFile(fileId) : null;
+    return file ? threadFileView(file, options.scanning) : null;
   }
 
   const retryAfterOf = (c: Context<AppEnv>) => (seconds: number) => c.header('Retry-After', String(seconds));
@@ -254,7 +289,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Accountant threads'],
       summary: 'Write to the accountant in a conversation (MUT-1711)',
       description:
-        'In the accountant\'s app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
+        'In the accountant\'s app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). `fileId` sends a READY file you uploaded here (`body` may then be empty; 404 for any other file). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'threads.message')] as const,
       request: { params: ThreadIdParamSchema, body: jsonBody(ClientThreadMessageRequestSchema) },
@@ -271,11 +306,11 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await clientThread(c, c.req.valid('param').id);
       const { user } = c.get('identity');
       const now = c.get('now')();
-      const { body, help } = c.req.valid('json');
-      const written = await writeInThread(deps, thread, access, { userId: user.id, body, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c), ...(help ? { help: { code: help.code, requestId: help.requestId ?? null } } : {}) });
+      const { body, help, fileId } = c.req.valid('json');
+      const written = await writeInThread(deps, thread, access, { userId: user.id, body, fileId, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c), ...(help ? { help: { code: help.code, requestId: help.requestId ?? null } } : {}) });
       // MUT-1732: the accountant's push and mail go at once (outside quiet hours). MUT-1984: the push always does, with no 15-minute cadence; an Ask for help ignores quiet hours too.
       options.dispatchSoon(now);
-      return c.json({ message: messageView(written.message, user.id), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
+      return c.json({ message: messageView(written.message, user.id, await sentFileOf(fileId)), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
     },
   );
 
@@ -294,6 +329,84 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await clientThread(c, c.req.valid('param').id);
       await markThreadSeen(deps, thread, access, c.get('identity').user.id, c.get('now')());
       return c.body(null, 204);
+    },
+  );
+
+  // ---- MUT-1714: the file on a message (the client) ----
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/threads/{id}/files',
+      tags: ['Accountant threads'],
+      summary: 'Start a file upload in a conversation (MUT-1714)',
+      description:
+        'PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once the accountant\'s access ended. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ThreadIdParamSchema, body: jsonBody(ThreadFileUploadRequestSchema) },
+      responses: {
+        201: { description: 'Upload started', content: { 'application/json': { schema: ThreadFileUploadResponseSchema } } },
+        409: errorResponse('THREAD_ENDED'),
+        422: errorResponse('VALIDATION_FAILED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const { file, upload } = await startThreadFile(deps, thread, access, { userId: c.get('identity').user.id, ...c.req.valid('json'), now: c.get('now')() });
+      return c.json({ file: threadFileView(file, options.scanning), upload }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/threads/{id}/files/{fileId}/complete',
+      tags: ['Accountant threads'],
+      summary: 'Finish a file upload: verify the object and mark the file READY (MUT-1714)',
+      description: 'Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ThreadFileParamSchema },
+      responses: {
+        200: { description: 'READY', content: { 'application/json': { schema: ThreadFileSchema } } },
+        422: errorResponse('UPLOAD_INCOMPLETE or UPLOAD_MISMATCH'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { id, fileId } = c.req.valid('param');
+      const { thread } = await clientThread(c, id);
+      const file = await completeThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, now: c.get('now')() });
+      return c.json(threadFileView(file, options.scanning), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/threads/{id}/files/{fileId}/download',
+      tags: ['Accountant threads'],
+      summary: "A short-lived signed download URL for a message's file (MUT-1714)",
+      description: 'A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ThreadFileParamSchema, query: ThreadFileDownloadQuerySchema },
+      responses: {
+        200: { description: 'Signed URL', content: { 'application/json': { schema: ThreadFileDownloadSchema } } },
+        422: errorResponse('ATTACHMENT_NOT_READY'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { id, fileId } = c.req.valid('param');
+      const { thread } = await clientThread(c, id);
+      const out = await downloadThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, disposition: c.req.valid('query').disposition, now: c.get('now')() });
+      return c.json({ url: out.url, expiresAt: out.expiresAt, filename: out.file.filename, mimeType: out.file.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
     },
   );
 
@@ -433,9 +546,10 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await accountantThread(c, profileId, id);
       const { user } = c.get('identity');
       const now = c.get('now')();
-      const written = await writeInThread(deps, thread, access, { userId: user.id, body: c.req.valid('json').body, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
+      const { body, fileId } = c.req.valid('json');
+      const written = await writeInThread(deps, thread, access, { userId: user.id, body, fileId, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
       options.dispatchSoon(now);
-      return c.json({ message: messageView(written.message, user.id), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
+      return c.json({ message: messageView(written.message, user.id, await sentFileOf(fileId)), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
     },
   );
 
@@ -455,6 +569,86 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await accountantThread(c, profileId, id);
       await markThreadSeen(deps, thread, access, c.get('identity').user.id, c.get('now')());
       return c.body(null, 204);
+    },
+  );
+
+  // ---- MUT-1714: the file on a message (the accountant) ----
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/clients/{profileId}/threads/{id}/files',
+      tags: ['Accountant threads'],
+      summary: 'Start a file upload in a conversation (MUT-1714)',
+      description:
+        'PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once your access ended; 403 THREAD_BLOCKED when the client blocked you. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ClientThreadMessageParamSchema, body: jsonBody(ThreadFileUploadRequestSchema) },
+      responses: {
+        201: { description: 'Upload started', content: { 'application/json': { schema: ThreadFileUploadResponseSchema } } },
+        403: errorResponse('THREAD_BLOCKED'),
+        409: errorResponse('THREAD_ENDED'),
+        422: errorResponse('VALIDATION_FAILED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { profileId, id } = c.req.valid('param');
+      const { thread, access } = await accountantThread(c, profileId, id);
+      const { file, upload } = await startThreadFile(deps, thread, access, { userId: c.get('identity').user.id, ...c.req.valid('json'), now: c.get('now')() });
+      return c.json({ file: threadFileView(file, options.scanning), upload }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/clients/{profileId}/threads/{id}/files/{fileId}/complete',
+      tags: ['Accountant threads'],
+      summary: 'Finish a file upload: verify the object and mark the file READY (MUT-1714)',
+      description: 'Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ClientThreadFileParamSchema },
+      responses: {
+        200: { description: 'READY', content: { 'application/json': { schema: ThreadFileSchema } } },
+        422: errorResponse('UPLOAD_INCOMPLETE or UPLOAD_MISMATCH'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { profileId, id, fileId } = c.req.valid('param');
+      const { thread } = await accountantThread(c, profileId, id);
+      const file = await completeThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, now: c.get('now')() });
+      return c.json(threadFileView(file, options.scanning), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/clients/{profileId}/threads/{id}/files/{fileId}/download',
+      tags: ['Accountant threads'],
+      summary: "A short-lived signed download URL for a message's file (MUT-1714)",
+      description: 'A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.',
+      security: PERSON,
+      request: { params: ClientThreadFileParamSchema, query: ThreadFileDownloadQuerySchema },
+      responses: {
+        200: { description: 'Signed URL', content: { 'application/json': { schema: ThreadFileDownloadSchema } } },
+        422: errorResponse('ATTACHMENT_NOT_READY'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { profileId, id, fileId } = c.req.valid('param');
+      const { thread } = await accountantThread(c, profileId, id);
+      const out = await downloadThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, disposition: c.req.valid('query').disposition, now: c.get('now')() });
+      return c.json({ url: out.url, expiresAt: out.expiresAt, filename: out.file.filename, mimeType: out.file.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
     },
   );
 

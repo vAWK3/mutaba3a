@@ -928,7 +928,8 @@ export interface AttachmentRepository {
 }
 
 /** MUT-56: which table a scan row lives in. */
-export type ScanKind = 'attachment' | 'expense_receipt' | 'income_invoice';
+/** MUT-1714: `thread_file` is the file on a conversation message; its name never reaches an audit row. */
+export type ScanKind = 'attachment' | 'expense_receipt' | 'income_invoice' | 'thread_file';
 
 /** One file the sweep has claimed (leased) to scan. */
 export interface ScanTarget {

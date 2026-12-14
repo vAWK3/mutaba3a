@@ -59,6 +59,7 @@ MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, whi
 | `readIssuedInvoice` | `server/src/income-invoices/reading/read-issued-invoice.ts` | Pure: document type, due date, net/VAT/gross, who was billed and the seller check from an OCR read. |
 | `createInvoiceReader` | `server/src/income-invoices/reading/job.ts` | The read job: OCR read, AI phase, sweep and cleanup. |
 | `createAiReadPhase`, `AiReadPort` | `server/src/receipts/ai/ai-phase.ts` | The shared AI read; receipts and the inbox each supply a port. |
+| `startThreadFile`, `completeThreadFile`, `downloadThreadFile`, `threadFileView`, `threadFileState`, `threadFileStorageKey` | `server/src/support/thread-files.ts`, `attachments/rules.ts` | MUT-1714: the file on a conversation message (start, complete, scan-gated signed download, the `checking`/`ready`/`blocked` state), over `support_message_files` and the receipts' `checkFile`/`verifyUploadedObject`/`isDownloadable`. Routes in `routes/threads.ts`. |
 | `createReceiptThumbnailer`, `createRenderSandbox`, `renderThumbnail`, `thumbnailKeyOf`/`removeThumbnail` | `server/src/receipts/thumbnails/` | MUT-1332: receipt thumbnails: the job (CLEAN only, final outcomes), the worker-thread sandbox (index.ts only), the pure renderer, and the browser-safe key helpers. |
 | `matchInvoice`, `suggestionFor` | `server/src/income-invoices/match.ts`, `suggest.ts` | Candidates for an item, pure, and the store-backed suggestion. |
 | `invoiceInboxProfileOf` | `server/src/income-invoices/gate.ts` | Who may use the inbox. |

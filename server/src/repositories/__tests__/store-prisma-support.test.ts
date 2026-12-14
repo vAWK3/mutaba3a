@@ -2,6 +2,7 @@ import { afterAll, describe, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
 import { describeSupportStoreContract } from './store-contract-support.js';
 import { describeAccountantThreadStoreContract } from './store-contract-accountant-threads.js';
+import { describeThreadFileStoreContract } from './store-contract-thread-files.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 
@@ -14,4 +15,5 @@ if (!url) {
   afterAll(() => store.disconnect());
   describeSupportStoreContract('Prisma', async () => store);
   describeAccountantThreadStoreContract('Prisma', async () => store);
+  describeThreadFileStoreContract('Prisma', async () => store);
 }

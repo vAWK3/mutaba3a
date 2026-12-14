@@ -8332,7 +8332,7 @@ export interface paths {
         put?: never;
         /**
          * Write to the accountant in a conversation (MUT-1711)
-         * @description In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+         * @description In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). `fileId` sends a READY file you uploaded here (`body` may then be empty; 404 for any other file). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
          */
         post: {
             parameters: {
@@ -8462,6 +8462,255 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a file upload in a conversation (MUT-1714)
+         * @description PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once the accountant's access ended. Since 1.436.0-mut1714.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFileUploadResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/files/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a file upload: verify the object and mark the file READY (MUT-1714)
+         * @description Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description READY */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description UPLOAD_INCOMPLETE or UPLOAD_MISMATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/files/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived signed download URL for a message's file (MUT-1714)
+         * @description A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
+                    disposition?: "attachment" | "inline";
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentDownload"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8893,6 +9142,267 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a file upload in a conversation (MUT-1714)
+         * @description PDF, JPEG or PNG up to 10 MB. PUT the bytes to upload.url with upload.headers, then POST …/files/{fileId}/complete, then send it with `fileId` on a message. One file per message; a file never sent is removed after 24 hours. 409 THREAD_ENDED once your access ended; 403 THREAD_BLOCKED when the client blocked you. Since 1.436.0-mut1714.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFileUploadResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/files/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a file upload: verify the object and mark the file READY (MUT-1714)
+         * @description Only the person who started it. 422 UPLOAD_INCOMPLETE when no object exists yet; 422 UPLOAD_MISMATCH when its size or type differ from what was declared. Idempotent once READY. Since 1.436.0-mut1714.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description READY */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description UPLOAD_INCOMPLETE or UPLOAD_MISMATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/files/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived signed download URL for a message's file (MUT-1714)
+         * @description A participant, and only for a file on a sent message (the uploader may also open their own unsent file) that is READY and scanned clean. 422 ATTACHMENT_NOT_READY with details.state (checking or blocked) otherwise; 404 for anyone who is not a participant. Since 1.436.0-mut1714.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
+                    disposition?: "attachment" | "inline";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentDownload"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -31437,6 +31947,92 @@ export interface paths {
                 header?: never;
                 path: {
                     receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/records-export/conversation-files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A conversation message's file, for the records file (MUT-1714)
+         * @description The bytes of a file on a message in one of the profile's accountant conversations, scanned clean (MUT-56), as a download; an owner of the profile only (conversations are the owners'). 422 ATTACHMENT_NOT_READY with details.state for a file not clean; 404 for anything else. Only while ACCOUNTANT_THREADS is on. Since 1.436.0-mut1714.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    fileId: string;
                 };
                 cookie?: never;
             };
@@ -64701,12 +65297,29 @@ export interface components {
             mine: boolean;
             /** @description The accountant's name when they wrote it; null for a client's message. */
             authorName: string | null;
+            /** @description May be empty when the message carries a file. */
             body: string;
             /** Format: date-time */
             createdAt: string;
+            file: components["schemas"]["ThreadFile"];
             /** @description The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client. */
             broadcast?: boolean;
         };
+        /** @description MUT-1714: the one file on the message, or null. Since 1.436.0-mut1714. */
+        ThreadFile: {
+            /** Format: uuid */
+            id: string;
+            filename: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+            /**
+             * @description ready: the other side can open it (GET …/files/{fileId}/download). checking: not scanned yet. blocked: the scan refused it; it is never served.
+             * @enum {string}
+             */
+            state: "checking" | "ready" | "blocked";
+        } | null;
+        /** @enum {string} */
+        AttachmentMimeType: "application/pdf" | "image/jpeg" | "image/png";
         StartThreadRequest: {
             /** Format: uuid */
             profileId: string;
@@ -64724,7 +65337,17 @@ export interface components {
              */
             deferredUntil: string | null;
         };
-        ClientThreadMessageRequest: components["schemas"]["ThreadMessageRequest"] & {
+        ClientThreadMessageRequest: {
+            /**
+             * @description Required unless `fileId` is given.
+             * @default
+             */
+            body: string;
+            /**
+             * Format: uuid
+             * @description MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714.
+             */
+            fileId?: string;
             help?: components["schemas"]["AskForHelp"];
         };
         /** @description Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours. */
@@ -64734,8 +65357,33 @@ export interface components {
             /** @description The refused request's id (the X-Request-Id of the answer). */
             requestId?: string;
         };
-        ThreadMessageRequest: {
-            body: string;
+        ThreadFileUploadResponse: {
+            file: components["schemas"]["ThreadFile"];
+            upload: components["schemas"]["SignedUpload"];
+        };
+        SignedUpload: {
+            /** Format: uri */
+            url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ThreadFileUploadRequest: {
+            filename: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+        };
+        AttachmentDownload: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
         };
         AccountantBlock: {
             /** Format: uuid */
@@ -64760,6 +65408,18 @@ export interface components {
              * @enum {string}
              */
             lastFrom: "client" | "accountant";
+        };
+        ThreadMessageRequest: {
+            /**
+             * @description Required unless `fileId` is given.
+             * @default
+             */
+            body: string;
+            /**
+             * Format: uuid
+             * @description MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714.
+             */
+            fileId?: string;
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -67112,8 +67772,6 @@ export interface components {
          * @enum {string}
          */
         ReceiptFilingStatus: "TO_REVIEW" | "FILED";
-        /** @enum {string} */
-        AttachmentMimeType: "application/pdf" | "image/jpeg" | "image/png";
         BooksCheckExpenseSubject: {
             /** Format: uuid */
             id: string;
@@ -68548,14 +69206,6 @@ export interface components {
             items: components["schemas"]["Attachment"][];
             nextCursor: string | null;
         };
-        AttachmentDownload: {
-            /** Format: uri */
-            url: string;
-            /** Format: date-time */
-            expiresAt: string;
-            filename: string;
-            mimeType: components["schemas"]["AttachmentMimeType"];
-        };
         ExpensePage: {
             items: components["schemas"]["ExpenseRow"][];
             nextCursor: string | null;
@@ -68919,17 +69569,6 @@ export interface components {
         CreateReceiptUploadResponse: {
             receipt: components["schemas"]["ExpenseReceipt"];
             upload: components["schemas"]["SignedUpload"];
-        };
-        SignedUpload: {
-            /** Format: uri */
-            url: string;
-            /** @enum {string} */
-            method: "PUT";
-            headers: {
-                [key: string]: string;
-            };
-            /** Format: date-time */
-            expiresAt: string;
         };
         CreateReceiptUploadRequest: {
             filename: string;
@@ -71586,6 +72225,12 @@ export interface components {
                     body: string;
                     /** Format: date-time */
                     createdAt: string;
+                    /** @description MUT-1714: the message's file; its bytes come from GET /v1/records-export/conversation-files/{fileId}. Absent without one. Since 1.436.0-mut1714. */
+                    file?: {
+                        /** Format: uuid */
+                        id: string;
+                        filename: string;
+                    };
                 }[];
             }[];
         };
@@ -75461,6 +76106,7 @@ export interface components {
             };
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
+            threadFiles?: number;
         };
         MomentsGoalsRun: {
             /** @description People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group). */

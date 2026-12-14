@@ -37,6 +37,28 @@ export async function purgeBooksCheckReceiptFiles(store: Pick<LedgerStore, 'book
   return removed;
 }
 
+/** MUT-1714: kept unsent conversation files removed per run. */
+export const THREAD_FILE_PRUNE_BATCH = 200;
+/** MUT-1714 AC6: a file uploaded to a conversation and never sent is removed after this long. */
+export const UNSENT_THREAD_FILE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * MUT-1714: the object goes first, then the row; a failed removal is reported (Sentry) and left for the next run, so a row
+ * never outlives its bytes unseen. Counts only; a file's name is never logged.
+ */
+export async function pruneUnsentThreadFiles(store: Pick<LedgerStore, 'support'>, storage: Pick<AttachmentStorage, 'remove'>, now: Date, report: (err: unknown) => void): Promise<number> {
+  let removed = 0;
+  for (const file of await store.support.unsentThreadFilesBefore(new Date(now.getTime() - UNSENT_THREAD_FILE_TTL_MS), THREAD_FILE_PRUNE_BATCH)) {
+    try {
+      await storage.remove(file.storageKey);
+      if (await store.support.deleteUnsentThreadFile(file.id)) removed += 1;
+    } catch (err) {
+      report(err);
+    }
+  }
+  return removed;
+}
+
 export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Logger, 'info'>; storage?: AttachmentStorage | null }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
@@ -61,8 +83,10 @@ export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Log
       const booksCheckReceiptFiles = options.storage ? await purgeBooksCheckReceiptFiles(options.store, options.storage, c.get('now')()) : 0;
       // MUT-1224 (ADR-441): moments ledger rows, kept as long as the usage events (13 months).
       const momentEvents = await options.store.moments.prune(startOfLocalDay(USAGE_TIMEZONE, `${before.eventsMonth}-01`));
-      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries, booksCheckReceiptFiles, momentEvents }, 'usage pruned');
-      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages, booksCheckReceiptFiles, momentEvents }, 200);
+      // MUT-1714: conversation files uploaded and never sent, after 24 hours.
+      const threadFiles = options.storage ? await pruneUnsentThreadFiles(options.store, options.storage, c.get('now')(), c.get('reportError')) : 0;
+      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries, booksCheckReceiptFiles, momentEvents, threadFiles }, 'usage pruned');
+      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages, booksCheckReceiptFiles, momentEvents, threadFiles }, 200);
     },
   );
   return app;

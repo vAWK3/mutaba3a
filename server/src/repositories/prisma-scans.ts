@@ -6,8 +6,8 @@ import type { ScanKind, ScanReport, ScanRepository, ScanStatus, ScanTarget } fro
  * `income_invoices`). Every claim is one statement (D7: a CTE with FOR UPDATE SKIP LOCKED through $queryRaw, because
  * Postgres has no UPDATE ... FOR UPDATE SKIP LOCKED), so overlapping sweeps never scan a row twice.
  */
-const TABLES = { attachment: Prisma.raw('"attachments"'), expense_receipt: Prisma.raw('"expense_receipts"'), income_invoice: Prisma.raw('"income_invoices"') } as const;
-const KINDS: ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice'];
+const TABLES = { attachment: Prisma.raw('"attachments"'), expense_receipt: Prisma.raw('"expense_receipts"'), income_invoice: Prisma.raw('"income_invoices"'), thread_file: Prisma.raw('"support_message_files"') } as const;
+const KINDS: ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice', 'thread_file'];
 /**
  * When a row's bytes are live and worth a scan: a READY, undeleted file; MUT-507: an inbox item To review or approved
  * (it has no deletedAt; discarded and moved items are never scanned, and one still uploading has no bytes yet).
@@ -16,6 +16,8 @@ const LIVE = {
   attachment: Prisma.sql`"status" = 'READY' AND "deletedAt" IS NULL`,
   expense_receipt: Prisma.sql`"status" = 'READY' AND "deletedAt" IS NULL`,
   income_invoice: Prisma.sql`"status" IN ('TO_REVIEW', 'APPROVED')`,
+  // MUT-1714: a READY file on a conversation message (or waiting to be sent); no deletedAt: an unsent one is pruned.
+  thread_file: Prisma.sql`"status" = 'READY'`,
 } as const;
 const INCOME_LIVE = { in: ['TO_REVIEW', 'APPROVED'] };
 const STATUSES: ScanStatus[] = ['PENDING', 'CLEAN', 'INFECTED', 'FAILED'];
@@ -93,6 +95,7 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
     pinGeneration: async (t, generation) => {
       const data = { objectGeneration: generation };
       if (t.kind === 'income_invoice') await client().incomeInvoice.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, status: INCOME_LIVE }, data });
+      else if (t.kind === 'thread_file') await client().supportMessageFile.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null }, data });
       else if (t.kind === 'attachment') await client().attachment.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, deletedAt: null }, data });
       else await client().expenseReceipt.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, deletedAt: null }, data });
     },
@@ -103,6 +106,8 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
       const { count } =
         t.kind === 'income_invoice'
           ? await client().incomeInvoice.updateMany({ where: { id: t.id, ...pinned, status: INCOME_LIVE }, data })
+          : t.kind === 'thread_file'
+            ? await client().supportMessageFile.updateMany({ where: { id: t.id, ...pinned, status: 'READY' }, data })
           : t.kind === 'attachment'
             ? await client().attachment.updateMany({ where: { id: t.id, ...pinned, deletedAt: null }, data })
             : await client().expenseReceipt.updateMany({ where: { id: t.id, ...pinned, deletedAt: null }, data });
@@ -114,6 +119,8 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
       const { count } =
         t.kind === 'income_invoice'
           ? await client().incomeInvoice.updateMany({ where, data })
+          : t.kind === 'thread_file'
+            ? await client().supportMessageFile.updateMany({ where, data })
           : t.kind === 'attachment'
             ? await client().attachment.updateMany({ where, data })
             : await client().expenseReceipt.updateMany({ where, data });
@@ -124,6 +131,8 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
       const { count } =
         kind === 'income_invoice'
           ? await client().incomeInvoice.updateMany({ where: { id, scanStatus: 'FAILED', status: INCOME_LIVE }, data })
+          : kind === 'thread_file'
+            ? await client().supportMessageFile.updateMany({ where: { id, scanStatus: 'FAILED', status: 'READY' }, data })
           : kind === 'attachment'
             ? await client().attachment.updateMany({ where: { id, scanStatus: 'FAILED', deletedAt: null }, data })
             : await client().expenseReceipt.updateMany({ where: { id, scanStatus: 'FAILED', deletedAt: null }, data });

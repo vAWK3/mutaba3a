@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import type { ConversationThreadRecord, SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadRecord } from '../support/records.js';
+import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
@@ -23,6 +23,8 @@ export class MemorySupport implements SupportRepository {
   readonly #threads = new Map<string, SupportThreadRecord>();
   readonly #conversations = new Map<string, ConversationThreadRecord>();
   readonly #reads = new Map<string, Date>();
+  /** MUT-1714: the files on conversation messages, by file id. */
+  readonly #files = new Map<string, SupportMessageFileRecord>();
   readonly #messages = new Map<string, SupportMessageRecord[]>();
   readonly #replies = new Map<string, SupportSavedReplyRecord>();
   readonly #views = new Map<string, Date>();
@@ -177,6 +179,7 @@ export class MemorySupport implements SupportRepository {
     // MUT-1711: a conversation stays with its profile; the person's reads go, and an accountant leaves their threads (SET NULL).
     for (const key of [...this.#reads.keys()]) if (key.endsWith(`:${userId}`)) this.#reads.delete(key);
     for (const t of this.#conversations.values()) if (t.counterpartyUserId === userId) t.counterpartyUserId = null;
+    for (const f of this.#files.values()) if (f.uploadedByUserId === userId) f.uploadedByUserId = null;
     for (const t of [...this.#threads.values()]) {
       if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
       this.#forgetThread(t.id);
@@ -324,13 +327,17 @@ export class MemorySupport implements SupportRepository {
     return (this.#messages.get(threadId) ?? []).findLast((m) => m.kind === 'message')?.authorKind === 'accountant' ? 'accountant' : 'client';
   };
 
-  appendConversationMessage: SupportRepository['appendConversationMessage'] = async ({ threadId, message, writerUserId }) => {
+  appendConversationMessage: SupportRepository['appendConversationMessage'] = async ({ threadId, message, writerUserId, fileId }) => {
     const thread = this.#conversations.get(threadId);
     if (!thread) return null;
     const list = this.#messages.get(threadId)!;
     if (message.id && list.some((m) => m.id === message.id)) throw new Error('duplicate message id');
+    // MUT-1714: a READY file this person uploaded to this thread and left unsent; checked before anything is written.
+    const file = fileId ? this.#files.get(fileId) : undefined;
+    if (fileId && (!file || file.threadId !== threadId || file.messageId !== null || file.status !== 'READY' || file.uploadedByUserId !== writerUserId)) throw new ThreadFileUnavailable();
     const row: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, authorName: message.authorName ?? null, sendId: message.sendId ?? null, id: message.id ?? randomUUID(), threadId };
     list.push(row);
+    if (file) file.messageId = row.id;
     list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const updated = { ...thread, lastMessageAt: message.createdAt.getTime() > thread.lastMessageAt.getTime() ? message.createdAt : thread.lastMessageAt, updatedAt: message.createdAt };
     this.#conversations.set(threadId, updated);
@@ -387,10 +394,54 @@ export class MemorySupport implements SupportRepository {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   /** MUT-1711: a profile's conversations go with it (ON DELETE CASCADE in Postgres). */
+  startThreadFile: SupportRepository['startThreadFile'] = async ({ at, ...input }) => {
+    const row: SupportMessageFileRecord = { ...input, messageId: null, status: 'PENDING_UPLOAD', scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, createdAt: at, completedAt: null };
+    this.#files.set(row.id, row);
+    return { ...row };
+  };
+
+  getThreadFile: SupportRepository['getThreadFile'] = async (id) => {
+    const row = this.#files.get(id);
+    return row ? { ...row } : null;
+  };
+
+  completeThreadFile: SupportRepository['completeThreadFile'] = async ({ threadId, id, generation, at }) => {
+    const row = this.#files.get(id);
+    if (!row || row.threadId !== threadId) return null;
+    if (row.status === 'PENDING_UPLOAD') Object.assign(row, { status: 'READY', objectGeneration: generation, scanQueuedAt: at, completedAt: at });
+    return { ...row };
+  };
+
+  threadFilesOf: SupportRepository['threadFilesOf'] = async (threadId) =>
+    new Map([...this.#files.values()].filter((f) => f.threadId === threadId && f.messageId !== null).map((f) => [f.messageId!, { ...f }] as const));
+
+  unsentThreadFilesBefore: SupportRepository['unsentThreadFilesBefore'] = async (before, limit) =>
+    [...this.#files.values()]
+      .filter((f) => f.messageId === null && f.createdAt.getTime() < before.getTime())
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map((f) => ({ ...f }));
+
+  deleteUnsentThreadFile: SupportRepository['deleteUnsentThreadFile'] = async (id) => {
+    const row = this.#files.get(id);
+    if (!row || row.messageId !== null) return false;
+    return this.#files.delete(id);
+  };
+
+  /** MUT-1714: the scan sweep reads and writes these rows in place (memory.ts `scans`). */
+  threadFileRows(): SupportMessageFileRecord[] {
+    return [...this.#files.values()];
+  }
+
+  threadFileRow(id: string): SupportMessageFileRecord | undefined {
+    return this.#files.get(id);
+  }
+
   forgetProfile(organizationId: string): void {
     for (const t of [...this.#conversations.values()]) {
       if (t.organizationId !== organizationId) continue;
       this.#conversations.delete(t.id);
+      for (const f of [...this.#files.values()]) if (f.threadId === t.id) this.#files.delete(f.id);
       this.#messages.delete(t.id);
       for (const key of [...this.#reads.keys()]) if (key.startsWith(`${t.id}:`)) this.#reads.delete(key);
     }

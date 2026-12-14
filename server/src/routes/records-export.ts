@@ -4,7 +4,9 @@ import { RECORDS_EXPORT_ROLES, roleNotPermitted, type FirmRole } from '../auth/f
 import { lazyPostingOf, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
+import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
+import { threadFileState } from '../support/thread-files.js';
 import { ApiError } from '../errors.js';
 import { pullStream } from '../http/pull-stream.js';
 import type { Logger } from '../logger.js';
@@ -16,6 +18,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const ReceiptIdParamSchema = z.object({ receiptId: z.string().uuid().openapi({ param: { name: 'receiptId', in: 'path' } }) });
+const ConversationFileIdParamSchema = z.object({ fileId: z.string().uuid().openapi({ param: { name: 'fileId', in: 'path' } }) });
 const RecordsFileSchema = z
   .object({
     kind: z.literal('mutaba3a-local-records'),
@@ -28,7 +31,16 @@ const RecordsFileSchema = z
         z.object({
           profileId: z.string().uuid(),
           accountantName: z.string().nullable(),
-          messages: z.array(z.object({ from: z.enum(['client', 'accountant']), mine: z.boolean(), authorName: z.string().nullable(), body: z.string(), createdAt: z.string().datetime() })),
+          messages: z.array(
+            z.object({
+              from: z.enum(['client', 'accountant']),
+              mine: z.boolean(),
+              authorName: z.string().nullable(),
+              body: z.string(),
+              createdAt: z.string().datetime(),
+              file: z.object({ id: z.string().uuid(), filename: z.string() }).optional().openapi({ description: "MUT-1714: the message's file; its bytes come from GET /v1/records-export/conversation-files/{fileId}. Absent without one. Since 1.436.0-mut1714." }),
+            }),
+          ),
         }),
       )
       .optional()
@@ -114,7 +126,37 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/records-export/conversation-files/{fileId}',
+      tags: ['Your data'],
+      summary: "A conversation message's file, for the records file (MUT-1714)",
+      description: "The bytes of a file on a message in one of the profile's accountant conversations, scanned clean (MUT-56), as a download; an owner of the profile only (conversations are the owners'). 422 ATTACHMENT_NOT_READY with details.state for a file not clean; 404 for anything else. Only while ACCOUNTANT_THREADS is on. Since 1.436.0-mut1714.",
+      security: SESSION_ONLY,
+      request: { params: ConversationFileIdParamSchema },
+      responses: { 200: { description: 'The file', content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!options.threads) throw new ApiError('NOT_FOUND', 'No such file');
+      if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+      const { organization, user, firmRole } = sessionAuth(c);
+      assertMayExport(firmRole ?? null);
+      const file = await store.support.getThreadFile(c.req.valid('param').fileId);
+      // Sent files of this profile's conversations, for an owner: anything else is a 404, as a missing one is.
+      if (!file || file.organizationId !== organization.id || file.messageId === null || !(await isOwnerOf(store, organization.id, user.id))) throw new ApiError('NOT_FOUND', 'No such file');
+      if (!isDownloadable(file, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', 'The file has not been checked', { state: threadFileState(file, options.scanning !== false) });
+      const bytes = await options.storage.read(file.storageKey, file.objectGeneration);
+      if (!bytes) throw new ApiError('NOT_FOUND', 'No such file');
+      return respond(c, bytes, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff' }, false);
+    },
+  );
+
   return app;
+}
+
+async function isOwnerOf(store: LedgerStore, organizationId: string, userId: string): Promise<boolean> {
+  return (await store.memberships.listOwnersOf([organizationId])).some((o) => o.organizationId === organizationId && o.userId === userId);
 }
 
 /**
@@ -122,17 +164,17 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
  * gets none: conversations are the owners'). Notes never; only messages.
  */
 async function conversationsOf(store: LedgerStore, organizationId: string, userId: string): Promise<ExportedConversation[]> {
-  const owners = await store.memberships.listOwnersOf([organizationId]);
-  if (!owners.some((o) => o.organizationId === organizationId && o.userId === userId)) return [];
+  if (!(await isOwnerOf(store, organizationId, userId))) return [];
   const threads = (await store.support.listForProfile({ organizationId, limit: 100, after: null })).filter((t) => t.kind === 'accountant');
   const out: ExportedConversation[] = [];
   for (const thread of [...threads].reverse()) {
     const messages = (await store.support.messages(thread.id, { includeNotes: false })).filter((m) => m.kind === 'message');
+    const files = await store.support.threadFilesOf(thread.id);
     const accountantName = messages.findLast((m) => m.authorKind === 'accountant')?.authorName ?? null;
     out.push({
       profileId: organizationId,
       accountantName,
-      messages: messages.map((m) => ({ from: m.authorKind === 'accountant' ? 'accountant' : 'client', mine: m.authorUserId === userId, authorName: m.authorKind === 'accountant' ? m.authorName : null, body: m.body, createdAt: m.createdAt.toISOString() })),
+      messages: messages.map((m) => ({ from: m.authorKind === 'accountant' ? 'accountant' : 'client', mine: m.authorUserId === userId, authorName: m.authorKind === 'accountant' ? m.authorName : null, body: m.body, createdAt: m.createdAt.toISOString(), ...(files.has(m.id) ? { file: { id: files.get(m.id)!.id, filename: files.get(m.id)!.filename } } : {}) })),
     });
   }
   return out;

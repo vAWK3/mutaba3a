@@ -470,6 +470,8 @@ describe('STORE_ACCESS', () => {
       'support.countCallsOffered',
       'support.createSavedReply',
       'support.deleteSavedReply',
+      // MUT-1714: the unsent conversation files' prune, from the daily job.
+      'support.deleteUnsentThreadFile',
       'support.externalIdSeen',
       'support.metricRows',
       'support.nudgeCandidates',
@@ -480,6 +482,7 @@ describe('STORE_ACCESS', () => {
       'support.saveSettings',
       'support.savedReplies',
       'support.setSupportName',
+      'support.unsentThreadFilesBefore',
       // MUT-1406: the one-off ID backfill is a job on the store beneath the guard.
       'taxIdentities.listIdBackfill',
       'taxIdentities.setBackfilledId',
