@@ -1,6 +1,6 @@
-# MUT-1952 part 2: refusal copy deck (DRAFT, ar / en / he)
+# MUT-1952 part 2: refusal copy deck (APPROVED, ar / en / he)
 
-**Status: DRAFT.** Arabic and Hebrew wait for Basel or a native reviewer; the Arabic went through `arabic-copy-pass` (MSA, glossary: Tax Authority = سلطة الضرائب, allocation number = رقم التخصيص, زبون for a business's customer). Hebrew: רשות המסים, מספר הקצאה, plural imperatives as the portal uses. English was read against `/slopmonster` (no prose, only UI lines).
+**Status: APPROVED (Basel, 2026-12-14). **Copy APPROVED by Basel, 2026-12-14** (the whole deck, including the lines added for his answers: Ask the accountant, Show original error, the option B result card). New lines a builder must add still go through arabic-copy-pass and are listed in its report.** Was: Arabic and Hebrew wait for Basel or a native reviewer; the Arabic went through `arabic-copy-pass` (MSA, glossary: Tax Authority = سلطة الضرائب, allocation number = رقم التخصيص, زبون for a business's customer). Hebrew: רשות המסים, מספר הקצאה, plural imperatives as the portal uses. English was read against `/slopmonster` (no prose, only UI lines).
 
 Rules applied: one line on what happened, then the action; every Arabic sentence has a verb; no explainers; "Nothing was issued" only where it is true and the person needs it; the draft is always kept, so it has no line of its own (the footer's existing "The draft is kept." stays where it is). Western digits. Existing keys are reused where the sentence is already right.
 
@@ -66,7 +66,7 @@ They get **one line plus Ask for help**; they are listed so the map test knows t
 
 Every one of these also offers Ask for help.
 
-## 6. Ask for help (all new, all DRAFT)
+## 6. Ask for help (all new, approved)
 
 | Key | ar | en | he |
 |---|---|---|---|
