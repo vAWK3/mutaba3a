@@ -284,6 +284,8 @@ export async function openSignedInPortal(
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     // MUT-794: Home reads needs-receipt as {groups, needsInvoice}; the empty list below crashed it (a spec landing on Home); unstubbed is a 404.
     if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
+    // MUT-1575: the owner's Business details row reads the issuing setup ({missing: []}); unstubbed it is a 404, as on a server with issuing off (the page-shaped fallback below crashed it).
+    if (method === 'GET' && pathname === '/v1/issuing/setup') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });
