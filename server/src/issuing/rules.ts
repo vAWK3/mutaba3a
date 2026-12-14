@@ -22,7 +22,7 @@ export interface IssuingRules {
     languages: { available: string[]; default: string };
     taxId: { scheme: string; pattern: string; maxLength: number };
     vat: { perLineExemption: boolean };
-    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; needsCustomer: boolean }>;
+    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean }>;
     dealerTypes: Array<{
       value: DealerType;
       labelKey: string;
@@ -30,6 +30,8 @@ export interface IssuingRules {
       exemptFromVat: boolean;
       defaultType: IssuedDocType;
       entryTypes: { owed: IssuedDocType[]; received: IssuedDocType[] };
+      /** MUT-1975: what a quote converts into; empty while the `quotes` flag is off. */
+      quoteTargets: IssuedDocType[];
     }>;
     /** The tax authority's pre-issue clearance, or null where the country has none. */
     clearance: { kind: string } | null;
@@ -43,10 +45,11 @@ export type PackFinder = (country: string) => JurisdictionPack | undefined;
 const registered: PackFinder = (country) => (hasPack(country) ? packFor(country) : undefined);
 
 /** `live` is the server's INVOICING_JURISDICTIONS: a country answers only when it is on that list AND has a pack. */
-/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false): IssuingRules {
+/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off, the quote is hidden. */
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
+  const shown = (type: IssuedDocType) => quotesOn || type !== 'QUOTE';
   return {
     country,
     live: true,
@@ -61,17 +64,18 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       languages: { available: [...pack.languages.available], default: pack.languages.default },
       taxId: { scheme: pack.taxId.scheme, pattern: pack.taxId.pattern, maxLength: pack.taxId.maxLength },
       vat: { perLineExemption: pack.vat.perLineExemption },
-      documentTypes: ISSUED_DOC_TYPES.map((type) => {
+      documentTypes: ISSUED_DOC_TYPES.filter(shown).map((type) => {
         const t = pack.documentTypes[type];
-        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, needsCustomer: t.needsCustomer };
+        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer };
       }),
       dealerTypes: pack.dealer.types.map((d) => ({
         value: d.value,
         labelKey: d.labelKey,
-        issues: [...d.issues],
+        issues: d.issues.filter(shown),
         exemptFromVat: d.exemptFromVat,
         defaultType: d.defaultType,
         entryTypes: { owed: [...d.entryTypes.owed], received: [...d.entryTypes.received] },
+        quoteTargets: quotesOn ? [...d.quoteTargets] : [],
       })),
       clearance: pack.clearance ? { kind: pack.clearance.kind } : null,
       vatTreatments: pack.vat.treatments.filter((t) => foreignOn || t.value === 'STANDARD').map((t) => ({ value: t.value, legendKey: t.legendKey })),

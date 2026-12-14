@@ -97,6 +97,9 @@ import type {
   DigitalConsentRecord,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
+  QuoteConversionRecord,
+  QuoteConversionView,
+  QuoteRows,
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
@@ -410,6 +413,7 @@ import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit, type DocumentEvent } from '../issuing/document-events.js';
 import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
+import { quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -688,6 +692,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billCounters = new Map<string, number>();
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
+  /** MUT-1975 (ADR-567): quote conversions, by the issued document's id (one each, insert-only). */
+  private readonly quoteConversions = new Map<string, QuoteConversionRecord>();
   /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
   private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
   /** MUT-1953: granted allocation numbers by `organizationId:requestKey`. Outside the snapshot (a rollback never takes back a Tax Authority answer). */
@@ -2782,7 +2788,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...kept, bytes: new Uint8Array(kept.bytes) };
     },
     countInRange: async (organizationId, from, to, issuedBy) =>
-      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
+      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.docType !== 'QUOTE' && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
     inRange: async (organizationId, from, to) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
@@ -2800,10 +2806,12 @@ export class MemoryLedgerStore implements LedgerStore {
       if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: { ...replay }, created: false } : { kind: 'not_found' };
       const d = this.issuedDocMap.get(documentId);
       if (!d || d.organizationId !== organizationId) return { kind: 'not_found' };
-      if (d.docType !== 'PAYMENT_REQUEST') return { kind: 'not_a_payment_request' };
+      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return { kind: 'not_a_payment_request' };
       const existing = this.issuedCancellations.get(documentId);
       if (existing) return { kind: 'already_cancelled', cancellation: { ...existing } };
-      if (blocksCancel(this.referringDocuments(organizationId, documentId))) return { kind: 'has_documents' };
+      // MUT-1975 (N5): a partly converted quote may be cancelled (it closes what is left); a converted one has nothing left.
+      if (d.docType === 'QUOTE' && quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, this.quoteRowsOf(d).conversions, null, d.documentDate).status === 'CONVERTED') return { kind: 'quote_converted' };
+      if (d.docType === 'PAYMENT_REQUEST' && blocksCancel(this.referringDocuments(organizationId, documentId))) return { kind: 'has_documents' };
       const number = this.cancellationCounters.get(organizationId) ?? 1;
       this.cancellationCounters.set(organizationId, number + 1);
       const cancellation: IssuedDocumentCancellationRecord = { id: randomUUID(), organizationId, documentId, number, cancelledAt: at, reason: cancel.reason, createdByUserId: cancel.userId, requestKey: cancel.requestKey };
@@ -2817,6 +2825,14 @@ export class MemoryLedgerStore implements LedgerStore {
         if (!d || d.organizationId !== organizationId || d.docType !== 'PAYMENT_REQUEST') continue;
         const c = this.issuedCancellations.get(id);
         out.set(id, paymentRequestFacts(d.grossMinor, this.referringDocuments(organizationId, id), c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null));
+      }
+      return out;
+    },
+    quoteRows: async (organizationId, documentIds) => {
+      const out = new Map<string, QuoteRows>();
+      for (const id of documentIds) {
+        const d = this.issuedDocMap.get(id);
+        if (d && d.organizationId === organizationId && d.docType === 'QUOTE') out.set(id, this.quoteRowsOf(d));
       }
       return out;
     },
@@ -2875,7 +2891,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.issuedCancellations.get(d.id);
       const request = d.docType === 'PAYMENT_REQUEST' ? paymentRequestFacts(d.grossMinor, this.referringDocuments(organizationId, d.id), c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null) : null;
       const state = stateOf(d, owed, creditNotes, request, today);
-      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state });
+      const quote = d.docType === 'QUOTE' ? this.quoteRowsOf(d) : null;
+      const quoteStatus = quote ? quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, quote.conversions, quote.cancellation, today).status : null;
+      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state, quoteStatus });
     }
     return out;
   }
@@ -2914,6 +2932,25 @@ export class MemoryLedgerStore implements LedgerStore {
       creditNotes: docs.filter((x) => x.docType === 'CREDIT_NOTE' && x.originalId === d.id).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()),
       cancellation: cancellation ? { number: cancellation.number, cancelledAt: cancellation.cancelledAt, createdByUserId: cancellation.createdByUserId } : null,
     });
+  }
+
+  /**
+   * MUT-1975 (ADR-567): a quote's cancellation and conversions, oldest first. A share stands (N4) while its payment request
+   * is not cancelled, or its invoice is not fully covered by credit notes (a partial credit keeps the whole share).
+   */
+  private quoteRowsOf(quote: IssuedDocumentRecord): QuoteRows {
+    const c = this.issuedCancellations.get(quote.id);
+    const conversions = [...this.quoteConversions.values()]
+      .filter((x) => x.organizationId === quote.organizationId && x.quoteId === quote.id)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .flatMap((x): QuoteConversionView[] => {
+        const doc = this.issuedDocMap.get(x.documentId);
+        if (!doc) return [];
+        const credited = [...this.issuedDocMap.values()].filter((n) => n.docType === 'CREDIT_NOTE' && n.originalId === doc.id).reduce((sum, n) => sum + n.grossMinor, 0n);
+        const live = doc.docType === 'PAYMENT_REQUEST' ? !this.issuedCancellations.has(doc.id) : credited < doc.grossMinor;
+        return [{ ...x, docType: doc.docType, number: doc.number, live }];
+      });
+    return { cancellation: c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null, conversions };
   }
 
   /** MUT-662: the 320s and 400s that refer to a payment request, each with its credit notes. */
@@ -3333,6 +3370,7 @@ export class MemoryLedgerStore implements LedgerStore {
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
+      validUntil: input.validUntil ?? null,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,
@@ -8793,6 +8831,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
+    // MUT-1975: a conversion goes with the document it issued (one row each).
+    if (this.quoteConversions.delete(doc.id)) rows++;
     rows += this.issuedClearances.get(doc.id)?.length ?? 0;
     this.issuedClearances.delete(doc.id);
     rows += this.documentNoteRows.dropDocument(doc.id);

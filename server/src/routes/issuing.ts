@@ -32,6 +32,8 @@ import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
+import { defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, validUntilRefusal } from '../issuing/quote.js';
+import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
@@ -389,7 +391,7 @@ function splitBundle(body: IssueRequest): IssueBody {
  * these routes in the browser, where Node's fonts and files don't exist: it passes none, and the PDF routes aren't
  * registered there (it has no issuing either). Typed here so the browser bundle never imports the renderer.
  */
-export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
+export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null; expired?: boolean }) => Promise<Uint8Array>;
 export interface IssuedPdf {
   render: IssuedPdfRenderer;
   /**
@@ -552,9 +554,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** MUT-736 (ADR-282): whether the payer's plan includes the Tax Authority connection (Starter doesn't). */
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
 
+  /** MUT-1975 (ADR-567, D-B5): a quote is issued only while QUOTES is on (422 FEATURE_OFF, as cheques and payment lines). */
+  function assertQuotesOn(c: Context<AppEnv>, body: Pick<IssueBody, 'docType'>): void {
+    if (body.docType === 'QUOTE' && !c.get('quotes')) throw validationError('FEATURE_OFF', 'Quotes are not available yet', { field: 'docType' });
+  }
+
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
       const body = splitBundle(request);
+      assertQuotesOn(c, body);
       const { user } = sessionAuth(c);
       const now = c.get('now')();
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
@@ -584,7 +592,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
-      const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const { documentDate, composed, vatTreatment, validUntil } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1853 (ADR-541): a tax document to a business at home needs its number; refused before numbering, so no number is used.
@@ -613,6 +621,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ink: issuer.ink,
         notes: body.notes ?? null,
         dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
+        validUntil,
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
@@ -1052,6 +1061,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(asksForOwed || !body.dueDate, 'dueDate', 'only a tax invoice or a payment request has a due date');
     needs(!body.fromEntry || (body.fromEntry.kind === 'owed') === asksForOwed, 'fromEntry', 'a tax invoice or a payment request is issued for an Owed entry; an invoice-receipt or a receipt for a Received one');
     needs(!body.fromEntry || body.docType !== 'CREDIT_NOTE', 'fromEntry', 'a credit note is issued from its tax invoice, not from an entry');
+    // MUT-1975 (ADR-567): a quote is an offer: it stands on no entry and is the only type with a valid-until date.
+    needs(!body.fromEntry || body.docType !== 'QUOTE', 'fromEntry', 'a quote is not issued for an entry');
+    needs(body.docType === 'QUOTE' || body.validUntil === undefined, 'validUntil', 'only a quote has a valid-until date');
+    const validUntil = body.docType === 'QUOTE' ? (body.validUntil ?? defaultValidUntil(documentDate)) : null;
+    if (validUntil !== null && validUntilRefusal(documentDate, validUntil)) {
+      throw validationError('VALID_UNTIL_INVALID', `A quote stands from its date (${documentDate}) for at most ${QUOTE_VALIDITY_MAX_DAYS} days`, { field: 'validUntil' });
+    }
     const pack = withIssuingCurrencies(packFor(issuer.country), foreignOn);
     // MUT-667: amounts are typed in the document's own currency (JOD has three decimals).
     const base = (isSupportedCurrency(body.currency) ? body.currency : pack.currency.base) as Currency;
@@ -1076,7 +1092,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ...(l.vatExempt ? { vatExempt: true } : {}),
       })),
     };
-    return { documentDate, composed: composeDocument(input) };
+    return { documentDate, composed: composeDocument(input), validUntil };
   }
 
   /**
@@ -1539,7 +1555,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const country = asked ?? (await store.issuing.getIssuer(organization.id))?.country ?? DEFAULT_COUNTRY;
       c.header('cache-control', 'private, max-age=300');
       // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization)), 200);
+      // MUT-1975 (ADR-567): the quote shows only while QUOTES is on.
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization), c.get('quotes')), 200);
     },
   );
 
@@ -1627,11 +1644,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const issuer = await mustIssuer(organization.id);
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = splitBundle(c.req.valid('json'));
+      assertQuotesOn(c, body);
       const now = c.get('now')();
       // MUT-1607: a transfer that would be refused at issue is refused here too.
       await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
-      const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
+      const { documentDate, composed, vatTreatment, validUntil } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, customer, now);
       // MUT-1966 (ADR-555): a number would be needed, but the customer has none (or there is no customer): none is requested.
@@ -1647,7 +1665,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const own = (isSupportedCurrency(body.currency) ? body.currency : packFor(issuer.country).currency.base) as Currency;
       const shown = (minor: bigint) => formatMoney({ minor, currency: own });
       const creditNote = facts ? { outstanding: shown(facts.outstandingMinor), paid: shown(facts.paidMinor), maximum: shown(facts.maximumMinor) } : null;
-      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: (vatTreatment ?? 'STANDARD') as DocumentVatTreatment, allocation, allocationSkipped, creditNote, warnings }, 200);
+      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: (vatTreatment ?? 'STANDARD') as DocumentVatTreatment, allocation, allocationSkipped, creditNote, warnings, validUntil }, 200);
     },
   );
 
@@ -1688,7 +1706,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const notSent = q.notSent === 'true' && c.get('documentSend');
-      const status = q.state || notSent ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}) } : null;
+      const status = q.state || notSent || q.quoteState ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
       // MUT-1988: `count=only`: the chip counts' own definition of each state (the list's filters, the state chip and Not sent), capped.
       if (q.count === 'only') {
@@ -1782,9 +1800,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       method: 'post',
       path: '/v1/issued-documents/{documentId}/cancel',
       tags: ['Issuing'],
-      summary: 'Cancel a payment request (MUT-662)',
+      summary: 'Cancel a payment request (MUT-662) or a quote (MUT-1975)',
       description:
-        'D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.',
+        'D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.439.0-mut1975). MUT-1975 (ADR-567, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), idempotent(store, 'issued_document.cancel')] as const,
       request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(CancelPaymentRequestSchema) },
@@ -1800,9 +1818,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'not_found':
           throw new ApiError('NOT_FOUND', 'No such document');
         case 'not_a_payment_request':
-          throw new ApiError('VALIDATION_FAILED', 'Only a payment request is cancelled this way; a tax invoice is corrected by a credit note', { reason: 'NOT_A_PAYMENT_REQUEST' });
+          // MUT-1975: NOT_CANCELLABLE names the rule now that a quote is cancelled this way too; `reason` stays for older clients.
+          throw new ApiError('VALIDATION_FAILED', 'Only a payment request or a quote is cancelled this way; a tax invoice is corrected by a credit note', { reason: 'NOT_A_PAYMENT_REQUEST', reasons: ['NOT_CANCELLABLE', 'NOT_A_PAYMENT_REQUEST'] });
         case 'already_cancelled':
-          throw new ApiError('CONFLICT', 'This payment request is already cancelled', { reason: 'ALREADY_CANCELLED' });
+          throw new ApiError('CONFLICT', 'This document is already cancelled', { reason: 'ALREADY_CANCELLED' });
+        case 'quote_converted':
+          throw new ApiError('CONFLICT', 'This quote is fully converted: nothing is left to cancel', { reason: 'QUOTE_CONVERTED' });
         case 'has_documents':
           throw new ApiError('CONFLICT', 'Cancel the invoice-receipt with a credit note first', { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' });
         case 'cancelled': {
@@ -1849,7 +1870,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string) {
     const hideRecipients = sessionAuth(c).access === 'accountant';
     const derived = await deriveStates(store, organization.id, docs, todayFor(organization, c.get('now')()), customerId);
-    return derived.map(({ document, request, state, delivery, sendCount }) => serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount));
+    return derived.map(({ document, request, quote, state, delivery, sendCount }) => serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote));
   }
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {
@@ -1872,9 +1893,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       return original ? documentNumberLabel(original.docType, original.number) : null;
     }
 
-    /** MUT-662: a cancelled payment request prints its cancellation on later copies. */
+    /** MUT-662: a cancelled payment request prints its cancellation on later copies. MUT-1975: a quote too. */
     async function cancelledAsOf(organizationId: string, doc: IssuedDocumentRecord): Promise<number | null> {
+      if (doc.docType === 'QUOTE') return (await store.issuing.quoteRows(organizationId, [doc.id])).get(doc.id)?.cancellation?.number ?? null;
       return (await factsOf(organizationId, doc))?.cancellation?.number ?? null;
+    }
+
+    /** MUT-1975: a copy's own facts: its cancellation, and whether a quote has expired by the day it is produced (its country's day). */
+    async function copyFactsOf(c: Context<AppEnv>, organizationId: string, doc: IssuedDocumentRecord): Promise<{ cancelledAs: number | null; expired: boolean }> {
+      const expired = doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(packFor(doc.jurisdiction).timezone, c.get('now')()));
+      return { cancelledAs: await cancelledAsOf(organizationId, doc), expired };
     }
 
     function pdf(c: Context<AppEnv>, bytes: Uint8Array, filename: string) {
@@ -1930,7 +1958,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
      * keep, is a copy ("העתק"), signed afresh.
      */
     async function producedPdf(c: Context<AppEnv>, doc: IssuedDocumentRecord, copyIndex: number): Promise<Uint8Array> {
-      const render = (mark: 'ORIGINAL' | 'COPY') => async () => renderPdf(renderIssuedDocumentPdf, doc, { mark, originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) });
+      const render = (mark: 'ORIGINAL' | 'COPY') => async () => renderPdf(renderIssuedDocumentPdf, doc, { mark, originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) });
       const asCopy = async () => signed(c, doc, await render('COPY')(), 'Try again shortly with the same Idempotency-Key to get the same copy.');
       const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
       if (keeper !== null) return keeper === copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : asCopy();
@@ -2076,7 +2104,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           return c.json({ url, expiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
         }
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(organization.id, doc), cancelledAs: await cancelledAsOf(organization.id, doc) }));
+        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(organization.id, doc), ...(await copyFactsOf(c, organization.id, doc)) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );
@@ -2100,7 +2128,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const doc = await store.issuing.getById(p.organizationId, p.documentId);
         if (!doc) throw gone();
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
+        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );
@@ -2307,7 +2335,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const delivery = await store.issuing.deliveryOf(p.organizationId, p.documentId, p.copyIndex);
         if (!doc || !delivery) throw gone();
         const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
-        const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
+        const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );

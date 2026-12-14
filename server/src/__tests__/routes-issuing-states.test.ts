@@ -55,8 +55,8 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
     expect((await list(h, w, 'state=paid')).map((d) => d.id)).toEqual([receipt.id]);
     expect(await list(h, w, 'state=cancelled')).toEqual([]);
     expect((await list(h, w, '')).find((d) => d.id === sent.id)!.delivery).toMatchObject({ state: 'SENT', to: 'dana@example.com', sendCount: 2 });
-    expect(await counts(h, w)).toEqual({ all: 3, unpaid: 2, overdue: 0, paid: 1, cancelled: 0, notSent: 2, months: [{ month: '2026-11', count: 3 }] });
-    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 2, unpaid: 1, overdue: 0, paid: 1, cancelled: 0, notSent: 2, months: [{ month: '2026-11', count: 2 }] });
+    expect(await counts(h, w)).toEqual({ all: 3, unpaid: 2, overdue: 0, paid: 1, cancelled: 0, notSent: 2, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 }, months: [{ month: '2026-11', count: 3 }] });
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 2, unpaid: 1, overdue: 0, paid: 1, cancelled: 0, notSent: 2, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 }, months: [{ month: '2026-11', count: 2 }] });
     expect(await counts(h, w, 'docType=RECEIPT')).toMatchObject({ all: 1, paid: 1 });
   });
 
@@ -92,7 +92,7 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
     await w.issue();
     expect(await list(h, w, 'notSent=true')).toHaveLength(1);
     // No due date given: it falls due on its own date (5 November), before today.
-    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 1, unpaid: 1, overdue: 1, paid: 0, cancelled: 0, notSent: null, months: [{ month: '2026-11', count: 1 }] });
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 1, unpaid: 1, overdue: 1, paid: 0, cancelled: 0, notSent: null, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 }, months: [{ month: '2026-11', count: 1 }] });
   });
 
   it('the log lists issue, send and payment with time and user; an accountant sees the state and the log, never the address', async () => {

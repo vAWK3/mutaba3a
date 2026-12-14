@@ -548,6 +548,12 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1975 (ADR-567): quotes (הצעת מחיר): the QUOTE document type, its convert and `quotes` in /v1/me features. Off
+   * (the default, D-B5: until the phone build that knows quotes is in the stores): issuing or converting a quote is 422
+   * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.
+   */
+  QUOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

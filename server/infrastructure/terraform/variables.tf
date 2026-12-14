@@ -796,6 +796,12 @@ variable "supplier_credits" {
   default     = false
 }
 
+variable "quotes" {
+  description = "MUT-1975 (epic MUT-1588, ADR-567): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
+  type        = bool
+  default     = false
+}
+
 variable "write_off" {
   description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
   type        = bool
