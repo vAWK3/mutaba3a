@@ -331,6 +331,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.156.0': '36ff903cf2c38f8b3e74b302de7ce63857fb47a567f2778faef89a04e435bd90',
   // MUT-1714 (epic MUT-1403): accountant_thread_message_sent gains has_file (the file on a conversation message; the clients send it with MUT-1999 and MUT-2000).
   '2.157.0': '11c113dbd352915d5d08003ff1159f6f699f8025eda966e6d01b215e064cd77d',
+  // MUT-1995: push_form101_sent joins the moment enum on moment_shown and moment_answered.
+  '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

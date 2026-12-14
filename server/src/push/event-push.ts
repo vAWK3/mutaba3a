@@ -31,7 +31,7 @@ import type { PushService } from './service.js';
  * reminder, which the person still has, carries it. The phone drops its own reminder for the same thing only when this
  * push really went out (`data.replaces`, and `recentPushes` on GET /v1/me/reminders). Never throws; counts only in the logs.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -49,6 +49,7 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   accountant_accepted: { momentId: 'push.accountant_accepted', replaces: null, nudge: false },
   receipts_asked: { momentId: 'push.receipts_asked', replaces: null, nudge: false },
   period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
+  form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },
 };
 
 export interface EventPushInput {
@@ -56,6 +57,8 @@ export interface EventPushInput {
   eventKey: string;
   /** Ids the tap needs (strings only). Never a name, an amount or text. */
   data?: Readonly<Record<string, string>>;
+  /** The names the copy may print (ADR-563: `form101_sent` prints the employee's first name). Never part of `data`. */
+  names?: Readonly<Record<string, string>>;
 }
 
 export interface EventPush {
@@ -123,7 +126,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
         const spec = EVENT_PUSH[kind];
         if (!momentEntry(spec.momentId)) return { status: 'skipped', reason: 'moment_off' };
         const data: Record<string, string> = { ...(input.data ?? {}), ...(spec.replaces ? { replaces: spec.replaces } : {}) };
-        const summary = await push.notifyUser(userId, { kind, vars: {}, data, momentId: spec.momentId, eventKey: input.eventKey }, now);
+        const summary = await push.notifyUser(userId, { kind, vars: {}, data, ...(input.names ? { names: input.names } : {}), momentId: spec.momentId, eventKey: input.eventKey }, now);
         if (summary.sent > 0) {
           logger.info({ event: 'event_push_sent', kind }, 'event push sent');
           return { status: 'sent' };
@@ -148,6 +151,15 @@ export async function pushOwnersOf(deps: { store: Pick<LedgerStore, 'memberships
     for (const owner of owners) await deps.eventPush.send(owner.userId, kind, { ...input, eventKey: `${input.eventKey}:${owner.userId}` }, now);
   } catch {
     // A push is a nudge: the mail and the in-app card carry the event.
+  }
+}
+
+/** Each of these people once (duplicates dropped), under their own event key. Never throws. */
+export async function pushUsers(eventPush: EventPush, userIds: Iterable<string>, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
+  try {
+    for (const userId of new Set(userIds)) await eventPush.send(userId, kind, { ...input, eventKey: `${input.eventKey}:${userId}` }, now);
+  } catch {
+    // A push is a nudge.
   }
 }
 

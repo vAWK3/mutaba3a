@@ -11,6 +11,14 @@
 - Audit `thread.attachment` (threadId, messageId, fileId; never the name). Analytics 2.157.0: `accountant_thread_message_sent.has_file`.
 - Files: `server/prisma/schema.prisma` + migration, `server/src/support/{thread-files,threads,records}.ts`, `routes/{threads,thread-schemas,usage-prune,records-export}.ts`, `repositories/{ports,memory,memory-support,prisma-support,prisma-scans,prisma-purge-tables}.ts`, `attachments/{rules,scan/scan-sweep}.ts`, `auth/store-guard.ts`, `billing/gate.ts`, `records-file/codec.ts`, `schemas.ts`, `app.ts`, openapi, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`.
 - Deviations from the plan: the ticket's `generation` column is `objectGeneration` (the name every scan table and `prisma-scans` use); an ended thread answers 409 THREAD_ENDED as messages do (the plan said 403); the admin scan report (`attachments:scan-report`) does not count thread files; the portal's zip of the clean bytes beside the records file is MUT-1999's.
+## 2026-12-14 - MUT-1995 (server): the form101_sent push to the employer when an employee sends Form 101 (ADR-563)
+- Why: the phone (MUT-1907) opens that employee's Form 101 review from the push; the server never sent it. API 1.437.0-mut1995, additive, no migration, no new flag (the employee's door already 404s while `FORM_101` is off). Basel, 2026-12-14: "push should be fixed".
+- `Form101EmployeeService.lock` sends `form101_sent` through `EventPush` (`pushOwnersOf`: every owner and co-owner, once each, `eventKey` `form101-sent:<versionId>`) after the version is locked. `data` = `profileId`, `employeeId`, `versionId` only; the employee's first name is in the line, never in `data`. Accountants are not sent it (the phone's tap opens the owner's Employees screen).
+- Same gate and opt-outs as the other event pushes: push off, operator moment switch, the owner's accountant-notices switch, quiet hours, daily budget (skipped, not held).
+- Catalog 1.11.0 (`push.form101_sent`, accountant class), analytics 2.158.0 (`push_form101_sent` in the moment enum). No new analytics event: `form101_sent` already fires at the lock. The phone's copy of the catalog and contract must be re-synced.
+- Files: `server/src/push/{ports,event-push,messages}.ts`, `payroll/form101/employee.ts`, `app.ts`, `moments/catalog.{json,ts}`, `docs/analytics/events.json`, `docs/moments/README.md`, openapi (version only), tests.
+
+- Follow-up (Basel, 2026-12-14): also to accountants the payroll door admits (`payrollAccountantIds` in `payroll/access.ts`, `pushUsers` in `push/event-push.ts`, `accountantOffice` option on `Form101EmployeeService`); owners and accountants deduped. Tests in `routes-form-101-employee.test.ts`.
 
 ## 2026-12-14 - MUT-1990 (server): GET /v1/suppliers, a profile's suppliers with expense counts (ADR-562)
 - Why: the phone's Expenses > Suppliers tab (MUT-1991). API 1.435.0-mut1990, additive, no flag, no migration, no analytics change.

@@ -21,8 +21,10 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-617 (phase 2, ADR-531): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
  * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
+ * MUT-1995 (ADR-563): `form101_sent` = an employee sent Form 101, to each owner of the profile (the employee's first name in the line, `names.employee`;
+ * `data` = ids only: `profileId`, `employeeId`, `versionId`).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'tax_details_reminder' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

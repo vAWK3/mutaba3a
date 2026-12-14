@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import pino from 'pino';
 import { createLogger } from '../logger.js';
+import { FakePushSender } from '../push/fake-sender.js';
+import { createPushService } from '../push/service.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { memoryForm101Events } from '../payroll/form101/events.js';
 import { MemorySmsTransport } from '../sms/transports/memory.js';
-import { json, read, SAME_ORIGIN } from './helpers/accountants.js';
+import { businessOf, json, person, read, SAME_ORIGIN, shared } from './helpers/accountants.js';
 import { addEmployee, call, clientBase, ownerBase, payrollHarness, payrollSetup, TEST_VAULT, type PayrollHarness } from './helpers/payroll.js';
 
 /**
@@ -265,5 +269,108 @@ describe('filling and sending', () => {
       { tax_year: year, carry_over: true, part: 'spouse' },
     ]);
     expect(events.events.filter((e) => e.name === 'form101_started').map((e) => e.properties.carry_over)).toEqual([false, true]);
+  });
+});
+
+/** MUT-1995 (ADR-563): the owners' phones hear a sent form once; ids in `data`, the first name only in the line. */
+describe('the form101_sent push', () => {
+  function pushed(over: { form101?: boolean } = {}) {
+    const sms = new MemorySmsTransport();
+    const store = new MemoryLedgerStore();
+    const sender = new FakePushSender();
+    const push = createPushService({ store, sender, logger: pino({ level: 'silent' }) });
+    const h = payrollHarness({ store, push, payroll: { vault: TEST_VAULT, form101: over.form101 ?? true }, form101Sms: { transport: sms, senderId: 'MTB3A' } });
+    return { h, sms, sender };
+  }
+
+  const phone = async (h: PayrollHarness, who: { auth: Record<string, string> }, token: string) =>
+    expect((await h.app.request('/v1/push-devices', json({ platform: 'ios', token }, who.auth))).status).toBeLessThan(300);
+
+  async function sendForm(h: PayrollHarness, sms: MemorySmsTransport, owner: { auth: Record<string, string>; userId: string }, profileId: string, employeeId: string) {
+    await phone(h, owner, 'owner-phone');
+    const { token } = await invite(h, ownerBase(profileId), owner.auth, employeeId);
+    const session = await signUp(h, sms, token);
+    await pub(h, 'draft', {}, session);
+    await fill(h, session);
+    await attachIdCard(h, session);
+    const locked = await pub(h, 'lock', { password: PASSWORD, declarationAccepted: true, locale: 'ar' }, session);
+    expect(locked.status).toBe(200);
+    return (await read(locked)).version.id as string;
+  }
+
+  it('sends one push per owner device: kind and ids in data, no name in data, the first name in the line', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, profileId, employeeId } = await employer(h);
+    const versionId = await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries).toHaveLength(1);
+    const delivery = sender.deliveries[0]!;
+    expect(delivery).toMatchObject({ token: 'owner-phone', data: { kind: 'form101_sent', profileId, employeeId, versionId } });
+    expect(delivery.body).toContain('Lina');
+    expect(delivery.body).not.toContain('Khoury');
+    expect(JSON.stringify(delivery.data)).not.toMatch(/Lina|Khoury/);
+    expect(Object.keys(delivery.data).sort()).toEqual(['employeeId', 'kind', 'profileId', 'versionId']);
+  });
+
+  it('sends nothing when the owner turned the notices off', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, profileId, employeeId } = await employer(h);
+    await h.store.users.setMailCategory(owner.userId, 'accountantNotices', true, h.now());
+    await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries).toHaveLength(0);
+  });
+
+  it('also reaches the accountant with an ACTIVE grant on the profile, same ids and line, and not one with a grant elsewhere', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, accountant, profileId, employeeId } = await employer(h);
+    const elsewhere = await person(h);
+    const otherOwner = await person(h);
+    await shared(h, otherOwner, await businessOf(h, otherOwner, 'Other Studio'), elsewhere);
+    await phone(h, accountant, 'accountant-phone');
+    await phone(h, elsewhere, 'elsewhere-phone');
+    const versionId = await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries.map((d) => d.token).sort()).toEqual(['accountant-phone', 'owner-phone']);
+    const delivery = sender.deliveries.find((d) => d.token === 'accountant-phone')!;
+    expect(delivery.data).toEqual({ kind: 'form101_sent', profileId, employeeId, versionId });
+    expect(delivery.body).toContain('Lina');
+  });
+
+  it('honours the accountant\'s own notices switch', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, accountant, profileId, employeeId } = await employer(h);
+    await phone(h, accountant, 'accountant-phone');
+    await h.store.users.setMailCategory(accountant.userId, 'accountantNotices', true, h.now());
+    await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries.map((d) => d.token)).toEqual(['owner-phone']);
+  });
+
+  it('sends nothing to an accountant whose grant ended', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, accountant, profileId, employeeId } = await employer(h);
+    await phone(h, accountant, 'accountant-phone');
+    const grant = await h.store.accountantGrants.findActive(accountant.userId, profileId);
+    expect(grant).not.toBeNull();
+    const revoked = await call(h, 'DELETE', `/v1/profiles/${profileId}/accountants/${grant!.id}`, owner.auth);
+    expect(revoked.status).toBeLessThan(300);
+    await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries.map((d) => d.token)).toEqual(['owner-phone']);
+  });
+
+  it('a co-owner who is also an accountant on the profile hears it once', async () => {
+    const { h, sms, sender } = pushed();
+    const { owner, profileId, employeeId } = await employer(h);
+    // The invite refuses an owner, so the accountant becomes a co-owner after accepting.
+    const both = await shared(h, owner, profileId);
+    const granted = await h.store.memberships.grantOwner(both.userId, profileId, h.now(), 5, { organizationId: profileId, actorType: 'ADMIN', actorId: 'test', action: 'membership.granted', entityType: 'membership', entityId: null, metadata: { role: 'OWNER' }, requestId: null });
+    expect(granted.kind).toBe('granted');
+    await phone(h, both, 'both-phone');
+    await sendForm(h, sms, owner, profileId, employeeId);
+    expect(sender.deliveries.filter((d) => d.token === 'both-phone')).toHaveLength(1);
+  });
+
+  it('sends nothing while FORM_101 is off: the door answers 404', async () => {
+    const { h, sender } = pushed({ form101: false });
+    const res = await pub(h, 'lock', { password: PASSWORD, declarationAccepted: true, locale: 'ar' }, 'x');
+    expect(res.status).toBe(404);
+    expect(sender.deliveries).toHaveLength(0);
   });
 });

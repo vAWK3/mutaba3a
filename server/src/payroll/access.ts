@@ -48,3 +48,24 @@ export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, pla
   assertBusiness(organization);
   return { organization, userId, as: 'accountant' };
 }
+
+/**
+ * MUT-1995 (ADR-563): the accountants the payroll door (`clientDoor`) admits to a business profile, as user ids: the
+ * people on its ACTIVE grants, and (ACCOUNTANT_OFFICE on) their office's members, each kept only when `officeClientGrant`
+ * (or, office off, `findActive`) gives them the grant, so staff outside their desk scope are left out. A personal profile: none.
+ */
+export async function payrollAccountantIds(store: LedgerStore, organization: Organization, officeOn: boolean): Promise<string[]> {
+  if (organization.personalOwnerUserId !== null) return [];
+  const grants = (await store.accountantGrants.listByOrganization(organization.id)).filter((g) => g.status === 'ACTIVE');
+  const candidates = new Set<string>();
+  for (const grant of grants) {
+    if (grant.accountantUserId) candidates.add(grant.accountantUserId);
+    if (officeOn && grant.officeOrganizationId) for (const m of await store.memberships.listByOrganization(grant.officeOrganizationId)) candidates.add(m.userId);
+  }
+  const admitted: string[] = [];
+  for (const userId of candidates) {
+    const grant = officeOn ? await officeClientGrant(store, userId, organization.id) : await store.accountantGrants.findActive(userId, organization.id);
+    if (grant) admitted.push(userId);
+  }
+  return admitted;
+}

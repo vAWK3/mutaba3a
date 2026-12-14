@@ -880,7 +880,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.436.0-mut1714';
+export const API_VERSION = '1.437.0-mut1995';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2041,6 +2041,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         storage: deps.attachments ?? null,
         uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
         events: form101Events,
+        eventPush,
+        accountantOffice: deps.accountantOffice ?? false,
         portalHost: sessions.portalOrigin ? new URL(sessions.portalOrigin).host : null,
       }),
       settings: sessions,

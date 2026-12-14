@@ -10588,3 +10588,12 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 9. **Outbox.** Every status change writes a `partner_events` row (`ledger_event.posted`, `ledger_event.held`, `ledger_event.reversed`; ids and status only, never amounts) served by ADR-557's `GET /partner/v1/{provider}/events?after=`.
 
 **Why.** The norm for POS-to-books is a daily summary into clearing accounts with posting rules owned by the books (research: Square, Lightspeed and Toast with Xero); apps that post journal lines drift from the accountant's chart. One door, one idempotency rule and one feed, the same as the business identity door. **Consequences.** Sondok (SONDOK-15 and its POS events) and the HR app (MUT-1689, MTHOOL-38) fix their event shapes against this. Additive: one route family, one table (`gl_partner_events`). **Reversible:** flag off.
+## ADR-563: Form 101 sent: the owners hear it, with the employee's first name in the line (MUT-1995, epic MUT-1884; extends ADR-548 and ADR-531), 2026-12-14
+
+**Override log.** *What is extended:* ADR-548 d5 / ADR-352 (no names on the lock screen except the accountant-message kinds and `tax_details_reminder`) gain `form101_sent`: the employee's first name. *Why:* Basel, 2026-12-14 ("push should be fixed"), with the MUT-1887 copy "{first name} sent Form 101" the phone's MUT-1907 expects. Reversible: pass no `names` and the line is generic.
+
+1. **One kind, `form101_sent`**, through `EventPush` (ADR-531): same gate, same opt-out (the accountant-notices switch, the one switch the person has), quiet hours and budget skip, never held. Moment `push.form101_sent` (catalog 1.11.0).
+2. **To owners and co-owners** of the profile, and (Basel, 2026-12-14, reverses "not to accountants") **to each accountant the payroll door admits** (`payrollAccountantIds`: an ACTIVE grant on the business profile, plus office members through `officeClientGrant` when ACCOUNTANT_OFFICE is on, so staff outside their desk scope and every other linked person are left out), once each (a person who is both hears it once). Same opt-out, quiet hours and budget. The phone's tap for an accountant must open that client's Employees screen.
+3. **`data` is ids only**: `profileId`, `employeeId`, `versionId`. The first name lives only in the line (`names.employee`), at send, in the person's locale (ar, en, he).
+4. **Sent after the lock** inside `Form101EmployeeService.lock`; a push failure never fails the send.
+
