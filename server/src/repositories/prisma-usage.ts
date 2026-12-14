@@ -39,7 +39,7 @@ export async function recordUsageTx(tx: Tx, event: UsageEventInput, cap: number 
     ON CONFLICT ("kind", "entityKey") DO NOTHING
     RETURNING "id"`;
   if (inserted.length === 0) return { kind: 'duplicate' };
-  const meter = meterOf(event.kind);
+  const meter = meterOf(event.kind, event.detail);
   if (!meter) return { kind: 'recorded', count: null };
   // A cap of 0 (or less) admits nothing, not even the first row, which the INSERT below would write unchecked.
   if (cap !== null && cap <= 0) throw new UsageCapReached(0, cap);
@@ -77,7 +77,7 @@ export async function recordUsageManyTx(tx: Tx, events: readonly UsageEventInput
     added += inserted.length;
   }
   const first = events[0];
-  const meter = first ? meterOf(first.kind) : null;
+  const meter = first ? meterOf(first.kind, first.detail) : null;
   if (!first || !meter || added === 0) return { added, count: null };
   if (cap !== null && added > cap) throw new UsageCapReached(0, cap);
   const counted = await tx.$queryRaw<Array<{ count: number }>>`
@@ -188,7 +188,7 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
       return { items, nextAfter: keys.length > query.limit ? (page.at(-1) ?? null) : null };
     },
     byProfile: async (subjectKey, months) => {
-      const rows = await prisma().usageEvent.groupBy({ by: ['organizationId', 'month', 'kind'], where: { subjectKey, month: { in: [...months] } }, _count: { _all: true }, orderBy: [{ month: 'asc' }, { kind: 'asc' }] });
+      const rows = await prisma().usageEvent.groupBy({ by: ['organizationId', 'month', 'kind'], where: { subjectKey, month: { in: [...months] }, NOT: { kind: 'DOCUMENT_ISSUED', detail: 'QUOTE' } }, _count: { _all: true }, orderBy: [{ month: 'asc' }, { kind: 'asc' }] });
       return rows.map((r) => ({ organizationId: r.organizationId, month: r.month, kind: r.kind as UsageKind, events: r._count._all }));
     },
     firstEventsOf: async (subjectKeys, kinds) => {

@@ -7,8 +7,16 @@ import { dealerTypeOf } from '../../tax-identity/business-type.js';
  * EXEMPT = עוסק פטור, COMPANY = חברה, NONPROFIT = עמותה), what each may issue, and what the issue drawer starts with.
  * One table: the dealer rule (`refusal`) is derived from `issues`, so what the clients show and what the server accepts
  * cannot disagree. MUT-662 (comment 13435): an exempt dealer issues receipts and payment requests, not tax documents.
+ * MUT-1975: every business type issues quotes (a quote is not a tax document).
  */
-const EVERYTHING: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
+const EVERYTHING: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
+
+/**
+ * MUT-1975 (ADR-567, Basel D-B7 2026-12-14): what a quote converts into. An exempt dealer issues no tax document, so its
+ * quote becomes a payment request or, paid on the spot, a receipt (N6: the recommended default, unconfirmed by Basel).
+ */
+const REGISTERED_QUOTE_TARGETS: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];
+const EXEMPT_QUOTE_TARGETS: readonly IssuedDocType[] = ['PAYMENT_REQUEST', 'RECEIPT'];
 
 const registered = (value: DealerType): DealerRule => ({
   value,
@@ -17,11 +25,12 @@ const registered = (value: DealerType): DealerRule => ({
   exemptFromVat: false,
   defaultType: 'TAX_INVOICE',
   entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] },
+  quoteTargets: REGISTERED_QUOTE_TARGETS,
 });
 
 export const IL_DEALER_TYPES: readonly DealerRule[] = [
   registered('LICENSED'),
-  { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] } },
+  { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: EXEMPT_QUOTE_TARGETS },
   registered('COMPANY'),
   registered('NONPROFIT'),
 ];

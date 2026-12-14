@@ -1,5 +1,5 @@
-import { ISSUED_DOC_TYPES, type IssuedDocType } from '../../../issuing/types.js';
-import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
+import { STATUTORY_DOC_TYPES, type IssuedDocType } from '../../../issuing/types.js';
+import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import { RETAINED, type BookAccount } from './accounts.js';
 import {
   accountRows, BooksTooLargeError, byCodeThenNumber, CatalogBuilder, crlf, customerAccountOf, customerKey, DocumentTooLargeError, folderOf, inShekels, iniRecords, isLaterDocument, israelTime,
@@ -133,7 +133,7 @@ class ChunkSink implements RecordSink {
   }
 }
 
-const compareCodes = (a: IssuedDocType, b: IssuedDocType) => DOC_TYPE_CODES[a] - DOC_TYPE_CODES[b];
+const compareCodes = (a: IssuedDocType, b: IssuedDocType) => statutoryCode(a) - statutoryCode(b);
 const nothing = (): { has(id: string): boolean } => ({ has: () => false });
 
 /** `fn` run over every item of `pages`, each page's documents already in shekels. */
@@ -269,7 +269,7 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
   for (const sink of [docsSink, journalSink, tailSink]) for (const [code, count] of sink.counts) counts.set(code, (counts.get(code) ?? 0) + count);
   counts.set('Z900', 1);
 
-  const byType = ISSUED_DOC_TYPES.map((docType) => ({ docType, count: totals.get(docType)?.count ?? 0, grossMinor: totals.get(docType)?.grossMinor ?? 0n })).sort((a, b) => compareCodes(a.docType, b.docType));
+  const byType = STATUTORY_DOC_TYPES.map((docType) => ({ docType, count: totals.get(docType)?.count ?? 0, grossMinor: totals.get(docType)?.grossMinor ?? 0n })).sort((a, b) => compareCodes(a.docType, b.docType));
   const ini = crlf(iniRecords({ input: { issuer, software, primaryId, range, books }, folder, produced, totalRecords, counts }));
 
   async function* bkmv(): AsyncGenerator<Uint8Array, void, undefined> {

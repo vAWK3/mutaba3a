@@ -1,6 +1,6 @@
 import type { IssuedDocumentRecord, LedgerStore } from '../repositories/ports.js';
 import type { UniformFilePage, UniformFileSource } from '../jurisdictions/index.js';
-import { DOC_TYPE_RANK, ISSUED_DOC_TYPES, type IssuedDocType } from './types.js';
+import { DOC_TYPE_RANK, STATUTORY_DOC_TYPES, type IssuedDocType } from './types.js';
 
 /**
  * MUT-875 (TD-323): the uniform file's documents, a page at a time from the store. Each page carries what the file needs
@@ -18,8 +18,8 @@ const OWED_CHUNK = 500;
 const DAY_MS = 86_400_000;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 
-/** Type code order: the order BKMVDATA and the journal's ties run in. */
-const TYPES_BY_CODE: readonly IssuedDocType[] = [...ISSUED_DOC_TYPES].sort((a, b) => DOC_TYPE_RANK[a] - DOC_TYPE_RANK[b]);
+/** Type code order: the order BKMVDATA and the journal's ties run in. MUT-1975: the statutory types only (never a quote). */
+const TYPES_BY_CODE: readonly IssuedDocType[] = [...STATUTORY_DOC_TYPES].sort((a, b) => DOC_TYPE_RANK[a] - DOC_TYPE_RANK[b]);
 
 interface OriginalFacts {
   docType: IssuedDocType;
