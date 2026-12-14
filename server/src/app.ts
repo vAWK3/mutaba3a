@@ -875,7 +875,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.427.0-mut1962';
+export const API_VERSION = '1.428.0-mut1963';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1655,7 +1655,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1406 AC 2: the one-off ID backfill after the migration, on the unguarded store; CLIENT_IDENTITY off answers 404 after the job token.
   app.route('/', taxIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.clientIdentity) }));
   // MUT-1962 (ADR-554): the daily drift count of the issuer copy against Business details.
-  app.route('/', businessIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.oneBusinessIdentity && deps.clientIdentity) }));
+  app.route('/', businessIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), reconcile: Boolean(deps.clientIdentity) }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',

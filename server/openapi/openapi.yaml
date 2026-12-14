@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.427.0-mut1962
+  version: 1.428.0-mut1963
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -31360,6 +31360,82 @@ components:
       required:
         - sealed
         - skipped
+    BusinessIdentityReconcile:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        checked:
+          type: integer
+          description: Business profiles with issuer details.
+        unchanged:
+          type: integer
+          description: "Already one identity: nothing to do."
+        changed:
+          type: integer
+          description: Profiles written (or, in a dry run, that would be).
+        filled:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Owner fields filled from the issuer details, per field.
+        toIssuer:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Differences settled for the issuer’s value (what the latest document printed, or the later write).
+        toOwner:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Differences settled for the owner’s value (the issuer details take the copy).
+        review:
+          type: object
+          properties:
+            count:
+              type: integer
+            profileIds:
+              type: array
+              items:
+                type: string
+          required:
+            - count
+            - profileIds
+          description: "Left untouched for Basel: the accountant changed the field after the latest document (D4), or the issuer’s value does not fit Business details’ rules."
+        stale:
+          type: integer
+          description: Changed while the job ran; run it again.
+      required:
+        - dryRun
+        - checked
+        - unchanged
+        - changed
+        - filled
+        - toIssuer
+        - toOwner
+        - review
+        - stale
     BusinessIdentityDrift:
       type: object
       properties:
@@ -70872,6 +70948,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TaxIdentityBackfillSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-identity/reconcile:
+    post:
+      tags:
+        - Issuing
+      summary: Settle profiles set up before one business identity (one-off; a dry run unless dryRun=false)
+      description: "MUT-1963 (ADR-554 d7, D4). Per field, the owners (Business details, the profile address) and the issuer details are made one: an empty owner takes the issuer’s value; a difference keeps what the latest issued document printed, or without documents the later write; an owner field the accountant changed after the latest document is left for review. Counts only (and the review profiles’ ids), never a value. Issued documents are never changed. Safe to repeat. Runs before ONE_BUSINESS_IDENTITY is turned on; 404 while CLIENT_IDENTITY is off. Since 1.428.0-mut1963."
+      security:
+        - jobToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            default: "true"
+            description: false writes; anything else is a dry run.
+          required: false
+          description: false writes; anything else is a dry run.
+          name: dryRun
+          in: query
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessIdentityReconcile"
         "401":
           description: JOB_UNAUTHORIZED
           content:

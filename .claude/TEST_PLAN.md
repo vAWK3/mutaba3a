@@ -6641,3 +6641,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Server `routes-customer-tax-id.test.ts`: a country-only PATCH audits `country` only and keeps the tax number.
 - Portal `customerFormCountry.test.ts`: the details form saves Israel as IL (from Australia, from none), and a client abroad left alone sends no country. `IssueForeignCurrency.test.tsx`: Abroad is a pick then Save; the save is `{ country }` only.
 - QA: `@portal.issuing.client-country-set-in-details` and `@portal.issuing.client-country` (written, not run).
+
+## Reconcile before one business identity (MUT-1963, 2026-12-14)
+- `server/src/business-identity/__tests__/reconcile.test.ts`: equal → nothing; empty owner filled; with documents the latest printed value wins either way; an accountant's later change → review; without documents the later write wins and the address goes to the issuer; a partnership equals LICENSED; an issuer without an address takes the owner's.
+- `server/src/__tests__/routes-one-business-identity.test.ts` (the reconcile): a dry run writes nothing; the run fills the ID and the address, stamps no `fieldChanges`; a second run changes nothing; the issued document reads byte-identical; drift 0 after; a tie goes to the issuer and a newer identity wins; the answer never holds a number; 404 without CLIENT_IDENTITY, 200 with the flag off.
+- `server/src/__tests__/routes-one-business-identity-prisma.test.ts` (test:db): the reconcile on Postgres in one transaction; the issued document unchanged; `identityRows` carries the latest document's snapshot.

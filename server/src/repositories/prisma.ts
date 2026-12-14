@@ -2228,18 +2228,38 @@ export class PrismaLedgerStore implements LedgerStore {
     identityRows: async (after, limit) => {
       const issuers = await this.prisma.issuerDetails.findMany({ where: after ? { organizationId: { gt: after } } : {}, orderBy: { organizationId: 'asc' }, take: limit, select: { organizationId: true, legalName: true, dealerType: true, vatId: true, address: true, city: true, country: true, updatedAt: true } });
       const ids = issuers.map((i) => i.organizationId);
-      const [orgs, identities] = await Promise.all([
+      const [orgs, identities, latest] = await Promise.all([
         this.prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, personalOwnerUserId: true, profileType: true, addressLine1: true, city: true, postalCode: true, addressCountry: true } }),
         this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids } } }),
+        // MUT-1963: each profile's latest issued document (read only).
+        this.prisma.issuedDocument.findMany({ where: { organizationId: { in: ids } }, distinct: ['organizationId'], orderBy: [{ organizationId: 'asc' }, { issuedAt: 'desc' }], select: { organizationId: true, issuedAt: true, issuer: true } }),
       ]);
+      const latestOf = new Map(latest.map((d) => [d.organizationId, { issuedAt: d.issuedAt, printed: d.issuer as JsonObject }]));
       const orgOf = new Map(orgs.map((o) => [o.id, o]));
       const identityOf = new Map(identities.map((t) => [t.organizationId, toTaxIdentity(t)]));
       return issuers.map(({ organizationId, ...issuer }) => {
         const org = orgOf.get(organizationId);
         const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
-        return { organizationId, business, issuer, identity: identityOf.get(organizationId) ?? null, address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null } };
+        return { organizationId, business, issuer, identity: identityOf.get(organizationId) ?? null, address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null }, latest: latestOf.get(organizationId) ?? null };
       });
     },
+    reconcileIdentity: (organizationId, write, at) =>
+      this.prisma.$transaction(async (tx) => {
+        if (write.identity) {
+          const { values, sealed, expectedVersion } = write.identity;
+          const data = { ...values, ...(sealed ?? {}), updatedAt: at };
+          if (expectedVersion === null) {
+            if (await tx.profileTaxIdentity.findUnique({ where: { organizationId }, select: { version: true } })) return 'stale' as const;
+            await tx.profileTaxIdentity.create({ data: { organizationId, ...data, createdAt: at } });
+          } else {
+            const { count } = await tx.profileTaxIdentity.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...data, version: { increment: 1 } } });
+            if (count !== 1) return 'stale' as const;
+          }
+        }
+        if (write.address) await tx.organization.update({ where: { id: organizationId }, data: { ...write.address, version: { increment: 1 } } });
+        await applyIssuerCopy(tx, organizationId, write.copy, at);
+        return 'applied' as const;
+      }),
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
     // MUT-1406 (ADR-474 d2): the save and the tax identity's sync (legal name, business type) are one transaction.
     putIssuer: async (organizationId, input, expectedVersion, at) => {

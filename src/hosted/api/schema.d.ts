@@ -47101,6 +47101,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/business-identity/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle profiles set up before one business identity (one-off; a dry run unless dryRun=false)
+         * @description MUT-1963 (ADR-554 d7, D4). Per field, the owners (Business details, the profile address) and the issuer details are made one: an empty owner takes the issuer’s value; a difference keeps what the latest issued document printed, or without documents the later write; an owner field the accountant changed after the latest document is left for review. Counts only (and the review profiles’ ids), never a value. Issued documents are never changed. Safe to repeat. Runs before ONE_BUSINESS_IDENTITY is turned on; 404 while CLIENT_IDENTITY is off. Since 1.428.0-mut1963.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description false writes; anything else is a dry run. */
+                    dryRun?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessIdentityReconcile"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/business-identity/drift": {
         parameters: {
             query?: never;
@@ -74583,6 +74643,43 @@ export interface components {
             sealed: number;
             /** @description Rows left as they were (the number is not a valid ID, or the row changed meanwhile). */
             skipped: number;
+        };
+        BusinessIdentityReconcile: {
+            dryRun: boolean;
+            /** @description Business profiles with issuer details. */
+            checked: number;
+            /** @description Already one identity: nothing to do. */
+            unchanged: number;
+            /** @description Profiles written (or, in a dry run, that would be). */
+            changed: number;
+            /** @description Owner fields filled from the issuer details, per field. */
+            filled: {
+                legalName?: number;
+                businessType?: number;
+                number?: number;
+                address?: number;
+            };
+            /** @description Differences settled for the issuer’s value (what the latest document printed, or the later write). */
+            toIssuer: {
+                legalName?: number;
+                businessType?: number;
+                number?: number;
+                address?: number;
+            };
+            /** @description Differences settled for the owner’s value (the issuer details take the copy). */
+            toOwner: {
+                legalName?: number;
+                businessType?: number;
+                number?: number;
+                address?: number;
+            };
+            /** @description Left untouched for Basel: the accountant changed the field after the latest document (D4), or the issuer’s value does not fit Business details’ rules. */
+            review: {
+                count: number;
+                profileIds: string[];
+            };
+            /** @description Changed while the job ran; run it again. */
+            stale: number;
         };
         BusinessIdentityDrift: {
             /** @description Business profiles with issuer details. */

@@ -1,3 +1,4 @@
+import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
 import type { Form101Repository } from '../payroll/form101/repository.js';
@@ -8322,6 +8323,18 @@ export interface IssuerIdentityRow {
   issuer: Pick<IssuerDetailsRecord, 'legalName' | 'dealerType' | 'vatId' | 'address' | 'city' | 'country' | 'updatedAt'>;
   identity: TaxIdentityRecord | null;
   address: OrganizationAddressColumns;
+  /** MUT-1963: the profile's latest issued document (by `issuedAt`): when, and the issuer snapshot it printed. Null: none. */
+  latest: { issuedAt: Date; printed: JsonObject } | null;
+}
+
+/** MUT-1963 (ADR-554 d7): one profile's reconcile, written in one transaction. */
+export interface IdentityReconcileWrite {
+  /** The tax identity's new plain values (and the sealed ID when it changes), at `expectedVersion` (null: create). No `fieldChanges` stamp. */
+  identity: { values: TaxIdentityPlainValues; sealed?: SealedIdNumber; expectedVersion: number | null } | null;
+  /** The profile's new address columns. */
+  address: OrganizationAddressColumns | null;
+  /** The owners' copy onto the issuer details (the fields that differ). */
+  copy: IssuerIdentityCopy;
 }
 
 export interface IssuingRepository {
@@ -8330,6 +8343,8 @@ export interface IssuingRepository {
    * (the operator class): it runs beneath every guard.
    */
   identityRows(after: string | null, limit: number): Promise<IssuerIdentityRow[]>;
+  /** MUT-1963 (ADR-554 d7): the reconcile job's write for one profile, one transaction; `stale` when the identity moved on. Never touches issued documents. */
+  reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
   /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;

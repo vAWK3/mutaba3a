@@ -678,6 +678,8 @@ export const STORE_ACCESS: StoreAccess = {
   issuing: {
     // MUT-1962 (ADR-554): the drift count's scan, a job beneath the guard.
     identityRows: 'operator',
+    // MUT-1963 (ADR-554 d7): the one-off reconcile job's write, beneath the guard.
+    reconcileIdentity: 'operator',
     getIssuer: { read: 'issuing' },
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.

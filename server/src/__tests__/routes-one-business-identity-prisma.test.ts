@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { PrismaLedgerStore } from '../repositories/prisma.js';
-import { ADMIN, accountantHarness, businessOf, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, JOB, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 import { PEPPER } from './helpers/payroll.js';
 
 /**
@@ -58,6 +58,25 @@ if (!url) {
         after = rows[rows.length - 1]!.organizationId;
       }
       expect(mine).toMatchObject({ business: true, issuer: { vatId: VAT_FILE, city: 'Haifa' }, identity: { vatFileNumber: VAT_FILE }, address: { addressLine1: 'Harbour Rd 9', city: 'Haifa' } });
+    });
+
+    it('MUT-1963: the reconcile fills a profile set up before, in one transaction, and leaves its issued document as it was', async () => {
+      const h = accountantHarness({ store, clientIdentity: { vault: VAULT } });
+      const w = await business(h);
+      expect((await h.app.request('/v1/issuer', json(ISSUER, w.on, 'PUT'))).status).toBe(200);
+      expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'))).status).toBe(200);
+      const customer = await read(await h.app.request('/v1/customers', json({ name: 'Dana' }, { ...w.on, ...idem() })));
+      const issued = await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Flutter', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] }, { ...w.on, ...idem() }));
+      expect(issued.status, await issued.clone().text()).toBe(201);
+      const documentId = (await read(issued)).id as string;
+      const before = await (await h.app.request(`/v1/issued-documents/${documentId}`, { headers: w.on })).text();
+      const run = await h.app.request('/jobs/v1/business-identity/reconcile?dryRun=false', { method: 'POST', headers: JOB });
+      expect(run.status, await run.clone().text()).toBe(200);
+      expect((await read(await h.app.request(`/v1/profiles/${w.profileId}/tax-identity`, { headers: w.owner.auth }))).idNumber).toEqual({ last4: '6782' });
+      expect(await store.organizations.getById(w.profileId)).toMatchObject({ addressLine1: 'Main St 1', city: 'Nazareth' });
+      expect(await (await h.app.request(`/v1/issued-documents/${documentId}`, { headers: w.on })).text()).toBe(before);
+      const rows = await store.issuing.identityRows(null, 10_000);
+      expect(rows.find((r) => r.organizationId === w.profileId)?.latest).toMatchObject({ printed: { vatId: ID } });
     });
   });
 }
