@@ -1,31 +1,72 @@
 # MUT-1975: Quote (הצעת מחיר) as an issued non-tax document that converts to an invoice
 
-**Status:** design brief, waiting for Basel's approval (CLAUDE.md Phase 1). Nothing is built.
-**Epic:** MUT-1588 (Quotes and more document types). This brief is the deliverable of the spike MUT-1603. It replaces MUT-671's build scope (closed as a duplicate). MUT-2010 (customer accepts from a link) builds on it.
-**Wireframes:** `.claude/designs/mut-1975-wireframes/index.html` (three options, portal and phone, Arabic RTL). **Test plan:** `mut-1975-quote-tests.md`.
-**Proposed ADR:** ADR-567, "A quote is an issued non-tax document outside every tax file, converted once into a payment request or tax invoice with the same lines". Renumber it at merge if another branch takes 567 first.
+**Status:** Design brief, revised on 2026-12-14 after Basel's answers (section 16). Option A is chosen; amend at convert and partial conversion are now in scope. The new decisions in 16.2 still wait for him. Nothing is built.
+
+**Epic:** MUT-1588 (Quotes and more document types). This brief is the spike MUT-1603's deliverable and replaces MUT-671's build scope (closed as a duplicate). MUT-2010 (the customer accepts from a link) builds on it.
+
+**Related files:**
+- Wireframes: `.claude/designs/mut-1975-wireframes/index.html` (option A, portal and phone, Arabic RTL; B and C are kept as files but are no longer offered).
+- Test plan: `mut-1975-quote-tests.md`.
+
+**Proposed ADR-567** (renumber at merge if 567 is taken): "A quote is an issued non-tax document outside every tax file. It converts in shares into payment requests, tax invoices or invoice-receipts until it is covered, and each conversion is an insert-only record of what was quoted, what was issued and why it differed."
 
 ---
 
 ## 1. Problem
 
-Businesses send a price offer (הצעת מחיר / عرض سعر) before they start the work. MTB3A can't issue one, so the offer goes out from Word or from a competitor (iCount, Morning), and then the invoice has to be typed again in MTB3A. Basel made this the top priority on 2026-12-14.
+Businesses send a price offer (הצעת מחיר / عرض سعر) before the work. MTB3A can't issue one, so the offer leaves from Word or a competitor (iCount, Morning), and the invoice is typed again in MTB3A. Basel's top priority (2026-12-14). Real jobs are also billed in parts (50% upfront, the rest on delivery), and the final price is often negotiated after the quote.
 
-### Acceptance criteria (ticket, made testable)
+### Acceptance criteria (ticket, plus Basel's 2026-12-14 answers)
 
-1. **Issue.** A quote is issued with a client, lines, totals and a valid-until date (default: 30 days after its date). It takes the next number in its own series (`QT-0007`) and gets a PDF in Hebrew, Arabic or English, in the business's chosen style (MUT-640). The PDF states that it isn't a tax document.
-2. **Not a tax document.** A quote never asks for an allocation number. It never appears in VAT totals, PCN874, the uniform file (BKMVDATA), the B100 journal or the period pack. It posts no Owed and no Received.
-3. **Convert.** From a quote, the person issues a tax invoice or a payment request with exactly the quote's lines, client, currency, discount and VAT setting. The new document records which quote it came from and prints "Quote QT-0007". The quote then reads "Converted to tax invoice 1042".
-4. **Once.** A quote converts once. A second convert is refused while the converted document stands. If the payment request it became is cancelled, or the tax invoice is fully credited, the quote can convert again.
-5. **Expired.** After its valid-until date, a quote says Expired on screen (list, detail, phone) and on any PDF copy produced from then on.
-6. **Who.** Every dealer type may issue a quote. An exempt dealer (עוסק פטור) converts only into a payment request. Licensed dealers, companies and nonprofits convert into either target.
-7. **Cancel.** A quote that hasn't converted can be cancelled by a record (CX series, optional reason, the same mechanism as a payment request). A cancelled quote can't convert.
-8. **Phone parity.** The Flutter app issues, lists, shows, converts and cancels quotes the same way.
-9. **Analytics** ship with the ticket (section 9). **QA:** release-QA features in `qa/features/portal/issuing.yaml` and the phone's `qa/features/ios/issuing.yaml`, each with a passing spec.
+1. **Issue.**
+   - A quote is issued with a client, lines, totals and a valid-until date. The date defaults to 30 days after the quote's date and can be edited per quote.
+   - It takes the next number in its own series (`QT-0007`).
+   - It has a PDF in Hebrew, Arabic or English, in the business's style (MUT-640), stating that it is not a tax document.
+2. **Not a tax document.**
+   - A quote never asks for an allocation number.
+   - It never appears in VAT totals, PCN874, the uniform file (BKMVDATA), the B100 journal or the period pack.
+   - It posts no Owed and no Received.
+3. **Never capped.**
+   - A quote never counts toward any plan's documents cap, on every plan, Starter included.
+   - Usage still records it (`DOCUMENT_ISSUED`, detail `QUOTE`).
+   - A conversion is an ordinary issue: it counts and is capped like any document (16.1, D-B3).
+4. **Convert.**
+   - From a quote, the person issues a tax invoice, a payment request or a tax invoice-receipt.
+   - An exempt dealer issues a payment request, or a receipt if Basel agrees (N6).
+   - The client and currency are the quote's.
+   - The drawer starts with the quote's lines (or the share line, see 6), and the person may change lines, prices and discount before issuing.
+5. **Amend.**
+   - When the issued document differs from what was proposed, the person chooses Negotiated or Counter-offer, with an optional note.
+   - Each conversion is recorded:
+     - the quote's original totals;
+     - the share it covers;
+     - the issued document and its total;
+     - the outcome (As quoted, Negotiated or Counter-offer) and the note.
+   - The quote's detail lists its conversions.
+6. **Partial.**
+   - A conversion covers the whole remainder, a percent of the quote, or an amount.
+   - A quote converts again and again until nothing remains. It is refused only when nothing remains.
+   - Converted and remaining are shown in the quote's currency (ADR-004; a quote has one currency).
+   - A cancelled payment request, or an invoice fully cancelled by credit notes, gives its share back.
+7. **States.** Open, Partly converted, Converted, Expired, Cancelled.
+   - Expired is shown on screen and on any PDF copy produced after the valid-until date.
+   - Converting an expired quote is allowed.
+8. **Cancel.**
+   - A quote is cancelled by a record (CX series, optional reason), as a payment request is.
+   - A cancelled quote doesn't convert. Its live conversions stay.
+9. **Phone parity.** The Flutter app issues, lists, shows, converts (with amend and shares) and cancels.
+10. **Analytics** ship with the ticket (section 9).
+11. **QA.** Release-QA features with passing specs, in `qa/features/portal/issuing.yaml` and the phone's `qa/features/ios/issuing.yaml`.
 
 ### Out of scope
 
-Customer acceptance by link (MUT-2010, which this design leaves room for, section 12), pipeline, follow-ups and reminders, orders (הזמנה 100), proformas, editing a quote after it's issued, a per-profile setting for the default validity, and a bank-transfer line on the quote.
+- Customer acceptance by link (MUT-2010; this design leaves room for it, section 12).
+- A final invoice that lists the quote's lines and deducts earlier advances (MUT-669, section 6.4).
+- Pipeline, follow-ups and reminders; orders (הזמנה 100); proformas.
+- Editing a quote after it is issued (D-B6: Similar, then cancel the old one).
+- A per-profile default validity.
+- A transfer line on the quote.
+- Converting into a currency other than the quote's.
 
 ---
 
@@ -33,16 +74,16 @@ Customer acceptance by link (MUT-2010, which this design leaves room for, sectio
 
 | Question | Evidence | Answer |
 |---|---|---|
-| Does the uniform file have a quote type? | The registration's documents popup lists every type that spec 1.31 recognises (`docs/operations/tax-authority/registration/online-form-answers.md`; MUT-1325 copies the full list). It has הזמנה (100), delivery and return notes, and the purchase and stock documents. **It has no הצעת מחיר.** | Quotes have **no type code**, so they are **never in the export**. Adding them doesn't change the registration, because there is no row to tick. The note "When MUT-671 (quote, order) ships, update the registration" becomes "an order would; a quote has no row". |
-| Is a quote a tax document? | `IL_DOCUMENT_TYPES` already models a non-tax document: PAYMENT_REQUEST is `taxDocument: false` (ADR-271). PCN874 picks its rows from a whitelist (`SALE_SIGN`: 305, 320, 330). | QUOTE is `taxDocument: false`, `vatBearing: true` (it shows VAT so the invoice that follows matches it), and has no code. |
-| Numbering | `IssuedDocumentCounter` is keyed `(organizationId, docType)`, and the issue transaction starts with an `INSERT … ON CONFLICT … next = next + 1` (MUT-568 review fix 3). | A new enum value gets **its own gap-free series per profile** with no new table. The starting number comes from the existing `PUT /v1/issuing/starting-numbers/QUOTE` (D3). |
-| Immutable? | Triggers `issuing_refuse_change` on every issuing table (MUT-568 review fix 1). | A quote is **immutable like every issued document**. Revising one means Similar (a new quote with the same lines), and cancelling the old one if needed. |
-| Owed | `ledger-plan.ts` decides what each type posts. A payment request posts an ADJUSTMENT Owed when it's issued with no entry. | A quote posts **nothing**: `{ receivable: null, payments: [], credit: null }`. The Owed starts when it converts, through the target's own plan (305: ISSUED_DOCUMENT Owed; 300: ADJUSTMENT Owed). |
-| Dealer rules | `il/dealers.ts`: `EVERYTHING` for LICENSED, COMPANY and NONPROFIT; EXEMPT issues `['RECEIPT', 'PAYMENT_REQUEST']`. | Add QUOTE to all four. Add `quoteTargets` per dealer: EXEMPT `['PAYMENT_REQUEST']`, the others `['TAX_INVOICE', 'PAYMENT_REQUEST']`. |
-| VAT for exempt | `composeDocument` sets the rate to 0 when `pack.dealer.exemptFromVat(dealer)`. | An exempt dealer's quote has no VAT, with no new code. |
-| Foreign currency | MUT-667 (ADR-544) freezes the shekel equivalent (`fx`) on issued documents for tax reporting. | A quote is issued in any currency the profile may issue in (the same owner gate), but carries **no fx**: nothing is reported from it. The converted document takes the Bank of Israel rate on its own date, as any document does. |
-| Link fields | `originalId` already means two things: a credit note's original, and the payment request that a 320 or 400 refers to (the view's `r."originalId" = d."id"`). | **Don't reuse `originalId`**, which would make credit and settlement logic misread a converted invoice. Add a new `quoteId` column. |
-| States | Settlement is derived (`settlement.ts`) and mirrored by the Postgres view `issued_document_states`, with a parity test. | A quote has settlement `null`, like a credit note, so the unpaid/paid chips never count it. Its own status (OPEN · EXPIRED · CONVERTED · CANCELLED) is derived in `issuing/quote.ts` and mirrored in the view for the list filter. |
+| Does the uniform file have a quote type? | The registration's documents popup lists every 1.31 type (`docs/operations/tax-authority/registration/online-form-answers.md`; MUT-1325 copies the full list). It has הזמנה (100), delivery and return notes, purchase and stock documents. **No הצעת מחיר.** | **No type code**, so quotes are never in the export, and the registration doesn't change: there is no row to tick. The note "When MUT-671 (quote, order) ships, update the registration" becomes "an order would; a quote has no row". |
+| Tax document? | PAYMENT_REQUEST already models a non-tax document (`taxDocument: false`, ADR-271). PCN874 picks rows by a whitelist (`SALE_SIGN`: 305, 320, 330). | QUOTE: `taxDocument: false`, `vatBearing: true` (it shows VAT, so the invoice matches), `code: null`. |
+| Numbering | `IssuedDocumentCounter` is keyed `(organizationId, docType)`, and the counter upsert is the first statement of the issue transaction (MUT-568 fix 3). | Quotes get their own gap-free series per profile with no new table. Starting number: `PUT /v1/issuing/starting-numbers/QUOTE` (D3). |
+| Immutable? | `issuing_refuse_change` triggers on every issuing table. | Quotes and conversion records are insert-only. |
+| Owed | `ledger-plan.ts`. A payment request posts an ADJUSTMENT Owed when issued with no entry. | A quote posts nothing. Each conversion posts through its target's own plan: 305 an ISSUED_DOCUMENT Owed, 300 an ADJUSTMENT Owed, 320 an Owed paid in full. |
+| The caps | `usage/kinds.ts` `meterOf('DOCUMENT_ISSUED')` = `DOCUMENTS` for every type. `documentCapOf` (MUT-731) passes the cap. `recordUsageTx` raises `UsageCapReached`. Starter: `documentsPerMonth: 3` (`billing/plans.ts`). | `meterOf(kind, detail)` returns **null for detail QUOTE**: recorded, never metered, never capped. `documentCapOf` returns null for QUOTE. A conversion keeps the normal meter and cap. |
+| Payment request → invoice-receipt in Israel | ADR-271: each payment on a payment request gets its own 320 (or a 400 for an exempt dealer) that refers to it. The request stays non-tax. | A share converted into a payment request is billed and reported exactly as today. The quote counts the request's share. Payments on the request don't change the quote's coverage. A live 320 on the request blocks cancelling the request (D18), so the share can't come back while money stands on it. |
+| Final invoice after advances (MUT-669) | Backlog. A 305 for the full job that lists the advances and deducts them; the Tax Authority's reporting is to be confirmed with the accountant. | Out of scope. Partial conversion here bills **each share as its own document**, so VAT is counted once per share and no deduction document is needed. Section 6.4. |
+| Link fields | `originalId` already means a credit note's original and a 320/400's payment request. | Not reused. The link lives in a new `quote_conversions` record (3.3). |
+| States | Derived (`settlement.ts`), mirrored by the view `issued_document_states` with a parity test. | A quote has settlement null (no unpaid or paid chip). Its own facts (status, converted, remaining) come from `issuing/quote.ts` and are mirrored in the view. |
 
 ---
 
@@ -50,148 +91,218 @@ Customer acceptance by link (MUT-2010, which this design leaves room for, sectio
 
 ### 3.1 Server: the issuing core
 
-- **`issuing/types.ts`.** Add `QUOTE` to `ISSUED_DOC_TYPES`. In `DOC_TYPE_RANK`, `QUOTE: 5` comes last, because it has no code. Update the contract test that ties rank to codes so it skips a type whose `code` is null.
+**Types and the pack**
+- **`issuing/types.ts`.** `QUOTE` joins `ISSUED_DOC_TYPES`. `DOC_TYPE_RANK.QUOTE = 5` (last, since it has no code). The rank-to-code contract test skips null codes.
 - **`jurisdictions/pack.ts`.**
-  - `DocumentTypeFacts.code: number | null`, where null means not in the statutory file.
-  - New fact `hasValidUntil: boolean`.
-  - `DealerRule.quoteTargets: readonly IssuedDocType[]`.
-  - The statutory consumers (`uniform-file/export.ts`, `journal.ts`, `stream.ts`, `report.ts`, `uniform-file-source.ts`'s `TYPES_BY_CODE`) iterate only the types that have a code, through one helper, `statutoryTypes(pack)`, so no caller does `code!`.
-- **`il/documents.ts`.** `QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true }`. `IL_DOC_TYPE_CODES` becomes `Record<CodedType, number>`.
-- **`il/dealers.ts`.** Add QUOTE to `EVERYTHING` and to EXEMPT's `issues`. Add `quoteTargets` as above. Bump the pack version (minor).
-- **`issuing/quote.ts`** (new, pure, the counterpart of `payment-request.ts`):
-  - `QUOTE_STATUSES = ['OPEN', 'EXPIRED', 'CONVERTED', 'CANCELLED']`.
-  - `quoteFacts(quote, converted[], cancellation, today)` returns `{ status, validUntil, convertedTo: { id, docType, number } | null, cancellation }`. CONVERTED wins over EXPIRED, and CANCELLED wins over everything.
-  - `liveConversion(converted[])`: a payment request that isn't cancelled, or a tax invoice that credit notes haven't fully covered (reusing `isLive`).
-  - `convertRefusal(quote, target, dealer, facts)` returns the refusal codes in section 5.
+  - `DocumentTypeFacts.code` becomes `number | null`.
+  - New fact `hasValidUntil`.
+  - New `DealerRule.quoteTargets`.
+  - The statutory consumers (uniform file export, journal, stream, report, `uniform-file-source.ts`) iterate `statutoryTypes(pack)`, the coded types only.
+- **`il/documents.ts`.** `QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true }`.
+- **`il/dealers.ts`.**
+  - QUOTE joins `EVERYTHING` and EXEMPT's `issues`.
+  - `quoteTargets`:
+    - LICENSED, COMPANY, NONPROFIT: `['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT']` (D-B7);
+    - EXEMPT: `['PAYMENT_REQUEST']`, plus `RECEIPT` if Basel agrees (N6).
+  - Pack version: minor bump.
+
+**`issuing/quote.ts`** (new, pure)
+- `QUOTE_STATUSES = ['OPEN', 'PARTLY_CONVERTED', 'CONVERTED', 'EXPIRED', 'CANCELLED']`.
+- `quoteFacts(quote, conversions[], cancellation, today)` returns:
+  `{ status, expired, validUntil, quotedGrossMinor, convertedMinor, remainingMinor, conversions[], cancellation }`.
+  - `convertedMinor` is the sum of `coversMinor` over the **live** conversions.
+  - `remainingMinor` = quoted gross − converted, never below 0.
+  - Status precedence: CANCELLED, then CONVERTED (remaining 0), then PARTLY_CONVERTED (converted > 0), then EXPIRED (today > validUntil), then OPEN.
+  - `expired` is also true on a partly converted quote past its date, so the screen can say both.
+- **Live conversion.**
+  - A payment request is live until cancelled.
+  - A 305 or 320 is live until credit notes cover its gross.
+  - A partial credit keeps the whole share (N4).
+- **`shareOf(choice, quote, facts)`** turns Full, Percent or Amount into `coversMinor`:
+  - Full: the remainder.
+  - Percent: `percent × quotedGross`, half up, to the minor unit.
+  - Amount: as typed.
+- **`proposalOf(quote, share, facts)`** gives the lines the drawer starts with:
+  - **Full on an untouched quote:** the quote's own lines, discount and VAT setting.
+  - **Anything else:** one share line, «50% من عرض السعر QT-0007» / "Remaining balance of quote QT-0007", in the quote's language. Its price includes VAT and equals `coversMinor`, so the share's total is exact.
+  - If the quote mixes taxable and exempt lines, the share splits into one line per treatment in the quote's proportion (largest remainder).
+  - N1 and N2 are the decisions behind this.
+- **`amendmentOf(proposal, request)`** returns `{ amended, deltaPercent }`.
+  - `amended` is true when any line, price, quantity, discount or VAT flag differs from the proposal.
+  - `deltaPercent` = (issued gross − coversMinor) / coversMinor, rounded to one decimal.
+- **`convertRefusal(...)`** returns the codes in section 5.
+
+**Labels, compose, ledger**
 - **`issuing/labels.ts`.**
-  - `DOC_TYPE_TITLES.QUOTE`: he הצעת מחיר · ar عرض سعر · en Quote.
-  - `QUOTE_NOTICE`: he «הצעת מחיר · אינה חשבונית מס» · ar «عرض سعر · ليس فاتورة ضريبية» · en "Quote · not a tax invoice".
-  - `EXPIRED_MARK`: he פג תוקף · ar منتهي · en Expired.
-  - `documentNumberLabel('QUOTE', 7)` returns `QT-0007` in every language, like PR-0007. The stored number stays a plain int.
-- **`compose.ts`.** Unchanged math. For QUOTE the route passes `fx: null`.
-- **`ledger-plan.ts`.** `case 'QUOTE': return { receivable: null, payments: [], credit: null }`. `postsNewOwed` stays false.
-- **Issue route** (`POST /v1/issued-documents` and `/preview`):
-  - New body fields. `validUntil` is a QUOTE-only ISO date, defaulting to the document date + 30 days. It must not be before the document date, and at most 365 days after it.
-  - `quoteId` names the quote being converted. It's accepted only on TAX_INVOICE and PAYMENT_REQUEST.
-- **Convert checks** run in the issue transaction, after the counter lock:
-  - `SELECT … FOR UPDATE` on the quote row. That's allowed on an immutable table: the trigger fires on UPDATE and DELETE only.
-  - Read its cancellation and converted documents, then apply `convertRefusal`.
-  - The request must equal the quote on `customerId`, `currency`, `projectId`, `pricesIncludeVat`, `discount`, `vatTreatment` and every line (description, kind, quantity, unit price, discount, the line's VAT-included and exempt flags). Otherwise 422 `QUOTE_MISMATCH` with `details.field`.
-  - The client pre-fills from the quote, so equal is the normal case. The check is what makes "same lines" true on the server.
-  - VAT is recomputed at the new document's date. If the national rate changed in between, the totals move and the lines don't. The drawer shows the new totals before issuing.
-- **Everything else in the issue path is unchanged for the converted document:**
-  - allocation preview, Plan B manual number, holds, `customerTaxIdRequiredFor`, transfer line, matter rule;
-  - the quote's `projectId` carries over;
-  - the D6 date rule per type: a quote's date may not be before the last quote's date, nor in the future.
-- **Cancel** (`POST /v1/issued-documents/{id}/cancel`) also accepts QUOTE:
-  - It uses the same insert-only `issued_document_cancellations` record and the same CX series.
-  - 409 `QUOTE_CONVERTED` while a live converted document exists.
-  - 409 `ALREADY_CANCELLED` as now.
-  - `NOT_A_PAYMENT_REQUEST` is renamed in the description only. The code stays for old clients; a new code, `NOT_CANCELLABLE`, covers the other types.
-- **Reads** (`withState` / `deriveStates`):
-  - Each QUOTE gets `quote: QuoteFacts`, batched per page like `paymentRequestFacts`.
-  - A converted 305/300 gets `fromQuote: { id, number }`.
-  - `settlement`, `outstanding` and `dueDate` are null on a quote.
-- **List filter.** `GET /v1/issued-documents?docType=QUOTE&quoteState=open|expired|converted|cancelled`. The memory store filters through `quoteFacts`. Postgres reads the new view columns (3.3). `counts` gains `quotes: { open, expired, converted, cancelled }`, counts only and never money. The existing chips (unpaid…) don't change.
-- **Events log** (`document-events.ts`). A quote's log has ISSUED, SENT, SHARED, DOWNLOADED, CONVERTED (`to: {docType, number}`) and CANCELLED. A converted document's log opens with FROM_QUOTE.
-- **Rules read** (`GET /v1/issuing/rules`). `documentTypes[]` carries `hasValidUntil`. `dealerTypes[]` carries `quoteTargets`, so neither client hard-codes it (MUT-743's rule).
-- **Exclusions**, each with a test:
-  - Uniform file and journal: by `statutoryTypes`.
-  - PCN874: already a whitelist; a test pins that.
-  - Period pack (`period-downloads.ts`): skip QUOTE.
-  - Books check (memory and Prisma): QUOTE has no receivable, so it's already skipped; a test pins that.
-  - `prisma-income-invoices.ts`: QUOTE has no receivable.
-  - Documents due: a quote is never due.
-  - Statement tags: a quote matches no line.
-- **Retention archive** (`issuing-retention.ts`). Quotes are kept with the profile's documents (one path, 7 years). The file name uses `documentNumberLabel` when the type has no code: `QT-0007.pdf`.
-- **Usage** (`usage/kinds.ts`). `DOCUMENT_ISSUED` gets detail `QUOTE`. Whether it counts toward the plan's monthly documents is Basel's call (D-B3).
+  - Titles: הצעת מחיר / عرض سعر / Quote.
+  - `QUOTE_NOTICE`: «הצעת מחיר · אינה חשבונית מס» / «عرض سعر · ليس فاتورة ضريبية» / "Quote · not a tax invoice".
+  - `EXPIRED_MARK`.
+  - The share-line descriptions (percent, amount, remainder) in three languages.
+  - `documentNumberLabel('QUOTE', n)` = `QT-0007`.
+- **`compose.ts`.** Unchanged math. A QUOTE gets `fx: null`: nothing is reported from it, so there is no frozen shekel figure. A conversion takes the Bank of Israel rate on its own date, as any document does.
+- **`ledger-plan.ts`.** QUOTE posts nothing. A conversion is planned as its own type.
 
-### 3.2 Server: the PDF (MUT-640 styles, all three)
+**Issue route** (`POST /v1/issued-documents` and `/preview`)
+- `validUntil` (QUOTE only).
+- `fromQuote: { id, share: { mode: 'FULL' } | { mode: 'PERCENT', percent: '50' } | { mode: 'AMOUNT', amount: '6000.00' }, outcome?: 'NEGOTIATED' | 'COUNTER_OFFER', note?: string ≤ 300 }`, on the quote's targets only.
 
-- Title: הצעת מחיר / عرض سعر / Quote, with the Hebrew legal title on Arabic and English documents (D-PDF1).
-- Number: QT-0007.
-- The framed notice under the header (`noticeBox`, both layout families) reads `QUOTE_NOTICE`.
-  - It gets `· פג תוקף` when the copy is produced after `validUntil`: the new option `expired: true`, set by the PDF route from `quoteFacts`.
-  - It gets `· בוטל · CX-0003` when the quote is cancelled (the existing `cancelledAs`).
-- Meta: Date, **Valid until** (new label: he בתוקף עד · ar ساري حتى · en Valid until), and the matter.
-- No allocation row. No payment rows. No transfer line in v1.
-- Grand total label: the generic total.
-- On the converted 305/300, a meta row reads **Quote: QT-0007** (new label `fromQuote`).
-- Digital signature, copy marks (MUT-1600), logo, accent and signature image all follow the existing path unchanged.
+**Convert inside the issue transaction**
+- After the counter lock, `SELECT … FOR UPDATE` on the quote row. Triggers fire only on UPDATE and DELETE, so the lock is allowed.
+- Read its cancellation and conversions, then:
+  - compute `coversMinor`;
+  - refuse what `convertRefusal` refuses;
+  - check that the client and currency equal the quote's;
+  - compare the request with `proposalOf`.
+- If amended without an outcome: 422 `CONVERT_OUTCOME_REQUIRED`. If not amended, the outcome is AS_QUOTED (one sent is ignored).
+- Insert the document, then the conversion record, in the same transaction.
+- The preview answers `fromQuote: { coversMinor, remainingAfter, amended, deltaPercent }`. The drawer asks the outcome only when `amended`.
+- Everything else in the issue path is unchanged for the converted document: allocation, Plan B, holds, the customer-tax-ID rule, the matter (the quote's `projectId` carries over), the D6 date rule, payment lines for a 320.
+- VAT is recomputed at the new document's date.
+
+**Caps** (D-B3)
+- `meterOf` and `documentCapOf` exempt QUOTE.
+- The conversion takes the ordinary cap. On Starter, the fourth document of the month is refused with `PLAN_LIMIT` and the usual cap-reached notice, upgrade and gift path. The quote stays as it was.
+- Usage reports (`usage/reports.ts`) leave QUOTE out of "documents".
+
+**Cancel** (`POST /v1/issued-documents/{id}/cancel`)
+- Also takes a QUOTE: the same insert-only cancellation record and CX series.
+- A partly converted quote may be cancelled. It closes the remainder, and its live conversions stay (N5).
+- A fully converted quote: 409 `QUOTE_CONVERTED`.
+- `NOT_CANCELLABLE` joins `NOT_A_PAYMENT_REQUEST`, which is kept for old clients.
+
+**Reads** (`deriveStates`)
+- Each QUOTE carries `quote: QuoteFacts`, batched per page.
+- A converted document carries `fromQuote: { id, number, mode, percent, coversMinor, outcome, note }`.
+- A quote's settlement, outstanding and due date are null.
+
+**Lists and log**
+- `GET /v1/issued-documents?docType=QUOTE&quoteState=open|partly|converted|expired|cancelled`.
+- `counts.quotes`: counts only, never money.
+- Events log:
+  - a quote: ISSUED, SENT, SHARED, DOWNLOADED, CONVERTED (one per conversion: `to`, `mode`, `outcome`), CANCELLED;
+  - a converted document: FROM_QUOTE.
+
+**Rules read**
+- `documentTypes[].hasValidUntil`, `dealerTypes[].quoteTargets`.
+
+**Exclusions** (each with a test)
+- Uniform file and journal (`statutoryTypes`), PCN874 (whitelist), the period pack, the books check, income invoices, documents due and statement tags.
+- The retention archive keeps quotes and names them `QT-0007.pdf`.
+
+**Gate**
+- The `quotes` operator flag (D-B5). While it is off, QUOTE is hidden from the rules and refused with 422 `FEATURE_OFF`.
+
+### 3.2 Server: the PDF (MUT-640, all styles)
+
+**A quote's PDF**
+- Title and number QT-0007, with the Hebrew legal title on Arabic and English documents.
+- The framed notice reads `QUOTE_NOTICE`. It adds `· פג תוקף` on a copy produced after `validUntil` (new option `expired`), and `· בוטל · CX-…` when cancelled.
+- Meta: Date, **Valid until**, matter.
+- No allocation, payment or transfer rows.
+- **The PDF never shows conversions, outcomes or notes.** They are the business's own record (N7).
+
+**A converted document's PDF**
+- It gains one meta row: «עפ״י הצעת מחיר QT-0007». A share adds «· 50%».
+- Its lines are whatever was issued.
 
 ### 3.3 Data model and migrations
 
-1. `2026121xxxxxx_mut1975_doc_type`: `ALTER TYPE "IssuedDocType" ADD VALUE 'QUOTE';` alone, because Postgres can't use a new enum value in the transaction that adds it (as with MUT-662).
-2. `…_mut1975_quote_columns`:
-   - `ALTER TABLE issued_documents ADD COLUMN "validUntil" VARCHAR(10), ADD COLUMN "quoteId" UUID;`. Adding a nullable column doesn't fire the row triggers, and no existing row is touched.
-   - `CHECK (("docType" = 'QUOTE') = ("validUntil" IS NOT NULL))`.
-   - `CHECK ("quoteId" IS NULL OR "docType" IN ('TAX_INVOICE','PAYMENT_REQUEST'))`.
-   - `CREATE INDEX ON issued_documents ("organizationId", "quoteId") WHERE "quoteId" IS NOT NULL;`.
-   - There's no FK, as with every issuing column (R-D1).
-3. Same migration: `CREATE OR REPLACE VIEW issued_document_states`. It keeps every column, adds a QUOTE branch (settlement, outstanding and due date are NULL), and adds `validUntil`, `quoteCancelled` and `quoteConvertedId` (the live converted document, if any). A view has no "today", so the list query compares `validUntil` with the profile's today, as the overdue filter already does with `dueDate`. Change `settlement.ts`/`quote.ts` and the view in the same commit; the parity test (`store-prisma-issued-states.test.ts`) gains quote rows.
-4. `schema.prisma`:
-   - the enum value, plus the two columns with `///` docs;
-   - `@@index([organizationId, quoteId])`;
-   - `IssuedDocumentCounter` is unchanged.
-5. No backfill: issued rows are immutable and no quote exists yet. Rollback: the columns are nullable and unused by old code. The enum value can't be dropped (the same hazard MUT-662 recorded), so add a DEPLOYMENT note.
+1. **`…_mut1975_doc_type`.** `ALTER TYPE "IssuedDocType" ADD VALUE 'QUOTE';`, in a migration of its own, as with MUT-662.
+2. **`…_mut1975_quotes`.**
+   - `issued_documents ADD COLUMN "validUntil" VARCHAR(10)`, plus `CHECK (("docType" = 'QUOTE') = ("validUntil" IS NOT NULL))`. A nullable column fires no row trigger.
+   - **New table `quote_conversions`.** Insert-only, with the `issuing_refuse_change` triggers and no foreign keys (R-D1). It is kept 7 years with the documents, and the purge catalog lists it as retained.
 
-### 3.4 Portal (`src/hosted`)
+     | column | type | |
+     |---|---|---|
+     | `id` | uuid PK | |
+     | `organizationId` | uuid | |
+     | `quoteId` | uuid | |
+     | `documentId` | uuid, **unique** | one conversion per issued document |
+     | `currency` | varchar(3) | the quote's |
+     | `quoteNetMinor`, `quoteVatMinor`, `quoteGrossMinor` | bigint | the quote's original totals, frozen |
+     | `mode` | varchar(8) | FULL, PERCENT or AMOUNT |
+     | `percentBasisPoints` | int null | PERCENT only (1–10000) |
+     | `coversMinor` | bigint | the share of the quote this conversion settles |
+     | `issuedGrossMinor` | bigint | the issued document's gross |
+     | `amended` | boolean | |
+     | `outcome` | varchar(16) | AS_QUOTED, NEGOTIATED or COUNTER_OFFER; CHECK: AS_QUOTED ⇔ not amended |
+     | `note` | varchar(300) null | |
+     | `createdAt`, `createdByUserId`, `requestKey` | | as on cancellations |
 
-The UI pattern is chosen from the three wireframes (section 13, D-B1). Whatever option wins, these hold:
+     Indexes: `(organizationId, quoteId)`, `UNIQUE(documentId)`, `UNIQUE(organizationId, requestKey)`.
+3. **Same migration: replace the `issued_document_states` view.**
+   - A QUOTE has null settlement, outstanding and due date.
+   - It gains `validUntil`, `quoteCancelled` and `quoteConvertedMinor` (the sum of `coversMinor` over live conversions, joined the way the request facts are joined).
+   - The list query compares `validUntil` with the profile's today, as overdue compares `dueDate`.
+   - The parity test gains quote rows.
+4. **`schema.prisma`.** The enum value, the column, the model `QuoteConversion` with `///` docs.
+5. **No backfill.** Rollback: the column and table are unused by old code. The enum value can't be dropped, so add a DEPLOYMENT note, as MUT-662 did.
 
-- **The issue drawer is reused** (`IssueDocumentDrawer`, drawer-first, `?issue=` key). Changes:
-  - `TYPES` gains QUOTE. `allowedTypes` reads `rules.dealerTypes[].issues`.
-  - `hasValidUntil` shows a **Valid until** date field (default: date + 30) where Due date sits for 305/300.
-  - The "not a tax document" note under the type (the `paymentRequestNote` pattern, generalised to `notTaxDocumentNote`).
-  - No allocation, transfer or payment sections for a quote.
-- **Convert opens the same drawer** with `IssueStart`:
-  - `{ docType: <target>, quoteId, customerId, currency, projectId, lines, discount, pricesIncludeVat, vatTreatment }`;
-  - lines read-only (the existing `linked` mode that `fromEntry` uses);
-  - the type control is limited to `quoteTargets`;
-  - the date is today, and the due date is the usual suggestion;
-  - every allocation and hold step works as it does today, which is why convert is not a separate pane.
-- **Documents list** (`IssuedDocuments.tsx`, `IssuedDocumentsTable`):
-  - A quote row shows its number (QT-0007), the client, and its total in its own currency.
-  - Its state follows "a status chip only for problem states": open shows "Until 13 Jan" as plain muted text; expired shows a warning `Badge`, منتهي; converted shows a neutral `Badge`, حُوِّل · 1042; cancelled shows a neutral ملغى.
-  - The doc-type filter gains Quote. Option B adds a Quotes view (section 13).
-- **Document panel** (MUT-1593, `size="document"`):
-  - The status strip shows the quote's state.
-  - `issuedActions.ts` gains `convert` (the main action while OPEN or EXPIRED and the person may issue) and `cancel_quote` (menu).
-  - `similar` stays.
-  - A converted quote's main action is `download`, and its strip links to the converted document (opening it in the same panel).
-  - `issuedStatus.ts` gains the quote rows. The phone copies the same table (MUT-1590's rule).
-- **Icons**, from our set only:
-  - `FileIcon` is the quote's type icon in `DocTypeIcon`.
-  - `PendingIcon` (the hourglass) sits beside the Expired text.
-  - `SwapHorizontalIcon` is on Convert.
-  - Asking Claude Design for a dedicated quote icon is an optional follow-up, not a blocker.
-- **Home** shows nothing for quotes (no totals on home).
+### 3.4 Portal (`src/hosted`, option A)
 
-### 3.5 Phone (`mutaba3a-flutter/mutaba3a`, read-only here; the phone session builds it)
+**Issue**
+- The existing `IssueDocumentDrawer` (`?issue=`) gains:
+  - the Quote type (read from `rules.dealerTypes[].issues`);
+  - **Valid until** in place of the due date (default +30);
+  - the "Not a tax document." note.
+- A quote has no allocation, payment or transfer sections, and no plan-limit notice (quotes are never capped).
 
-Found by reading `lib/`:
+**List**
+- Income › Documents shows quote rows: QT-0007, the client, and the total in its own currency.
+- The state shows a chip only for problem or end states:
+  - open: plain muted «حتى 13 كانون الثاني»;
+  - partly converted: neutral `Badge` «حُوِّل 50%»;
+  - converted: neutral «حُوِّل»;
+  - expired: warning «منتهي» with `PendingIcon`;
+  - cancelled: neutral «ملغى».
+- The type filter chip is «عروض الأسعار».
 
-- **Issuing lives in:**
-  - `lib/domain/models/issued_document.dart`: `IssuedDocType`, `IssueRequest`, `IssueStart`, `PaymentRequestFacts`, `pickableDocTypes`, and the offer helpers at lines 477–575;
-  - `presentation/screens/invoicing/issue_document_screen.dart`, with `TypeCard` in `issue_cards.dart`;
-  - `data/repositories/invoicing_repository.dart`;
-  - Riverpod in `presentation/providers/invoicing_providers.dart`.
-- **List and detail:**
-  - `issued_documents_list.dart` (`_StatePill`), the pure `issued_status.dart` (`IssuedChip`, `IssuedAction`, `mainActionOf`, `menuOf`), and `issued_document_screen.dart`;
-  - a document opens as a 92% sheet from the list (`issued_document_sheet.dart`).
-  - The phone already has a "convert-like" flow: Record payment on a payment request opens `IssueStart(docType: taxInvoiceReceipt, appliesToDocumentId)` (`issued_document_screen.dart:483`). Convert follows that pattern with `quoteId`.
-- **What the phone needs:**
-  - `IssuedDocType.quote('QUOTE')`. Every exhaustive switch (`docTypeLabel`, `docTitle`, `issueButtonLabel`, `issuedTitle` in `issued_pdf.dart`, `analyticsDocTypeOf`) must handle it before it compiles, which is good: nothing is missed.
-  - `QuoteFacts` model; `IssueStart.quoteId` with locked lines; a Valid until row on the issue screen.
-  - `TypeCard` Quote with "Not a tax document". `IssuedChip.expired | converted` and the quote's cancelled state.
-  - `IssuedAction.convert | cancelQuote`; a convert target sheet (only with two targets); `InvoicingRepository` passes `validUntil` and `quoteId`.
-  - **Unknown types:** older builds must skip a document whose type they don't know (ADR-271's rule). Verify `fromWire` on the current release before the server ships QUOTE. If it throws, the server ships first only behind the flag (D-B5).
-- **Copy:** ARB keys in `app_{en,ar,he}.arb`, camelCase per kind (section 8).
-- **Analytics:** `analytics_contract.dart` is pinned to mini-crm's `docs/analytics/events.json` by sha256. The phone syncs to contract 2.160.0.
+**Detail** (document panel, MUT-1593)
+- The strip shows the state and, for a partly converted quote, **«المتبقي ₪6,195.00»**. The main action is **Convert** while something remains.
+- Under the facts, a **Conversions** group (`RowGroup` rows), one per conversion, each opening its document in the panel:
+  - the document's type and number;
+  - the share (100%, 50%, or the amount) and the issued total;
+  - the outcome word with its delta («بعد تفاوض · ‎−3%»);
+  - the note on a second muted line.
+- A share given back (its document cancelled or credited) shows struck-through with «أُعيد».
+- The menu: Cancel quote, Similar, View PDF, Download, Print.
 
-### 3.6 Gating
+**Convert** (the same drawer, so allocation and holds keep working)
+- **How much:** a `SegmentedControl` with Full / Percent / Amount. Percent and Amount show one field. Under it, a line: «المتبقي بعد التحويل ₪6,195.00».
+- **Type:** limited to `quoteTargets`.
+- **Lines:** editable, starting from `proposalOf`.
+- **The outcome:** as soon as the preview answers `amended`, an «ما سبب التغيير؟» choice appears above the totals: Negotiated · Counter-offer (radio, required), and Note (optional, one line). It disappears again if the lines return to the proposal.
+- **Footer:** «إصدار <type>».
+- A 320 shows its payment section as today.
+- At the plan cap: the usual notice, with the same component and copy as any issue.
 
-QUOTE rides the existing `invoicing` gate (owner feature) and the issuing setup (MUT-646). A release flag `quotes` (operator feature, off by default) hides the type in `rules.dealerTypes[].issues` and refuses QUOTE with 422 `FEATURE_OFF` until the phone that understands it is in the stores. Following "local mirrors prod flags", local and QA turn it on through the next release's tfvars.
+**Tables**
+- `issuedStatus.ts` and `issuedActions.ts` gain the quote rows (`convert`, `cancel_quote`). The phone mirrors them.
+
+**Icons** (our set only)
+- `FileIcon` (quote), `PendingIcon` (expired), `SwapHorizontalIcon` (convert), `LockIcon` (the read-only client and currency in the convert drawer), `EditIcon` (an amended line's marker).
+
+**Home:** nothing (no totals on home).
+
+### 3.5 Phone (`mutaba3a-flutter/mutaba3a`, read here, built by the phone session)
+
+**Where it goes**
+- Issuing: `lib/domain/models/issued_document.dart` (`IssuedDocType`, `IssueRequest`, `IssueStart`, `pickableDocTypes`), `issue_document_screen.dart`, `issue_cards.dart` (`TypeCard`), `invoicing_repository.dart`, `invoicing_providers.dart`.
+- Lists and detail: `issued_documents_list.dart`, `issued_status.dart`, `issued_document_screen.dart` and the 92% sheet.
+- Convert copies **Record payment** on a payment request (`issued_document_screen.dart:483`, an `IssueStart` that names its source document).
+
+**What the phone needs**
+- **Model:** `IssuedDocType.quote`. Every exhaustive switch (`issued_pdf.dart` labels, `analyticsDocTypeOf`) handles it, and the compiler finds them.
+- **Data:** `QuoteFacts` with its conversions; `IssueStart.fromQuote`.
+- **Issue screen:** a Valid until row; the Quote `TypeCard` («ليس مستنداً ضريبياً»).
+- **Convert:**
+  - a **convert sheet**: target (only if more than one), then How much (Full · Percent · Amount, with the remaining line);
+  - then the issue screen with editable lines;
+  - the outcome choice appears in the banner slot above the pinned primary when the preview says `amended`.
+- **Detail:** a Conversions group and the remaining amount.
+- **Status table:** `IssuedChip` gains `partlyConverted`, `converted` and `expired`; `IssuedAction` gains `convert` and `cancelQuote`.
+- **Old builds:** they must skip an unknown type (ADR-271). That is why the flag stays off until this phone build is in the stores (D-B5).
+- **Copy and analytics:** ARB keys in ar, en and he; the analytics contract pin moves to 2.160.0.
 
 ---
 
@@ -199,27 +310,32 @@ QUOTE rides the existing `invoicing` gate (owner feature) and the issuing setup 
 
 | Route | Change |
 |---|---|
-| `POST /v1/issued-documents/preview`, `POST /v1/issued-documents` | `docType: QUOTE`. `validUntil?: IsoDate` (QUOTE only). `quoteId?: uuid` (TAX_INVOICE and PAYMENT_REQUEST only). The response gains `quote` / `fromQuote` (below). |
-| `GET /v1/issued-documents` | `docType=QUOTE`; `quoteState=open,expired,converted,cancelled` (only with `docType=QUOTE`, else 422). |
-| `GET /v1/issued-documents/counts` | `quotes: { open, expired, converted, cancelled }`. |
-| `GET /v1/issued-documents/{id}` | `quote` or `fromQuote`. |
+| `POST /v1/issued-documents/preview`, `POST /v1/issued-documents` | `docType: QUOTE` with `validUntil`. `fromQuote { id, share, outcome?, note? }` on TAX_INVOICE, PAYMENT_REQUEST, TAX_INVOICE_RECEIPT (and RECEIPT for an exempt dealer, N6). The preview answers `fromQuote { covers, remainingAfter, amended, deltaPercent }`. |
+| `GET /v1/issued-documents` | `docType=QUOTE`; `quoteState=open,partly,converted,expired,cancelled`. |
+| `GET /v1/issued-documents/counts` | `quotes: { open, partly, converted, expired, cancelled }`. |
+| `GET /v1/issued-documents/{id}` | `quote` or `fromQuote` (below). |
 | `POST /v1/issued-documents/{id}/cancel` | Also QUOTE. |
 | `GET /v1/issued-documents/{id}/events` | CONVERTED, FROM_QUOTE. |
 | `GET /v1/issuing/rules` | `documentTypes[].hasValidUntil`, `dealerTypes[].quoteTargets`. |
-| PDF routes | Unchanged signature. A quote's PDF prints the expired or cancelled notice when it applies. |
+| `GET /v1/usage` (plan usage) | QUOTE is never in `documents.used`. |
 
 ```jsonc
-// IssuedDocument (additive)
-"quote": {                       // QUOTE only, else absent
-  "status": "OPEN" | "EXPIRED" | "CONVERTED" | "CANCELLED",
+"quote": {
+  "status": "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED",
+  "expired": false,
   "validUntil": "2027-01-13",
-  "convertedTo": { "id": "…", "docType": "TAX_INVOICE", "number": 1042 } | null,
-  "cancellation": { "number": 3, "cancelledAt": "…", "reason": null } | null
+  "quoted": "12390.00", "converted": "6195.00", "remaining": "6195.00",   // the quote's currency
+  "conversions": [{
+    "documentId": "…", "docType": "PAYMENT_REQUEST", "number": 13,
+    "mode": "PERCENT", "percent": "50", "covers": "6195.00", "issued": "6195.00",
+    "outcome": "AS_QUOTED", "note": null, "live": true, "at": "2026-12-14T16:40:00Z"
+  }],
+  "cancellation": null
 },
-"fromQuote": { "id": "…", "number": 7 } | null   // on a 305/300 converted from a quote
+"fromQuote": { "id": "…", "number": 7, "mode": "PERCENT", "percent": "50", "covers": "6195.00", "outcome": "AS_QUOTED", "note": null }
 ```
 
-`API_VERSION` becomes `1.4xx.0-mut1975` (the next minor at merge). Run `openapi:generate` and regenerate `src/hosted/api/schema.d.ts`.
+`API_VERSION` becomes `1.4xx.0-mut1975`. Then run `openapi:generate` and regenerate `schema.d.ts`.
 
 ---
 
@@ -227,197 +343,246 @@ QUOTE rides the existing `invoicing` gate (owner feature) and the issuing setup 
 
 | Code (status, `details.reason`) | When | Portal | Phone |
 |---|---|---|---|
-| 422 `FIELD_NOT_ALLOWED_FOR_TYPE` (field `validUntil` / `quoteId`) | `validUntil` on a non-quote; `quoteId` on a 320, 400 or 330 | never sent by the UI; banner | same |
-| 422 `VALID_UNTIL_INVALID` | before the document date, or more than 365 days after it | under the field | under the row |
-| 404 `NOT_FOUND` | `quoteId` unknown or from another profile | banner | banner |
-| 422 `NOT_A_QUOTE` | `quoteId` names a non-quote | banner | banner |
-| 409 `QUOTE_ALREADY_CONVERTED` (`details.document {id, docType, number}`) | a live converted document exists (including a race between two tabs) | banner with "Open 1042" | same |
+| 422 `FIELD_NOT_ALLOWED_FOR_TYPE` (`validUntil` / `fromQuote`) | the wrong type | banner | banner |
+| 422 `VALID_UNTIL_INVALID` | before the date, or more than 365 days after it | under the field | under the row |
+| 404 `NOT_FOUND` / 422 `NOT_A_QUOTE` | unknown quote, another profile's, or not a quote | banner | banner |
+| 409 `QUOTE_FULLY_CONVERTED` (`details.conversions`) | nothing remains (including a race) | banner; Convert is hidden | same |
+| 422 `SHARE_EXCEEDS_REMAINING` (`details.remaining`) | the percent or amount covers more than remains | under the field | under the field |
+| 422 `SHARE_INVALID` | percent outside 0–100 (at most 2 decimals), or amount ≤ 0 | under the field | under the field |
+| 422 `CONVERT_OUTCOME_REQUIRED` | amended without an outcome | the choice is marked | same |
 | 409 `QUOTE_CANCELLED` | the quote is cancelled | banner | banner |
-| 422 `QUOTE_TARGET_NOT_ALLOWED` | an exempt dealer converting to a 305, or a target outside `quoteTargets` | not offered | not offered |
-| 422 `QUOTE_MISMATCH` (`details.field`) | the request differs from the quote | banner, "Reload the quote" | same |
-| 409 `QUOTE_CONVERTED` | cancelling a converted quote | the menu item is hidden; banner | same |
+| 422 `QUOTE_TARGET_NOT_ALLOWED` | a target outside `quoteTargets` | not offered | not offered |
+| 422 `QUOTE_MISMATCH` (`field`: customerId / currency) | the client or currency differs from the quote's | banner, "Open the quote again" | same |
+| 409 `QUOTE_CONVERTED` | cancelling a fully converted quote | hidden; banner | same |
+| 402/409 `PLAN_LIMIT` (existing) | the conversion hits the documents cap | the usual cap notice, upgrade or gift | the usual limit sheet |
 | 422 `FEATURE_OFF` | the `quotes` flag is off | type hidden | type hidden |
-| Existing codes | allocation, setup, D6 date rule, plan limit, matter… | unchanged | unchanged |
 
-Every refusal code joins `document_issue_refused.code` (section 9).
+Every new code joins `document_issue_refused.code`.
 
 ---
 
-## 6. Reuse analysis (COMPONENT_REGISTRY, PATTERNS)
+## 6. Partial conversion: how it fits
+
+1. **Shares are measured on the quote, not on the invoice.** `coversMinor` is the share the person chose: Full = the remainder, 50% = half the quoted gross, or an amount. The issued total may differ (negotiated); the record keeps both, so `remaining` never drifts with an amendment (N3).
+2. **Each share is a complete document.**
+   - A payment request for 50% follows ADR-271: each payment gets its own 320 that refers to the request.
+   - A tax invoice for 50% carries its own VAT.
+   - The rest later is another document.
+   - VAT is counted once per share. There is no deduction, and no Tax Authority question beyond today's.
+3. **Shares come back.** The share comes back:
+   - when its payment request is cancelled (allowed only while no live 320 or 400 refers to it, D18);
+   - when its 305 or 320 is fully covered by credit notes.
+
+   A partial credit keeps the whole share (N4).
+4. **What stays in MUT-669.**
+   - A final 305 for the whole job that **lists** the quote's lines and **deducts** the advances already invoiced.
+   - The Tax Authority's reporting of that, to be confirmed with the accountant.
+   - Here the remainder converts as a "Remaining balance of quote QT-0007" line (N2). The person may type the quote's lines instead (that is an amendment), but nothing deducts automatically.
+5. **Per currency (ADR-004).** A quote has one currency and its conversions must use it (`QUOTE_MISMATCH`). Converted and remaining are shown in that currency and never converted. A foreign-currency conversion carries its own Bank of Israel shekel figures as any document does.
+
+---
+
+## 7. Reuse analysis (COMPONENT_REGISTRY, PATTERNS)
 
 | Need | Reused | New |
 |---|---|---|
-| Numbering | `IssuedDocumentCounter`, starting numbers (D3), gaps report | none |
-| Money math | `composeDocument` | none |
-| Immutability | `issuing_refuse_change` triggers | none |
-| Cancel | `issued_document_cancellations`, the CX series, `/cancel` | `NOT_CANCELLABLE` code |
-| Derived state | the `payment-request.ts` pattern, `deriveStates`, the view with parity test | `issuing/quote.ts`, view columns |
-| PDF | `buildViewModel`, `noticeBox`, all styles, signing, copies | labels, `expired` option, `fromQuote` meta |
-| Issue UI | `IssueDocumentDrawer` (linked lines, allocation steps) | Valid until field, `quoteId` start |
-| Lists and panel | `IssuedDocumentsTable`, document panel, `issuedStatus.ts` / `issuedActions.ts` tables (the phone mirrors them) | quote rows in the tables |
-| Badges and icons | `Badge` (warning, neutral), `FileIcon`, `PendingIcon`, `SwapHorizontalIcon` | none |
-| Phone | `IssueStart`, `TypeCard`, `issued_status.dart`, `_CancelSheet` | `QuoteFacts`, convert target sheet |
+| Numbering, money math, immutability | counters, `composeDocument`, the triggers | none |
+| Cancel | cancellations, the CX series, `/cancel` | `NOT_CANCELLABLE` |
+| Derived state | the `payment-request.ts` pattern, `deriveStates`, the view and its parity test | `issuing/quote.ts`, view columns |
+| Link record | the insert-only pattern of `issued_document_cancellations` | `quote_conversions` |
+| Caps | `meterOf`, `documentCapOf`, the cap notice and gift path | a QUOTE exemption |
+| PDF | `buildViewModel`, `noticeBox`, styles, signing | labels, the `expired` option, the From quote row |
+| UI | `IssueDocumentDrawer`, `SegmentedControl`, `RowGroup`, `Badge`, the document panel, the status and action tables, InPlaceConfirm for cancel | quote rows in the tables, the How much field, the outcome choice |
+| Phone | `IssueStart`, `TypeCard`, `issued_status.dart`, the form sheet, `_CancelSheet` | `QuoteFacts`, the convert sheet |
 
-No new component library entries are expected. If option B is chosen, its Quotes view reuses `SectionTabs` and the filter chips (`hp-chip`). No new pattern: "a non-tax document with derived status and a cancellation record" is ADR-271's pattern, extended.
+No new component library entry. The outcome choice is a radio group with a note field in the drawer body, not a component of its own. No new pattern: it is ADR-271's pattern, extended, plus an insert-only link record.
 
 ---
 
-## 7. Impact analysis
+## 8. Impact analysis
 
-- **Issuing core, the IL pack and every exhaustive switch on `IssuedDocType`.** TypeScript and Dart refuse to compile until each is handled. On the server: `labels.ts`, `pdf/model.ts`, `settlement.ts`, `document-events.ts`, `usage/kinds.ts`, `sample.ts` (no QUOTE sample needed), the serializers and the schemas.
-- **Statutory outputs:** the uniform file, the journal and PCN874 must be provably unchanged. The fixture test re-runs, the BKMVDATA bytes are identical for a profile that has quotes, and the simulator run isn't needed again.
-- **Postgres view replaced.** The parity test guards it.
-- **Old phone builds** must tolerate an unknown `docType`. This is checked before the flag goes on (D-B5).
-- **Accountants:** read access as today (they see quotes in the documents list under a grant, and they can't convert or cancel). The desk and VAT period summaries read the ledger, which quotes never touch.
-- **Malafat (delegated):** issuing routes accept PERSON_OR_MALAFAT. Quotes come through Malafat with no extra work; MAL may want a ticket to show them. Not in this ticket.
-- **Signed-out portal:** issuing isn't offered in local mode. The memory store still implements everything for tests.
-- **Registration (MUT-567):** nothing to change. Update the one sentence in `online-form-answers.md`.
-- **Performance:** one extra batched read per page (converted documents by `quoteId`, which is indexed). No N+1 queries.
+- **Every exhaustive switch on `IssuedDocType`**, server and phone. The compiler enforces it.
+- **Statutory outputs must be byte-identical** for a profile with quotes. The fixture test proves it, so the simulator run isn't repeated.
+- **Usage and billing:** the meter exemption, `usage/reports.ts`, plan usage in the portal (`planUsage.ts` never counts QUOTE) and the billing recap. A test checks that Starter issues unlimited quotes.
+- **The Postgres view is replaced**, guarded by the parity test.
+- **Old phone builds:** the flag stays off until the new build is in the stores.
+- **Accountants:** read only. They see quotes, conversions and outcomes under a grant, and can't convert or cancel.
+- **Malafat (delegated):** works through the same routes. Showing quotes in Malafat is its own ticket.
+- **Purge and retention:** `quote_conversions` is listed as retained.
+- **Registration:** nothing to change. One sentence in `online-form-answers.md` changes.
+- **Performance:** one batched read of conversions per page (indexed). No N+1.
 
 ---
 
-## 8. i18n (ar, en, he; Arabic marked DRAFT for the `arabic-copy-pass`, English for `/slopmonster`)
+## 9. Analytics (contract 2.159.0 → 2.160.0)
 
-Minimal copy: states, labels and actions only, with no explainer sentences.
+- **`doc_type` gains `quote`** on `document_issued`, `document_issue_refused` and `issued_document_action`.
+- **`document_issued`, on a conversion:**
+  - `from_quote: true`;
+  - `quote_share: full | percent | amount`;
+  - `quote_amended: boolean`;
+  - `quote_outcome: as_quoted | negotiated | counter_offer`;
+  - `quote_delta_pct`: an integer, the change from the proposed share in percent, rounded and clamped to −100…+100, never an amount;
+  - `quote_remaining_after: none | some`;
+  - `quote_conversion_index: first | later`;
+  - `quote_age: same_day | under_7 | 7_to_30 | over_30`;
+  - `quote_expired: boolean`.
+- **`document_issued`, on a quote:** `valid_days: under_15 | 15_to_30 | 31_to_60 | over_60`.
+- **`issued_document_action`:** `action` gains `convert` and `cancel_quote`; `state` gains `open`, `partly_converted`, `converted` and `expired`.
+- **`document_issue_refused.code`** gains `quote_fully_converted`, `share_exceeds_remaining`, `share_invalid`, `convert_outcome_required`, `quote_cancelled`, `quote_mismatch`, `quote_target_not_allowed`, `valid_until_invalid` and `not_a_quote`.
+- **Never** a number, client, amount, date or the note's text. Emitters: portal, ios and android. The phone moves its sha256 pin.
 
-| Key (portal `src/hosted/i18n/*.json`; phone ARB in camelCase) | ar (DRAFT) | en | he |
+---
+
+## 10. i18n (ar, en, he; Arabic is DRAFT for the `arabic-copy-pass`, English goes through `/slopmonster`)
+
+Minimal copy: states, labels and actions. Dates use Levantine months via `getLocale`. Times are 24-hour. Numbers sit in `<bdi>`, and QT-0007 is LTR. «الزبون» is the business's customer.
+
+| Key (portal; phone ARB camelCase) | ar (DRAFT) | en | he |
 |---|---|---|---|
 | `hosted.issue.types.QUOTE` / `issueDocQuote` | عرض سعر | Quote | הצעת מחיר |
-| `hosted.invoicing.docTypes.QUOTE` | عرض سعر | Quote | הצעת מחיר |
-| `hosted.issue.notTaxDocumentNote` (generalises `paymentRequestNote`) / `quoteNotTax` | ليس مستنداً ضريبياً. | Not a tax document. | אינו מסמך מס. |
+| `hosted.issue.notTaxDocumentNote` / `quoteNotTax` | ليس مستنداً ضريبياً. | Not a tax document. | אינו מסמך מס. |
 | `hosted.issue.validUntil` / `quoteValidUntil` | ساري حتى | Valid until | בתוקף עד |
-| `hosted.issue.quote.until` (list meta) | حتى {date} | Until {date} | עד {date} |
-| `hosted.issue.quote.status.EXPIRED` / `quoteExpired` | منتهي | Expired | פג תוקף |
-| `hosted.issue.quote.status.CONVERTED` / `quoteConverted` | حُوِّل · {number} | Converted · {number} | הומרה · {number} |
-| `hosted.issue.quote.status.CANCELLED` | ملغى | Cancelled | בוטלה |
+| `hosted.issue.quote.until` | حتى {date} | Until {date} | עד {date} |
+| `…status.EXPIRED` | منتهي | Expired | פג תוקף |
+| `…status.PARTLY_CONVERTED` | حُوِّل {percent}% | {percent}% converted | הומרו {percent}% |
+| `…status.CONVERTED` | حُوِّل | Converted | הומרה |
+| `…status.CANCELLED` | ملغى | Cancelled | בוטלה |
 | `hosted.issue.quote.convert` / `quoteConvert` | تحويل | Convert | המרה |
-| `hosted.issue.quote.convertTo` / `quoteConvertTo` | تحويل إلى | Convert to | המרה ל |
-| `hosted.issue.quote.convertedTo` (strip) | حُوِّل إلى {type} {number} | Converted to {type} {number} | הומרה ל{type} {number} |
-| `hosted.issue.quote.fromQuote` (converted doc's fact) | من عرض السعر {number} | From quote {number} | מהצעת מחיר {number} |
-| `hosted.issue.quote.expiredOn` | انتهى في {date} | Expired {date} | פג תוקף ב־{date} |
-| `hosted.issue.quote.cancel` / `quoteCancel` | إلغاء عرض السعر… | Cancel quote… | ביטול הצעת המחיר… |
-| `hosted.issue.quote.cancelConfirm` | يُلغى {number} ولا يمكن تحويله. | {number} will be cancelled and can't be converted. | {number} תבוטל ולא ניתן יהיה להמיר אותה. |
-| `hosted.issue.offer.QUOTE` / `issueButtonQuote` | إصدار عرض سعر | Issue quote | הפקת הצעת מחיר |
-| `hosted.issue.quote.errors.alreadyConverted` | حُوِّل إلى {type} {number}. | Already converted to {type} {number}. | כבר הומרה ל{type} {number}. |
-| `hosted.issue.quote.errors.cancelled` | عرض السعر ملغى. | This quote is cancelled. | הצעת המחיר בוטלה. |
-| `hosted.issue.quote.errors.mismatch` | تغيّر عرض السعر. أعد فتحه. | The quote changed. Open it again. | הצעת המחיר השתנתה. פתחו אותה מחדש. |
-| `hosted.issue.quote.filter` (option B tab) | عروض الأسعار | Quotes | הצעות מחיר |
-
-- **Dates.** Every date goes through `getLocale(language)`, so Arabic uses Levantine months (13 كانون الثاني 2027). Any time is 24-hour (CLOCK_24H). Every number is wrapped in `<bdi>`, and QT-0007 is LTR.
-- **Glossary.** Arabic for a business's customer is زبون and for an accountant's client is عميل. Quotes use the business's customer, so any copy that names them says «الزبون». No new rare words: عرض سعر is the everyday word; avoid «تسعيرة».
-- **PDF labels** (`issuing/pdf/labels.ts`): `validUntil`, `fromQuote`, and the `QUOTE_NOTICE` and `EXPIRED_MARK` above, in he, ar and en. The Hebrew legal title is printed on Arabic and English documents.
-
----
-
-## 9. Analytics (contract 2.159.0 → 2.160.0; never skipped)
-
-- `document_issued`, `document_issue_refused`, `issued_document_action`: `doc_type` gains `quote`.
-- `document_issued` gains:
-  - `from_quote: boolean` (a 305/300 converted from a quote; absent from older senders);
-  - `quote_age: same_day | under_7 | 7_to_30 | over_30` (days from the quote's date to the conversion; only with `from_quote`);
-  - `quote_expired: boolean` (converted after its valid-until date; only with `from_quote`);
-  - `valid_days: under_15 | 15_to_30 | 31_to_60 | over_60` (on a quote).
-- `issued_document_action.action` gains `convert` and `cancel_quote`. `state` gains `open`, `expired` and `converted`.
-- `document_issue_refused.code` gains `quote_already_converted`, `quote_cancelled`, `quote_mismatch`, `quote_target_not_allowed`, `valid_until_invalid` and `not_a_quote`.
-- Never a number, a client, an amount or a date. Emitters are portal, ios and android. The phone syncs the sha256 pin. The PostHog dashboard row for "quote → invoice conversion" is a follow-up note in `docs/analytics/README.md`, not a new event.
+| `hosted.issue.quote.howMuch` | كم؟ | How much | כמה |
+| `hosted.issue.quote.share.FULL / PERCENT / AMOUNT` | الكل · نسبة · مبلغ | All · Percent · Amount | הכול · אחוז · סכום |
+| `hosted.issue.quote.remaining` | المتبقي {amount} | Remaining {amount} | נותר {amount} |
+| `hosted.issue.quote.remainingAfter` | المتبقي بعد التحويل {amount} | Remaining after {amount} | נותר אחרי ההמרה {amount} |
+| `hosted.issue.quote.why` | ما سبب التغيير؟ | Why did it change? | למה השתנה? |
+| `hosted.issue.quote.outcome.NEGOTIATED` | بعد تفاوض | Negotiated | לאחר משא ומתן |
+| `hosted.issue.quote.outcome.COUNTER_OFFER` | عرض مقابل من الزبون | Customer's counter-offer | הצעה נגדית של הלקוח |
+| `hosted.issue.quote.outcome.AS_QUOTED` | كما في العرض | As quoted | כפי שהוצע |
+| `hosted.issue.quote.note` | ملاحظة (اختياري) | Note (optional) | הערה (לא חובה) |
+| `hosted.issue.quote.conversions` | التحويلات | Conversions | המרות |
+| `hosted.issue.quote.returned` | أُعيد | Returned | הוחזר |
+| `hosted.issue.quote.fromQuote` | من عرض السعر {number} | From quote {number} | מהצעת מחיר {number} |
+| `hosted.issue.quote.cancel` | إلغاء عرض السعر… | Cancel quote… | ביטול הצעת המחיר… |
+| `hosted.issue.quote.cancelConfirm` | يُلغى {number}، ولا يُحوَّل المتبقي. | {number} is cancelled; the rest won't convert. | {number} תבוטל; היתרה לא תומר. |
+| errors `fullyConverted`, `shareExceeds`, `outcomeRequired`, `cancelled`, `mismatch` | حُوِّل بالكامل. · أكثر من المتبقي ({amount}). · اختر سبب التغيير. · عرض السعر ملغى. · تغيّر عرض السعر. أعد فتحه. | Fully converted. · More than remains ({amount}). · Choose why it changed. · This quote is cancelled. · The quote changed. Open it again. | הומרה במלואה. · יותר מהיתרה ({amount}). · בחרו למה השתנה. · הצעת המחיר בוטלה. · הצעת המחיר השתנתה. פתחו אותה מחדש. |
+| PDF share line (`issuing/labels.ts`) | {percent}% من عرض السعر {number} · رصيد عرض السعر {number} | {percent}% of quote {number} · Remaining balance of quote {number} | {percent}% מהצעת מחיר {number} · יתרת הצעת מחיר {number} |
+| PDF `fromQuote` meta | حسب عرض السعر | Per quote | עפ״י הצעת מחיר |
 
 ---
 
-## 10. Cost and infra
+## 11. Cost, infra, tech debt
 
-No new service, queue or third-party call. Two nullable columns, one partial index, one view replaced. PDF rendering cost is the same as any document. INFRA.md is unchanged, apart from the operator flag `quotes` in `production.tfvars` at release.
-
----
-
-## 11. Tech debt
-
-- None is introduced on purpose.
-- Possibly filed (Jira, label `tech-debt`, epic MUT-804) if the build confirms it: making `DocumentTypeFacts.code` nullable leaves `IL_DOC_TYPE_CODES` typed over coded types only, and a future second country's statutory file must use `statutoryTypes(pack)` too. That's a one-line Task, filed only if a caller can't be moved to the helper in this ticket.
-- The quote icon reuses `FileIcon` (from our set). A dedicated icon is a design follow-up, not debt.
+- **Cost and infra:** no new service. One table, one column, one view replaced, and the operator flag `quotes` in `production.tfvars` at release.
+- **Tech debt:** none planned.
+  - If a statutory caller can't move to `statutoryTypes(pack)` in this ticket, file a Task (label `tech-debt`, epic MUT-804).
+  - A dedicated quote icon is a Claude Design follow-up, not debt.
 
 ---
 
 ## 12. Room for MUT-2010 (acceptance by link)
 
-- **States.** `QUOTE_STATUSES` leaves a slot for ACCEPTED, derived from a future insert-only `issued_document_acceptances` record (documentId, acceptedName, acceptedAt, via ShareLink). It lives beside cancellations; the quote row is never updated.
-- **Expiry.** Acceptance is refused after `validUntil`, so the field this ticket adds is the rule MUT-2010 needs.
-- **Convert.** It works the same from an accepted quote. Accepted doesn't block conversion; it informs it.
-- **Share.** The quote already goes out through the existing send/share path (MUT-641, DOCUMENT_SEND), so MUT-2010 adds the accept button to the public page, not a new sharing system.
+- **States:** an Accepted fact from a future insert-only `issued_document_acceptances` record (name, time, via ShareLink). It sits beside cancellations and conversions, and the quote row is never touched.
+- **Expiry:** the customer is refused after `validUntil`.
+- **Converting** an accepted quote is the same path. Acceptance informs it and blocks nothing.
+- **The public page** reuses the existing send and share path (MUT-641).
+- **Outcome:** MUT-2010 can pre-fill COUNTER_OFFER when the customer replies with a different price. The vocabulary is already here.
 
 ---
 
-## 13. UI options (wireframes)
+## 13. UI (option A, chosen 2026-12-14)
 
-`.claude/designs/mut-1975-wireframes/`: option A, option B, option C. Each shows the portal and the phone in Arabic RTL, covering issuing, the list with expiry states, the detail with Convert, and the convert step.
+Wireframe: `mut-1975-wireframes/option-a.html`, portal and phone, Arabic RTL.
+1. **Issue.** Quote is a type in the issue drawer, and «ساري حتى» replaces the due date.
+2. **List.** Documents with the quote filter and states (open «حتى …», partly «حُوِّل 50%», expired, converted, cancelled).
+3. **Detail.** The strip with the remaining amount and Convert; the Conversions group with outcome and note.
+4. **Convert.** The same drawer: How much (All · Percent · Amount) with «المتبقي بعد التحويل»; the type among the targets; editable lines; «ما سبب التغيير؟» (Negotiated · Counter-offer · note) once anything differs. On the phone: the convert sheet (target, how much), then the issue screen.
 
-- **A · One more type (recommended).** Quote is a type in the existing issue drawer and phone type cards. Quotes sit in Income › Documents with their state, and a type filter chip "عروض الأسعار". Convert opens the same drawer pre-filled with the lines locked. The least new surface, with one home for documents.
-- **B · Quotes tab.** Income's tabs gain «عروض الأسعار» (the phone's Documents gains a segment), with its own state chips (سارية · منتهية · محوّلة) and a "عرض سعر جديد" button that opens the drawer locked to Quote. Convert is the same drawer. Best when quotes are a daily pipeline; it adds a tab.
-- **C · Convert in place.** Like A for issuing and the list, but Convert happens on the document itself: two target buttons and an in-place confirm with the date and the new totals, then Issue. It's the fastest, but it can't carry the allocation and hold steps a tax invoice may need, so a 305 that needs a number falls back to the drawer.
+Options B (a Quotes tab) and C (convert in place) are kept as files for the record but aren't linked from the index any more.
 
 ---
 
 ## 14. QA scenarios
 
-### Portal (`qa/features/portal/issuing.yaml`, specs in `qa/specs/portal/issuing.spec.ts`, tags `@portal.issuing.<id>`)
+### Portal (`qa/features/portal/issuing.yaml`, `qa/specs/portal/issuing.spec.ts`, `@portal.issuing.<id>`)
 
-| id | tier | Steps (as the user says them) | Expect |
+| id | tier | Steps | Expect |
 |---|---|---|---|
-| `quote-issue` | secondary | Open Income › Documents, Issue a document, choose Quote, Client 1, two lines (1,000 and 500), keep Valid until, Issue | The drawer shows "Not a tax document" and no allocation. It takes QT-0001; the row reads "Until <date + 30>"; the PDF title is عرض سعر with the notice; nothing appears under Owed |
-| `quote-convert-invoice` | secondary | Open QT-0001, Convert, Tax invoice, Issue | The drawer shows the same two lines, read-only. Tax invoice N is issued with "From quote QT-0001"; the quote reads Converted · N; Owed gains N; Convert is gone from the quote |
-| `quote-convert-twice` | secondary | In a second tab, convert the same quote again | Refused: "Already converted to tax invoice N", with a link to it |
-| `quote-convert-request-exempt` | secondary | On an exempt-dealer profile, issue a quote and convert it | Only Payment request is offered; PR-000x is issued with no VAT |
-| `quote-expired` | secondary | Issue a quote dated 40 days ago with a 30-day validity (seeded), open it, download a copy, convert it | The row and the panel show منتهي; the PDF copy's notice adds פג תוקף; convert is still allowed and the drawer shows Expired |
-| `quote-cancel-reconvert` | secondary | Convert a quote into a payment request, cancel the request, convert the quote again into a tax invoice | After the cancel the quote is open again; the second convert succeeds |
-| `quote-not-in-vat` | secondary | Issue a quote with VAT, open the VAT period and the uniform-file export for the month | The VAT totals and the file's documents count are unchanged |
+| `quote-issue` | secondary | Income › Documents, Issue a document, Quote, Client 1, two lines (4,000 and 6,500), keep Valid until, Issue | "Not a tax document", no allocation, QT-0001, «حتى …», the PDF notice, no new Owed |
+| `quote-unlimited-starter` | secondary | On a Starter profile with 3 documents this month, issue 2 quotes | Both are issued; the documents meter still reads 3 of 3 |
+| `quote-convert-full` | secondary | Open the quote, Convert, All, Tax invoice, Issue | The same lines; tax invoice N with "From quote"; the quote reads Converted, remaining 0, one conversion "As quoted"; Convert is gone |
+| `quote-convert-partial` | secondary | Convert 50% as a payment request; then convert the rest as a tax invoice | PR-000x for half, with one share line; the quote reads «حُوِّل 50%», remaining half; then Converted, two conversions listed |
+| `quote-convert-negotiated` | secondary | Convert All, lower one line's price, choose Negotiated, note "Discount for early payment", Issue | The why-choice appears only after the change; the conversion shows Negotiated, −x%, the note; the quote reads Converted |
+| `quote-share-returned` | secondary | Convert 50% as a payment request, cancel the request | The share is returned (struck-through, «أُعيد»); remaining back to the full amount; the quote is Open |
+| `quote-starter-cap-convert` | secondary | On Starter at 3 of 3, convert a quote | The usual cap notice; nothing issued; the quote unchanged |
+| `quote-expired` | secondary | A seeded quote past its date: open it, download a copy, convert it | «منتهي»; the copy's notice adds פג תוקף; convert allowed |
+| `quote-exempt` | secondary | On an exempt-dealer profile, convert | Only a payment request is offered (and a receipt if N6), with no VAT |
+| `quote-not-in-vat` | secondary | After issuing quotes, open the VAT period and the uniform-file export | The totals and the documents count are unchanged |
 
 ### Phone (`mutaba3a-flutter/mutaba3a/qa/features/ios/issuing.yaml`)
 
 | id | Steps | Expect |
 |---|---|---|
-| `quote-issue-phone` | More › Issue document, Quote, client, line, Issue | QT number; the Valid until row; "Not a tax document" |
-| `quote-list-phone` | Income › Documents | The quote row with "Until …", an expired quote with منتهي |
-| `quote-convert-phone` | Open the quote, Convert, Tax invoice, Issue | Same lines, locked; the new invoice shows "From quote"; the quote reads Converted |
+| `quote-issue-phone` | More › Issue document, Quote, Issue | QT number, Valid until, "Not a tax document" |
+| `quote-convert-partial-phone` | Open the quote, Convert, Payment request, Percent 50, Issue | Share line, remaining half on the quote |
+| `quote-convert-negotiated-phone` | Convert the rest, change a price, Negotiated, Issue | The outcome and delta on the quote's conversions |
 
-Phone form factors per `qa.config.mjs` (phone; tablet in portrait and landscape), on the shared simulators only.
+These run on the shared simulators (phone, plus tablet in portrait and landscape), with telemetry off.
 
 ---
 
 ## 15. Build order (slices)
 
-1. **Server, core.**
-   - The enum migration; the column, check, index and view migration.
-   - `types.ts` / `pack.ts` / `il/documents.ts` / `il/dealers.ts` (`quoteTargets`, `statutoryTypes`).
-   - `issuing/quote.ts`; `labels.ts`; the ledger plan.
-   - The issue and preview fields (`validUntil`, `quoteId`), with the convert checks under the row lock.
-   - Cancel for QUOTE; reads (`quote`, `fromQuote`); the list `quoteState` and counts; the events log.
-   - The rules read; the exclusions (uniform file, journal, PCN874, period pack, retention name); usage detail.
-   - The `quotes` flag; OpenAPI; `API_VERSION`; the memory store; `test:db` (the view parity, the convert race, the triggers).
-   - ADR-567. Check that the uniform file fixture is unchanged.
-2. **Server, PDF.** Title, notice, valid until, the expired/cancelled notice, and `fromQuote` on the converted document, in all three styles and three languages, with PDF snapshot tests.
-3. **Analytics contract 2.160.0** (`docs/analytics/events.json`, portal guard tests).
+1. **Server core.** In this order:
+   - the migrations (the enum, then the `validUntil` column, `quote_conversions` and the view);
+   - the pack (`hasValidUntil`, `quoteTargets`, `statutoryTypes`);
+   - `issuing/quote.ts` (`quoteFacts`, `shareOf`, `proposalOf`, `amendmentOf`, `convertRefusal`);
+   - labels and the ledger plan;
+   - the issue and preview fields with the convert transaction;
+   - the cap exemption and usage reports;
+   - cancel; reads; the list and counts; the events log; the rules read;
+   - the exclusions and the retention name; the flag;
+   - OpenAPI, `API_VERSION`, the memory store, `test:db` (parity, the race, triggers, the purge catalog);
+   - ADR-567; the fixture is unchanged.
+2. **Server PDF.** The quote PDF (notice, valid until, expired and cancelled); the From quote row on converted documents. All styles and three languages, with snapshots.
+3. **Analytics contract 2.160.0**, with the guard tests.
 4. **Portal.**
-   - Regenerate the types; the drawer (Quote type, Valid until, the `quoteId` start with locked lines, the refusal banners).
-   - `issuedStatus.ts` / `issuedActions.ts` tables; the list row and chip; the filter (and the option B view if chosen).
-   - The document panel's strip and actions; cancel; i18n in ar, en and he (Arabic draft → `arabic-copy-pass`); events.
-   - The QA features and specs, run once until they pass.
-5. **Phone** (in the Flutter repo, by its session).
-   - The model, repository and providers; the issue screen and type card; the list and detail; the convert sheet; cancel.
-   - ARB in ar, en and he; the analytics contract sync; the status tables mirrored with the same test cases.
-   - The QA features and recorded flows.
-6. **QA and knowledge.** Release-QA portal run, phone flows; CHANGELOG, DECISIONS (ADR-567), SYSTEM_OVERVIEW (document types), TEST_PLAN, PATTERNS (none expected); the `online-form-answers.md` sentence.
-
-The flag stays off in production until slice 5 is in the stores (D-B5).
+   - The types; the drawer (the Quote type, Valid until, the convert start with How much, editable lines, the outcome choice, refusal banners, the cap path);
+   - the status and action tables; the list; the panel (remaining, Conversions, cancel);
+   - plan usage ignores quotes;
+   - i18n in ar, en and he (Arabic → `arabic-copy-pass`); events;
+   - QA specs, each run once until it passes.
+5. **Phone** (the Flutter session).
+   - The model, repository and providers; the issue screen; the convert sheet and issue start; the detail's conversions;
+   - the status table, mirrored with the same cases; ARB in ar, en and he; the analytics pin;
+   - the QA features and recorded flows.
+6. **QA and knowledge.**
+   - The release-QA portal run and the phone flows.
+   - CHANGELOG, DECISIONS (ADR-567), SYSTEM_OVERVIEW, TEST_PLAN; the `online-form-answers.md` sentence.
+   - The flag goes on after the phone is in the stores.
 
 ---
 
 ## 16. Decisions for Basel
 
-Each item gives the recommended default first.
+### 16.1 Answered (2026-12-14)
 
-1. **D-B1 UI option.** **A**, one more type in the existing drawer and documents list: the least new surface, and one home for every document. B if quotes are a daily pipeline for most customers.
-2. **D-B2 Default validity.** **30 days** after the quote's date, editable per quote: the common Israeli practice, and long enough that most quotes don't expire before an answer.
-3. **D-B3 Plan limits.** **A quote doesn't count** toward the monthly documents limit (usage still records it): otherwise one sale costs two documents (the quote and its invoice).
-4. **D-B4 Converting an expired quote.** **Allowed, with the Expired state shown in the drawer**: the owner, not the system, decides whether an old price still stands. Only the customer's acceptance by link (MUT-2010) is refused after expiry.
-5. **D-B5 Rollout.** **Behind a `quotes` flag until the phone release that understands QUOTE is in the stores**: older phones must not meet an unknown document type.
-6. **D-B6 Editing after issue.** **No: quotes are immutable like every issued document**. Revise with Similar, then cancel the old one. It keeps the number series honest, and MUT-2010 needs the accepted version fixed.
-7. **D-B7 Convert targets.** **Tax invoice and payment request only** (the ticket's scope), not tax invoice-receipt: paid on the spot can follow as a one-line `quoteTargets` change once asked for.
+1. **D-B1 UI:** option A. Quote is one more type in the existing drawer and documents list.
+2. **D-B2 Validity:** 30 days by default, editable per quote.
+3. **D-B3 Caps:** a quote never counts toward any cap on any plan, Starter included; usage still records it with detail QUOTE. A conversion is an ordinary document and counts and is capped like any issue.
+   - ⚑ **Our reading, to confirm:** "just not convert it to an invoice" means that on Starter a conversion that would be the fourth document of the month is **refused at the cap with the usual cap-reached notice, upgrade and gift path**. Converting itself is never blocked.
+4. **D-B4 Expired:** converting an expired quote is allowed. New scope:
+   - **(a) Amend at convert.** Lines, prices and discount can be changed. When anything differs, choose Negotiated or Counter-offer, plus an optional note, kept in an insert-only conversion record.
+   - **(b) Partial conversion.** By all, percent or amount, until nothing remains. Shares come back when their document is cancelled or fully credited.
+5. **D-B5 Rollout:** behind the `quotes` flag until the phone release is in the stores.
+6. **D-B6 Editing:** quotes are immutable. To revise, use Similar, then cancel the old one.
+7. **D-B7 Targets:** tax invoice, payment request and tax invoice-receipt. An exempt dealer gets a payment request (see N6).
+
+### 16.2 New decisions raised by the answers (recommended default first)
+
+1. **N1 What a partial conversion's lines are.** **One share line** («50% من عرض السعر QT-0007»), split only by VAT treatment, rather than every quote line scaled by 50%. It is how advances are billed, and quantities like 0.5 × "5-page website" read oddly. The person can still edit it.
+2. **N2 What the remainder's lines are after an earlier share.** **One "Remaining balance of quote QT-0007" line**, not the full lines minus the advances. Listing and deducting is MUT-669's final invoice and needs the accountant's answer first.
+3. **N3 How coverage counts when the price was amended.** **By the share the person chose** (All, 50% or an amount), not by the issued total. A negotiated discount then closes the quote instead of leaving a phantom remainder. The difference is in the record as delta and outcome.
+4. **N4 Partial credit note on a converted invoice.** **It keeps its whole share.** Only a full credit (or a cancelled payment request) gives the share back, so there are no fractional shares to reason about.
+5. **N5 Cancelling a partly converted quote.** **Allowed.** It closes the remainder and keeps the issued shares. It's the honest way to say "the rest of the job won't happen".
+6. **N6 Exempt dealer, paid on the spot.** **Targets: payment request and receipt (400).** A receipt is the exempt dealer's counterpart of the invoice-receipt in our own dealer rules (`entryTypes.received`), and it keeps "paid on the spot" for everyone.
+7. **N7 Who sees the outcome and note.** **Members and the accountant (read), never the PDF or the customer.** It's the business's negotiation record, and the accountant may need it to understand a price change.
+8. **N8 Percent precision.** **Up to 2 decimals (12.5%); the amount is rounded half up to the agora.** That covers real deposit terms without odd remainders. The last conversion (All) always takes the exact remainder.

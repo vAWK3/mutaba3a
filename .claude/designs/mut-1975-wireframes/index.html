@@ -1,6 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quote wireframes</title><style>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quote wireframes</title><style>
 :root{--bg:#f7f3ea;--surface:#fffdf8;--surface2:#efe9dc;--text:#1d1b26;--muted:#5d5a68;--border:#ddd6c6;--strong:#b9b1a0;
 --accent:#5b4bc4;--accent-solid:#4636a8;--on-accent:#fff;--accent-subtle:#e7e2fb;--on-accent-subtle:#3b2f8f;
 --warn:#7a5200;--warn-subtle:#fbecc4;--ok:#1c6b47;--ok-subtle:#d9f1e3;--err:#a3243b;--err-subtle:#fbe1e6;--neutral-bg:#ece8de;--neutral-ink:#4a4757;
@@ -104,4 +102,14 @@ table.t tr.sel td{background:var(--accent-subtle)}
 .segp{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:8px}
 .segp span{flex:1;text-align:center;padding:5px;border-radius:8px;font-size:12px}.segp span.on{background:var(--surface);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
 .cmp{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface)}.cmp td,.cmp th{border:1px solid var(--border);padding:6px 8px;text-align:start;vertical-align:top}
-</style></head><body><header class="top"><h1>MUT-1975 · عرض السعر: ثلاثة خيارات <span class="draft">مسودة</span></h1></header><main><div class="note">كل خيار يعرض البوابة والهاتف بالعربية من اليمين إلى اليسار: إصدار عرض سعر، القائمة بحالات الصلاحية، عرض السعر مع «تحويل»، وخطوة التحويل. الملخص: <code dir="ltr">.claude/designs/mut-1975-quote.md</code>. لم يُبنَ شيء.</div><table class="cmp"><tr><th>الخيار</th><th>ما هو</th><th>الحكم</th></tr><tr><td><a href="option-a.html">أ · نوع واحد إضافي</a><br><b>مُوصى به</b></td><td>عرض السعر نوع في درج الإصدار الحالي، ويعيش في «المستندات» مع مرشّح نوع. التحويل يفتح الدرج نفسه بأسطر مقفلة.</td><td>أقل سطح جديد ومكان واحد لكل المستندات؛ خطوات رقم التخصيص تعمل بلا تغيير.</td></tr><tr><td><a href="option-b.html">ب · تبويب لعروض الأسعار</a><br></td><td>تبويب «عروض الأسعار» في الدخل (وجزء على الهاتف) برقائق الحالة وزر «عرض سعر جديد». التحويل بالدرج نفسه.</td><td>أوضح لمن يعمل بعروض الأسعار يومياً، لكنه يزيد تبويباً.</td></tr><tr><td><a href="option-c.html">ج · التحويل في مكانه</a><br></td><td>الإصدار والقائمة كما في أ، لكن التحويل زرّان وتأكيد داخل لوحة المستند.</td><td>الأسرع، لكن الفاتورة التي تحتاج رقم تخصيص ترجع إلى الدرج: طريقان لفعل واحد.</td></tr></table></main></body></html>
+
+.desk.tall{height:600px}
+.radio{display:flex;gap:8px;flex-wrap:wrap}.radio span{border:1px solid var(--strong);border-radius:999px;padding:4px 12px;font-size:12px;background:var(--surface)}
+.radio span.on{border-color:var(--accent-solid);box-shadow:inset 0 0 0 1px var(--accent-solid);font-weight:600}
+.why{border:1px solid var(--accent-solid);border-radius:12px;padding:8px 10px;margin:8px 0;background:var(--surface)}
+.why b{display:block;font-size:12px;margin-bottom:6px}
+.line .ed{color:var(--accent-solid)}
+.strike{text-decoration:line-through;color:var(--muted)}
+.remain{font-size:12px;color:var(--muted);margin-top:4px}
+.remain b{color:var(--text)}
+</style></head><body><header class="top"><h1>MUT-1975 · عرض السعر <span class="draft">مسودة</span></h1></header><main><div class="note">اختار باسل الخيار أ (14 كانون الأول 2026). يعرض البوابة والهاتف بالعربية من اليمين إلى اليسار: الإصدار، القائمة بالحالات، عرض السعر بالمتبقي والتحويلات، والتحويل بنسبة أو بالكل مع تعديل الأسطر وسبب التغيير. الملخص: <code dir="ltr">.claude/designs/mut-1975-quote.md</code>. لم يُبنَ شيء.</div><table class="cmp"><tr><th>الخيار</th><th>ما هو</th></tr><tr><td><a href="option-a.html">أ · نوع واحد إضافي</a><br><b>المختار</b></td><td>عرض السعر نوع في درج الإصدار، ويعيش في «المستندات». التحويل يفتح الدرج نفسه: كم؟ (الكل · نسبة · مبلغ)، الأسطر قابلة للتعديل، و«ما سبب التغيير؟» عند أي فرق.</td></tr></table></main></body></html>
