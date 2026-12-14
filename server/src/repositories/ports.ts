@@ -8744,8 +8744,11 @@ export type UsageRecordResult =
   | { kind: 'recorded'; count: number | null }
   /** The same (kind, entityKey) was recorded before: nothing written, nothing counted. */
   | { kind: 'duplicate' }
-  /** The meter is at `cap`: nothing written. MUT-731 passes caps; nothing in MUT-735 does. */
-  | { kind: 'cap_reached'; used: number; cap: number };
+  /**
+   * The meter is at `cap`: nothing written. MUT-731 passes caps; nothing in MUT-735 does. MUT-1647: `window` names the
+   * window that refused (the week when both are full), `used` and `cap` are that window's.
+   */
+  | { kind: 'cap_reached'; used: number; cap: number; window: 'month' | 'week' };
 
 export interface UsageCounterRecord {
   subjectKey: string;
@@ -8830,6 +8833,8 @@ export interface UsagePruneBefore {
   countersMonth: IsoMonth;
   /** Route rows whose day is before this (90 days). */
   routesDay: IsoDate;
+  /** MUT-1647: week counters whose week (its Sunday) is before this (8 weeks: this one and the 7 before). */
+  weeksBefore: IsoDate;
 }
 
 export interface UsageRepository {
@@ -8837,10 +8842,17 @@ export interface UsageRepository {
    * Writes the event and, for a metered kind, adds one to the payer's counter, in one transaction. With a `cap`, the
    * counter moves only while under it (Postgres re-checks on the locked row, so two racing at cap − 1 can't both pass);
    * at the cap nothing is written. The same (kind, entityKey) again writes and counts nothing.
+   *
+   * MUT-1647: with a `weekCap`, in the same transaction a second conditional upsert on the payer's counter of the
+   * event's Asia/Jerusalem calendar week (usage/week.ts) checks both windows at once, so two reads racing at cap − 1
+   * can't both pass. Either refusing rolls everything back (`cap_reached`, `window` says which). `weekCap` null or
+   * omitted: exactly the call without it.
    */
-  record(event: UsageEventInput, cap: number | null): Promise<UsageRecordResult>;
+  record(event: UsageEventInput, cap: number | null, weekCap?: number | null): Promise<UsageRecordResult>;
   /** The payer's counters for these months, a zero row (plan 'none') where there is none. */
   countersFor(subjectKey: string, months: readonly IsoMonth[]): Promise<UsageCounterRecord[]>;
+  /** MUT-1647: the payer's count of a meter in the calendar week starting `week` (a Sunday, YYYY-MM-DD); 0 when none. */
+  weekCountOf(subjectKey: string, week: IsoDate, meter: UsageMeter): Promise<number>;
   /** One grouped read over the (month, kind) index. */
   rollup(month: IsoMonth): Promise<UsageRollupRow[]>;
   /** Per plan: payers holding a counter this month, and how many are near, at or over a cap (caps from usage/caps.ts). */
@@ -8859,7 +8871,7 @@ export interface UsageRepository {
   /** Every route's totals over [from, to] (Jerusalem days, both inclusive). */
   routeTotals(from: IsoDate, to: IsoDate): Promise<RouteUsageTotal[]>;
   /** Deletes what retention no longer keeps (ADR-281: events 13 months, counters 25, routes 90 days). */
-  prune(before: UsagePruneBefore): Promise<{ events: number; counters: number; routes: number }>;
+  prune(before: UsagePruneBefore): Promise<{ events: number; counters: number; routes: number; weeks: number }>;
   /** Account closure (MUT-333): the payer's events and counters. */
   purgeSubject(subjectKey: string): Promise<{ events: number; counters: number }>;
 }

@@ -7692,6 +7692,7 @@ export class PrismaLedgerStore implements LedgerStore {
         // MUT-735 (ADR-281): the person's usage, as the payer, goes (their actorUserId elsewhere was nulled above).
         await tx.usageEvent.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
         await tx.usageCounter.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
+        await tx.usageWeekCounter.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
         // R3: a stored replay or an audit row that names the person loses that detail; the action and time stay.
         const needle = `%${userId}%`;
         await tx.$executeRaw`DELETE FROM idempotency_keys WHERE "responseBody"::text LIKE ${needle}`;

@@ -6,6 +6,8 @@ export class UsageCapReached extends Error {
   constructor(
     readonly used: number,
     readonly cap: number,
+    /** MUT-1647: the window that refused; the week when both are full. */
+    readonly window: 'month' | 'week' = 'month',
   ) {
     super(`usage cap reached (${used}/${cap})`);
   }

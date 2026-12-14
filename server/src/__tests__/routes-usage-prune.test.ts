@@ -8,6 +8,8 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 /** MUT-735 (ADR-281 §12): the daily usage prune, behind the job token. */
 const JOB_TOKEN = 'test-job-token-with-at-least-32-characters-long';
 const NOW = new Date('2026-11-25T03:00:00Z');
+/** MUT-1647: 25 Nov is a Wednesday; its week starts Sunday 22 Nov, and 8 weeks are kept: this one and the 7 before. */
+const WEEKS_BEFORE = '2026-10-04';
 
 function harness() {
   const store = new MemoryLedgerStore();
@@ -35,9 +37,9 @@ describe('POST /jobs/v1/usage/prune (Cloud Scheduler)', () => {
     const res = await run();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      deleted: { events: 3, counters: 1, routes: 1 },
-      before: { eventsMonth: '2025-11', countersMonth: '2024-11', routesDay: '2026-08-28' },
-      retention: { eventMonths: 13, counterMonths: 25, routeDays: 90 },
+      deleted: { events: 3, counters: 1, routes: 1, weeks: 0 },
+      before: { eventsMonth: '2025-11', countersMonth: '2024-11', routesDay: '2026-08-28', weeksBefore: WEEKS_BEFORE },
+      retention: { eventMonths: 13, counterMonths: 25, routeDays: 90, counterWeeks: 8 },
       // MUT-981: accountant message sends and deliveries, kept as long as the events.
       accountantMessages: { sends: 0, deliveries: 0 },
       booksCheckReceiptFiles: 0,
@@ -47,6 +49,6 @@ describe('POST /jobs/v1/usage/prune (Cloud Scheduler)', () => {
       threadFiles: 0,
     });
     expect(h.store.usage.allEvents().map((e) => e.month)).toEqual(['2025-11']);
-    expect(((await (await run()).json()) as { deleted: unknown }).deleted).toEqual({ events: 0, counters: 0, routes: 0 });
+    expect(((await (await run()).json()) as { deleted: unknown }).deleted).toEqual({ events: 0, counters: 0, routes: 0, weeks: 0 });
   });
 });

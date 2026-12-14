@@ -3,6 +3,7 @@ import { PLAN_LIMITS } from '../billing/plans.js';
 import { capOf, NEAR_SHARE } from '../usage/caps.js';
 import { meterOf, USAGE_METERS, type UsageMeter } from '../usage/kinds.js';
 import { BUCKET_COUNT } from '../usage/route-buckets.js';
+import { usageWeekOf } from '../usage/week.js';
 import type {
   RouteUsageDelta,
   RouteUsageTotal,
@@ -30,17 +31,25 @@ export class MemoryUsage implements UsageRepository {
   private readonly events = new Map<string, UsageEventInput>();
   private readonly counters = new Map<string, UsageCounterRecord>();
   private readonly routes = new Map<string, RouteUsageDelta>();
+  /** MUT-1647: `subjectKey:week:meter` → count and the payer's plan at the last count. */
+  private readonly weekCounters = new Map<string, { subjectKey: string; week: string; meter: UsageMeter; count: number; plan: UsageEventInput['plan'] }>();
 
-  recordNow(event: UsageEventInput, cap: number | null): UsageRecordResult {
+  recordNow(event: UsageEventInput, cap: number | null, weekCap: number | null = null): UsageRecordResult {
     const eventKey = `${event.kind}:${event.entityKey}`;
     if (this.events.has(eventKey)) return { kind: 'duplicate' };
     const meter = meterOf(event.kind);
     const counterKey = meter ? `${event.subjectKey}:${event.month}:${meter}` : null;
     const current = counterKey ? this.counters.get(counterKey) : undefined;
     const used = current?.count ?? 0;
-    if (meter && cap !== null && used >= cap) return { kind: 'cap_reached', used, cap };
+    // MUT-1647: the week first (it is the window a Starter person sees); either refusing writes nothing.
+    const week = meter && weekCap !== null ? usageWeekOf(event.occurredAt) : null;
+    const weekKey = meter && week ? `${event.subjectKey}:${week}:${meter}` : null;
+    const weekUsed = weekKey ? (this.weekCounters.get(weekKey)?.count ?? 0) : 0;
+    if (meter && weekCap !== null && weekUsed >= weekCap) return { kind: 'cap_reached', used: weekUsed, cap: weekCap, window: 'week' };
+    if (meter && cap !== null && used >= cap) return { kind: 'cap_reached', used, cap, window: 'month' };
     this.events.set(eventKey, { ...event });
     if (!meter || !counterKey) return { kind: 'recorded', count: null };
+    if (weekKey && week) this.weekCounters.set(weekKey, { subjectKey: event.subjectKey, week, meter, count: weekUsed + 1, plan: event.plan });
     this.counters.set(counterKey, { subjectKey: event.subjectKey, month: event.month, meter, count: used + 1, plan: event.plan });
     return { kind: 'recorded', count: used + 1 };
   }
@@ -73,7 +82,9 @@ export class MemoryUsage implements UsageRepository {
     return [...this.events.values()].map((e) => ({ ...e }));
   }
 
-  readonly record: UsageRepository['record'] = async (event, cap) => this.recordNow(event, cap);
+  readonly record: UsageRepository['record'] = async (event, cap, weekCap) => this.recordNow(event, cap, weekCap ?? null);
+
+  readonly weekCountOf: UsageRepository['weekCountOf'] = async (subjectKey, week, meter) => this.weekCounters.get(`${subjectKey}:${week}:${meter}`)?.count ?? 0;
 
   readonly countersFor: UsageRepository['countersFor'] = async (subjectKey, months) =>
     months.flatMap((month) => USAGE_METERS.map((meter) => ({ ...(this.counters.get(`${subjectKey}:${month}:${meter}`) ?? { subjectKey, month, meter, count: 0, plan: 'none' as const }) })));
@@ -185,7 +196,7 @@ export class MemoryUsage implements UsageRepository {
   };
 
   readonly prune: UsageRepository['prune'] = async (before) => {
-    const removed = { events: 0, counters: 0, routes: 0 };
+    const removed = { events: 0, counters: 0, routes: 0, weeks: 0 };
     for (const [k, e] of this.events) {
       if (!(e.month < before.eventsMonth)) continue;
       this.events.delete(k);
@@ -195,6 +206,11 @@ export class MemoryUsage implements UsageRepository {
       if (!(c.month < before.countersMonth)) continue;
       this.counters.delete(k);
       removed.counters += 1;
+    }
+    for (const [k, w] of this.weekCounters) {
+      if (!(w.week < before.weeksBefore)) continue;
+      this.weekCounters.delete(k);
+      removed.weeks += 1;
     }
     for (const [k, r] of this.routes) {
       if (!(r.day < before.routesDay)) continue;
@@ -212,6 +228,7 @@ export class MemoryUsage implements UsageRepository {
       else if (e.actorUserId === userId) e.actorUserId = null;
     }
     for (const [k, c] of this.counters) if (c.subjectKey === subjectKey) this.counters.delete(k);
+    for (const [k, w] of this.weekCounters) if (w.subjectKey === subjectKey) this.weekCounters.delete(k);
   }
 
   readonly purgeSubject: UsageRepository['purgeSubject'] = async (subjectKey) => {
@@ -226,6 +243,7 @@ export class MemoryUsage implements UsageRepository {
       this.counters.delete(k);
       removed.counters += 1;
     }
+    for (const [k, w] of this.weekCounters) if (w.subjectKey === subjectKey) this.weekCounters.delete(k);
     return removed;
   };
 }
