@@ -120,3 +120,22 @@ describe('uniform file in shekels (MUT-1867)', () => {
     expect(Buffer.from(buildUniformFile(input([ils])).bkmv).toString('latin1')).toBe(Buffer.from(buildUniformFile(input([before])).bkmv).toString('latin1'));
   });
 });
+
+describe('C100 carries no allocation number (MUT-1925, spec 1.31)', () => {
+  const withNumber = (d: UniformFileDocument, allocationNumber: string | null): UniformFileDocument => ({ ...d, allocationNumber }) as UniformFileDocument;
+  const c100Of = (d: UniformFileDocument) => records(buildUniformFile(input([d])).bkmv).find((l) => l.startsWith('C100'))!;
+
+  it.each([
+    ['ILS tax invoice', 'TAX_INVOICE', 'ILS'],
+    ['USD tax invoice', 'TAX_INVOICE', 'USD'],
+    ['ILS invoice-receipt', 'TAX_INVOICE_RECEIPT', 'ILS'],
+    ['USD invoice-receipt', 'TAX_INVOICE_RECEIPT', 'USD'],
+  ] as const)('%s: the number never reaches C100', (_name, docType, currency) => {
+    const base = doc(docType, 7, { currency });
+    const plain = c100Of(withNumber(base, null));
+    const numbered = c100Of(withNumber(base, '123456789'));
+    expect(numbered).toBe(plain);
+    for (const field of [1233, 1234, 1235]) expect(value(numbered, 'C100', field).replace(/^0+$/, '')).toBe('');
+    expect(numbered).not.toContain('123456789');
+  });
+});

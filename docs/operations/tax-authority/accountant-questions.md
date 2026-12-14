@@ -18,6 +18,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | 8 | Can Barmajiyat Ltd (UK) open an Israeli VAT file (עוסק / תיק מע"מ), and what does that require? | MUT-700 (no own ticket yet) | Who invoices Israeli clients and in whose VAT file |
 | 9 | Reseller or agent model, the cost-plus-5% licence and its VAT, who issues the Israeli tax document, and licence wording under the SHAAM no-sub-licensing rule | MUT-700, MUT-748 | The licence agreement and the entity switch |
 | 10 | Which annual reports and appendices (Instruction 6/2002) should MTB3A produce first for the clients you file for? | MUT-1891 | The annual-reports scope; the list in the 6/2002 application (MUT-1892) |
+| 11 | Should a 1.31 uniform file carry the allocation number anywhere (e.g. C100 1235), or is PCN874 enough? | MUT-1925 | A follow-up ticket in MUT-566 that writes it, if yes |
 
 ## A. Software registration (MUT-567, Instruction 36, Appendix E)
 
@@ -31,6 +32,8 @@ This is the one question list for the accountant. Answers go to the register (`f
    *Why:* sets the date and the budget for the registration.
 5. **Self-built software before registration.** May a business issue its own invoices with software it built itself before the software is registered? If not, what is allowed in the meantime?
    *Why:* decides whether Barmajiyat can issue its own invoices before the certificate (MUT-639).
+6. **Allocation number in the uniform file.** Spec 1.31 has no allocation number field in C100. Should a 1.31 file carry the number anywhere (for example 1235, reserved), or is the PCN874 file enough? (Also for openformat@mh.shaam.gov.il.)
+   *Why:* if yes, a follow-up ticket in MUT-566 writes it; today the field stays empty (MUT-1925).
 
 ## B. Electronic Form 101 (MUT-1887, MUT-1888)
 

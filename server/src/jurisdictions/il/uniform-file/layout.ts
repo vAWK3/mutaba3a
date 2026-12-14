@@ -29,6 +29,13 @@ const INI_SUMMARY: FieldSpec[] = [f(1050, 'X', 4), f(1051, 'N', 15)];
 
 const A100: FieldSpec[] = [f(1100, 'X', 4), f(1101, 'N', 9), f(1102, 'N', 9), f(1103, 'N', 15), f(1104, 'X', 8), f(1105, 'X', 50)];
 
+/**
+ * MUT-1925: C100 under spec 1.31 (§4.3, C100 table) has no allocation number field. The addendum since (תוספת מס' 1,
+ * edition 1.0, 3.2026) adds the API upload only and changes no record. The four trailing fields are:
+ * 1231 branch identifier (X7, only when A000 1034 = 1), 1233 the user who produced the document (X9),
+ * 1234 the linking field (N7), 1235 reserved for future use (X13). Never write the allocation number into any of them
+ * (it would misstate the record); it reaches the Tax Authority through the allocation API and the PCN874 VAT file.
+ */
 const C100: FieldSpec[] = [
   f(1200, 'X', 4), f(1201, 'N', 9), f(1202, 'N', 9), f(1203, 'N', 3), f(1204, 'X', 20), f(1205, 'N', 8),
   f(1206, 'N', 4), f(1207, 'X', 50), f(1208, 'X', 50), f(1209, 'X', 10), f(1210, 'X', 30), f(1211, 'X', 8),

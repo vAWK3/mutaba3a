@@ -57,6 +57,8 @@ document's frozen figures); C100 1217/1218 hold the document's own total and its
 country. **1217/1218 and 1212/1213 are written from the field list in `layout.ts`; their meaning is not yet checked
 against the official 1.31 PDF: the simulator run is the proof.**
 
+C100 carries no allocation number: spec 1.31 has no field for it (1233 is the producing user, 1234 the linking field, 1235 reserved), and the 3.2026 addendum adds the API upload only. The number goes to the Tax Authority through the allocation API and the PCN874 VAT file (MUT-1925).
+
 To make it again:
 
 ```bash
