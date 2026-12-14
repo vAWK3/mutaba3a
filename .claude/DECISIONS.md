@@ -10626,3 +10626,17 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 8. **No permanent "never ask".** The ask design is being redone; no migration marks people.
 
 **Consequences.** One additive table, one new usage kind, no new flag (RECEIPT_AI still gates). Cost per active Starter person about $0.60 a year (brief §11). **Reversible:** set Starter's week and month to 0 in the plan-limits editor; the table can stay. **Migration:** `20261214200000_mut1647_usage_week_counters`.
+
+## ADR-568 (renumber at merge): The AI reading ask is three approaches on one counter, at most 3 in 12 months, and nobody is marked "never ask" (MUT-1647; extends ADR-383 and ADR-441; folds MUT-1011's review offer into it), 2026-12-14
+
+**Override log.** *What is replaced:* MUT-1011's review offer as its own ask (`receiptAiOfferDismissedVersion` "Not now under this version" exempts a person). *Why:* Basel, 2026-12-14 (answers 4, 5; decisions 12-16 at their defaults): one ask system, asked at the start, in the review and on Home, 3 times a year at most. *What replaces it:* below. The column stays, unread.
+
+1. **One ADR-383 key, `receiptAi`,** with a new generic policy field `windowDays` (365): shows are counted in a window that starts at the first show; the first show after it ends starts a new one. Each approach (start, review, home) is spent at most once a window; `turn_off` (Settings) spends nothing and records `offAt`. No answer stops it for good.
+2. **Order and gaps (server-decided, `prompts/receipt-ai-ask.ts`):** start (at once in a window, else 14 days after the last show) → review (3 days, and only while the person's own reads have room) → home (14 days). When review has been due 30 days without a document to show it on, home goes first and review stays third. Nothing while AI is on, unavailable, or within 30 days of Settings off.
+3. **Three catalog moments on the one key** (`ask.receipt_ai_start`, `.._review` inline and named by the review, `.._home`), goal `receipt_ai_on`. A windowed prompt key may back several moments; eligibility makes exactly the due one eligible.
+4. **Answers:** a yes goes through PUT /v1/me/receipt-ai with `approach` (accept recorded only when it is the due one; a stale approach still turns on). Not now: POST /v1/me/prompts/receiptAi/answer `{later, approach}`, 409 `ASK_NOT_DUE` for a stale one; a moment's answered event applies it with the moment's approach. The old offer-dismissed route is later on review while review is due.
+5. **`/v1/me.receiptAi`:** `ask` and `missedCount` (Home's count, only for home); `offer` = `ask === 'review'` for old clients.
+6. **Telemetry:** `ai_consent_answered {answer, at, approach}` (decision 16), contract 2.161.0.
+
+**Consequences.** No migration; existing `prompts` keys untouched; everyone without AI on starts a fresh window at their first ask. Old phones read `offer` and keep working. The phone needs its own slice (catalog 1.12.0 copy, the three approaches). **Reversible:** RECEIPT_AI off hides every approach; the key can be ignored.
+
