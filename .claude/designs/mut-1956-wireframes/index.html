@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1956 wireframes (draft)</title>
+<style>:root{--bg:#f6f5f2;--text:#1b1b1a;--muted:#6b6a66;--border:#dcd9d2;--surface:#fff;--accent:#1f5f4a}
+:root[data-theme=dark]{--bg:#121413;--text:#eceae5;--muted:#a09e98;--border:#363a38;--surface:#1c1f1e;--accent:#5fc3a0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:24px;max-width:1000px;margin-inline:auto}
+a{color:var(--accent)}table{border-collapse:collapse;width:100%;background:var(--surface)}td,th{border:1px solid var(--border);padding:8px;text-align:start;vertical-align:top;font-size:14px}
+.draft{color:#b86e00;border:1px solid #b86e00;border-radius:6px;padding:1px 7px;font-size:12px}</style>
+<script>try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<h1>MUT-1956 · Customer first <span class="draft">DRAFT</span></h1>
+<p>Money received, or issuing from it, always asks for the customer first: choose one (search, or add with the full Add client form), or Skip (private sale) where the document type allows it (ADR-558). Each option shows nine scenes, portal beside the Flutter phone, in Arabic (right to left), English and Hebrew, light and dark. They differ in <b>where the step lives</b>. It hands into MUT-1957's result card (option B, approved). Brief: <code>.claude/designs/mut-1956-customer-first.md</code>. Nothing here is built.</p>
+<table><tr><th>Option</th><th>What it is</th><th>Apple-design verdict</th></tr>
+<tr><td><a href="option-a.html">A · The issue drawer's first view</a></td><td>After a customerless save the 1957 card has one action, Choose a client; it opens the issue drawer on the step.</td><td>Spatial consistency good (the same view everywhere), but a second surface and an extra tap on every customerless save.</td></tr>
+<tr><td><a href="option-b.html">B · The result card is the step</a><br><b>Recommended</b></td><td>The 1957 card after saving is in the NEEDS_CUSTOMER state: search, Add, Skip. The same component is the issue drawer's first view.</td><td>The question sits exactly where the person is: no navigation, one component, the card then turns into Issue | Later. Weakest point: a heavier card.</td></tr>
+<tr><td><a href="option-c.html">C · Ask in the form</a></td><td>The Received form carries Client with Skip beside it; a customerless save from the app disappears. The step remains for old or synced entries.</td><td>Fewest taps and the honest moment, but the fast capture form grows, and the person must choose before seeing what the document will be.</td></tr></table>
+<p>Icons: from our set where one exists (tax-invoice-receipt, success, pending, file, chevron); client, search, plus, info and skip are stand-ins to be replaced by our set or sent to Claude Design.</p>
