@@ -3075,3 +3075,6 @@ MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one grou
 | `server/src/jurisdictions/il/uniform-file/zip.ts` | `uniformFileZipStream` (the zip as chunks) | `statutory-file.ts` |
 | `server/src/http/collect-bytes.ts` | `collectBytes` (chunks to one array) | the Tax Authority send (BKMVDATA whole), the archive |
 | `IssuingRepository.inRangePage` | one page of one type, by number or by date, keyset | `storeUniformFileSource` |
+| `src/hosted/components/nextStep/NextStepCard.tsx`, `NextStepResult.tsx` (`NextStepResult`, `NextStepFooter`, `NextStepOutcome`) | The result card a money-in drawer becomes after saving (MUT-1957, ADR-558): renders the server's `next` (ISSUED, OFFER, WAITS, NEEDS_CUSTOMER); `onCustomerChosen` is the seam for MUT-1956 | `RecordPaymentDrawer`, `SettleClientDrawer`, `IncomeCaptureDrawer` |
+| `src/hosted/data/nextStep.ts` | `nextStepCardKind`, `waitsLineKey`, `waitsReasonKey`, `placeLocation`, `shownProps`, `actedProps`, `nextStateOf`, `nextOfIssueResult` | the card, the drawers, Issue all's toast |
+| `src/hosted/components/issueOffers.ts` `issueStartForNext`, `cheques/bundleReceipt.ts` `bundleOfferStart` | the issue drawer's start for the offer `next` made, for a Received and for a bundle | `IncomeCaptureDrawer`, `RecordPaymentDrawer` |

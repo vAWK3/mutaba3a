@@ -1177,6 +1177,15 @@
         "show": "Show"
       }
     },
+    "nextStep": {
+      "keptWithout": "Kept in Without document",
+      "taxInvoiceWaits": "The tax invoice waits in To issue",
+      "later": "Later",
+      "issueAllWaits": {
+        "one": "{count} waits in To issue",
+        "other": "{count} wait in To issue"
+      }
+    },
     "settleClient": {
       "button": "Record payment",
       "buttonLabel": "Record payment in {currency}",

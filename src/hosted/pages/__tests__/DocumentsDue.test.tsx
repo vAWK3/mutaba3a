@@ -92,6 +92,25 @@ describe('Documents › To issue (MUT-660)', () => {
     expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('MUT-1957: Issue all with one held names how many wait in To issue (the server’s next), instead of counting held and refused', async () => {
+    const waits = { state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why: 'HELD', reason: 'ALLOCATION_HELD', canSkip: null };
+    const { user } = portal(TO_ISSUE, {
+      'POST /v1/documents-due/issue': (req) => {
+        const [first, second] = (req.body as { items: unknown[] }).items;
+        return ok({
+          results: [
+            { entry: first, status: 'issued', reason: null, document: null },
+            { entry: second, status: 'held', reason: 'ALLOCATION_HELD', document: null, next: waits },
+          ],
+          issued: 1,
+        });
+      },
+    });
+    await user.click(await screen.findByTestId(`due-issue-all-${C1}`));
+    await user.click(screen.getByRole('button', { name: 'Issue 2' }));
+    expect(await screen.findByText('1 document issued for Al-Quds Bakery. 1 waits in To issue')).toBeInTheDocument();
+  });
+
   it('AC8: bulk not for invoice: select all shown, one confirmation with the count, then Undo sends them back', async () => {
     const { api, user } = portal(TO_ISSUE, { 'POST /v1/documents-due/not-for-invoice': (req) => ok({ changed: (req.body as { items: unknown[] }).items.length }) });
     await user.click(await screen.findByTestId('due-select-all'));

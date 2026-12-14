@@ -1335,11 +1335,14 @@ test('the first Owed for a client asks how documents are issued, once; a payment
     await drawer.getByLabel('Amount (ILS)').fill('1000');
     await expect(drawer.getByTestId('settle-issue')).toBeChecked();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
-    await expect(drawer).toHaveCount(0);
   });
 
-  await step('AC4 The toast says the payment is recorded and its document is issued', async () => {
-    await expect(toast).toContainText('Document 1 issued');
+  await step('AC4 The result card says the payment is recorded and its document is issued', async () => {
+    // MUT-1957 (option B): the drawer becomes the card; Close hands back to the page
+    const drawer = page.getByRole('dialog', { name: /Record payment/ });
+    await expect(drawer).toContainText('Document 1 issued');
+    await drawer.getByTestId('next-step-done').click();
+    await expect(drawer).toHaveCount(0);
   });
 
   await step('AC5 With the control off, only the payment is recorded', async () => {
@@ -1348,8 +1351,9 @@ test('the first Owed for a client asks how documents are issued, once; a payment
     await drawer.getByLabel('Amount (ILS)').fill('400');
     await drawer.getByTestId('settle-issue').uncheck();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
-    await expect(drawer).toHaveCount(0);
-    await expect(toast).not.toContainText('issued');
+    // The card names where it waits; nothing was issued
+    await expect(drawer.getByRole('link', { name: 'Waits in To issue' })).toBeVisible();
+    await expect(drawer).not.toContainText('issued.');
   });
 });
 

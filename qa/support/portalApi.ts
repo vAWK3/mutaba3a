@@ -566,6 +566,8 @@ export interface FakeApiSeed {
   clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
+  /** MUT-1957: Owed entries (ids) that have an open payment request: payment request first then issues the invoice-receipt that names it. */
+  openRequests?: string[];
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
   payments?: StubPayment[];
@@ -778,6 +780,8 @@ export interface DueSeed {
   issuable?: boolean;
   reason?: string | null;
   hasTaxDocument?: boolean;
+  /** MUT-1957: the Tax Authority holds its allocation number: Issue all answers held and the item stays in To issue. */
+  held?: boolean;
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -1261,6 +1265,7 @@ export class FakeApi {
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
   private readonly offerAfterSave: boolean;
+  private readonly openRequests: Set<string>;
   private readonly manualAllocation: boolean;
   private readonly clientsByNumber: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
@@ -1436,6 +1441,7 @@ export class FakeApi {
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
+    this.openRequests = new Set(seed.openRequests ?? []);
     this.manualAllocation = seed.manualAllocation ?? false;
     this.clientsByNumber = seed.clientsByNumber ?? false;
     this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
@@ -1488,9 +1494,13 @@ export class FakeApi {
     if (e.method === 'POST' && id === 'issue') {
       const results = (body.items ?? []).map((r) => {
         const d = this.due.items.find((x) => same(x, r));
-        if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null };
+        const waits = (why: string, reason: string) => ({ state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why, reason, canSkip: null });
+        if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null, ...(d ? { next: waits('NOT_ISSUABLE', d.reason ?? 'NOT_ISSUABLE') } : {}) };
+        if (d.held) return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, next: waits('HELD', 'ALLOCATION_HELD') };
         this.due.items = this.due.items.filter((x) => x !== d);
-        return { entry: r, status: 'issued', reason: null, document: { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount } };
+        const document = { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount };
+        // MUT-1957: each item carries its own next step, as the server answers it
+        return { entry: r, status: 'issued', reason: null, document, next: { state: 'ISSUED', document: { id: document.id, docType: document.docType, number: document.number, documentDate: this.today }, offers: [], place: null, why: null, reason: null, canSkip: null } };
       });
       return json({ results, issued: results.filter((r) => r.status === 'issued').length });
     }
@@ -3689,11 +3699,19 @@ export class FakeApi {
       });
       this.payments.unshift(made);
       // MUT-661: settle-and-issue also answers what happened to the payment's document (the fake issues no real document).
+      const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
       if (sub === 'settle-and-issue') {
-        const issue = body.issue === false ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
-        return json({ receivable: found, payment: made, issue }, 201);
+        const preference = this.preferenceOf(found.customerId);
+        // MUT-1957: the rule's default (no `issue` sent) issues, except payment request first with no request, which offers.
+        const issues = body.issue === true || (body.issue === undefined && (preference !== 'PAYMENT_REQUEST_FIRST' || this.openRequests.has(found.id)));
+        const issue = !issues ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
+        const next = this.nextAfter(found.customerId, { issued: issues ? (issue.document as Json) : null, notAsked: body.issue === false, offerAfterSaving });
+        this.queueDue(next, made.id, found.customerId, body.amount, found.currency as Currency, body.paidAt);
+        return json({ receivable: found, payment: made, issue, ...(next ? { next } : {}) }, 201);
       }
-      return json({ receivable: found, payment: made }, 201);
+      const next = this.nextAfter(found.customerId, { issued: null, notAsked: true, offerAfterSaving });
+      this.queueDue(next, made.id, found.customerId, body.amount, found.currency as Currency, body.paidAt);
+      return json({ receivable: found, payment: made, ...(next ? { next } : {}) }, 201);
     }
     return undefined;
   }
@@ -3730,6 +3748,33 @@ export class FakeApi {
     return json({ payment: made, receivables: touched.map(({ r }) => r), issues: [] }, 201);
   }
 
+  /** What a step leaves waiting (an offer not taken, a Later) is in To issue, as `documentsDue` derives it. */
+  private queueDue(next: Json | null, paymentId: string, customerId: string | null, amount: string, currency: Currency, date: string) {
+    if (!next || !customerId || !this.issuing) return;
+    const waiting = next.state === 'OFFER' || (next.state === 'WAITS' && next.place === 'TO_ISSUE');
+    if (waiting) this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId, amount, currency, date });
+  }
+
+  private preferenceOf(customerId: string | null): string {
+    return this.customers.find((c) => c.id === customerId)?.documentsPreference ?? 'ON_PAYMENT';
+  }
+
+  /**
+   * MUT-1957 (ADR-558): the server's `next` for money recorded, as server/src/issuing/next-step.ts answers it, by the
+   * client's documents preference. Null while invoicing is off (the server answers none). `issued` is the document the step
+   * issued, `notAsked` a Later (or a plain settle), `offerAfterSaving` the person's setting.
+   */
+  private nextAfter(customerId: string | null, step: { issued: Json | null; notAsked: boolean; offerAfterSaving?: boolean }): Json | null {
+    if (!this.issuing) return null;
+    const none = { document: null, offers: [], place: null, why: null, reason: null, canSkip: null };
+    if (!customerId) return { ...none, state: 'NEEDS_CUSTOMER', canSkip: true };
+    if (this.preferenceOf(customerId) === 'NO_DOCUMENT') return { ...none, state: 'WAITS', place: 'WITHOUT_DOCUMENT', why: 'NO_DOCUMENT' };
+    if (step.issued) return { ...none, state: 'ISSUED', document: { id: step.issued.id, docType: step.issued.docType, number: step.issued.number, documentDate: todayInJerusalem() } };
+    if (step.notAsked) return { ...none, state: 'WAITS', place: 'TO_ISSUE', why: 'LATER' };
+    if (step.offerAfterSaving === false) return { ...none, state: 'WAITS', place: 'TO_ISSUE', why: 'OFFER_OFF' };
+    return { ...none, state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null, skipCustomer: false }] };
+  }
+
   private income(body: Json) {
     const b = body as { kind: 'received' | 'owed'; amount: string; currency: Currency; occurredOn: string; customerId?: string; projectId?: string; title?: string; dueDate?: string; method?: 'CASH' | 'BANK'; notes?: string };
     const n = this.serial++;
@@ -3743,7 +3788,9 @@ export class FakeApi {
     const made = payment(n, { customerId: b.customerId ?? null, amount: b.amount, currency: b.currency, receivedOn: b.occurredOn, method: b.method, mine: true });
     this.payments.unshift(made);
     if ((body as { cheque?: Json }).cheque) this.chequesFake?.record((body as { cheque: Json }).cheque, { id: made.id, amount: b.amount, currency: b.currency, customerId: b.customerId ?? null });
-    return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated' }, 201);
+    const next = this.nextAfter(b.customerId ?? null, { issued: null, notAsked: false, offerAfterSaving: (body as { offerAfterSaving?: boolean }).offerAfterSaving });
+    this.queueDue(next, made.id, b.customerId ?? null, b.amount, b.currency, b.occurredOn);
+    return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated', ...(next ? { next } : {}) }, 201);
   }
 
   /** MUT-224: GET one payment; PATCH its received date with If-Match (MUT-223), allocations untouched. */
