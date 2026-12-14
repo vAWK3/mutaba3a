@@ -141,7 +141,9 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           // MUT-1957: the toast is Issue all's result card; shown once, for the first that waits (closed lists, no names).
           const waiting = result.results.find((r) => r.next?.state === 'WAITS' && r.next.place === 'TO_ISSUE')?.next;
           if (waiting) void trackPortal('money_next_step_shown', shownProps(waiting, 'issue_all', g.items[0]?.currency ?? profile.defaultCurrency, null));
-          toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: result.issued === items.length ? 'info' : 'error' });
+          // Only a refusal is red; one that waits in To issue is a next step (Basel 2026-12-14).
+          const refused = result.results.some((r) => r.status === 'refused');
+          toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: refused ? 'error' : 'info' });
         },
         onError: (error) => {
           setGroupConfirm(null);
