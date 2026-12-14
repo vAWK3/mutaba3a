@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1952 part 2 · Option C · Result pane (DRAFT)</title>
+<style>
+:root{--bg:#f6f4ef;--surface:#fff;--surface2:#efece5;--text:#1d1b24;--muted:#5a5668;--border:#d9d4c9;--accent:#4b3fb5;--accent-sub:#e7e3fa;--err:#a3243b;--err-sub:#fbe6ea;--warn:#7a5200;--warn-sub:#fbefcf;--ok:#1d6b4a;--on:#fff;--shadow:0 8px 30px rgba(0,0,0,.12)}
+:root[data-theme=dark]{--bg:#15131c;--surface:#201d2a;--surface2:#2a2636;--text:#f1eef8;--muted:#b3adc4;--border:#3a3548;--accent:#b4a9ff;--accent-sub:#322c58;--err:#ff9aab;--err-sub:#3d1f28;--warn:#f2c46b;--warn-sub:#3a2e12;--ok:#7bd3a8;--on:#15131c;--shadow:0 8px 30px rgba(0,0,0,.5)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"SF Pro Text","Segoe UI",Tahoma,Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:9}
+header h1{font-size:15px;margin:0}header .tag{background:var(--warn-sub);color:var(--warn);border-radius:6px;padding:2px 8px;font-size:12px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);border-radius:9px;overflow:hidden}.seg button{border:0;background:transparent;color:var(--text);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.stage{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;padding:22px 12px 20px}
+.col h2{font-size:12px;color:var(--muted);margin:0 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.drawer{width:480px;max-width:100%;height:640px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.d-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);font-weight:600}
+.d-body{flex:1;overflow:auto;padding:16px 18px;position:relative}.d-foot{border-top:1px solid var(--border);padding:12px 18px;display:flex;gap:10px;align-items:center;background:var(--bg)}
+.d-foot .sp{flex:1}
+.phone{width:300px;height:640px;border:8px solid #111;border-radius:34px;background:var(--surface);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:var(--shadow)}
+.p-top{padding:34px 14px 8px;font-weight:600;border-bottom:1px solid var(--border);font-size:14px}.p-body{flex:1;overflow:auto;padding:12px 14px;position:relative}.p-foot{padding:10px 14px 16px;border-top:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.field{margin:0 0 12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}.input{border:1px solid var(--border);background:var(--surface2);border-radius:9px;padding:9px 11px;font-size:14px}
+.input.bad{border-color:var(--err);box-shadow:0 0 0 1px var(--err)}
+.row{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:9px;padding:8px 11px;font-size:14px;margin-bottom:6px;background:var(--surface2)}
+.btn{font:inherit;font-size:14px;border-radius:9px;padding:8px 14px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:38px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}.btn.danger{color:var(--err);border-color:var(--err)}.btn.ghost{border-color:transparent;background:transparent;color:var(--accent);padding-inline:8px}
+.btn.block{width:100%}.sm{min-height:32px;padding:5px 10px;font-size:13px}
+.banner{background:var(--err-sub);color:var(--text);border:1px solid var(--err);border-radius:11px;padding:11px 12px;margin-bottom:14px;display:flex;gap:10px}
+.banner.warn{background:var(--warn-sub);border-color:var(--warn)}.banner>svg{flex:none;color:var(--err);margin-top:2px}.banner.warn>svg{color:var(--warn)}
+.banner .line{font-weight:600}.banner .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;align-items:center}.ref{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:8px;align-items:center}
+.kept{font-size:12px;color:var(--muted)}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding:16px 18px;z-index:3}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:2}
+.pane{position:absolute;inset:0;background:var(--surface);z-index:3;display:flex;flex-direction:column}
+.ta{border:1px solid var(--border);background:var(--surface2);border-radius:9px;padding:10px;font-size:13.5px;line-height:1.55}
+.to{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:600;flex-wrap:wrap}.chip{background:var(--accent-sub);color:var(--accent);border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
+.tog{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px}.tog i{width:34px;height:20px;border-radius:99px;background:var(--accent);position:relative;display:inline-block}.tog i:after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:16px;height:16px;border-radius:50%;background:var(--on)}
+.result{text-align:center;padding:26px 4px 10px}.result .big{width:54px;height:54px;border-radius:50%;background:var(--err-sub);color:var(--err);display:grid;place-items:center;margin:0 auto 12px}.result.warn .big{background:var(--warn-sub);color:var(--warn)}.result .line{font-size:17px;font-weight:600;margin-bottom:14px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.note{font-size:13px;color:var(--muted);margin:0 auto;padding:0 16px 40px;max-width:760px;text-align:center}
+a.back{color:var(--accent);font-size:13px}
+</style>
+<header><h1>Option C · Result pane</h1><span class="tag">DRAFT</span>
+<div class="seg" id="langs"></div><div class="seg" id="themes"></div><div class="seg" id="scenes"></div><a class="back" href="index.html">index</a></header>
+<div class="stage"><div class="col"><h2>Portal drawer, 480 px</h2><div id="desk"></div></div><div class="col"><h2>Flutter phone</h2><div id="phone"></div></div></div>
+<p class="note" id="note"></p>
+<script>
+const ICON={
+ err:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>',
+ pend:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M8.5 8.5A10 10 0 0 0 2 11M5 14a7 7 0 0 1 5-3M12 19h.01M16 11a10 10 0 0 1 6 1"/></svg>',
+ sup:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13h3v5H4zM17 13h3v5h-3zM17 18v1a3 3 0 0 1-3 3h-2"/></svg>',
+ acc:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+ cp:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>'};
+const L={
+ar:{dir:'rtl',title:'إصدار فاتورة ضريبية',cust:'الزبون',lines:'البنود',total:'المجموع',custV:'شركة الندى · 514000000',l1:'تصميم الهوية',l2:'صفحة الموقع',issue:'أصدِر',cancel:'إلغاء',kept:'المسودة محفوظة.',
+ ask:'اطلب المساعدة',ref:'المرجع',copy:'نسخ',send:'أرسل',back:'رجوع',attach:'أرفق المسودة',toAcc:'إلى المحاسب',toSup:'إلى دعم MTB3A',accName:'سامي — مكتب الأمين',
+ body:(code,id)=>'لم أستطع إصدار فاتورة ضريبية للزبون شركة الندى بمبلغ ₪ 4,720.<br>الرمز: '+code+'<br>المرجع: '+id+'<br>— تصميم الهوية ₪ 3,200<br>— صفحة الموقع ₪ 1,520',
+ scene:{refused:'رفض',held:'تعليق',outage:'انقطاع',moved:'رقم منقول',askAcc:'مساعدة: محاسب',askSup:'مساعدة: دعم'}},
+en:{dir:'ltr',title:'Issue a tax invoice',cust:'Client',lines:'Lines',total:'Total',custV:'Al-Nada Ltd · 514000000',l1:'Brand identity',l2:'Website page',issue:'Issue',cancel:'Cancel',kept:'The draft is kept.',
+ ask:'Ask for help',ref:'Reference',copy:'Copy',send:'Send',back:'Back',attach:'Attach the draft',toAcc:'To your accountant',toSup:'To MTB3A support',accName:'Sami, Al-Amin Office',
+ body:(code,id)=>"I couldn't issue a tax invoice to Al-Nada Ltd for ₪ 4,720.<br>Code: "+code+"<br>Reference: "+id+"<br>- Brand identity ₪ 3,200<br>- Website page ₪ 1,520",
+ scene:{refused:'Refused',held:'Held',outage:'Outage',moved:'Number moved',askAcc:'Help: accountant',askSup:'Help: support'}},
+he:{dir:'rtl',title:'הפקת חשבונית מס',cust:'לקוח',lines:'שורות',total:'סה״כ',custV:'אלנדא בע״מ · 514000000',l1:'עיצוב זהות',l2:'עמוד אתר',issue:'הפקה',cancel:'ביטול',kept:'הטיוטה נשמרת.',
+ ask:'בקשת עזרה',ref:'מזהה',copy:'העתקה',send:'שליחה',back:'חזרה',attach:'צירוף הטיוטה',toAcc:'אל רואה החשבון',toSup:'אל התמיכה של MTB3A',accName:'סמי, משרד אל-אמין',
+ body:(code,id)=>'לא הצלחתי להפיק חשבונית מס ללקוח אלנדא בע״מ על סך ₪ 4,720.<br>קוד: '+code+'<br>מזהה: '+id+'<br>- עיצוב זהות ₪ 3,200<br>- עמוד אתר ₪ 1,520',
+ scene:{refused:'סירוב',held:'עצירה',outage:'תקלה',moved:'מספר הוזז',askAcc:'עזרה: רו״ח',askSup:'עזרה: תמיכה'}}};
+const S={
+refused:{code:'ALLOCATION_REFUSED',icon:'err',tone:'',bad:1,
+ ar:{line:'رفضت سلطة الضرائب طلب رقم التخصيص. راجِع رقم الزبون والمبالغ.',a:['راجِع الزبون','أدخِل رقماً يدوياً']},
+ en:{line:"The Tax Authority refused the allocation number. Check the client's number and the amounts.",a:['Check the client','Enter a number by hand']},
+ he:{line:'רשות המסים סירבה לתת מספר הקצאה. בדקו את מספר הלקוח ואת הסכומים.',a:['בדקו את הלקוח','הזנת מספר ידנית']}},
+held:{code:'ALLOCATION_HELD',icon:'pend',tone:'warn',
+ ar:{line:'علّقت سلطة الضرائب رقم التخصيص. لم يصدر المستند.',a:['أصدِر بلا رقم','أوقف الفاتورة','اطلب مراجعة']},
+ en:{line:'The Tax Authority put the allocation number on hold. Nothing was issued.',a:['Issue without a number','Cancel the invoice','Ask for a review']},
+ he:{line:'רשות המסים עצרה את מספר ההקצאה. המסמך לא הופק.',a:['הפקה ללא מספר','ביטול החשבונית','בקשת בחינה מחדש']}},
+outage:{code:'TAX_AUTHORITY_UNAVAILABLE',icon:'off',tone:'',
+ ar:{line:'لا ترد سلطة الضرائب الآن. لم يصدر المستند.',a:['حاول مجدداً','أدخِل رقماً يدوياً']},
+ en:{line:"The Tax Authority isn't answering. Nothing was issued.",a:['Try again','Enter a number by hand']},
+ he:{line:'רשות המסים לא עונה כרגע. המסמך לא הופק.',a:['נסו שוב','הזנת מספר ידנית']}},
+moved:{code:'ALLOCATION_GRANT_NUMBER_MOVED',icon:'err',tone:'',only:1,
+ ar:{line:'سبق أن منحت سلطة الضرائب رقماً لهذه الفاتورة بترقيم آخر. لم يصدر المستند.',a:[]},
+ en:{line:'A number was already granted for this invoice under another document number. Nothing was issued.',a:[]},
+ he:{line:'מספר הקצאה כבר ניתן לחשבונית הזו תחת מספר מסמך אחר. המסמך לא הופק.',a:[]}}};
+const RID='req_8f3a91c2';
+let st={lang:'ar',theme:'light',scene:'refused'};
+const SCENES=['refused','held','outage','moved','askAcc','askSup'];
+const base=()=>st.scene.startsWith('ask')?'refused':st.scene;
+const isAsk=()=>st.scene.startsWith('ask');
+const toAcc=()=>st.scene==='askAcc';
+function seg(el,items,key){el.innerHTML=items.map(([v,l])=>`<button aria-pressed="${st[key]===v}" data-v="${v}">${l}</button>`).join('');el.onclick=e=>{const v=e.target.dataset.v;if(v){st[key]=v;draw()}}}
+function form(bad){const t=L[st.lang];return `<div class="field"><label>${t.cust}</label><div class="input ${bad?'bad':''}">${t.custV}</div></div><div class="field"><label>${t.lines}</label><div class="row"><span>${t.l1}</span><b>₪ 3,200</b></div><div class="row"><span>${t.l2}</span><b>₪ 1,520</b></div></div><div class="field"><label>${t.total}</label><div class="input"><b>₪ 4,720</b></div></div>`}
+function refBox(){const t=L[st.lang];return `<div class="ref"><span>${t.ref} ${RID}</span><button class="btn ghost sm" style="min-height:24px;padding:0 4px">${ICON.cp} ${t.copy}</button></div>`}
+function fixActs(sc,cls){const s=S[sc][st.lang];return s.a.map((x,i)=>`<button class="btn ${cls||'sm'} ${(sc==='held'&&i===1)?'danger':i===0?'primary':''}">${x}</button>`).join('')}
+function askBtn(sc,cls){const t=L[st.lang];return `<button class="btn ${cls||'sm'} ${S[sc].only?'primary':'ghost'}">${ICON[toAcc()?'acc':'sup']} ${t.ask}</button>`}
+function askBody(){const t=L[st.lang];const a=toAcc();return `<div class="to">${ICON[a?'acc':'sup']} ${a?t.toAcc:t.toSup} ${a?`<span class="chip">${t.accName}</span>`:''}</div><div class="ta">${t.body(S.refused.code,RID)}</div><div class="tog"><i></i> ${t.attach}</div><div class="kept">${t.kept}</div>`}
+function askFoot(){const t=L[st.lang];return `<button class="btn">${t.back}</button><span class="sp"></span><button class="btn primary">${t.send}</button>`}
+function dHead(){const t=L[st.lang];return `<div class="d-head"><span>${t.title}</span><span>✕</span></div>`}
+function dFoot(){const t=L[st.lang];return `<div class="d-foot"><span class="kept">${t.kept}</span><span class="sp"></span><button class="btn">${t.cancel}</button><button class="btn primary">${t.issue}</button></div>`}
+function pTop(){return `<div class="p-top">${L[st.lang].title}</div>`}
+function pFoot(){return `<div class="p-foot"><button class="btn primary block">${L[st.lang].issue}</button></div>`}
+const NOTE='C · Result pane. A refusal replaces the drawer body (and the phone screen) with one result: icon, the line, the actions stacked, Ask for help below, and Back to the draft. Ask for help expands in the same pane. The draft is one tap back.';
+function pane(sc,compact){const s=S[sc],t=L[st.lang];
+ const inner=isAsk()?`<div style="text-align:start">${askBody()}</div><div class="stack" style="margin-top:12px"><button class="btn primary block">${t.send}</button><button class="btn block">${t.back}</button></div>`
+ :`<div class="result ${s.tone}"><div class="big">${ICON[s.icon]}</div><div class="line">${s[st.lang].line}</div><div class="stack">${fixActs(sc,'block')}${askBtn(sc,'block')}<button class="btn ghost block">${t.back}</button></div>${refBox()}<div class="kept" style="margin-top:8px">${t.kept}</div></div>`;
+ return inner}
+function desk(){const sc=base();return `<div class="drawer">${dHead()}<div class="d-body">${pane(sc)}</div></div>`}
+function phone(){const sc=base();return `<div class="phone">${pTop()}<div class="p-body">${pane(sc,1)}</div></div>`}
+
+function draw(){const t=L[st.lang];document.documentElement.lang=st.lang;document.documentElement.dir=t.dir;document.documentElement.dataset.theme=st.theme;
+ seg(document.getElementById('langs'),[['ar','ع'],['en','EN'],['he','עב']],'lang');seg(document.getElementById('themes'),[['light','Light'],['dark','Dark']],'theme');
+ seg(document.getElementById('scenes'),SCENES.map(k=>[k,t.scene[k]]),'scene');
+ document.getElementById('desk').innerHTML=desk();document.getElementById('phone').innerHTML=phone();document.getElementById('note').textContent=NOTE}
+draw();
+</script>
