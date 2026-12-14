@@ -6591,6 +6591,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/allocation-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A client's issues the Tax Authority is holding for an allocation number
+         * @description MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 50: each with the document's type, date, total, the client's customer and the Tax Authority's own message (untranslated). `canWrite` says whether this grant may decide (else the decision call answers 403 ACCOUNTANT_READ_ONLY). An ACTIVE grant on the profile, else 404. Since 1.432.0-mut1952.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The holds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientAllocationHoldList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this server has no Tax Authority connection */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/allocation-holds/{heldKey}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide on a held allocation number: issue without one, cancel, or ask for a review
+         * @description MUT-1952 (ADR-560): CONTINUE (from HELD or REVIEW_REQUESTED) approves issuing without a number: the hold becomes CONTINUE_APPROVED and the owner's client re-sends the issue (new key, `withoutAllocation.heldKey`), which tells the Tax Authority. CANCEL (from any open status) abandons the invoice at the Tax Authority. FURTHER_OBJECTION (from HELD) asks the Tax Authority for a review. CANCEL and FURTHER_OBJECTION are reported to the Tax Authority now, under the accountant's name: 422 ALLOCATION_DECISION_REFUSED with its text, 502 TAX_AUTHORITY_UNAVAILABLE (nothing changed; try again). 409 ALLOCATION_HOLD_STATE when the hold is not in a status the choice starts from (`status`); 409 PLAN_LIMIT on a plan without the connection. 403 READ_ONLY_PROFILE reason ACCOUNTANT_READ_ONLY without a writing grant. Needs the two-step sign-in where the issuing gate is on. Since 1.432.0-mut1952.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    heldKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountantHoldDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description The hold now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationHold"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, reason ACCOUNTANT_READ_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such hold, or this server has no Tax Authority connection */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ALLOCATION_HOLD_STATE, PLAN_LIMIT or TAX_AUTHORITY_NOT_CONNECTED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ALLOCATION_DECISION_REFUSED: the Tax Authority did not accept the choice */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TAX_AUTHORITY_UNAVAILABLE */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/message-templates": {
         parameters: {
             query?: never;
@@ -8173,7 +8332,7 @@ export interface paths {
         put?: never;
         /**
          * Write to the accountant in a conversation (MUT-1711)
-         * @description In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+         * @description In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
          */
         post: {
             parameters: {
@@ -8186,7 +8345,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ThreadMessageRequest"];
+                    "application/json": components["schemas"]["ClientThreadMessageRequest"];
                 };
             };
             responses: {
@@ -27923,7 +28082,7 @@ export interface paths {
         put?: never;
         /**
          * Report the choice for a held allocation number
-         * @description MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, the owner reports CANCEL (abandon the invoice) or FURTHER_OBJECTION (ask for a hearing) to the Tax Authority, naming the held request by its Idempotency-Key. To issue without a number, send the issue again with a new key and `withoutAllocation.heldKey`; that reports CONTINUE. Reverse charge is not offered yet (ADR-264).
+         * @description MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, CANCEL abandons the invoice at the Tax Authority, naming the held request by its Idempotency-Key (`heldKey` on the refusal). MUT-1952 (ADR-560): the owner may only CANCEL; FURTHER_OBJECTION (ask for a hearing) and issuing without a number are the profile's accountant's (403 ACCOUNTANT_DECISION_REQUIRED for the owner; POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision). Issuing without a number is the issue sent again with a new key and `withoutAllocation.heldKey` once the accountant approved (409 ACCOUNTANT_APPROVAL_REQUIRED before); that reports CONTINUE. Reverse charge is not offered yet (ADR-264).
          */
         post: {
             parameters: {
@@ -28001,6 +28160,83 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing/allocation-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile's issues the Tax Authority is holding for an allocation number
+         * @description MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 20; `status=all` adds the decided ones. A hold appears the moment the issue answers 409 ALLOCATION_HELD (`heldKey` is its key), so a reload still finds it. `CONTINUE_APPROVED` means the accountant allowed issuing without a number: send the issue again with a new key and `withoutAllocation.heldKey`. `message` is the Tax Authority's own text (untranslated). 404 when this server has no Tax Authority connection configured.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "open" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The holds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationHoldList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -63943,6 +64179,39 @@ export interface components {
             note?: string;
             missingCount?: number;
         };
+        ClientAllocationHoldList: {
+            holds: components["schemas"]["AllocationHold"][];
+            /** @description Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY. */
+            canWrite: boolean;
+        };
+        AllocationHold: {
+            /** @description The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls. */
+            heldKey: string;
+            docType: string;
+            documentDate: string;
+            currency: string;
+            /** @description The document total, minor units of `currency`, as an integer string (ADR-004). */
+            grossMinor: string;
+            customerName: string | null;
+            /** @description The Tax Authority's own message, untranslated (Hebrew or English): shown behind "Show original error". */
+            authorityMessage: string | null;
+            /**
+             * @description HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final.
+             * @enum {string}
+             */
+            status: "HELD" | "REVIEW_REQUESTED" | "CONTINUE_APPROVED" | "CANCELLED" | "ISSUED";
+            /** @enum {string|null} */
+            decidedVia: "OWNER" | "ACCOUNTANT" | null;
+            decidedAt: string | null;
+            createdAt: string;
+        };
+        AccountantHoldDecisionRequest: {
+            /**
+             * @description CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review.
+             * @enum {string}
+             */
+            choice: "CONTINUE" | "CANCEL" | "FURTHER_OBJECTION";
+        };
         MessageTemplateList: {
             items: components["schemas"]["MessageTemplate"][];
         };
@@ -64338,6 +64607,16 @@ export interface components {
              * @description When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
              */
             deferredUntil: string | null;
+        };
+        ClientThreadMessageRequest: components["schemas"]["ThreadMessageRequest"] & {
+            help?: components["schemas"]["AskForHelp"];
+        };
+        /** @description Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours. */
+        AskForHelp: {
+            /** @description The refusal's error code (details.reason, else code), e.g. ALLOCATION_HELD. */
+            code: string;
+            /** @description The refused request's id (the X-Request-Id of the answer). */
+            requestId?: string;
         };
         ThreadMessageRequest: {
             body: string;
@@ -67388,7 +67667,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description MUT-1957: what happens next; always present since 1.431.0-mut1957 (this route never issues: OFFER or WAITS). */
+        /** @description MUT-1957: what happens next; always present since 1.433.0-mut1957 (this route never issues: OFFER or WAITS). */
         NextStep: {
             /** @enum {string} */
             state: "NONE" | "NEEDS_CUSTOMER" | "ISSUED" | "OFFER" | "WAITS";
@@ -69214,7 +69493,7 @@ export interface components {
              */
             capturedAt?: string;
             cheque?: components["schemas"]["ChequeInput"];
-            /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.431.0-mut1957. */
+            /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
@@ -69924,7 +70203,7 @@ export interface components {
                 /** @description The document number it was requested for: the preview's `allocation.nextNumber` at the time. */
                 forNumber: number;
             };
-            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.431.0-mut1957. */
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             lines: {
                 description: string;
@@ -70588,6 +70867,9 @@ export interface components {
             heldKey: string;
             /** @enum {string} */
             choice: "CANCEL" | "FURTHER_OBJECTION";
+        };
+        AllocationHoldList: {
+            holds: components["schemas"]["AllocationHold"][];
         };
         /** @description MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.318.0-mut1321. */
         UniformFileTransmission: {
@@ -76080,7 +76362,7 @@ export interface components {
             category: components["schemas"]["SupportCategory"];
             /** @description Plain text; rendered as text everywhere, never as HTML. */
             body: string;
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;
@@ -76139,7 +76421,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             locale?: "ar" | "en" | "he";
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;

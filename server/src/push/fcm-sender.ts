@@ -106,12 +106,15 @@ export class FcmPushSender implements PushSender {
 }
 
 export function fcmMessage(delivery: PushDelivery): Record<string, unknown> {
+  // MUT-1984: a collapse key makes quick follow-ups one notification that updates in place (Android: the tag replaces a shown one,
+  // collapse_key replaces an undelivered one; iOS: apns-collapse-id, 64 bytes at most).
+  const key = delivery.collapseKey;
   return {
     token: delivery.token,
     notification: { title: delivery.title, body: delivery.body },
     data: delivery.data,
-    android: { priority: 'HIGH' },
-    apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+    android: { priority: 'HIGH', ...(key ? { collapse_key: key, notification: { tag: key } } : {}) },
+    apns: { headers: { 'apns-priority': '10', ...(key ? { 'apns-collapse-id': key } : {}) }, payload: { aps: { sound: 'default' } } },
   };
 }
 

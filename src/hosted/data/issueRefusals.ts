@@ -53,6 +53,8 @@ export const GENERIC_CODES = [
   'ALLOCATION_HELD',
   'ALLOCATION_REFUSED',
   'ALLOCATION_GRANT_NUMBER_MOVED',
+  // MUT-1952 (ADR-560): the owner re-sent an issue without a number before the accountant approved; the portal's held choices (own copy) replace this line.
+  'ACCOUNTANT_APPROVAL_REQUIRED',
   // Our own checks
   'AMOUNT_INVALID',
   'COUNTRY_LOCKED',

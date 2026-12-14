@@ -263,6 +263,9 @@ describe('FcmPushSender (MUT-780)', () => {
     expect((calls[1]!.init.headers as Record<string, string>).authorization).toBe('Bearer ya29.x');
     expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ message: fcmMessage(delivery) });
     expect(fcmMessage(delivery)).toMatchObject({ token: 'tok', notification: { title: 'MTB3A', body: 'b' }, data: { kind: 'unclaimed_digest' } });
+    // MUT-1984: no collapse key, none in the message; with one, Android and iOS both collapse on it.
+    expect(JSON.stringify(fcmMessage(delivery))).not.toContain('collapse');
+    expect(fcmMessage({ ...delivery, collapseKey: 'thread:abc' })).toMatchObject({ android: { collapse_key: 'thread:abc', notification: { tag: 'thread:abc' } }, apns: { headers: { 'apns-collapse-id': 'thread:abc' } } });
   });
 
   it('maps the answers: unregistered is invalid, others keep the token, a failed token exchange is failed; each with FCM\'s error code (MUT-1251)', async () => {

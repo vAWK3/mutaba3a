@@ -4,8 +4,29 @@
 - `next` on: settle, settle-and-issue (issue absent = the rule's default), settle several (per entry and for the payment), apply, direct Received, cheque bundles, Issue all (per item). `issue.status` stays for older phones. Optional `offerAfterSaving` (the client's setting) on income, settle, settle-and-issue, settle several and apply.
 - ADR-558 on the server: `documentsDue` no longer lists money received with no customer (MUT-660 N1 superseded; its tests marked so). A Received with no customer answers `next` NEEDS_CUSTOMER and no offer; `skipCustomer` on `POST /v1/income` (the Skip) offers a customer-less 320 (`offers[].skipCustomer`), 422 SKIP_WITH_CUSTOMER with a customer. `skipCustomer` on the issue request is validated (only a receipt or an invoice-receipt from a Received entry; else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field skipCustomer) but not yet required (older clients).
 - Analytics 2.154.0: `money_next_step_shown`, `money_next_step_acted`, `income_recorded.next_state`; audit `income.received` carries `nextState`.
-- API 1.431.0-mut1957; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated. No migration.
+- API 1.433.0-mut1957; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated. No migration.
 - Files: `server/src/issuing/{next-step,next-step-store,documents-due}.ts`, `server/src/routes/{documents-due,income,receivables,cheques,issuing}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, tests `next-step.test.ts`, `routes-next-step.test.ts`, `documents-due.test.ts`, `routes-documents-due.test.ts`.
+
+## 2026-12-14 - MUT-1952 (part 2, server): the accountant decides on a held allocation number; the Tax Authority's own text; Ask for help (ADR-560)
+- Why: Basel (2026-12-14, comment 18383): the owner never issues without a number; they ask the accountant, who gets the options; "Show original error"; Ask for help goes to the accountant (and support on system faults); entering a number by hand is always possible.
+- MIGRATION `20261214150000_mut1952_allocation_holds` (additive: table `allocation_holds`, no foreign keys; purge list updated). Keeps every held issue (key, summary, the Tax Authority's text, status, who decided).
+- 409 `ALLOCATION_HELD` now carries `heldKey`, `authorityMessage`, `choices: ["CANCEL"]` and `accountantChoices`. 422 `ALLOCATION_REFUSED` and `ALLOCATION_DECISION_REFUSED` carry `authorityMessage` ("code: text" lines). Never logged.
+- Owner: `POST /v1/issuing/allocation-decisions` is CANCEL only (403 `ACCOUNTANT_DECISION_REQUIRED` for a hearing); `withoutAllocation` is 409 `ACCOUNTANT_APPROVAL_REQUIRED` until the accountant approved; new `GET /v1/issuing/allocation-holds` (open holds, `status=all`).
+- Accountant (new, under `/v1/clients`, ACTIVE grant + writing grant with ACCOUNTANT_WRITE): `GET /v1/clients/{profileId}/allocation-holds` (`canWrite`), `POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision` (`CONTINUE` approves, `CANCEL`, `FURTHER_OBJECTION`; reported to the Tax Authority under the accountant's name; audit `via: accountant`).
+- Support context allow-list: `errorCode` (upper snake case) and `requestId`. Accountant thread message: `help {code, requestId}` (urgent push, ADR-559; audit carries the ids, not the text).
+- `CURRENCY_MISMATCH` also for a shekel credit note on a foreign invoice and the reverse (the check ran only for foreign currencies).
+- API 1.432.0-mut1952; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated. Root: `ACCOUNTANT_APPROVAL_REQUIRED` on the portal map's general line until the held choices ship.
+- Files: `server/src/routes/client-allocation-holds.ts`, `server/src/issuing/allocation-hold.ts`, `server/src/routes/{issuing,tax-authority}.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/schema.prisma`, `server/src/support/context-pack.ts`, `server/src/schemas.ts`, tests `routes-client-allocation-holds.test.ts`, `store-contract-issuing.ts`.
+- Not in this part: the portal's held choices and Ask sheet, the phone, the accountant desk's screen (they wait on this and the approved copy); a cross-client count; telling the owner when the accountant decides.
+
+## 2026-12-14 - MUT-1984: a client's push to the accountant goes out at once, one collapsing notification per conversation (server; ADR-559)
+- Why: Basel (2026-12-14, MUT-1952 answer 8): an urgent case, such as a refused invoice, could wait 15 minutes for the accountant's push.
+- `clientNoticePlan`: PUSH is no longer coalesced (only EMAIL keeps the 15-minute window); an `urgent` message's push ignores quiet hours, its mail still waits; ordinary messages follow quiet hours as before.
+- Push: `PushRequest.collapseKey` / `PushDelivery.collapseKey`; FCM sets `android.collapse_key`, `android.notification.tag` and `apns-collapse-id`. The accountant's `accountant_thread_reply` push uses `thread:<conversation id>`.
+- `POST /v1/threads/{id}/messages` takes optional `help {code, requestId}` (an Ask for help on a refused or held issue; only the client's route): urgent as above, `deferredUntil` null, the audit `thread.message` carries `errorCode` and `refusedRequestId` (never the text).
+- API 1.431.0-mut1984; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated.
+- Files: `server/src/support/kinds/accountant-notices.ts`, `server/src/support/threads.ts`, `server/src/routes/{threads,thread-schemas}.ts`, `server/src/accountant-messages/dispatch.ts`, `server/src/push/{ports,service,fcm-sender}.ts`, tests in `routes-accountant-threads-client.test.ts` and `push/__tests__/push.test.ts`.
+- Not changed: `period_ready` and the other EventPush kinds (quiet hours and the daily push budget stay); mail batching.
 
 ## 2026-12-14 - MUT-1970: one business identity across the suite (server; ADR-557, behind ONE_BUSINESS_IDENTITY)
 - Why: Basel (2026-12-14): an owner enters business details once, in any app, and every app shows the same details; partner apps read from MTB3A and write only through it; Malafat's brand overlay stops overriding the address and legal identity.

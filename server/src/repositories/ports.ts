@@ -8234,6 +8234,37 @@ export interface AllocationGrantRecord {
 }
 export type AllocationGrantInput = Omit<AllocationGrantRecord, 'id' | 'createdAt'>;
 
+/**
+ * MUT-1952 (ADR-560): an issue the Tax Authority held for its allocation number. `HELD` waits for a decision;
+ * `REVIEW_REQUESTED` (the Tax Authority was asked for a hearing) still waits; `CONTINUE_APPROVED` (the accountant allowed issuing
+ * without a number) lets the owner's issue through; `CANCELLED` and `ISSUED` are final.
+ */
+export const ALLOCATION_HOLD_STATUSES = ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED', 'CANCELLED', 'ISSUED'] as const;
+export type AllocationHoldStatus = (typeof ALLOCATION_HOLD_STATUSES)[number];
+/** The ones still open: a decision or an issue is due. */
+export const OPEN_ALLOCATION_HOLD_STATUSES: readonly AllocationHoldStatus[] = ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED'];
+
+export interface AllocationHoldRecord {
+  id: string;
+  organizationId: string;
+  /** The held issue's Idempotency-Key: `heldKey` on the refusal. */
+  requestKey: string;
+  docType: string;
+  currency: string;
+  documentDate: string;
+  grossMinor: bigint;
+  customerName: string | null;
+  /** The Tax Authority's own message (Hebrew or English, untranslated). Shown behind "Show original error"; never logged. */
+  message: string | null;
+  status: AllocationHoldStatus;
+  requestedByUserId: string | null;
+  decidedByUserId: string | null;
+  decidedVia: 'OWNER' | 'ACCOUNTANT' | null;
+  decidedAt: Date | null;
+  createdAt: Date;
+}
+export type AllocationHoldInput = Omit<AllocationHoldRecord, 'id' | 'createdAt' | 'status' | 'decidedByUserId' | 'decidedVia' | 'decidedAt'>;
+
 /** MUT-572: what asking for an allocation number came to. `allocated` carries the 9 digits printed on the document. */
 export type AllocationOutcome =
   | { kind: 'allocated'; number: string; source: AllocationSource }
@@ -8377,6 +8408,17 @@ export interface IssuingRepository {
    * a second save returns the first.
    */
   saveAllocationGrant(grant: AllocationGrantInput, at: Date): Promise<AllocationGrantRecord>;
+  /** MUT-1952 (ADR-560): keeps a held issue on its own connection, outside any issue transaction. One per (profile, request key): a second save returns the first. */
+  saveAllocationHold(hold: AllocationHoldInput, at: Date): Promise<AllocationHoldRecord>;
+  allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
+  /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
+  allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /**
+   * MUT-1952: moves a hold to `to` only while it is in one of `from` (one guarded statement, never read then write); the new row,
+   * or null when it was not in `from` (someone decided first) or does not exist. `decision` names who decided and when; left out (the owner's
+   * issue moving an approved hold to ISSUED) it keeps the earlier decision.
+   */
+  decideAllocationHold(input: { organizationId: string; requestKey: string; from: readonly AllocationHoldStatus[]; to: AllocationHoldStatus; decision?: { byUserId: string; via: 'OWNER' | 'ACCOUNTANT' }; at: Date }): Promise<AllocationHoldRecord | null>;
   /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
   orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
