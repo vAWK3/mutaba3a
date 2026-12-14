@@ -4,7 +4,8 @@ import { checkFile, isDownloadable } from '../attachments/rules.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { monthOf, todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
-import type { AuditEventInput, EmployeeRecord, PayrollFileRecord, PayslipRecord } from '../repositories/ports.js';
+import type { AuditEventInput, EmployeeRecord, PayrollFileRecord, PayslipRecord, PayslipSalary } from '../repositories/ports.js';
+import { PayslipReadError, extractPdfLines, readPayslipLines } from './payslip-reader.js';
 import { usageEvent } from '../usage/event.js';
 import { usageStampFor } from '../usage/plan-of.js';
 import { PAYROLL_DOWNLOAD_TTL_SECONDS, payrollStorageKey } from './files.js';
@@ -22,12 +23,8 @@ import { PAYSLIP_MAX_BYTES } from './schemas.js';
 
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
-/** The owner (and co-owner) read payslips; filing, replacing and withdrawing are the accountant's alone (ADR-395). */
-export function assertAccountantAction(req: PayrollRequest): void {
-  if (req.actor.as !== 'accountant') throw new ApiError('READ_ONLY_PROFILE', 'Only the accountant files payslips', { reason: 'NOT_ACCOUNTANT_ACTION' });
-}
-
-export function payslipView(payslip: PayslipRecord, file: Pick<PayrollFileRecord, 'filename' | 'sizeBytes' | 'scanStatus'> | null) {
+/** MUT-1575 (ADR-559): the owner and the accountant file, replace, withdraw, read and link payslips alike (the door already decided who may). */
+export function payslipView(payslip: PayslipRecord, file: Pick<PayrollFileRecord, 'filename' | 'sizeBytes' | 'scanStatus'> | null, salary: PayslipSalary | null = null) {
   return {
     id: payslip.id,
     employeeId: payslip.employeeId,
@@ -37,6 +34,7 @@ export function payslipView(payslip: PayslipRecord, file: Pick<PayrollFileRecord
     scanStatus: file?.scanStatus ?? 'PENDING',
     uploadedAt: payslip.uploadedAt.toISOString(),
     uploadedByUserId: payslip.uploadedByUserId,
+    salary,
   };
 }
 
@@ -70,11 +68,10 @@ export class PayslipService {
   async list(req: PayrollRequest, employeeId: string) {
     const employee = await this.employeeOf(req, employeeId);
     const rows = await this.store.payroll.listLivePayslips(req.actor.organization.id, employee.id);
-    return { items: rows.map(({ payslip, file }) => payslipView(payslip, file)) };
+    return { items: rows.map(({ payslip, file, salary }) => payslipView(payslip, file, salary)) };
   }
 
   async start(req: PayrollRequest, employeeId: string, body: { month: string; filename: string; mimeType: string; sizeBytes: number }) {
-    assertAccountantAction(req);
     const storage = this.payroll.storage();
     const employee = await this.employeeOf(req, employeeId);
     this.assertMonth(req, employee, body.month);
@@ -90,7 +87,6 @@ export class PayslipService {
   }
 
   async complete(req: PayrollRequest, employeeId: string, fileId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' | undefined }) {
-    assertAccountantAction(req);
     const storage = this.payroll.storage();
     const employee = await this.employeeOf(req, employeeId);
     const organizationId = req.actor.organization.id;
@@ -114,11 +110,80 @@ export class PayslipService {
     if (result.kind === 'conflict') throw new ApiError('CONFLICT', 'A payslip for this month was filed at the same time; try again', { reason: 'PAYSLIP_CONCURRENT' });
     if (result.kind !== 'ok') throw notFound();
     if (result.filed) await this.meter(req, fileId, body.batch ?? 'SINGLE');
-    return payslipView(result.payslip, result.file);
+    return payslipView(result.payslip, result.file, await this.salaryOf(req, result.payslip));
+  }
+
+  private async salaryOf(req: PayrollRequest, payslip: PayslipRecord): Promise<PayslipSalary | null> {
+    if (!payslip.expenseId) return null;
+    const rows = await this.store.payroll.listLivePayslips(req.actor.organization.id, payslip.employeeId);
+    return rows.find((r) => r.payslip.id === payslip.id)?.salary ?? null;
+  }
+
+  /** The live, clean payslip and its employee, or 404; 422 ATTACHMENT_NOT_READY until the scan has passed. */
+  private async cleanPayslip(req: PayrollRequest, employeeId: string, payslipId: string) {
+    const employee = await this.employeeOf(req, employeeId);
+    const payslip = await this.store.payroll.getPayslip(req.actor.organization.id, payslipId);
+    if (!payslip || payslip.employeeId !== employee.id || payslip.supersededAt || payslip.withdrawnAt) throw notFound();
+    const file = await this.store.payroll.getFile(req.actor.organization.id, payslip.attachmentId);
+    if (!file) throw notFound();
+    if (!isDownloadable(file, this.options.scanning)) throw validationError('ATTACHMENT_NOT_READY', file.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', file.status === 'READY' ? { scanStatus: file.scanStatus ?? 'PENDING' } : {});
+    return { employee, payslip, file };
+  }
+
+  /**
+   * MUT-1575 (ADR-559): reads the payslip's text layer and proposes its net pay, and lists the Salaries expenses it could
+   * attach to. Nothing is stored. The text, the amount and the name stay in this call: the audit row carries ids, the month
+   * and the status code only.
+   */
+  async read(req: PayrollRequest, employeeId: string, payslipId: string) {
+    const storage = this.payroll.storage();
+    const { employee, payslip, file } = await this.cleanPayslip(req, employeeId, payslipId);
+    const organization = req.actor.organization;
+    let reading: ReturnType<typeof readPayslipLines> | null = null;
+    try {
+      const stream = await storage.read(file.storageKey, file.objectGeneration ?? null);
+      if (!stream) throw notFound();
+      const bytes = await collect(stream, PAYSLIP_MAX_BYTES);
+      reading = readPayslipLines(await extractPdfLines(bytes), { currency: organization.defaultCurrency, month: payslip.month, firstName: employee.firstName, lastName: employee.lastName, idNumberLast4: employee.idNumberLast4 });
+    } catch (err) {
+      // A file that can't be read is a NONE, not an error: the person types the amount and the payslip still files (AC 5).
+      if (!(err instanceof PayslipReadError)) throw err;
+    }
+    const status = reading?.status ?? 'NONE';
+    const netMinor = reading?.netMinor ?? null;
+    await this.store.audit.append(this.audit(req, 'payroll.payslip.read', payslip.id, { employeeId: employee.id, month: payslip.month, status }));
+    const candidates = netMinor === null ? [] : await this.store.payroll.salaryCandidates(organization.id, { currency: organization.defaultCurrency, amountMinor: netMinor, month: payslip.month });
+    return {
+      status,
+      netMinor: netMinor === null ? null : netMinor.toString(),
+      currency: organization.defaultCurrency,
+      readMonth: reading?.readMonth ?? null,
+      monthAgrees: reading?.monthAgrees ?? null,
+      employeeAgrees: reading?.employeeAgrees ?? null,
+      candidates: candidates.map((c) => ({ expenseId: c.id, occurredOn: c.occurredOn })),
+    };
+  }
+
+  /** MUT-1575: links the payslip to the salary expense it proves; repeating the same pair changes nothing. */
+  async linkExpense(req: PayrollRequest, employeeId: string, payslipId: string, expenseId: string) {
+    const employee = await this.employeeOf(req, employeeId);
+    const result = await this.store.payroll.linkPayslipExpense({
+      organizationId: req.actor.organization.id,
+      employeeId: employee.id,
+      payslipId,
+      expenseId,
+      at: req.now,
+      audit: this.audit(req, 'payroll.payslip.expense_linked', payslipId, { employeeId: employee.id, expenseId }),
+    });
+    if (result.kind === 'not_found' || result.kind === 'expense_not_found') throw notFound();
+    if (result.kind === 'linked_elsewhere') throw new ApiError('CONFLICT', 'This payslip or this expense is already linked', { reason: 'EXPENSE_ALREADY_LINKED' });
+    const rows = await this.store.payroll.listLivePayslips(req.actor.organization.id, employee.id);
+    const row = rows.find((r) => r.payslip.id === payslipId);
+    if (!row) throw notFound();
+    return payslipView(row.payslip, row.file, row.salary);
   }
 
   async withdraw(req: PayrollRequest, employeeId: string, payslipId: string): Promise<void> {
-    assertAccountantAction(req);
     const employee = await this.employeeOf(req, employeeId);
     const payslip = await this.store.payroll.getPayslip(req.actor.organization.id, payslipId);
     if (!payslip || payslip.employeeId !== employee.id) throw notFound();
@@ -160,4 +225,28 @@ export class PayslipService {
     const stamp = await usageStampFor(this.store, { organization: req.actor.organization, principal: req.principal, actorUserId: req.actor.userId }, req.now);
     await this.store.usage.record(usageEvent(stamp, { kind: 'PAYSLIP_UPLOADED', detail, entityKey: fileId, organizationId: req.actor.organization.id }, req.now), null);
   }
+}
+
+/** A stream's bytes, refusing more than `max` (the payslip cap): a hostile object can't fill the heap. */
+async function collect(stream: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new PayslipReadError('too_large');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
 }

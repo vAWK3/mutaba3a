@@ -1987,6 +1987,8 @@ model Expense {
   groupOverrides  ExpenseGroupOverride[]
   /// MUT-1443 (ADR-493): the cheque a direct expense was paid with (paidWith CHEQUE).
   cheque          Cheque?
+  /// MUT-1575 (ADR-559): the payslips that prove a salary expense (at most one live).
+  payslips        Payslip[]
 
   /// The ledger and the summary: newest first by date within an organization.
   @@index([organizationId, occurredOn(sort: Desc), id(sort: Desc)])
@@ -5008,9 +5010,14 @@ model Payslip {
   uploadedAt       DateTime
   supersededAt     DateTime?
   withdrawnAt      DateTime?
+  /// MUT-1575 (ADR-559): the salary expense this payslip proves; null = none yet. The amount lives on the expense only
+  /// (ADR-396 d1). One live payslip per expense (partial unique index, raw SQL); a replacement inherits it.
+  expenseId        String?      @db.Uuid
+  expense          Expense?     @relation(fields: [expenseId], references: [id], onDelete: SetNull)
 
   @@index([employeeId, month])
   @@index([organizationId, month])
+  @@index([expenseId])
   @@map("payslips")
 }
 

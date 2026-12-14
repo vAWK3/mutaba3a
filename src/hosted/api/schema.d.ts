@@ -55831,7 +55831,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -55913,7 +55913,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56006,7 +56006,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -56125,6 +56125,159 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a payslip’s net pay and list the Salaries expenses it could attach to
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-559). Additive.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The proposal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipReading"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a live payslip to the salary expense it proves
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-559). Additive.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkPayslipExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason EXPENSE_ALREADY_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -56899,7 +57052,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56990,7 +57143,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -57083,7 +57236,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -57202,6 +57355,159 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a payslip’s net pay and list the Salaries expenses it could attach to
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-559). Additive.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The proposal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipReading"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a live payslip to the salary expense it proves
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-559). Additive.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkPayslipExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason EXPENSE_ALREADY_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -66582,6 +66888,7 @@ export interface components {
             R13: number;
             R14: number;
             R15: number;
+            R16: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -66662,15 +66969,15 @@ export interface components {
             };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15" | "R16";
         /**
-         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`).
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`).
          * @enum {string}
          */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101" | "ADD_PAYSLIP";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -77229,6 +77536,11 @@ export interface components {
             uploadedAt: string;
             /** Format: uuid */
             uploadedByUserId: string | null;
+            salary: {
+                /** Format: uuid */
+                expenseId: string;
+                paid: boolean;
+            } | null;
         };
         StartPayslipUploadRequest: {
             /**
@@ -77249,6 +77561,35 @@ export interface components {
             month: string;
             /** @enum {string} */
             batch?: "SINGLE" | "BULK";
+        };
+        PayslipReading: {
+            /**
+             * @description READ: one net pay found. UNSURE: several different figures, none proposed. NONE: no text layer or no net pay line (type it).
+             * @enum {string}
+             */
+            status: "READ" | "UNSURE" | "NONE";
+            /** @description Net pay in minor units of `currency`; only when READ. */
+            netMinor: string | null;
+            currency: string;
+            /**
+             * @description The one month the text names, if it names exactly one.
+             * @example 2026-11
+             */
+            readMonth: string | null;
+            /** @description The text names the payslip’s month (true), another month (false) or none (null). */
+            monthAgrees: boolean | null;
+            /** @description The employee’s name or the last 4 digits of their ID are in the text. Never the text itself. */
+            employeeAgrees: boolean | null;
+            /** @description Live Salaries expenses of the same amount and currency in the payslip month or the next, not yet proved by a payslip. */
+            candidates: {
+                /** Format: uuid */
+                expenseId: string;
+                occurredOn: string;
+            }[];
+        };
+        LinkPayslipExpenseRequest: {
+            /** Format: uuid */
+            expenseId: string;
         };
         MatchIdsResponse: {
             matches: {
@@ -77271,6 +77612,7 @@ export interface components {
                 profileId: string;
                 active: number;
                 withPayslip: number;
+                paid: number;
             }[];
         };
         DirectoryEmployeePage: {

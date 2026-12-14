@@ -235,8 +235,10 @@ export const PayslipSchema = z
     /** MUT-56: downloadable only once CLEAN. */
     scanStatus: PayrollScanStatusSchema,
     uploadedAt: z.string().datetime(),
-    /** The accountant who filed it. */
+    /** Who filed it (the owner or the accountant). */
     uploadedByUserId: z.string().uuid().nullable(),
+    /** MUT-1575 (ADR-559): the salary expense it proves, and whether that expense says how it was paid; null = none yet. */
+    salary: z.object({ expenseId: z.string().uuid(), paid: z.boolean() }).nullable(),
   })
   .openapi('Payslip');
 
@@ -259,6 +261,20 @@ export const CompletePayslipRequestSchema = z
     batch: z.enum(['SINGLE', 'BULK']).optional(),
   })
   .openapi('CompletePayslipRequest');
+
+export const PayslipReadingSchema = z
+  .object({
+    status: z.enum(['READ', 'UNSURE', 'NONE']).openapi({ description: 'READ: one net pay found. UNSURE: several different figures, none proposed. NONE: no text layer or no net pay line (type it).' }),
+    netMinor: z.string().regex(/^\d{1,15}$/).nullable().openapi({ description: 'Net pay in minor units of `currency`; only when READ.' }),
+    currency: z.string().length(3),
+    readMonth: month.nullable().openapi({ description: 'The one month the text names, if it names exactly one.' }),
+    monthAgrees: z.boolean().nullable().openapi({ description: 'The text names the payslip’s month (true), another month (false) or none (null).' }),
+    employeeAgrees: z.boolean().nullable().openapi({ description: 'The employee’s name or the last 4 digits of their ID are in the text. Never the text itself.' }),
+    candidates: z.array(z.object({ expenseId: z.string().uuid(), occurredOn: z.string() })).max(5).openapi({ description: 'Live Salaries expenses of the same amount and currency in the payslip month or the next, not yet proved by a payslip.' }),
+  })
+  .openapi('PayslipReading');
+
+export const LinkPayslipExpenseRequestSchema = z.object({ expenseId: z.string().uuid() }).openapi('LinkPayslipExpenseRequest');
 
 export const MatchIdsRequestSchema = z
   .object({
@@ -283,6 +299,8 @@ export const PayrollMonthStatusSchema = z
         active: z.number().int(),
         /** Of those, how many have a live payslip for the month. */
         withPayslip: z.number().int(),
+        /** MUT-1575: of those payslips, how many link a salary expense that says how it was paid. */
+        paid: z.number().int(),
       }),
     ),
   })

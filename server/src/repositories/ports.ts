@@ -10887,7 +10887,7 @@ export interface PayrollRepository {
   /** One payslip of the profile in any state (live, superseded or withdrawn), or null. */
   getPayslip(organizationId: string, payslipId: string): Promise<PayslipRecord | null>;
   /** The employee's live payslips (not superseded, not withdrawn) with their files, newest month first. */
-  listLivePayslips(organizationId: string, employeeId: string): Promise<Array<{ payslip: PayslipRecord; file: PayrollFileRecord | null }>>;
+  listLivePayslips(organizationId: string, employeeId: string): Promise<Array<{ payslip: PayslipRecord; file: PayrollFileRecord | null; salary: PayslipSalary | null }>>;
   /** Withdraws a live payslip (its file stays for the trail) and writes `audit`. False when it isn't live. */
   withdrawPayslip(input: { organizationId: string; employeeId: string; payslipId: string; at: Date; audit: AuditEventInput }): Promise<boolean>;
   /**
@@ -10895,7 +10895,24 @@ export interface PayrollRepository {
    * (startOn on or before `monthEnd`, no end day or one on or after `monthStart`) and how many of them have a live
    * payslip for it. Profiles with no employees are absent from the map.
    */
-  monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number }>>;
+  monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number; paid: number }>>;
+  /**
+   * MUT-1575 (ADR-559): links a live payslip to the salary expense it proves, in one transaction, audited. Idempotent for the
+   * same pair. `expense_not_found`: not a live expense of the profile. `linked_elsewhere`: the expense already proves
+   * another live payslip, or this payslip already proves another expense. `not_found`: no such live payslip.
+   */
+  linkPayslipExpense(input: { organizationId: string; employeeId: string; payslipId: string; expenseId: string; at: Date; audit: AuditEventInput }): Promise<{ kind: 'ok'; payslip: PayslipRecord } | { kind: 'not_found' } | { kind: 'expense_not_found' } | { kind: 'linked_elsewhere' }>;
+  /**
+   * MUT-1575: the live, approved Salaries-category expenses of the profile in `currency` for exactly `amountMinor`, dated in
+   * `month` or the next one, that no live payslip proves yet. Oldest first. Salaries = the category's name is the preset's
+   * in any language (`presetNameKeys('salaries')`).
+   */
+  salaryCandidates(organizationId: string, input: { currency: string; amountMinor: bigint; month: string }): Promise<SalaryCandidate[]>;
+  /**
+   * MUT-1575 (Books check R16): live, approved Salaries-category expenses dated `from`..`to` that no live payslip proves,
+   * newest first. A bill payment's posted expense is left out (the bill is its record).
+   */
+  salariesWithoutPayslip(organizationId: string, range: { from: IsoDate; to: IsoDate }): Promise<SalaryCandidate[]>;
   /** The profile's live employees whose ID digest is one of `digests`: id and digest only. */
   employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;  /**
    * MUT-1147 (ADR-396 d7): the retention sweep, on the unguarded store. Employees, live or already soft-deleted, whose end
@@ -10930,6 +10947,20 @@ export interface PayslipRecord {
   uploadedAt: Date;
   supersededAt: Date | null;
   withdrawnAt: Date | null;
+  /** MUT-1575 (ADR-559): the salary expense this payslip proves; null = none yet. The amount lives on the expense only. */
+  expenseId: string | null;
+}
+
+/** MUT-1575 (ADR-559): a payslip's linked salary expense as the views read it: paid = the expense says how it was paid. */
+export interface PayslipSalary {
+  expenseId: string;
+  paid: boolean;
+}
+
+/** MUT-1575: a live Salaries expense a payslip could attach to. */
+export interface SalaryCandidate {
+  id: string;
+  occurredOn: IsoDate;
 }
 
 /** MUT-993 (ADR-396): an employee's upload link. The token itself is never stored. */

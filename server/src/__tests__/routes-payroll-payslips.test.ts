@@ -137,8 +137,8 @@ describe('filing', () => {
   });
 });
 
-describe('the owner reads, the accountant files (AC1)', () => {
-  it('the owner and co-owner list and download; every write is 403 NOT_ACCOUNTANT_ACTION', async () => {
+describe('the owner and the accountant file alike (MUT-1575, ADR-559)', () => {
+  it('the owner and co-owner list, download, file, replace and withdraw; the trail says who', async () => {
     const h = payrollHarness();
     const { owner, profileId, accountant } = await payrollSetup(h);
     const employee = await addEmployee(h, owner.auth, ownerBase(profileId));
@@ -146,7 +146,7 @@ describe('the owner reads, the accountant files (AC1)', () => {
     await markAllClean(h.store);
 
     const list = await read(await call(h, 'GET', payslipsOf(profileId, employee.id, 'owner'), owner.auth));
-    expect(list.items).toEqual([expect.objectContaining({ id: filed.fileId, month: '2026-11', filename: 'payslip-2026-11-lina.pdf', sizeBytes: 3000 })]);
+    expect(list.items).toEqual([expect.objectContaining({ id: filed.fileId, month: '2026-11', filename: 'payslip-2026-11-lina.pdf', sizeBytes: 3000, salary: null })]);
     const dl = await call(h, 'GET', `${payslipsOf(profileId, employee.id, 'owner')}/${filed.fileId}/download`, owner.auth);
     expect(dl.status).toBe(200);
     const link = await read(dl);
@@ -154,21 +154,28 @@ describe('the owner reads, the accountant files (AC1)', () => {
     expect(link.url).toContain(`org/${profileId}/payroll/${filed.fileId}`);
     expect(link.url).toContain('generation=');
 
-    const base = payslipsOf(profileId, employee.id, 'owner');
-    const body = { month: '2026-10', filename: 'p.pdf', mimeType: 'application/pdf', sizeBytes: 10 };
-    for (const [method, path, payload] of [
-      ['POST', base, body],
-      ['POST', `${base}/${filed.fileId}/complete`, { month: '2026-11' }],
-      ['DELETE', `${base}/${filed.fileId}`, undefined],
-    ] as const) {
-      const res = await call(h, method, path, owner.auth, payload);
-      expect([method, res.status, (await read(res)).error.details]).toEqual([method, 403, { reason: 'NOT_ACCOUNTANT_ACTION' }]);
-    }
-    expect((await read(await call(h, 'GET', payslipsOf(profileId, employee.id, 'owner'), owner.auth))).items).toHaveLength(1);
-    expect((await h.store.payroll.getPayslip(profileId, filed.fileId))?.withdrawnAt).toBeNull();
+    // The owner files a payslip for another month through the owner's door, replaces it, and withdraws it.
+    const ownerFiles = async (month: string) => {
+      const started = await call(h, 'POST', payslipsOf(profileId, employee.id, 'owner'), owner.auth, { month, filename: 'mine.pdf', mimeType: 'application/pdf', sizeBytes: 3000 });
+      expect(started.status).toBe(201);
+      const { fileId } = await read(started);
+      h.storage.put((await h.store.payroll.getFile(profileId, fileId))!.storageKey, { sizeBytes: 3000, contentType: 'application/pdf' });
+      return { fileId: fileId as string, res: await call(h, 'POST', `${payslipsOf(profileId, employee.id, 'owner')}/${fileId}/complete`, owner.auth, { month }) };
+    };
+    const mine = await ownerFiles('2026-11');
+    expect(mine.res.status).toBe(200);
+    expect(await read(mine.res)).toMatchObject({ month: '2026-11', uploadedByUserId: owner.userId, salary: null });
+    expect((await call(h, 'DELETE', `${payslipsOf(profileId, employee.id, 'owner')}/${mine.fileId}`, owner.auth)).status).toBe(204);
 
     const downloads = (await trail(h, profileId)).filter((e) => e.action === 'payroll.payslip.downloaded');
     expect(downloads).toEqual([expect.objectContaining({ actorId: owner.userId, entityId: filed.fileId, metadata: { employeeId: employee.id, month: '2026-11', as: 'owner' } })]);
+    const actions = (await trail(h, profileId)).map((e) => [e.action, (e.metadata as { as?: string }).as]);
+    expect(actions).toEqual([
+      ['payroll.payslip.uploaded', 'accountant'],
+      ['payroll.payslip.downloaded', 'owner'],
+      ['payroll.payslip.replaced', 'owner'],
+      ['payroll.payslip.withdrawn', 'owner'],
+    ]);
   });
 
   it('not before the scan is clean; a stranger, a revoked accountant and a foreign payslip are 404', async () => {
@@ -242,7 +249,7 @@ describe('the desk: GET /v1/clients/payroll/month-status (AC2)', () => {
     expect(by(nov)).toEqual({ [profileId]: [3, 1], [second]: [1, 0], [empty]: [0, 0] });
     const oct = await read(await call(h, 'GET', '/v1/clients/payroll/month-status?month=2026-10', accountant.auth));
     expect(by(oct)[profileId]).toEqual([3, 2]);
-    expect(oct.items.every((i: Record<string, unknown>) => Object.keys(i).sort().join() === 'active,profileId,withPayslip')).toBe(true);
+    expect(oct.items.every((i: Record<string, unknown>) => Object.keys(i).sort().join() === 'active,paid,profileId,withPayslip')).toBe(true);
     // Default month on 6 November is October (before the 15th).
     expect((await read(await call(h, 'GET', '/v1/clients/payroll/month-status', accountant.auth))).month).toBe('2026-10');
   });

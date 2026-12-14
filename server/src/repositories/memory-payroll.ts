@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { IsoDate } from '../dates.js';
+import { addMonths, endOfMonth, type IsoDate, type IsoMonth } from '../dates.js';
+import { presetNameKeys } from '../expenses/presets.js';
 import type {
   AttachmentRecord,
   AuditEventInput,
@@ -12,7 +13,10 @@ import type {
   PayrollFileRecord,
   PayrollRepository,
   PayslipRecord,
+  PayslipSalary,
+  SalaryCandidate,
 } from './ports.js';
+import { categoryNameKey as categoryNameKeyOf } from '../expenses/names.js';
 import { peopleEventOfChange } from '../platform/people/events.js';
 import type { MemoryPeople } from './memory-people.js';
 
@@ -47,12 +51,23 @@ const REPOSITORY_METHODS = [
   'listLivePayslips',
   'withdrawPayslip',
   'monthStatusOf',
+  'linkPayslipExpense',
+  'salaryCandidates',
+  'salariesWithoutPayslip',
   'employeesByIdDigest',
   'listPurgeable',
   'claimForPurge',
   'listFileKeys',
   'purgeEmployee',
 ] as const satisfies ReadonlyArray<keyof PayrollRepository>;
+
+/** MUT-1575: what payroll reads of the memory store's expenses and categories (Postgres joins them). */
+export interface SalaryExpenseSource {
+  /** A live (not deleted) expense of any profile, or undefined. */
+  expense(id: string): { id: string; organizationId: string; occurredOn: IsoDate; amountMinor: bigint; currency: string; approval: string; paidWith: string | null; billPaymentId: string | null; categoryName: string | null } | undefined;
+  /** Every live expense of the profile. */
+  expensesOf(organizationId: string): Array<NonNullable<ReturnType<SalaryExpenseSource['expense']>>>;
+}
 
 const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
 const byGroupThenOrder = (a: EmployeeChecklistItemRecord, b: EmployeeChecklistItemRecord) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || a.sortOrder - b.sortOrder;
@@ -78,8 +93,10 @@ export class MemoryPayroll implements PayrollRepository {
 
   /** MUT-1901: the employee's Form 101 versions go with the employee (ON DELETE CASCADE in Postgres). */
   readonly #onEmployeePurged: (employeeId: string) => void;
+  readonly #expenses: SalaryExpenseSource | null;
 
-  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>, people: MemoryPeople, onEmployeePurged: (employeeId: string) => void = () => {}) {
+  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>, people: MemoryPeople, onEmployeePurged: (employeeId: string) => void = () => {}, expenses: SalaryExpenseSource | null = null) {
+    this.#expenses = expenses;
     this.#people = people;
     this.#employees = people.rows;
     this.#onEmployeePurged = onEmployeePurged;
@@ -344,8 +361,11 @@ export class MemoryPayroll implements PayrollRepository {
     if (existing) return existing.employeeId === input.employeeId && existing.month === input.month ? { kind: 'ok', payslip: { ...existing }, file: this.#fileView(row)!, replacedPayslipId: null, filed: false } : { kind: 'not_found' };
     if (row.status !== 'READY') Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: input.generation });
     const previous = this.#livePayslip(input.employeeId, input.month);
-    if (previous) previous.supersededAt = input.at;
-    const payslip: PayslipRecord = { id: row.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: row.id, uploadedByUserId: input.userId, uploadedAt: input.at, supersededAt: null, withdrawnAt: null };
+    // A replacement proves the same salary expense (ADR-559 d3): the earlier row gives its link up (one live payslip per expense).
+    const inherited = previous?.expenseId ?? null;
+    if (previous) Object.assign(previous, { supersededAt: input.at, expenseId: null });
+    
+    const payslip: PayslipRecord = { id: row.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: row.id, uploadedByUserId: input.userId, uploadedAt: input.at, supersededAt: null, withdrawnAt: null, expenseId: inherited };
     this.#payslips.set(payslip.id, payslip);
     const audit = previous ? { ...input.replaced, metadata: { ...input.replaced.metadata, replacedPayslipId: previous.id } } : input.uploaded;
     this.#appendAudit([{ ...audit, entityId: payslip.id }], input.at);
@@ -363,7 +383,7 @@ export class MemoryPayroll implements PayrollRepository {
       .sort((a, b) => b.month.localeCompare(a.month) || a.id.localeCompare(b.id))
       .map((p) => {
         const file = this.#files.get(p.attachmentId) as FileRow | undefined;
-        return { payslip: { ...p }, file: file && !file.deletedAt ? this.#fileView(file) : null };
+        return { payslip: { ...p }, file: file && !file.deletedAt ? this.#fileView(file) : null, salary: this.#salaryOf(p) };
       });
   }
 
@@ -375,14 +395,65 @@ export class MemoryPayroll implements PayrollRepository {
     return true;
   }
 
+  #salaryOf(p: PayslipRecord): PayslipSalary | null {
+    const expense = p.expenseId ? this.#expenses?.expense(p.expenseId) : undefined;
+    return p.expenseId && expense ? { expenseId: p.expenseId, paid: expense.paidWith !== null } : null;
+  }
+
+  /** The expense ids a live payslip proves (Needs receipt and Books check read it; Postgres: the partial unique index's rows). */
+  hasLivePayslipFor(expenseId: string): boolean {
+    for (const p of this.#payslips.values()) if (p.expenseId === expenseId && !p.supersededAt && !p.withdrawnAt) return true;
+    return false;
+  }
+
+  async linkPayslipExpense(input: Parameters<PayrollRepository['linkPayslipExpense']>[0]): ReturnType<PayrollRepository['linkPayslipExpense']> {
+    if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
+    const row = this.#payslips.get(input.payslipId);
+    if (!row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || row.supersededAt || row.withdrawnAt) return { kind: 'not_found' };
+    if (row.expenseId === input.expenseId) return { kind: 'ok', payslip: { ...row } };
+    if (row.expenseId !== null) return { kind: 'linked_elsewhere' };
+    const expense = this.#expenses?.expense(input.expenseId);
+    if (!expense || expense.organizationId !== input.organizationId) return { kind: 'expense_not_found' };
+    if (this.hasLivePayslipFor(expense.id)) return { kind: 'linked_elsewhere' };
+    row.expenseId = expense.id;
+    this.#appendAudit([{ ...input.audit, entityId: row.id }], input.at);
+    return { kind: 'ok', payslip: { ...row } };
+  }
+
+  #salaryRows(organizationId: string): Array<SalaryCandidate & { amountMinor: bigint; currency: string }> {
+    const names = new Set(presetNameKeys('salaries'));
+    return (this.#expenses?.expensesOf(organizationId) ?? [])
+      .filter((e) => e.approval === 'APPROVED' && e.billPaymentId === null && e.categoryName !== null && names.has(categoryNameKeyOf(e.categoryName)) && !this.hasLivePayslipFor(e.id))
+      .map((e) => ({ id: e.id, occurredOn: e.occurredOn, amountMinor: e.amountMinor, currency: e.currency }));
+  }
+
+  async salaryCandidates(organizationId: string, input: Parameters<PayrollRepository['salaryCandidates']>[1]): ReturnType<PayrollRepository['salaryCandidates']> {
+    const from = `${input.month}-01` as IsoDate;
+    const to = endOfMonth(`${addMonths(input.month as IsoMonth, 1)}-01` as IsoDate);
+    return this.#salaryRows(organizationId)
+      .filter((e) => e.currency === input.currency && e.amountMinor === input.amountMinor && e.occurredOn >= from && e.occurredOn <= to)
+      .sort((a, b) => a.occurredOn.localeCompare(b.occurredOn) || a.id.localeCompare(b.id))
+      .slice(0, 5)
+      .map(({ id, occurredOn }) => ({ id, occurredOn }));
+  }
+
+  async salariesWithoutPayslip(organizationId: string, range: Parameters<PayrollRepository['salariesWithoutPayslip']>[1]): ReturnType<PayrollRepository['salariesWithoutPayslip']> {
+    return this.#salaryRows(organizationId)
+      .filter((e) => e.occurredOn >= range.from && e.occurredOn <= range.to)
+      .sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || b.id.localeCompare(a.id))
+      .map(({ id, occurredOn }) => ({ id, occurredOn }));
+  }
+
   async monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): ReturnType<PayrollRepository['monthStatusOf']> {
     const wanted = new Set(organizationIds);
-    const out = new Map<string, { active: number; withPayslip: number }>();
+    const out = new Map<string, { active: number; withPayslip: number; paid: number }>();
     for (const e of this.#employees.values()) {
       if (!wanted.has(e.organizationId) || e.deletedAt || e.startOn > monthEnd || (e.endOn !== null && e.endOn < monthStart)) continue;
-      const entry = out.get(e.organizationId) ?? { active: 0, withPayslip: 0 };
+      const entry = out.get(e.organizationId) ?? { active: 0, withPayslip: 0, paid: 0 };
       entry.active += 1;
-      if (this.#livePayslip(e.id, month)) entry.withPayslip += 1;
+      const live = this.#livePayslip(e.id, month);
+      if (live) entry.withPayslip += 1;
+      if (live && this.#salaryOf(live)?.paid) entry.paid += 1;
       out.set(e.organizationId, entry);
     }
     return out;

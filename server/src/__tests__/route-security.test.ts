@@ -419,6 +419,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
   'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read',
+  'PUT /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense',
   'GET /v1/clients/{profileId}/payroll/employees',
   'POST /v1/clients/{profileId}/payroll/employees',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
@@ -448,6 +450,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
   'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read',
+  'PUT /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense',
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
