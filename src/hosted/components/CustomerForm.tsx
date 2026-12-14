@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
@@ -30,9 +30,13 @@ export interface CustomerFormProps {
   inlineActions?: { onCancel: () => void };
   /** The existing client's name: a registry name only offers to rename a client that already has a different one. */
   existingName?: string;
+  /** MUT-1967 (MUT-1853 rule, `tax_details_required`): a business at home must carry its number; Save says so on the field. */
+  requireTaxId?: boolean;
+  /** MUT-1967: the field that takes focus when the form opens (the issue flow's fix and Add number open on the number). */
+  focusField?: 'taxId';
 }
 
-export function CustomerForm({ profileId, initial, formId, onSubmit, error, pending, inlineActions, existingName }: CustomerFormProps) {
+export function CustomerForm({ profileId, initial, formId, onSubmit, error, pending, inlineActions, existingName, requireTaxId = false, focusField }: CustomerFormProps) {
   const { t, language } = useLanguage();
   const local = useIsLocalMode();
   // MUT-1868 (ADR-544): the country shows where foreign-currency documents are on; a client abroad has a free-text tax number.
@@ -43,6 +47,11 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
   const [filledFrom, setFilledFrom] = useState<string | null>(null);
   const [useRegisteredName, setUseRegisteredName] = useState(true);
   const [missingName, setMissingName] = useState(false);
+  const [missingNumber, setMissingNumber] = useState(false);
+  const taxIdRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusField === 'taxId') taxIdRef.current?.focus();
+  }, [focusField]);
   const set = <K extends keyof CustomerFormValues>(key: K, value: CustomerFormValues[K]) => setValues((v) => ({ ...v, [key]: value }));
 
   const number = completeNumber(values.taxId);
@@ -61,11 +70,16 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
   const changedElsewhere = error instanceof ApiError && error.status === 409;
   const rename = existingName !== undefined && found && found.name && found.name !== existingName ? found.name : null;
   const business = values.kind === 'BUSINESS';
+  // MUT-1967: the server's 422 TAX_ID_REQUIRED (MUT-1853) reads as the same field line as the form's own check.
+  const numberRequired = missingNumber || (error instanceof ApiError && apiErrorReason(error) === 'TAX_ID_REQUIRED');
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!values.name.trim()) {
-      setMissingName(true);
+    const needsNumber = requireTaxId && business && !abroad && !values.taxId.trim();
+    if (needsNumber) setMissingNumber(true);
+    if (!values.name.trim()) setMissingName(true);
+    if (needsNumber || !values.name.trim()) {
+      if (needsNumber) taxIdRef.current?.focus();
       return;
     }
     void onSubmit(countryShown ? withHomeCountry(values, home) : values, number, rename && useRegisteredName ? rename : null);
@@ -106,8 +120,12 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
         inputMode={abroad ? 'text' : 'numeric'}
         autoComplete="off"
         maxLength={abroad ? 32 : 20}
-        onChange={(e) => set('taxId', e.target.value)}
-        error={invalid ? t('hosted.client.business.invalid') : undefined}
+        ref={taxIdRef}
+        onChange={(e) => {
+          set('taxId', e.target.value);
+          setMissingNumber(false);
+        }}
+        error={invalid ? t('hosted.client.business.invalid') : numberRequired && business && !abroad ? t('hosted.client.business.taxIdRequired') : undefined}
         {...(abroad ? {} : { hint: t('hosted.client.business.taxIdHint') })}
       />
       {lookup.isFetching && <p className="hp-muted" role="status">{t('hosted.client.business.looking')}</p>}
@@ -145,7 +163,7 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
         </Select>
       )}
       {changedElsewhere && <p className="input-error-message" role="alert">{t('hosted.client.business.changedElsewhere')}</p>}
-      {Boolean(error) && !invalid && !changedElsewhere && <p className="input-error-message" role="alert">{t('hosted.client.business.saveFailed')}</p>}
+      {Boolean(error) && !invalid && !changedElsewhere && !numberRequired && <p className="input-error-message" role="alert">{t('hosted.client.business.saveFailed')}</p>}
       {inlineActions && (
         <div className="hp-business-actions">
           <Button type="submit" variant="primary" size="sm" disabled={pending || invalid}>

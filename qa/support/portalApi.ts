@@ -741,6 +741,11 @@ export interface FakeApiSeed {
    */
   manualAllocation?: boolean;
   /**
+   * MUT-1967 (MUT-1966, ADR-555): clients count by their own number. A client with no number previews `allocationSkipped`
+   * CUSTOMER_NO_NUMBER instead of an allocation (and issues with none); one with a number previews the allocation as above.
+   */
+  clientsByNumber?: boolean;
+  /**
    * MUT-736 (ADR-282): the Tax Authority is on here, and the payer's plan is `plan`. Starter has no connection: the step
    * offers the upgrade, Connect answers 409 PLAN_LIMIT, a kept connection (`connected`) reads `suspended`, and a tax
    * invoice of 5,000.00 or more previews MANUAL with `automaticOn: 'solo'`. Solo connects (the stand-in sign-in comes
@@ -1244,6 +1249,7 @@ export class FakeApi {
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
   private readonly offerAfterSave: boolean;
   private readonly manualAllocation: boolean;
+  private readonly clientsByNumber: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
   private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean; sendRefusal: string | null } | null;
   /** MUT-1321: the uniform-file sends per profile, newest first (the Tax Authority's stand-in). */
@@ -1415,6 +1421,7 @@ export class FakeApi {
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
     this.manualAllocation = seed.manualAllocation ?? false;
+    this.clientsByNumber = seed.clientsByNumber ?? false;
     this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
@@ -2271,7 +2278,8 @@ export class FakeApi {
     }
     if (resource === 'customers' && method === 'POST' && !id) {
       // MUT-286: the client picker's Add «name». The new client joins the directory the next GET returns.
-      const created = { ...customer(this.customers.length), name: String((e.body as { name?: unknown } | null)?.name ?? '') };
+      // MUT-1967: the full Add client form's fields are kept as sent (kind, number, contact, email, phone, address).
+      const created = { ...customer(this.customers.length), ...((e.body as object | null) ?? {}), name: String((e.body as { name?: unknown } | null)?.name ?? '') };
       this.customers.push(created);
       return json(created, 201);
     }
@@ -3010,7 +3018,8 @@ export class FakeApi {
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      return json({ ...totals, ...foreignFacts.facts, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      const skipped = this.allocationSkippedFor(body, totals.net);
+      return json({ ...totals, ...foreignFacts.facts, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3209,7 +3218,16 @@ export class FakeApi {
 
   /** MUT-711: a tax invoice of 5,000.00 or more before VAT to a client, where allocation numbers are in play here. */
   private needsAllocation(body: Record<string, Json>, net: string): boolean {
+    return this.qualifiesForAllocation(body, net) && !this.allocationSkippedFor(body, net);
+  }
+
+  private qualifiesForAllocation(body: Record<string, Json>, net: string): boolean {
     return (this.manualAllocation || !!this.taxAuthority) && (body.docType === 'TAX_INVOICE' || body.docType === 'TAX_INVOICE_RECEIPT') && !!body.customerId && toMinor(net) >= 500_000;
+  }
+
+  /** MUT-1967 (`clientsByNumber`): a qualifying invoice to a client with no number gets no allocation request. */
+  private allocationSkippedFor(body: Record<string, Json>, net: string): boolean {
+    return this.clientsByNumber && this.qualifiesForAllocation(body, net) && !this.customers.find((c) => c.id === body.customerId)?.taxId;
   }
 
   /** MUT-736: MTB3A requests the number itself: the Tax Authority is on, the plan includes it and the profile is connected. */

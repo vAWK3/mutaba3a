@@ -111,6 +111,7 @@ MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, whi
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
 - `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
 - `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `AddClientView` (`src/hosted/components/AddClientView.tsx`, MUT-1967): the Add client form and its save without a drawer (create, or update a given client), with `customer_saved` tracking. Used by `AddClientDrawer` and by the issue drawer's second view (MUT-1951 option C: new client, fix a business without its number, Add number from the no-allocation line). Props: `initial`, `customer`, `requireTaxId`, `focusTaxId`, `tracking`, `onSaved`, `onPendingChange`; the host renders the submit button with `form={formId}`.
 - `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`): the clients page's add-client drawer (`?newClient=true`), opened by the Get started `client` step. Get started itself is MUT-676's `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`); MUT-788 adds steps, not a card.
 
 ## Layout Components

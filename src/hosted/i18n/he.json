@@ -594,6 +594,7 @@
         "edit": "עריכה",
         "taxId": "מספר עוסק או ח.פ.",
         "taxIdHint": "9 ספרות.",
+        "taxIdRequired": "הזינו את המספר.",
         "country": "מדינת הלקוח",
         "countrySearch": "חיפוש מדינה",
         "taxIdForeign": "מספר מס (אופציונלי)",
@@ -5202,6 +5203,15 @@
         "cancelConfirm": "ביטול דרישת תשלום",
         "cancelled": "{number} בוטלה ({cancellation})",
         "cancelBlocked": "קיימת חשבונית מס קבלה שמתייחסת לדרישה זו. בטלו קודם את חשבונית המס קבלה באמצעות חשבונית זיכוי."
+      },
+      "allocationSkipped": {
+        "noNumber": "לא יבוקש מספר הקצאה: אין ללקוח מספר.",
+        "noCustomer": "לא יבוקש מספר הקצאה: לא נבחר לקוח.",
+        "addNumber": "הוספת מספר"
+      },
+      "newClient": {
+        "title": "לקוח חדש",
+        "save": "שמירה והמשך"
       },
       "allocation": {
         "title": "לחשבונית הזו נדרש מספר הקצאה",
