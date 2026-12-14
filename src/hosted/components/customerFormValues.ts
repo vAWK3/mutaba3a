@@ -54,3 +54,18 @@ export function customerBodyOf(values: CustomerFormValues, number: string | null
   };
 }
 
+/** MUT-1967 (MUT-1951 D3): the documents a business usually receives; the issue flow's new client starts on Business for them. */
+const BUSINESS_FIRST_DOCS: readonly string[] = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'];
+
+/**
+ * MUT-1967: the issue flow's Add client starts from what was typed in the client field: nine digits are the number (a
+ * business; the registry fills the rest), anything else the name. A tax invoice or invoice-receipt starts on Business,
+ * other documents on Person (today's default).
+ */
+export function issueClientInitial(typed: string, docType: string): CustomerFormValues {
+  const text = typed.trim();
+  const digits = text.replace(/[\s-]/g, '');
+  if (/^\d{9}$/.test(digits)) return { ...emptyCustomerForm(), kind: 'BUSINESS', taxId: digits };
+  return { ...emptyCustomerForm(), kind: BUSINESS_FIRST_DOCS.includes(docType) ? 'BUSINESS' : 'PERSON', name: text };
+}
+

@@ -61,7 +61,7 @@ describe('the pilot read events at issue (MUT-1695)', () => {
     const drawer = await open(user);
     await fill(user, drawer);
     await user.click(drawer.getByTestId('issue-submit'));
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', allocation: 'api' }));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', allocation: 'api', allocation_skipped: 'none' }));
     expect(trackPortal.mock.calls.filter((c) => (c as unknown[])[0] === 'document_issue_refused')).toHaveLength(0);
   });
 
