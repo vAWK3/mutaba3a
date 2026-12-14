@@ -1164,7 +1164,10 @@ export const api = {
   /** MUT-1115 (MUT-1112): one answer to a person-scope consent, kept with the account; answers the consent as /v1/me shows it. */
   answerConsent: (consentId: string, body: Schemas['AnswerConsentRequest']) => request<Schemas['ConsentState']>('PUT', `/v1/me/consents/${consentId}`, { body }),
   /** MUT-1013: AI receipt reading on or off; `readFirst` (the review offer) names the To-review receipt to read first. */
-  setReceiptAi: (body: { on: boolean; readFirst?: string }) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
+  setReceiptAi: (body: Schemas['SetReceiptAiRequest']) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
+  /** MUT-1647: Not now (or accept) on the AI reading ask due now; `approach` must be `receiptAi.ask` (409 ASK_NOT_DUE otherwise). */
+  answerReceiptAiAsk: (answer: 'later' | 'accept', approach: 'start' | 'review' | 'home') =>
+    request<Schemas['PromptState']>('POST', '/v1/me/prompts/receiptAi/answer', { body: { answer, approach } }),
   /** MUT-1013: "Not now" on the review's offer, answered once for every device. */
   dismissReceiptAiOffer: () => request<Schemas['ReceiptAi']>('POST', '/v1/me/receipt-ai/offer-dismissed', {}),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),

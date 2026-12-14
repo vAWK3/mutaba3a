@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { Scene, type SceneName } from '../components/Scene';
@@ -19,7 +19,11 @@ import type { ConsentEntry } from './catalog';
 const ART: Record<string, SceneName> = { consent_usage: 'consent-usage-portal-drawer' };
 const MOTIF: Record<string, SceneName> = { consent_never: 'consent-never-52' };
 
-export function ConsentAsk({ entry, onAnswer, over = false, busy = false }: { entry: ConsentEntry; onAnswer: (accepted: boolean) => void; over?: boolean; busy?: boolean }) {
+/**
+ * MUT-1647: `lead` is one line above the title (the Home ask's count); `inline` draws it in the page's flow, as a card
+ * (the last step of signup) rather than the fixed panel.
+ */
+export function ConsentAsk({ entry, onAnswer, over = false, busy = false, lead, inline = false }: { entry: ConsentEntry; onAnswer: (accepted: boolean) => void; over?: boolean; busy?: boolean; lead?: ReactNode; inline?: boolean }) {
   const t = useT();
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -31,9 +35,10 @@ export function ConsentAsk({ entry, onAnswer, over = false, busy = false }: { en
   const motif = entry.motif ? MOTIF[entry.motif] : undefined;
   const { taken, notTaken, points } = entry.strings;
   return (
-    <aside className={over ? 'hp-consent hp-consent-over' : 'hp-consent'} aria-labelledby={titleId} data-consent={entry.id}>
+    <aside className={['hp-consent', over ? 'hp-consent-over' : '', inline ? 'hp-consent-inline' : ''].filter(Boolean).join(' ')} aria-labelledby={titleId} data-consent={entry.id}>
       <div className="hp-consent-body">
         {art && <Scene name={art} className="hp-consent-art" />}
+        {lead && <p className="hp-consent-lead">{lead}</p>}
         <h2 id={titleId} ref={titleRef} tabIndex={-1} className="hp-consent-title">
           {text(entry.strings.title)}
         </h2>

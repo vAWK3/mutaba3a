@@ -54,6 +54,18 @@ export function formatLongDay(value: string | null | undefined, language: Langua
   return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
+/**
+ * MUT-1647: a calendar date as its weekday and day ("Sunday 21 December"; «الأحد 21 كانون الأول», Levantine months and
+ * Western digits through `getLocale`), for a reset day within the next week or month. Read as that day in UTC, like
+ * every calendar date.
+ */
+export function formatWeekdayDay(value: string | null | undefined, language: Language): string {
+  if (!value) return MISSING;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return MISSING;
+  return new Intl.DateTimeFormat(getLocale(language), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(date);
+}
+
 const KIB = 1024;
 const MIB = KIB * KIB;
 

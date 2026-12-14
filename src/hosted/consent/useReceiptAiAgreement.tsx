@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, ApiError, type Me } from '../api/client';
@@ -22,8 +22,7 @@ export function useReceiptAiAgreement({ source, onError }: { source: 'prompt' | 
   const agreed = acceptedNow(RECEIPT_AI_AGREEMENT, useMe().consents);
   const [pending, setPending] = useState<(() => void) | null>(null);
 
-  const writeAgreement = (state: ConsentStateRow) =>
-    queryClient.setQueryData<Me>(ME_KEY, (me) => (me ? { ...me, consents: [...(me.consents ?? []).filter((consent) => consent.id !== state.id), state] } : me));
+  const writeAgreement = (state: ConsentStateRow) => writeConsentInMe(queryClient, state);
 
   const agree = useMutation({
     mutationFn: () => api.answerConsent(RECEIPT_AI_AGREEMENT.id, { version: RECEIPT_AI_AGREEMENT.version, choice: 'yes', source, surface: 'portal' }),
@@ -49,6 +48,11 @@ export function useReceiptAiAgreement({ source, onError }: { source: 'prompt' | 
   const sheet: ReactNode =
     pending && typeof document !== 'undefined' ? createPortal(<ConsentAsk entry={RECEIPT_AI_AGREEMENT} onAnswer={answer} over busy={agree.isPending} />, document.body) : null;
   return { request, refused, sheet };
+}
+
+/** The person's answer to a consent written into the cached /v1/me, so every reader agrees at once. */
+export function writeConsentInMe(queryClient: QueryClient, state: ConsentStateRow): void {
+  queryClient.setQueryData<Me>(ME_KEY, (me) => (me ? { ...me, consents: [...(me.consents ?? []).filter((consent) => consent.id !== state.id), state] } : me));
 }
 
 /** The server refused to turn AI reading on for want of the agreement (MUT-1253). */

@@ -192,7 +192,7 @@ export type HelpEvent = 'help_opened' | 'help_topic_opened' | 'help_search_used'
 /** MUT-1432 (contract 2.50.0): the empty page's guide row. `page` and `guide` are the contract's enum values (guide ids with dashes as underscores); never an amount or a name. */
 export type EmptyGuideEvent = 'empty_guide_shown' | 'empty_guide_opened' | 'empty_guide_hidden';
 /** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
-export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed';
+export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed' | 'ai_consent_answered';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
 export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
@@ -766,6 +766,11 @@ export function trackMomentShown(id: string, momentClass: string, slot: MomentSl
 /** MUT-1226 (contract 2.38.0): the person answered a moment. */
 export function trackMomentAnswered(id: string, answer: MomentAnswer): void {
   void trackPortal('moment_answered', { moment: momentValue(id), answer });
+}
+
+/** MUT-1647 (contract 2.161.0): the AI reading ask was answered, after the answer is stored. `approach` none = the Settings switch. */
+export function trackAiConsentAnswered(answer: 'yes' | 'later' | 'no', at: 'onboarding' | 'prompt' | 'settings', approach: 'start' | 'review' | 'home' | 'none'): void {
+  void trackPortal('ai_consent_answered', { answer, at, approach });
 }
 
 export type TipsLevelName = 'more' | 'normal' | 'fewer' | 'off';
