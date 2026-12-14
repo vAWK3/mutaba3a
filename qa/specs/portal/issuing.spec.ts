@@ -39,7 +39,8 @@ test('a USD owed issues in dollars with the shekel equivalent, the official rate
     await expect(drawer.getByText('Total (USD)')).toBeVisible();
     const group = drawer.getByTestId('issue-shekel');
     await expect(group.getByText('Shekel equivalent')).toBeVisible();
-    await expect(group.getByTestId('shekel-gross')).toContainText('18,263');
+    // The owed's 4,250.00 is the invoice's total (VAT included), so its shekel gross is 4,250 × 3.6420.
+    await expect(group.getByTestId('shekel-gross')).toContainText('15,478');
     await expect(group.getByTestId('rate-row')).toContainText('Official rate 3.6420');
     await expect(drawer.getByTestId('vat-treatment')).toHaveCount(0);
     expect(issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD' });
@@ -47,7 +48,7 @@ test('a USD owed issues in dollars with the shekel equivalent, the official rate
 
   await step('Choose Issue the tax invoice', async () => {
     await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    await expect(page.getByTestId('toast-live')).toContainText('issued.');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ currency: 'USD', docType: 'TAX_INVOICE' });
   });
 });
@@ -79,7 +80,7 @@ test('a client abroad starts on 0% export, with a switch back to VAT on this doc
 
   await step('Choose Issue the tax invoice', async () => {
     await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    await expect(page.getByTestId('toast-live')).toContainText('issued.');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ currency: 'USD', vatTreatment: 'ZERO_RATED_EXPORT' });
   });
 });
@@ -124,7 +125,7 @@ test('set your own rate from Change; the shekel figures follow it and the issue 
     await page.getByTestId('rate-done').click();
     await expect(row).toContainText('Your rate 3.6000');
     await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    await expect(page.getByTestId('toast-live')).toContainText('issued.');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ fxRateOverride: { rate: '3.6000' } });
   });
 });
@@ -211,7 +212,7 @@ test('an owner fills the missing tax details in the issue drawer and Issue saves
     await expect(card.getByText('Not a valid number')).toBeVisible();
     await card.getByTestId('tax-details-companyNumber').fill('515234565');
     await drawer.getByTestId('issue-submit').click();
-    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    await expect(page.getByTestId('toast-live')).toContainText('issued.');
     expect(api.last('PUT', /tax-identity$/)?.body).toEqual({ businessType: 'COMPANY', legalName: 'Nour Studio Ltd', companyNumber: '515234565' });
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE' });
   });
