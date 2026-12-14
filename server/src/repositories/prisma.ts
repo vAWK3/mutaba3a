@@ -121,6 +121,7 @@ import type {
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   AllocationGrantRecord,
+  AllocationHoldRecord,
   IssuedDocumentClearanceRecord,
   ClearanceSource,
   CancelPaymentRequestResult,
@@ -440,6 +441,10 @@ const toSignImage = (row: { id: string; organizationId: string; contentType: str
  * treated as having none of its scopes rather than some of them.
  */
 /** MUT-1448: the month a Needs receipt row lists under: its statement's, else that of its own date (alias `e`, `c` = bank_statement_confirms). */
+function toAllocationHold(row: { id: string; organizationId: string; requestKey: string; docType: string; currency: string; documentDate: string; grossMinor: bigint; customerName: string | null; message: string | null; status: string; requestedByUserId: string | null; decidedByUserId: string | null; decidedVia: string | null; decidedAt: Date | null; createdAt: Date }): AllocationHoldRecord {
+  return { ...row, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'] };
+}
+
 const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
 
 /** A business profile (personal-profile.ts `isBusinessProfile`) as SQL, for the expense alias `e`. */
@@ -2408,6 +2413,22 @@ export class PrismaLedgerStore implements LedgerStore {
     saveAllocationGrant: async (grant, at) => {
       await this.prisma.allocationGrant.createMany({ data: [{ ...grant, createdAt: at }], skipDuplicates: true });
       return this.prisma.allocationGrant.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: grant.organizationId, requestKey: grant.requestKey } } });
+    },
+    // MUT-1952: the same, for a held issue: this.prisma is its own connection, so the hold outlives the issue's rollback.
+    saveAllocationHold: async (hold, at) => {
+      await this.prisma.allocationHold.createMany({ data: [{ ...hold, status: 'HELD', createdAt: at }], skipDuplicates: true });
+      return toAllocationHold(await this.prisma.allocationHold.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: hold.organizationId, requestKey: hold.requestKey } } }));
+    },
+    allocationHold: async (organizationId, requestKey) => {
+      const row = await this.prisma.allocationHold.findUnique({ where: { organizationId_requestKey: { organizationId, requestKey } } });
+      return row ? toAllocationHold(row) : null;
+    },
+    allocationHolds: async (organizationId, statuses, limit) =>
+      (await this.prisma.allocationHold.findMany({ where: { organizationId, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
+    decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
+      const changed = await this.prisma.allocationHold.updateMany({ where: { organizationId, requestKey, status: { in: [...from] } }, data: { status: to, ...(decision ? { decidedByUserId: decision.byUserId, decidedVia: decision.via, decidedAt: at } : {}) } });
+      if (changed.count === 0) return null;
+      return toAllocationHold(await this.prisma.allocationHold.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId, requestKey } } }));
     },
     orphanedAllocationGrants: (before, limit) =>
       this.prisma.$queryRaw<AllocationGrantRecord[]>`SELECT g."id"::text AS "id", g."organizationId"::text AS "organizationId", g."requestKey", g."invoiceId", g."docType", g."documentNumber", g."number", g."createdAt"

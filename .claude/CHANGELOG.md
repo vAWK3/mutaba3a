@@ -1,3 +1,15 @@
+## 2026-12-14 - MUT-1952 (part 2, server): the accountant decides on a held allocation number; the Tax Authority's own text; Ask for help (ADR-560)
+- Why: Basel (2026-12-14, comment 18383): the owner never issues without a number; they ask the accountant, who gets the options; "Show original error"; Ask for help goes to the accountant (and support on system faults); entering a number by hand is always possible.
+- MIGRATION `20261214150000_mut1952_allocation_holds` (additive: table `allocation_holds`, no foreign keys; purge list updated). Keeps every held issue (key, summary, the Tax Authority's text, status, who decided).
+- 409 `ALLOCATION_HELD` now carries `heldKey`, `authorityMessage`, `choices: ["CANCEL"]` and `accountantChoices`. 422 `ALLOCATION_REFUSED` and `ALLOCATION_DECISION_REFUSED` carry `authorityMessage` ("code: text" lines). Never logged.
+- Owner: `POST /v1/issuing/allocation-decisions` is CANCEL only (403 `ACCOUNTANT_DECISION_REQUIRED` for a hearing); `withoutAllocation` is 409 `ACCOUNTANT_APPROVAL_REQUIRED` until the accountant approved; new `GET /v1/issuing/allocation-holds` (open holds, `status=all`).
+- Accountant (new, under `/v1/clients`, ACTIVE grant + writing grant with ACCOUNTANT_WRITE): `GET /v1/clients/{profileId}/allocation-holds` (`canWrite`), `POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision` (`CONTINUE` approves, `CANCEL`, `FURTHER_OBJECTION`; reported to the Tax Authority under the accountant's name; audit `via: accountant`).
+- Support context allow-list: `errorCode` (upper snake case) and `requestId`. Accountant thread message: `help {code, requestId}` (urgent push, ADR-559; audit carries the ids, not the text).
+- `CURRENCY_MISMATCH` also for a shekel credit note on a foreign invoice and the reverse (the check ran only for foreign currencies).
+- API 1.432.0-mut1952; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated. Root: `ACCOUNTANT_APPROVAL_REQUIRED` on the portal map's general line until the held choices ship.
+- Files: `server/src/routes/client-allocation-holds.ts`, `server/src/issuing/allocation-hold.ts`, `server/src/routes/{issuing,tax-authority}.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/schema.prisma`, `server/src/support/context-pack.ts`, `server/src/schemas.ts`, tests `routes-client-allocation-holds.test.ts`, `store-contract-issuing.ts`.
+- Not in this part: the portal's held choices and Ask sheet, the phone, the accountant desk's screen (they wait on this and the approved copy); a cross-client count; telling the owner when the accountant decides.
+
 ## 2026-12-14 - MUT-1984: a client's push to the accountant goes out at once, one collapsing notification per conversation (server; ADR-559)
 - Why: Basel (2026-12-14, MUT-1952 answer 8): an urgent case, such as a refused invoice, could wait 15 minutes for the accountant's push.
 - `clientNoticePlan`: PUSH is no longer coalesced (only EMAIL keeps the 15-minute window); an `urgent` message's push ignores quiet hours, its mail still waits; ordinary messages follow quiet hours as before.

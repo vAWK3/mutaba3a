@@ -7628,6 +7628,32 @@ export const AllocationDecisionRequestSchema = z
     choice: z.enum(['CANCEL', 'FURTHER_OBJECTION']),
   })
   .openapi('AllocationDecisionRequest');
+/** MUT-1952 (ADR-560): a held issue, as the owner and the accountant read it. */
+export const AllocationHoldSchema = z
+  .object({
+    heldKey: z.string().openapi({ description: "The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls." }),
+    docType: z.string(),
+    documentDate: z.string(),
+    currency: z.string(),
+    grossMinor: z.string().openapi({ description: 'The document total, minor units of `currency`, as an integer string (ADR-004).' }),
+    customerName: z.string().nullable(),
+    authorityMessage: z.string().nullable().openapi({ description: "The Tax Authority's own message, untranslated (Hebrew or English): shown behind \"Show original error\"." }),
+    status: z.enum(['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED', 'CANCELLED', 'ISSUED']).openapi({ description: "HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final." }),
+    decidedVia: z.enum(['OWNER', 'ACCOUNTANT']).nullable(),
+    decidedAt: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .openapi('AllocationHold');
+export const AllocationHoldListSchema = z.object({ holds: z.array(AllocationHoldSchema) }).openapi('AllocationHoldList');
+export const ClientAllocationHoldListSchema = z
+  .object({ holds: z.array(AllocationHoldSchema), canWrite: z.boolean().openapi({ description: 'Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY.' }) })
+  .openapi('ClientAllocationHoldList');
+export const AccountantHoldDecisionRequestSchema = z
+  .object({
+    choice: z.enum(['CONTINUE', 'CANCEL', 'FURTHER_OBJECTION']).openapi({ description: "CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review." }),
+  })
+  .openapi('AccountantHoldDecisionRequest');
+
 /** MUT-574 (ADR-553): an allocation-number check, as a draft (the More tool, the drawer, To review) or a saved expense. */
 const AllocationMinorSchema = z.string().regex(/^-?[0-9]{1,15}$/).openapi({ description: 'Minor units of the currency, as an integer string (ADR-004).' });
 export const AllocationCheckEntrySchema = z.enum(['more', 'expense', 'review']).openapi({ description: 'Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.' });

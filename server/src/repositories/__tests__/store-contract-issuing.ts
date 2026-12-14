@@ -204,6 +204,40 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       });
     });
 
+    describe('MUT-1952 (ADR-560): a held issue is kept for the accountant’s decision', () => {
+      const hold = (w: Awaited<ReturnType<typeof world>>, requestKey: string) => ({ organizationId: w.a.id, requestKey, docType: 'TAX_INVOICE', currency: 'ILS', documentDate: '2026-11-05', grossMinor: 708_000n, customerName: 'Acme', message: 'held', requestedByUserId: null });
+
+      it('keeps one hold per request key (the first), HELD, and never another profile’s', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const first = await store.issuing.saveAllocationHold(hold(w, requestKey), at(1));
+        const second = await store.issuing.saveAllocationHold({ ...hold(w, requestKey), message: 'again' }, at(2));
+        expect(first).toMatchObject({ status: 'HELD', grossMinor: 708_000n, customerName: 'Acme', decidedVia: null });
+        expect(second).toMatchObject({ id: first.id, message: 'held' });
+        expect(await store.issuing.allocationHold(w.b.id, requestKey)).toBeNull();
+        expect(await store.issuing.allocationHolds(w.a.id, ['HELD'], 10)).toMatchObject([{ requestKey }]);
+        expect(await store.issuing.allocationHolds(w.b.id, ['HELD'], 10)).toEqual([]);
+      });
+
+      it('a decision moves a hold only from the statuses it starts from, once, and names who decided', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        await store.issuing.saveAllocationHold(hold(w, requestKey), at(1));
+        const decision = { byUserId: w.user.id, via: 'ACCOUNTANT' as const };
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['REVIEW_REQUESTED'], to: 'CANCELLED', decision, at: at(2) })).toBeNull();
+        const approved = await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['HELD', 'REVIEW_REQUESTED'], to: 'CONTINUE_APPROVED', decision, at: at(3) });
+        expect(approved).toMatchObject({ status: 'CONTINUE_APPROVED', decidedVia: 'ACCOUNTANT', decidedByUserId: w.user.id });
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['HELD', 'REVIEW_REQUESTED'], to: 'CANCELLED', decision, at: at(4) })).toBeNull();
+        // Closing it as issued keeps the decision.
+        const issued = await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: at(5) });
+        expect(issued).toMatchObject({ status: 'ISSUED', decidedVia: 'ACCOUNTANT', decidedByUserId: w.user.id });
+        expect(await store.issuing.allocationHolds(w.a.id, ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED'], 10)).toEqual([]);
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.b.id, requestKey, from: ['ISSUED'], to: 'CANCELLED', decision, at: at(6) })).toBeNull();
+      });
+    });
+
     it('issues a tax invoice: number 1, its lines, and an Owed posted under the document', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -77,6 +77,8 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/external-invoices/{externalInvoiceId}/file',
   // MUT-571: whether the profile is connected to the Tax Authority.
   'GET /v1/issuing/tax-authority',
+  // MUT-1952 (ADR-560): the profile's issues the Tax Authority holds; an accountant reads them (the desk's own list is under /v1/clients).
+  'GET /v1/issuing/allocation-holds',
   'GET /v1/issuing/styles',
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.

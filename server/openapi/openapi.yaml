@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.431.0-mut1984
+  version: 1.432.0-mut1952
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3819,6 +3819,86 @@ components:
           maximum: 9999
       required:
         - decision
+    ClientAllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+        canWrite:
+          type: boolean
+          description: "Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY."
+      required:
+        - holds
+        - canWrite
+    AllocationHold:
+      type: object
+      properties:
+        heldKey:
+          type: string
+          description: "The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls."
+        docType:
+          type: string
+        documentDate:
+          type: string
+        currency:
+          type: string
+        grossMinor:
+          type: string
+          description: The document total, minor units of `currency`, as an integer string (ADR-004).
+        customerName:
+          type: string
+          nullable: true
+        authorityMessage:
+          type: string
+          nullable: true
+          description: "The Tax Authority's own message, untranslated (Hebrew or English): shown behind \"Show original error\"."
+        status:
+          type: string
+          enum:
+            - HELD
+            - REVIEW_REQUESTED
+            - CONTINUE_APPROVED
+            - CANCELLED
+            - ISSUED
+          description: HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final.
+        decidedVia:
+          type: string
+          nullable: true
+          enum:
+            - OWNER
+            - ACCOUNTANT
+            - null
+        decidedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - heldKey
+        - docType
+        - documentDate
+        - currency
+        - grossMinor
+        - customerName
+        - authorityMessage
+        - status
+        - decidedVia
+        - decidedAt
+        - createdAt
+    AccountantHoldDecisionRequest:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+            - CONTINUE
+            - CANCEL
+            - FURTHER_OBJECTION
+          description: "CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review."
+      required:
+        - choice
     MessageTemplateList:
       type: object
       properties:
@@ -20139,6 +20219,15 @@ components:
       required:
         - heldKey
         - choice
+    AllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+      required:
+        - holds
     UniformFileTransmission:
       type: object
       properties:
@@ -34253,7 +34342,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         profileId:
           type: string
           format: uuid
@@ -34378,7 +34467,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         turnstileToken:
           type: string
           minLength: 1
@@ -43029,6 +43118,113 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "VAT_PERIOD_STATE: the period is already confirmed; or CONFLICT with details.reason ASK_LIMIT (MUT-614)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: A client's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 50: each with the document's type, date, total, the client's customer and the Tax Authority's own message (untranslated). `canWrite` says whether this grant may decide (else the decision call answers 403 ACCOUNTANT_READ_ONLY). An ACTIVE grant on the profile, else 404. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientAllocationHoldList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds/{heldKey}/decision:
+    post:
+      tags:
+        - Issuing
+      summary: "Decide on a held allocation number: issue without one, cancel, or ask for a review"
+      description: "MUT-1952 (ADR-560): CONTINUE (from HELD or REVIEW_REQUESTED) approves issuing without a number: the hold becomes CONTINUE_APPROVED and the owner's client re-sends the issue (new key, `withoutAllocation.heldKey`), which tells the Tax Authority. CANCEL (from any open status) abandons the invoice at the Tax Authority. FURTHER_OBJECTION (from HELD) asks the Tax Authority for a review. CANCEL and FURTHER_OBJECTION are reported to the Tax Authority now, under the accountant's name: 422 ALLOCATION_DECISION_REFUSED with its text, 502 TAX_AUTHORITY_UNAVAILABLE (nothing changed; try again). 409 ALLOCATION_HOLD_STATE when the hold is not in a status the choice starts from (`status`); 409 PLAN_LIMIT on a plan without the connection. 403 READ_ONLY_PROFILE reason ACCOUNTANT_READ_ONLY without a writing grant. Needs the two-step sign-in where the issuing gate is on. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: heldKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountantHoldDecisionRequest"
+      responses:
+        "200":
+          description: The hold now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHold"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE, reason ACCOUNTANT_READ_ONLY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, no such hold, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: ALLOCATION_HOLD_STATE, PLAN_LIMIT or TAX_AUTHORITY_NOT_CONNECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "ALLOCATION_DECISION_REFUSED: the Tax Authority did not accept the choice"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: TAX_AUTHORITY_UNAVAILABLE
           content:
             application/json:
               schema:
@@ -58441,7 +58637,7 @@ paths:
       tags:
         - Issuing
       summary: Report the choice for a held allocation number
-      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, the owner reports CANCEL (abandon the invoice) or FURTHER_OBJECTION (ask for a hearing) to the Tax Authority, naming the held request by its Idempotency-Key. To issue without a number, send the issue again with a new key and `withoutAllocation.heldKey`; that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
+      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, CANCEL abandons the invoice at the Tax Authority, naming the held request by its Idempotency-Key (`heldKey` on the refusal). MUT-1952 (ADR-560): the owner may only CANCEL; FURTHER_OBJECTION (ask for a hearing) and issuing without a number are the profile's accountant's (403 ACCOUNTANT_DECISION_REQUIRED for the owner; POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision). Issuing without a number is the issue sent again with a new key and `withoutAllocation.heldKey` once the accountant approved (409 ACCOUNTANT_APPROVAL_REQUIRED before); that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
       security:
         - session: []
         - deviceSession: []
@@ -58481,6 +58677,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: The profile's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 20; `status=all` adds the decided ones. A hold appears the moment the issue answers 409 ALLOCATION_HELD (`heldKey` is its key), so a reload still finds it. `CONTINUE_APPROVED` means the accountant allowed issuing without a number: send the issue again with a new key and `withoutAllocation.heldKey`. `message` is the Tax Authority's own text (untranslated). 404 when this server has no Tax Authority connection configured."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - open
+              - all
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHoldList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

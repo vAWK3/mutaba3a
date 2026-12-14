@@ -3920,6 +3920,35 @@ model AllocationGrant {
   @@map("allocation_grants")
 }
 
+/// MUT-1952 (ADR-560): an issue the Tax Authority held for its allocation number, kept the moment it answers `held`, on its own
+/// connection (the issue's transaction rolled back). It is what the accountant's desk lists and decides on: issue without a number,
+/// cancel, or ask the Tax Authority for a review. `status`: HELD, REVIEW_REQUESTED, CONTINUE_APPROVED, CANCELLED, ISSUED. The
+/// summary (type, date, total, client's name) is shown to the accountant; `message` is the Tax Authority's own text, never logged.
+/// No foreign keys (purged with its profile); the user ids are plain ids.
+model AllocationHold {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @db.Uuid
+  /// The held issue's Idempotency-Key (`heldKey` on the refusal and in the decision calls).
+  requestKey        String    @db.VarChar(128)
+  docType           String    @db.VarChar(32)
+  currency          String    @db.VarChar(3)
+  documentDate      String    @db.VarChar(10)
+  grossMinor        BigInt
+  customerName      String?   @db.VarChar(200)
+  message           String?   @db.VarChar(2000)
+  status            String    @db.VarChar(24)
+  requestedByUserId String?   @db.Uuid
+  decidedByUserId   String?   @db.Uuid
+  /// OWNER or ACCOUNTANT.
+  decidedVia        String?   @db.VarChar(12)
+  decidedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, status, createdAt])
+  @@map("allocation_holds")
+}
+
 /// MUT-1970 (ADR-557): a profile's business identity version (Business details and the profile's address). Moves by one
 /// on every change, in the writer's transaction; absent = 0. No foreign key: purged with the profile.
 model BusinessIdentityVersion {
