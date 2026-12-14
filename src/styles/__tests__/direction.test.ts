@@ -116,8 +116,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/invoicing/UniformFileSend.tsx': { ltr: 1 }, // MUT-1321: the sent range's dates
 
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
-  // MUT-643: + the refund reference.
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 5, auto: 2 },
+  // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 6, auto: 2 },
   'src/hosted/components/issuing/RateOverridePopover.tsx': { ltr: 1 }, // MUT-1868: the rate is typed digits
   'src/hosted/components/issuing/ShekelEquivalent.tsx': { auto: 1 }, // MUT-1868: the rate row mixes a word, digits and a date
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
