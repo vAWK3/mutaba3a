@@ -6668,3 +6668,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/__tests__/malafat-brand-pack.test.ts` (MUT-1740, flag on): the pack's address no longer counts (address missing); after the address is written through MTB3A every language prints it, with the pack's contacts, style and footer.
 - `server/src/__tests__/routes-partner-business-identity-prisma.test.ts` (test:db): the version and events in the writers' transactions on Postgres; the cursor's delivery stamp; the lag count; a disconnected app gets nothing; provisioning with details. Ran against a scratch DB (migration applied, `prisma migrate diff` clean); also `prisma-account-purge-catalog.test.ts`.
 - Updated: `routes-mthool-partner.test.ts`, `routes.test.ts` (optional scopes), `store-guard.test.ts` (operator list), `routes-one-business-identity.test.ts` (drift answer).
+
+## Next step after money, portal (MUT-1957 T2, ADR-558)
+- `src/hosted/data/__tests__/nextStep.test.ts`: card kind per state (NONE and no answer show none), the WAITS lines and MUT-1952 reason keys, the place links, closed-list analytics properties (no amount, name, number or id), the Issue answer.
+- `src/hosted/components/__tests__/NextStepResult.test.tsx`: ISSUED, OFFER (Later, Issue through Issue all, Issue opening the issue flow, a refused Issue), WAITS (To issue, tax invoice first, Without document link, a refusal message), NEEDS_CUSTOMER (the seam), NONE, the one-button footer.
+- `RecordPaymentDrawer.nextStep.test.tsx`, `SettleClientDrawerApply.test.tsx`, `IncomeCaptureDrawer.test.tsx`, `RecordPaymentDrawer.bundleReceipt.test.tsx`, `DocumentsDue.test.tsx`: each money-in path ends in the card; a dollar owed gets the control; the setting travels as `offerAfterSaving`; the control left on sends no `issue`.
+- Release-QA: `portal.income-next-step.*` (8 scenarios, written, not run).

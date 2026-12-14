@@ -144,7 +144,7 @@ describe('RecordPaymentDrawer (MUT-133)', () => {
     await user.click(save());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     const post = api.calls.find((c) => c.method === 'POST')!;
-    expect(post.body).toEqual({ amount: '5000.00', paidAt: '2026-10-14', method: 'CASH' });
+    expect(post.body).toEqual({ amount: '5000.00', paidAt: '2026-10-14', method: 'CASH', offerAfterSaving: false });
     expect(post.headers.get('Idempotency-Key')).toBeTruthy();
     expect(onSettled.mock.calls[0][0].receivable.status).toBe('PAID');
     const toast = screen.getByTestId('toast-live');

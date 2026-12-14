@@ -15,7 +15,7 @@ import { SettleClientDrawer, type SettleClientDrawerProps } from '../SettleClien
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
 const issuing = vi.hoisted(() => ({ value: { canIssue: false, defaultPreference: 'ON_PAYMENT' as string } }));
-vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value }));
+vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value, useIssueAfterSave: () => ({ offer: true, exempt: false, defaultPreference: 'ON_PAYMENT' }) }));
 
 const C1 = CUSTOMERS[0].id;
 const P1 = PROJECTS[0].id;
@@ -165,7 +165,7 @@ describe('SettleClientDrawer, apply mode (MUT-412)', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     const [post] = posts();
     expect(post!.headers.get('Idempotency-Key')).toBeTruthy();
-    expect(post!.body).toEqual({ allocations: [{ receivableId: A, amount: '3000.00' }] });
+    expect(post!.body).toEqual({ allocations: [{ receivableId: A, amount: '3000.00' }], offerAfterSaving: true });
     expect(trackPortal).toHaveBeenCalledWith('payment_applied', { entries: 1, surface: 'portal' });
     expect(await screen.findByText(/Applied · .*3,000\.00.* · 1 entry/)).toBeInTheDocument();
     expect(useSavedFlashStore.getState().pending).toMatchObject({ kind: 'owed', ids: [MONEY] });
@@ -198,8 +198,32 @@ describe('SettleClientDrawer, apply mode (MUT-412)', () => {
     expect(screen.getByTestId('settle-issue')).toBeChecked();
     await user.click(screen.getByRole('button', { name: /Apply/ }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-    expect(posts()[0]!.body).toMatchObject({ issue: true });
+    expect(posts()[0]!.body).toMatchObject({ offerAfterSaving: true });
+    expect(posts()[0]!.body).not.toHaveProperty('issue');
     expect(await screen.findByText(/October fees · /)).toBeInTheDocument();
+  });
+
+  it('MUT-1957: a dollar payment gets the document control too (no shekel gate: the pack decides)', async () => {
+    issuing.value = { canIssue: true, defaultPreference: 'ON_PAYMENT' };
+    stub({ owed: () => [OCT] });
+    open({ currency: 'USD' as Currency, currencies: ['USD'] as Currency[], applyPaymentId: undefined });
+    await screen.findAllByTestId('settle-client-row');
+    expect(screen.getByTestId('settle-issue')).toBeChecked();
+  });
+
+  it('MUT-1957: the drawer becomes the result card when the server answers a next step, and closes from its Close', async () => {
+    issuing.value = { canIssue: true, defaultPreference: 'PAYMENT_REQUEST_FIRST' };
+    const next = { state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why: 'LATER', reason: null, canSkip: null };
+    stub({ owed: () => [OCT], apply: () => json({ payment: { id: MONEY }, receivables: [OCT], issues: [], next }, 201) });
+    const { user, onSaved } = open();
+    await screen.findAllByTestId('settle-client-row');
+    await user.click(screen.getByRole('button', { name: /Apply/ }));
+    expect(await screen.findByRole('link', { name: 'Waits in To issue' })).toBeInTheDocument();
+    expect(screen.queryByTestId('settle-client-form')).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('next-step-done'));
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(trackPortal).toHaveBeenCalledWith('money_next_step_shown', expect.objectContaining({ path: 'apply', state: 'waits', place: 'to_issue', why: 'later', preference: 'payment_request_first' }));
   });
 
   it('money a document already stands on shows no document control and sends no issue', async () => {
