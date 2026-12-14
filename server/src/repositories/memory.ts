@@ -91,6 +91,7 @@ import type {
   IssuedDocumentRecord,
   IssuedDocumentNoteRepository,
   AllocationGrantRecord,
+  AllocationHoldRecord,
   IssuedDocumentClearanceRecord,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
@@ -688,6 +689,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
   /** MUT-1953: granted allocation numbers by `organizationId:requestKey`. Outside the snapshot (a rollback never takes back a Tax Authority answer). */
   private readonly allocationGrants = new Map<string, AllocationGrantRecord>();
+  private readonly allocationHolds = new Map<string, AllocationHoldRecord>();
   private readonly cancellationCounters = new Map<string, number>();
   private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
@@ -2516,6 +2518,30 @@ export class MemoryLedgerStore implements LedgerStore {
       const kept = this.allocationGrants.get(key) ?? { ...grant, id: randomUUID(), createdAt: at };
       this.allocationGrants.set(key, kept);
       return { ...kept };
+    },
+    saveAllocationHold: async (hold, at) => {
+      const key = `${hold.organizationId}:${hold.requestKey}`;
+      const kept = this.allocationHolds.get(key) ?? { ...hold, id: randomUUID(), status: 'HELD' as const, decidedByUserId: null, decidedVia: null, decidedAt: null, createdAt: at };
+      this.allocationHolds.set(key, kept);
+      return { ...kept };
+    },
+    allocationHold: async (organizationId, requestKey) => {
+      const h = this.allocationHolds.get(`${organizationId}:${requestKey}`);
+      return h ? { ...h } : null;
+    },
+    allocationHolds: async (organizationId, statuses, limit) =>
+      [...this.allocationHolds.values()]
+        .filter((h) => h.organizationId === organizationId && statuses.includes(h.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((h) => ({ ...h })),
+    decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
+      const key = `${organizationId}:${requestKey}`;
+      const h = this.allocationHolds.get(key);
+      if (!h || !from.includes(h.status)) return null;
+      const next = { ...h, status: to, ...(decision ? { decidedByUserId: decision.byUserId, decidedVia: decision.via, decidedAt: at } : {}) };
+      this.allocationHolds.set(key, next);
+      return { ...next };
     },
     orphanedAllocationGrants: async (before, limit) =>
       [...this.allocationGrants.values()]

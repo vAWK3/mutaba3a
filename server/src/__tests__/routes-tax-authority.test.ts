@@ -245,7 +245,7 @@ describe('allocation numbers (MUT-572)', () => {
     expect(await h.store.issuing.orphanedAllocationGrants(new Date(Date.now() + 86_400_000 * 365), 10)).toEqual([]);
   });
 
-  it('AC2: a held number offers the choices; the choice is reported; "continue" issues without a number', async () => {
+  it('AC2 (MUT-1952, ADR-560): a held number answers with its key and the owner\'s one choice; the owner cancels, and neither a hearing nor "continue" is the owner\'s', async () => {
     const { h, client } = harness();
     const w = await profile(h);
     await connect(h, w.on);
@@ -253,21 +253,19 @@ describe('allocation numbers (MUT-572)', () => {
     const heldKey = idem();
     const held = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...heldKey }));
     expect(held.status).toBe(409);
-    expect((await read(held)).error.details).toMatchObject({ reason: 'ALLOCATION_HELD', choices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'] });
+    expect((await read(held)).error.details).toMatchObject({ reason: 'ALLOCATION_HELD', choices: ['CANCEL'], accountantChoices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], heldKey: heldKey['idempotency-key'] });
     const objection = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'FURTHER_OBJECTION' }, w.on));
-    expect(objection.status).toBe(204);
+    expect(objection.status).toBe(403);
     const continued = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00', { withoutAllocation: { heldKey: heldKey['idempotency-key'] } }), { ...w.on, ...idem() }));
-    expect(continued.status, await continued.clone().text()).toBe(201);
-    const doc = await read(continued);
-    expect(doc).toMatchObject({ number: 1, allocationNumber: null });
+    expect(continued.status).toBe(409);
+    const cancelled = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'CANCEL' }, w.on));
+    expect(cancelled.status).toBe(204);
     const heldId = client.approvals[0]!.request.invoiceId;
     // 2026-12-13 (sandbox error 446): every decision names the person, as the Approval does.
     const who = client.approvals[0]!.request.userName;
     expect(who).toBeTruthy();
-    expect(client.decisions).toEqual([
-      { choice: 'FURTHER_OBJECTION', invoiceId: heldId, userName: who },
-      { choice: 'CONTINUE', invoiceId: heldId, userName: who },
-    ]);
+    expect(client.decisions).toEqual([{ choice: 'CANCEL', invoiceId: heldId, userName: who }]);
+    // The accountant's side (hearing, issue without a number) is in routes-client-allocation-holds.test.ts.
   });
 
   it("a decision the Tax Authority refuses says why (2026-12-13: error 446 was hidden as a null message)", async () => {

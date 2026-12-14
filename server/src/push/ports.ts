@@ -48,6 +48,12 @@ export interface PushRequest {
    * the person into the row's `clientEventId`, so a re-run of the same send lands once. Default: today (UTC).
    */
   eventKey?: string;
+  /**
+   * MUT-1984 (ADR-559): pushes with the same key replace each other on the phone (FCM `collapse_key` and the Android
+   * notification `tag`, APNs `apns-collapse-id`): quick follow-ups in one conversation are one notification that updates
+   * in place. A key is opaque (an id), at most 64 bytes; never a name or text.
+   */
+  collapseKey?: string;
 }
 
 export interface PushDelivery {
@@ -56,6 +62,8 @@ export interface PushDelivery {
   title: string;
   body: string;
   data: Readonly<Record<string, string>>;
+  /** MUT-1984: see PushRequest.collapseKey. */
+  collapseKey?: string;
 }
 
 /** `invalid_token`: the platform says this token is gone for good (uninstalled, rotated): drop it. */
