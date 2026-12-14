@@ -880,7 +880,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.435.0-mut1990';
+export const API_VERSION = '1.436.0-mut1714';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1306,6 +1306,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       events: threadEvents,
       logger: deps.logger,
       dispatchSoon: dispatchThreadsSoon,
+      storage: deps.attachments ?? null,
+      urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+      scanning: scanOn,
     }),
   );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.

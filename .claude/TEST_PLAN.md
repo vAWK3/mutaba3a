@@ -6688,3 +6688,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `routes-suppliers.test.ts`: the route, `q`, cursors (own envelope), 422s, an accountant's counts.
 - Route matrices and `firm-roles.test.ts` list the new read.
 - No release-qa flow: `ios.expenses.tabs-suppliers` (MUT-1991).
+
+## File on a conversation message, server (MUT-1714)
+- `store-contract-thread-files.ts` (Memory and Postgres): start, complete once, attach in the message's transaction (not READY, someone else's, another thread's, unknown, second message: refused and nothing written), files of a thread by message, unsent files before a cut-off and their delete, the scan claim and verdict over the table.
+- `routes-accountant-thread-files.test.ts`: both sides start, complete and send; the receipt rules (type, 10 MB, name); stranger and other profile 404; block 403; ended 409; no bucket 503; UPLOAD_INCOMPLETE and UPLOAD_MISMATCH; text or a file; Idempotency-Key replay; scan gate (checking, ready, blocked, quarantine); unsent file visible to its uploader only; daily prune; audit ids only; records file and its bytes route (owner and co-owner, stranger 404); the switch off.
+- `routes-usage-prune.test.ts`, `store-guard.test.ts`, `route-security.test.ts`, `analytics-taxonomy.test.ts` (2.157.0 pin) updated.
+- No release-qa flow here: `portal.conversations.attach-file-both-ways` (MUT-1999) and `ios.conversations.attach-photo` (MUT-2000).
+

@@ -273,6 +273,14 @@ export const STORE_ACCESS: StoreAccess = {
     accountantMessagesOf: 'sessionOnly',
     getConversationMessage: 'sessionOnly',
     accountantConversationLog: 'sessionOnly',
+    // MUT-1714: the file on a message. A participant's own (the route checks the thread through the policy first); the
+    // unsent files' prune is the daily job's (unguarded base store).
+    startThreadFile: 'sessionOnly',
+    getThreadFile: 'sessionOnly',
+    completeThreadFile: 'sessionOnly',
+    threadFilesOf: 'sessionOnly',
+    unsentThreadFilesBefore: 'operator',
+    deleteUnsentThreadFile: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their

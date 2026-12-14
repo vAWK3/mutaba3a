@@ -8875,6 +8875,8 @@ export const UsagePruneSummarySchema = z
     booksCheckReceiptFiles: z.number().int().optional(),
     /** MUT-1224: moments ledger rows older than the same 13 months. Additive since 1.300.0-mut1224. */
     momentEvents: z.number().int().optional(),
+    /** MUT-1714: files uploaded to a conversation and never sent, removed after 24 hours. Additive since 1.436.0-mut1714. */
+    threadFiles: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
 

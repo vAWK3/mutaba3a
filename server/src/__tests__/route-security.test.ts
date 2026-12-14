@@ -375,6 +375,10 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/threads/{id}',
   'POST /v1/threads/{id}/messages',
   'POST /v1/threads/{id}/seen',
+  // MUT-1714: the file on a message.
+  'POST /v1/threads/{id}/files',
+  'POST /v1/threads/{id}/files/{fileId}/complete',
+  'GET /v1/threads/{id}/files/{fileId}/download',
   'POST /v1/me/accountant-message-blocks/{accountantUserId}',
   'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
   'GET /v1/clients/threads',
@@ -382,6 +386,9 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/threads',
   'POST /v1/clients/{profileId}/threads/{id}/messages',
   'POST /v1/clients/{profileId}/threads/{id}/seen',
+  'POST /v1/clients/{profileId}/threads/{id}/files',
+  'POST /v1/clients/{profileId}/threads/{id}/files/{fileId}/complete',
+  'GET /v1/clients/{profileId}/threads/{id}/files/{fileId}/download',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -502,7 +509,7 @@ const FX_OPERATIONS = ['GET /v1/fx-rates'];
 const ENTRIES_OPERATIONS = ['GET /v1/entries', 'GET /v1/profile-entries'];
 
 /** MUT-325: Download my records, signed in — session-only, on the profile named by X-Mutaba3a-Profile. MUT-314: a period download's mint, likewise. */
-const RECORDS_EXPORT_OPERATIONS = ['GET /v1/records-export', 'GET /v1/records-export/receipts/{receiptId}', 'GET /v1/period-downloads/ticket'];
+const RECORDS_EXPORT_OPERATIONS = ['GET /v1/records-export', 'GET /v1/records-export/receipts/{receiptId}', 'GET /v1/records-export/conversation-files/{fileId}', 'GET /v1/period-downloads/ticket'];
 
 /** MUT-175: portal Reports' activity summary — it reads a profile's expenses too, so it is session-only like /v1/summaries/expenses. */
 // MUT-447: the verdict reads across a person's profiles (session-only, person-level, like GET /v1/entries).

@@ -142,6 +142,8 @@ export const PURGE_PROFILE_TABLES = [
   // also ON DELETE CASCADE; kept originals are under the profile's prefix.
   'invoice_copy_emails',
   'invoice_copy_addresses',
+  // MUT-1714: the files on conversation messages (before their threads; also ON DELETE CASCADE; the bytes are under the profile's prefix).
+  'support_message_files',
   // MUT-1240: support threads asked from inside the deleted profile (their messages cascade; also ON DELETE CASCADE).
   'support_threads',
   // MUT-1725 (ADR-512 d5): who wrote or amended each row in the deleted client book (also ON DELETE CASCADE). Rows the
@@ -252,6 +254,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_threads.userId': 'delete',
   'support_threads.ownerId': 'anonymize',
   'support_messages.authorUserId': 'anonymize',
+  // MUT-1714: who uploaded a file on a message; the file stays with its thread, naming no one (SET NULL).
+  'support_message_files.uploadedByUserId': 'anonymize',
   'support_thread_views.operatorUserId': 'delete',
   // MUT-1711 / MUT-1245: an operator's or member's thread read marks go with them; a call they offered, and the counterparty of an
   // accountant thread, stay on the surviving thread without their id (SET NULL).

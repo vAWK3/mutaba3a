@@ -54,7 +54,7 @@ export type SupplierCreditEvent = 'supplier_credit_suggested' | 'supplier_credit
  */
 export type MalafatIssuingEvent = 'malafat_fix_opened' | 'malafat_setup_returned';
 
-/** MUT-1712 (contract 2.107.0, epic MUT-1403; MUT-1732 adds accountant_thread_started, 2.108.0): accountant-client conversations. Closed lists and booleans only; never the text, a name or an id. */
+/** MUT-1712 (contract 2.107.0, epic MUT-1403; MUT-1732 adds accountant_thread_started, 2.108.0): accountant-client conversations. Closed lists and booleans only; never the text, a name or an id. MUT-1714 (contract 2.157.0): accountant_thread_message_sent gains has_file (boolean), sent by the conversation drawer with MUT-1999. */
 export type AccountantThreadEvent = 'accountant_thread_opened' | 'accountant_thread_message_sent' | 'accountant_thread_blocked' | 'accountant_thread_started';
 
 /** MUT-1615 (contract 2.94.0, epic MUT-1611): the letterhead picker. Closed lists and booleans only; never an image or the signer's name. */

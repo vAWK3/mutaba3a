@@ -1,4 +1,5 @@
-import type { JsonObject, UserLocale } from '../repositories/ports.js';
+import type { AttachmentStatus } from '../attachments/rules.js';
+import type { JsonObject, ScanState, UserLocale } from '../repositories/ports.js';
 import type { SupportPriorityLevel } from './clock.js';
 import type { SupportCategory } from './priority.js';
 import type { SupportSettingsRecord } from './settings.js';
@@ -94,6 +95,45 @@ export interface NewConversationThread {
   locale: UserLocale;
   channel: SupportChannel;
   at: Date;
+}
+
+/**
+ * MUT-1714 (ADR-508 amendment): the file on a conversation message. One per message (`messageId`, null until sent). The
+ * name is personal data: it is never logged and never in an audit row.
+ */
+export interface SupportMessageFileRecord extends ScanState {
+  id: string;
+  threadId: string;
+  organizationId: string;
+  messageId: string | null;
+  uploadedByUserId: string | null;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  status: AttachmentStatus;
+  createdAt: Date;
+  completedAt: Date | null;
+}
+
+export interface NewSupportMessageFile {
+  id: string;
+  threadId: string;
+  organizationId: string;
+  uploadedByUserId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  at: Date;
+}
+
+/** MUT-1714: the file named on a message is not one this person uploaded to this thread and left unsent (the write is rolled back). */
+export class ThreadFileUnavailable extends Error {
+  constructor() {
+    super('The file cannot be attached to this message');
+    this.name = 'ThreadFileUnavailable';
+  }
 }
 
 /** MUT-1711: a conversation message with its thread (the old client routes read these: GET /v1/me/accountant-messages). */
@@ -298,7 +338,7 @@ export interface SupportRepository {
    */
   listForAccountant(input: { accountantUserId: string; organizationIds: readonly string[]; limit: number; after: { unread: boolean; lastMessageAt: Date; id: string } | null }): Promise<AccountantInboxRow[]>;
   /** One transaction: the message (with its id when given), the thread's last-message time, and the writer's read. Null when the thread is gone. */
-  appendConversationMessage(input: { threadId: string; message: NewSupportMessage & { id?: string }; writerUserId: string | null }): Promise<{ thread: ConversationThreadRecord; message: SupportMessageRecord } | null>;
+  appendConversationMessage(input: { threadId: string; message: NewSupportMessage & { id?: string }; writerUserId: string | null; fileId?: string | undefined }): Promise<{ thread: ConversationThreadRecord; message: SupportMessageRecord } | null>;
   /** Moves this person's read of the thread forward to `at` (never back). */
   markRead(input: { threadId: string; userId: string; at: Date }): Promise<void>;
   /** This person's reads of these threads. */
@@ -314,4 +354,22 @@ export interface SupportRepository {
    * last message before it, oldest first. No text.
    */
   accountantConversationLog(input: { accountantUserId: string; since: Date }): Promise<ConversationLogRow[]>;
+
+  // ---- MUT-1714 (ADR-508 amendment): the file on a message ----
+
+  /** A PENDING_UPLOAD file in this thread (its key is the caller's: `threadFileStorageKey`). */
+  startThreadFile(input: NewSupportMessageFile): Promise<SupportMessageFileRecord>;
+  /** One file by id (any thread: the caller checks `threadId`); null when none. */
+  getThreadFile(id: string): Promise<SupportMessageFileRecord | null>;
+  /**
+   * PENDING_UPLOAD to READY with the verified object's generation, the scan clock started. Idempotent once READY. Null
+   * when the file is not in this thread.
+   */
+  completeThreadFile(input: { threadId: string; id: string; generation: string | null; at: Date }): Promise<SupportMessageFileRecord | null>;
+  /** The files on this thread's messages, by message id. */
+  threadFilesOf(threadId: string): Promise<Map<string, SupportMessageFileRecord>>;
+  /** Files never sent, created before `before`, oldest first (the daily prune removes them). */
+  unsentThreadFilesBefore(before: Date, limit: number): Promise<SupportMessageFileRecord[]>;
+  /** Deletes an unsent file's row; true when it was there and still unsent. */
+  deleteUnsentThreadFile(id: string): Promise<boolean>;
 }

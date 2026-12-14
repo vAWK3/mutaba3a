@@ -62,6 +62,11 @@ export function receiptStorageKey(organizationId: string, receiptId: string): st
   return `org/${organizationId}/expense-receipts/${receiptId}`;
 }
 
+/** MUT-1714: the file on a conversation message: same bucket, its own prefix under the profile's, ids only (never the name). */
+export function threadFileStorageKey(organizationId: string, fileId: string): string {
+  return `org/${organizationId}/thread-files/${fileId}`;
+}
+
 /**
  * MUT-503 (D5): where a moved receipt's object goes on its new profile. A key of its own per move (`nonce`), so two
  * moves of one receipt never write the same object and the loser's clean-up can't delete the winner's file. Still

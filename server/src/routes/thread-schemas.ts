@@ -1,9 +1,21 @@
 import { z } from '@hono/zod-openapi';
 import { CONVERSATION_BODY_MAX } from '../support/threads.js';
+import { AttachmentDownloadSchema, AttachmentMimeTypeSchema, ReceiptDownloadQuerySchema, SignedUploadSchema } from '../schemas.js';
 
 /** MUT-1711 (MUT-1427 S1, ADR-508): the request and response shapes of accountant-client conversations. Since 1.381.0-mut1711. */
 const Iso = z.string().datetime();
 const Uuid = z.string().uuid();
+
+/** MUT-1714 (S4a, ADR-508 amendment): the file on a message. `checking` until the scan says clean; `blocked` when it did not. */
+export const ThreadFileSchema = z
+  .object({
+    id: Uuid,
+    filename: z.string(),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int(),
+    state: z.enum(['checking', 'ready', 'blocked']).openapi({ description: 'ready: the other side can open it (GET …/files/{fileId}/download). checking: not scanned yet. blocked: the scan refused it; it is never served.' }),
+  })
+  .openapi('ThreadFile');
 
 export const ThreadMessageSchema = z
   .object({
@@ -11,8 +23,9 @@ export const ThreadMessageSchema = z
     from: z.enum(['client', 'accountant']).openapi({ description: 'client = an owner of the profile; accountant = the accountant.' }),
     mine: z.boolean().openapi({ description: 'The caller wrote it.' }),
     authorName: z.string().nullable().openapi({ description: "The accountant's name when they wrote it; null for a client's message." }),
-    body: z.string(),
+    body: z.string().openapi({ description: 'May be empty when the message carries a file.' }),
     createdAt: Iso,
+    file: ThreadFileSchema.nullable().openapi({ description: 'MUT-1714: the one file on the message, or null. Since 1.436.0-mut1714.' }),
     broadcast: z.boolean().optional().openapi({ description: "The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client." }),
   })
   .openapi('ThreadMessage');
@@ -79,7 +92,14 @@ export const ClientThreadMessageParamSchema = z.object({
 });
 export const AccountantBlockParamSchema = z.object({ accountantUserId: Uuid.openapi({ param: { name: 'accountantUserId', in: 'path' } }) });
 
-export const ThreadMessageRequestSchema = z.object({ body: z.string().trim().min(1).max(CONVERSATION_BODY_MAX) }).openapi('ThreadMessageRequest');
+const MESSAGE_FIELDS = {
+  body: z.string().trim().max(CONVERSATION_BODY_MAX).default('').openapi({ description: 'Required unless `fileId` is given.' }),
+  fileId: Uuid.optional().openapi({ description: 'MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714.' }),
+};
+const NEEDS_TEXT_OR_FILE = (m: { body: string; fileId?: string | undefined }) => m.body.length > 0 || m.fileId !== undefined;
+const NEEDS_TEXT_OR_FILE_MESSAGE = { message: 'A message needs text or a file', path: ['body'] };
+
+export const ThreadMessageRequestSchema = z.object(MESSAGE_FIELDS).refine(NEEDS_TEXT_OR_FILE, NEEDS_TEXT_OR_FILE_MESSAGE).openapi('ThreadMessageRequest');
 
 /** MUT-1952 / MUT-1984 (ADR-559): a client's message that asks the accountant for help with a refused issue. */
 export const AskForHelpSchema = z
@@ -89,9 +109,13 @@ export const AskForHelpSchema = z
   })
   .openapi('AskForHelp');
 
-export const ClientThreadMessageRequestSchema = ThreadMessageRequestSchema.extend({
-  help: AskForHelpSchema.optional().openapi({ description: 'Marks the message as an Ask for help on a refused or held issue: the accountant\'s push goes at once, even in quiet hours. Their mail still follows quiet hours.' }),
-}).openapi('ClientThreadMessageRequest');
+export const ClientThreadMessageRequestSchema = z
+  .object({
+    ...MESSAGE_FIELDS,
+    help: AskForHelpSchema.optional().openapi({ description: 'Marks the message as an Ask for help on a refused or held issue: the accountant\'s push goes at once, even in quiet hours. Their mail still follows quiet hours.' }),
+  })
+  .refine(NEEDS_TEXT_OR_FILE, NEEDS_TEXT_OR_FILE_MESSAGE)
+  .openapi('ClientThreadMessageRequest');
 
 export const ThreadWriteResponseSchema = z
   .object({
@@ -101,3 +125,20 @@ export const ThreadWriteResponseSchema = z
   .openapi('ThreadWriteResponse');
 
 export const AccountantBlockSchema = z.object({ accountantUserId: Uuid, blocked: z.boolean() }).openapi('AccountantBlock');
+
+/** MUT-1714: start a file upload; the same rules as a receipt (pdf, jpeg, png, 10 MB, a safe name). */
+export const ThreadFileUploadRequestSchema = z
+  .object({ filename: z.string().min(1).max(200), mimeType: AttachmentMimeTypeSchema, sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024) })
+  .strict()
+  .openapi('ThreadFileUploadRequest');
+
+export const ThreadFileUploadResponseSchema = z.object({ file: ThreadFileSchema, upload: SignedUploadSchema }).openapi('ThreadFileUploadResponse');
+
+export const ThreadFileParamSchema = z.object({ id: Uuid.openapi({ param: { name: 'id', in: 'path' } }), fileId: Uuid.openapi({ param: { name: 'fileId', in: 'path' } }) });
+export const ClientThreadFileParamSchema = z.object({
+  profileId: Uuid.openapi({ param: { name: 'profileId', in: 'path' } }),
+  id: Uuid.openapi({ param: { name: 'id', in: 'path' } }),
+  fileId: Uuid.openapi({ param: { name: 'fileId', in: 'path' } }),
+});
+export const ThreadFileDownloadQuerySchema = ReceiptDownloadQuerySchema.pick({ disposition: true });
+export const ThreadFileDownloadSchema = AttachmentDownloadSchema;

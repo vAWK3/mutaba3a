@@ -41,6 +41,7 @@ import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
 import { MemorySupport } from './memory-support.js';
+import type { SupportMessageFileRecord } from '../support/records.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -4744,18 +4745,21 @@ export class MemoryLedgerStore implements LedgerStore {
   private scanRowsOf(kind: ScanKind): ScanRow[] {
     if (kind === 'attachment') return [...this.files.values()];
     if (kind === 'expense_receipt') return [...this.expReceipts.values()];
+    if (kind === 'thread_file') return this.support.threadFileRows();
     return this.incomeInvoices.allRows();
   }
 
   private scanRow(kind: ScanKind, id: string): ScanRow | undefined {
     if (kind === 'attachment') return this.files.get(id);
     if (kind === 'expense_receipt') return this.expReceipts.get(id);
+    if (kind === 'thread_file') return this.support.threadFileRow(id);
     return this.incomeInvoices.row(id);
   }
 
   /** A file row's bytes are live: READY and not deleted; MUT-507: an inbox item while TO_REVIEW or APPROVED. */
   private scanLive(kind: ScanKind, r: ScanRow): boolean {
     if (kind === 'income_invoice') return INCOME_INVOICE_LIVE_STATUSES.includes((r as IncomeInvoiceRecord).status);
+    if (kind === 'thread_file') return (r as SupportMessageFileRecord).status === 'READY';
     const f = r as AttachmentRecord | ExpenseReceiptRecord;
     return f.status === 'READY' && !f.deletedAt;
   }
@@ -10274,8 +10278,8 @@ function assertBillColumns(b: BillRecord): void {
 }
 
 /** MUT-507: the scan's three kinds, in claim order. */
-const SCAN_KINDS: readonly ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice'];
-type ScanRow = AttachmentRecord | ExpenseReceiptRecord | IncomeInvoiceRecord;
+const SCAN_KINDS: readonly ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice', 'thread_file'];
+type ScanRow = AttachmentRecord | ExpenseReceiptRecord | IncomeInvoiceRecord | SupportMessageFileRecord;
 
 function scanTargetOf(kind: ScanTarget['kind'], r: ScanRow, now: Date): ScanTarget {
   return { kind, id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: r.objectGeneration ?? null, scanAttempts: r.scanAttempts ?? 0, scanQueuedAt: r.scanQueuedAt ?? now, filename: r.filename };

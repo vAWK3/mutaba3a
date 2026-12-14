@@ -56,7 +56,8 @@ export interface RecordsFileHeader {
 export interface ExportedConversation {
   profileId: string;
   accountantName: string | null;
-  messages: Array<{ from: 'client' | 'accountant'; mine: boolean; authorName: string | null; body: string; createdAt: string }>;
+  /** MUT-1714: `file` is the message's file (its bytes from GET /v1/records-export/conversation-files/{id}); absent without one. */
+  messages: Array<{ from: 'client' | 'accountant'; mine: boolean; authorName: string | null; body: string; createdAt: string; file?: { id: string; filename: string } }>;
 }
 
 /** One run of one field's entries; a field's pages arrive together, fields in `SNAPSHOT_FIELDS` order. */

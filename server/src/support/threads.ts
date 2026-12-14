@@ -11,7 +11,7 @@ import { CLIENT_NOTICE_WINDOW_MS, clientNoticePlan, type NoticePlan } from './ki
 import { checkNotBlocked, checkRate, checkStarterCadence, startsConversation, type ThreadLimiters } from './kinds/accountant-rules.js';
 import type { ThreadEvents } from './kinds/events.js';
 import type { ThreadAccess, ThreadSide } from './kinds/policy.js';
-import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } from './records.js';
+import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportChannel, type SupportMessageRecord } from './records.js';
 
 /**
  * MUT-1711 (MUT-1427 S1, ADR-508): the conversation service, the generalised open / write / read of the support thread
@@ -109,17 +109,28 @@ export async function findPairThread(deps: ThreadDeps, input: { accountantUserId
   return thread;
 }
 
+/** MUT-1714: `fileId` is a READY file this person uploaded to this thread and has not sent; `body` may then be empty. */
+export interface WriteInput {
+  userId: string;
+  body: string;
+  now: Date;
+  requestId: string | null;
+  retryAfter: (seconds: number) => void;
+  help?: AskForHelp;
+  fileId?: string | undefined;
+}
+
 export async function writeInThread(
   deps: ThreadDeps,
   thread: ConversationThreadRecord,
   access: ThreadAccess,
-  input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void; help?: AskForHelp },
+  input: WriteInput,
 ): Promise<WriteResult> {
   if (access.write === 'ended') throw new ApiError('THREAD_ENDED', 'This conversation has ended');
   return access.side === 'accountant' ? accountantWrites(deps, thread, input) : clientWrites(deps, thread, input);
 }
 
-async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void }): Promise<WriteResult> {
+async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: WriteInput): Promise<WriteResult> {
   const owners = await clientSideOf(deps.resolver, thread.organizationId);
   await checkNotBlocked(deps.resolver.store, input.userId, owners);
   await checkRate(deps.limiters, thread.id, 'accountant', input.now, input.retryAfter);
@@ -127,7 +138,7 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
     await checkStarterCadence(deps.store, { accountantUserId: input.userId, organizationId: thread.organizationId, now: input.now });
   }
   const author = await deps.resolver.store.users.getById(input.userId);
-  const written = await append(deps, thread, { authorKind: 'accountant', authorUserId: input.userId, authorName: (author?.displayName ?? '').slice(0, 120), body: input.body, now: input.now });
+  const written = await append(deps, thread, { authorKind: 'accountant', authorUserId: input.userId, authorName: (author?.displayName ?? '').slice(0, 120), body: input.body, now: input.now, fileId: input.fileId });
   // The owners' channels, exactly as a broadcast decides them for this accountant now (no template: no text to fill).
   const [book] = await resolveBooks(deps.resolver, [thread.organizationId], { accountantUserId: input.userId, bodies: null, sendAt: input.now, now: input.now });
   // MUT-1814: an owner who is also on the accountant side (the writer, another accountant) gets the app row only.
@@ -137,13 +148,13 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
   await deps.store.accountantMessages.recordDeliveries(rows, input.now);
   const waits = rows.filter((r) => r.status === 'PENDING' && r.notBefore !== null).map((r) => r.notBefore!.getTime());
   const deferredUntil = waits.length > 0 ? new Date(Math.min(...waits)) : null;
-  await finish(deps, written, { side: 'accountant', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null });
+  await finish(deps, written, { side: 'accountant', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, fileId: input.fileId });
   return { ...written, deferredUntil };
 }
 
-async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void; help?: AskForHelp }): Promise<WriteResult> {
+async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: WriteInput): Promise<WriteResult> {
   await checkRate(deps.limiters, thread.id, 'client', input.now, input.retryAfter);
-  const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now });
+  const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now, fileId: input.fileId });
   // MUT-1732: the accountant gets the app row, and push and mail at most once per 15 minutes per conversation, not in quiet hours.
   // MUT-1550: an office's client reaches its account manager, else the office owners; otherwise the conversation's accountant.
   const routed = (await routedSideOf(deps.resolver, thread.organizationId, input.now)).filter((r) => r.to !== 'holder' || r.userId === thread.counterpartyUserId);
@@ -164,7 +175,7 @@ async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, 
   const notifies = plans.some(({ plan }) => plan.coalesced.length > 0 || plan.rows.some((p) => p.status === 'PENDING'));
   // MUT-1984: an urgent message's push goes now; only its mail waits, and the mail is not what the writer is told about.
   const deferredUntil = quiet && notifies && input.help === undefined ? sendableAt : null;
-  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, ...(input.help ? { help: input.help } : {}) });
+  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, fileId: input.fileId, ...(input.help ? { help: input.help } : {}) });
   return { ...written, deferredUntil };
 }
 
@@ -180,19 +191,28 @@ async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId
   return clientNoticePlan(facts, now, nextSendableAt(now), covered, urgent);
 }
 
-async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date }) {
-  const written = await deps.store.support.appendConversationMessage({
-    threadId: thread.id,
-    message: { authorKind: input.authorKind, authorUserId: input.authorUserId, kind: 'message', body: input.body, draftUsed: false, authorName: input.authorName, sendId: null, createdAt: input.now },
-    writerUserId: input.authorUserId,
-  });
+async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date; fileId: string | undefined }) {
+  const written = await deps.store.support
+    .appendConversationMessage({
+      threadId: thread.id,
+      message: { authorKind: input.authorKind, authorUserId: input.authorUserId, kind: 'message', body: input.body, draftUsed: false, authorName: input.authorName, sendId: null, createdAt: input.now },
+      writerUserId: input.authorUserId,
+      fileId: input.fileId,
+    })
+    // A file that is not this person's READY, unsent file of this thread: nothing was written; not found, as a stranger's is.
+    .catch((err: unknown) => {
+      if (err instanceof ThreadFileUnavailable) throw new ApiError('NOT_FOUND', 'Not found');
+      throw err;
+    });
   if (!written) throw new ApiError('NOT_FOUND', 'Not found');
   return written;
 }
 
-async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRecord; message: SupportMessageRecord }, input: { side: ThreadSide; actorId: string; requestId: string | null; deferred: boolean; help?: AskForHelp }): Promise<void> {
+async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRecord; message: SupportMessageRecord }, input: { side: ThreadSide; actorId: string; requestId: string | null; deferred: boolean; fileId?: string | undefined; help?: AskForHelp }): Promise<void> {
   // MUT-1952: an Ask for help names the refusal's code and the request that was refused (ids and codes only, never the text).
   await audit(deps, written.thread, { action: 'thread.message', actorId: input.actorId, requestId: input.requestId, metadata: { senderKind: input.side, messageId: written.message.id, ...(input.help ? { askForHelp: 'true', errorCode: input.help.code, ...(input.help.requestId ? { refusedRequestId: input.help.requestId } : {}) } : {}) } });
+  // MUT-1714: a message with a file: ids only, never the file's name.
+  if (input.fileId) await audit(deps, written.thread, { action: 'thread.attachment', actorId: input.actorId, requestId: input.requestId, metadata: { threadId: written.thread.id, messageId: written.message.id, fileId: input.fileId } });
   deps.events.message({ from: input.side, deferred: input.deferred });
 }
 
