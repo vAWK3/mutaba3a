@@ -1,3 +1,4 @@
+import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
 import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -14,7 +15,8 @@ import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
-import type { OrganizationAddress } from '../organization-address.js';
+import type { OrganizationAddress, OrganizationAddressColumns } from '../organization-address.js';
+import type { IssuerIdentityCopy } from '../business-identity/compose.js';
 import type { SessionKind } from '../auth/sessions.js';
 import type { TermsLocale, TermsSurface } from '../legal.js';
 import type { IsoDate, IsoMonth, PaymentTerms } from '../dates.js';
@@ -291,6 +293,8 @@ export interface UpdateOwnedOrganizationPatch {
   billTermDays?: number;
   /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
   customersPayByTransfer?: boolean | null;
+  /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY): the business's address, only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
+  address?: OrganizationAddressColumns;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -378,6 +382,8 @@ export interface OrganizationRepository {
     preset: readonly ExpenseCategoryInput[] | null,
     at: Date,
     audit: UpdateOwnedProfileAudit,
+    /** MUT-1962 (ADR-554): the owners' copy written onto the issuer details in the same transaction (when they exist). */
+    issuerCopy?: IssuerIdentityCopy,
   ): Promise<UpdateOwnedOrganizationResult>;
   /** What a type change would do right now (the preview). */
   typeChangeImpact(id: string): Promise<ProfileTypeChange>;
@@ -8305,7 +8311,25 @@ export interface IssuedRangePageQuery {
   limit: number;
 }
 
+/**
+ * MUT-1962 (ADR-554): one business profile with issuer details, as the drift count (and MUT-1963's reconcile) reads it:
+ * the issuer's identity columns, the tax identity row (null when none) and the profile's address columns.
+ */
+export interface IssuerIdentityRow {
+  organizationId: string;
+  /** A business profile (only these are checked; a page keeps the others so its length says whether more follow). */
+  business: boolean;
+  issuer: Pick<IssuerDetailsRecord, 'legalName' | 'dealerType' | 'vatId' | 'address' | 'city' | 'country' | 'updatedAt'>;
+  identity: TaxIdentityRecord | null;
+  address: OrganizationAddressColumns;
+}
+
 export interface IssuingRepository {
+  /**
+   * MUT-1962 (ADR-554): profiles with issuer details, by profile id after `after`, at most `limit`. A job's read
+   * (the operator class): it runs beneath every guard.
+   */
+  identityRows(after: string | null, limit: number): Promise<IssuerIdentityRow[]>;
   /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;

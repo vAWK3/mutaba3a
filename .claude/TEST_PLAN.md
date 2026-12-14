@@ -6626,6 +6626,13 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Live sandbox: not run (the sign-in's SMS one-time code); script ready, see the brief.
 - Release-QA: none yet (no UI until Basel picks a wireframe); scenarios in `.claude/designs/mut-574-check-allocation-number.md`.
 
+## One business identity (MUT-1962, 2026-12-13)
+- `server/src/business-identity/__tests__/compose.test.ts`: the printed number by type (company number; VAT file before ID), the copy leaves out what the owners lack, no number outside Israel, `copyChanges`.
+- `server/src/business-identity/__tests__/write-through.test.ts`: an old body's number goes where the type keeps it (company, ID, VAT file, the ID typed back clears the VAT file), a partnership saved as LICENSED stays one, refusals renamed to the issuer field, the address keeps stored values for empty fields.
+- `server/src/__tests__/routes-one-business-identity.test.ts`: the flag (and CLIENT_IDENTITY) in /v1/me; `PUT /v1/issuer` write-through (full body, contacts-only body from the owners, 409 TAX_IDENTITY, a number into the VAT file, 422 named `vatId`, stale If-Match writes nothing, off = today); every owner write keeps the copy (number, name, type; trade name leaves the version; address PATCH; 409 NOT_BUSINESS, 422 FEATURE_OFF; off = ADR-474 mirror only); the second step on a printed change once set up, not on the trade name; the setup `identity` block (an ID never in the answer) and TAX_IDENTITY without TAX_DETAILS_REQUIRED; the drift count by field and 404 off.
+- `server/src/__tests__/routes-one-business-identity-prisma.test.ts` (test:db): write-through, identity PUT and address PATCH keep the copy on Postgres; `identityRows` reads it.
+- Not covered: the accountant's door with the copy (the same `writeTaxIdentity` path, no second step).
+
 ## MUT-1959: literal i18n keys resolve to strings
 - `src/hosted/i18n/__tests__/keyCollisions.test.ts`: every literal `t('hosted.…' | 'common.…')` key in `src/hosted` that exists in ar, en or he holds a string, never an object (catches a key used as text that also became a parent of other keys). Failed before the fix on `hosted.issue.notes`.
 - QA: `@portal.issuing.drawer-notes-label` (the drawer's Notes field labelled in Arabic, no console warning).

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.426.0-mut1966
+  version: 1.427.0-mut1962
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17437,13 +17437,15 @@ components:
         vatId:
           type: string
           pattern: ^\d{9}$
-          description: VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).
+          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
         country:
           type: string
           pattern: ^[A-Z]{2}$
           description: "MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740."
         dealerType:
-          $ref: "#/components/schemas/DealerType"
+          allOf:
+            - $ref: "#/components/schemas/DealerType"
+            - description: Required, except with `one_business_identity` (see vatId).
         address:
           type: string
           nullable: true
@@ -17468,9 +17470,6 @@ components:
         pricesIncludeVat:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
-      required:
-        - vatId
-        - dealerType
     IssuerDefaultsRequest:
       type: object
       properties:
@@ -17652,6 +17651,8 @@ components:
           enum:
             - MALAFAT
           description: "MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726."
+        identity:
+          $ref: "#/components/schemas/IssuingIdentity"
       required:
         - steps
         - canIssue
@@ -17701,6 +17702,67 @@ components:
         - item
         - source
         - required
+    IssuingIdentity:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        number:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - companyNumber
+                - vatFileNumber
+                - idNumber
+              description: "Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID."
+            value:
+              type: string
+              nullable: true
+              description: The number; null for an ID number (only its last 4 are shown here).
+            last4:
+              type: string
+          required:
+            - kind
+            - value
+            - last4
+          description: The number documents print; null while the type has none.
+        address:
+          type: object
+          nullable: true
+          properties:
+            line1:
+              type: string
+            city:
+              type: string
+          required:
+            - line1
+            - city
+          description: The profile’s address; null while it has none.
+        gaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxIdentityIssuingField"
+          description: What Business details still lack to issue (as `taxIdentityFields`).
+        addressMissing:
+          type: boolean
+        complete:
+          type: boolean
+          description: No gaps and an address.
+      required:
+        - legalName
+        - businessType
+        - number
+        - address
+        - gaps
+        - addressMissing
+        - complete
+      description: "MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962."
     IssuingNumberingRequest:
       type: object
       properties:
@@ -21007,6 +21069,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        address:
+          $ref: "#/components/schemas/OrganizationAddress"
       additionalProperties: false
     ProfileTypeChange:
       type: object
@@ -31296,6 +31360,33 @@ components:
       required:
         - sealed
         - skipped
+    BusinessIdentityDrift:
+      type: object
+      properties:
+        checked:
+          type: integer
+          description: Business profiles with issuer details.
+        drifted:
+          type: integer
+          description: Of those, how many differ from their owners in any field.
+        byField:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            dealerType:
+              type: integer
+            vatId:
+              type: integer
+            address:
+              type: integer
+            city:
+              type: integer
+          description: Profiles that differ, per field.
+      required:
+        - checked
+        - drifted
+        - byField
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -70793,6 +70884,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-identity/drift:
+    post:
+      tags:
+        - Issuing
+      summary: Count business profiles whose printed identity differs from Business details (daily)
+      description: MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessIdentityDrift"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (ONE_BUSINESS_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/daily-checkin/sweep:
     post:
       tags:
@@ -77555,7 +77673,7 @@ paths:
       tags:
         - Tax identity
       summary: Edit the business profile’s tax identity
-      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406."
+      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406."
       security:
         - session: []
         - deviceSession: []
@@ -77580,7 +77698,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TaxIdentity"
         "403":
-          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          description: "READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter); TWO_FACTOR_SETUP_REQUIRED (MUT-1962: a change to what documents print needs the second sign-in step)"
           content:
             application/json:
               schema:

@@ -1,3 +1,4 @@
+import type { SealedIdVault } from '../pii/sealed-id.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { TaxAuthorityDeps, UniformFileHouse } from '../jurisdictions/index.js';
@@ -88,6 +89,8 @@ export interface PortalRouteDependencies {
   review?: ReviewRouteOptions;
   /** MUT-667 (ADR-544): where official exchange rates are read (BOI_RATES_URL). Absent = the stored rates only. */
   representativeRates?: { url: string; timeoutMs: number } | null;
+  /** MUT-1962 (ADR-554): opens the profile's sealed ID number where the issuer copy needs it (hosted; absent signed out, where ONE_BUSINESS_IDENTITY is off). */
+  identityVault?: SealedIdVault | null;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
@@ -113,7 +116,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null),
   // MUT-1599 (epic MUT-1586): internal notes on issued documents, beside them.
   (deps) => issuedDocumentNoteRoutes(deps.store),
   (deps) => fxRateRoutes(deps.fxRates),

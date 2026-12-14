@@ -292,6 +292,8 @@ describe('STORE_ACCESS', () => {
       'invoiceCopies.startEmail',
       // MUT-1435: the email provider's delivery webhook (sent → delivered / bounced), on the unguarded store.
       'issuing.applyDeliveryEvent',
+      // MUT-1962 (ADR-554): the business identity drift count reads every profile's issuer copy, on the unguarded store.
+      'issuing.identityRows',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.

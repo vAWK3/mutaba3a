@@ -58,6 +58,8 @@ export interface ApiShellDependencies {
   businessDetails?: boolean;
   /** MUT-1853 (TAX_DETAILS_REQUIRED, ADR-541): a business customer carries its number for tax documents and a business profile's tax identity gates issuing. Absent = off. */
   taxDetailsRequired?: boolean;
+  /** MUT-1962 (ONE_BUSINESS_IDENTITY, ADR-554): one business identity. Absent = off. */
+  oneBusinessIdentity?: boolean;
   /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
@@ -163,6 +165,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('taxDetailsRequired', deps.taxDetailsRequired ?? false);
+    c.set('oneBusinessIdentity', deps.oneBusinessIdentity ?? false);
     c.set('cheques', deps.cheques ?? false);
     c.set('supplierCredits', deps.supplierCredits ?? false);
     c.set('writeOff', deps.writeOff ?? true);

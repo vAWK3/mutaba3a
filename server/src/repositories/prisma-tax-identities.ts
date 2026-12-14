@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, ProfileTaxIdentity } from '@prisma/client';
+import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import type { DealerType } from '../issuing/types.js';
 import { dealerTypeOf, type FieldChanges } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
@@ -41,6 +42,18 @@ async function mirrorOntoIssuer(tx: Prisma.TransactionClient, organizationId: st
   await tx.issuerDetails.updateMany({ where: { organizationId, NOT: { legalName, dealerType } }, data: { legalName, dealerType, version: { increment: 1 }, updatedAt: at } });
 }
 
+/**
+ * MUT-1962 (ADR-554): writes the owners' copy onto the issuer details inside `tx`, when they exist: every field that
+ * differs, version + 1 once. Nothing when the profile has no issuer details yet (they are made from the owners).
+ */
+export async function applyIssuerCopy(tx: Prisma.TransactionClient, organizationId: string, copy: IssuerIdentityCopy, at: Date): Promise<void> {
+  const issuer = await tx.issuerDetails.findUnique({ where: { organizationId }, select: { legalName: true, dealerType: true, vatId: true, address: true, city: true } });
+  const changed = copyChanges(issuer, copy);
+  if (changed.length === 0) return;
+  const data = Object.fromEntries(changed.map((f) => [f, copy[f]]));
+  await tx.issuerDetails.update({ where: { organizationId }, data: { ...data, version: { increment: 1 }, updatedAt: at } });
+}
+
 /** Issuer details were saved inside `tx`: a business profile's tax identity takes their name and type (ADR-474 d2). */
 export async function syncTaxIdentityFromIssuer(tx: Prisma.TransactionClient, organizationId: string, issuer: { legalName: string; dealerType: DealerType }, at: Date): Promise<void> {
   const org = await tx.organization.findUnique({ where: { id: organizationId }, select: { personalOwnerUserId: true, profileType: true } });
@@ -78,7 +91,7 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
       return out;
     },
 
-    put: (organizationId, write, expectedVersion, at) =>
+    put: (organizationId, write, expectedVersion, at, issuerCopy) =>
       db().$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<ProfileTaxIdentity[]>`SELECT * FROM "profile_tax_identities" WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         if (expectedVersion === null && locked) return { kind: 'stale' as const, record: toTaxIdentity(locked) };
@@ -89,7 +102,8 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
         const row = locked
           ? await tx.profileTaxIdentity.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } })
           : await tx.profileTaxIdentity.create({ data: { organizationId, ...data, createdAt: at } });
-        if (row.legalName !== null && row.businessType !== null) await mirrorOntoIssuer(tx, organizationId, row.legalName, dealerTypeOf(row.businessType), at);
+        if (issuerCopy) await applyIssuerCopy(tx, organizationId, issuerCopy, at);
+        else if (row.legalName !== null && row.businessType !== null) await mirrorOntoIssuer(tx, organizationId, row.legalName, dealerTypeOf(row.businessType), at);
         return { kind: locked ? ('updated' as const) : ('created' as const), record: toTaxIdentity(row) };
       }),
 

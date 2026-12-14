@@ -1,3 +1,4 @@
+import { copyChanges, issuerCopyOf, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { ApiError } from '../errors.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { parseIdNumber, type SealedIdVault } from '../pii/sealed-id.js';
@@ -76,6 +77,12 @@ export interface TaxIdentityWriteInput {
   patch: TaxIdentityPatch;
   expectedVersion: number | null;
   now: Date;
+  /**
+   * MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY on): the issuer details take the owners' whole copy (name, type, printed
+   * number, address) in the same transaction, instead of ADR-474's name-and-type mirror. `secondStep` runs before the
+   * write when the copy would change what documents print (the owner's door; the accountant's has none, D7).
+   */
+  copy?: { secondStep?: () => Promise<void> };
 }
 
 export interface TaxIdentityWritten {
@@ -97,6 +104,12 @@ export async function writeTaxIdentity(store: LedgerStore, vault: SealedIdVault,
   const plan = planTaxIdentityWrite(current ?? EMPTY_TAX_IDENTITY, input.patch, { digest: (id) => vault.digest(id), issuerExists: issuer !== null });
   const fieldChanges: FieldChanges = { ...(current?.fieldChanges ?? {}) };
   for (const field of plan.changed) fieldChanges[field] = { at: now.toISOString(), by: input.by };
+  let issuerCopy: IssuerIdentityCopy | undefined;
+  if (input.copy) {
+    const idNumber = plan.idNumber === undefined ? openIdNumber(vault, current) : (plan.idNumber?.value ?? null);
+    issuerCopy = issuerCopyOf(plan.values, idNumber, organization, issuer?.country ?? 'IL');
+    if (copyChanges(issuer, issuerCopy).length > 0) await input.copy.secondStep?.();
+  }
   const result = await store.taxIdentities.put(
     organization.id,
     {
@@ -107,6 +120,7 @@ export async function writeTaxIdentity(store: LedgerStore, vault: SealedIdVault,
     },
     current ? current.version : null,
     now,
+    issuerCopy,
   );
   if (result.kind === 'not_found') throw notFound();
   if (result.kind === 'stale') throw versionMismatch(result.record.version);
