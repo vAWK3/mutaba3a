@@ -283,3 +283,34 @@ test('a country set in the client details is not asked again on the invoice', { 
     await expect(drawer.getByTestId('country-ask')).toHaveCount(0);
   });
 });
+
+/** MUT-1952: a refused issue is always on screen, in focus, and the draft is kept. Written with the build, not run yet. */
+test('a refused issue shows its line in focus and keeps the draft', { tag: '@portal.issuing.refusal-visible' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '250.00', currency: 'ILS', date: daysAgo(1) }],
+    issueRefusal: { status: 422, code: 'VALIDATION_FAILED', details: { reason: 'ALLOCATION_REFUSED', errors: [] } },
+  });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open To issue and choose Issue on the owed', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Choose Issue the tax invoice and the server refuses it', async () => {
+    await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(drawer.getByTestId('issue-refusal')).toBeVisible();
+  });
+
+  await step('Read the line', async () => {
+    await expect(drawer.getByTestId('issue-refusal')).toContainText('The document could not be issued. Please try again.');
+    await expect(drawer.getByTestId('issue-refusal')).toBeFocused();
+    await expect(drawer.getByTestId('issue-refusal')).toBeInViewport();
+    await expect(drawer.getByTestId('issue-submit')).toBeVisible();
+  });
+});
