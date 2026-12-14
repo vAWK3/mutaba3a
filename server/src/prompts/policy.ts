@@ -28,6 +28,13 @@ export interface PromptPolicy {
    * three offers ever, however each ended). Absent = the generic rule (3-day hide, no show spent, a second one stops).
    */
   ignoredSpendsShow?: boolean;
+  /**
+   * MUT-1647: the show count belongs to a window that starts at the first show and lasts this many days; the first show
+   * after it ends starts a new window with a count of 0. A windowed key spends each approach (the answer's `approach`)
+   * at most once a window, and its `turn_off` (a setting turned off elsewhere) spends nothing: it records `offAt` for
+   * the key's own quiet rule. Its state keeps `windowStartedAt`, `lastShownAt`, `used` and `offAt` beside the usual four.
+   */
+  windowDays?: number;
 }
 
 // MUT-1443 (ADR-493): `cheques`, the deposit reminder on a received cheque's date (on by default, like the others).
@@ -43,6 +50,11 @@ const FIXED: Readonly<Record<string, PromptPolicy>> = {
   notifications: { scope: 'user', hideDays: 14, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
   /** Person: the daily check-in offer (MUT-1002). Not now 14 days, at most 3, then Settings only. */
   dailyCheckin: { scope: 'user', hideDays: 14, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+  /**
+   * Person: the AI reading ask (MUT-1647, Basel 2026-12-14): three approaches (start, review, home), at most 3 asks in a
+   * rolling 12 months from the first, nothing ever stops it for good. Which approach is due: `receipt-ai-ask.ts`.
+   */
+  receiptAi: { scope: 'user', hideDays: 3, maxShows: 3, windowDays: 365, answers: ['later', 'accept', 'turn_off'], stops: [] },
 };
 
 /** The back-off line, per reminder kind: Keep / Fewer / Turn off; never hidden by time, the phone raises it. */
@@ -78,6 +90,8 @@ export interface PromptState {
   lastAnswer: PromptAnswer | null;
   /** ISO instant the ask ended for good; null while it can still show. */
   stoppedAt: string | null;
+  /** MUT-1647: a windowed key's window start (ISO); absent on every other key, so their wire shape is unchanged. */
+  windowStartedAt?: string | null;
 }
 
 export interface PromptView extends PromptState {
@@ -116,13 +130,20 @@ export function resolvePrompt(stored: unknown, key: string): PromptState {
     hiddenUntil: instant(value.hiddenUntil),
     lastAnswer: typeof answer === 'string' && (PROMPT_ANSWERS as readonly string[]).includes(answer) ? (answer as PromptAnswer) : null,
     stoppedAt: instant(value.stoppedAt),
+    ...('windowStartedAt' in value ? { windowStartedAt: instant(value.windowStartedAt) } : {}),
   };
 }
 
+/** MUT-1647: a windowed key's window has ended by `now` (the next show starts a new one). */
+export function windowEnded(windowStartedAt: string | null | undefined, policy: PromptPolicy, now: Date): boolean {
+  return policy.windowDays !== undefined && !!windowStartedAt && now.getTime() >= Date.parse(windowStartedAt) + policy.windowDays * DAY_MS;
+}
+
 export function promptView(state: PromptState, policy: PromptPolicy, now: Date): PromptView {
-  const hidden = state.hiddenUntil !== null && Date.parse(state.hiddenUntil) > now.getTime();
-  const spent = policy.maxShows !== null && state.timesShown >= policy.maxShows;
-  return { ...state, due: state.stoppedAt === null && !spent && !hidden };
+  const current = windowEnded(state.windowStartedAt, policy, now) ? { ...state, timesShown: 0, windowStartedAt: null } : state;
+  const hidden = current.hiddenUntil !== null && Date.parse(current.hiddenUntil) > now.getTime();
+  const spent = policy.maxShows !== null && current.timesShown >= policy.maxShows;
+  return { ...current, due: current.stoppedAt === null && !spent && !hidden };
 }
 
 export type ApplyResult = { kind: 'ok'; stored: Record<string, unknown>; state: PromptState } | { kind: 'invalid_answer' };
@@ -131,9 +152,10 @@ export type ApplyResult = { kind: 'ok'; stored: Record<string, unknown>; state: 
  * The stored JSON after `answer` on `key` at `at`. An answer to an ask that is not due (hidden, spent or stopped: a
  * second device answering the same offer) changes nothing, except the back-off line, which records every answer.
  */
-export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPolicy, answer: PromptAnswer, at: Date): ApplyResult {
+export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPolicy, answer: PromptAnswer, at: Date, approach?: string): ApplyResult {
   if (!takesAnswer(policy, answer)) return { kind: 'invalid_answer' };
   const all = { ...record(stored) };
+  if (policy.windowDays !== undefined) return applyWindowed(all, key, policy, answer, at, approach);
   const current = key in all ? resolvePrompt(all, key) : EMPTY;
   if (policy.maxShows !== null && !promptView(current, policy, at).due) return { kind: 'ok', stored: all, state: current };
   if (answer === 'ignored' && !policy.ignoredSpendsShow) {
@@ -157,4 +179,50 @@ export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPo
   };
   all[key] = next;
   return { kind: 'ok', stored: all, state: next };
+}
+
+/**
+ * MUT-1647: a windowed key's answer. The window is reset first when it has ended; `turn_off` records `offAt` and spends
+ * nothing (taken even with the shows spent); any other answer spends one show for its approach, once a window.
+ */
+function applyWindowed(all: Record<string, unknown>, key: string, policy: PromptPolicy, answer: PromptAnswer, at: Date, approach: string | undefined): ApplyResult {
+  const value = record(all[key]);
+  const base = resolvePrompt(all, key);
+  const ended = windowEnded(base.windowStartedAt, policy, at);
+  const used = ended ? [] : stringList(value.used);
+  const windowed = {
+    ...base,
+    timesShown: ended ? 0 : base.timesShown,
+    windowStartedAt: ended ? null : (base.windowStartedAt ?? null),
+    lastShownAt: instant(value.lastShownAt),
+    used,
+    offAt: instant(value.offAt),
+  };
+  if (answer === 'turn_off') {
+    const next = { ...windowed, lastAnswer: answer, offAt: at.toISOString() };
+    all[key] = next;
+    return { kind: 'ok', stored: all, state: stateOf(next) };
+  }
+  const spent = policy.maxShows !== null && windowed.timesShown >= policy.maxShows;
+  if (spent || (approach !== undefined && used.includes(approach))) return { kind: 'ok', stored: { ...all }, state: stateOf(windowed) };
+  const next = {
+    ...windowed,
+    timesShown: windowed.timesShown + 1,
+    hiddenUntil: answer === 'later' && policy.hideDays > 0 ? new Date(at.getTime() + policy.hideDays * DAY_MS).toISOString() : null,
+    lastAnswer: answer,
+    stoppedAt: null,
+    windowStartedAt: windowed.windowStartedAt ?? at.toISOString(),
+    lastShownAt: at.toISOString(),
+    used: approach !== undefined ? [...used, approach] : used,
+  };
+  all[key] = next;
+  return { kind: 'ok', stored: all, state: stateOf(next) };
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+function stateOf(value: PromptState): PromptState {
+  return { timesShown: value.timesShown, hiddenUntil: value.hiddenUntil, lastAnswer: value.lastAnswer, stoppedAt: value.stoppedAt, windowStartedAt: value.windowStartedAt ?? null };
 }
