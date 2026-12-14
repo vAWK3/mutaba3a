@@ -26,7 +26,9 @@ test('Business details reads as groups; a licensed dealer is filled in one group
     await expect(details.getByRole('heading', { name: 'Numbers' })).toBeVisible();
     await expect(details.getByText('Safa Garage Ltd')).toBeVisible();
     await expect(details.getByText('•••••6782')).toBeVisible();
-    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    // Only the Address group (the one gap) is a form: one Save, and no Edit on it.
+    await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(1);
+    await expect(details.getByRole('button', { name: 'Edit Address' })).toHaveCount(0);
   });
   await step('The address group opens by itself; fill street and city and save', async () => {
     await details.getByLabel('Street and number').fill('Main St 1');
@@ -52,9 +54,9 @@ test('Switching the business type redraws the numbers in place and keeps what wa
   const api = apiOf({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', withholdingFileNumber: '912345678', version: 3 } }, { addresses: { [SAFA]: { line1: 'Main St 1', city: 'Nazareth' } } });
   const details = pane(page);
 
-  await step('Open Numbers and type the ID number', async () => {
+  await step('Numbers opens by itself (no ID number yet); type the ID number', async () => {
     await api.open(page, businessPath);
-    await details.getByRole('button', { name: 'Edit Numbers' }).click();
+    await expect(details.getByRole('button', { name: 'Edit Numbers' })).toHaveCount(0);
     await details.getByLabel('ID number (ת.ז.)').fill('123456782');
   });
   await step('Switch to Company: the company number appears in place, the track hides', async () => {

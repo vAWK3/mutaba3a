@@ -17,7 +17,7 @@ import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBan
 import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
-import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
+import { issuedKey, openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
@@ -428,6 +428,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     if (needsMatter) pickClient(saved.id);
     else setCustomerId(saved.id);
     queryClient.setQueryData(profileKey(profile.id, 'customer', saved.id), saved);
+    // The preview's body names only the client, so a number just added would keep the cached allocationSkipped line.
+    void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
     issue.reset();
   };
   // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.

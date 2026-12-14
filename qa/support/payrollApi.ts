@@ -124,7 +124,9 @@ export class PayrollApi {
     const method = request.method();
     const path = url.pathname;
     this.log.push({ method, path, body });
-    const answer = path === '/v1/me' ? this.me(language) : this.respond(method, path, url, body);
+    // The profile page asks issuing's setup (MUT-1853's Business details mark): nothing missing, so no mark.
+    const setup = method === 'GET' && path === '/v1/issuing/setup' ? json({ missing: [], taxIdentityFields: [], introSeen: true }) : null;
+    const answer = path === '/v1/me' ? this.me(language) : (setup ?? this.respond(method, path, url, body));
     if (!answer) return false;
     await route.fulfill(answer);
     return true;

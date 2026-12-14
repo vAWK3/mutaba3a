@@ -253,6 +253,13 @@ export function lapsePasskeyPromptHide(email: string): void {
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 
+/** The moments ledger 30 days on: the person's shown and answered moments are a month old, so today's attention budget is free again. */
+export function ageMomentLedger(email: string): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE moment_events SET "at" = "at" - interval '30 days' WHERE "userId" = (SELECT id FROM users WHERE email = '${email.replace(/'/g, "''")}')`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
 export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en', partnerCode?: string): Promise<void> {
   const { origin } = liveState();

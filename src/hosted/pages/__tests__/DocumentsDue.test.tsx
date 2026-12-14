@@ -109,6 +109,9 @@ describe('Documents › To issue (MUT-660)', () => {
     await user.click(await screen.findByTestId(`due-issue-all-${C1}`));
     await user.click(screen.getByRole('button', { name: 'Issue 2' }));
     expect(await screen.findByText('1 document issued for Al-Quds Bakery. 1 waits in To issue')).toBeInTheDocument();
+    // Waiting is a next step, not a failure: the calm toast, never the alert (Basel 2026-12-14).
+    expect(screen.getByTestId('toast-live')).toHaveTextContent('1 waits in To issue');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('AC8: bulk not for invoice: select all shown, one confirmation with the count, then Undo sends them back', async () => {
