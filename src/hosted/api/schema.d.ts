@@ -17175,6 +17175,18 @@ export interface paths {
                     dueBefore?: string;
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     dueAfter?: string;
+                    /** @description MUT-1988: search. Matches the title, the customer's name (case-insensitive, any script) or an amount equal to the gross (with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988. */
+                    q?: string;
+                    /** @description MUT-1988: posted (`postingDate`) on or after. Since 1.434.0-mut1988. */
+                    from?: string;
+                    /** @description MUT-1988: posted (`postingDate`) on or before. Since 1.434.0-mut1988. */
+                    to?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
                 };
                 header?: never;
                 path?: never;
@@ -19890,6 +19902,18 @@ export interface paths {
                     approval?: components["schemas"]["ExpenseApproval"] & unknown;
                     /** @description MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652. */
                     receipt?: "with";
+                    /** @description MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988. */
+                    q?: string;
+                    /** @description MUT-1988: how it was paid; repeat the parameter for several (any of them). Since 1.434.0-mut1988. */
+                    paidWith?: ("CASH" | "BANK" | "CARD" | "CHEQUE" | "OTHER")[];
+                    /** @description MUT-1988: only this supplier's expenses. Since 1.434.0-mut1988. */
+                    vendorId?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
                 };
                 header?: never;
                 path?: never;
@@ -25842,6 +25866,12 @@ export interface paths {
                     notSent?: "true" | "false";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
                     /** @description MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635. */
                     sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
                     limit?: number;
@@ -26034,6 +26064,10 @@ export interface paths {
                     notSent?: "true" | "false";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
                 };
                 header?: never;
                 path?: never;
@@ -67454,6 +67488,8 @@ export interface components {
         ReceivablePage: {
             items: components["schemas"]["Receivable"][];
             nextCursor: string | null;
+            /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
+            count?: number;
         };
         WrittenOffBucket: {
             /** @description Per currency, most rows first; never summed across currencies. Identical on every page. */
@@ -68441,6 +68477,8 @@ export interface components {
         ExpensePage: {
             items: components["schemas"]["ExpenseRow"][];
             nextCursor: string | null;
+            /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
+            count?: number;
         };
         Streak: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -70477,6 +70515,8 @@ export interface components {
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
             nextCursor: string | null;
+            /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
+            count?: number;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & Record<string, never>;

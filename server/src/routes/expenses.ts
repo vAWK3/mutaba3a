@@ -30,6 +30,7 @@ import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
+import { amountRangeOf, cappedCount, listSearchOf } from '../search/list-search.js';
 import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
@@ -181,6 +182,11 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.approval ? { approval: q.approval } : {}),
         // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
         ...(q.receipt === 'with' ? { withReceipt: true } : {}),
+        // MUT-1988: search and filters over the full history.
+        ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
+        ...(q.paidWith?.length ? { paidWith: q.paidWith } : {}),
+        ...(q.vendorId ? { vendorId: q.vendorId } : {}),
+        ...(q.amountMin !== undefined || q.amountMax !== undefined ? { amountRange: amountRangeOf(q) } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
       if (q.groupMembership && !q.groupId) throw validationError('GROUP_ID_REQUIRED', '`groupMembership` needs `groupId`', { field: 'groupMembership' });
@@ -189,6 +195,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         if (!group) throw new ApiError('NOT_FOUND', 'No such expense group');
         filter.group = groupFilter(group, q.groupMembership ?? 'member');
       }
+      // MUT-1988: `count=only`: the same rows the pages add up to (the store guard narrows both the same way), capped.
+      if (q.count === 'only') return c.json({ items: [], nextCursor: null, count: cappedCount((await store.expenses.totalsByCurrency(organization.id, filter)).reduce((n, t) => n + t.count, 0)) }, 200);
       const cursor = await ledgerPageStart(q, decodeExpenseCursor, (id) => store.expenses.getById(organization.id, id), 'No such expense');
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
       const context = await contextWithAccounts(organization);

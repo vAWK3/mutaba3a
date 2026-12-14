@@ -399,6 +399,7 @@ import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../issuing/document-events.js';
+import type { ListSearch } from '../search/list-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -4891,23 +4892,16 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter: ReceivableFilter, page) => {
       const rows = await this.prisma.receivable.findMany({
-        where: {
-          organizationId,
-          deletedAt: null,
-          ...(filter.customerId ? { customerId: filter.customerId } : {}),
-          ...(filter.projectId ? { projectId: filter.projectId } : {}),
-          ...(filter.currency ? { currency: filter.currency } : {}),
-          ...(filter.amountMinor !== undefined ? { grossMinor: filter.amountMinor } : {}),
-          ...(filter.status ? { status: filter.status } : {}),
-          ...(filter.origin ? { origin: filter.origin } : {}),
-          ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
-          ...(filter.postedFrom || filter.postedTo ? { postingDate: { ...(filter.postedFrom ? { gte: filter.postedFrom } : {}), ...(filter.postedTo ? { lte: filter.postedTo } : {}) } } : {}),
-          ...cursorWhere(page),
-        },
+        where: { ...(await this.receivableWhere(organizationId, filter)), ...cursorWhere(page) },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: page.limit + 1,
       });
       return toPage(rows, page);
+    },
+    // MUT-1988: `count=only`: a bounded count, so a broad filter never counts a whole history.
+    count: async (organizationId, filter: ReceivableFilter, cap) => {
+      const rows = await this.prisma.receivable.findMany({ where: await this.receivableWhere(organizationId, filter), select: { id: true }, take: cap });
+      return rows.length;
     },
     countOutstandingByProject: async (organizationId, projectId) => {
       const rows = await this.prisma.receivable.findMany({ where: { organizationId, projectId, status: 'OPEN', deletedAt: null }, select: { grossMinor: true, paidMinor: true, creditedMinor: true } });
@@ -5149,6 +5143,25 @@ export class PrismaLedgerStore implements LedgerStore {
     if (filter.externalId === undefined) return null;
     const refs = await this.externalReferences.findByExternalIds(organizationId, filter.provider ?? 'MALAFAT', entityType, [filter.externalId]);
     return refs.map((r) => r.entityId);
+  }
+
+  /** The live receivables a filter keeps (MUT-1988 added the search and the amount range). */
+  private async receivableWhere(organizationId: string, filter: ReceivableFilter): Promise<Prisma.ReceivableWhereInput> {
+    const customerIds = filter.search ? (await this.prisma.customer.findMany({ where: { organizationId, name: { contains: escapeLike(filter.search.text), mode: 'insensitive' } }, select: { id: true } })).map((c) => c.id) : [];
+    const range = filter.amountRange;
+    return {
+      organizationId,
+      deletedAt: null,
+      ...(filter.customerId ? { customerId: filter.customerId } : {}),
+      ...(filter.projectId ? { projectId: filter.projectId } : {}),
+      ...(filter.currency ? { currency: filter.currency } : {}),
+      ...(filter.amountMinor !== undefined ? { grossMinor: filter.amountMinor } : range ? { grossMinor: { ...(range.minMinor !== undefined ? { gte: range.minMinor } : {}), ...(range.maxMinor !== undefined ? { lte: range.maxMinor } : {}) } } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.origin ? { origin: filter.origin } : {}),
+      ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
+      ...(filter.postedFrom || filter.postedTo ? { postingDate: { ...(filter.postedFrom ? { gte: filter.postedFrom } : {}), ...(filter.postedTo ? { lte: filter.postedTo } : {}) } } : {}),
+      ...(filter.search ? { AND: [receivableSearchWhere(filter.search, customerIds)] } : {}),
+    };
   }
 
   // ---- MUT-42: expenses ----------------------------------------------------
@@ -8765,12 +8778,46 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     ...(f.customerId ? { customerId: f.customerId } : {}),
     ...(f.projectId ? { projectId: f.projectId } : {}),
     ...(f.unlinked ? { customerId: null } : {}),
-    ...(f.group ? { AND: [expenseGroupWhere(f.group)] } : {}),
+    ...(f.paidWith ? { paidWith: { in: [...f.paidWith] } } : {}),
+    ...(f.vendorId ? { vendorId: f.vendorId } : {}),
+    ...(f.amountRange ? { amountMinor: { ...(f.amountRange.minMinor !== undefined ? { gte: f.amountRange.minMinor } : {}), ...(f.amountRange.maxMinor !== undefined ? { lte: f.amountRange.maxMinor } : {}) } } : {}),
+    // One AND array: the group clause and the search each need their own OR.
+    ...(f.group || f.search ? { AND: [...(f.group ? [expenseGroupWhere(f.group)] : []), ...(f.search ? [expenseSearchWhere(f.search)] : [])] } : {}),
     ...(f.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}),
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),
     // MUT-307 (§5.2): money totals pass APPROVED; the To approve queue passes PENDING.
     ...(f.approval ? { approval: f.approval } : {}),
+  };
+}
+
+/**
+ * MUT-1988: the expense search. Prisma's `contains` does not escape `%` and `_`, so they are escaped here (`escapeLike`) and stay literal. The supplier is read
+ * through its name key (tashkeel, hamza forms and legal suffixes folded) as well as its canonical name; the same rules
+ * as `matchesExpenseSearch` in memory.ts.
+ */
+function expenseSearchWhere(search: ListSearch): Prisma.ExpenseWhereInput {
+  const like = { contains: escapeLike(search.text), mode: 'insensitive' as const };
+  return {
+    OR: [
+      { title: like },
+      { notes: like },
+      { vendor: like },
+      { vendorRef: { is: { canonicalName: like } } },
+      ...(search.nameKey ? [{ vendorRef: { is: { names: { some: { nameKey: { contains: escapeLike(search.nameKey) } } } } } }] : []),
+      ...(search.amountMinor !== null ? [{ amountMinor: search.amountMinor }] : []),
+    ],
+  };
+}
+
+/** MUT-1988: the receivables search: the title, the customer's name (no foreign key, so the ids come first), or the gross. */
+function receivableSearchWhere(search: ListSearch, customerIds: readonly string[]): Prisma.ReceivableWhereInput {
+  return {
+    OR: [
+      { title: { contains: escapeLike(search.text), mode: 'insensitive' } },
+      ...(customerIds.length ? [{ customerId: { in: [...customerIds] } }] : []),
+      ...(search.amountMinor !== null ? [{ grossMinor: search.amountMinor }] : []),
+    ],
   };
 }
 
@@ -9898,6 +9945,8 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
     ${filter.currency ? Prisma.sql`AND s."currency" = ${filter.currency}` : Prisma.empty}
     ${filter.from ? Prisma.sql`AND s."documentDate" >= ${filter.from}` : Prisma.empty}
     ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}
+    ${filter.amountRange?.minMinor !== undefined ? Prisma.sql`AND d."grossMinor" >= ${filter.amountRange.minMinor}::bigint` : Prisma.empty}
+    ${filter.amountRange?.maxMinor !== undefined ? Prisma.sql`AND d."grossMinor" <= ${filter.amountRange.maxMinor}::bigint` : Prisma.empty}
     ${issuedSearchWhere(filter.q)}`;
 }
 

@@ -205,8 +205,8 @@ Housekeeper gaps, resolved:
 | Event | Properties | Ticket |
 |---|---|---|
 | `section_add_opened` (new) | `page`: expenses \| income, `tiles`: int | 1987 |
-| `more_item_opened`, `quick_entry_completed` (extend) | add `surface`: more \| section_sheet \| section_row | 1987 |
-| `list_filtered` (new; Expenses and Income segment) | `page`, `segment`: income \| null, `kinds[]`: period, paid_with, category, supplier, amount, customer, `search`: bool, `from`: sheet \| search \| supplier_tap \| category_tap \| reset, `results`: 0 \| 1-9 \| 10+ (never values or query text) | 1989, 1991 |
+| `more_item_opened`, `quick_entry_completed` (extend) | add `entry_point`: more \| section_sheet \| section_row (not `surface`: the shared platform property; MUT-1988) | 1987 |
+| `list_filtered` (new; Expenses and Income segment; shipped as `has_period`, `has_paid_with`, `has_category`, `has_supplier`, `has_range`, `has_payer` booleans, `segment` income \| documents \| none, `results` zero \| one_to_nine \| ten_plus: MUT-1988) | `page`, `segment`: income \| null, `kinds[]`: period, paid_with, category, supplier, amount, customer, `search`: bool, `from`: sheet \| search \| supplier_tap \| category_tap \| reset, `results`: 0 \| 1-9 \| 10+ (never values or query text) | 1989, 1991 |
 | `documents_list_filtered` (extend) | add `kinds[]`, `from` | 1989 |
 | `expenses_tab_opened` (new) | `tab`: expenses \| suppliers \| categories | 1991 |
 

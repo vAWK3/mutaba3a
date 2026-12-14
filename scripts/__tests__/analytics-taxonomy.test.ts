@@ -327,6 +327,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.154.0': 'fac9950964a493f49048c335137779cb7b6cb3531da86a6118e4d9cbae136475',
   // MUT-1952 part 2 (epic MUT-566, ADR-560): issue_refusal_action, issue_help_opened, issue_help_sent, issue_help_not_sent, issue_allocation_decision; document_issue_refused.code lists every code the issue path answers.
   '2.155.0': '10fc3bcb57985fbe9da8280d4be778ecd160a2da6fd2721614cdd0c8b944dccb',
+  // MUT-1988 (epic MUT-1986, ADR-562): section_add_opened, list_filtered, expenses_tab_opened (phone); more_item_opened and quick_entry_completed gain entry_point and choose_photo; documents_list_filtered gains has_period, has_range, has_payer, via.
+  '2.156.0': '36ff903cf2c38f8b3e74b302de7ce63857fb47a567f2778faef89a04e435bd90',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -680,6 +682,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
+      // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
+      section_add_opened: ['ios', 'android'],
+      list_filtered: ['ios', 'android'],
+      expenses_tab_opened: ['ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],

@@ -10542,4 +10542,6 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Why.** `/v1/entries` mixes kinds across profiles and stops at a 7-day window; filtering it client-side would search only what was loaded. The list routes already page by cursor per profile and carry the role narrowing.
 
+**Built as (MUT-1988, API 1.434.0, analytics 2.156.0).** `count=only` answers a page with empty `items` and `count` (capped 9999), so generated clients keep one response type. The contract has no array or null type and reserves `surface`, so `list_filtered.kinds[]` is six `has_*` booleans, `segment` has a `none` value, `results` is `zero | one_to_nine | ten_plus`, the tile origin on `more_item_opened` and `quick_entry_completed` is `entry_point` (not `surface`), and `documents_list_filtered` gains `via` for the trigger (its `from` already names the list). Prisma `contains` does not escape `%` and `_`; the store escapes them.
+
 **Consequences.** Three routes gain additive query params (no breaking change; OpenAPI bumps). **Reversible:** the params are optional; turning `section_tools` off restores today's phone pages. **Cost:** org-scoped `ILIKE` scans; a `tech-debt` Task is filed if p95 passes 300 ms on a 10k-expense seed.

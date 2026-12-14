@@ -766,6 +766,12 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "section_tools" {
+  description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "one_business_identity" {
   description = "MUT-1962 (MUT-1949, ADR-554): sets ONE_BUSINESS_IDENTITY=true: `one_business_identity` in /v1/me features; Business details own the legal name, business type and printed number, the profile owns its address (PATCH /v1/profiles takes it); the issuer details hold a copy the server writes in the owner's transaction; PUT /v1/issuer writes through to the owners; the setup read carries `identity`; the daily drift job runs. Needs client_identity. No migration. false (default) = none of it. Turn on only after the reconcile job (MUT-1963) has run (docs/operations/before-release.md)."
   type        = bool

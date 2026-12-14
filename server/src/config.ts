@@ -516,6 +516,12 @@ const envSchema = z.object({
    */
   TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1988 (epic MUT-1986, ADR-562): the phone's Expenses and Income section tools. On, /v1/me names `section_tools`
+   * and the apps show the search, the filters and the section's own Add tiles. Off (the default): the apps keep their
+   * pages as they were. The list filters themselves (`q`, `paidWith`, `amountMin`, `count=only`) are always available.
+   */
+  SECTION_TOOLS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the

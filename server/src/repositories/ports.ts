@@ -39,6 +39,7 @@ import type { DocumentsDueInput, DocumentsPreference } from '../issuing/document
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
+import type { AmountRange, ListSearch } from '../search/list-search.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
@@ -1789,6 +1790,10 @@ export interface ReceivableFilter {
   status?: ReceivableStatus;
   /** MUT-507: the invoice inbox's candidates: exact gross. */
   amountMinor?: bigint;
+  /** MUT-1988: free-text search (`listSearchOf`): the title, the customer's name, or an amount equal to the gross. */
+  search?: ListSearch;
+  /** MUT-1988: the gross in `currency`'s minor units. */
+  amountRange?: AmountRange;
 }
 
 /** MUT-65: a bare "Owed" receivable, written directly (not through an Agreement/Installment). */
@@ -1865,6 +1870,8 @@ export interface ReceivableRepository {
    */
   getByIdIncludingDeleted(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   list(organizationId: string, filter: ReceivableFilter, page: PageRequest): Promise<Page<ReceivableRecord>>;
+  /** MUT-1988: how many receivables the filter keeps, counting no further than `cap` (`count=only`). */
+  count(organizationId: string, filter: ReceivableFilter, cap: number): Promise<number>;
   /** OPEN receivables of the customer in the currency with outstanding > 0 — what a payment may be allocated to (M4). */
   listEligible(organizationId: string, customerId: string, currency: string): Promise<ReceivableRecord[]>;
   /** OPEN receivables with outstanding > 0 on the project (archive guard). */
@@ -6045,6 +6052,14 @@ export interface ExpenseFilter {
    * passes APPROVED (approval.ts `COUNTED`); lists and row counts don't filter unless asked (the To approve queue).
    */
   approval?: ExpenseApproval;
+  /** MUT-1988: free-text search (`listSearchOf`): the title, notes, the vendor as typed, the linked supplier's name or alias, or an amount equal to the expense. */
+  search?: ListSearch;
+  /** MUT-1988: paid with any of these. */
+  paidWith?: readonly PaymentMethod[];
+  /** MUT-1988: this supplier's expenses (`vendorId`). */
+  vendorId?: string;
+  /** MUT-1988: the amount range in `currency`'s minor units (the route insists on a currency). */
+  amountRange?: AmountRange;
 }
 
 /** MUT-305 (O7): a write or one-row read limited to the rows this person created; absent = any row of the profile. */
@@ -8346,6 +8361,8 @@ export interface IssuedDocumentFilter {
   q?: string;
   /** MUT-1635: the order (`compareIssued`); the cursor must come from the same sort. Default date_desc. */
   sort?: IssuedSort;
+  /** MUT-1988: the gross in `currency`'s minor units. */
+  amountRange?: AmountRange;
 }
 
 export interface IssuedNumberGap {
