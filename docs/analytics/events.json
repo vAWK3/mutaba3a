@@ -1,5 +1,5 @@
 {
-  "version": "2.155.0",
+  "version": "2.156.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -489,6 +489,51 @@
         "from": { "type": "enum", "values": ["change", "complete"], "description": "change = Change on the done rows; complete = Complete on the missing line." }
       }
     },
+    "issue_refusal_action": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1952 (contract 2.155.0, epic MUT-566): the person tapped an action on a refused issue's banner. Once per tap. Never the message, the number or the client.",
+      "properties": {
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case, as document_issue_refused." },
+        "group": { "type": "enum", "values": ["allocation_refused", "allocation_held", "tax_authority_unavailable", "allocation_grant_number_moved", "tax_authority_not_connected", "issuing_setup_incomplete", "lines_count", "description", "price_negative", "currency", "fx_rate_format", "cheque_details", "paid_by", "vat_id", "not_issued", "session", "role", "period_closed", "rate_limited", "in_progress", "server", "offline", "fx_rate_unavailable", "prompt", "other"], "description": "The copy deck's group of the code." },
+        "action": { "type": "enum", "values": ["check_client", "manual_number", "retry", "connect", "open_setup", "sign_in", "cancel_invoice", "show_original", "issue_without", "ask_accountant"], "description": "check_client = open the client's number; manual_number = Enter a number by hand; retry = Try again; connect = Connect to the Tax Authority; open_setup = the invoicing setup; sign_in = Sign in; cancel_invoice = Cancel the invoice (a held one); show_original = Show original error; issue_without = Issue without a number once the accountant approved; ask_accountant = Ask the accountant." }
+      }
+    },
+    "issue_help_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1952 (contract 2.155.0): Ask for help opened on a refused issue. Once per opening. Never the text.",
+      "properties": {
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "to": { "type": "enum", "values": ["accountant", "support", "both"], "description": "Where the message would go: the accountant, MTB3A support, or both (a system fault)." }
+      }
+    },
+    "issue_help_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1952 (contract 2.155.0): the person sent Ask for help on a refused issue and the server accepted it. Once per send. Never the text.",
+      "properties": {
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "to": { "type": "enum", "values": ["accountant", "support", "both"], "description": "Where it went." },
+        "with_draft": { "type": "boolean", "description": "The draft summary was attached." },
+        "edited": { "type": "boolean", "description": "The person changed the text before sending." }
+      }
+    },
+    "issue_help_not_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1952 (contract 2.155.0): an Ask for help on a refused issue was not sent. Once per failure. Not an error report: Sentry owns those.",
+      "properties": {
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "to": { "type": "enum", "values": ["accountant", "support"], "description": "The side that did not accept it." },
+        "reason": { "type": "enum", "values": ["ended", "limited", "offline", "other"], "description": "ended = the accountant's access ended (the message falls to support); limited = too many messages; offline = no connection; other = anything else." }
+      }
+    },
+    "issue_allocation_decision": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1952 (contract 2.155.0, ADR-560): a choice on a held allocation number was sent, or the owner sent the issue again after the accountant approved. Once per send.",
+      "properties": {
+        "choice": { "type": "enum", "values": ["continue", "cancel", "review"], "description": "continue = issue without a number (the accountant approves; the owner re-sends); cancel = abandon the invoice; review = ask the Tax Authority for a review." },
+        "by": { "type": "enum", "values": ["owner", "accountant"], "description": "Who chose." },
+        "result": { "type": "enum", "values": ["done", "failed"], "description": "Whether the server accepted it." }
+      }
+    },
     "client_manager_set": {
       "emitters": ["portal"],
       "description": "MUT-1549 (contract 2.110.0): an office partner named a client's manager or gave the client back to the owners, when the server confirms it. No ids.",
@@ -834,7 +879,7 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-1952 (contract 2.155.0): every other code the issue path can answer. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable." },
         "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." },
         "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the VAT treatment the refused document asked for (standard when it asked for none)." }
       }
@@ -1451,14 +1496,14 @@
     },
     "payroll_payslip_read": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1575 (epic MUT-989, ADR-561): a filed payslip was read for its net pay (the server answered 200). Never the amount, the month, the employee or the file.",
+      "description": "MUT-1575 (epic MUT-989, ADR-562): a filed payslip was read for its net pay (the server answered 200). Never the amount, the month, the employee or the file.",
       "properties": {
         "status": { "type": "enum", "values": ["read", "unsure", "none"], "description": "One net pay found, several different figures, or nothing readable (the person types it)." }
       }
     },
     "payroll_salary_expense_confirmed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1575 (ADR-561): the person confirmed the salary expense of a payslip (the server linked it, 200). Never the amount, the month or the employee.",
+      "description": "MUT-1575 (ADR-562): the person confirmed the salary expense of a payslip (the server linked it, 200). Never the amount, the month or the employee.",
       "properties": {
         "mode": { "type": "enum", "values": ["created", "attached"], "description": "A new expense was made, or an existing Salaries expense was attached." },
         "how_paid": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer to How was it paid?; unpaid = Not paid yet, none = not asked (attached)." }
@@ -1466,7 +1511,7 @@
     },
     "payroll_payslip_ask_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1575 (ADR-561): the person opened the payslip filing from a Salaries expense that asks for its payslip. Never the expense, the amount or the employee.",
+      "description": "MUT-1575 (ADR-562): the person opened the payslip filing from a Salaries expense that asks for its payslip. Never the expense, the amount or the employee.",
       "properties": {
         "source": { "type": "enum", "values": ["books_check"], "description": "Where the ask was shown." }
       }

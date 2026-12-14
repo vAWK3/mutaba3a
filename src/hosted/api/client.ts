@@ -394,6 +394,10 @@ export type ExpenseGroupMark = Schemas['ExpenseGroupOverrideMode'];
 export type FxRatesResponse = Schemas['FxRatesResponse'];
 export type CreateIncomeRequest = Schemas['CreateIncomeRequest'];
 export type IncomeResponse = Schemas['IncomeResponse'];
+/** MUT-1957: what a Received save answers: the entry, plus `next` (the result card's one input). */
+export type IncomeCaptureResponse = Schemas['IncomeCaptureResponse'];
+/** MUT-1957 (ADR-558): the server's next step after money was recorded. */
+export type NextStep = Schemas['NextStep'];
 export type PaymentMethod = Schemas['PaymentMethod'];
 export type SettleReceivableRequest = Schemas['SettleReceivableRequest'];
 export type ReversePaymentRequest = Schemas['ReversePaymentRequest'];
@@ -1716,7 +1720,7 @@ export const api = {
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
   createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string, keepalive = false) =>
-    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey, keepalive }),
+    request<IncomeCaptureResponse>('POST', '/v1/income', { profileId, body, idempotencyKey, keepalive }),
   settleReceivable: (profileId: string, receivableId: string, body: SettleReceivableRequest, idempotencyKey: string) =>
     request<SettleReceivableResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/settle`, { profileId, body, idempotencyKey }),
   /** MUT-661: the payment and its document in one step, under the one Idempotency-Key. */
@@ -2026,7 +2030,7 @@ export const api = {
     request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
   completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
     request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
-  /** MUT-1575 (ADR-561): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
+  /** MUT-1575 (ADR-562): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
   readPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<PayslipReading>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/read`),
   linkPayslipExpense: (door: PayrollDoor, employeeId: string, payslipId: string, expenseId: string) =>
     request<Payslip>('PUT', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/expense`, { body: { expenseId } }),

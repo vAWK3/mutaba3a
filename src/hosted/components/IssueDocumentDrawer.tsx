@@ -1,23 +1,28 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { AskHelpAction } from '../support/AskHelpAction';
-import { isUnexplainedSaveFailure } from '../support/saveFailure';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { BackIcon, ErrorIcon, InfoIcon } from '../../components/icons/generated';
+import { BackIcon, ErrorIcon, InfoIcon, OfflineIcon, PendingIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
-import { issueRefusalKey } from '../data/issueRefusals';
+import { ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
+import { approvedHoldFor, useCancelHold, useOwnHolds } from '../data/allocationHolds';
+import { accountantOptions, helpTargets } from '../data/issueHelp';
+import { useConversationsOn, useProfileConversations } from '../conversations/useConversations';
+import { useSupportEnabled } from '../support/useSupport';
+import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBanner';
+import { IssueHelpPane } from './issuing/IssueHelpPane';
+import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
 import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
-import { issueRefusalCode, trackPortal } from '../analytics/portalAnalytics';
+import { issueRefusalCode, issueRefusalGroup, trackPortal } from '../analytics/portalAnalytics';
 import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
 import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
@@ -184,6 +189,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [tried, setTried] = useState(false);
   // MUT-711: the allocation number requested by hand, when MTB3A can't request it.
   const [allocationInput, setAllocationInput] = useState('');
+  // MUT-1952: «Enter a number by hand» on an allocation refusal: the manual panel shows although MTB3A could request the number.
+  const [byHand, setByHand] = useState(false);
+  // MUT-1952: Ask for help is a pane over the body (the form stays mounted, so the draft is kept).
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpPending, setHelpPending] = useState(false);
   // MUT-643: what happened to the part of a credit note the client already paid.
   const [paidChoice, setPaidChoice] = useState<'REFUND' | 'KEEP' | null>(null);
   const [refundedOn, setRefundedOn] = useState(today);
@@ -333,7 +343,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-711 (ADR-273): the preview says the invoice needs an allocation number MTB3A can't request. Issue waits for a
   // well-formed number, sent with the invoice number it was requested for (a preview, never a reservation).
   const allocation = preview.data?.allocation ?? null;
-  const manual = allocation?.mode === 'MANUAL' ? allocation : null;
+  const manual = allocation && (allocation.mode === 'MANUAL' || byHand) ? allocation : null;
   const allocationNumber = manual ? allocationDigits(allocationInput) : null;
   const awaitingAllocation = !!manual && allocationNumber === null;
   const allocationInvalid = !!manual && allocationNumber === null && (allocationInput.trim() !== '' || tried);
@@ -471,7 +481,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     send(sent);
   };
 
-  const send = (sent: IssueDocumentRequest) => {
+  const send = (sent: IssueDocumentRequest, via?: 'continue') => {
     held.current = sent;
     setIssuedFor(serialized);
     issue.mutate(
@@ -500,9 +510,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               due_changed: dueOverride !== null && dueOverride !== suggestedDue,
             });
           }
+          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done' });
           onIssued(doc);
         },
         onError: (error) => {
+          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
@@ -560,7 +572,75 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     (incompleteOnMalafat && missingInMalafat) ||
     (taxIdentityRefusal(refusal) && taxCardOn) ||
     fxUnavailable;
-  const refusalText = ownPrompt ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
+  const refusalError = refusal instanceof ApiError ? refusal : null;
+  const entry = refusalError ? issueRefusalEntry(refusalError) : ISSUE_REFUSALS.UNKNOWN!;
+  const refusalCode = refusalError ? issueRefusalCodeOf(refusalError) : 'UNKNOWN';
+  const refusalDetails = (refusalError?.details ?? {}) as { heldKey?: unknown; authorityMessage?: unknown };
+  const refusedHeld = refusalError !== null && isHeldRefusal(refusalError);
+  const refusalText = ownPrompt ? null : refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null;
+  const original = typeof refusalDetails.authorityMessage === 'string' && refusalDetails.authorityMessage !== '' ? refusalDetails.authorityMessage : null;
+
+  // MUT-1952 (ADR-560): a held allocation number is the accountant's to decide. The owner may cancel, ask the accountant, or
+  // enter a number by hand; once the accountant approved (GET /v1/issuing/allocation-holds), one tap sends the issue again without a number.
+  const holds = useOwnHolds(profile.id, refusedHeld || allocation?.mode === 'AUTOMATIC');
+  const cancelHold = useCancelHold(profile.id);
+  const approved = approvedHoldFor(holds.data, { docType, documentDate, currency, gross: preview.data?.gross ?? null }, refusedHeld && typeof refusalDetails.heldKey === 'string' ? refusalDetails.heldKey : null);
+  const holdKey = approved?.heldKey ?? (refusedHeld && typeof refusalDetails.heldKey === 'string' ? refusalDetails.heldKey : null);
+  const threadsOn = useConversationsOn();
+  const supportOn = useSupportEnabled();
+  const conversations = useProfileConversations(profile.id);
+  const hasAccountant = threadsOn && accountantOptions(conversations.data).length > 0;
+  const canAsk = (refusalError !== null || refusal !== null) && entry.help !== 'none' && helpTargets(entry.help, hasAccountant, false, supportOn).length > 0;
+  const helpFormId = `${formId}-help`;
+  const countAction = (action: string) =>
+    void trackPortal('issue_refusal_action', { code: issueRefusalCode(refusalCode), group: issueRefusalGroup(entry.group), action });
+  const issueWithoutNumber = () => {
+    if (!body || !approved) return;
+    send({ ...withPaidPart(body), withoutAllocation: { heldKey: approved.heldKey } }, 'continue');
+  };
+  const cancelInvoice = () => {
+    if (!holdKey) return;
+    cancelHold.mutate(holdKey, {
+      onSuccess: () => {
+        void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'done' });
+        issue.reset();
+        onClose();
+      },
+      onError: () => void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'failed' }),
+    });
+  };
+  const retry = () => {
+    issue.reset();
+    void preview.refetch();
+    if (held.current) send(held.current);
+  };
+  const manualByHand = () => {
+    setByHand(true);
+    window.setTimeout(() => document.getElementById(`${formId}-allocation`)?.focus(), 0);
+  };
+  const actionFor = (action: RefusalAction): BannerAction | null => {
+    const label = (key: string) => t(`hosted.issue.refusals.actions.${key}`);
+    switch (action) {
+      case 'check_client':
+        return { id: action, label: label('checkClient'), onClick: () => (canAdd && customer ? openFix(customer, 'allocation_line') : document.getElementById(`${formId}-client`)?.focus()) };
+      case 'manual_number':
+        return allocation && !manual ? { id: action, label: label('manualNumber'), onClick: manualByHand } : null;
+      case 'retry':
+        return { id: action, label: t('hosted.issue.fx.tryAgain'), onClick: retry, waitSeconds: refusalError?.retryAfterSeconds ?? null };
+      case 'connect':
+        return { id: action, label: label('connect'), to: `/p/${profile.id}/you/invoicing` };
+      case 'sign_in':
+        return { id: action, label: t('hosted.auth.submit'), to: '/sign-in' };
+      case 'cancel_invoice':
+        return holdKey ? { id: action, label: label('cancelInvoice'), confirm: true, busy: cancelHold.isPending, onClick: cancelInvoice } : null;
+      default:
+        return null;
+    }
+  };
+  const bannerActions = entry.actions.flatMap((a) => actionFor(a) ?? []);
+  const heldWithAccountant = refusedHeld && hasAccountant;
+  // The accountant approved: the held refusal (or a reload that lost it) shows one line and one tap.
+  const approvedBanner = approved && (refusalError === null || refusedHeld) && !ownPrompt;
   // MUT-1952: a refusal that appears is scrolled into view and takes focus (a screen reader reads it), wherever the form is scrolled to.
   useEffect(() => {
     if (!issue.error || clientView !== null) return;
@@ -580,7 +660,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       closeLabel={t('common.close')}
       readOnly={!writable}
       footer={
-        clientView ? (
+        helpOpen ? (
+          <div className="drawer-footer-right">
+            <Button type="submit" form={helpFormId} isLoading={helpPending} keepLabelWhileLoading data-testid="issue-help-send">
+              {t('hosted.issue.send.go')}
+            </Button>
+          </div>
+        ) : clientView ? (
           <div className="drawer-footer-right">
             <Button type="submit" form={clientFormId} isLoading={clientSaving} keepLabelWhileLoading data-testid="issue-client-save">
               {t('hosted.issue.newClient.save')}
@@ -687,7 +773,26 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           </div>
         )}
-        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null}>
+        {helpOpen && (
+          <IssueHelpPane
+            profileId={profile.id}
+            code={refusalCode}
+            analyticsCode={issueRefusalCode(refusalCode)}
+            requestId={refusalError?.requestId ?? null}
+            kind={entry.help}
+            draft={{
+              docType: language === 'en' ? typeLabel(docType).toLowerCase() : typeLabel(docType),
+              customerName: customer && customer.id === customerId ? customer.name : null,
+              amount: preview.data ? formatDecimal(preview.data.gross, currency, language) : null,
+              lines: lines.flatMap((l) => (l.description.trim() && money(l.unitPrice) !== null ? [{ description: l.description.trim(), amount: formatDecimal(money(l.unitPrice)!, currency, language) }] : [])),
+            }}
+            formId={helpFormId}
+            title={t('hosted.issue.title')}
+            onBack={() => setHelpOpen(false)}
+            onPendingChange={setHelpPending}
+          />
+        )}
+        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null || helpOpen}>
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
@@ -707,6 +812,37 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 </div>
               </div>
             </div>
+          )}
+          {approvedBanner ? (
+            <IssueRefusalBanner
+              tone="warning"
+              icon={<PendingIcon className="hp-banner-icon" />}
+              message={t('hosted.issue.refusals.actions.approved')}
+              actions={[
+                { id: 'issue_without', label: t('hosted.issue.refusals.actions.issueWithout'), primary: true, confirm: true, busy: issue.isPending, onClick: issueWithoutNumber },
+                ...(holdKey ? [{ id: 'cancel_invoice', label: t('hosted.issue.refusals.actions.cancelInvoice'), confirm: true, busy: cancelHold.isPending, onClick: cancelInvoice }] : []),
+              ]}
+              onAsk={null}
+              original={original ?? approved.authorityMessage}
+              requestId={refusalError?.requestId ?? null}
+              onAction={countAction}
+              onShowOriginal={() => countAction('show_original')}
+            />
+          ) : (
+            refusalText && (
+              <IssueRefusalBanner
+                tone={refusedHeld ? 'warning' : 'error'}
+                icon={refusedHeld ? <PendingIcon className="hp-banner-icon" /> : refusalCode === 'TAX_AUTHORITY_UNAVAILABLE' || refusalCode === 'NETWORK' ? <OfflineIcon className="hp-banner-icon" /> : <ErrorIcon className="hp-banner-icon" />}
+                message={refusalText}
+                actions={bannerActions}
+                onAsk={canAsk ? () => setHelpOpen(true) : null}
+                askLabel={heldWithAccountant ? t('hosted.issue.refusals.actions.askAccountant') : undefined}
+                original={original}
+                requestId={refusalError?.requestId ?? null}
+                onAction={countAction}
+                onShowOriginal={() => countAction('show_original')}
+              />
+            )
           )}
           {needsCustomer && (
             <div className="hp-issue-field">
@@ -965,19 +1101,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               readOnly={!writable}
             />
           )}
-          {refusalText && (
-            <p className="input-error-message" role="alert" aria-live="assertive" data-refusal="" data-testid="issue-refusal">
-              {refusalText}
-            </p>
-          )}
           {/* MUT-1617: the details the server still lacks (`fields`) are flagged on the Details step it opens. */}
-          {!managed && !taxIdentityRefusal(refusal) && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
+          {!managed && !taxIdentityRefusal(refusal) && refusal instanceof ApiError && ['ISSUING_SETUP_INCOMPLETE', 'ISSUER_DETAILS_REQUIRED', 'VAT_ID_INVALID'].includes(refusalCode) && (
             <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`} search={{ step: 'details' }} onClick={() => void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) })}>
               {t('hosted.issue.openSetup')}
             </Link>
           )}
-          {/* MUT-1384 (AC10c): an issue that failed for no reason the person can fix offers Ask for help (desk on). */}
-          {issue.error && isUnexplainedSaveFailure(issue.error) && <AskHelpAction requestId={issue.error instanceof ApiError ? issue.error.requestId : null} />}
         </form>
         </>
       )}
@@ -1026,7 +1155,7 @@ function AllocationSkippedLine({ reason, onAddNumber }: { reason: 'CUSTOMER_NO_N
   );
 }
 
-function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string): string {
+function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string, language: Parameters<typeof formatMonth>[1]): string {
   const reason = apiErrorReason(error);
   // MUT-647: the entry already has an invoice issued elsewhere; MTB3A issues none for it while it is attached.
   if (reason === 'EXTERNAL_INVOICE_ATTACHED') return t('hosted.issue.refusals.EXTERNAL_INVOICE_ATTACHED', { number: String((error.details as { number?: unknown }).number ?? '') });
@@ -1034,6 +1163,12 @@ function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, 
   if (reason === 'ALLOCATION_NUMBER_MOVED') return t('hosted.issue.refusals.ALLOCATION_NUMBER_MOVED', { next: String((error.details as { next?: unknown }).next ?? '') });
   // MUT-643: the credit notes on the original reached its total; `maximum` is in minor units.
   if (reason === 'CREDIT_EXCEEDS_ORIGINAL') return t('hosted.issue.refusals.CREDIT_EXCEEDS_ORIGINAL', { maximum: minorDigitsToDecimal(String((error.details as { maximum?: unknown }).maximum ?? '0'), 2) });
+  // MUT-1952: a closed month and a rate limit name the month and the wait in their line.
+  if (reason === 'PERIOD_CLOSED' || error.code === 'PERIOD_CLOSED') {
+    const month = (error.details as { month?: unknown } | null)?.month;
+    return t(issueRefusalKey(error), { month: typeof month === 'string' ? formatMonth(month, language) : '' });
+  }
+  if (error.code === 'RATE_LIMITED') return t(issueRefusalKey(error), { seconds: String(error.retryAfterSeconds ?? 60) });
   // MUT-1952: every other code answers through the map (a code with no message of its own: the general failure).
   return t(issueRefusalKey(error));
 }

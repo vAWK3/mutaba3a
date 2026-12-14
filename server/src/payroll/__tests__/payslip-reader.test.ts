@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PayslipReadError, amountsIn, extractPdfLines, fold, monthsIn, readPayslipLines, rowsOfItems, type PayslipReadContext } from '../payslip-reader.js';
 
-/** MUT-1575 (ADR-561): the payslip reader. The three layouts are rows of text, so no PDF is needed for them. */
+/** MUT-1575 (ADR-562): the payslip reader. The three layouts are rows of text, so no PDF is needed for them. */
 
 const CTX: PayslipReadContext = { currency: 'ILS', month: '2026-11', firstName: 'Lina', lastName: 'Khoury', idNumberLast4: '6782' };
 

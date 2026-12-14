@@ -56067,7 +56067,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56149,7 +56149,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56242,7 +56242,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -56379,7 +56379,7 @@ export interface paths {
         put?: never;
         /**
          * Read a payslip’s net pay and list the Salaries expenses it could attach to
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-561). Additive.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-562). Additive.
          */
         post: {
             parameters: {
@@ -56457,7 +56457,7 @@ export interface paths {
         get?: never;
         /**
          * Link a live payslip to the salary expense it proves
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-561). Additive.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-562). Additive.
          */
         put: {
             parameters: {
@@ -57288,7 +57288,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -57379,7 +57379,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -57472,7 +57472,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-562): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -57609,7 +57609,7 @@ export interface paths {
         put?: never;
         /**
          * Read a payslip’s net pay and list the Salaries expenses it could attach to
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-561). Additive.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-562). Additive.
          */
         post: {
             parameters: {
@@ -57687,7 +57687,7 @@ export interface paths {
         get?: never;
         /**
          * Link a live payslip to the salary expense it proves
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-561). Additive.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-562). Additive.
          */
         put: {
             parameters: {

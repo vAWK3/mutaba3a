@@ -18,6 +18,8 @@ import { useCustomerDirectory } from '../../data/queries';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { useCanIssue } from '../../data/issuingAccess';
+import { shownProps } from '../../data/nextStep';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 
@@ -124,6 +126,9 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
       {
         onSuccess: (result) => {
           setGroupConfirm(null);
+          // MUT-1957: the toast is Issue all's result card; shown once, for the first that waits (closed lists, no names).
+          const waiting = result.results.find((r) => r.next?.state === 'WAITS' && r.next.place === 'TO_ISSUE')?.next;
+          if (waiting) void trackPortal('money_next_step_shown', shownProps(waiting, 'issue_all', g.items[0]?.currency ?? profile.defaultCurrency, null));
           toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: result.issued === items.length ? 'info' : 'error' });
         },
         onError: (error) => {
@@ -332,7 +337,12 @@ function issueSummary(result: IssueDueResult, tp: ReturnType<typeof useTp>, clie
   const held = result.results.filter((r) => r.status === 'held').length;
   const refused = result.results.filter((r) => r.status === 'refused').length;
   const parts = [tp('hosted.documentsDue.issuedN', result.issued, { client })];
-  if (held) parts.push(tp('hosted.documentsDue.heldN', held));
-  if (refused) parts.push(tp('hosted.documentsDue.refusedN', refused));
+  // MUT-1957: the server's `next` says where each one that did not issue waits; the toast counts them (To issue).
+  const waits = result.results.filter((r) => r.next?.state === 'WAITS' && r.next.place === 'TO_ISSUE').length;
+  if (waits) parts.push(tp('hosted.nextStep.issueAllWaits', waits));
+  else {
+    if (held) parts.push(tp('hosted.documentsDue.heldN', held));
+    if (refused) parts.push(tp('hosted.documentsDue.refusedN', refused));
+  }
   return parts.join(' ');
 }

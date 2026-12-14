@@ -253,7 +253,7 @@ test('An ended grant shows no Payroll', { tag: '@portal.payroll.accountant-ended
   });
 });
 
-/** MUT-1575 (ADR-561): the owner's payslip becomes a salary expense. The stub answers the read; the expense goes through POST /v1/expenses. */
+/** MUT-1575 (ADR-562): the owner's payslip becomes a salary expense. The stub answers the read; the expense goes through POST /v1/expenses. */
 const PDF = { name: 'payslip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
 
 test('An owner files a payslip, its net pay becomes a salary expense and says how it was paid', { tag: '@portal.payroll.owner-payslip-salary' }, async ({ page, step }) => {

@@ -20,6 +20,9 @@ export interface SupportContextPack {
   guideId?: string;
   /** MUT-1243: the page or drawer Help was opened from. */
   feature?: HelpFeature;
+  /** MUT-1952: the refusal's code (an upper-case code such as ALLOCATION_HELD) and the refused request's id, from an Ask for help on a refused issue. */
+  errorCode?: string;
+  requestId?: string;
 }
 
 export interface ContextPackInput {
@@ -33,6 +36,8 @@ export interface ContextPackInput {
   feature?: HelpFeature;
   /** The error door's own request: kept even when the ring has moved on. */
   errorRequestId?: string;
+  /** MUT-1952: the refusal's code, with the request id above (the issue drawer's Ask for help). */
+  errorCode?: string;
 }
 
 /** An id-shaped segment: a uuid, or anything with a digit and no lower-case word shape (`abc123def456`, `42`). */
@@ -73,5 +78,6 @@ export function buildContextPack(input: ContextPackInput): SupportContextPack {
     ...(input.lastErrorId ? { lastErrorId: input.lastErrorId } : {}),
     ...(input.guideId ? { guideId: input.guideId } : {}),
     ...(input.feature ? { feature: input.feature } : {}),
+    ...(input.errorCode ? { errorCode: input.errorCode, ...(input.errorRequestId ? { requestId: input.errorRequestId } : {}) } : {}),
   };
 }

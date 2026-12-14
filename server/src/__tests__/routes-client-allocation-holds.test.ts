@@ -2,7 +2,10 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { FakeTaxAuthority } from '../jurisdictions/il/tax-authority/__tests__/fake-client.js';
 import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
-import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { FakePushSender } from '../push/fake-sender.js';
+import { createPushService } from '../push/service.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { ADMIN, JOB, businessOf, idem, issuingHarness, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-1952 (ADR-560): a held allocation number is decided by the profile's accountant, never by the owner. The owner may
@@ -23,6 +26,7 @@ interface Desk {
   business: string;
   on: Record<string, string>;
   grantId: string;
+  sender: FakePushSender;
 }
 
 const invoice = (customerId: string, extra: Record<string, unknown> = {}) => ({
@@ -35,12 +39,15 @@ const invoice = (customerId: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-async function desk(options: { writing?: boolean; accountantWrite?: boolean } = {}): Promise<Desk> {
+async function desk(options: { writing?: boolean; accountantWrite?: boolean; threads?: boolean; ownerLocale?: 'en' | 'ar' } = {}): Promise<Desk> {
   const client = new FakeTaxAuthority();
   const logs: string[] = [];
   const logger = pino({ level: 'info' }, { write: (line: string) => void logs.push(line) });
-  const h = issuingHarness({ taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 }, accountantWrite: options.accountantWrite ?? true, accountantOffice: true, logger });
-  const owner = await person(h, { displayName: 'Nour' });
+  const store = new MemoryLedgerStore();
+  const sender = new FakePushSender();
+  const threads = options.threads ? { store, push: createPushService({ store, sender, logger }), accountantMessages: true, accountantThreads: true } : {};
+  const h = issuingHarness({ ...threads, taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 }, accountantWrite: options.accountantWrite ?? true, accountantOffice: true, logger });
+  const owner = await person(h, { displayName: 'Nour', ...(options.ownerLocale ? { locale: options.ownerLocale } : {}) });
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const profileId = await businessOf(h, owner, 'Barmajiyat');
   const on = owner.on(profileId);
@@ -54,7 +61,7 @@ async function desk(options: { writing?: boolean; accountantWrite?: boolean } = 
   const grantId = ((await read(await h.app.request(`/v1/profiles/${profileId}/accountants`, { headers: owner.auth }))).items as Array<{ id: string }>)[0]!.id;
   // With ACCOUNTANT_WRITE off the grant's write switch does not exist (404): the grant stays as it was made.
   if (options.accountantWrite !== false) expect((await h.app.request(`/v1/profiles/${profileId}/accountants/${grantId}/write`, json({ canWrite: options.writing ?? true }, owner.auth, 'PUT'))).status).toBe(200);
-  return { h, client, logs, owner, accountant, profileId, business, on, grantId };
+  return { h, client, logs, owner, accountant, profileId, business, on, grantId, sender };
 }
 
 /** The owner issues; the Tax Authority holds the number. Returns the held request's key and the refusal body. */
@@ -210,5 +217,47 @@ describe('the accountant decides (MUT-1952)', () => {
     expect((await decide(d, '00000000-0000-4000-8000-000000000000', 'CANCEL')).status).toBe(404);
     expect((await d.h.app.request(`/v1/profiles/${d.profileId}/accountants/${d.grantId}`, { method: 'DELETE', headers: d.owner.auth })).status).toBeLessThan(300);
     expect((await decide(d, key, 'CANCEL')).status).toBe(404);
+  });
+});
+
+describe('the owner is told of the accountant’s decision (MUT-1952)', () => {
+  const dispatch = async (d: Desk) => {
+    for (let i = 0; i < 3; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+      await d.h.app.request('/jobs/v1/accountant-messages/dispatch', { method: 'POST', headers: JOB });
+    }
+  };
+  const ownerThreads = async (d: Desk) => (await read(await d.h.app.request(`/v1/threads?profileId=${d.profileId}`, { headers: d.owner.auth }))).threads as Array<{ id: string }>;
+  const messagesOf = async (d: Desk, id: string) => ((await read(await d.h.app.request(`/v1/threads/${id}`, { headers: d.owner.auth }))).messages as Array<{ body: string; from: string }>).map((m) => m.body);
+
+  it.each([
+    ['CONTINUE', 'Your accountant approved issuing the held invoice without a number. Issue it again.'],
+    ['CANCEL', 'Your accountant cancelled the held invoice.'],
+    ['FURTHER_OBJECTION', 'Your accountant asked the Tax Authority to review the held invoice.'],
+  ])('%s posts one message in the accountant’s conversation and one push to the owner', async (choice, text) => {
+    const d = await desk({ threads: true });
+    await d.h.app.request('/v1/push-devices', json({ platform: 'ios', token: 'owner-phone' }, d.owner.auth));
+    const { key } = await held(d);
+    expect((await decide(d, key, choice)).status).toBe(200);
+    await dispatch(d);
+    const [thread] = await ownerThreads(d);
+    expect(await messagesOf(d, thread!.id)).toEqual([text]);
+    expect(d.sender.deliveries.filter((p) => p.token === 'owner-phone')).toHaveLength(1);
+  });
+
+  it('writes in the owner’s language', async () => {
+    const d = await desk({ threads: true, ownerLocale: 'ar' });
+    const { key } = await held(d);
+    expect((await decide(d, key, 'CANCEL')).status).toBe(200);
+    const [thread] = await ownerThreads(d);
+    expect(await messagesOf(d, thread!.id)).toEqual(['ألغى المحاسب الفاتورة المعلّقة.']);
+  });
+
+  it('is silent while the conversations are off, and the decision still stands', async () => {
+    const d = await desk();
+    const { key } = await held(d);
+    expect((await decide(d, key, 'CANCEL')).status).toBe(200);
+    expect(d.sender.deliveries).toEqual([]);
+    expect(await d.h.store.issuing.allocationHold(d.profileId, key)).toMatchObject({ status: 'CANCELLED' });
   });
 });

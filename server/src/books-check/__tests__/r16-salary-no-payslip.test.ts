@@ -3,7 +3,7 @@ import { runBooksCheck } from '../engine.js';
 import { expense, snapshot } from '../__fixtures__/build.js';
 import { r16Findings } from '../rules/r16-salary-no-payslip.js';
 
-/** MUT-1575 (R16, ADR-561): a Salaries expense no payslip proves asks for one; R4 stands aside for it. */
+/** MUT-1575 (R16, ADR-562): a Salaries expense no payslip proves asks for one; R4 stands aside for it. */
 
 describe('R16: a Salaries expense with no payslip', () => {
   const salary = expense({ id: 'salary-1', occurredOn: '2026-11-28', amountMinor: 725000n });

@@ -10939,7 +10939,7 @@ export interface PayrollRepository {
    */
   monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number; paid: number }>>;
   /**
-   * MUT-1575 (ADR-561): links a live payslip to the salary expense it proves, in one transaction, audited. Idempotent for the
+   * MUT-1575 (ADR-562): links a live payslip to the salary expense it proves, in one transaction, audited. Idempotent for the
    * same pair. `expense_not_found`: not a live expense of the profile. `linked_elsewhere`: the expense already proves
    * another live payslip, or this payslip already proves another expense. `not_found`: no such live payslip.
    */
@@ -10989,11 +10989,11 @@ export interface PayslipRecord {
   uploadedAt: Date;
   supersededAt: Date | null;
   withdrawnAt: Date | null;
-  /** MUT-1575 (ADR-561): the salary expense this payslip proves; null = none yet. The amount lives on the expense only. */
+  /** MUT-1575 (ADR-562): the salary expense this payslip proves; null = none yet. The amount lives on the expense only. */
   expenseId: string | null;
 }
 
-/** MUT-1575 (ADR-561): a payslip's linked salary expense as the views read it: paid = the expense says how it was paid. */
+/** MUT-1575 (ADR-562): a payslip's linked salary expense as the views read it: paid = the expense says how it was paid. */
 export interface PayslipSalary {
   expenseId: string;
   paid: boolean;

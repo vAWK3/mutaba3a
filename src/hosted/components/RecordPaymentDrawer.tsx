@@ -6,7 +6,9 @@ import type { HostedProfile, PaymentMethod, Receivable, SettleAndIssueResponse, 
 import { useAttemptKey } from '../data/attemptKey';
 import { isSettleable } from '../data/incomeAffordances';
 import { settleMutationKey, useReceivable, useSettleAndIssue, useSettleReceivable } from '../data/incomeQueries';
-import { useIssueWithPayment } from '../data/issuedQueries';
+import { useIssueAfterSave, useIssueWithPayment } from '../data/issuedQueries';
+import { nextStepCardKind } from '../data/nextStep';
+import { NextStepFooter, NextStepResult, type NextStepOutcome } from './nextStep/NextStepResult';
 import type { IssueStart } from './IssueDocumentDrawer';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -28,7 +30,7 @@ import { ApiError, apiErrorReason } from '../api/client';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
-import { bundleReceiptStart } from './cheques/bundleReceipt';
+import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 
@@ -70,6 +72,8 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   // MUT-1415: the drawer widens to the reading drawer (photo beside its fields) while cheque photos are on it.
   const [wide, setWide] = useState(false);
+  // MUT-1957 (option B): once saved, the drawer becomes the result card when the server's `next` has something to say.
+  const [outcome, setOutcome] = useState<NextStepOutcome | null>(null);
   const amount = typedAmount ?? receivable?.outstanding ?? '';
   const blocked = receivable ? settleLine(parseIncomeAmount(amount, receivable.currency), receivable.outstanding, receivable.currency)?.tone === 'over' : false;
   const title =
@@ -83,18 +87,25 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
     <Drawer
       size={wide ? 'wide' : undefined}
       title={title}
-      onClose={onClose}
+      onClose={outcome ? outcome.onDone : onClose}
       closeLabel={t('common.close')}
       footer={
-        <SettleFooter
-          formId={FORM_ID}
-          onCancel={onClose}
-          disabled={!receivable || !isSettleable(receivable) || blocked}
-          saving={saving}
-          label={t('hosted.settle.record')}
-        />
+        outcome ? (
+          <NextStepFooter onDone={outcome.onDone} />
+        ) : (
+          <SettleFooter
+            formId={FORM_ID}
+            onCancel={onClose}
+            disabled={!receivable || !isSettleable(receivable) || blocked}
+            saving={saving}
+            label={t('hosted.settle.record')}
+          />
+        )
       }
     >
+      {outcome ? (
+        <NextStepResult profileId={profile.id} outcome={outcome} />
+      ) : (
       <QueryView
         queries={[query]}
         data={receivable}
@@ -115,10 +126,12 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
             onPhotos={setWide}
             onShowIssued={onShowIssued}
             onOfferIssue={onOfferIssue}
+            onOutcome={setOutcome}
             reread={() => void query.refetch()}
           />
         )}
       </QueryView>
+      )}
     </Drawer>
   );
 }
@@ -136,11 +149,13 @@ interface SettleFormProps {
   onPhotos: (on: boolean) => void;
   onShowIssued: ((documentId: string) => void) | undefined;
   onOfferIssue: ((start: IssueStart) => void) | undefined;
+  /** MUT-1957: the save ended in a card (the drawer shows it in place of the form). */
+  onOutcome: (outcome: NextStepOutcome) => void;
   reread: () => void;
 }
 
 /** One mount per receivable; a re-read updates its outstanding in place and keeps the typed amount and errors. */
-function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onBundled, onPhotos, onShowIssued, onOfferIssue, reread }: SettleFormProps) {
+function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onBundled, onPhotos, onShowIssued, onOfferIssue, onOutcome, reread }: SettleFormProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -148,6 +163,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const settleOnly = useSettleReceivable(profile.id);
   const settleAndIssue = useSettleAndIssue(profile.id);
   const withPayment = useIssueWithPayment(profile);
+  const issueAfterSave = useIssueAfterSave(profile);
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id);
   const today = todayInZone(profile.timezone);
@@ -167,11 +183,11 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   // MUT-661: one control, on by default, issues this payment's document in the same step. Absent where the client takes
-  // no document (No document), the entry is marked not for invoice, the setup can't issue, or it isn't shekels. On a tax
+  // no document (No document), the entry is marked not for invoice, or the setup can't issue; the currency is the pack's call (MUT-1957). On a tax
   // invoice's own Owed the receipt IS the payment (ADR-280), so it is shown on and can't be turned off.
   const preference = customers.data?.get(receivable.customerId)?.documentsPreference ?? withPayment.defaultPreference;
   const documentRequired = receivable.origin === 'ISSUED_DOCUMENT';
-  const offersDocument = withPayment.canIssue && (documentRequired || (currency === 'ILS' && !receivable.notForInvoice && preference !== 'NO_DOCUMENT'));
+  const offersDocument = withPayment.canIssue && (documentRequired || (!receivable.notForInvoice && preference !== 'NO_DOCUMENT'));
   const [issueChoice, setIssueChoice] = useState(true);
   const issueNow = offersDocument && (documentRequired || issueChoice);
   const documentLabel = documentRequired || preference === 'TAX_INVOICE_FIRST' ? t('hosted.settle.issue.RECEIPT') : t('hosted.settle.issue.TAX_INVOICE_RECEIPT');
@@ -227,7 +243,10 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       method,
       ...(chequeMode && drafts.length === 1 ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(methodTakesAccount(method) && accountId ? { paymentAccountId: accountId } : {}),
-      ...(offersDocument ? { issue: issueNow } : {}),
+      // MUT-1957: untouched, the control sends nothing and the server's rule decides (issue, or an offer where the client
+      // asks first); only a person's No, or a tax invoice's own receipt, is said out loud.
+      ...(offersDocument && (documentRequired || !issueNow) ? { issue: issueNow } : {}),
+      offerAfterSaving: issueAfterSave.offer,
     };
     try {
       if (bundleMode) {
@@ -236,7 +255,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
         const created = await bundle.mutateAsync({ body: request, idempotencyKey: attempt.keyFor(request) });
         attempt.succeeded();
         trackChequesSaved(drafts, 'owed', paidAt);
-        const receipt = bundleReceiptStart({
+        const receipt = created.next ? null : bundleReceiptStart({
           offer: withPayment.canIssue && !!onOfferIssue,
           currency,
           customerId: receivable.customerId,
@@ -245,6 +264,20 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           lineDescription: t('hosted.issue.offer.line'),
           noDocument: preference === 'NO_DOCUMENT',
         });
+        if (nextStepCardKind(created.next)) {
+          const savedBundle = tp('hosted.cheques.saved.bundle', drafts.length);
+          onOutcome({
+            saved: savedBundle,
+            next: created.next!,
+            path: 'cheque',
+            currency,
+            preference,
+            onDone: onBundled,
+            openIssue: (offer) =>
+              onOfferIssue?.(bundleOfferStart({ docType: offer.docType, currency, customerId: receivable.customerId, sum: chequeSum, bundleId: created.bundleId, lineDescription: t('hosted.issue.offer.line') })),
+          });
+          return;
+        }
         showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
           tone: 'info',
           ...(receipt ? { action: { label: tp('hosted.cheques.issueOne', drafts.length), onAction: () => onOfferIssue?.(receipt) } } : {}),
@@ -259,6 +292,18 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       void trackPortal('payment_recorded', { currency, entries: 1, surface: 'portal' });
       const shown = money(parsed.canonical);
       const saved = client ? t('hosted.settle.saved', { amount: shown, client: isolate(client) }) : t('hosted.settle.savedNoClient', { amount: shown });
+      if (nextStepCardKind(result.next)) {
+        onOutcome({
+          saved,
+          next: result.next!,
+          path: 'settle',
+          currency,
+          preference,
+          onDone: () => onSettled(result),
+          payment: { id: result.payment.id, customerId: receivable.customerId },
+        });
+        return;
+      }
       const issue = 'issue' in result ? (result as SettleAndIssueResponse).issue : null;
       const issuedDocument = issue?.status === 'issued' ? issue.document : null;
       showToast(issueNote(result, saved), { tone: 'info', ...(issuedDocument && onShowIssued ? { action: { label: t('hosted.settle.issue.show'), onAction: () => onShowIssued(issuedDocument.id) } } : {}) });

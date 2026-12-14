@@ -10524,7 +10524,17 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Consequences.** One small table and one insert per held issue. **Reversible:** drop the gate in `issueOne` and the accountant routes; the table can stay. **Migration:** `20261214150000_mut1952_allocation_holds` (additive: one table; rollback `DROP TABLE "allocation_holds"`).
 
-## ADR-561: Payslip pay is read on our server from the PDF's text layer only, proposed never stored on the employee, and an owner may file payslips (MUT-1575, epic MUT-989; amends ADR-396 d1 and d5, ADR-395 d2 and ADR-396 d10's "the accountant files"; builds on ADR-517), 2026-12-14
+## ADR-561: The owner hears the accountant's decision on a held number in the accountant's conversation (MUT-1952 part 2; completes ADR-560 "not decided here"), 2026-12-14
+
+**Status:** Accepted (Basel, 2026-12-14: "post a thread message and a push to the owner; reuse the threads and push code").
+
+**Decision.** `POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision` ends by writing one line in the deciding accountant's conversation with the profile (found or opened: `openPairThread`, `writeInThread`, the same path as `POST /v1/clients/{profileId}/threads/{id}/messages`), in the owner's language: approved without a number (issue it again), cancelled, or review asked. The thread service plans the owner's app row, push and mail as for any accountant message (devices, mutes, quiet hours); `dispatchSoon` starts the delivery. No new channel, route or table. The text carries no name, amount or number.
+
+**Best effort.** A failure (the conversations are off, the owner blocked the accountant, a rate limit) is logged (`allocation_hold_notice_failed`, the error's name only) and never undoes the decision; the owner's client still reads `GET /v1/issuing/allocation-holds`. Wired only while ACCOUNTANT_THREADS is on.
+
+**Consequences.** The accountant's rate limit and a first-message cadence apply to this line like any other. **Reversible:** drop the `notify` option in `app.ts`. **Cost:** none. **Not decided:** the Hebrew term for asking the Tax Authority for a review (the deck's «בקשת בחינה מחדש» is a placeholder).
+
+## ADR-562: Payslip pay is read on our server from the PDF's text layer only, proposed never stored on the employee, and an owner may file payslips (MUT-1575, epic MUT-989; amends ADR-396 d1 and d5, ADR-395 d2 and ADR-396 d10's "the accountant files"; builds on ADR-517), 2026-12-14
 
 Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, its net pay becomes a Salaries expense, the expense says how it was paid, and a Salaries expense with no payslip asks for one. Plan: `.claude/designs/mut-1575/plan.md`. Renumber at merge if 559 is taken.
 

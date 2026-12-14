@@ -24,3 +24,22 @@ export function issueOffers(saved: IncomeResponse, defaultLine: string, exempt: 
   if (exempt) return [{ ...base, docType: 'RECEIPT' }];
   return saved.customerId ? [{ ...base, docType: 'TAX_INVOICE_RECEIPT' }, { ...base, docType: 'RECEIPT' }] : [{ ...base, docType: 'RECEIPT' }];
 }
+
+/**
+ * MUT-1957: the issue drawer's start for the offer the server's `next` made for a Received just saved. The server decided
+ * which document (and the payment request it settles); this only carries the entry over, as `issueOffers` does. `customerId`
+ * is the person's pick on a NEEDS_CUSTOMER card (the seam MUT-1956 replaces); it wins over the entry's own.
+ */
+export function issueStartForNext(saved: IncomeResponse, offer: { docType: NonNullable<IssueStart['docType']>; appliesToDocumentId: string | null }, defaultLine: string, customerId?: string): IssueStart {
+  const line = { description: saved.title?.trim() || defaultLine, kind: 'SERVICE' as const, quantity: '1', unitPrice: saved.amount, discount: '', pricesIncludeVat: true };
+  const customer = customerId ?? saved.customerId ?? undefined;
+  return {
+    docType: offer.docType,
+    ...(customer ? { customerId: customer } : {}),
+    ...(offer.appliesToDocumentId ? { appliesToDocumentId: offer.appliesToDocumentId } : {}),
+    ...(saved.currency !== 'ILS' ? { currency: saved.currency } : {}),
+    lines: [line],
+    pricesIncludeVat: true,
+    fromEntry: { kind: 'received', id: saved.id },
+  };
+}

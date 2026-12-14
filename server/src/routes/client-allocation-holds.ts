@@ -9,6 +9,8 @@ import { planLimitError, taxAuthorityPlanOf } from '../issuing/tax-authority-pla
 import type { TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { type LedgerStore, OPEN_ALLOCATION_HOLD_STATUSES } from '../repositories/ports.js';
 import { AccountantHoldDecisionRequestSchema, AllocationHoldSchema, ClientAllocationHoldListSchema, ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
+import { notifyOwnerOfHoldDecision } from '../support/hold-decision-notice.js';
+import type { ThreadDeps } from '../support/threads.js';
 import { reportDecision } from './tax-authority.js';
 
 /**
@@ -44,6 +46,8 @@ export interface ClientAllocationHoldRouteOptions {
   accountantPlan?: AccountantPlanConfig;
   /** A paid plan can be bought here: the Upgrade on a PLAN_LIMIT refusal. */
   canUpgrade: boolean;
+  /** The conversation machinery (ACCOUNTANT_THREADS on): the owner is told of a decision in the accountant's thread, with a push. Absent: no message. */
+  notify?: { deps: ThreadDeps; dispatchSoon: (now: Date) => void };
 }
 
 export function clientAllocationHoldRoutes(options: ClientAllocationHoldRouteOptions): OpenAPIHono<AppEnv> {
@@ -128,6 +132,13 @@ export function clientAllocationHoldRoutes(options: ClientAllocationHoldRouteOpt
         throw new ApiError('CONFLICT', 'This held invoice was already decided', { reason: 'ALLOCATION_HOLD_STATE', status: current?.status ?? null });
       }
       await baseStore.audit.append({ organizationId: profileId, actorType: 'USER', actorId: user.id, action: 'issued_document.allocation_decision', entityType: 'issuer_details', entityId: profileId, metadata: { choice, via: 'accountant' }, requestId: c.get('requestId') });
+      // MUT-1952: the owner hears it in the accountant's conversation (a message and its push); a failure here never undoes the decision.
+      const notify = options.notify;
+      if (notify) {
+        await notifyOwnerOfHoldDecision(notify.deps, { accountantUserId: user.id, organizationId: profileId, choice, now, requestId: c.get('requestId'), dispatchSoon: notify.dispatchSoon }).catch((err: unknown) =>
+          notify.deps.logger.info({ event: 'allocation_hold_notice_failed', error: err instanceof Error ? err.name : 'unknown' }, 'allocation hold notice failed'),
+        );
+      }
       return c.json(allocationHoldView(decided), 200);
     },
   );

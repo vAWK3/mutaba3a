@@ -1106,7 +1106,7 @@ export const STORE_ACCESS: StoreAccess = {
     listLivePayslips: 'sessionOnly',
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
-    // MUT-1575 (ADR-561): the payslip-to-salary-expense link, its candidates and Books check R16's read.
+    // MUT-1575 (ADR-562): the payslip-to-salary-expense link, its candidates and Books check R16's read.
     linkPayslipExpense: 'sessionOnly',
     salaryCandidates: 'sessionOnly',
     salariesWithoutPayslip: 'sessionOnly',

@@ -200,7 +200,7 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       return done(sides[0]!, sides, { key: 'R6' }, { type: 'apply', labelKey: 'act.R6' });
     }
     case 'R16': {
-      // MUT-1575 (ADR-561): a Salaries expense no payslip proves; filing the payslip attaches it here (same amount, its month).
+      // MUT-1575 (ADR-562): a Salaries expense no payslip proves; filing the payslip attaches it here (same amount, its month).
       const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
       const side = expense(id);
       return done(side, [side], { key: 'R16' }, { type: 'addPayslip', labelKey: 'act.R16', expenseId: id, month: str(args.month) ?? '' });

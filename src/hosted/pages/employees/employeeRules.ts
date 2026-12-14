@@ -219,7 +219,7 @@ export function paidCount(row: { paid?: number | undefined } | undefined): numbe
   return row?.paid ?? 0;
 }
 
-/** MUT-1575 (ADR-561): minor units as the plain decimal an amount field holds ("725000" ILS becomes "7250.00"). */
+/** MUT-1575 (ADR-562): minor units as the plain decimal an amount field holds ("725000" ILS becomes "7250.00"). */
 export function minorToAmountText(minor: string, currency: Currency): string {
   const exponent = currencyExponent(currency);
   const digits = minor.replace(/^0+(?=\d)/, '').padStart(exponent + 1, '0');

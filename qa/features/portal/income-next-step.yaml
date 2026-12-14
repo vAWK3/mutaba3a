@@ -1,0 +1,98 @@
+app: portal
+area: income-next-step
+title: After money is recorded, the result card says what happens next
+tier: secondary
+# MUT-1957 (ADR-558, option B): Record payment, Add income (Received) and Issue all end on the server's `next`. Seeds: a profile
+# with invoicing on and one client per documents preference. The FakeApi answers `next` by the same table as the server.
+paths:
+  - src/hosted/components/nextStep/NextStepCard.tsx
+  - src/hosted/components/nextStep/NextStepResult.tsx
+  - src/hosted/data/nextStep.ts
+  - src/hosted/components/RecordPaymentDrawer.tsx
+  - src/hosted/components/SettleClientDrawer.tsx
+  - src/hosted/components/IncomeCaptureDrawer.tsx
+  - src/hosted/components/issueOffers.ts
+  - src/hosted/pages/views/DocumentsDuePage.tsx
+features:
+  - id: dwp-settle
+    title: Settling an owed of an On payment client with the control on issues its document, and the card shows it
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Open Owed and choose Record payment for Rami's 3,400 owed
+      - Leave "Issue a tax invoice-receipt for this payment" on and record the payment
+      - Choose Show on the card
+    expect:
+      - The drawer becomes a card with the saved line and "Document 1 issued."
+      - Show opens the document's page
+  - id: prf-open-request
+    title: Settling an owed that has a payment request issues the invoice-receipt in the same step
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Open Owed and choose Record payment for the owed that has a payment request, of a Payment request first client
+      - Record the payment
+    expect:
+      - The card shows the issued document, not an offer
+  - id: prf-no-request-settle
+    title: Settling a dollar owed with no payment request offers the document; Later leaves it in To issue, Issue issues it
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Record the 2,000 USD payment for a Payment request first client with no request
+      - Choose Later on the card
+      - Record the second 2,000 USD payment and choose "Issue a tax invoice-receipt" on the card
+    expect:
+      - The card offers "Issue a tax invoice-receipt" and Later; no request is sent with issue
+      - After Later the line reads "Waits in To issue" and links to To issue
+      - After Issue the card shows "Document 1 issued."
+  - id: prf-no-request-received
+    title: Recording 2,000 USD received for the same client offers the same document, and Issue opens the issue flow linked to the entry
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Open Payments and choose + Add income, Received, 2,000 USD for Client 1
+      - Save income
+      - Choose "Issue a tax invoice-receipt" on the card
+    expect:
+      - POST /v1/income carries offerAfterSaving, and the drawer becomes the card with the offer and Later
+      - The issue drawer opens for the recorded Received
+  - id: nd-settle
+    title: Settling for a No document client says it is kept Without document, with a link that opens it
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Record a payment for an owed of a No document client
+      - Choose the link on the card
+    expect:
+      - The card reads "Kept in Without document"
+      - The link opens Income's Documents view with Without document
+  - id: offer-off
+    title: With "Offer to issue after saving" off, a Received says it waits in To issue and shows no button
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Start with "Offer to issue after saving" off and record 1,180 received for Client 1
+      - The card reads "Waits in To issue" with no Issue button
+    expect:
+      - POST /v1/income carries offerAfterSaving false
+      - The card reads "Waits in To issue" with no Issue button
+  - id: usd-not-silent
+    title: 'Settling a dollar owed of an On payment client issues the document, with no shekel gate and never a bare "recorded"'
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Open Record payment for a 2,000 USD owed of an On payment client
+      - Record the payment with the control on
+    expect:
+      - The control is shown on for a dollar owed
+      - The card shows "Document 1 issued."
+  - id: issue-all-waits
+    title: Issue all with one held names how many wait in To issue
+    tier: secondary
+    tickets: [MUT-1957]
+    steps:
+      - Open Documents › To issue for a client with two documents due, one held by the Tax Authority
+      - Choose Issue all for the client and confirm
+    expect:
+      - The toast reads "1 document issued for Client 1. 1 waits in To issue"

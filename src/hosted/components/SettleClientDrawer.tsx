@@ -10,7 +10,9 @@ import { ApiError, apiErrorReason, type Currency, type HostedProfile, type Payme
 import { trackPortal } from '../analytics/portalAnalytics';
 import { useAttemptKey } from '../data/attemptKey';
 import { settleMutationKey, useApplyPayment, useOpenEntriesFor, useSettleBatch, useUnappliedReceived } from '../data/incomeQueries';
-import { useIssueWithPayment } from '../data/issuedQueries';
+import { useIssueAfterSave, useIssueWithPayment } from '../data/issuedQueries';
+import { nextStepCardKind } from '../data/nextStep';
+import { NextStepFooter, NextStepResult, type NextStepOutcome } from './nextStep/NextStepResult';
 import { allocateLumpSum, orderForSettle, rowOutcome, type LumpSumAllocation, type OrderedCandidate, type SettleCandidate } from '../data/lumpSumAllocation';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -119,6 +121,9 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const received = useUnappliedReceived(profile.id, customerId);
   const saving = useIsMutating({ mutationKey: settleMutationKey(profile.id) }) > 0;
   const withPayment = useIssueWithPayment(profile);
+  const issueAfterSave = useIssueAfterSave(profile);
+  // MUT-1957 (option B): once saved, the drawer becomes the result card when the server's `next` has something to say.
+  const [nextOutcome, setNextOutcome] = useState<NextStepOutcome | null>(null);
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id);
   const today = todayInZone(profile.timezone);
@@ -157,8 +162,9 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const figure = (minor: number) => <bdi dir="ltr">{formatDecimal(minorToDecimal(minor, currency), currency, language)}</bdi>;
 
   const preference = customers.data?.get(customerId)?.documentsPreference ?? withPayment.defaultPreference;
+  // MUT-1957: the currency is the pack's call (the server answers `next`), not a shekel gate here.
   // Money a document already stands on (`hasDocument`, API 1.237.0) issues nothing new when applied: no control (MUT-412 AC6).
-  const offersDocument = withPayment.canIssue && currency === 'ILS' && preference !== 'NO_DOCUMENT' && !(source && source.hasDocument === true);
+  const offersDocument = withPayment.canIssue && preference !== 'NO_DOCUMENT' && !(source && source.hasDocument === true);
 
   const invalid = amountError(parsed, currency);
   const amountMessage = submitted && invalid ? t(invalid.key, invalid.params) : null;
@@ -210,7 +216,9 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
     const total = allocation.allocations.reduce((sum, a) => sum + a.amountMinor, 0);
     const body: ApplyPaymentRequest = {
       allocations: allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, currency) })),
-      ...(offersDocument ? { issue: issueChoice } : {}),
+      // MUT-1957: untouched, the control sends nothing and the server's rule decides; only a person's No is said out loud.
+      ...(offersDocument && !issueChoice ? { issue: false } : {}),
+      offerAfterSaving: issueAfterSave.offer,
     };
     try {
       const result = await apply.mutateAsync({ paymentId, body, idempotencyKey: attempt.keyFor(body) });
@@ -218,8 +226,13 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
       // Opt-in usage counts (MUT-155): how many entries, never an amount or the client.
       void trackPortal('payment_applied', { entries: result.receivables.length, surface: 'portal' });
       const lines = issueLines(result);
-      showToast(tp('hosted.settleClient.applied', result.receivables.length, { amount: text(total) }), { tone: 'info', ...(lines.length > 0 ? { detail: lines.join('\n') } : {}) });
+      const savedLine = tp('hosted.settleClient.applied', result.receivables.length, { amount: text(total) });
       useSavedFlashStore.getState().markSaved({ kind: 'owed', ids: [result.payment.id], profileId: profile.id, clientId: customerId });
+      if (nextStepCardKind(result.next)) {
+        setNextOutcome({ saved: savedLine, next: result.next!, path: 'apply', currency, preference, onDone: () => onSaved(result), payment: { id: result.payment.id, customerId } });
+        return;
+      }
+      showToast(savedLine, { tone: 'info', ...(lines.length > 0 ? { detail: lines.join('\n') } : {}) });
       onSaved(result);
     } catch (error) {
       if (isRetryable(error)) {
@@ -261,7 +274,8 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
       allocations: allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, currency) })),
       paidAt,
       method,
-      ...(offersDocument ? { issue: issueChoice } : {}),
+      ...(offersDocument && !issueChoice ? { issue: false } : {}),
+      offerAfterSaving: issueAfterSave.offer,
     };
     try {
       const result = await settle.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -269,9 +283,14 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
       // Opt-in usage counts (MUT-155): how many entries, never the amount or the client.
       void trackPortal('payment_recorded', { currency, entries: result.receivables.length, surface: 'portal' });
       const lines = issueLines(result);
-      showToast(tp('hosted.settleClient.saved', result.receivables.length, { amount: text(total) }), { tone: 'info', ...(lines.length > 0 ? { detail: lines.join('\n') } : {}) });
+      const savedLine = tp('hosted.settleClient.saved', result.receivables.length, { amount: text(total) });
       // The new ledger-card line flashes (flash kind 'owed'); Owed now updates from the invalidation.
       useSavedFlashStore.getState().markSaved({ kind: 'owed', ids: [result.payment.id], profileId: profile.id, clientId: customerId });
+      if (nextStepCardKind(result.next)) {
+        setNextOutcome({ saved: savedLine, next: result.next!, path: result.receivables.length > 1 ? 'settle_many' : 'settle', currency, preference, onDone: () => onSaved(result), payment: { id: result.payment.id, customerId } });
+        return;
+      }
+      showToast(savedLine, { tone: 'info', ...(lines.length > 0 ? { detail: lines.join('\n') } : {}) });
       onSaved(result);
     } catch (error) {
       if (isRetryable(error)) {
@@ -398,7 +417,11 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   );
 
   return (
-    <Drawer title={title} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
+    <Drawer title={title} onClose={nextOutcome ? nextOutcome.onDone : onClose} closeLabel={t('common.close')} footer={nextOutcome ? <NextStepFooter onDone={nextOutcome.onDone} /> : footer}>
+      {nextOutcome ? (
+        <NextStepResult profileId={profile.id} outcome={nextOutcome} />
+      ) : (
+        <>
       {currencies.length > 1 && (
         <div className="form-group">
           <SegmentedControl
@@ -515,6 +538,8 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
             </section>
           )}
         </form>
+      )}
+        </>
       )}
     </Drawer>
   );

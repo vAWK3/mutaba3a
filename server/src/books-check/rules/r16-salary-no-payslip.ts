@@ -2,7 +2,7 @@ import type { SnapExpense } from '../types.js';
 import type { DraftFinding } from './draft.js';
 
 /**
- * R16 (MUT-1575, epic MUT-989, ADR-561): a Salaries expense no payslip proves. There is no rule body here: the snapshot
+ * R16 (MUT-1575, epic MUT-989, ADR-562): a Salaries expense no payslip proves. There is no rule body here: the snapshot
  * carries `salaryNoPayslipIds`, the ids the payroll store's own query answered for the window (a live, approved
  * expense in the Salaries category that no live payslip is linked to). One SUGGESTED finding per expense; its fix opens
  * the payslip filing with the expense's month. R4 stands aside for these (R16 is their one reminder, as R12 is for bills).
