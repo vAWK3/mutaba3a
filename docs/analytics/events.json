@@ -1,5 +1,5 @@
 {
-  "version": "2.152.0",
+  "version": "2.153.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -449,6 +449,20 @@
       "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing. MUT-1437 (contract 2.82.0): the phone sends it too.",
       "properties": {
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
+      }
+    },
+    "invoicing_identity_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1964 (contract 2.153.0, epic MUT-566; ONE_BUSINESS_IDENTITY): Invoicing step 1 (Contact details) came into view with the business identity read from Business details. Once per opening. The state only; never a name, a number or an address.",
+      "properties": {
+        "state": { "type": "enum", "values": ["complete", "missing"], "description": "complete = the rows are done; missing = Business details still lack something and the step shows Complete." }
+      }
+    },
+    "invoicing_identity_change_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1964 (contract 2.153.0, epic MUT-566; ONE_BUSINESS_IDENTITY): Invoicing step 1 opened Business details over (portal) or pushed it (phone). No values.",
+      "properties": {
+        "from": { "type": "enum", "values": ["change", "complete"], "description": "change = Change on the done rows; complete = Complete on the missing line." }
       }
     },
     "client_manager_set": {

@@ -1,6 +1,6 @@
 # MUT-1948 + MUT-1949 (UI): Business details form and Invoicing step 1
 
-Status: wireframes for Basel's pick, 2026-12-13. Planning only, no product code. One pick covers both tickets, so `TaxIdentityForm` is rewritten once (MUT-1949 plan D9).
+Status: **option B picked and built** (Basel, 2026-12-14; portal in MUT-1948 + MUT-1964; phone MUT-1965 follows). Earlier: wireframes for Basel's pick, 2026-12-13. One pick covers both tickets, so `TaxIdentityForm` is rewritten once (MUT-1949 plan D9).
 Wireframes: `.claude/designs/mut-1948-1949-wireframes/` (`index.html` with the A/B/C switch; `option-a.html`, `option-b.html`, `option-c.html` fixed to one option). Desktop portal beside the Flutter phone, Arabic RTL first, ar/en/he, light/dark, five business types, six steps.
 Inputs: MUT-1948 (description and AC), the MUT-1949 plan `.claude/designs/mut-1949-one-business-identity.md` (accepted 2026-12-13, D1–D9), `DESIGN.md`, `TaxIdentityForm.tsx`, `BusinessDetailsDrawer.tsx`, `ClientDetailsPage.tsx`, `MissingTaxDetailsCard.tsx`, `InvoicingSteps.tsx` `DetailsStep`, phone `business_details_screen.dart`, `tax_identity_section.dart`, `invoicing_setup_screen.dart` `_DetailsStep`.
 
@@ -85,7 +85,7 @@ Not drawn, unchanged: loading (`QueryView`), the bookkeeper's remind-owner card,
 5. Widths: the drawer is 480 px; on the settings pane and Full details the form column is at most 680 px; number fields 220 px; street 340 px.
 6. Phone: B uses `ProfileFieldGroup` rows; the group form replaces its rows in place; Save sits in the bottom bar while a group is open.
 
-## 6. Copy deck (DRAFT until Basel or a native reviewer approves; Review Desk)
+## 6. Copy deck (APPROVED by Basel as written, 2026-12-14)
 
 | Key | ar | en | he | Status |
 |---|---|---|---|---|
@@ -101,9 +101,9 @@ Not drawn, unchanged: loading (`QueryView`), the bookkeeper's remind-owner card,
 | missingSummary | لإصدار المستندات، أكمِل: {items} | To issue documents, add: {items} | כדי להפיק מסמכים, יש להשלים: {items} | new |
 | complete | إكمال | Complete | השלמה | new |
 | printedNumber | الرقم على المستندات | Number on documents | המספר במסמכים | new |
-| invoicing step 1 name | التواصل | Contact details | פרטי התקשרות | proposed, see Q2 |
+| invoicing step 1 name | التواصل | Contact details | פרטי התקשרות | approved (Q2) |
 
-Arabic pass: `arabic_deslop.py --digits western` on the new strings: 14 strings, 8/8 categories clean. Every sentence has a verb («أكمِل»). The second-model pass (`slopmonster/tools/cleanse.sh`) did not run: no codex or gemini CLI on this Mac, so the script only printed its prompt. One note for the reviewer: `addVat` in Arabic says «ملف» without «رقم» to stay short, while the English says "number".
+Approved as written; the DRAFT marks are removed. Arabic pass (before approval): `arabic_deslop.py --digits western` on the new strings: 14 strings, 8/8 categories clean. Every sentence has a verb («أكمِل»). The second-model pass (`slopmonster/tools/cleanse.sh`) did not run: no codex or gemini CLI on this Mac, so the script only printed its prompt. One note for the reviewer: `addVat` in Arabic says «ملف» without «رقم» to stay short, while the English says "number".
 
 ## 7. Icons
 
@@ -136,3 +136,15 @@ Unit and component tests: the existing `BusinessType`, `IssueTaxDetails` and `Pr
 ## 10. After the pick
 
 The chosen option is refined with an /apple-design pass; any change from what Basel saw goes back to him once. Then the moments pass runs (probably no assets: no illustration is proposed). Build order (MUT-1949 plan §8): MUT-1949-S server first; then MUT-1948 + MUT-1949-P on one portal branch, one builder; then MUT-1949-F with the MUT-1948 phone follow-up.
+
+## 11. Decisions and build notes (2026-12-14)
+
+Basel's answers: **B** (read first, edit one group at a time); the §6 copy deck approved as written; **Q1** ID number masked to the last 4 on Invoicing step 1 (the letterhead keeps the full number); **Q2** step 1 renamed «التواصل» / Contact details / פרטי התקשרות; **Q3** the two track explainer lines removed, replaced by an (i) beside each choice that opens the Tax Authority's own page in a new tab.
+
+Built (portal, MUT-1948 + MUT-1964, behind `ONE_BUSINESS_IDENTITY` for the address and step 1):
+- Tax Authority pages (config constant `TRACK_INFO_URL`, `src/hosted/data/taxAuthorityLinks.ts`): REGULAR → `https://www.gov.il/he/departments/topics/annual-reports-1301/govil-landing-page` (individuals and business owners who are not a company: the annual report, Form 1301); SMALL_BUSINESS → `https://www.gov.il/he/departments/topics/income-tax-small-business-owner-24/govil-landing-page` (the small business owner reform). Both came from gov.il search results; gov.il answers automated fetches with 403, so they were not opened by the builder. Basel to click both once. The (i)'s name reuses existing strings (`hosted.invoicing.elsewhere.infoLabel`, `common.opensInNewTab`) with the track's name; no new string.
+- §5.2 as built: the summary is one `role="status"` line; its items are not links, because a group with a gap is already open and its field is on screen. The summary shrinks as fields are filled.
+- §5.4: a group's Edit is named from the existing «Edit» and the group's name («Edit Numbers»).
+- The footer (Cancel, Save) shows only while a group is open. Cancel discards what was typed and redraws from what is saved; gap groups reopen. The accountant's Full details keeps its own Edit and opens every group.
+- Address: street and city save with `PATCH /v1/profiles/{id}` before the identity's own save, country kept as the profile has it, else `IL`. Invoicing step 1 does not show the postal code. A ID number a dealer has is not on the Invoicing preview until the issuer row holds it (the setup carries only its last 4).
+- Not done here: per-type glyphs (§7), the Hebrew and Arabic browser looks at 375 px and tablet (QA specs are written, not run).

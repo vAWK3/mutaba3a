@@ -1,91 +1,128 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { trackPortal } from '../analytics/portalAnalytics';
 import type { TaxIdentity, UpdateTaxIdentityRequest } from '../api/client';
-import { saveProblemOf, type SaveProblem } from '../data/taxIdentityRules';
+import { DEFAULT_ADDRESS_COUNTRY, businessAddressOpen, saveProblemOf, type SaveProblem } from '../data/taxIdentityRules';
+import { gapsOf, type AddressDraft } from '../data/identityGroups';
 import { taxIdentityKey, useMarkTaxIdentitySeen, useRevealIdNumber, useTaxIdentity, useUpdateTaxIdentity } from '../data/taxIdentityQueries';
+import { useUpdateProfile } from '../data/profileQueries';
 import { useOnline } from '../data/useOnline';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
 import { TransferGroup } from './TransferGroup';
 import { businessDetailsOn } from '../data/transferRules';
-import { useMe } from '../session/me';
-import { useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
+import { ME_KEY, useMe } from '../session/me';
+import { setupKey, useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
+import { TwoFactorIssuingPrompt } from '../twoFactor/TwoFactorIssuingPrompt';
+import { isTwoFactorRefusal } from '../twoFactor/twoFactor';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): Business details, the profile's registration fields in a URL drawer
  * (`?businessDetails=<profileId>`) on the profile chip's sheet. The same form as the accountant's Full details. Opening it
  * tells the server the owner has seen what the accountant changed; the labels stay on screen until the drawer closes.
+ *
+ * MUT-1948 (option B): the drawer reads first; the footer (Cancel, Save) shows only while a group is open. MUT-1964
+ * (ONE_BUSINESS_IDENTITY): the form gains the profile's address, saved with `PATCH /v1/profiles/{id}` before the
+ * identity's own save; a refusal for the second sign-in step shows its prompt over the form.
  */
 const FORM_ID = 'hosted-business-details-form';
+
+interface Editing {
+  editing: boolean;
+  setEditing: (editing: boolean) => void;
+  dirty: boolean;
+  setDirty: (dirty: boolean) => void;
+  /** Cancel discards what is typed: the form is drawn again from what is saved. */
+  resets: number;
+  reset: () => void;
+}
+
+function useEditing(): Editing {
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [resets, setResets] = useState(0);
+  const reset = useCallback(() => {
+    setDirty(false);
+    setResets((n) => n + 1);
+  }, []);
+  return { editing, setEditing, dirty, setDirty, resets, reset };
+}
 
 export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
   const t = useT();
   const identity = useTaxIdentity(profileId);
-  const [dirty, setDirty] = useState(false);
+  const state = useEditing();
   return (
-    <Drawer title={t('hosted.taxIdentity.title')} onClose={onClose} closeLabel={t('common.close')} footer={<Footer profileId={profileId} dirty={dirty} onClose={onClose} />}>
+    <Drawer title={t('hosted.taxIdentity.title')} onClose={onClose} closeLabel={t('common.close')} footer={state.editing ? <Footer profileId={profileId} state={state} /> : undefined}>
       <QueryView queries={[identity]} data={identity.data}>
-        {(data) => <Loaded profileId={profileId} identity={data} onDirty={setDirty} />}
+        {(data) => <Loaded profileId={profileId} identity={data} state={state} />}
       </QueryView>
     </Drawer>
   );
 }
 
-/** MUT-1657: the same form as a section of the profile's settings page; Save sits under it, and there is nothing to cancel to. */
+/** MUT-1657: the same form as a section of the profile's settings page; Save sits under it while a group is open, and there is nothing to close. */
 export function BusinessDetailsPane({ profileId }: { profileId: string }) {
   const identity = useTaxIdentity(profileId);
-  const [dirty, setDirty] = useState(false);
+  const state = useEditing();
   return (
     <>
       <QueryView queries={[identity]} data={identity.data}>
-        {(data) => <Loaded profileId={profileId} identity={data} onDirty={setDirty} />}
+        {(data) => <Loaded profileId={profileId} identity={data} state={state} />}
       </QueryView>
-      <div className="hp-page-actions">
-        <Footer profileId={profileId} dirty={dirty} />
-      </div>
+      {state.editing && (
+        <div className="hp-page-actions">
+          <Footer profileId={profileId} state={state} />
+        </div>
+      )}
     </>
   );
 }
 
-function Footer({ profileId, dirty, onClose }: { profileId: string; dirty: boolean; onClose?: () => void }) {
+function Footer({ profileId, state }: { profileId: string; state: Editing }) {
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
   return (
     <div className="drawer-footer-right">
       {!online && <span className="hp-muted">{t('hosted.taxIdentity.offline')}</span>}
-      {onClose && (
-        <Button type="button" variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-      )}
-      <Button type="submit" form={FORM_ID} disabled={!dirty || !online || update.isPending}>
+      <Button type="button" variant="secondary" onClick={state.reset}>
+        {t('common.cancel')}
+      </Button>
+      <Button type="submit" form={FORM_ID} disabled={!state.dirty || !online || update.isPending}>
         {update.isPending ? t('common.saving') : t('common.save')}
       </Button>
     </div>
   );
 }
 
-function Loaded({ profileId, identity, onDirty }: { profileId: string; identity: TaxIdentity; onDirty: (dirty: boolean) => void }) {
+function Loaded({ profileId, identity, state }: { profileId: string; identity: TaxIdentity; state: Editing }) {
   const queryClient = useQueryClient();
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
+  const updateProfile = useUpdateProfile(profileId);
   const me = useMe();
   const profile = me.profiles.find((p) => p.id === profileId);
   const reveal = useRevealIdNumber(profileId);
   const seen = useMarkTaxIdentitySeen(profileId);
   const [changed] = useState(() => new Set<string>(identity.changedByAccountant));
-  // MUT-1856: what issuing still needs is flagged on its field (owners and co-owners; the setup answers only where issuing is on).
+  // MUT-1856: what issuing still needs is named in one summary (owners and co-owners; the setup answers only where issuing is on).
   const setup = useIssuingSetup(profileId, useInvoicingWorthAsking(profile ?? null));
-  const needed = useMemo(() => new Set<string>(setup.data?.missing.includes('TAX_IDENTITY') ? (setup.data.taxIdentityFields ?? []) : []), [setup.data]);
+  const withAddress = businessAddressOpen(me, profile);
+  const gaps = useMemo(() => {
+    const fields = setup.data?.missing.includes('TAX_IDENTITY') ? (setup.data.taxIdentityFields ?? []) : [];
+    return gapsOf(new Set<string>(fields), withAddress && setup.data?.identity?.addressMissing === true);
+  }, [setup.data, withAddress]);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const [refusal, setRefusal] = useState<unknown>(null);
   const [reloads, setReloads] = useState(0);
+  const [saves, setSaves] = useState(0);
   const told = useRef(false);
+  const { setDirty, setEditing } = state;
 
   // Opening the drawer is what clears the accountant's marks (once); the ones read now stay on screen.
   useEffect(() => {
@@ -94,19 +131,28 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
     seen.mutate();
   }, [identity.changedByAccountant.length, seen]);
 
-  const save = (patch: UpdateTaxIdentityRequest) => {
+  const address: AddressDraft | null | undefined = withAddress ? (profile?.address ? { line1: profile.address.line1, city: profile.address.city } : null) : undefined;
+
+  const save = async (patch: UpdateTaxIdentityRequest, newAddress?: AddressDraft) => {
     setProblem(null);
-    update.mutate(
-      { body: patch, version: identity.version },
-      {
-        onSuccess: (saved) => {
-          onDirty(false);
-          if (patch.businessType && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings' });
-          if (patch.activity && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings', field: 'activity' });
-        },
-        onError: (error) => setProblem(saveProblemOf(error)),
-      },
-    );
+    setRefusal(null);
+    try {
+      // The address first: a refusal there (the second sign-in step, a stale version) stops before anything is half-saved.
+      if (newAddress && profile) {
+        const country = profile.address?.country ?? DEFAULT_ADDRESS_COUNTRY;
+        const postalCode = profile.address?.postalCode ?? undefined;
+        await updateProfile.mutateAsync({ body: { address: { ...newAddress, country, ...(postalCode ? { postalCode } : {}) } }, version: profile.version });
+        void queryClient.invalidateQueries({ queryKey: setupKey(profileId) });
+      }
+      const saved = Object.keys(patch).length > 0 ? await update.mutateAsync({ body: patch, version: identity.version }) : null;
+      setDirty(false);
+      setSaves((n) => n + 1);
+      if (saved && patch.businessType && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings' });
+      if (saved && patch.activity && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings', field: 'activity' });
+    } catch (error) {
+      setProblem(saveProblemOf(error));
+      setRefusal(error);
+    }
   };
 
   return (
@@ -120,28 +166,34 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
             size="sm"
             onClick={() => {
               setProblem(null);
+              setRefusal(null);
               setReloads((n) => n + 1);
-              onDirty(false);
+              setDirty(false);
               void queryClient.invalidateQueries({ queryKey: taxIdentityKey(profileId) });
+              void queryClient.invalidateQueries({ queryKey: ME_KEY });
             }}
           >
             {t('hosted.taxIdentity.reload')}
           </Button>
         </div>
       )}
+      {isTwoFactorRefusal(refusal) && <TwoFactorIssuingPrompt error={refusal} />}
       <TaxIdentityForm
-        key={`${identity.version}:${reloads}`}
+        key={`${identity.version}:${reloads}:${saves}:${state.resets}`}
         formId={FORM_ID}
         identity={identity}
         changed={changed}
         changedLabelKey="hosted.taxIdentity.changedByAccountant"
         reveal={() => reveal.mutateAsync()}
         problem={problem}
-        busy={update.isPending}
+        busy={update.isPending || updateProfile.isPending}
         offline={!online}
-        onSubmit={save}
-        onDirty={onDirty}
-        needed={needed}
+        onSubmit={(patch, newAddress) => void save(patch, newAddress)}
+        onDirty={setDirty}
+        onEditingChange={setEditing}
+        gaps={gaps}
+        address={address}
+        prefillName={withAddress ? profile?.name : undefined}
       />
       {profile?.type === 'BUSINESS' && businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>

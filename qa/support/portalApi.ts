@@ -653,6 +653,14 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
   taxDetailsRequired?: boolean;
+  /**
+   * MUT-1964 (ONE_BUSINESS_IDENTITY on; needs `identity` and `invoicing`): /v1/me names `one_business_identity`, the profile carries
+   * its address (`addresses`, saved by PATCH /v1/profiles/{id}), and the invoicing setup answers `identity` (name, type, number,
+   * address, gaps) with the details step asking only the contacts.
+   */
+  oneBusinessIdentity?: boolean;
+  /** MUT-1964: the profiles' addresses (street and city), by profile id. */
+  addresses?: Record<string, { line1: string; city: string }>;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
   /**
@@ -1220,6 +1228,8 @@ export class FakeApi {
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
   private readonly taxDetailsRequired: boolean;
+  private readonly oneIdentity: boolean;
+  private readonly addresses = new Map<string, { line1: string; city: string; postalCode: null; country: string }>();
   /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
   private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
@@ -1400,6 +1410,8 @@ export class FakeApi {
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.taxDetailsRequired = seed.taxDetailsRequired === true;
+    this.oneIdentity = seed.oneBusinessIdentity === true && seed.identity !== undefined;
+    for (const [id, a] of Object.entries(seed.addresses ?? {})) this.addresses.set(id, { ...a, postalCode: null, country: 'IL' });
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
@@ -1610,7 +1622,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -1626,7 +1638,7 @@ export class FakeApi {
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
-        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
         // MUT-1409: this map is the last word on `profiles`, so the tax identity's answer-state is added here.
         const withState = this.identity && base.type === 'BUSINESS' && base.owned ? { ...base, taxIdentityState: this.identity.stateOf(base.id) } : base;
         if (this.paid && withState.owned) return { ...withState, billing: this.paidBilling(withState.id) };
@@ -2834,10 +2846,12 @@ export class FakeApi {
     // MUT-1617: the server's detailsGaps: an address, a city, and a phone or an email.
     const gapsOf = (): string[] => {
       const has = (key: string) => typeof state.issuer?.[key] === 'string' && (state.issuer[key] as string).trim() !== '';
+      // MUT-1964: the address and city are the profile's; the details step asks the contacts only.
+      if (this.oneIdentity) return has('phone') || has('email') ? [] : ['phone|email'];
       return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
     };
     const managed = this.malafatMissing;
-    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...(this.taxDetailsRequired && this.identity && this.identity.gapsOf(profileId!).length > 0 ? ['TAX_IDENTITY'] : [])]);
+    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...((this.taxDetailsRequired || this.oneIdentity) && this.identity && (this.identity.gapsOf(profileId!).length > 0 || (this.oneIdentity && !this.addresses.has(profileId!))) ? ['TAX_IDENTITY'] : [])]);
     // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
     const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
     const missingItems = () =>
@@ -2851,6 +2865,7 @@ export class FakeApi {
         missing,
         fields: gapsOf(),
         ...(missing.includes('TAX_IDENTITY') ? { taxIdentityFields: this.identity!.gapsOf(profileId!), ownerRemindedAt: this.identity!.remindedAt(profileId!) } : {}),
+        ...(this.oneIdentity && this.identity ? { identity: this.identityBlock(profileId!) } : {}),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
         hasSignature: !!state.signImages.signature,
@@ -2901,7 +2916,7 @@ export class FakeApi {
     if (!id && method === 'PUT') {
       if ((ifMatch === null) !== !state.issuer || (state.issuer && state.issuer.version !== ifMatch)) return conflict('VERSION_MISMATCH');
       const kept = state.issuer ?? ISSUER_DEFAULTS;
-      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...body, version: (state.issuer?.version ?? 0) + 1 };
+      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, version: (state.issuer?.version ?? 0) + 1 };
       return json(state.issuer);
     }
     if (id === 'defaults' && method === 'PUT') {
@@ -3569,7 +3584,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number; customersPayByTransfer?: boolean | null };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number; customersPayByTransfer?: boolean | null; address?: { line1: string; city: string; postalCode?: string; country: string } };
+      // MUT-1964: the profile's address (Business details), and the printed copy the server writes with it.
+      if (body.address && this.oneIdentity) {
+        this.addresses.set(id!, { line1: body.address.line1, city: body.address.city, postalCode: null, country: body.address.country });
+        const issuer = this.issuing?.get(id!)?.issuer;
+        if (issuer) this.issuing!.get(id!)!.issuer = { ...issuer, address: body.address.line1, city: body.address.city };
+      }
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
       const nextType = body.type ?? state.stub.type;
       // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
@@ -3582,6 +3603,26 @@ export class FakeApi {
       return json({ profile, typeChange: typeChanged ? { uncategorizedExpenses: this.uncategorized, deletedCategories: 6, preset: body.type === 'BUSINESS' ? 'general' : 'personal' } : null });
     }
     return undefined;
+  }
+
+  /** MUT-1964: the printed copy the server takes from Business details and the profile's address (flag on); nothing otherwise. */
+  private ownersCopy(profileId: string): Record<string, Json> {
+    if (!this.oneIdentity || !this.identity) return {};
+    const i = this.identity.identityOf(profileId);
+    const company = i.businessType === 'COMPANY' || i.businessType === 'NONPROFIT' || i.businessType === 'PARTNERSHIP';
+    const vatId = company ? i.companyNumber : (i.vatFileNumber ?? i.idNumber);
+    const a = this.addresses.get(profileId);
+    return { ...(i.legalName ? { legalName: i.legalName } : {}), ...(vatId ? { vatId } : {}), ...(i.businessType ? { dealerType: i.businessType === 'PARTNERSHIP' ? 'LICENSED' : i.businessType } : {}), ...(a ? { address: a.line1, city: a.city } : {}) };
+  }
+
+  /** MUT-1964: the setup's `identity` block as the server composes it (a dealer's ID as its last 4, never the number). */
+  private identityBlock(profileId: string) {
+    const i = this.identity!.identityOf(profileId);
+    const gaps = this.identity!.gapsOf(profileId);
+    const company = i.businessType === 'COMPANY' || i.businessType === 'NONPROFIT' || i.businessType === 'PARTNERSHIP';
+    const number = company ? (i.companyNumber ? { kind: 'companyNumber', value: i.companyNumber, last4: i.companyNumber.slice(-4) } : null) : i.vatFileNumber ? { kind: 'vatFileNumber', value: i.vatFileNumber, last4: i.vatFileNumber.slice(-4) } : i.idNumber ? { kind: 'idNumber', value: null, last4: i.idNumber.slice(-4) } : null;
+    const a = this.addresses.get(profileId);
+    return { legalName: i.legalName, businessType: i.businessType, number, address: a ? { line1: a.line1, city: a.city } : null, gaps, addressMissing: !a, complete: gaps.length === 0 && !!a };
   }
 
   /** MUT-373: the creator removed the signed-in person from this profile, elsewhere. */

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useT } from '../../../lib/i18n/core';
 import './letterhead.css';
-import { SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
+import { SETUP_STEPS, stepTitleKey, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646 (round 3, variant 2): the letterhead as the map of the setup. An HTML sketch of the printed page, not the
@@ -54,9 +54,11 @@ interface LetterheadProps {
   current: SetupStep;
   done: ReadonlySet<SetupStep>;
   onPick: (step: SetupStep) => void;
+  /** MUT-1964: Business details own the identity, so step 1 is named for what it asks (the contacts). */
+  identityOn?: boolean;
 }
 
-export function Letterhead({ model, current, done, onPick }: LetterheadProps) {
+export function Letterhead({ model, current, done, onPick, identityOn = false }: LetterheadProps) {
   const t = useT();
   const words = PAPER[model.language];
   const blank = (label: string, required: boolean) => (
@@ -77,7 +79,7 @@ export function Letterhead({ model, current, done, onPick }: LetterheadProps) {
         data-done={done.has(step) || undefined}
         aria-label={t('hosted.invoicing.region', {
           n: String(n),
-          title: t(`hosted.invoicing.steps.${step}`),
+          title: t(stepTitleKey(step, { identity: identityOn ? true : undefined })),
         })}
         aria-current={step === current ? 'step' : undefined}
         onClick={() => onPick(step)}

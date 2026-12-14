@@ -22,6 +22,15 @@ export const asksTrack = (type: BusinessType | '' | null | undefined): boolean =
 /** Whether /v1/me says the server holds the tax identity routes (CLIENT_IDENTITY on). */
 export const clientIdentityOn = (me: Pick<Me, 'user'>): boolean => me.user.features.includes('client_identity');
 
+/** MUT-1962 (ADR-554): `/v1/me` says Invoicing reads the business details (ONE_BUSINESS_IDENTITY): the address lives in Business details and step 1 shows done rows. */
+export const oneBusinessIdentityOn = (me: Pick<Me, 'user'>): boolean => me.user.features.includes('one_business_identity');
+
+/** MUT-1964: the business address is the owner's to edit, on a business profile, with the flag on (the PATCH takes owners and co-owners). */
+export const businessAddressOpen = (me: Me, profile: Pick<HostedProfile, 'type' | 'owned'> | null | undefined): boolean => oneBusinessIdentityOn(me) && profile?.type === 'BUSINESS' && profile.owned === true;
+
+/** The country a new business address is saved with while the profile has none (Israel is the only live jurisdiction). */
+export const DEFAULT_ADDRESS_COUNTRY = 'IL';
+
 /** A business profile the person owns and may answer for, on a server with the flag on. */
 export function taxIdentityApplies(me: Me, profile: Pick<HostedProfile, 'type' | 'owned'> | null | undefined): boolean {
   return clientIdentityOn(me) && profile?.type === 'BUSINESS' && profile.owned === true;
@@ -88,6 +97,14 @@ export function patchOf(before: IdentityDraft, after: IdentityDraft, options: { 
   if (after.withholdingFileNumber !== before.withholdingFileNumber) patch.withholdingFileNumber = clean(after.withholdingFileNumber);
   if (after.vatFileNumber !== before.vatFileNumber) patch.vatFileNumber = clean(after.vatFileNumber);
   return patch;
+}
+
+/** MUT-1948: values typed under another type are kept in the draft but never sent: the patch carries only what the final type takes. */
+export function patchTakenBy(patch: UpdateTaxIdentityRequest, type: BusinessType | ''): UpdateTaxIdentityRequest {
+  const next = { ...patch };
+  if (!takesCompanyNumber(type)) delete next.companyNumber;
+  if (!takesIdNumber(type)) delete next.idNumber;
+  return next;
 }
 
 /** The business type changed to one that has no track of its own: a stale choice must not ride along. */

@@ -10,7 +10,14 @@ import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings
 import { countryName, countryOptions } from '../../data/countries';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { profileKey, useMeOrNull } from '../../session/me';
-import { clientIdentityOn, dealerTypeOf } from '../../data/taxIdentityRules';
+import { clientIdentityOn, dealerTypeOf, maskedId, oneBusinessIdentityOn } from '../../data/taxIdentityRules';
+import { gapsOf } from '../../data/identityGroups';
+import { trackPortal } from '../../analytics/portalAnalytics';
+import { BusinessDetailsDrawer } from '../../components/BusinessDetailsDrawer';
+import { IdentityFacts } from '../../components/IdentityFacts';
+import type { FactRow } from '../../data/identityFactRows';
+import { setupKey, issuerKey } from '../../data/issuingQueries';
+import { useQueryClient } from '@tanstack/react-query';
 import { businessDetailsOn } from '../../data/transferRules';
 import { useTaxIdentity } from '../../data/taxIdentityQueries';
 import { completeNumber, useBusinessLookup } from '../../data/customerQueries';
@@ -77,8 +84,22 @@ function StepActions({ pending, blocked = false, onLater }: { pending: boolean; 
   );
 }
 
-/** Step 1: the details every document prints. A company or nonprofit number fills the name and address from the registry. */
-export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; setup: Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> & Partial<Pick<IssuingSetup, 'fields'>> }) {
+type DetailsSetup = Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> & Partial<Pick<IssuingSetup, 'fields' | 'identity'>>;
+type DetailsProps = StepProps & { issuer: IssuerDetails | null; setup: DetailsSetup };
+
+/**
+ * Step 1. Where Business details own the identity (ONE_BUSINESS_IDENTITY: the setup carries `identity`, MUT-1964) it is
+ * the contacts, with the identity as done rows; otherwise, and signed out, the details every document prints, as before.
+ */
+export function DetailsStep(props: DetailsProps) {
+  const me = useMeOrNull();
+  const identity = props.setup.identity;
+  if (me !== null && oneBusinessIdentityOn(me) && identity) return <ContactsStep {...props} identity={identity} />;
+  return <LegacyDetailsStep {...props} />;
+}
+
+/** Step 1 (before one business identity): the details every document prints. A company or nonprofit number fills the name and address from the registry. */
+function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: DetailsProps) {
   const t = useT();
   const { language } = useLanguage();
   const save = useSaveIssuer(profileId);
@@ -228,6 +249,140 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
       <SaveError error={save.error} />
       <StepActions pending={save.isPending} blocked={(country !== '' && !countryLive) || incomplete} />
     </form>
+  );
+}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * MUT-1964 (ONE_BUSINESS_IDENTITY): Invoicing step 1 asks only what is the letterhead's own (country, phone or email,
+ * website). The business's name, type, number and address are Business details' (`setup.identity`): done rows with
+ * Change, or one line with Complete, both opening Business details over this page. Saving them there turns the rows
+ * done here without leaving. A dealer's ID shows masked; the letterhead keeps the number as it prints.
+ */
+function ContactsStep({ profileId, issuer, setup, identity, onPreview, onDone }: DetailsProps & { identity: NonNullable<IssuingSetup['identity']> }) {
+  const t = useT();
+  const { language } = useLanguage();
+  const queryClient = useQueryClient();
+  const save = useSaveIssuer(profileId);
+  const [details, setDetails] = useState(false);
+  const [country, setCountry] = useState(issuer?.country ?? '');
+  const countryLive = country !== '' && setup.liveJurisdictions.includes(country);
+  const [form, setForm] = useState({ phone: issuer?.phone ?? '', email: issuer?.email ?? '', website: issuer?.website ?? '' });
+  const [tried, setTried] = useState(false);
+
+  // Counted once per opening of the step, with what it showed first.
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current) return;
+    told.current = true;
+    void trackPortal('invoicing_identity_shown', { state: identity.complete ? 'complete' : 'missing' });
+  }, [identity.complete]);
+
+  // The letterhead follows Business details (a saved change arrives with the setup); the full number comes from the saved row.
+  const previewRef = useRef(onPreview);
+  useEffect(() => {
+    previewRef.current = onPreview;
+  });
+  const { legalName, address } = identity;
+  const numberValue = identity.number?.value ?? null;
+  useEffect(() => {
+    previewRef.current({ ...(legalName ? { legalName } : {}), ...(address ? { address: address.line1, city: address.city } : {}), ...(numberValue ? { vatId: numberValue } : {}) });
+  }, [legalName, address, numberValue]);
+
+  const noContact = !form.phone.trim() && !form.email.trim();
+  const emailError = tried && form.email.trim() && !EMAIL_SHAPE.test(form.email.trim()) ? t('hosted.invoicing.details.emailInvalid') : undefined;
+  const countryError = tried && !country ? t('hosted.invoicing.details.countryRequired') : undefined;
+  const blocked = !identity.complete || noContact || (country !== '' && !countryLive);
+
+  const set = (key: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) => {
+    setForm({ ...form, [key]: event.target.value });
+    if (key !== 'website') onPreview({ [key]: event.target.value } as Partial<PaperModel>);
+  };
+  const openDetails = () => {
+    void trackPortal('invoicing_identity_change_opened', { from: identity.complete ? 'change' : 'complete' });
+    setDetails(true);
+  };
+  const closeDetails = () => {
+    setDetails(false);
+    void queryClient.invalidateQueries({ queryKey: setupKey(profileId) });
+    void queryClient.invalidateQueries({ queryKey: issuerKey(profileId) });
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (blocked || !countryLive || emailError) return;
+    const body = { country, phone: form.phone.trim() || null, email: form.email.trim() || null, website: form.website.trim() || null };
+    save.mutate({ version: issuer?.version ?? null, body }, { onSuccess: onDone });
+  };
+
+  const rows: FactRow[] = [
+    { field: 'legalName', label: t('hosted.taxIdentity.legalName'), value: identity.legalName },
+    { field: 'businessType', label: t('hosted.taxIdentity.type'), value: identity.businessType ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null },
+    { field: 'number', label: t('hosted.taxIdentity.printedNumber'), value: identity.number ? (identity.number.value ?? maskedId(identity.number.last4)) : null, ltr: true },
+    { field: 'addressLine1', label: t('hosted.taxIdentity.street'), value: identity.address?.line1 ?? null },
+    { field: 'addressCity', label: t('hosted.taxIdentity.city'), value: identity.address?.city ?? null },
+  ];
+  const shownRows = identity.complete ? rows : rows.filter((row) => row.value);
+  const lacking = gapsOf(new Set<string>(identity.gaps), identity.addressMissing)
+    .map((gap) => t(gap === 'businessType' ? 'hosted.taxIdentity.type' : gap === 'address' ? 'hosted.taxIdentity.groups.address' : `hosted.taxIdentity.${gap}`))
+    .join(' · ');
+
+  return (
+    <>
+    <form className="hp-setup-form" onSubmit={submit} noValidate>
+      <section className="hp-identity-group" aria-labelledby="hp-setup-identity-title" data-testid="setup-identity">
+        <div className="hp-identity-group-head">
+          <h3 className="hp-identity-group-title" id="hp-setup-identity-title">
+            {t('hosted.taxIdentity.title')}
+          </h3>
+          {identity.complete && (
+            <Button type="button" variant="ghost" size="sm" onClick={openDetails} data-testid="identity-change">
+              {t('hosted.client.business.edit')}
+            </Button>
+          )}
+        </div>
+        {shownRows.length > 0 && <IdentityFacts rows={shownRows} />}
+        {!identity.complete && (
+          <div className="hp-identity-missing" data-testid="identity-missing">
+            <p className="hp-identity-summary" role="status">
+              {t('hosted.taxIdentity.missingSummary', { items: lacking })}
+            </p>
+            <Button type="button" variant="secondary" size="sm" onClick={openDetails} data-testid="identity-complete">
+              {t('hosted.taxIdentity.complete')}
+            </Button>
+          </div>
+        )}
+      </section>
+      <Select id="issuer-country" label={t('hosted.invoicing.details.country')} value={country} disabled={setup.countryLocked} error={countryError} hint={setup.countryLocked ? t('hosted.invoicing.details.countryLocked') : undefined} onChange={(event) => setCountry(event.target.value)}>
+        <option value="">{t('hosted.invoicing.details.countryPlaceholder')}</option>
+        {countryOptions(language).map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.name}
+          </option>
+        ))}
+      </Select>
+      {country !== '' && !countryLive && (
+        <div className="hp-banner hp-banner-warning" role="status" data-testid="country-not-live">
+          <ErrorIcon className="hp-banner-icon" />
+          <span>{t('hosted.invoicing.details.countryNotLive', { country: countryName(country, language) })}</span>
+        </div>
+      )}
+      <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="details-contact-required">
+        {t('hosted.invoicing.details.phoneOrEmail')} · {t('hosted.invoicing.details.required')}
+      </p>
+      <div className="hp-setup-pair">
+        <Input id="issuer-phone" label={t('hosted.invoicing.details.phone')} value={form.phone} dir="ltr" type="tel" maxLength={40} onChange={set('phone')} />
+        <Input id="issuer-email" label={t('hosted.invoicing.details.email')} value={form.email} dir="ltr" type="email" maxLength={200} onChange={set('email')} error={emailError} />
+      </div>
+      <Input id="issuer-website" label={t('hosted.invoicing.details.website')} value={form.website} dir="ltr" type="url" maxLength={200} onChange={set('website')} />
+      <SaveError error={save.error} />
+      <StepActions pending={save.isPending} blocked={blocked} />
+    </form>
+    {/* Outside the form: a submit inside the drawer must not reach this one. */}
+    {details && <BusinessDetailsDrawer profileId={profileId} onClose={closeDetails} />}
+    </>
   );
 }
 

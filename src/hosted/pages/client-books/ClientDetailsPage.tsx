@@ -6,10 +6,12 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type AccountantClientWithStats, type ClientTaxIdentity, type UpdateTaxIdentityRequest } from '../../api/client';
 import { trackClientDetailsOpened, trackClientNumberSet, trackTaxIdentityEditedByAccountant } from '../../analytics/clientIdentityAnalytics';
 import { QueryView, Skeleton } from '../../components/QueryView';
+import { IdentityFacts } from '../../components/IdentityFacts';
+import { factRowsOf } from '../../data/identityFactRows';
 import { TaxIdentityForm } from '../../components/TaxIdentityForm';
 import { useClientBooks } from '../../data/clientBooksQueries';
 import { clientIdentityKey, useClientIdentity, useClientNumberProposal, useMarkClientIdentitySeen, useRevealClientId, useSetClientRecord, useUpdateClientIdentity } from '../../data/clientIdentityQueries';
-import { maskedId, saveProblemOf, type SaveProblem } from '../../data/taxIdentityRules';
+import { saveProblemOf, type SaveProblem } from '../../data/taxIdentityRules';
 import { useOnline } from '../../data/useOnline';
 import { PageHeader } from '../views/shared';
 
@@ -102,7 +104,8 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
               problem={problem}
               busy={update.isPending}
               offline={!online}
-              onSubmit={save}
+              onSubmit={(patch) => save(patch)}
+              editAll
             />
             <div className="hp-business-actions">
               <Button type="submit" form={FORM_ID} disabled={!online || update.isPending} data-testid="client-details-save">
@@ -129,54 +132,31 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
   );
 }
 
+/** MUT-1948: the same fact rows as the owner's Business details (option B), grouped; the accountant's Edit below opens every group. */
 function ReadView({ identity, changed, reveal, online }: { identity: ClientTaxIdentity; changed: ReadonlySet<string>; reveal: () => Promise<string | null>; online: boolean }) {
   const { t } = useLanguage();
   const [shown, setShown] = useState<string | null>(null);
-  const row = (label: string, value: string | null, field: string, extra?: React.ReactNode, ltr = true) => (
-    <div className="hp-client-fact" key={field}>
-      <dt>{label}</dt>
-      <dd>
-        {value && ltr ? (
-          <bdi dir="ltr" className="hp-number">
-            {value}
-          </bdi>
-        ) : value ? (
-          <bdi dir="auto" className="hp-number">
-            {value}
-          </bdi>
-        ) : (
-          <span className="hp-muted">—</span>
-        )}
-        {extra}
-        {changed.has(field) && (
-          <span className="hp-changed-mark" data-testid={`changed-${field}`}>
-            {t('hosted.desk.identity.changedByClient')}
-          </span>
-        )}
-      </dd>
-    </div>
-  );
+  const context = {
+    t,
+    identity,
+    idShown: shown,
+    idExtra: (
+      <Button type="button" variant="ghost" size="sm" disabled={!online} onClick={() => void reveal().then((full) => setShown(full ?? ''))} data-testid="client-id-show">
+        {t('hosted.taxIdentity.show')}
+      </Button>
+    ),
+    changed,
+    changedLabel: t('hosted.desk.identity.changedByClient'),
+  };
   return (
-    <dl className="hp-client-facts">
-      {row(t('hosted.taxIdentity.legalName'), identity.legalName, 'legalName', null, false)}
-      {row(t('hosted.taxIdentity.tradeName'), identity.tradeName, 'tradeName', null, false)}
-      {row(t('hosted.taxIdentity.type'), identity.businessType ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null, 'businessType', null, false)}
-      {row(t('hosted.taxIdentity.track.title'), identity.incomeTaxTrack ? t(`hosted.taxIdentity.track.${identity.incomeTaxTrack}`) : null, 'incomeTaxTrack', null, false)}
-      {row(t('hosted.taxIdentity.activity.label'), identity.activity ? t(`hosted.taxIdentity.activity.${identity.activity}`) : null, 'activity', null, false)}
-      {row(t('hosted.taxIdentity.companyNumber'), identity.companyNumber, 'companyNumber')}
-      {row(
-        t('hosted.taxIdentity.idNumber'),
-        identity.idNumber ? (shown ?? maskedId(identity.idNumber.last4)) : null,
-        'idNumber',
-        identity.idNumber && shown === null ? (
-          <Button type="button" variant="ghost" size="sm" disabled={!online} onClick={() => void reveal().then((full) => setShown(full ?? ''))} data-testid="client-id-show">
-            {t('hosted.taxIdentity.show')}
-          </Button>
-        ) : null,
-      )}
-      {row(t('hosted.taxIdentity.withholdingFile'), identity.withholdingFileNumber, 'withholdingFileNumber')}
-      {row(t('hosted.taxIdentity.vatFile'), identity.vatFileNumber, 'vatFileNumber')}
-    </dl>
+    <div className="hp-identity-read">
+      {(['name', 'type', 'numbers'] as const).map((group) => (
+        <section key={group} className="hp-identity-group" aria-label={t(group === 'type' ? 'hosted.taxIdentity.type' : `hosted.taxIdentity.groups.${group}`)}>
+          <h3 className="hp-identity-group-title">{t(group === 'type' ? 'hosted.taxIdentity.type' : `hosted.taxIdentity.groups.${group}`)}</h3>
+          <IdentityFacts rows={factRowsOf(group, context)} />
+        </section>
+      ))}
+    </div>
   );
 }
 

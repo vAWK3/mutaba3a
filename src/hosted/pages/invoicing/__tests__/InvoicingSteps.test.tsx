@@ -13,6 +13,8 @@ import { Letterhead } from '../Letterhead';
 import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), letterheadPdf: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal }));
 const drawers = vi.hoisted(() => ({ openBilling: vi.fn(), openTwoFactor: vi.fn(), openGuide: vi.fn() }));
 vi.mock('../../../shell/AccountDrawers', () => ({ useAccountDrawers: () => drawers }));
 vi.mock('../../../api/client', async (importOriginal) => {
@@ -52,6 +54,7 @@ beforeEach(() => {
   localStorage.clear();
   Object.values(api).forEach((fn) => fn.mockReset());
   Object.values(drawers).forEach((fn) => fn.mockReset());
+  trackPortal.mockClear();
 });
 
 describe('invoicing setup steps (MUT-646)', () => {
@@ -527,5 +530,77 @@ describe('leaving the Tax Authority step (MUT-1579)', () => {
       expect(onDone).toHaveBeenCalledTimes(1);
       cleanup();
     }
+  });
+});
+
+/** MUT-1964: with ONE_BUSINESS_IDENTITY, step 1 reads the identity from Business details and asks only the contacts. */
+describe('contact details step (MUT-1964)', () => {
+  const DONE_IDENTITY = { legalName: 'Safa Garage Ltd', businessType: 'LICENSED' as const, number: { kind: 'idNumber' as const, value: null, last4: '1234' }, address: { line1: 'Main St 1', city: 'Nazareth' }, gaps: [], addressMissing: false, complete: true };
+  const GAP_IDENTITY = { legalName: 'Safa Garage Ltd', businessType: 'LICENSED' as const, number: null, address: null, gaps: ['idNumber' as const], addressMissing: true, complete: false };
+  const withIdentity = (identity: typeof DONE_IDENTITY | typeof GAP_IDENTITY) => ({ ...SETUP, identity });
+  const flagged = () => {
+    const m = meOf();
+    m.user.features = ['client_identity', 'one_business_identity'];
+    return m;
+  };
+  const step = (setup: ReturnType<typeof withIdentity>, issuer: IssuerDetails | null = null, onDone = () => undefined) =>
+    wrap(
+      <MeProvider me={flagged()}>
+        <WithPaper step={(preview) => <DetailsStep profileId="p1" issuer={issuer} setup={setup} onPreview={preview} onDone={onDone} />} />
+      </MeProvider>,
+    );
+
+  it('shows name, type, number (a dealer’s ID masked) and address as done rows, asks only country and contacts, and saves only those', async () => {
+    api.saveIssuer.mockResolvedValue({ ...ISSUER, version: 1 });
+    const onDone = vi.fn();
+    step(withIdentity(DONE_IDENTITY), null, onDone);
+    const rows = screen.getByTestId('setup-identity');
+    expect(within(rows).getByText('Safa Garage Ltd')).toBeInTheDocument();
+    expect(within(rows).getByText('Licensed dealer')).toBeInTheDocument();
+    expect(within(rows).getByText('•••••1234')).toBeInTheDocument();
+    expect(within(rows).getByText('Main St 1')).toBeInTheDocument();
+    expect(within(rows).getByText('Nazareth')).toBeInTheDocument();
+    expect(screen.queryByLabelText('VAT file or company number')).toBeNull();
+    expect(screen.queryByLabelText('Legal name')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('invoicing_identity_shown', { state: 'complete' }));
+    await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveIssuer).toHaveBeenCalledWith('p1', null, { country: 'IL', phone: '0501234567', email: null, website: null });
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it('a gap reads as one line with Complete, Next stays off, and Complete opens Business details over the step', async () => {
+    api.identity.mockResolvedValue({ legalName: 'Safa Garage Ltd', tradeName: null, businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', activity: 'SERVICES', companyNumber: null, idNumber: null, withholdingFileNumber: null, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [] });
+    step(withIdentity(GAP_IDENTITY));
+    const missing = screen.getByTestId('identity-missing');
+    expect(missing).toHaveTextContent('To issue documents, add: ID number (ת.ז.) · Address');
+    expect(screen.queryByTestId('identity-change')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('invoicing_identity_shown', { state: 'missing' }));
+    await userEvent.click(within(missing).getByRole('button', { name: 'Complete' }));
+    expect(await screen.findByRole('dialog', { name: 'Business details' })).toBeInTheDocument();
+    expect(trackPortal).toHaveBeenCalledWith('invoicing_identity_change_opened', { from: 'complete' });
+  });
+
+  it('Edit on the done rows opens Business details and says so to analytics', async () => {
+    api.identity.mockResolvedValue({ legalName: 'Safa Garage Ltd', tradeName: null, businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', activity: 'SERVICES', companyNumber: null, idNumber: { last4: '1234' }, withholdingFileNumber: null, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [] });
+    step(withIdentity(DONE_IDENTITY));
+    await userEvent.click(screen.getByTestId('identity-change'));
+    expect(await screen.findByRole('dialog', { name: 'Business details' })).toBeInTheDocument();
+    expect(trackPortal).toHaveBeenCalledWith('invoicing_identity_change_opened', { from: 'change' });
+  });
+
+  it('the letterhead shows the company number in full', () => {
+    step(withIdentity({ ...DONE_IDENTITY, businessType: 'COMPANY' as never, number: { kind: 'companyNumber', value: '516123452', last4: '3452' } as never }));
+    expect(screen.getByTestId('letterhead')).toHaveTextContent('516123452');
+    expect(screen.getByTestId('letterhead')).toHaveTextContent('Safa Garage Ltd');
+  });
+
+  it('without the flag, or without identity in the setup, the step is as before', () => {
+    wrap(<DetailsStep profileId="p1" issuer={null} setup={withIdentity(DONE_IDENTITY)} onPreview={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByLabelText('VAT file or company number')).toBeInTheDocument();
+    expect(screen.queryByTestId('setup-identity')).toBeNull();
   });
 });
