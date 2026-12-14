@@ -10533,3 +10533,13 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Best effort.** A failure (the conversations are off, the owner blocked the accountant, a rate limit) is logged (`allocation_hold_notice_failed`, the error's name only) and never undoes the decision; the owner's client still reads `GET /v1/issuing/allocation-holds`. Wired only while ACCOUNTANT_THREADS is on.
 
 **Consequences.** The accountant's rate limit and a first-message cadence apply to this line like any other. **Reversible:** drop the `notify` option in `app.ts`. **Cost:** none. **Not decided:** the Hebrew term for asking the Tax Authority for a review (the deck's «בקשת בחינה מחדש» is a placeholder).
+
+## ADR-562: Phone search and filters read the full history from the list routes, not the 7-day feed (MUT-1986), 2026-12-14
+
+**Status:** Accepted (epic-ops planner, technical choice under Basel's layout-B pick of 2026-12-14). Renumber at merge if another branch took 562.
+
+**Decision.** The phone's Expenses and Income pages keep the 7-day `GET /v1/entries` feed as their resting view. While a search text or a filter is on, the page swaps the feed for a paged results list read from `GET /v1/expenses`, `GET /v1/receivables` or `GET /v1/issued-documents`, which gain `q`, amount ranges (only with a currency), `paidWith`, `vendorId`, `customerId`, `from`/`to` and `count=only` (MUT-1988). Free-text matching uses Prisma `contains` (case-insensitive) plus `vendorNameKey` folding and the issued-documents amount parser; no pg_trgm or tsvector in v1. A read-only `GET /v1/suppliers` (MUT-1990) groups a profile's live expenses by `vendorId` with counts and last date, keyset-paged, through the same store guard as `countsByCategory`, so submitter and accountant narrowing apply. Expenses with only a free-text vendor are not listed as suppliers in v1. The phone work ships behind the `section_tools` flag in `/v1/me`.
+
+**Why.** `/v1/entries` mixes kinds across profiles and stops at a 7-day window; filtering it client-side would search only what was loaded. The list routes already page by cursor per profile and carry the role narrowing.
+
+**Consequences.** Three routes gain additive query params (no breaking change; OpenAPI bumps). **Reversible:** the params are optional; turning `section_tools` off restores today's phone pages. **Cost:** org-scoped `ILIKE` scans; a `tech-debt` Task is filed if p95 passes 300 ms on a 10k-expense seed.
