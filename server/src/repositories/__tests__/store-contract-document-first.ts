@@ -79,6 +79,23 @@ export function describeLedgerStoreDocumentFirstContract(name: string, makeStore
       expect(mine.id).not.toBe(fresh.id);
     });
 
+    it('MUT-2029: a tax invoice alone is not proof (Needs receipt keeps it, TAX_INVOICE_PROVES_PAYMENT off); kindsOf reads each receipt\'s owner and kind', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const expense = await store.expenses.create(input(p.businessId, p.userId), plus(0));
+      const loose = await store.expenseReceipts.create({ organizationId: p.businessId, expenseId: null, filename: 'ti.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2033-01-05', uploadedByUserId: p.userId, requestId: null }, T0);
+      const ti = (await store.expenseReceipts.complete(p.businessId, loose.id, T0))!;
+      expect((await store.expenseReceipts.setSuggested(p.businessId, ti.id, ti.version, { readerVersion: 't', documentKind: { value: 'TAX_INVOICE', source: 'ocr', confidence: 0.9 } } as never)).kind).toBe('updated');
+      expect((await store.expenseReceipts.fileOntoExpense({ organizationId: p.businessId, receiptId: ti.id, expenseId: expense.id, maxReceipts: 10 })).kind).toBe('filed');
+      expect(await store.expenses.needsReceiptIds(p.businessId)).toEqual([expense.id]);
+      expect(await store.expenseReceipts.kindsOf(p.businessId, { expenseIds: [expense.id], billIds: [] })).toEqual([{ id: ti.id, expenseId: expense.id, billId: null, kind: 'TAX_INVOICE' }]);
+      const proof = await readyReceipt(store, p.businessId, p.userId, expense.id);
+      expect(await page(store, p.businessId)).toEqual([]);
+      expect((await store.expenseReceipts.kindsOf(p.businessId, { expenseIds: [expense.id], billIds: [] })).map((r) => [r.id, r.kind])).toEqual(expect.arrayContaining([[ti.id, 'TAX_INVOICE'], [proof.id, null]]));
+      expect(await store.expenseReceipts.kindsOf(p.otherId, { expenseIds: [expense.id], billIds: [] })).toEqual([]);
+      expect(await store.expenseReceipts.kindsOf(p.businessId, { expenseIds: [], billIds: [] })).toEqual([]);
+    });
+
     it('MUT-1799: a credit note (and a bill) filed on an expense is a document on it, never proof: it stays in Needs receipt until a proof of payment is filed', async () => {
       const store = await makeStore();
       const p = await profiles(store);

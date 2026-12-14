@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
@@ -5922,6 +5923,32 @@ export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 
 /** MUT-307 (firm-books §5). */
 export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED']).openapi('ExpenseApproval');
 
+/** MUT-2029: one supplier document filed to an expense or a bill (a READY receipt and its kind; null = not read). */
+const SupplierDocumentSchema = z.object({
+  receiptId: uuid,
+  kind: z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER']).nullable(),
+});
+
+/** MUT-2029 (epic MUT-2025): an expense's backing on a business profile, derived on read; absent on a personal profile. */
+export const ExpenseBackingSchema = z
+  .object({
+    state: z.literal('PAID').openapi({ description: 'An expense is money already spent.' }),
+    documents: z.array(SupplierDocumentSchema).openapi({ description: 'Every READY receipt filed to it, oldest first.' }),
+    proof: z.boolean().openapi({ description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own." }),
+    vatDeductible: z.boolean().openapi({ description: 'Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant\'s call.' }),
+    awaiting: z.enum(EXPENSE_AWAITING).nullable().openapi({ description: 'With no proof: NEEDS_RECEIPT (on Needs receipt), WITHOUT_RECEIPT (marked No receipt); null when proved, or rejected.' }),
+  })
+  .openapi('ExpenseBacking', { description: 'MUT-2029: business profiles only. Since 1.442.0-mut2029.' });
+
+/** MUT-2029: a bill's backing: To pay, Partly paid or Paid (paid + credited, as `status`), and its documents. */
+export const BillBackingSchema = z
+  .object({
+    state: z.enum(BILL_BACKING_STATES),
+    documents: z.array(SupplierDocumentSchema),
+    vatDeductible: z.boolean().openapi({ description: 'A tax invoice or tax invoice/receipt is filed to it.' }),
+  })
+  .openapi('BillBacking', { description: 'MUT-2029. Since 1.442.0-mut2029.' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
@@ -5965,6 +5992,7 @@ export const ExpenseSchema = z
     cheque: chequeOutput,
     /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
     createdBy: OfficeWriterSchema.optional(),
+    backing: ExpenseBackingSchema.optional(),
   })
   .openapi('Expense');
 
@@ -6230,6 +6258,7 @@ const receiptChecks = {
 
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
+  suggest: z.enum(['BILL']).nullable().optional().openapi({ description: "MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.442.0-mut2029." }),
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
   suggestedPaymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: "MUT-1792: the profile's live saved card whose last four digits the receipt's payments table printed (`suggested.cardTail`), for a To-review receipt not read as paid another way; null otherwise. A client preselects it only in an untouched How-was-it-paid answer. Since 1.406.0-mut1792." }),
   allocationNumberExpected: z.boolean().openapi({
@@ -6488,6 +6517,7 @@ export const LinkedExpenseSummarySchema = z
 
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
+  suggest: z.enum(['BILL']).nullable().optional().openapi({ description: "MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.442.0-mut2029." }),
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
   hasThumbnail: z.boolean().openapi({ description: 'MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332.' }),
   invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
@@ -9223,6 +9253,7 @@ export const BillSchema = z
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    backing: BillBackingSchema.optional(),
   })
   .openapi('Bill');
 
