@@ -344,7 +344,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
 
     // ---- MUT-994: payslips ---------------------------------------------------------------------------------------
     const payslipSince = ' MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.';
-    const payslipWrites = (_door: PayrollDoor) => ' MUT-1575 (ADR-559): the owner files as the accountant does.';
+    const payslipWrites = () => ' MUT-1575 (ADR-559): the owner files as the accountant does.';
 
     app.openapi(
       createRoute({
@@ -369,7 +369,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips`,
         tags,
         summary: 'Start filing a payslip for a month: a short-lived signed PUT URL',
-        description: `${who(door)} PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete.${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete.${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: EmployeeIdParamSchema, body: { required: true, content: { 'application/json': { schema: StartPayslipUploadRequestSchema } } } },
         responses: {
@@ -392,7 +392,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/complete`,
         tags,
         summary: 'Finish filing: the payslip is live for its month',
-        description: `${who(door)} \`payslipId\` is the \`fileId\` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped).${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} \`payslipId\` is the \`fileId\` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped).${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: PayslipIdParamSchema, body: { required: true, content: { 'application/json': { schema: CompletePayslipRequestSchema } } } },
         responses: {
@@ -415,7 +415,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips/{payslipId}`,
         tags,
         summary: 'Withdraw a live payslip',
-        description: `${who(door)} Its file stays in the audit trail. Audited payroll.payslip.withdrawn.${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} Its file stays in the audit trail. Audited payroll.payslip.withdrawn.${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: PayslipIdParamSchema },
         responses: { 204: { description: 'Withdrawn' }, ...doorErrors(door) },

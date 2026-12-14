@@ -228,7 +228,9 @@ export function minorToAmountText(minor: string, currency: Currency): string {
 
 /** MUT-1575: the day a payslip's expense is dated: the month's last day, or today when the month has not ended. */
 export function salaryExpenseDate(month: string, today: string): string {
-  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const day = new Date(`${month}-01T00:00:00Z`);
+  day.setUTCMonth(day.getUTCMonth() + 1, 0);
+  const last = day.toISOString().slice(0, 10);
   return last < today ? last : today;
 }
 

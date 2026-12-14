@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency } from '../../../lib/utils';
-import { api, type CreateExpenseRequest, type Employee, type PayrollDoor, type Payslip } from '../../api/client';
+import { api, type CreateExpenseRequest, type Employee, type PayrollDoor, type Payslip, type PayslipReading } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
 import { PaymentAccountLine } from '../../components/paymentAccounts/PaymentAccountLine';
@@ -24,34 +24,43 @@ import { candidatesFor, normalizeAmountText, salaryExpenseDate, salaryStart } fr
  * amount, a month or a name.
  */
 export function SalaryStep({ door, employee, payslip, onDone }: { door: PayrollDoor; employee: Employee; payslip: Payslip; onDone: () => void }) {
+  const { t } = useLanguage();
+  const reading = usePayslipReading(door, employee.id, payslip.id);
+  const settled = reading.isSuccess || reading.isError;
+  const status = reading.data?.status ?? 'NONE';
+  // Once, when the read settles: how it went (a code, never the amount).
+  useEffect(() => {
+    if (settled) void trackPortal('payroll_payslip_read', { status: status.toLowerCase() });
+  }, [settled, status]);
+
+  if (!settled) {
+    return (
+      <section className="hp-emp-link" aria-busy="true" aria-label={t('hosted.employees.salary.reading')}>
+        <Skeleton />
+      </section>
+    );
+  }
+  return <SalaryForm door={door} employee={employee} payslip={payslip} reading={reading.data ?? null} onDone={onDone} />;
+}
+
+/** The form, started from the proposal once: the person's edits are never overwritten by a later render. */
+function SalaryForm({ door, employee, payslip, reading, onDone }: { door: PayrollDoor; employee: Employee; payslip: Payslip; reading: PayslipReading | null; onDone: () => void }) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const ids = useId();
-  const reading = usePayslipReading(door, employee.id, payslip.id);
   const categories = useExpenseCategories(door.profileId);
   const link = useLinkPayslipExpense(door, employee.id);
-  const settled = reading.isSuccess || reading.isError;
-  const data = reading.data ?? null;
+  const data = reading;
   const currency = (data?.currency ?? 'ILS') as Currency;
+  const start = salaryStart(data);
 
-  const [amount, setAmount] = useState('');
-  const [attachTo, setAttachTo] = useState<string | 'new'>('new');
+  const [amount, setAmount] = useState(start.amount);
+  const [attachTo, setAttachTo] = useState<string | 'new'>(start.attachTo ?? 'new');
   const [paid, setPaid] = useState<PaidFormValue>('');
   const [unpaid, setUnpaid] = useState(false);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [problem, setProblem] = useState<'amount' | 'unreachable' | null>(null);
   const [busy, setBusy] = useState(false);
-  const started = useRef(false);
-  const start = salaryStart(data);
-
-  // Once the read has settled, and only once: the proposal fills the form, and the person's edits are never overwritten.
-  useEffect(() => {
-    if (!settled || started.current) return;
-    started.current = true;
-    setAmount(start.amount);
-    setAttachTo(start.attachTo ?? 'new');
-    void trackPortal('payroll_payslip_read', { status: (data?.status ?? 'NONE').toLowerCase() });
-  }, [settled, start.amount, start.attachTo, data?.status]);
 
   const candidates = candidatesFor(data, amount);
   const attaching = attachTo !== 'new' && candidates.some((c) => c.expenseId === attachTo);
@@ -59,7 +68,7 @@ export function SalaryStep({ door, employee, payslip, onDone }: { door: PayrollD
   const asking = !attaching;
 
   async function confirm() {
-    if (!attaching && (!typed || Number(typed) <= 0)) {
+    if (!attaching && !/[1-9]/.test(typed)) {
       setProblem('amount');
       return;
     }
@@ -91,14 +100,6 @@ export function SalaryStep({ door, employee, payslip, onDone }: { door: PayrollD
       showToast(t('hosted.employees.errors.unreachable'), { tone: 'error' });
       setBusy(false);
     }
-  }
-
-  if (!settled) {
-    return (
-      <section className="hp-emp-link" aria-busy="true" aria-label={t('hosted.employees.salary.reading')}>
-        <Skeleton />
-      </section>
-    );
   }
 
   return (
