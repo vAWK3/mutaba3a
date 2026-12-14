@@ -10485,3 +10485,19 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 4. Walk-in sales without a customer belong to Sondok (POS, restaurants and the like), not to MTB3A's money-received flow.
 
 **Override log.** *What is overridden:* MUT-660 N1 ("money received with no client is due an invoice-receipt", issued with no question). *What replaces it:* points 1–3 above. *Why:* Basel, 2026-12-14: "we always want a customer first; in the Sondok POS (restaurants and such with walk-in customers) there wouldn't be such a thing." *Date:* 2026-12-14.
+
+## ADR-559: Payslip pay is read on our server from the PDF's text layer only, proposed never stored on the employee, and an owner may file payslips (MUT-1575, epic MUT-989; amends ADR-396 d1 and d5, ADR-395 d2 and ADR-396 d10's "the accountant files"; builds on ADR-517), 2026-12-14
+
+Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, its net pay becomes a Salaries expense, the expense says how it was paid, and a Salaries expense with no payslip asks for one. Plan: `.claude/designs/mut-1575/plan.md`. Renumber at merge if 559 is taken.
+
+1. **Where the read runs.** In the API, in memory, for one request, with `pdfjs-dist` on the PDF's text layer, after the file is READY and scanned CLEAN. No OCR sidecar, no LLM, no third party; an image-only payslip reads as NONE and the person types the amount. **MUT-1006 (ADR-371) is not extended to payslips:** no model sees an ID number or a salary.
+2. **What leaves the reader.** Net pay as minor units in the profile's currency, the month the text names, and two booleans (the employee's name or ID's last four digits appear). The text, the amount and the name never reach a log, Sentry, analytics or an audit row; failures are fixed-message codes with no cause (the `OcrReadError` pattern). The amount is a proposal: nothing is stored until the person confirms.
+3. **No salary on the employee** (ADR-396 d1 stands, ADR-517 d2 applies to a future payroll month record): the confirmed amount lives on the **expense**; the payslip row carries only `expense_id`. One live payslip per expense and one expense per payslip (partial unique index); a replacement payslip inherits the link; a withdrawn one leaves the expense asking again.
+4. **Match, else create.** A live approved Salaries expense of the same currency and amount, dated in the payslip's month or the next, not linked, is offered to attach; otherwise the portal creates one through `POST /v1/expenses` with Idempotency-Key `payslip:{payslipId}`, then links it. The link route is idempotent for the same pair and refuses another with 409 `EXPENSE_ALREADY_LINKED`.
+5. **The owner files (amends ADR-395 d2's read-only owner and ADR-396 d10).** Start, complete and withdraw answer to the owner and co-owner on `/v1/profiles/{id}/payroll` as to the accountant on `/v1/clients/{id}/payroll`; bookkeepers and submitters are refused as before. The audit `as` field says which.
+6. **Books check R16 `ADD_PAYSLIP`:** a live approved Salaries-category expense with no live payslip linked. R4 no longer lists Salaries expenses (R16 is their one reminder, as R12 is for bills); Needs receipt never lists an expense a live payslip is linked to.
+7. **Paid / Unpaid** is derived (a live payslip's linked expense has `paidWith`), never stored. Desk month status gains `paid`.
+
+**Override log.** ADR-395 d2 (owner reads only) and ADR-396's "no pay read": *Why:* Basel's pilot priority, 2026-12-10. *What replaces it:* decisions 1-5. *Date:* 2026-12-14.
+
+**Consequences:** additive API and one additive migration (`payslips.expense_id`); events `payroll_payslip_read`, `payroll_salary_expense_confirmed`, `payroll_payslip_ask_opened`. The phone is a follow-up Flutter ticket.
