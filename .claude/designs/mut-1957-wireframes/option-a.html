@@ -1,0 +1,144 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1957 Option A: one confirmation line, naming the next step (wireframe, draft)</title>
+<style>
+:root{--bg:#f6f5f2;--surface:#fff;--surface2:#efede8;--text:#1b1b1a;--muted:#6b6a66;--border:#dcd9d2;--accent:#1f5f4a;--accent-ink:#fff;--warn:#b86e00;--ok:#1a7f4b;--scrim:rgba(0,0,0,.28);--toast:#222;--toast-ink:#fff;--toast-link:#9fe3c4}
+:root[data-theme=dark]{--bg:#121413;--surface:#1c1f1e;--surface2:#262a28;--text:#eceae5;--muted:#a09e98;--border:#363a38;--accent:#5fc3a0;--accent-ink:#0c1a14;--warn:#e2a24a;--ok:#5fd596;--scrim:rgba(0,0,0,.5);--toast:#eceae5;--toast-ink:#1b1b1a;--toast-link:#1f5f4a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header.top h1{font-size:16px;margin:0;flex:1 1 280px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--text);padding:6px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.draft{font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:1px 7px}
+main{padding:16px;max-width:1280px;margin:0 auto}
+.note{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.note h2{font-size:14px;margin:0 0 6px}.note ul{margin:0;padding-inline-start:20px}.note li{margin:2px 0}
+.case{margin:0 0 28px}.case>h3{font-size:15px;margin:0 0 4px}.case>p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr);gap:16px;align-items:start}
+@media(max-width:860px){.pair{grid-template-columns:1fr}}
+.label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.desk{position:relative;height:380px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);overflow:hidden}
+.desk .bar{height:34px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted)}
+.desk .page{padding:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);background:var(--surface);border-radius:8px;margin-bottom:6px;font-size:13px}
+.scrim{position:absolute;inset:34px 0 0 0;background:var(--scrim)}
+.drawer{position:absolute;inset-block:34px 0;inset-inline-end:0;width:62%;background:var(--surface);border-inline-start:1px solid var(--border);display:flex;flex-direction:column}
+.drawer .hd{padding:12px 14px;border-bottom:1px solid var(--border);font-weight:600;display:flex;justify-content:space-between}
+.drawer .bd{padding:14px;flex:1;overflow:hidden}.drawer .ft{padding:10px 14px;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+.field{margin-bottom:10px}.field b{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:3px}
+.input{border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--bg);font-size:13px}
+.btn{border:0;border-radius:9px;padding:8px 14px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:13px}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--border)}
+.docrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:6px 10px;font-size:13px;background:var(--surface)}
+.chip.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.chip.static{color:var(--muted);background:transparent}
+.toast{position:absolute;inset-block-end:12px;inset-inline-start:12px;max-width:70%;background:var(--toast);color:var(--toast-ink);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast .l1{display:flex;gap:8px;align-items:center}.toast .l2{margin-top:3px;opacity:.92;display:flex;gap:6px;align-items:center}
+.toast .acts{margin-top:8px;display:flex;gap:14px}.toast a,.toast .act{color:var(--toast-link);font-weight:600;text-decoration:underline;cursor:pointer}
+.card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg);margin-top:10px}
+.card .t{display:flex;gap:8px;align-items:center;font-weight:600}.card .s{color:var(--muted);font-size:13px;margin:2px 0 10px}.card .a{display:flex;gap:8px;flex-wrap:wrap}
+.ok{color:var(--ok)}.ic{width:18px;height:18px;flex:none}.ic.rtlflip{}
+[dir=rtl] .ic.mir{transform:scaleX(-1)}
+.phone{width:290px;max-width:100%;height:520px;margin-inline:auto;border:8px solid var(--text);border-radius:34px;background:var(--surface);position:relative;overflow:hidden}
+.phone .ph{padding:34px 14px 8px;font-weight:600;border-bottom:1px solid var(--border)}.phone .pb{padding:10px 12px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);border-radius:18px 18px 0 0;padding:14px;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+.snack{position:absolute;inset-inline:10px;bottom:14px;background:var(--toast);color:var(--toast-ink);border-radius:12px;padding:10px 12px;font-size:13px}
+.snack .l2{margin-top:3px;opacity:.92}.snack .acts{display:flex;gap:16px;margin-top:8px}.snack .act{color:var(--toast-link);font-weight:600}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}.cmp td,.cmp th{border:1px solid var(--border);padding:6px 8px;text-align:start;vertical-align:top}
+a{color:var(--accent)}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-tir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M13 7.5l-4 5.5"/><circle cx="9" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="13" cy="12.5" r="1.15" fill="currentColor" stroke="none"/><path d="M15 18.5l2 2 4-4.5"/></symbol>
+<symbol id="i-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+<symbol id="i-pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2v3.5a5 5 0 0 0 2.5 4.3L12 12l2.5-2.2A5 5 0 0 0 17 5.5V2M7 22v-3.5a5 5 0 0 1 2.5-4.3L12 12l2.5 2.2a5 5 0 0 1 2.5 4.3V22"/><circle cx="12" cy="18.3" r="1.7" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-sched" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V10M13.7 13.2l2.8 1.8"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<header class="top">
+<h1>MUT-1957 · Option A: one confirmation line, naming the next step <span class="draft">DRAFT · wireframe + copy for Basel's approval</span></h1>
+<span class="seg" id="lang"><button data-v="ar">العربية</button><button data-v="en">English</button><button data-v="he">עברית</button></span>
+<span class="seg" id="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+<span class="seg" id="path"><button data-v="settle">Settle owed</button><button data-v="received">Received directly</button></span>
+<a href="index.html">Index</a>
+</header>
+<main>
+<div class="note" id="note"><h2>Option A · Confirmation carries the next step (toast on the portal, snackbar on the phone)</h2><ul><li>The save toast keeps its place. A second line always says what happens to the document: issued, offered with <b>Later</b>, or where it waits (a link).</li><li>Nothing new to open, no extra tap on the common path. Same surface as MUT-648.</li><li>Risk: a toast leaves after a few seconds. The state is safe (it waits in To issue) and the line said so. The offer toast holds 10 s.</li><li>Apple-design: feedback at the point of action, restraint (no new surface), one spatial home for results.</li></ul></div>
+<div id="cases"></div>
+</main>
+<script>
+const OPTION='a';
+const T={
+ar:{dir:'rtl',amount:'$2,000',client:'رامي',saved:'تم تسجيل الدفعة · $2,000 من رامي',issued:'صدر المستند 70045.',issuedReq:'صدر المستند 70046.',forReq:'لطلب الدفع 70031',later:'لاحقًا',toIssue:'بانتظارك في «للإصدار»',without:'محفوظ في «بلا مستند»',tir:'إصدار فاتورة ضريبية وإيصال',show:'عرض',docCol:'المستند',noDoc:'دون مستند',settleTitle:'تسجيل دفعة',received:'دخل مقبوض',amountLbl:'المبلغ',save:'تسجيل',client_:'الزبون',ctl:'إصدار فاتورة ضريبية وإيصال لهذه الدفعة',page:'المستحق',pageR:'المقبوض',cases:['مستند مع الدفعة','طلب دفع أولًا · يوجد طلب مفتوح','طلب دفع أولًا · لا يوجد طلب','دون مستند'],pref:['مستند مع الدفعة','طلب دفع أولًا','طلب دفع أولًا','دون مستند']},
+en:{dir:'ltr',amount:'$2,000',client:'Rami',saved:'Payment recorded · $2,000 from Rami',issued:'Document 70045 issued.',issuedReq:'Document 70046 issued.',forReq:'For payment request 70031',later:'Later',toIssue:'Waits in To issue',without:'Kept in Without document',tir:'Issue a tax invoice-receipt',show:'Show',docCol:'Document',noDoc:'No document',settleTitle:'Record payment',received:'Received income',amountLbl:'Amount',save:'Record',client_:'Client',ctl:'Issue a tax invoice-receipt for this payment',page:'Owed',pageR:'Received',cases:['Document with payment','Payment request first · open request','Payment request first · no request','No document'],pref:['Document with payment','Payment request first','Payment request first','No document']},
+he:{dir:'rtl',amount:'$2,000',client:'רמי',saved:'התשלום נרשם · $2,000 מאת רמי',issued:'המסמך 70045 הופק.',issuedReq:'המסמך 70046 הופק.',forReq:'לדרישת התשלום 70031',later:'אחר כך',toIssue:'ממתין ב«להפקה»',without:'נשמר ב«ללא מסמך»',tir:'הפקת חשבונית מס קבלה',show:'הצגה',docCol:'מסמך',noDoc:'אין מסמך',settleTitle:'רישום תשלום',received:'הכנסה שהתקבלה',amountLbl:'סכום',save:'רישום',client_:'לקוח',ctl:'הפקת חשבונית מס קבלה לתשלום הזה',page:'חוב פתוח',pageR:'התקבל',cases:['מסמך עם התשלום','דרישת תשלום קודם · יש דרישה פתוחה','דרישת תשלום קודם · אין דרישה','אין מסמך'],pref:['מסמך עם התשלום','דרישת תשלום קודם','דרישת תשלום קודם','אין מסמך']}
+};
+const st={lang:'ar',theme:'light',path:'settle'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('mut1957wf')||'{}'))}catch(e){}
+const ic=(n,m)=>`<svg class="ic${m?' mir':''}"><use href="#i-${n}"/></svg>`;
+/* the one rule, as the server would return it: state per case x path */
+function next(c,path,s){
+  // returns {state, line, actions[], place}
+  if(c===3)return{state:'WAITS',icon:'file',line:s.without,link:true,place:'WITHOUT_DOCUMENT'};
+  if(path==='settle'&&c===0)return{state:'ISSUED',icon:'tir',line:s.issued,actions:[s.show]};
+  if(path==='settle'&&c===1)return{state:'ISSUED',icon:'tir',line:s.issuedReq,sub:s.forReq,actions:[s.show]};
+  if(c===1)return{state:'OFFER',icon:'pending',line:s.toIssue,sub:s.forReq,actions:[s.tir,s.later]};
+  return{state:'OFFER',icon:'pending',line:s.toIssue,actions:[s.tir,s.later]};
+}
+function toast(n,s,withSaved){
+  const acts=(n.actions||[]).map((a,i)=>`<span class="act">${a}</span>`).join('');
+  return `<div class="l1">${ic('success')}<span>${s.saved}</span></div>
+  <div class="l2">${ic(n.icon)}<span>${n.link?'<a>'+n.line+'</a>':n.line}</span></div>
+  ${n.sub?`<div class="l2" style="margin-top:0">${n.sub}</div>`:''}
+  ${acts?`<div class="acts">${acts}</div>`:''}`;
+}
+function formBody(s,path,c,withDocRow){
+  const doc=!withDocRow?'':(c===3?`<div class="field"><b>${s.docCol}</b><span class="chip static">${ic('file')}${s.noDoc}</span></div>`:
+   `<div class="field"><b>${s.docCol}</b><div class="docrow"><span class="chip on">${ic('tir')}${s.tir}</span><span class="chip">${ic('sched')}${s.later}</span></div>${c===1?`<div style="font-size:12px;color:var(--muted);margin-top:4px">${s.forReq}</div>`:''}</div>`);
+  const ctl=(!withDocRow&&path==='settle'&&(c===0||c===1))?`<div class="field"><label><input type="checkbox" checked> ${s.ctl}</label></div>`:'';
+  return `<div class="field"><b>${s.client_}</b><span class="input">${s.client}</span></div><div class="field"><b>${s.amountLbl}</b><span class="input">${s.amount}</span></div>${doc}${ctl}`;
+}
+function desk(s,path,c){
+  const n=next(c,path,s),title=path==='settle'?s.settleTitle:s.received;
+  const page=`<div class="bar">${path==='settle'?s.page:s.pageR}</div><div class="page"><div class="row"><span>${s.client}</span><span>$2,000</span></div><div class="row"><span>…</span><span>…</span></div></div>`;
+  if(OPTION==='a')return page+`<div class="toast">${toast(n,s)}</div>`;
+  if(OPTION==='b'){
+    const card=n.state==='ISSUED'?`<div class="card"><div class="t ok">${ic('tir')}${n.line}</div>${n.sub?`<div class="s">${n.sub}</div>`:''}<div class="a"><button class="btn">${n.actions[0]}</button></div></div>`
+     :n.state==='OFFER'?`<div class="card"><div class="t">${ic('pending')}${s.tir}</div>${n.sub?`<div class="s">${n.sub}</div>`:'<div class="s">'+s.amount+' · '+s.client+'</div>'}<div class="a"><button class="btn">${s.tir}</button><button class="btn ghost">${s.later}</button></div></div>`
+     :`<div class="card"><div class="t">${ic('file')}${s.noDoc}</div><div class="s"><a>${n.line}</a></div><div class="a"><button class="btn ghost">${s.show}</button></div></div>`;
+    return page+`<div class="scrim"></div><div class="drawer"><div class="hd"><span>${title}</span><span>✕</span></div><div class="bd"><div class="t ok" style="display:flex;gap:8px;align-items:center;font-weight:600">${ic('success')}${s.saved}</div>${card}</div><div class="ft"><button class="btn ghost">✓</button></div></div>`;
+  }
+  // option c: the form carries the document row; the toast confirms and names the place
+  return page+`<div class="scrim"></div><div class="drawer"><div class="hd"><span>${title}</span><span>✕</span></div><div class="bd">${formBody(s,path,c,true)}</div><div class="ft"><button class="btn">${s.save}</button></div></div>`;
+}
+function deskAfterC(s,path,c){
+  const n=next(c,path,s);
+  return `<div class="bar">${path==='settle'?s.page:s.pageR}</div><div class="page"><div class="row"><span>${s.client}</span><span>$2,000</span></div></div><div class="toast">${toast(Object.assign({},n,{actions:n.state==='ISSUED'?n.actions:[]}),s)}</div>`;
+}
+function phone(s,path,c){
+  const n=next(c,path,s),title=path==='settle'?s.settleTitle:s.received;
+  const base=`<div class="ph">${s.client}</div><div class="pb"><div class="row"><span>${path==='settle'?s.page:s.pageR}</span><span>$2,000</span></div><div class="row"><span>…</span><span>…</span></div></div>`;
+  const acts=(n.actions||[]).map(a=>`<span class="act">${a}</span>`).join('');
+  const snack=`<div class="snack"><div>${s.saved}</div><div class="l2">${n.link?'<u>'+n.line+'</u>':n.line}${n.sub?' · '+n.sub:''}</div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;
+  if(OPTION==='a')return base+snack;
+  if(OPTION==='b'){
+    const body=n.state==='OFFER'?`<div class="card"><div class="t">${ic('pending')}${s.tir}</div>${n.sub?`<div class="s">${n.sub}</div>`:''}<div class="a"><button class="btn">${s.tir}</button><button class="btn ghost">${s.later}</button></div></div>`
+     :n.state==='ISSUED'?`<div class="card"><div class="t ok">${ic('tir')}${n.line}</div>${n.sub?`<div class="s">${n.sub}</div>`:''}<div class="a"><button class="btn">${n.actions[0]}</button></div></div>`
+     :`<div class="card"><div class="t">${ic('file')}${s.noDoc}</div><div class="s"><u>${n.line}</u></div></div>`;
+    return base+`<div class="sheet"><div class="t ok" style="display:flex;gap:8px;align-items:center;font-weight:600">${ic('success')}${s.saved}</div>${body}</div>`;
+  }
+  return base+`<div class="sheet"><div style="font-weight:600;margin-bottom:8px">${title}</div>${formBody(s,path,c,true)}<button class="btn" style="width:100%">${s.save}</button></div>`;
+}
+function render(){
+  const s=T[st.lang];document.documentElement.lang=st.lang;document.documentElement.dir=s.dir;document.documentElement.dataset.theme=st.theme;
+  for(const id of['lang','theme','path'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st[id]));
+  document.getElementById('cases').innerHTML=s.cases.map((name,c)=>{
+    const n=next(c,st.path,s);
+    const after=OPTION==='c'?`<p class="label" style="margin-top:10px">After save</p><div class="desk" style="height:150px">${deskAfterC(s,st.path,c)}</div>`:'';
+    return `<section class="case"><h3>${c+1}. ${name}</h3><p>${st.path==='settle'?'Settle owed':'Received directly'} · server returns next = <code>${n.state}${n.place?' / '+n.place:''}</code></p>
+    <div class="pair"><div><p class="label">Portal</p><div class="desk">${desk(s,st.path,c)}</div>${after}</div><div><p class="label">Phone (Flutter)</p><div class="phone">${phone(s,st.path,c)}</div></div></div></section>`;
+  }).join('');
+}
+for(const id of['lang','theme','path'])document.getElementById(id).addEventListener('click',e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v)return;st[id]=v;try{localStorage.setItem('mut1957wf',JSON.stringify(st))}catch(_){}render()});
+render();
+</script>
