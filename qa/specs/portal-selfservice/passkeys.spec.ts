@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { reachHome, address, chooseLanguage, chooseSignupPath, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, openYouEnd, youRow } from '../../support/you';
@@ -300,6 +300,8 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
   });
   await step('30 days later, Home suggests a passkey (the second of three offers)', async () => {
     lapsePasskeyPromptHide(email);
+    // The trial step shown a moment ago spent today's in-app moment; thirty days on, the ledger has aged too.
+    ageMomentLedger(email);
     await page.reload();
     await expect(suggestion(page)).toBeVisible();
     await expect(suggestion(page).getByText('Your password still works.')).toBeVisible();
