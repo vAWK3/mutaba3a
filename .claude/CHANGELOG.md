@@ -4,6 +4,13 @@
 - Store: `expenses.supplierSummaries` (one grouped `$queryRaw` on Postgres; memory twin), registered in `store-guard.ts` (`read: 'expenses'`), `ownRowsView` (submitter: own rows) and `accountantExpenseView` (accountant: receipted expenses only).
 - Files: `server/src/routes/suppliers.ts`, `portal-routes.ts`, `expenses/cursor.ts`, `repositories/{ports,prisma,memory}.ts`, `auth/{store-guard,firm-roles,writability}.ts`, `schemas.ts`, openapi, `src/hosted/api/schema.d.ts`. Tests: supplier contract in `store-contract-list-search.ts` (Memory and Postgres), `routes-suppliers.test.ts`, route matrices (`accountant-route-matrix`, `route-security`, `writability-routes` inventory 103), `firm-roles.test.ts`.
 
+
+## 2026-12-14 - MUT-1925 (server): C100 carries no allocation number, written down and pinned
+- Why: the MUT-1922 run found 305/320 issued with an allocation number and a C100 without it. Spec 1.31 has no such field (1233 producing user, 1234 linking field, 1235 reserved); addendum 1 (3.2026) adds the API upload only. The number reaches the Tax Authority through the allocation API and PCN874. No behaviour change, no flag, no API or analytics change.
+- `layout.ts` C100 comment names 1231/1233/1234/1235 and the source; `export.ts` points to it next to 1230. Test in `export-fx.test.ts`: 305 and 320, ILS and USD, with and without an allocation number give the identical C100 and blank 1233-1235.
+- Fixtures: C100 and D110 of `fixture` and `fixture-fx` are unchanged on regeneration (1225 customer key and the B110 order are random per run, so the files differ byte-wise run to run; nothing committed there).
+- Docs: uniform-file README line; accountant question A6 and summary row 11 (should a 1.31 file carry the number, e.g. 1235).
+
 ## 2026-12-14 - MUT-1988 (server): search and filters on the expense, Owed and issued-document lists; section_tools flag; analytics 2.156.0 (ADR-562)
 - Why: the phone's Expenses and Income pages search the full history (epic MUT-1986), not the 7-day feed. API 1.434.0-mut1988, additive.
 - `GET /v1/expenses`: `q` (title, notes, vendor as typed, supplier name and aliases via `vendorNameKey`, or an amount; `%` and `_` literal), repeatable `paidWith`, `vendorId`, `amountMin`/`amountMax` (need `currency`: 422 AMOUNT_NEEDS_CURRENCY, AMOUNT_RANGE_INVALID, AMOUNT_INVALID), `count=only`. `GET /v1/receivables`: `q` (title, customer name, gross), `from`/`to` on `postingDate`, gross range, `count=only`. `GET /v1/issued-documents`: gross range, `count=only` (the chip counts' definition). `count=only` answers a page with empty `items` and `count` (capped 9999), not a bare `{count}`, so generated clients keep one response type.

@@ -450,6 +450,7 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
       // fields below hold the frozen shekel figures. [unverified against the 1.31 PDF: the simulator run is the proof]
       ...(doc.foreign ? { 1217: twoDecimals(doc.foreign.grossMinor, doc.foreign.currency), 1218: doc.foreign.currency } : {}),
       1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: 0n,
+      // MUT-1925: no allocation number here; 1.31 has no field for it (see the C100 note in layout.ts).
       1225: customerKey(doc), 1230: date,
     },
     1201,
