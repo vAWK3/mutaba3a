@@ -746,6 +746,7 @@ export const STORE_ACCESS: StoreAccess = {
     saveAllocationHold: { write: 'issuing' },
     allocationHold: { read: 'issuing' },
     allocationHolds: { read: 'issuing' },
+    openHoldsForEntries: { read: 'issuing' },
     decideAllocationHold: { write: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',

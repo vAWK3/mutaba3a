@@ -333,6 +333,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.157.0': '11c113dbd352915d5d08003ff1159f6f699f8025eda966e6d01b215e064cd77d',
   // MUT-1995: push_form101_sent joins the moment enum on moment_shown and moment_answered.
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
+  // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
+  '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

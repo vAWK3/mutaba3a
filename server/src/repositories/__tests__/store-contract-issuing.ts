@@ -236,6 +236,28 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
         expect(await store.issuing.allocationHolds(w.a.id, ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED'], 10)).toEqual([]);
         expect(await store.issuing.decideAllocationHold({ organizationId: w.b.id, requestKey, from: ['ISSUED'], to: 'CANCELLED', decision, at: at(6) })).toBeNull();
       });
+
+      it('MUT-2004: a hold keeps its entry; the open holds of entries, newest first, never a decided one, another entry’s or another profile’s', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const owedId = randomUUID();
+        const otherId = randomUUID();
+        const shareOf = randomUUID();
+        const [old, first, second, other, share, closed] = [`key-${unique()}`, `key-${unique()}`, `key-${unique()}`, `key-${unique()}`, `key-${unique()}`, `key-${unique()}`];
+        // A hold written before MUT-2004 has no entry.
+        expect(await store.issuing.saveAllocationHold(hold(w, old), at(1))).toMatchObject({ entry: null });
+        expect(await store.issuing.saveAllocationHold({ ...hold(w, first), entry: { kind: 'owed', id: owedId, shareOf: null } }, at(2))).toMatchObject({ entry: { kind: 'owed', id: owedId, shareOf: null } });
+        await store.issuing.saveAllocationHold({ ...hold(w, second), entry: { kind: 'owed', id: owedId, shareOf: null } }, at(3));
+        await store.issuing.saveAllocationHold({ ...hold(w, other), entry: { kind: 'owed', id: otherId, shareOf: null } }, at(4));
+        await store.issuing.saveAllocationHold({ ...hold(w, share), entry: { kind: 'received', id: otherId, shareOf } }, at(5));
+        await store.issuing.saveAllocationHold({ ...hold(w, closed), entry: { kind: 'owed', id: owedId, shareOf: null } }, at(6));
+        await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey: closed, from: ['HELD'], to: 'CANCELLED', decision: { byUserId: w.user.id, via: 'OWNER' }, at: at(7) });
+        expect(await store.issuing.allocationHold(w.a.id, share)).toMatchObject({ entry: { kind: 'received', id: otherId, shareOf } });
+        expect((await store.issuing.openHoldsForEntries(w.a.id, [owedId])).map((h) => h.requestKey)).toEqual([second, first]);
+        expect((await store.issuing.openHoldsForEntries(w.a.id, [owedId, otherId])).map((h) => h.requestKey)).toEqual([share, other, second, first]);
+        expect(await store.issuing.openHoldsForEntries(w.a.id, [])).toEqual([]);
+        expect(await store.issuing.openHoldsForEntries(w.b.id, [owedId, otherId])).toEqual([]);
+      });
     });
 
     it('issues a tax invoice: number 1, its lines, and an Owed posted under the document', async () => {

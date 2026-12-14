@@ -107,6 +107,17 @@ describe('the approved hold that is this draft', () => {
     expect(approvedHoldFor([hold()], { ...draft, gross: null }, null)).toBeNull();
   });
 
+  it('MUT-2004: a drawer from an entry finds the entry’s hold first, whatever its date or total (an approval given on a later day)', () => {
+    const entry = { kind: 'owed' as const, id: '11111111-1111-4111-8111-111111111111' };
+    const ofEntry = hold({ heldKey: 'key-2222-2222', documentDate: '2026-12-10', grossMinor: '100', entry: { ...entry, shareOf: null } });
+    expect(approvedHoldFor([hold(), ofEntry], { ...draft, entry }, null)?.heldKey).toBe('key-2222-2222');
+    // Another entry's hold is never this draft's, even with the same summary; a hold with no entry (made before) still matches by summary.
+    const other = hold({ heldKey: 'key-3333-3333', entry: { kind: 'owed', id: '22222222-2222-4222-8222-222222222222', shareOf: null } });
+    expect(approvedHoldFor([other], { ...draft, entry }, null)).toBeNull();
+    expect(approvedHoldFor([other], draft, null)).toBeNull();
+    expect(approvedHoldFor([other, hold()], { ...draft, entry }, null)?.heldKey).toBe('key-1111-1111');
+  });
+
   it('is never one the accountant has not approved', () => {
     expect(approvedHoldFor([hold({ status: 'HELD', decidedVia: null })], draft, 'key-1111-1111')).toBeNull();
     expect(approvedHoldFor([hold({ status: 'CANCELLED' })], draft, null)).toBeNull();

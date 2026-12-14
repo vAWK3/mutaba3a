@@ -38,6 +38,8 @@ import {
   ApplyPaymentResponseSchema,
 } from '../schemas.js';
 import { applyReceived, settleOwed, settleOwedBatch } from './receivables.js';
+import { holdIsFor } from '../issuing/allocation-hold.js';
+import type { AllocationHoldRecord } from '../repositories/ports.js';
 import { hasScope } from '../auth/scopes.js';
 import { sessionAuth } from '../auth/middleware.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
@@ -67,7 +69,17 @@ export interface DocumentsDueDeps {
 export const ISSUE_ALL_MAX = 25;
 
 /** One entry's answer in a settled batch or an applied payment (`issues[]`). */
-type BatchIssue = { receivableId: string; status: 'issued' | 'not_requested' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null };
+type BatchIssue = { receivableId: string; status: 'issued' | 'not_requested' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null; heldKey?: string | null };
+
+/** MUT-2004: the held issue's key on a 409 ALLOCATION_HELD (null on any other refusal). */
+const heldKeyOf = (err: ApiError): string | null => {
+  const details = err.details as { reason?: unknown; heldKey?: unknown } | undefined;
+  return details?.reason === 'ALLOCATION_HELD' && typeof details.heldKey === 'string' ? details.heldKey : null;
+};
+
+/** MUT-2004: an item's open hold, the newest one of its entry (and share); null when none. `holds` are newest first. */
+const openHoldOf = (holds: readonly AllocationHoldRecord[], item: Pick<DueItem, 'entry' | 'shareOf'>): AllocationHoldRecord | null =>
+  holds.find((h) => holdIsFor(h, { kind: apiKind(item.entry.kind), id: item.entry.id, shareOf: item.shareOf ?? null })) ?? null;
 
 /** A row of either view: a due document, or (not-for-invoice view, kind null) an entry marked not for invoice. */
 type ViewItem = Omit<DueItem, 'kind'> & { kind: DueItem['kind'] | null };
@@ -85,7 +97,7 @@ export function notForInvoiceItems(inputs: DocumentsDueInput): ViewItem[] {
   return [...owed, ...received].sort((a, b) => (a.customerId ?? '￿').localeCompare(b.customerId ?? '￿') || a.date.localeCompare(b.date));
 }
 
-function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE') {
+function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: AllocationHoldRecord | null = null) {
   return {
     kind: i.kind,
     entry: { kind: apiKind(i.entry.kind), id: i.entry.id, number: i.entry.number },
@@ -98,13 +110,18 @@ function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE') {
     reason: i.reason ?? null,
     appliesToDocumentId: i.appliesToDocumentId ?? null,
     shareOf: i.shareOf ?? null,
+    hold: hold ? { heldKey: hold.requestKey, status: hold.status as 'HELD' | 'REVIEW_REQUESTED' | 'CONTINUE_APPROVED' } : null,
   };
 }
 
-function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE') {
+/** MUT-2004: `holds` are the open holds of the listed entries (none in the not-for-invoice view); `issueAll` is what Issue all would issue as sent. */
+function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE', holds: readonly AllocationHoldRecord[] = []) {
   const groups = new Map<string | null, ViewItem[]>();
   for (const i of items) groups.set(i.customerId, [...(groups.get(i.customerId) ?? []), i]);
-  return [...groups.entries()].map(([customerId, list]) => ({ customerId, items: list.map((item) => serializeItem(item, action)) }));
+  return [...groups.entries()].map(([customerId, list]) => {
+    const withHolds = list.map((item) => ({ item, hold: item.kind ? openHoldOf(holds, item) : null }));
+    return { customerId, items: withHolds.map(({ item, hold }) => serializeItem(item, action, hold)), issueAll: withHolds.filter(({ item, hold }) => item.kind !== null && item.issuable && !hold).length };
+  });
 }
 
 function countsOf(items: readonly ViewItem[]) {
@@ -166,7 +183,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const q = c.req.valid('query');
       const list = q.view === 'not-for-invoice' ? { items: notForInvoiceItems(await store.issuing.dueInputs(organization.id)) as ViewItem[], action: 'ISSUE' as const } : await toIssueListOf(store, organization);
       const items = olderThan(list.items, q.olderThanMonths, todayFor(organization, c.get('now')()));
-      return c.json({ view: q.view, groups: grouped(items, list.action), counts: countsOf(items) }, 200);
+      // MUT-2004: an item the Tax Authority is holding says so (one read for the page).
+      const holds = q.view === 'not-for-invoice' || items.length === 0 ? [] : await store.issuing.openHoldsForEntries(organization.id, [...new Set(items.map((i) => i.entry.id))]);
+      return c.json({ view: q.view, groups: grouped(items, list.action, holds), counts: countsOf(items) }, 200);
     },
   );
 
@@ -193,7 +212,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       path: '/v1/documents-due/issue',
       tags: ['Issuing'],
       summary: 'Issue all: one client’s due documents, each with its type and amount',
-      description: `MUT-660: issues each item (at most ${ISSUE_ALL_MAX}, one client per call) in turn, through the same single issue as POST /v1/issued-documents: a tax invoice, receipt or invoice-receipt linked to its entry, dated today, one line for its amount with VAT included. Each item answers issued, held (the Tax Authority held its allocation number: issue it on its own to choose) or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue’s own reason). Irreversible per item. The same Idempotency-Key returns the same answer, and an item is never issued twice. 409 ISSUING_SETUP_INCOMPLETE before the setup is done.`,
+      description: `MUT-660: issues each item (at most ${ISSUE_ALL_MAX}, one client per call) in turn, through the same single issue as POST /v1/issued-documents: a tax invoice, receipt or invoice-receipt linked to its entry, dated today, one line for its amount with VAT included. Each item answers issued, held (the Tax Authority held its allocation number: issue it on its own to choose) or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue’s own reason). Irreversible per item. The same Idempotency-Key returns the same answer, and an item is never issued twice. 409 ISSUING_SETUP_INCOMPLETE before the setup is done. MUT-2004 (ADR-560): a held item answers with its \`heldKey\`; an item whose entry has an open hold is not sent to the Tax Authority again (held, with that hold’s key). An item sent with \`heldKey\` of a hold the accountant approved (CONTINUE_APPROVED) is issued dated today without an allocation number, and the hold closes as ISSUED; any other hold, another entry’s or an unknown key is 409 ALLOCATION_HOLD_STATE and nothing in the call is issued.`,
       security: [{ session: [] }, { deviceSession: [] }],
       middleware: [requireScope('issuing:write'), idempotent(store, 'documents_due.issue')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDueRequestSchema) },
@@ -205,23 +224,42 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const batchKey = c.req.valid('header')['idempotency-key'];
       const today = todayFor(organization, c.get('now')());
       const due = (await documentsDueOf(store, organization));
+      // MUT-2004 (ADR-560): an item already held is never asked for again; one the accountant approved is re-sent by its key.
+      const holds = await store.issuing.openHoldsForEntries(organization.id, [...new Set(body.items.map((r) => r.id))]);
+      const resend = new Map<string, AllocationHoldRecord>();
+      for (const ref of body.items) {
+        if (!ref.heldKey) continue;
+        const hold = await store.issuing.allocationHold(organization.id, ref.heldKey);
+        // Checked for every item before any is issued: a wrong key issues nothing in the call.
+        if (hold?.status !== 'CONTINUE_APPROVED' || !holdIsFor(hold, { kind: ref.kind, id: ref.id, shareOf: ref.shareOf ?? hold.entry?.shareOf ?? null })) {
+          throw new ApiError('CONFLICT', 'This hold is not approved for issuing without an allocation number', { reason: 'ALLOCATION_HOLD_STATE', heldKey: ref.heldKey, status: hold?.status ?? null });
+        }
+        resend.set(ref.heldKey, hold);
+      }
       const results = [];
       // MUT-731 (ADR-284, eng review #15): the plan's monthly documents ran out partway; the rest are refused, not tried.
       let limit: PlanLimitDetails | null = null;
       // MUT-85: a lump sum has an item per share; a ref without shareOf takes the first share this call hasn't taken.
       const taken = new Set<DueItem>();
       for (const ref of body.items) {
-        const item = due.find((d) => d.entry.id === ref.id && apiKind(d.entry.kind) === ref.kind && (ref.shareOf ? d.shareOf === ref.shareOf : !taken.has(d)));
+        const approved = ref.heldKey ? resend.get(ref.heldKey)! : null;
+        const shareOf = ref.shareOf ?? approved?.entry?.shareOf ?? undefined;
+        const item = due.find((d) => d.entry.id === ref.id && apiKind(d.entry.kind) === ref.kind && (shareOf ? d.shareOf === shareOf : !taken.has(d)));
         if (item) taken.add(item);
-        const refused = (reason: string) => ({ entry: ref, status: 'refused' as const, reason, document: null });
+        const open = item && !approved ? openHoldOf(holds, item) : null;
+        const refused = (reason: string) => ({ entry: ref, status: 'refused' as const, reason, document: null, heldKey: null });
         if (limit) results.push(refused('PLAN_LIMIT'));
         else if (!item) results.push(refused('NOT_DUE'));
         else if (item.customerId !== body.customerId) results.push(refused('OTHER_CLIENT'));
         else if (!item.issuable) results.push(refused(item.reason ?? 'NOT_ISSUABLE'));
+        // MUT-2004: held already (any open status): answered with its key, the Tax Authority not asked again.
+        else if (open) results.push({ entry: ref, status: 'held' as const, reason: 'ALLOCATION_HELD', document: null, heldKey: open.requestKey });
         else {
           try {
-            const { document } = await issueOne(c, organization, await requestFor(organization, item, today), itemKey(batchKey, ref.id, item.shareOf));
-            results.push({ entry: ref, status: 'issued' as const, reason: null, document: serializeIssuedDocument(document) });
+            const request = await requestFor(organization, item, today);
+            // The drawer's rule: re-sent dated today, without a number; the issue reports CONTINUE and closes the hold as ISSUED.
+            const { document } = await issueOne(c, organization, approved ? ({ ...request, withoutAllocation: { heldKey: approved.requestKey } } as IssueRequest) : request, itemKey(batchKey, ref.id, item.shareOf));
+            results.push({ entry: ref, status: 'issued' as const, reason: null, document: serializeIssuedDocument(document), heldKey: null });
           } catch (err) {
             if (!(err instanceof ApiError)) throw err;
             if (err.code === 'PLAN_LIMIT') {
@@ -231,7 +269,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
             }
             const reason = String((err.details as { reason?: unknown } | undefined)?.reason ?? err.code);
             if (reason === 'ISSUING_SETUP_INCOMPLETE') throw err;
-            results.push({ entry: ref, status: reason === 'ALLOCATION_HELD' ? ('held' as const) : ('refused' as const), reason, document: null });
+            results.push({ entry: ref, status: reason === 'ALLOCATION_HELD' ? ('held' as const) : ('refused' as const), reason, document: null, heldKey: heldKeyOf(err) });
           }
         }
       }
@@ -367,10 +405,10 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string, whole: boolean) {
     const today = todayFor(organization, c.get('now')());
     const due = (await documentsDueOf(store, organization)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
-    const results: Array<{ receivableId: string; status: 'issued' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null }> = [];
+    const results: Array<{ receivableId: string; status: 'issued' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null; heldKey: string | null }> = [];
     let limited = false;
     for (const receivableId of receivableIds) {
-      const answer = (status: 'issued' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null) => ({ receivableId, status, reason, document: document ? serializeIssuedDocument(document) : null });
+      const answer = (status: 'issued' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null, heldKey: string | null = null) => ({ receivableId, status, reason, document: document ? serializeIssuedDocument(document) : null, heldKey });
       // Issued before (a retry): the share's own document, or the whole payment's.
       const existing = await store.issuing.moneyDocumentOn(organization.id, paymentId, whole ? undefined : receivableId);
       const earlier = existing ? await store.issuing.getById(organization.id, existing.id) : null;
@@ -394,7 +432,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
           const reason = err.code === 'PLAN_LIMIT' ? 'PLAN_LIMIT' : String((err.details as { reason?: unknown } | undefined)?.reason ?? err.code);
           // MUT-731: the plan's documents ran out; the rest aren't tried.
           if (reason === 'PLAN_LIMIT') limited = true;
-          results.push(answer(reason === 'ALLOCATION_HELD' ? 'held' : 'failed', reason, null));
+          results.push(answer(reason === 'ALLOCATION_HELD' ? 'held' : 'failed', reason, null, heldKeyOf(err)));
         }
       }
     }

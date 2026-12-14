@@ -62,7 +62,8 @@ import type { RepresentativeRateDeps } from '../jurisdictions/il/representative-
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
-import { authorityMessageOf } from '../issuing/allocation-hold.js';
+import { authorityMessageOf, holdIsFor } from '../issuing/allocation-hold.js';
+import { OPEN_ALLOCATION_HOLD_STATUSES, type AllocationHoldEntry } from '../repositories/ports.js';
 import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
 import { issuerCopyOf } from '../business-identity/compose.js';
@@ -642,6 +643,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         // MUT-711 (ADR-273): requested by hand. Issued only if the number it was requested for is still this document's.
         const allocationNumber = pack.expense.normalizeAllocationNumber(body.manualAllocation.number);
         input.allocate = clearance!.manualAllocator(allocationNumber, body.manualAllocation.forNumber);
+        // MUT-2004 (ADR-560 amended): a number entered by hand for an entry the Tax Authority is holding ends that hold first.
+        if (body.fromEntry && tax.deps) await cancelHoldsOfEntry(c, organization, issuer, { kind: body.fromEntry.kind, id: body.fromEntry.id, shareOf: body.fromEntry.shareOf ?? null }, now);
       }
       // MUT-736: on a plan without the connection (Starter) MTB3A never requests or reports a number, whatever is connected.
       const taxPlan = needs && !body.manualAllocation && tax.deps ? await taxPlanOf(organization, now) : null;
@@ -697,7 +700,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-1952 (ADR-560): a held issue is kept (its own connection: the issue rolled back) for the accountant's desk. Best effort, as a grant.
           if (result.outcome.kind === 'held') {
             try {
-              await store.issuing.saveAllocationHold({ organizationId: organization.id, requestKey, docType: body.docType, currency: body.currency, documentDate, grossMinor: composed.grossMinor, customerName: customer?.name?.slice(0, 200) ?? null, message: result.outcome.message?.slice(0, 2000) ?? null, requestedByUserId: user.id }, now);
+              // MUT-2004: with the entry it was for, so Issue all, the list and the drawer find it again.
+              const entry = body.fromEntry ? { kind: body.fromEntry.kind, id: body.fromEntry.id, shareOf: body.fromEntry.shareOf ?? null } : null;
+              await store.issuing.saveAllocationHold({ organizationId: organization.id, requestKey, docType: body.docType, currency: body.currency, documentDate, grossMinor: composed.grossMinor, customerName: customer?.name?.slice(0, 200) ?? null, message: result.outcome.message?.slice(0, 2000) ?? null, requestedByUserId: user.id, entry }, now);
             } catch {
               // The refusal is what the person needs now; the choice can still be reported by the cancel route.
             }
@@ -718,6 +723,24 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
           return { ...result, warnings: cashWarning ? [cashWarning] : [] };
       }
+  }
+
+  /**
+   * MUT-2004 (ADR-560 amended): the entry's open holds are cancelled at the Tax Authority (CANCEL, the owner's name), then closed
+   * as CANCELLED by the owner, before an issue with a number entered by hand. A refused or unheard report throws the decision
+   * route's own refusal and keeps the hold; nothing is issued. Only on a plan with the connection (MUT-736: else nothing is reported).
+   */
+  async function cancelHoldsOfEntry(c: Context<AppEnv>, organization: Organization, issuer: { vatId: string | null }, entry: AllocationHoldEntry, now: Date): Promise<void> {
+    const open = (await store.issuing.openHoldsForEntries(organization.id, [entry.id])).filter((h) => holdIsFor(h, entry));
+    if (open.length === 0 || !(await taxPlanOf(organization, now)).allowed) return;
+    const { user } = sessionAuth(c);
+    for (const hold of open) {
+      await reportDecision(tax.deps!, { vatNumberOf: async () => (issuer.vatId ? Number(issuer.vatId) : null) }, organization.id, hold.requestKey, 'CANCEL', user.displayName?.trim() || user.email, now);
+      // Guarded: an accountant's decision that landed meanwhile is kept (the report above already ended it at the Tax Authority).
+      if (await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: hold.requestKey, from: OPEN_ALLOCATION_HOLD_STATUSES, to: 'CANCELLED', decision: { byUserId: user.id, via: 'OWNER' }, at: now })) {
+        await audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice: 'CANCEL', via: 'owner' });
+      }
+    }
   }
 
   /**

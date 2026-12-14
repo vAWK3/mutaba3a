@@ -3944,9 +3944,15 @@ model AllocationHold {
   decidedVia        String?   @db.VarChar(12)
   decidedAt         DateTime?
   createdAt         DateTime  @default(now())
+  /// MUT-2004: the entry the held issue was for, as the API names it (`owed` or `received`, its id, a lump sum's share). Null for
+  /// an issue from no entry and for holds written before.
+  entryKind         String?   @db.VarChar(16)
+  entryId           String?   @db.Uuid
+  shareOf           String?   @db.Uuid
 
   @@unique([organizationId, requestKey])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, entryId])
   @@map("allocation_holds")
 }
 

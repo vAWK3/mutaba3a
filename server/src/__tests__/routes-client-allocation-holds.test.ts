@@ -261,3 +261,138 @@ describe('the owner is told of the accountant’s decision (MUT-1952)', () => {
     expect(await d.h.store.issuing.allocationHold(d.profileId, key)).toMatchObject({ status: 'CANCELLED' });
   });
 });
+
+/**
+ * MUT-2004 (ADR-560 amended): a hold knows the entry it was for, so the documents-due list, Issue all, the drawer and the desk
+ * agree on it after a reload. Issue all never asks twice for an item already held, re-sends one the accountant approved, and a
+ * number entered by hand cancels the open hold at the Tax Authority first.
+ */
+describe('a hold knows its entry (MUT-2004)', () => {
+  const invoiceFirst = new WeakSet<Desk>();
+  /** An Owed of the business client, due a tax invoice (tax invoice first) unless `onPayment`; 7,080 with VAT needs a number. */
+  const owed = async (d: Desk, amount = '7080.00', onPayment = false) => {
+    if (!onPayment && !invoiceFirst.has(d)) {
+      const customer = await read(await d.h.app.request(`/v1/customers/${d.business}`, { headers: d.on }));
+      expect((await d.h.app.request(`/v1/customers/${d.business}`, json({ documentsPreference: 'TAX_INVOICE_FIRST' }, { ...d.on, 'if-match': String(customer.version) }, 'PATCH'))).status).toBe(200);
+      invoiceFirst.add(d);
+    }
+    return (await read(await d.h.app.request('/v1/income', json({ kind: 'owed', amount, currency: 'ILS', occurredOn: '2026-11-04', customerId: d.business }, { ...d.on, ...idem() })))).id as string;
+  };
+  const issueAll = (d: Desk, items: Array<Record<string, unknown>>) => d.h.app.request('/v1/documents-due/issue', json({ customerId: d.business, items }, { ...d.on, ...idem() }));
+  const dueGroup = async (d: Desk) => ((await read(await d.h.app.request('/v1/documents-due', { headers: d.on }))).groups as Loose[]).find((g) => g.customerId === d.business)!;
+  const heldByIssueAll = async (d: Desk, id: string) => {
+    d.client.answers = [{ kind: 'held', message: HELD_TEXT }];
+    const res = await issueAll(d, [{ kind: 'owed', id }]);
+    expect(res.status, await res.clone().text()).toBe(200);
+    return (await read(res)).results[0] as Loose;
+  };
+
+  it('Issue all’s held item carries heldKey; the hold keeps its entry for the owner, the desk and the list', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    expect((await dueGroup(d)).issueAll).toBe(1);
+    const result = await heldByIssueAll(d, id);
+    expect(result).toMatchObject({ status: 'held', reason: 'ALLOCATION_HELD', heldKey: expect.any(String) });
+    const key = result.heldKey as string;
+    const entry = { kind: 'owed', id, shareOf: null };
+    expect((await read(await d.h.app.request('/v1/issuing/allocation-holds', { headers: d.on }))).holds).toEqual([expect.objectContaining({ heldKey: key, status: 'HELD', entry })]);
+    expect((await read(await holds(d))).holds).toEqual([expect.objectContaining({ heldKey: key, entry })]);
+    const group = await dueGroup(d);
+    expect(group.items).toEqual([expect.objectContaining({ entry: expect.objectContaining({ id }), hold: { heldKey: key, status: 'HELD' } })]);
+    expect(group.issueAll).toBe(0);
+  });
+
+  it('a drawer issue from an entry keeps the entry too; one from no entry keeps none', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    d.client.answers = [{ kind: 'held', message: HELD_TEXT }];
+    const key = idem();
+    const res = await d.h.app.request('/v1/issued-documents', json(invoice(d.business, { fromEntry: { kind: 'owed', id }, documentDate: '2026-11-06', lines: [{ description: 'x', kind: 'SERVICE', quantity: '1', unitPrice: '7080.00', pricesIncludeVat: true }], pricesIncludeVat: true }), { ...d.on, ...key }));
+    expect(res.status, await res.clone().text()).toBe(409);
+    expect(await d.h.store.issuing.allocationHold(d.profileId, key['idempotency-key'])).toMatchObject({ entry: { kind: 'owed', id, shareOf: null } });
+    const { key: loose } = await held(d);
+    expect(await d.h.store.issuing.allocationHold(d.profileId, loose)).toMatchObject({ entry: null });
+  });
+
+  it('a second Issue all skips the held item: the same heldKey, no second hold, the Tax Authority not asked', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    const first = await heldByIssueAll(d, id);
+    const asked = d.client.approvals.length;
+    const again = await read(await issueAll(d, [{ kind: 'owed', id }]));
+    expect(again.results).toEqual([expect.objectContaining({ status: 'held', reason: 'ALLOCATION_HELD', heldKey: first.heldKey, document: null })]);
+    expect(again.issued).toBe(0);
+    expect(d.client.approvals.length).toBe(asked);
+    expect(await d.h.store.issuing.allocationHolds(d.profileId, ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED', 'CANCELLED', 'ISSUED'], 10)).toHaveLength(1);
+  });
+
+  it('an approved hold is re-sent by Issue all with its heldKey: dated today, CONTINUE reported once, the hold ISSUED', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    const { heldKey } = await heldByIssueAll(d, id);
+    expect((await decide(d, heldKey as string, 'CONTINUE')).status).toBe(200);
+    expect((await dueGroup(d)).items[0].hold).toEqual({ heldKey, status: 'CONTINUE_APPROVED' });
+    // Without the key it is still skipped.
+    expect((await read(await issueAll(d, [{ kind: 'owed', id }]))).results[0]).toMatchObject({ status: 'held', heldKey });
+    expect(d.client.decisions).toEqual([]);
+    const res = await issueAll(d, [{ kind: 'owed', id, heldKey }]);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await read(res);
+    expect(body.issued).toBe(1);
+    expect(body.results[0]).toMatchObject({ status: 'issued', entry: { kind: 'owed', id, heldKey }, heldKey: null, document: { docType: 'TAX_INVOICE', allocationNumber: null, documentDate: '2026-11-06' } });
+    expect(d.client.decisions).toEqual([expect.objectContaining({ choice: 'CONTINUE' })]);
+    expect(await d.h.store.issuing.allocationHold(d.profileId, heldKey as string)).toMatchObject({ status: 'ISSUED', decidedVia: 'ACCOUNTANT' });
+    expect((await dueGroup(d))?.items ?? []).toEqual([]);
+  });
+
+  it('a heldKey that is not approved, another entry’s or unknown is 409 ALLOCATION_HOLD_STATE and nothing is issued', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    const other = await owed(d, '8260.00');
+    const { heldKey } = await heldByIssueAll(d, id);
+    const asked = d.client.approvals.length;
+    for (const items of [
+      [{ kind: 'owed', id: other }, { kind: 'owed', id, heldKey }],
+      [{ kind: 'owed', id: other, heldKey }],
+      [{ kind: 'owed', id, heldKey: 'not-a-held-key-0000' }],
+    ]) {
+      const res = await issueAll(d, items);
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'ALLOCATION_HOLD_STATE' });
+    }
+    expect(d.client.approvals.length).toBe(asked);
+    expect(d.client.decisions).toEqual([]);
+    expect((await read(await d.h.app.request('/v1/issued-documents', { headers: d.on }))).items).toHaveLength(0);
+  });
+
+  it('a number entered by hand cancels the entry’s open hold at the Tax Authority first, then issues', async () => {
+    const d = await desk();
+    const id = await owed(d);
+    const { heldKey } = await heldByIssueAll(d, id);
+    const manual = (key = idem()) =>
+      d.h.app.request('/v1/issued-documents', json(invoice(d.business, { fromEntry: { kind: 'owed', id }, documentDate: '2026-11-06', manualAllocation: { number: '123456789', forNumber: 1 }, lines: [{ description: 'x', kind: 'SERVICE', quantity: '1', unitPrice: '7080.00', pricesIncludeVat: true }], pricesIncludeVat: true }), { ...d.on, ...key }));
+    // The Tax Authority refuses the cancel: the hold stays and nothing is issued.
+    d.client.decisionRefusal = { ok: false, message: 'Not accepted', errors: [] };
+    const refused = await manual();
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'ALLOCATION_DECISION_REFUSED' });
+    expect(await d.h.store.issuing.allocationHold(d.profileId, heldKey as string)).toMatchObject({ status: 'HELD' });
+    expect((await read(await d.h.app.request('/v1/issued-documents', { headers: d.on }))).items).toHaveLength(0);
+    const res = await manual();
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await read(res)).toMatchObject({ allocationNumber: '123456789' });
+    expect(d.client.decisions.map((x) => x.choice)).toEqual(['CANCEL', 'CANCEL']);
+    expect(await d.h.store.issuing.allocationHold(d.profileId, heldKey as string)).toMatchObject({ status: 'CANCELLED', decidedVia: 'OWNER', decidedByUserId: d.owner.userId });
+  });
+
+  it('a payment’s documents carry heldKey on a held entry', async () => {
+    const d = await desk();
+    const id = await owed(d, '7080.00', true);
+    d.client.answers = [{ kind: 'held', message: HELD_TEXT }];
+    const res = await d.h.app.request('/v1/receivables/settle', json({ customerId: d.business, currency: 'ILS', method: 'BANK', allocations: [{ receivableId: id, amount: '7080.00' }] }, { ...d.on, ...idem() }));
+    expect(res.status, await res.clone().text()).toBe(201);
+    const [issue] = (await read(res)).issues as Loose[];
+    expect(issue).toMatchObject({ receivableId: id, status: 'held', reason: 'ALLOCATION_HELD', heldKey: expect.any(String) });
+    expect(await d.h.store.issuing.allocationHold(d.profileId, issue!.heldKey as string)).toMatchObject({ status: 'HELD', entry: { kind: 'received' } });
+  });
+});

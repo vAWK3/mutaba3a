@@ -40,5 +40,11 @@ export function allocationHoldView(h: AllocationHoldRecord) {
     decidedVia: h.decidedVia,
     decidedAt: h.decidedAt?.toISOString() ?? null,
     createdAt: h.createdAt.toISOString(),
+    entry: h.entry ? { kind: h.entry.kind, id: h.entry.id, shareOf: h.entry.shareOf } : null,
   };
+}
+
+/** MUT-2004: whether a hold is this entry's (same kind and id; a share only its own share). Holds with no entry are no entry's. */
+export function holdIsFor(h: AllocationHoldRecord, entry: { kind: 'owed' | 'received'; id: string; shareOf?: string | null }): boolean {
+  return h.entry !== null && h.entry.kind === entry.kind && h.entry.id === entry.id && (h.entry.shareOf ?? null) === (entry.shareOf ?? null);
 }

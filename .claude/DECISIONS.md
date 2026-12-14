@@ -10597,3 +10597,17 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. **`data` is ids only**: `profileId`, `employeeId`, `versionId`. The first name lives only in the line (`names.employee`), at send, in the person's locale (ar, en, he).
 4. **Sent after the lock** inside `Form101EmployeeService.lock`; a push failure never fails the send.
 
+## ADR-566 (renumber at merge): A held allocation number knows its entry (MUT-2004; amends ADR-560 d2), 2026-12-14
+
+**Status:** Accepted (planner, MUT-2004 plan; Basel asked for MUT-566's tech debt 2026-12-14).
+
+**Context.** ADR-560 kept a held issue by its request key only. Issue all keys each item per call, the drawer matched an approval by type, date, currency and total, and a batch is dated the batch day: an approval given on a later day was never found, a second Issue all asked again (a second hold), and a number entered by hand left the hold open.
+
+**Decisions.**
+1. `allocation_holds` records the entry the issue was for (`fromEntry`: kind `owed`/`received`, id, a lump sum's share). Holds written before, and issues from no entry, keep null. `AllocationHold.entry` shows it.
+2. An entry's open hold (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED) is its item's `hold` on `GET /v1/documents-due`. Issue all never sends such an item to the Tax Authority again: it answers held with that key. `groups[].issueAll` counts what Issue all would issue as sent.
+3. Issue all re-sends an approved hold only when the ref names it (`heldKey`) and it is CONTINUE_APPROVED and of that entry: dated today, `withoutAllocation`, CONTINUE reported by the issue, closed ISSUED. Every key is checked before any item is issued (409 ALLOCATION_HOLD_STATE). A hold with no entry is not re-sent by Issue all (its entry is unknown); the drawer can still send it.
+4. A number entered by hand for an entry with an open hold reports CANCEL to the Tax Authority first, then closes the hold CANCELLED by OWNER. A refused or unheard report refuses the issue with the decision route's own refusal and keeps the hold.
+5. Held answers carry `heldKey` (Issue all, settle batch and payment apply `issues[]`).
+
+**Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
