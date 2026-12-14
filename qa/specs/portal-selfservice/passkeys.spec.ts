@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { reachHome, address, chooseLanguage, chooseSignupPath, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, openYouEnd, youRow } from '../../support/you';
@@ -289,14 +289,21 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     await passReceiptTour(page, 'en');
     await page.goto('/');
   });
-  await step('Home opens on the free-trial step (MUT-1721); close it: no passkey card, the offer was just answered', async () => {
-    await reachHome(page);
+  await step('Home opens on the free-trial step (MUT-1721); answer it with Continue: no passkey card, the offer was just answered', async () => {
+    // Continue answers the step for good; closing it (Escape) leaves it due, and it would take the next visit's one moment.
+    await expect(page.getByRole('dialog', { name: 'Your free trial' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Your free trial' }).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);
   });
   await step('30 days later, Home suggests a passkey (the second of three offers)', async () => {
     lapsePasskeyPromptHide(email);
+    // The trial step shown a moment ago spent today's in-app moment; thirty days on, the ledger has aged too.
+    ageMomentLedger(email);
+    // One interrupting moment per tab (a reload keeps it): the visit thirty days on is a new tab.
+    await page.evaluate(() => sessionStorage.removeItem('mut-moment-tab'));
     await page.reload();
     await expect(suggestion(page)).toBeVisible();
     await expect(suggestion(page).getByText('Your password still works.')).toBeVisible();

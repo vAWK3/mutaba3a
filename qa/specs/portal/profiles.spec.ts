@@ -691,7 +691,8 @@ test('A new business profile asks its business type; Create waits for a choice; 
   });
   await step('Open Business details of the new profile', async () => {
     await openBusinessDetails(page);
-    await expect(settings(page).getByText('Company', { exact: true })).toBeVisible();
+    // The Income tax track row reads Company too (a company's track), so the type is read from its own row.
+    await expect(settings(page).getByRole('term').filter({ hasText: 'Business type' }).locator('xpath=following-sibling::*[1]')).toHaveText('Company');
   });
 });
 
