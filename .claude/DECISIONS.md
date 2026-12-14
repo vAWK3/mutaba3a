@@ -10551,7 +10551,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Override log.** *What is extended:* ADR-548 d5 / ADR-352 (no names on the lock screen except the accountant-message kinds and `tax_details_reminder`) gain `form101_sent`: the employee's first name. *Why:* Basel, 2026-12-14 ("push should be fixed"), with the MUT-1887 copy "{first name} sent Form 101" the phone's MUT-1907 expects. Reversible: pass no `names` and the line is generic.
 
 1. **One kind, `form101_sent`**, through `EventPush` (ADR-531): same gate, same opt-out (the accountant-notices switch, the one switch the person has), quiet hours and budget skip, never held. Moment `push.form101_sent` (catalog 1.11.0).
-2. **To owners and co-owners** of the profile, once each (`pushOwnersOf`). Not to accountants: the phone's tap opens the owner's Employees screen.
+2. **To owners and co-owners** of the profile, and (Basel, 2026-12-14, reverses "not to accountants") **to each accountant the payroll door admits** (`payrollAccountantIds`: an ACTIVE grant on the business profile, plus office members through `officeClientGrant` when ACCOUNTANT_OFFICE is on, so staff outside their desk scope and every other linked person are left out), once each (a person who is both hears it once). Same opt-out, quiet hours and budget. The phone's tap for an accountant must open that client's Employees screen.
 3. **`data` is ids only**: `profileId`, `employeeId`, `versionId`. The first name lives only in the line (`names.employee`), at send, in the person's locale (ar, en, he).
 4. **Sent after the lock** inside `Form101EmployeeService.lock`; a push failure never fails the send.
 

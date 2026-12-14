@@ -5,6 +5,8 @@
 - Catalog 1.11.0 (`push.form101_sent`, accountant class), analytics 2.157.0 (`push_form101_sent` in the moment enum). No new analytics event: `form101_sent` already fires at the lock. The phone's copy of the catalog and contract must be re-synced.
 - Files: `server/src/push/{ports,event-push,messages}.ts`, `payroll/form101/employee.ts`, `app.ts`, `moments/catalog.{json,ts}`, `docs/analytics/events.json`, `docs/moments/README.md`, openapi (version only), tests.
 
+- Follow-up (Basel, 2026-12-14): also to accountants the payroll door admits (`payrollAccountantIds` in `payroll/access.ts`, `pushUsers` in `push/event-push.ts`, `accountantOffice` option on `Form101EmployeeService`); owners and accountants deduped. Tests in `routes-form-101-employee.test.ts`.
+
 ## 2026-12-14 - MUT-1990 (server): GET /v1/suppliers, a profile's suppliers with expense counts (ADR-562)
 - Why: the phone's Expenses > Suppliers tab (MUT-1991). API 1.435.0-mut1990, additive, no flag, no migration, no analytics change.
 - `GET /v1/suppliers?q&limit&cursor` -> `{items: [{vendorId, name, expenseCount, lastOccurredOn}], nextCursor}`: vendors with at least one live expense, newest last date first then vendor id, keyset-paged on its own cursor envelope. `q` matches `VendorName.nameKey` through `vendorNameKey` (Arabic forms, tashkeel, legal suffixes fold; punctuation, so `%` and `_`, is ignored and never a wildcard). Expenses with only a typed vendor are not listed. Session only (like `/v1/vendors`; the plan said the expenses list's key-read array, which Malafat has no use for).

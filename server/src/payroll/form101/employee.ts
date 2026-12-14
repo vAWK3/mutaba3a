@@ -17,7 +17,8 @@ import { renderForm101Pdf, type Form101PdfVariant } from './pdf.js';
 import type { Form101Full, Form101InvitationPatch, Form101InvitationRecord, Form101VersionRecord } from './repository.js';
 import { applyDerived, validate, type ValidationResult } from './rules.js';
 import type { Form101Sealer } from './seal.js';
-import { pushOwnersOf, type EventPush } from '../../push/event-push.js';
+import { payrollAccountantIds } from '../access.js';
+import { pushUsers, type EventPush } from '../../push/event-push.js';
 import { readSession, signSession, type Form101SessionStage } from './session.js';
 import { CARRY_OVER_PARTS, FORM_101_ATTACHMENT_KINDS, FORM_101_RULES_VERSION, type CarryOverPart, type Form101AttachmentKind, type Form101Data, type Form101Employer, type Form101Part } from './types.js';
 
@@ -46,6 +47,8 @@ export interface Form101EmployeeOptions {
   events: Form101Events;
   /** MUT-1995: the owners' phones hear a sent form (ADR-563). Left out: no push. */
   eventPush?: EventPush;
+  /** ACCOUNTANT_OFFICE: office staff are reached through their desk scope (as the payroll door). */
+  accountantOffice?: boolean;
   /** The portal's host for the WebOTP line (`@<portal host> #123456`); null leaves it out. */
   portalHost: string | null;
 }
@@ -466,10 +469,16 @@ export class Form101EmployeeService {
     return this.view(o, version.id);
   }
 
-  /** MUT-1995 (ADR-563): each owner's phone hears it once; the employee's first name in the line, ids only in `data`. Never throws. */
+  /** MUT-1995 (ADR-563): each owner, and each accountant the payroll door admits, hears it once; the employee's first name in the line, ids only in `data`. Never throws. */
   private async pushOwners(o: Opened, versionId: string, now: Date): Promise<void> {
     if (!this.o.eventPush) return;
-    await pushOwnersOf({ store: this.store, eventPush: this.o.eventPush }, o.organization.id, 'form101_sent', { eventKey: `form101-sent:${versionId}`, data: { profileId: o.organization.id, employeeId: o.employee.id, versionId }, names: { employee: o.employee.firstName } }, now);
+    try {
+      const owners = (await this.store.memberships.listOwnersOf([o.organization.id])).map((m) => m.userId);
+      const accountants = await payrollAccountantIds(this.store, o.organization, this.o.accountantOffice ?? false);
+      await pushUsers(this.o.eventPush, [...owners, ...accountants], 'form101_sent', { eventKey: `form101-sent:${versionId}`, data: { profileId: o.organization.id, employeeId: o.employee.id, versionId }, names: { employee: o.employee.firstName } }, now);
+    } catch {
+      // A push is a nudge: the review list carries the form.
+    }
   }
 
   /** The employee's copy (or, once accepted, the signed form): a 60-second link (ADR-396 d3). */

@@ -2039,6 +2039,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
         events: form101Events,
         eventPush,
+        accountantOffice: deps.accountantOffice ?? false,
         portalHost: sessions.portalOrigin ? new URL(sessions.portalOrigin).host : null,
       }),
       settings: sessions,

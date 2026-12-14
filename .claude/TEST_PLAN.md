@@ -6693,3 +6693,4 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `routes-form-101-employee.test.ts`: lock sends one push per owner device (kind and ids in `data`, name only in the line), nothing when the owner's notices are off, nothing while FORM_101 is off.
 - `event-push.test.ts`: copy in ar/en/he with and without a name, the gate sends it once.
 - Catalog 1.11.0 and analytics 2.157.0 pins. No release-qa flow: no user-visible flow on the server; the phone's tap is checked in MUT-1907's QA run.
+- Accountants (2026-12-14): an accountant with an ACTIVE grant gets it, one with a grant elsewhere or an ended grant does not, the accountant's own notices switch is honoured, a co-owner who is also an accountant hears it once.

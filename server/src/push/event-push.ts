@@ -154,6 +154,15 @@ export async function pushOwnersOf(deps: { store: Pick<LedgerStore, 'memberships
   }
 }
 
+/** Each of these people once (duplicates dropped), under their own event key. Never throws. */
+export async function pushUsers(eventPush: EventPush, userIds: Iterable<string>, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
+  try {
+    for (const userId of new Set(userIds)) await eventPush.send(userId, kind, { ...input, eventKey: `${input.eventKey}:${userId}` }, now);
+  } catch {
+    // A push is a nudge.
+  }
+}
+
 /** Every accountant with an ACTIVE grant on the profile hears the event on their phone, once each. Never throws. */
 export async function pushAccountantsOf(deps: { store: Pick<LedgerStore, 'accountantGrants'>; eventPush: EventPush }, organizationId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
   try {
