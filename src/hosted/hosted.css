@@ -2275,6 +2275,23 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-form { display: grid; gap: var(--space-4); }
 .hp-issue-field { display: grid; gap: var(--space-1); }
 .hp-issue-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
+/* MUT-1967 (MUT-1951 option C): the issue drawer's second view (Add client) pushes in from the reading end; back returns. */
+.hp-issue-client-view { display: grid; gap: var(--space-3); animation: hp-issue-push var(--duration-toggle) var(--ease-spring); }
+.hp-issue-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-issue-back-icon { width: 16px; height: 16px; }
+[dir="rtl"] .hp-issue-back-icon { transform: scaleX(-1); }
+@keyframes hp-issue-push { from { opacity: 0; transform: translateX(var(--space-4)); } to { opacity: 1; transform: none; } }
+[dir="rtl"] .hp-issue-client-view { animation-name: hp-issue-push-rtl; }
+@keyframes hp-issue-push-rtl { from { opacity: 0; transform: translateX(calc(-1 * var(--space-4))); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-issue-client-view, [dir="rtl"] .hp-issue-client-view { animation-name: hp-fade-in; }
+}
+@keyframes hp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.hp-issue-client-number { margin: 0; font-size: var(--text-label); }
+/* MUT-1967 (ADR-555): one line under the client when no allocation number will be requested; information, not a block. */
+.hp-issue-allocation-skipped { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-label); }
+.hp-issue-allocation-skipped > span { flex: 1 1 12rem; min-width: 0; }
+.hp-issue-allocation-skipped .hp-banner-icon { margin-top: 0; color: var(--accent-2); }
 .hp-issue-lines { display: grid; gap: var(--space-3); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }

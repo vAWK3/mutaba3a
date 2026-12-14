@@ -89,7 +89,7 @@ export function issueRefusalCode(reason: string | undefined): string {
   const lower = reason?.toLowerCase();
   return ISSUE_REFUSAL_CODES.find((code) => code === lower) ?? 'other';
 }
-export type AllocationStepEvent = 'allocation_manual_entered' | 'allocation_step_abandoned';
+export type AllocationStepEvent = 'allocation_manual_entered' | 'allocation_step_abandoned' | 'allocation_skipped_shown' | 'issue_client_form_opened' | 'issue_client_form_closed' | 'customer_tax_id_required_shown';
 export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
 export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later' | 'tax_details_required_shown' | 'tax_details_owner_reminded';

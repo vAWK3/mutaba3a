@@ -7,15 +7,15 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { ErrorIcon } from '../../components/icons/generated';
-import { ApiError, apiErrorReason, api, type Currency, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
+import { BackIcon, ErrorIcon, InfoIcon } from '../../components/icons/generated';
+import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient } from '../data/incomeAffordances';
 import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
-import { useMeOrNull, useWritableFor } from '../session/me';
+import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
 import { issueRefusalCode, trackPortal } from '../analytics/portalAnalytics';
 import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssuingRules } from '../data/issuingRules';
 import { useCustomer } from '../data/queries';
@@ -28,6 +28,8 @@ import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transfer
 import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
+import { AddClientView } from './AddClientView';
+import { issueClientInitial, type CustomerFormValues } from './customerFormValues';
 import { ProjectPicker } from './ProjectPicker';
 import { MalafatFixLink } from './MalafatFix';
 import { useMalafatReturn } from '../data/malafatReturn';
@@ -85,6 +87,14 @@ export interface IssueStart {
   currency?: string;
   /** MUT-1868: a credit note: the number of the tax invoice whose rate it keeps. */
   originalNumber?: string;
+}
+
+/** MUT-1967: the drawer's second view: what opened it, the client it updates (null creates one), and the new client's start. */
+interface ClientView {
+  openedFrom: 'new' | 'fix' | 'allocation_line';
+  customer: Customer | null;
+  initial: CustomerFormValues | null;
+  prefill: 'name' | 'number' | 'none';
 }
 
 export interface Line {
@@ -189,7 +199,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   // MUT-1868 (ux E4-E6, F4): the client's country, the VAT treatment and the person's own rate.
   const home = homeCountryOf(rules.data);
-  const customerQuery = useCustomer(profile.id, customerId, customerId !== '' && foreignOn);
+  // MUT-1967: the picked client is read whatever the currency (its number shows beside it; a business without one is fixed in place).
+  const customerQuery = useCustomer(profile.id, customerId, customerId !== '');
   const customer = customerQuery.data ?? null;
   const vatBearing = rules.data?.rules?.documentTypes.find((d) => d.type === docType)?.vatBearing ?? false;
   const treatable = foreignOn && vatBearing && !exempt && docType !== 'CREDIT_NOTE';
@@ -376,6 +387,61 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     void trackPortal('tax_details_required_shown', { role: taxRole, missing_count: setup.data?.taxIdentityFields?.length ?? 0, malafat: false });
   }, [taxCardOn, taxRole, setup.data?.taxIdentityFields?.length]);
 
+  // MUT-1967 (MUT-1951 option C, replaces MUT-1855's portal part): the drawer's second view, the full Add client form.
+  // It opens from the picker's Add «…» (new), for a business client missing its number on a tax document (fix), and from
+  // the no-allocation line's Add number. The draft stays in this component, hidden under it (PATTERNS: one <Drawer>).
+  const [clientView, setClientView] = useState<ClientView | null>(null);
+  const [clientSaving, setClientSaving] = useState(false);
+  const clientFormId = `${formId}-client-form`;
+  const canAdd = canAddClient(profile, writable) && !managed;
+  const taxDetailsRequired = me?.user.features.includes('tax_details_required') === true;
+  const taxDocument = docType === 'TAX_INVOICE' || docType === 'TAX_INVOICE_RECEIPT' || docType === 'CREDIT_NOTE';
+  const openClientView = (view: ClientView) => {
+    setClientView(view);
+    void trackPortal('issue_client_form_opened', { opened_from: view.openedFrom, prefill: view.prefill });
+  };
+  const openNewClient = (typed: string) => {
+    const initial = issueClientInitial(typed, docType);
+    openClientView({ openedFrom: 'new', customer: null, initial, prefill: initial.taxId ? 'number' : initial.name ? 'name' : 'none' });
+  };
+  const openFix = (target: Customer, openedFrom: 'fix' | 'allocation_line') => {
+    openClientView({ openedFrom, customer: target, initial: null, prefill: 'none' });
+    if (openedFrom === 'fix') void trackPortal('customer_tax_id_required_shown', { place: 'issue_panel', reason: 'tax_document' });
+  };
+  const closeClientView = () => {
+    if (clientView) void trackPortal('issue_client_form_closed', { opened_from: clientView.openedFrom, had_input: clientView.initial !== null && (clientView.initial.name !== '' || clientView.initial.taxId !== '') });
+    setClientView(null);
+  };
+  const clientSaved = (saved: Customer) => {
+    setClientView(null);
+    if (needsMatter) pickClient(saved.id);
+    else setCustomerId(saved.id);
+    queryClient.setQueryData(profileKey(profile.id, 'customer', saved.id), saved);
+    issue.reset();
+  };
+  // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.
+  const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
+  const fixedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fixMissing || !customer || fixedFor.current === customer.id || start.fromEntry) return;
+    fixedFor.current = customer.id;
+    openFix(customer, 'fix');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per picked client
+  }, [fixMissing, customer?.id]);
+  // MUT-1966 (ADR-555): the preview says no allocation number will be requested; one line under the client, never a block.
+  const allocationSkipped = preview.data?.allocationSkipped ?? null;
+  const skippedShown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!allocationSkipped || skippedShown.current === allocationSkipped.reason) return;
+    skippedShown.current = allocationSkipped.reason;
+    void trackPortal('allocation_skipped_shown', {
+      doc_type: docType.toLowerCase(),
+      reason: allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
+      kind: customer ? (customer.kind === 'BUSINESS' ? 'business' : 'person') : 'none',
+      can_fix: canAdd && customer !== null,
+    });
+  }, [allocationSkipped, docType, customer, canAdd]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
@@ -415,6 +481,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
+            // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
+            allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
             // MUT-1868 (contract 2.138.0/2.139.0): only where foreign currencies are on; never the currency, the rate or an amount.
             ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
           });
@@ -436,6 +504,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         onError: (error) => {
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
+          // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
+          if (error instanceof ApiError && apiErrorReason(error) === 'CUSTOMER_TAX_ID_REQUIRED' && customer) openFix(customer, 'fix');
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
             setAllocationInput('');
@@ -485,12 +555,18 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   return (
     <Drawer
       help="issue-document"
-      title={t('hosted.issue.title')}
+      title={clientView ? (clientView.customer?.name ?? t('hosted.issue.newClient.title')) : t('hosted.issue.title')}
       onClose={onClose}
       closeLabel={t('common.close')}
       readOnly={!writable}
       footer={
-        closed ? undefined : missingInMalafat ? (
+        clientView ? (
+          <div className="drawer-footer-right">
+            <Button type="submit" form={clientFormId} isLoading={clientSaving} keepLabelWhileLoading data-testid="issue-client-save">
+              {t('hosted.issue.newClient.save')}
+            </Button>
+          </div>
+        ) : closed ? undefined : missingInMalafat ? (
           <div className="hp-issue-footer">
             <div className="drawer-footer-right">
               <Button type="button" variant="secondary" onClick={onClose}>
@@ -571,7 +647,27 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           )}
         </div>
       ) : (
-        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined}>
+        <>
+        {clientView && (
+          <div className="hp-issue-client-view" data-testid="issue-client-view">
+            <Button type="button" variant="ghost" size="sm" className="hp-issue-back" onClick={closeClientView} data-testid="issue-client-back">
+              <BackIcon className="hp-issue-back-icon" />
+              {t('hosted.issue.title')}
+            </Button>
+            <AddClientView
+              profileId={profile.id}
+              formId={clientFormId}
+              customer={clientView.customer}
+              initial={clientView.initial ?? issueClientInitial('', docType)}
+              requireTaxId={taxDetailsRequired}
+              focusTaxId={clientView.customer !== null || clientView.prefill === 'number' || (clientView.initial?.kind === 'BUSINESS' && !clientView.initial.taxId)}
+              tracking={{ where: 'issue_panel', openedFrom: clientView.openedFrom }}
+              onPendingChange={setClientSaving}
+              onSaved={clientSaved}
+            />
+          </div>
+        )}
+        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null}>
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
@@ -604,9 +700,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 onChange={needsMatter ? pickClient : setCustomerId}
                 disabled={linked}
                 placeholder={t('hosted.issue.clientPlaceholder')}
-                canCreate={canAddClient(profile, writable) && !managed}
+                {...(canAdd ? { onCreateDeferred: openNewClient } : {})}
               />
+              {customer && customer.id === customerId && customer.taxId && (
+                <p className="hp-muted hp-issue-client-number" data-testid="issue-client-number">
+                  <bdi dir="ltr">{customer.taxId}</bdi>
+                </p>
+              )}
               {tried && !customerId && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
+              {allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
               {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
             </div>
           )}
@@ -621,6 +723,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </div>
           )}
 
+          {!needsCustomer && allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={null} />}
           {asksCountry && customer && <ClientCountryAsk profileId={profile.id} customer={customer} home={home} />}
           {showTreatment && abroadCountry && (
             <VatTreatmentChip
@@ -856,6 +959,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           {/* MUT-1384 (AC10c): an issue that failed for no reason the person can fix offers Ask for help (desk on). */}
           {issue.error && isUnexplainedSaveFailure(issue.error) && <AskHelpAction requestId={issue.error instanceof ApiError ? issue.error.requestId : null} />}
         </form>
+        </>
       )}
     </Drawer>
   );
@@ -883,6 +987,25 @@ function addDays(isoDate: string, days: number): string {
 }
 
 /** The server's refusals the person can act on, in words; anything else is the general failure. */
+/**
+ * MUT-1967 (MUT-1951, ADR-555): one line before Issue when no allocation number will be requested: the client has no
+ * number, or there is no client. Add number opens the client's form on its number. Information only; Issue stays.
+ */
+function AllocationSkippedLine({ reason, onAddNumber }: { reason: 'CUSTOMER_NO_NUMBER' | 'NO_CUSTOMER'; onAddNumber: (() => void) | null }) {
+  const { t } = useLanguage();
+  return (
+    <p className="hp-issue-allocation-skipped" role="status" data-testid="issue-allocation-skipped">
+      <InfoIcon className="hp-banner-icon" />
+      <span>{t(reason === 'NO_CUSTOMER' ? 'hosted.issue.allocationSkipped.noCustomer' : 'hosted.issue.allocationSkipped.noNumber')}</span>
+      {onAddNumber && reason === 'CUSTOMER_NO_NUMBER' && (
+        <Button type="button" variant="ghost" size="sm" onClick={onAddNumber} data-testid="issue-allocation-add-number">
+          {t('hosted.issue.allocationSkipped.addNumber')}
+        </Button>
+      )}
+    </p>
+  );
+}
+
 function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string): string {
   const reason = apiErrorReason(error);
   // MUT-647: the entry already has an invoice issued elsewhere; MTB3A issues none for it while it is attached.

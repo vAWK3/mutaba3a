@@ -588,6 +588,7 @@
         "edit": "Edit",
         "taxId": "VAT file or company number",
         "taxIdHint": "9 digits.",
+        "taxIdRequired": "Enter the number.",
         "country": "Country",
         "countrySearch": "Search countries",
         "taxIdForeign": "Tax number (optional)",
@@ -4982,6 +4983,15 @@
         "cancelConfirm": "Cancel payment request",
         "cancelled": "{number} cancelled ({cancellation})",
         "cancelBlocked": "An invoice-receipt refers to this request. Cancel the invoice-receipt with a credit note first."
+      },
+      "allocationSkipped": {
+        "noNumber": "No allocation number will be requested: the client has no number.",
+        "noCustomer": "No allocation number will be requested: no client was chosen.",
+        "addNumber": "Add number"
+      },
+      "newClient": {
+        "title": "New client",
+        "save": "Save and continue"
       },
       "allocation": {
         "title": "This invoice needs an allocation number",
