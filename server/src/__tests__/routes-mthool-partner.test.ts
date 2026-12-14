@@ -16,7 +16,7 @@ const connectPath = (organizationId: string, provider = 'MTHOOL') => `/v1/operat
 describe('MTHOOL scope set', () => {
   it('is its own set: the directory plus its own binding', () => {
     expect(MTHOOL_REQUIRED_SCOPES).toEqual(['integration:read', 'integration:write', 'people:read', 'people:write']);
-    expect(partnerScopeSet('MTHOOL').optional).toEqual([]);
+    expect(partnerScopeSet('MTHOOL').optional).toEqual(['business:read', 'business:write']);
     expect(partnerScopeSet('MALAFAT').required).not.toContain('people:read');
     for (const scope of MTHOOL_REQUIRED_SCOPES) expect(SCOPES).toContain(scope);
   });

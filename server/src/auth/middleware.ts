@@ -937,3 +937,20 @@ function principalNotAccepted(): ApiError {
 function sessionExpired(): ApiError {
   return new ApiError('SESSION_EXPIRED', 'The session has expired or was signed out; sign in again');
 }
+
+/** MUT-1970 (ADR-557): what the partner door's business identity routes need to check a bearer credential themselves. */
+export type PartnerBearerOptions = Pick<AuthenticateOptions, 'store' | 'environment' | 'rateLimiter' | 'delegation'>;
+
+/**
+ * MUT-1970 (ADR-557): a bearer on `/partner/v1/{provider}/profiles/{id}/business-identity`, checked by the same rules as
+ * on /v1: an org API key, or a delegated token (the person through the partner app). A device session (a person's
+ * phone) is not a partner's credential there. Null when the request carries no bearer.
+ */
+export async function partnerBearer(c: Context<AppEnv>, options: PartnerBearerOptions): Promise<{ kind: 'apiKey'; auth: ApiKeyAuth } | { kind: 'delegated'; identity: SessionIdentity } | null> {
+  const bearer = bearerToken(c);
+  if (!bearer) return null;
+  const full = options as AuthenticateOptions;
+  if (isOAuthToken(bearer)) return { kind: 'delegated', identity: await authenticateDelegated(c, bearer, full) };
+  if (isDeviceSessionToken(bearer)) throw principalNotAccepted();
+  return { kind: 'apiKey', auth: await authenticateApiKey(c, bearer, full) };
+}

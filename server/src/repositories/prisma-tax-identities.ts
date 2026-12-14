@@ -5,6 +5,7 @@ import { dealerTypeOf, type FieldChanges } from '../tax-identity/business-type.j
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
 import { issuingFactsOf } from '../tax-identity/required.js';
 import { identityFromIssuer } from '../tax-identity/sync.js';
+import { businessIdentityChanged } from './prisma-partner-events.js';
 
 /**
  * MUT-1406 (ADR-474): tax identities on Postgres. A write and the issuer details' mirror (legal name, dealer type) run in
@@ -65,6 +66,8 @@ export async function syncTaxIdentityFromIssuer(tx: Prisma.TransactionClient, or
   const data = { ...sync.values, fieldChanges: json(sync.fieldChanges), answeredAt: sync.answeredAt, updatedAt: at };
   if (current) await tx.profileTaxIdentity.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } });
   else await tx.profileTaxIdentity.upsert({ where: { organizationId }, create: { organizationId, ...data, createdAt: at }, update: { ...data, version: { increment: 1 } } });
+  // MUT-1970 (ADR-557): the name or type changed from the issuer details: the business identity moved.
+  await businessIdentityChanged(tx, organizationId, at);
 }
 
 const PERSON_NUMBER_SQL = '^5[128]';
@@ -104,6 +107,8 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
           : await tx.profileTaxIdentity.create({ data: { organizationId, ...data, createdAt: at } });
         if (issuerCopy) await applyIssuerCopy(tx, organizationId, issuerCopy, at);
         else if (row.legalName !== null && row.businessType !== null) await mirrorOntoIssuer(tx, organizationId, row.legalName, dealerTypeOf(row.businessType), at);
+        // MUT-1970 (ADR-557): every Business details write, whoever's door, moves the version and tells each connected app.
+        await businessIdentityChanged(tx, organizationId, at);
         return { kind: locked ? ('updated' as const) : ('created' as const), record: toTaxIdentity(row) };
       }),
 

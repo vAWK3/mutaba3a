@@ -42848,7 +42848,7 @@ export interface paths {
         put?: never;
         /**
          * Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
-         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system.
+         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile keeps its details (`businessIdentityApplied: false`).
          */
         post: {
             parameters: {
@@ -42902,7 +42902,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Validation failed */
+                /** @description Validation failed; FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -42975,6 +42975,248 @@ export interface paths {
                     };
                 };
                 /** @description The profile is not connected to this app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/business-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A connected profile’s business identity (MUT-1970, ADR-557)
+         * @description The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The business identity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerBusinessIdentity"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE (business:read) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a connected profile’s business identity, as its owner (MUT-1970, ADR-557)
+         * @description The only way a partner app writes business details. Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). Business details’ own write path: the same validation and refusals as PUT /v1/profiles/{id}/tax-identity, the change marks per field, the audit rows (with `via`), and the copy onto the details printed on documents. Once invoicing is set up, a change to what documents print (the name, type, printed number or address) needs the owner’s second step: the app’s signed `X-Malafat-Step-Up` assertion (ADR-513 d3) from the connection’s registered key, else 403 TWO_STEP_REQUIRED. If-Match: the `version` read; a stale one is 409 VERSION_MISMATCH (details.currentVersion) before anything is written. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The business identity `version` you read. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessIdentityInput"] & unknown;
+                };
+            };
+            responses: {
+                /** @description Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerBusinessIdentityWritten"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write); TWO_STEP_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/partner/v1/{provider}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app’s change feed: business_identity.changed (MUT-1970, ADR-557)
+         * @description Every change to a connected profile’s business identity, from any app, MTB3A’s portal and phone, the accountant or the reconcile job, oldest first, after the `seq` you last handled. Ids and a version only: re-read the business identity when the version is newer than yours. Delivery is at least once: an event stays in the feed until you pass a later `after`, which records it delivered. Scope `business:read`, the app’s service token. 404 while ONE_BUSINESS_IDENTITY is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered. */
+                    after?: number | null;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerEventPage"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE (business:read) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Off on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -47229,7 +47471,7 @@ export interface paths {
         put?: never;
         /**
          * Count business profiles whose printed identity differs from Business details (daily)
-         * @description MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.
+         * @description MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962. MUT-1970 (ADR-557): also `partnersLagging`, per partner app the connections a day behind on `business_identity.changed`.
          */
         post: {
             parameters: {
@@ -64458,7 +64700,7 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write" | "people:read" | "people:write";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write" | "people:read" | "people:write" | "business:read" | "business:write";
         Integration: {
             /** Format: uuid */
             id: string;
@@ -73891,6 +74133,8 @@ export interface components {
             /** @description True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it). */
             created: boolean;
             integration: components["schemas"]["Integration"];
+            /** @description Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
+            businessIdentityApplied?: boolean;
         };
         ProvisionPartnerProfileRequest: {
             /** @description The app’s own tenant id for this business; the key the profile is found by on every later call. */
@@ -73900,6 +74144,30 @@ export interface components {
             defaultCurrency?: components["schemas"]["Currency"];
             /** @default Asia/Jerusalem */
             timezone: string;
+            businessIdentity?: components["schemas"]["BusinessIdentityInput"];
+        };
+        /** @description The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off. */
+        BusinessIdentityInput: {
+            /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
+            legalName?: string | null;
+            /** @description The name customers know (at most 200 characters). */
+            tradeName?: string | null;
+            businessType?: components["schemas"]["BusinessType"];
+            /**
+             * @description A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+             * @enum {string|null}
+             */
+            incomeTaxTrack?: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
+            activity?: components["schemas"]["ProfileActivity"] & unknown;
+            /** @description ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored. */
+            companyNumber?: string | null;
+            /** @description ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4. */
+            idNumber?: string | null;
+            /** @description תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL. */
+            withholdingFileNumber?: string | null;
+            /** @description The VAT file number, when it differs from the company or ID number: 9 digits with the check digit. */
+            vatFileNumber?: string | null;
+            address?: components["schemas"]["OrganizationAddress"] & unknown;
         };
         PartnerEntitlements: {
             /** Format: uuid */
@@ -73908,6 +74176,58 @@ export interface components {
                 key: string;
                 granted: boolean;
             }[];
+        };
+        /** @description A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
+        PartnerBusinessIdentity: components["schemas"]["IssuingIdentity"] & {
+            /** @description The number documents print; null while the type has none. */
+            number?: {
+                /**
+                 * @description Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID.
+                 * @enum {string}
+                 */
+                kind: "companyNumber" | "vatFileNumber" | "idNumber";
+                /** @description The number documents print, whole (an ID included: every document prints it). */
+                value: string | null;
+                last4: string;
+            } | null;
+            /** @description The profile’s address; null while it has none. */
+            address?: {
+                line1: string;
+                city: string;
+                postalCode: string | null;
+                country: string | null;
+            } | null;
+            /** Format: uuid */
+            profileId: string;
+            /** @description Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app. */
+            version: number;
+            tradeName: string | null;
+            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
+            companyNumber: string | null;
+            vatFileNumber: string | null;
+            withholdingFileNumber: string | null;
+        };
+        /** @description A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
+        PartnerBusinessIdentityWritten: components["schemas"]["PartnerBusinessIdentity"] & {
+            warnings: "WITHHOLDING_FILE_UNUSUAL"[];
+        };
+        PartnerEventPage: {
+            items: components["schemas"]["PartnerEvent"][];
+            /** @description Pass as `after` to continue; equals `after` when nothing is new. */
+            next: number;
+        };
+        /** @description Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
+        PartnerEvent: {
+            /** @description Orders the feed. Pass the last one you handled as `after`. */
+            seq: number;
+            /** @enum {string} */
+            type: "business_identity.changed";
+            /** Format: uuid */
+            profileId: string;
+            /** @description The version the change produced; re-read when yours is older. */
+            version: number;
+            /** Format: date-time */
+            occurredAt: string;
         };
         OperatorSignupReviewList: components["schemas"]["SignupReviewList"] & {
             /** Format: date-time */
@@ -74775,6 +75095,11 @@ export interface components {
                 vatId?: number;
                 address?: number;
                 city?: number;
+            };
+            /** @description MUT-1970 (ADR-557): per partner app, its connections holding a `business_identity.changed` older than a day that it has not read yet (its copy may be stale). Since 1.430.0-mut1970. */
+            partnersLagging?: {
+                MALAFAT?: number;
+                MTHOOL?: number;
             };
         };
         DailyCheckinSweepSummary: {

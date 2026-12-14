@@ -39,6 +39,7 @@ import { prismaBrandPacks } from './prisma-brand-packs.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
+import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
@@ -571,6 +572,8 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.address !== undefined) Object.assign(data, patch.address);
           const record = await tx.organization.update({ where: { id }, data });
           if (issuerCopy) await applyIssuerCopy(tx, id, issuerCopy, at);
+          // MUT-1970 (ADR-557): the address is part of the business identity.
+          if (patch.address !== undefined) await businessIdentityChanged(tx, id, at);
           const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
           return { kind: 'updated' as const, record, typeChange: typeChange?.impact ?? null };
@@ -2259,6 +2262,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         if (write.address) await tx.organization.update({ where: { id: organizationId }, data: { ...write.address, version: { increment: 1 } } });
         await applyIssuerCopy(tx, organizationId, write.copy, at);
+        // MUT-1970 (ADR-557): the reconcile job and the partner door's address: the business identity moved (once).
+        if (write.identity || write.address) await businessIdentityChanged(tx, organizationId, at);
         return 'applied' as const;
       }),
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
@@ -6856,6 +6861,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1740 (ADR-513 d5): Malafat's brand packs. */
   readonly brandPacks = prismaBrandPacks(() => this.prisma, auditRows);
+  readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);

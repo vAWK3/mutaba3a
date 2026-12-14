@@ -19,12 +19,18 @@ import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite } from '../tax-identity/plan-w
 export const BUSINESS_IDENTITY_DRIFT_JOB_PATH = '/jobs/v1/business-identity/drift';
 export const BUSINESS_IDENTITY_RECONCILE_JOB_PATH = '/jobs/v1/business-identity/reconcile';
 const BATCH = 200;
+/** MUT-1970: an unread partner event older than this counts its connection as lagging. */
+const PARTNER_LAG_MS = 24 * 60 * 60 * 1000;
 
 export const BusinessIdentityDriftSchema = z
   .object({
     checked: z.number().int().openapi({ description: 'Business profiles with issuer details.' }),
     drifted: z.number().int().openapi({ description: 'Of those, how many differ from their owners in any field.' }),
     byField: z.record(z.enum(COPY_FIELDS), z.number().int()).openapi({ description: 'Profiles that differ, per field.' }),
+    partnersLagging: z
+      .record(z.enum(['MALAFAT', 'MTHOOL']), z.number().int())
+      .optional()
+      .openapi({ description: 'MUT-1970 (ADR-557): per partner app, its connections holding a `business_identity.changed` older than a day that it has not read yet (its copy may be stale). Since 1.430.0-mut1970.' }),
   })
   .openapi('BusinessIdentityDrift');
 
@@ -169,7 +175,7 @@ export function businessIdentityJobRoutes(options: { store: LedgerStore; vault: 
       path: BUSINESS_IDENTITY_DRIFT_JOB_PATH,
       tags: ['Issuing'],
       summary: 'Count business profiles whose printed identity differs from Business details (daily)',
-      description: 'MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.',
+      description: 'MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962. MUT-1970 (ADR-557): also `partnersLagging`, per partner app the connections a day behind on `business_identity.changed`.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'The counts', content: { 'application/json': { schema: BusinessIdentityDriftSchema } } },
@@ -179,7 +185,11 @@ export function businessIdentityJobRoutes(options: { store: LedgerStore; vault: 
     }),
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
-      const result = await countBusinessIdentityDrift(options.store, options.vault);
+      const counted = await countBusinessIdentityDrift(options.store, options.vault);
+      // MUT-1970 (ADR-557): the apps' side, per connection: an event a day old and still unread.
+      const partnersLagging = await options.store.partnerEvents.laggingConnections(new Date(c.get('now')().getTime() - PARTNER_LAG_MS));
+      const result = { ...counted, partnersLagging };
+      if (Object.values(partnersLagging).some((n) => n > 0)) options.logger.warn({ job: 'business-identity-drift', partnersLagging }, 'business identity drift: partner apps behind on business_identity.changed');
       if (result.drifted > 0) options.logger.warn({ job: 'business-identity-drift', ...result }, 'business identity drift: issuer details differ from Business details');
       else options.logger.info({ job: 'business-identity-drift', ...result }, 'business identity drift: none');
       return c.json(result, 200);

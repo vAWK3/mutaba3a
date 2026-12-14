@@ -536,7 +536,7 @@ const app = createApp({
   // MUT-525 (D12, R6): offers.json, or the QA run's own coupon on a test server.
   offers: offersFor({ launch: config.BILLING_OFFER_COUPON_ID, stay: config.BILLING_STAY_COUPON_ID, pilot: config.BILLING_PILOT_COUPON_ID, comeback: config.BILLING_COMEBACK_COUPON_ID_ILS && config.BILLING_COMEBACK_COUPON_ID_USD ? { ILS: config.BILLING_COMEBACK_COUPON_ID_ILS, USD: config.BILLING_COMEBACK_COUPON_ID_USD } : undefined }),
   jobToken: config.MUTABA3A_JOB_TOKEN ?? null,
-  partnerServiceTokens: config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {},
+  partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}) },
   oauth: config.OAUTH_DERIVE_KEY ? { deriveKey: config.OAUTH_DERIVE_KEY, limiters: oauthLimiters, agentLimiter, agentPersonLimiter } : null,
   stripeWebhookIpLimiter,
   billingSessionLimiter,

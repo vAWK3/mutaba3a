@@ -7377,22 +7377,13 @@ export const OperatorConnectPartnerResponseSchema = z
   .openapi('OperatorConnectPartnerResponse');
 
 /** MUT-1881 (ADR-543 d1): a partner app's backend, at its first sign-up, asks for the business's profile. */
-export const ProvisionPartnerProfileRequestSchema = z
-  .object({
-    externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
-    displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
-    defaultCurrency: CurrencySchema.default('ILS'),
-    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
-  })
-  .openapi('ProvisionPartnerProfileRequest');
-
-export const ProvisionPartnerProfileResponseSchema = z
-  .object({
-    profileId: z.string().uuid().openapi({ description: 'The business id every app maps its tenant to (ADR-543 d1).' }),
-    created: z.boolean().openapi({ description: 'True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).' }),
-    integration: IntegrationSchema,
-  })
-  .openapi('ProvisionPartnerProfileResponse');
+/** MUT-1881: the provisioning body; the route's schema (business-identity/schemas.ts) adds MUT-1970's business identity. */
+export const ProvisionPartnerProfileBaseSchema = z.object({
+  externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
+  displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
+  defaultCurrency: CurrencySchema.default('ILS'),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
+});
 
 export const OperatorMalafatDelegationSchema = z
   .object({

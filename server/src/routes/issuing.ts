@@ -33,7 +33,7 @@ import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
@@ -63,7 +63,8 @@ import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
-import { issuerCopyOf, printedNumberOf } from '../business-identity/compose.js';
+import { issuerCopyOf } from '../business-identity/compose.js';
+import { identityBlockOf as sharedIdentityBlockOf } from '../business-identity/read.js';
 import { addressFromIssuer, asIssuerFieldError, identityPatchFromIssuer } from '../business-identity/write-through.js';
 import { openIdNumber, writeTaxIdentity } from '../tax-identity/service.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
@@ -558,12 +559,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
       if (managed) {
-        const items = missingItems(stored, setup, brandPack, body.language, identityGaps).filter((i) => i.required);
+        const items = missingItems(stored, setup, brandPack, body.language, identityGaps, c.get('oneBusinessIdentity')).filter((i) => i.required);
         if (items.length > 0) {
           throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: missingOfItems(items), fields: [], ...taxIdentityFieldsOf(identityGaps), missingItems: await fixLinksFor(c, items, brandPack) });
         }
       }
-      const current = managed && stored ? brandedIssuer(stored, brandPack, body.language) : stored;
+      const current = managed && stored ? brandedIssuer(stored, brandPack, body.language, c.get('oneBusinessIdentity')) : stored;
       const missing = managed ? [] : setupMissing(current, setup, identityGaps);
       if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current), ...taxIdentityFieldsOf(identityGaps) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
@@ -807,6 +808,23 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   /**
+   * MUT-1962 (ADR-554, D8): what an issuer body holds of the identity that differs from the owners is written to them
+   * (their rules and refusals, named by the issuer field), audited as the issuer's. MUT-1970: also a Malafat-managed
+   * firm's PUT /v1/issuer, so its name, type and number never live outside Business details (ADR-557).
+   */
+  async function identityThroughOwners(c: Context<AppEnv>, organization: Organization, fields: { legalName?: string | undefined; vatId?: string | undefined; dealerType?: DealerType | undefined }): Promise<void> {
+    const vault = identityVault!;
+    const { user } = c.get('identity');
+    const identity = await store.taxIdentities.get(organization.id);
+    const patch = identityPatchFromIssuer(fields, identity, openIdNumber(vault, identity));
+    if (Object.keys(patch).length === 0) return;
+    const written = await writeTaxIdentity(store, vault, { organization, userId: user.id, by: 'OWNER', patch, expectedVersion: identity?.version ?? null, now: c.get('now')(), copy: {} }).catch((err: unknown) => {
+      throw asIssuerFieldError(err);
+    });
+    if (written.changedFields.length > 0) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields: written.changedFields, as: 'issuer' }, requestId: c.get('requestId') });
+  }
+
+  /**
    * MUT-1962 (ADR-554, D8): PUT /v1/issuer while Business details own the identity. What the body holds that differs from
    * the owners is written to them first (their rules and refusals, named by the issuer field); the details then save
    * with the owners' copy and the body's contacts. A body without the identity (a new client) takes it from the owners;
@@ -828,14 +846,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const pack = packFor(country);
     const vatId = body.vatId === undefined ? undefined : pack.taxId.normalize(body.vatId);
     if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
-    const identity = await store.taxIdentities.get(organization.id);
-    const patch = identityPatchFromIssuer({ legalName: body.legalName, vatId, dealerType: body.dealerType }, identity, openIdNumber(vault, identity));
-    if (Object.keys(patch).length > 0) {
-      const written = await writeTaxIdentity(store, vault, { organization, userId: user.id, by: 'OWNER', patch, expectedVersion: identity?.version ?? null, now, copy: {} }).catch((err: unknown) => {
-        throw asIssuerFieldError(err);
-      });
-      if (written.changedFields.length > 0) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields: written.changedFields, as: 'issuer' }, requestId: c.get('requestId') });
-    }
+    await identityThroughOwners(c, organization, { legalName: body.legalName, vatId, dealerType: body.dealerType });
     const address = addressFromIssuer(body, organization, country);
     if (address) {
       const moved = await store.organizations.updateOwned(organization.id, user.id, organization.version, { address }, null, now, { actorId: user.id, requestId: c.get('requestId'), fields: ['address'], preset: null }, { address: address.addressLine1!, city: address.city! });
@@ -864,25 +875,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return result.record;
   }
 
-  /**
-   * MUT-1962 (ADR-554): what Business details hold, for the Invoicing step to show as done (the setup read, flag on).
-   * The ID number is never here: a dealer's printed ID shows as its last 4.
-   */
+  /** MUT-1962 (ADR-554): what Business details hold, for the Invoicing step to show as done (the setup read, flag on). */
   async function identityBlockOf(organization: Organization, issuer: IssuerDetailsRecord | null) {
-    const record = await store.taxIdentities.get(organization.id);
-    const pack = issuer ? packFor(issuer.country) : defaultPack();
-    const gaps = taxIdentityGaps(issuingFactsOf(record), pack.taxIdentity.requiredForIssuing);
-    const number = printedNumberOf(record, record?.idNumberSealed ? (record.idNumberLast4 ?? '') : null);
-    const address = organization.addressLine1 && organization.city ? { line1: organization.addressLine1, city: organization.city } : null;
-    return {
-      legalName: record?.legalName ?? null,
-      businessType: record?.businessType ?? null,
-      number: number ? { kind: number.kind, value: number.kind === 'idNumber' ? null : number.value, last4: number.kind === 'idNumber' ? (record?.idNumberLast4 ?? '') : number.value.slice(-4) } : null,
-      address,
-      gaps,
-      addressMissing: address === null,
-      complete: gaps.length === 0 && address !== null,
-    };
+    return sharedIdentityBlockOf(await store.taxIdentities.get(organization.id), organization, issuer);
   }
 
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {
@@ -1085,7 +1080,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!issuer) throw new ApiError('NOT_FOUND', 'No business details yet', { reason: 'ISSUER_DETAILS_REQUIRED' });
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       // MUT-1740: what the next document prints in its default language (the brand pack over the invoicing items).
-      const shown = managed ? brandedIssuer(issuer, await store.brandPacks.get(organization.id), issuer.defaultLanguage) : issuer;
+      const shown = managed ? brandedIssuer(issuer, await store.brandPacks.get(organization.id), issuer.defaultLanguage, c.get('oneBusinessIdentity')) : issuer;
       return c.json(withManagedBy(serializeIssuer(shown), managed), 200);
     },
   );
@@ -1129,18 +1124,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const stored = managed ? (current ?? (await store.issuing.getIssuer(organization.id))) : null;
       // MUT-1740: "as it stands" is what documents print now: the brand pack over the stored details.
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
-      const printed = stored ? brandedIssuer(stored, brandPack, stored.defaultLanguage) : null;
+      const printed = stored ? brandedIssuer(stored, brandPack, stored.defaultLanguage, c.get('oneBusinessIdentity')) : null;
       if (managed) assertBrandUnchanged({ address: body.address, city: body.city, phone: body.phone, email: body.email, website: body.website }, printed ?? (brandPack ? { address: brandPack.address, city: null, phone: brandPack.phone, email: brandPack.email, website: brandPack.website } : null));
       const brand = managed ? { address: stored?.address ?? null, city: stored?.city ?? null, phone: stored?.phone ?? null, email: stored?.email ?? null, website: stored?.website ?? null } : contact;
-      const legalName = body.legalName?.trim() ?? '';
+      let legalName = body.legalName?.trim() ?? '';
+      let identity = { vatId, dealerType: body.dealerType };
+      // MUT-1970 (ADR-557): with one business identity a managed firm's name, type and number go through Business details
+      // too, and the details print their copy (and the profile's address), never the brand pack's.
+      if (managed && c.get('oneBusinessIdentity') && identityVault && isBusinessProfile(organization)) {
+        await identityThroughOwners(c, organization, { legalName: legalName || undefined, vatId, dealerType: body.dealerType });
+        const owners = await store.taxIdentities.get(organization.id);
+        const profile = (await store.organizations.getById(organization.id)) ?? organization;
+        const copy = issuerCopyOf(owners, openIdNumber(identityVault, owners), profile, country);
+        legalName = copy.legalName ?? legalName;
+        identity = { vatId: copy.vatId ?? vatId, dealerType: copy.dealerType ?? body.dealerType };
+        Object.assign(brand, { address: copy.address ?? brand.address, city: copy.city ?? brand.city });
+      }
       // MUT-1740: only a firm managed in Malafat may leave it empty (its brand pack names the firm).
       if (!legalName && !managed) throw validationError('LEGAL_NAME_REQUIRED', 'Add the name printed on documents', { field: 'legalName' });
-      const input: IssuerDetailsInput = { ...kept, legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
+      const input: IssuerDetailsInput = { ...kept, legalName, vatId: identity.vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: identity.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
-      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage) : result.record), managed), 200);
+      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage, c.get('oneBusinessIdentity')) : result.record), managed), 200);
     },
   );
 
@@ -1164,7 +1171,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const current = await mustIssuer(organization.id);
       // MUT-726: on a managed firm the letterhead (style, ink, accent, footer, signer) comes from Malafat's brand pack.
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage));
+      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity')));
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
       const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
@@ -1377,7 +1384,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const connected = !!tax.deps && !!clearance && clearance.statusOf(connection, tax.deps.client.environment, now).state === 'connected' && (await taxPlanOf(organization, now)).allowed;
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
     // MUT-1740: a managed firm's details are complete when the brand pack and Malafat's invoicing items are in.
-    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps) : null;
+    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps, c.get('oneBusinessIdentity')) : null;
     const required = items?.filter((i) => i.required) ?? null;
     const missing = required ? missingOfItems(required) : setupMissing(issuer, setup, identity.gaps);
     const detailsDone = required ? !required.some((i) => i.item !== 'numbering' && i.item !== 'taxIdentity') : !!issuer && detailsGaps(issuer).length === 0;

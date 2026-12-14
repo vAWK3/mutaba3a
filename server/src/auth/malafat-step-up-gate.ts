@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
+import type { DelegatedVia } from './delegation.js';
 import { requiredScopeOf, type AppEnv } from './middleware.js';
 import { STEP_UP_HEADER, stepUpRefused, verifyMalafatStepUp } from './malafat-step-up.js';
 
@@ -13,12 +14,20 @@ export async function assertDelegatedStepUp(c: Context<AppEnv>, store: Pick<Ledg
   if (c.get('stepUp')) return;
   const auth = c.get('auth');
   if (!auth || auth.kind !== 'session' || !auth.via) throw stepUpRefused('not_delegated');
-  const via = auth.via;
+  await assertPartnerStepUp(c, store, { provider: 'MALAFAT', via: auth.via, userId: auth.user.id });
+}
+
+/**
+ * MUT-1970 (ADR-557): the same proof for a partner app's delegated call outside /v1 (the business identity write), from
+ * the app named in the path: its connection's registered step-up keys, single-use `jti`. Sets `stepUp`.
+ */
+export async function assertPartnerStepUp(c: Context<AppEnv>, store: Pick<LedgerStore, 'integrations' | 'stepUp'>, who: { provider: IntegrationProvider; via: DelegatedVia; userId: string }): Promise<void> {
+  if (c.get('stepUp')) return;
   const now = c.get('now')();
-  const integration = await store.integrations.findByProviderAndTenant('MALAFAT', via.tenantId);
+  const integration = await store.integrations.findByProviderAndTenant(who.provider, who.via.tenantId);
   if (!integration) throw stepUpRefused('unknown_key');
   const keys = await store.stepUp.usableKeys(integration.id, now);
-  const proof = await verifyMalafatStepUp(c.req.header(STEP_UP_HEADER), { via, userId: auth.user.id, now, keys });
+  const proof = await verifyMalafatStepUp(c.req.header(STEP_UP_HEADER), { via: who.via, userId: who.userId, now, keys });
   if (!(await store.stepUp.claimJti({ integrationId: integration.id, jti: proof.jti, expiresAt: proof.forgetAt, now }))) throw stepUpRefused('replay');
   c.set('stepUp', { amr: proof.amr });
 }

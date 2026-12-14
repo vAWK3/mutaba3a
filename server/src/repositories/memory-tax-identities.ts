@@ -13,6 +13,8 @@ export interface MemoryIssuerMirror {
   mirror(organizationId: string, legalName: string, dealerType: DealerType, at: Date): void;
   /** MUT-1962 (ADR-554): writes the owners' copy onto the issuer details when they exist (version + 1 on a change). */
   applyCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void;
+  /** MUT-1970 (ADR-557): the business identity changed: its version moves and each connected app is told. */
+  changed(organizationId: string, at: Date): void;
 }
 
 const NO_ID: SealedIdNumber = { idNumberSealed: null, idNumberDigest: null, idNumberLast4: null };
@@ -65,6 +67,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     this.#rows.set(organizationId, next);
     if (issuerCopy) this.issuer.applyCopy(organizationId, issuerCopy, at);
     else if (next.legalName !== null && next.businessType !== null) this.issuer.mirror(organizationId, next.legalName, dealerTypeOf(next.businessType), at);
+    this.issuer.changed(organizationId, at);
     return { kind: existing ? 'updated' : 'created', record: this.#copy(next) };
   };
 
@@ -115,6 +118,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     if (!sync) return;
     const base = current ?? this.#blank(organizationId, at);
     this.#rows.set(organizationId, { ...base, ...sync.values, fieldChanges: sync.fieldChanges, answeredAt: sync.answeredAt, version: current ? current.version + 1 : 1, updatedAt: at });
+    this.issuer.changed(organizationId, at);
   }
 
   /** The stored business type (VAT periods read it before the issuer's dealer type). */

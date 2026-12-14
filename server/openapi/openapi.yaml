@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.429.0-mut1953
+  version: 1.430.0-mut1970
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write, business:read, business:write.
 
     Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
@@ -5761,6 +5761,8 @@ components:
         - firm:write
         - people:read
         - people:write
+        - business:read
+        - business:write
     Integration:
       type: object
       nullable: true
@@ -29060,6 +29062,9 @@ components:
           description: True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).
         integration:
           $ref: "#/components/schemas/Integration"
+        businessIdentityApplied:
+          type: boolean
+          description: Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.
       required:
         - profileId
         - created
@@ -29083,9 +29088,65 @@ components:
           type: string
           minLength: 1
           default: Asia/Jerusalem
+        businessIdentity:
+          $ref: "#/components/schemas/BusinessIdentityInput"
       required:
         - externalTenantId
         - displayName
+    BusinessIdentityInput:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up.
+        tradeName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The name customers know (at most 200 characters).
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        incomeTaxTrack:
+          type: string
+          nullable: true
+          enum:
+            - REGULAR
+            - SMALL_BUSINESS
+            - COMPANY
+            - null
+          description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        activity:
+          allOf:
+            - $ref: "#/components/schemas/ProfileActivity"
+            - description: "MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set."
+        companyNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored."
+        idNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4."
+        withholdingFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL."
+        vatFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "The VAT file number, when it differs from the company or ID number: 9 digits with the check digit."
+        address:
+          allOf:
+            - $ref: "#/components/schemas/OrganizationAddress"
+            - description: The business address (the profile’s). Not cleared here.
+      additionalProperties: false
+      description: "The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off."
     PartnerEntitlements:
       type: object
       properties:
@@ -29107,6 +29168,138 @@ components:
       required:
         - profileId
         - entitlements
+    PartnerBusinessIdentity:
+      allOf:
+        - $ref: "#/components/schemas/IssuingIdentity"
+        - type: object
+          properties:
+            number:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - companyNumber
+                    - vatFileNumber
+                    - idNumber
+                  description: "Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID."
+                value:
+                  type: string
+                  nullable: true
+                  description: "The number documents print, whole (an ID included: every document prints it)."
+                last4:
+                  type: string
+              required:
+                - kind
+                - value
+                - last4
+              description: The number documents print; null while the type has none.
+            address:
+              type: object
+              nullable: true
+              properties:
+                line1:
+                  type: string
+                city:
+                  type: string
+                postalCode:
+                  type: string
+                  nullable: true
+                country:
+                  type: string
+                  nullable: true
+              required:
+                - line1
+                - city
+                - postalCode
+                - country
+              description: The profile’s address; null while it has none.
+            profileId:
+              type: string
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              description: Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app.
+            tradeName:
+              type: string
+              nullable: true
+            incomeTaxTrack:
+              allOf:
+                - $ref: "#/components/schemas/IncomeTaxTrack"
+                - nullable: true
+            companyNumber:
+              type: string
+              nullable: true
+            vatFileNumber:
+              type: string
+              nullable: true
+            withholdingFileNumber:
+              type: string
+              nullable: true
+          required:
+            - profileId
+            - version
+            - tradeName
+            - incomeTaxTrack
+            - companyNumber
+            - vatFileNumber
+            - withholdingFileNumber
+      description: "A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    PartnerBusinessIdentityWritten:
+      allOf:
+        - $ref: "#/components/schemas/PartnerBusinessIdentity"
+        - type: object
+          properties:
+            warnings:
+              type: array
+              items:
+                type: string
+                enum:
+                  - WITHHOLDING_FILE_UNUSUAL
+          required:
+            - warnings
+      description: "A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    PartnerEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerEvent"
+        next:
+          type: integer
+          description: Pass as `after` to continue; equals `after` when nothing is new.
+      required:
+        - items
+        - next
+    PartnerEvent:
+      type: object
+      properties:
+        seq:
+          type: integer
+          description: Orders the feed. Pass the last one you handled as `after`.
+        type:
+          type: string
+          enum:
+            - business_identity.changed
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: The version the change produced; re-read when yours is older.
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - seq
+        - type
+        - profileId
+        - version
+        - occurredAt
+      description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -31509,6 +31702,14 @@ components:
             city:
               type: integer
           description: Profiles that differ, per field.
+        partnersLagging:
+          type: object
+          properties:
+            MALAFAT:
+              type: integer
+            MTHOOL:
+              type: integer
+          description: "MUT-1970 (ADR-557): per partner app, its connections holding a `business_identity.changed` older than a day that it has not read yet (its copy may be stale). Since 1.430.0-mut1970."
       required:
         - checked
         - drifted
@@ -68234,7 +68435,7 @@ paths:
       tags:
         - Partner apps
       summary: Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
-      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system."
+      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile keeps its details (`businessIdentityApplied: false`)."
       security:
         - serviceToken: []
       parameters:
@@ -68276,7 +68477,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: Validation failed
+          description: Validation failed; FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field
           content:
             application/json:
               schema:
@@ -68334,6 +68535,200 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: The profile is not connected to this app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/business-identity:
+    get:
+      tags:
+        - Partner apps
+      summary: A connected profile’s business identity (MUT-1970, ADR-557)
+      description: "The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - serviceToken: []
+        - apiKey: []
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The business identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerBusinessIdentity"
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE (business:read)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Partner apps
+      summary: Change a connected profile’s business identity, as its owner (MUT-1970, ADR-557)
+      description: "The only way a partner app writes business details. Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). Business details’ own write path: the same validation and refusals as PUT /v1/profiles/{id}/tax-identity, the change marks per field, the audit rows (with `via`), and the copy onto the details printed on documents. Once invoicing is set up, a change to what documents print (the name, type, printed number or address) needs the owner’s second step: the app’s signed `X-Malafat-Step-Up` assertion (ADR-513 d3) from the connection’s registered key, else 403 TWO_STEP_REQUIRED. If-Match: the `version` read; a stale one is 409 VERSION_MISMATCH (details.currentVersion) before anything is written. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: The business identity `version` you read.
+          required: true
+          description: The business identity `version` you read.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/BusinessIdentityInput"
+                - description: Business details’ fields as PUT /v1/profiles/{id}/tax-identity takes them (a field left out keeps its value; null clears it), plus the address. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.
+      responses:
+        "200":
+          description: Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerBusinessIdentityWritten"
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write); TWO_STEP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/events:
+    get:
+      tags:
+        - Partner apps
+      summary: "The app’s change feed: business_identity.changed (MUT-1970, ADR-557)"
+      description: "Every change to a connected profile’s business identity, from any app, MTB3A’s portal and phone, the accountant or the reconcile job, oldest first, after the `seq` you last handled. Ids and a version only: re-read the business identity when the version is newer than yours. Delivery is at least once: an event stays in the feed until you pass a later `after`, which records it delivered. Scope `business:read`, the app’s service token. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+            default: 0
+            description: The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered.
+          required: false
+          description: The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered.
+          name: after
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEventPage"
+        "401":
+          description: SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE (business:read)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Off on this server
           content:
             application/json:
               schema:
@@ -71081,7 +71476,7 @@ paths:
       tags:
         - Issuing
       summary: Count business profiles whose printed identity differs from Business details (daily)
-      description: MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962.
+      description: "MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962. MUT-1970 (ADR-557): also `partnersLagging`, per partner app the connections a day behind on `business_identity.changed`."
       security:
         - jobToken: []
       responses:
