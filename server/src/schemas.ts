@@ -2011,10 +2011,10 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
 
 /**
  * MUT-1013 (epic MUT-1006): the person's AI receipt reading. `available`: this server reads with AI and one of the
- * person's profiles is on Solo, Business or Firm (else no switch and no offer). `on`: they agreed under the current
- * consent version. `offer`: the review may show the one-line offer (available, off, "Not now" not answered under this
- * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
- * cap; null without a paid plan of their own.
+ * person's profiles is on Starter, Solo, Business or Firm (else no switch and no offer; Starter since MUT-1647). `on`: they
+ * agreed under the current consent version. `offer`: the review may show the one-line offer (available, off, "Not now"
+ * not answered under this consent version, own cap not reached). `cap`: their own AI reads against their own plan's
+ * cap, in the window with less room left (MUT-1647: `window`; the week for Starter); null without a plan of their own.
  */
 /**
  * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
@@ -2084,7 +2084,8 @@ export const ReceiptAiSchema = z
         used: z.number().int().nonnegative(),
         limit: z.number().int().nonnegative(),
         level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
-        resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The 1st of the next Asia/Jerusalem month.' }),
+        resetsOn: z.string().openapi({ example: '2027-01-01', description: 'When this window starts again: the 1st of the next Asia/Jerusalem month, or the next Sunday for the week.' }),
+        window: z.enum(['week', 'month']).openapi({ description: 'MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.439.0-mut1647.' }),
       })
       .nullable(),
   })
@@ -5147,6 +5148,7 @@ export const ChequeReadResponseSchema = z
     fields: z.object(ChequeReadFieldsShape),
     confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
     aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    aiSkipped: z.enum(['limit']).nullable().optional().openapi({ description: "MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.439.0-mut1647." }),
     notCheque: z.boolean().openapi({ description: 'MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827.' }),
     direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
     directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
@@ -6053,6 +6055,7 @@ export const ExpenseReceiptSchema = z
     source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.' }),
     documentKindSource: z.enum(['READER', 'PERSON']).nullable().openapi({ description: 'MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.' }),
+    aiSkipped: z.enum(['limit']).nullable().optional().openapi({ description: "MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.439.0-mut1647." }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),

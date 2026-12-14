@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.438.0-mut2004
+  version: 1.439.0-mut1647
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1134,12 +1134,19 @@ components:
             resetsOn:
               type: string
               example: 2027-01-01
-              description: The 1st of the next Asia/Jerusalem month.
+              description: "When this window starts again: the 1st of the next Asia/Jerusalem month, or the next Sunday for the week."
+            window:
+              type: string
+              enum:
+                - week
+                - month
+              description: "MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.439.0-mut1647."
           required:
             - used
             - limit
             - level
             - resetsOn
+            - window
       required:
         - on
         - available
@@ -15015,6 +15022,13 @@ components:
             - PERSON
             - null
           description: "MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read."
+        aiSkipped:
+          type: string
+          nullable: true
+          enum:
+            - limit
+            - null
+          description: "MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.439.0-mut1647."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -22948,6 +22962,7 @@ components:
             - documentsPerMonth
             - scansPerMonth
             - aiReadsPerMonth
+            - aiReadsPerWeek
             - emailReceiptsPerMonth
             - accountantMessagesPerMonth
             - documentSmsPerMonth
@@ -23049,7 +23064,10 @@ components:
           type: integer
         aiReadsPerMonth:
           type: integer
-          description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+          description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+        aiReadsPerWeek:
+          type: integer
+          description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
         emailReceiptsPerMonth:
           type: integer
           description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -23262,7 +23280,10 @@ components:
                     type: integer
                   aiReadsPerMonth:
                     type: integer
-                    description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                    description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+                  aiReadsPerWeek:
+                    type: integer
+                    description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
                   emailReceiptsPerMonth:
                     type: integer
                     description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -23859,6 +23880,8 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
+                aiReadsPerWeek:
+                  type: integer
                 emailReceiptsPerMonth:
                   type: integer
                 accountantMessagesPerMonth:
@@ -23920,6 +23943,8 @@ components:
                 scansPerMonth:
                   type: integer
                 aiReadsPerMonth:
+                  type: integer
+                aiReadsPerWeek:
                   type: integer
                 emailReceiptsPerMonth:
                   type: integer
@@ -24170,6 +24195,7 @@ components:
                         - documentsPerMonth
                         - scansPerMonth
                         - aiReadsPerMonth
+                        - aiReadsPerWeek
                         - emailReceiptsPerMonth
                         - accountantMessagesPerMonth
                         - documentSmsPerMonth
@@ -28080,6 +28106,13 @@ components:
         aiRead:
           type: boolean
           description: The AI fallback filled a field OCR missed.
+        aiSkipped:
+          type: string
+          nullable: true
+          enum:
+            - limit
+            - null
+          description: "MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.439.0-mut1647."
         notCheque:
           type: boolean
           description: "MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827."
@@ -32248,6 +32281,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - aiReadsPerWeek
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
                   - documentSmsPerMonth
@@ -32287,6 +32321,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - aiReadsPerWeek
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
                   - documentSmsPerMonth
@@ -32353,6 +32388,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - aiReadsPerWeek
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
                   - documentSmsPerMonth
@@ -32429,6 +32465,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - aiReadsPerWeek
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
                   - documentSmsPerMonth
@@ -32468,6 +32505,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - aiReadsPerWeek
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
                   - documentSmsPerMonth
@@ -32528,7 +32566,10 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
-                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+                aiReadsPerWeek:
+                  type: integer
+                  description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -32558,7 +32599,10 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
-                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+                aiReadsPerWeek:
+                  type: integer
+                  description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -32588,7 +32632,10 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
-                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+                aiReadsPerWeek:
+                  type: integer
+                  description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -32618,7 +32665,10 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
-                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013."
+                aiReadsPerWeek:
+                  type: integer
+                  description: "MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647."
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
@@ -68061,7 +68111,7 @@ paths:
       tags:
         - Cheques
       summary: Read a cheque from a photo
-      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off."
+      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it, only for a person who turned AI reading on (since 1.439.0-mut1647: the same consent as receipts) and while the payer has AI reads left this week and month (`aiSkipped: limit` when not; never an error). Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []

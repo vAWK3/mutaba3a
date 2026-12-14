@@ -41255,7 +41255,7 @@ export interface paths {
         put?: never;
         /**
          * Read a cheque from a photo
-         * @description MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.
+         * @description MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it, only for a person who turned AI reading on (since 1.439.0-mut1647: the same consent as receipts) and while the payer has AI reads left this week and month (`aiSkipped: limit` when not; never an error). Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -63854,10 +63854,15 @@ export interface components {
                 /** @enum {string} */
                 level: "ok" | "near" | "nudge" | "at_cap";
                 /**
-                 * @description The 1st of the next Asia/Jerusalem month.
+                 * @description When this window starts again: the 1st of the next Asia/Jerusalem month, or the next Sunday for the week.
                  * @example 2027-01-01
                  */
                 resetsOn: string;
+                /**
+                 * @description MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.439.0-mut1647.
+                 * @enum {string}
+                 */
+                window: "week" | "month";
             } | null;
         };
         SecurityAlert: {
@@ -69306,6 +69311,11 @@ export interface components {
              * @enum {string|null}
              */
             documentKindSource: "READER" | "PERSON" | null;
+            /**
+             * @description MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.439.0-mut1647.
+             * @enum {string|null}
+             */
+            aiSkipped?: "limit" | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         ReceiptSuggestion: {
@@ -72616,7 +72626,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
             from: number;
             to: number;
             /** @enum {string} */
@@ -72657,8 +72667,10 @@ export interface components {
             partners: number;
             documentsPerMonth: number;
             scansPerMonth: number;
-            /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+            /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
             aiReadsPerMonth?: number;
+            /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+            aiReadsPerWeek?: number;
             /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
             emailReceiptsPerMonth?: number;
             /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
@@ -72736,8 +72748,10 @@ export interface components {
                     partners: number;
                     documentsPerMonth: number;
                     scansPerMonth: number;
-                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+                    aiReadsPerWeek?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
@@ -72947,6 +72961,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
+                aiReadsPerWeek?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
                 documentSmsPerMonth?: number;
@@ -72970,6 +72985,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
+                aiReadsPerWeek?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
                 documentSmsPerMonth?: number;
@@ -73058,7 +73074,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -74721,6 +74737,11 @@ export interface components {
             };
             /** @description The AI fallback filled a field OCR missed. */
             aiRead: boolean;
+            /**
+             * @description MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.439.0-mut1647.
+             * @enum {string|null}
+             */
+            aiSkipped?: "limit" | null;
             /** @description MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827. */
             notCheque: boolean;
             /**
@@ -76272,7 +76293,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -76283,7 +76304,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -76305,7 +76326,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -76330,7 +76351,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -76341,7 +76362,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -76362,8 +76383,10 @@ export interface components {
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
-                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+                    aiReadsPerWeek?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
@@ -76380,8 +76403,10 @@ export interface components {
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
-                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+                    aiReadsPerWeek?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
@@ -76398,8 +76423,10 @@ export interface components {
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
-                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+                    aiReadsPerWeek?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
@@ -76416,8 +76443,10 @@ export interface components {
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
-                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647. */
+                    aiReadsPerWeek?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */

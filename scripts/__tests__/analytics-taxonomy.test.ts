@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window).
+  '2.160.0': 'b196ccca21849a039e72eac4aa30f843bfed9fd6d470607a4eb453a7a7b91743',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -946,6 +948,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});
     for (const event of ['document_history_opened', 'document_note_added', 'document_note_edited', 'document_note_deleted']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
+  });
+
+  it('2.160.0: ai_read_limit_reached is a server event with plan and window only, no free text (MUT-1647)', () => {
+    const properties = (contract as unknown as { serverEvents: Record<string, { properties: Record<string, { type: string; values?: string[] }> }> }).serverEvents.ai_read_limit_reached?.properties ?? {};
+    expect(Object.keys(properties).sort()).toEqual(['environment', 'plan', 'window']);
+    expect(properties.window?.values).toEqual(['week', 'month']);
+    for (const property of Object.values(properties)) expect(property.type).toBe('enum');
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

@@ -1,5 +1,5 @@
 {
-  "version": "2.159.0",
+  "version": "2.160.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2488,6 +2488,14 @@
         "outcome": { "type": "enum", "values": ["done", "skipped", "failed"], "description": "How the step ended. done is one AI read counted." },
         "rows_sent": { "type": "integer", "description": "How many rows went to the model (0 when skipped)." },
         "filled_count": { "type": "integer", "description": "How many fields the answer filled, over all rows: a clean name, a known vendor, a category, a link." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "ai_read_limit_reached": {
+      "description": "MUT-1647 (Basel 2026-12-14, contract 2.160.0): a payer's AI reads ran out: one per payer per window (the first refusal of the calendar week, and the first of the month), sent only from a production API (ADR-236; anywhere else it is a log line, as receipt_ai_read). Reads happen in jobs, so a client never sees most refusals and the API says it. The once-per-window dedupe is the usage ledger's (an AI_LIMIT_HIT row). No person profile, no surface, locale or app_version; never a document, a name, an amount or an id.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm", "accountant", "freelancer", "malafat", "none"], "description": "The payer's plan when the limit was hit (malafat = a Malafat-covered profile, read against the Firm row)." },
+        "window": { "type": "enum", "values": ["week", "month"], "description": "Which limit: the calendar week (Sunday 00:00 Asia/Jerusalem) or the month; week when both are used up." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
