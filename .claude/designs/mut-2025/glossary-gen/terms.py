@@ -139,9 +139,9 @@ T('refund', 'Refund', 'استرداد', 'החזר', off=PROD, shared=True, legac
 T('reference', 'Reference', 'مرجع', 'אסמכתא', off=PROD, shared=True, legacy='Reference', avoid={'he': ['רפרנס']})
 T('notes', 'Notes', 'ملاحظات', 'הערות', off=PROD, shared=True, legacy='Notes', avoid={'he': ['הארות']})
 T('entry', 'Entry', 'قيد', 'רשומה', off=PROD, shared=True, note='One recorded income or expense line.')
-T('due-date', 'Due date', 'تاريخ الاستحقاق', 'לתשלום עד', off=MKT, shared=True, legacy='Due date',
-  rep={'ar': ['موعد الاستحقاق', 'الاستحقاق (alone)'], 'he': ['מועד התשלום', 'תאריך פירעון (outside cheques)']},
-  note='The one place مستحق stays (S6). Cheques keep their own date (cheque-due-date).')
+T('due-date', 'Due date', 'موعد الدفع', 'לתשלום עד', off=MKT, shared=True, legacy='Due date',
+  rep={'ar': ['تاريخ الاستحقاق', 'موعد الاستحقاق', 'الاستحقاق (alone)'], 'he': ['מועד התשלום', 'תאריך פירעון (outside cheques)']},
+  note='Second research pass: Kol Zchut «موعد دفع» (T2 derived); مستحق leaves the owner screens entirely (it reads both ways). تاريخ الاستحقاق stays only on accountant exports. Cheques keep their own date (cheque-due-date).')
 T('overdue', 'Overdue', 'متأخر', 'באיחור', off=MKT, shared=True, legacy='Overdue',
   rep={'en': ['Late'], 'ar': ['تأخّر الدفع', 'متأخر السداد'], 'he': ['איחור (as chip)']}, avoid={'he': ['פיגור']},
   note='Shown only when it is the case.')
@@ -253,6 +253,8 @@ T('credit-note', 'Credit note', 'إشعار دائن', 'חשבונית מס זי
   note='Arabic always in full: bare إشعار is a notification. Plural إشعارات دائنة. זיכוי stays the amount (S3).')
 T('invoice-generic', 'Invoice', 'فاتورة', 'חשבונית', off=MKT,
   note='Only where the type is already shown (a column of tax invoices, the Invoices tab).')
+T('delivery-note', 'Delivery note', 'شهادة إرسال', 'תעודת משלוח', off='uniform file code 200 ' + UF + ' ; Kol Zchut ar «شهادة الإرسال»',
+  note='Not issued by MTB3A yet; the Arabic is Kol Zchut\'s literal form, unconfirmed as natural usage.')
 T('allocation-number', 'Allocation number', 'رقم التخصيص', 'מספר הקצאה', off='VAT Law s.47 ; gov.il ' + ALLOC_HE + ' ; ' + ALLOC_AR,
   legacy='Allocation number', avoid={'he': ['מספר הקצאת', 'מספר אישור']})
 T('israel-invoices', 'Israel Invoices', 'غير مستخدم', 'חשבוניות ישראל', off='gov.il programme name', legacy='Israel Invoices programme',
@@ -291,10 +293,10 @@ T('vat-exempt', 'Exempt', 'معفى', 'פטור', off='VAT Law s.31', shared=Tru
 T('out-of-scope', 'Out of scope', 'خارج نطاق الضريبة', 'מחוץ לתחולת המע״מ', off=PROD, shared=True, rep={'he': ['מחוץ להיקף המע״מ']})
 T('deductible-vat', 'Deductible VAT', 'ضريبة قابلة للخصم', 'מע״מ לקיזוז', off='VAT Law s.38 (input tax needs a tax invoice)',
   note='Owner register for input VAT; counted only from a tax invoice or tax invoice/receipt (S8).')
-T('vat-period', 'VAT period', 'فترة الضريبة', 'תקופת מע״מ', off='official: תקופת הדוח (VAT Law s.67) / فترة التقديم ' + VATREP,
-  note='Owner word; the official name is for accountant exports.')
-T('vat-report', 'VAT report', 'تقرير الضريبة الدوري', 'דוח מע״מ תקופתי', off='VAT Law s.67 ; ' + VATREP,
-  avoid={'ar': ['إقرار (for VAT)']}, note='gov.il Arabic: تقرير دوري; إقرار is for income-tax forms.')
+T('vat-period', 'VAT period', 'فترة التقرير', 'תקופת מע״מ', off='official: תקופת הדוח (VAT Law s.67) / فترة التقديم ' + VATREP,
+  rep={'ar': ['فترة الضريبة', 'فترة التقديم']}, note='gov.il Arabic «فترة التقرير» (T1 extract).')
+T('vat-report', 'VAT report', 'تقرير دوري', 'דוח מע״מ תקופתי', off='VAT Law s.67 ; ' + VATREP,
+  rep={'ar': ['تقرير الضريبة الدوري']}, avoid={'ar': ['إقرار (for VAT)']}, note='gov.il Arabic «تقرير دوري» (T1 extract); the detailed report is «تقرير مفصل». إقرار is for income-tax forms.')
 T('period', 'Period', 'الفترة', 'תקופה', off=PROD, shared=True)
 T('tax-year', 'Tax year', 'السنة الضريبية', 'שנת מס', off='Income Tax Ordinance', shared=True)
 T('tax-authority', 'Tax Authority', 'سلطة الضرائب', 'רשות המסים', off='gov.il', shared=True)
@@ -317,7 +319,7 @@ T('licensed-dealer', 'Licensed dealer', 'مشتغل مرخّص', 'עוסק מו�
 T('exempt-dealer', 'Exempt dealer', 'مشتغل معفى', 'עוסק פטור', off='VAT Law s.1 ; gov.il ar ' + EXEMPT_AR, legacy='Exempt dealer',
   avoid={'ar': ['عامل معفى']}, note='Issues receipts only; never sees VAT or tax-invoice words.')
 T('company', 'Company', 'شركة', 'תאגיד', off='VAT Law s.1 "חבר בני אדם" (Companies Law: חברה)', rep={'he': ['חברה (business type)']},
-  note='The lint rules חברה out as "business"; תאגיד as the Tax Authority form field.')
+  note='The lint rules חברה out as "business"; תאגיד as the Tax Authority form field. A Ltd company in full: «شركة ذات مسؤولية محدودة» (Jordan Companies Law, T3; «مسؤولية محدودة» seen on gov.il; Israeli «محدودة الضمان» unconfirmed).')
 T('nonprofit', 'Nonprofit', 'جمعية', 'עמותה', off='Associations Law')
 T('line-of-business', 'Line of business', 'مجال العمل', 'תחום פעילות', off=PROD,
   note='Activity (services, retail); not shipped. Never "business type" (MUT-1416).')
@@ -388,7 +390,7 @@ T('cheque-book', 'Cheque book', 'دفتر شيكات', 'פנקס שיקים', of
 # ---------------------------------------------------------------- 13
 section('Payroll')
 T('payroll', 'Payroll', 'الرواتب', 'שכר', off=MKT)
-T('payslip', 'Payslip', 'قسيمة راتب', 'תלוש שכר', off='he: wage-protection law (Kol Zchut); ar none', rep={'ar': ['قسيمة (alone, outside a payslip column)'], 'he': ['תלוש (alone)']},
+T('payslip', 'Payslip', 'قسيمة الراتب', 'תלוש שכר', off='he: wage-protection law (Kol Zchut); ar none', rep={'ar': ['قسيمة راتب', 'تلوش', 'قسيمة (alone, outside a payslip column)'], 'he': ['תלוש (alone)']},
   note='Plural قسائم الرواتب / תלושי שכר.')
 T('salary', 'Salary', 'راتب', 'שכר', off=MKT, note='As an expense: salary expense (MUT-1575).')
 T('form-101', 'Form 101', 'نموذج 101', 'טופס 101', off='gov.il ' + F101, rep={'ar': ['نموذج ١٠١']}, note='Western digits.')
@@ -490,3 +492,27 @@ T('later', 'Later', 'لاحقًا', 'אחר כך', rep={'ar': ['لاحقاً'], 
 T('turn-off', 'Turn off', 'إيقاف', 'כיבוי', rep={'ar': ['أوقفه']}, **A)
 T('fewer-like-this', 'Fewer like this', 'أقل من هذا النوع', 'פחות מסוג זה', rep={'ar': ['أقل من هذا'], 'he': ['פחות כאלה']}, **A)
 T('copy-action', 'Copy', 'نسخ', 'העתקה', rep={'ar': ['انسخ']}, note='Copies text; a document\'s copy mark is copy-mark.', **A)
+
+# ---------------------------------------------------------------- Arabic source tiers (second research pass, 2026-12-14)
+# T1 Tax Authority/gov.il, T2 Kol Zchut, T3 Jordan official (ISTD, JoFotara, Jordanian law), T4 common usage.
+# check=True: the gov.il wording was seen only in a title or search extract: needs a gov.il browser check.
+AR_SRC = {
+  'quote': ('T4', False), 'transaction-invoice': ('T2', False), 'transaction-account-legacy': ('T2', False),
+  'tax-invoice': ('T1', True), 'tax-invoice-receipt': ('T2 (adjective T1)', True), 'receipt': ('T2', False),
+  'credit-note': ('T3', False), 'delivery-note': ('T2', False), 'bill': ('T4 (gov.il T1 extract: فاتورة المزود)', True),
+  'allocation-number': ('T1', True), 'exempt-dealer': ('T1', False), 'licensed-dealer': ('T1', False),
+  'company': ('T3', False), 'acct-output-vat': ('T1', True), 'acct-input-vat': ('T1', True), 'vat': ('T1', False),
+  'before-vat': ('T1', True), 'vat-included': ('T4', False), 'vat-report': ('T1', True), 'vat-period': ('T1', True),
+  'acct-receivables': ('T4', False), 'acct-payables': ('T4', False), 'collected': ('T4', False), 'to-collect': ('T4', False),
+  'paid': ('T4', False), 'to-pay': ('T4', False), 'due-date': ('T2', False), 'overdue': ('T4', False),
+  'acct-debit': ('T4', False), 'acct-credit': ('T4', False), 'payslip': ('T2', False), 'form-101': ('T1', False),
+  'form-106': ('T1', True), 'cheque': ('T2', False),
+}
+OFFICIAL_DOC_NAMES = {'tax-invoice-receipt'}  # Basel 2026-12-14: the slash is allowed only in these
+_ids = {t['id'] for t in TERMS}
+assert set(AR_SRC) <= _ids, set(AR_SRC) - _ids
+for t in TERMS:
+    if t['id'] in AR_SRC:
+        tier, chk = AR_SRC[t['id']]
+        t['arSource'] = {'tier': tier, 'needsBrowserCheck': chk}
+    t['officialDocumentName'] = t['id'] in OFFICIAL_DOC_NAMES
