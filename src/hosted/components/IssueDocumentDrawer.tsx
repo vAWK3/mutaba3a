@@ -10,6 +10,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import { BackIcon, ErrorIcon, InfoIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
+import { issueRefusalKey } from '../data/issueRefusals';
 import { canAddClient } from '../data/incomeAffordances';
 import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
@@ -328,7 +329,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
   // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
   const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
-  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat || taxIdentityRefusal(refusal) || fxUnavailable ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
 
   // MUT-711 (ADR-273): the preview says the invoice needs an allocation number MTB3A can't request. Issue waits for a
   // well-formed number, sent with the invoice number it was requested for (a preview, never a reservation).
@@ -552,6 +552,25 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const missingInMalafat = managed && blocked;
   const fix = missingInMalafat ? firstFix(setup.data?.missingItems) : null;
   const closed = blocked && !managed && !taxCardOn;
+  // MUT-1952: a refusal with its own prompt hides the line only while that prompt really is on screen; otherwise the
+  // line shows it (the prompts need the setup read, a role, or the error on the issue itself, not the preview's).
+  const ownPrompt =
+    (isTwoFactorRefusal(issue.error) && isTwoFactorRefusal(refusal)) ||
+    (!!planLimit && !!planLimitOf(refusal)) ||
+    (incompleteOnMalafat && missingInMalafat) ||
+    (taxIdentityRefusal(refusal) && taxCardOn) ||
+    fxUnavailable;
+  const refusalText = ownPrompt ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
+  // MUT-1952: a refusal that appears is scrolled into view and takes focus (a screen reader reads it), wherever the form is scrolled to.
+  useEffect(() => {
+    if (!issue.error || clientView !== null) return;
+    const form = document.getElementById(formId);
+    const shown = form?.querySelector<HTMLElement>('[data-refusal], [role="alert"]');
+    if (!shown) return;
+    if (!shown.hasAttribute('tabindex')) shown.setAttribute('tabindex', '-1');
+    shown.focus({ preventScroll: true });
+    shown.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [issue.error, clientView, formId, refusalText]);
 
   return (
     <Drawer
@@ -947,7 +966,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           )}
           {refusalText && (
-            <p className="input-error-message" role="alert">
+            <p className="input-error-message" role="alert" aria-live="assertive" data-refusal="" data-testid="issue-refusal">
               {refusalText}
             </p>
           )}
@@ -1015,31 +1034,8 @@ function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, 
   if (reason === 'ALLOCATION_NUMBER_MOVED') return t('hosted.issue.refusals.ALLOCATION_NUMBER_MOVED', { next: String((error.details as { next?: unknown }).next ?? '') });
   // MUT-643: the credit notes on the original reached its total; `maximum` is in minor units.
   if (reason === 'CREDIT_EXCEEDS_ORIGINAL') return t('hosted.issue.refusals.CREDIT_EXCEEDS_ORIGINAL', { maximum: minorDigitsToDecimal(String((error.details as { maximum?: unknown }).maximum ?? '0'), 2) });
-  const known = [
-    'ENTRY_MISMATCH',
-    'DATE_BEFORE_LAST_DOCUMENT',
-    'ORIGINAL_PAID',
-    'EXCEEDS_OUTSTANDING',
-    'ISSUING_SETUP_INCOMPLETE',
-    'MATTER_REQUIRED',
-    'PROJECT_CUSTOMER_MISMATCH',
-    'DATE_BEFORE_ORIGINAL',
-    'QUANTITY_INVALID',
-    'DISCOUNT_INVALID',
-    'TOTAL_NOT_POSITIVE',
-    'EXEMPT_DEALER_TAX_INVOICE',
-    'ALLOCATION_NUMBER_REQUIRED',
-    'ALLOCATION_NUMBER_INVALID',
-    'ALLOCATION_NOT_NEEDED',
-    'TAX_AUTHORITY_NOT_CONNECTED',
-    // MUT-643
-    'DATE_BEFORE_CREDIT_NOTE',
-    'ORIGINAL_CHANGED',
-    // MUT-1866
-    'ZERO_RATED_NEEDS_FOREIGN_CUSTOMER',
-  ];
-  if (reason && known.includes(reason)) return t(`hosted.issue.refusals.${reason}`);
-  return t('hosted.issue.failed');
+  // MUT-1952: every other code answers through the map (a code with no message of its own: the general failure).
+  return t(issueRefusalKey(error));
 }
 
 /**

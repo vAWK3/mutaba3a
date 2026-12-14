@@ -653,6 +653,8 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
   taxDetailsRequired?: boolean;
+  /** MUT-1952: POST /v1/issued-documents answers this refusal (every issue is refused) and nothing is issued. */
+  issueRefusal?: { status: number; code: string; details?: Json };
   /**
    * MUT-1964 (ONE_BUSINESS_IDENTITY on; needs `identity` and `invoicing`): /v1/me names `one_business_identity`, the profile carries
    * its address (`addresses`, saved by PATCH /v1/profiles/{id}), and the invoicing setup answers `identity` (name, type, number,
@@ -1228,6 +1230,7 @@ export class FakeApi {
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
   private readonly taxDetailsRequired: boolean;
+  private readonly issueRefusal: { status: number; code: string; details?: Json } | null;
   private readonly oneIdentity: boolean;
   private readonly addresses = new Map<string, { line1: string; city: string; postalCode: null; country: string }>();
   /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
@@ -1410,6 +1413,7 @@ export class FakeApi {
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.taxDetailsRequired = seed.taxDetailsRequired === true;
+    this.issueRefusal = seed.issueRefusal ?? null;
     this.oneIdentity = seed.oneBusinessIdentity === true && seed.identity !== undefined;
     for (const [id, a] of Object.entries(seed.addresses ?? {})) this.addresses.set(id, { ...a, postalCode: null, country: 'IL' });
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
@@ -3055,6 +3059,7 @@ export class FakeApi {
     if (id && (sub === 'events' || sub === 'notes')) return this.historyAnswer(e, state, id, sub, subId, action);
     if (id && sub === 'pdf') return pdf;
     if (method === 'POST' && !id) {
+      if (this.issueRefusal) return json({ error: { code: this.issueRefusal.code, message: this.issueRefusal.code, details: this.issueRefusal.details ?? null, requestId: 'req-qa-1952' } }, this.issueRefusal.status);
       if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
       const body = e.body as Record<string, Json>;
       // MUT-727 (ADR-513 d4): on a Malafat firm a free-standing document needs its matter, a project of the document's client.
