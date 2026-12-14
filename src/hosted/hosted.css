@@ -2300,6 +2300,21 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-allocation-skipped { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-label); }
 .hp-issue-allocation-skipped > span { flex: 1 1 12rem; min-width: 0; }
 .hp-issue-allocation-skipped .hp-banner-icon { margin-top: 0; color: var(--accent-2); }
+.hp-issue-refusal > div { display: grid; gap: var(--space-2); min-width: 0; flex: 1; }
+.hp-issue-refusal p { margin: 0; }
+.hp-issue-original summary { cursor: pointer; font-size: var(--text-label); }
+.hp-issue-original p { margin-block-start: var(--space-1); white-space: pre-wrap; font-size: var(--text-label); }
+.hp-issue-reference { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+.hp-issue-help, .hp-issue-help-form { display: grid; gap: var(--space-3); }
+.hp-issue-help-to { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-issue-help-to .hp-banner-icon { margin-top: 0; }
+.hp-issue-help-pick { display: grid; gap: var(--space-1); }
+.hp-issue-help-attach { display: flex; align-items: center; gap: var(--space-2); }
+.hp-client-holds { display: grid; gap: var(--space-2); margin-block: var(--space-3); padding: var(--space-3); border: 1px solid var(--warning-muted); border-radius: var(--radius-md); background: var(--warning-subtle); }
+.hp-client-holds h2 { margin: 0; font-size: var(--text-body); }
+.hp-client-holds ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.hp-client-holds li { display: grid; gap: var(--space-2); }
+.hp-client-holds p { margin: 0; }
 .hp-issue-lines { display: grid; gap: var(--space-3); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }

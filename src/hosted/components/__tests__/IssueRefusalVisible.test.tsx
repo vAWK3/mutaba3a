@@ -43,13 +43,13 @@ beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a refused issue is visible (MUT-1952)', () => {
-  it('a 422 with a code that has no message of its own shows the general line, in focus, and keeps the draft', async () => {
+  it('a Tax Authority refusal shows its own line, in focus, and keeps the draft', async () => {
     const { user, api } = portal(() => fail(422, 'VALIDATION_FAILED', { reason: 'ALLOCATION_REFUSED', errors: [] }));
     const drawer = await open(user);
     await fill(user, drawer);
     await user.click(drawer.getByTestId('issue-submit'));
     const line = await drawer.findByTestId('issue-refusal');
-    expect(line).toHaveTextContent('The document could not be issued. Please try again.');
+    expect(line).toHaveTextContent("The Tax Authority refused the allocation number. Check the client's number and the amounts.");
     expect(line).toHaveAttribute('aria-live', 'assertive');
     await waitFor(() => expect(line).toHaveFocus());
     // Nothing typed is lost.
@@ -81,6 +81,14 @@ describe('a refused issue is visible (MUT-1952)', () => {
     const drawer = await open(user);
     await fill(user, drawer);
     await user.click(drawer.getByTestId('issue-submit'));
-    expect(await drawer.findByTestId('issue-refusal')).toHaveTextContent('The document could not be issued. Please try again.');
+    expect(await drawer.findByTestId('issue-refusal')).toHaveTextContent("The Tax Authority isn't answering. Nothing was issued.");
+  });
+
+  it('a code the map does not know shows the server-fault line', async () => {
+    const { user } = portal(() => fail(500, 'SOMETHING_NEW'));
+    const drawer = await open(user);
+    await fill(user, drawer);
+    await user.click(drawer.getByTestId('issue-submit'));
+    expect(await drawer.findByTestId('issue-refusal')).toHaveTextContent("Something went wrong on our side. Trying again won't issue it twice.");
   });
 });

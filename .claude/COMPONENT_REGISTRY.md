@@ -3075,6 +3075,17 @@ MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one grou
 | `server/src/jurisdictions/il/uniform-file/zip.ts` | `uniformFileZipStream` (the zip as chunks) | `statutory-file.ts` |
 | `server/src/http/collect-bytes.ts` | `collectBytes` (chunks to one array) | the Tax Authority send (BKMVDATA whole), the archive |
 | `IssuingRepository.inRangePage` | one page of one type, by number or by date, keyset | `storeUniformFileSource` |
+
+## IssueRefusalBanner, IssueHelpPane, ClientHolds, issueRefusals, issueHelp, allocationHolds (MUT-1952 part 2)
+| File | Exports | Used by |
+|---|---|---|
+| `src/hosted/components/issuing/IssueRefusalBanner.tsx` | `IssueRefusalBanner`, `BannerAction` (a refusal's line, actions with an optional confirm, Ask, collapsed original error, reference with Copy) | `IssueDocumentDrawer` |
+| `src/hosted/components/issuing/IssueHelpPane.tsx` | `IssueHelpPane` (Ask for help: accountant, support or both; editable draft text) | `IssueDocumentDrawer` |
+| `src/hosted/pages/client-books/ClientHolds.tsx` | `ClientHolds` (the accountant's held issues with the three choices) | `ClientBookPage` |
+| `src/hosted/data/issueRefusals.ts` | `ISSUE_REFUSALS` (code to group, key, actions, help route), `issueRefusalEntry`, `issueRefusalCodeOf`, `isHeldRefusal` | the drawer, the map test; the phone must match it |
+| `src/hosted/data/issueHelp.ts` | `helpTargets`, `helpDraftText`, `accountantOptions`, `supportCategoryOf` | `IssueHelpPane` |
+| `src/hosted/data/allocationHolds.ts` | `holdsApi`, `useOwnHolds`, `useCancelHold`, `useClientHolds`, `useDecideHold`, `approvedHoldFor` | the drawer, `ClientHolds` |
+| `server/src/support/hold-decision-notice.ts` | `notifyOwnerOfHoldDecision`, `HOLD_DECISION_TEXT` | `routes/client-allocation-holds.ts` |
 | `src/hosted/components/nextStep/NextStepCard.tsx`, `NextStepResult.tsx` (`NextStepResult`, `NextStepFooter`, `NextStepOutcome`) | The result card a money-in drawer becomes after saving (MUT-1957, ADR-558): renders the server's `next` (ISSUED, OFFER, WAITS, NEEDS_CUSTOMER); `onCustomerChosen` is the seam for MUT-1956 | `RecordPaymentDrawer`, `SettleClientDrawer`, `IncomeCaptureDrawer` |
 | `src/hosted/data/nextStep.ts` | `nextStepCardKind`, `waitsLineKey`, `waitsReasonKey`, `placeLocation`, `shownProps`, `actedProps`, `nextStateOf`, `nextOfIssueResult` | the card, the drawers, Issue all's toast |
 | `src/hosted/components/issueOffers.ts` `issueStartForNext`, `cheques/bundleReceipt.ts` `bundleOfferStart` | the issue drawer's start for the offer `next` made, for a Received and for a bundle | `IncomeCaptureDrawer`, `RecordPaymentDrawer` |

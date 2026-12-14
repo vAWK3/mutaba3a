@@ -308,7 +308,7 @@ test('a refused issue shows its line in focus and keeps the draft', { tag: '@por
   });
 
   await step('Read the line', async () => {
-    await expect(drawer.getByTestId('issue-refusal')).toContainText('The document could not be issued. Please try again.');
+    await expect(drawer.getByTestId('issue-refusal')).toContainText("The Tax Authority refused the allocation number. Check the client's number and the amounts.");
     await expect(drawer.getByTestId('issue-refusal')).toBeFocused();
     await expect(drawer.getByTestId('issue-refusal')).toBeInViewport();
     await expect(drawer.getByTestId('issue-submit')).toBeVisible();
