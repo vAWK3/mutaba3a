@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.430.0-mut1970
+  version: 1.431.0-mut1957
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12285,6 +12285,8 @@ components:
           $ref: "#/components/schemas/Receivable"
         payment:
           $ref: "#/components/schemas/Payment"
+        next:
+          $ref: "#/components/schemas/NextStep"
       required:
         - receivable
         - payment
@@ -12640,6 +12642,108 @@ components:
         - receivableOutstanding
         - receivableStatus
         - createdAt
+    NextStep:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - NONE
+            - NEEDS_CUSTOMER
+            - ISSUED
+            - OFFER
+            - WAITS
+        document:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            docType:
+              type: string
+              enum:
+                - TAX_INVOICE
+                - TAX_INVOICE_RECEIPT
+                - CREDIT_NOTE
+                - RECEIPT
+                - PAYMENT_REQUEST
+            number:
+              type: integer
+            documentDate:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - id
+            - docType
+            - number
+            - documentDate
+          description: "ISSUED: the document issued in this step."
+        offers:
+          type: array
+          items:
+            type: object
+            properties:
+              docType:
+                type: string
+                enum:
+                  - TAX_INVOICE
+                  - TAX_INVOICE_RECEIPT
+                  - CREDIT_NOTE
+                  - RECEIPT
+                  - PAYMENT_REQUEST
+              appliesToDocumentId:
+                type: string
+                nullable: true
+                format: uuid
+              skipCustomer:
+                type: boolean
+            required:
+              - docType
+              - appliesToDocumentId
+              - skipCustomer
+          description: "OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request)."
+        place:
+          type: string
+          nullable: true
+          enum:
+            - TO_ISSUE
+            - WITHOUT_DOCUMENT
+            - null
+          description: "WAITS: where the money waits."
+        why:
+          type: string
+          nullable: true
+          enum:
+            - LATER
+            - HELD
+            - FAILED
+            - SETUP_INCOMPLETE
+            - OFFER_OFF
+            - TAX_INVOICE_FIRST
+            - NO_DOCUMENT
+            - NOT_FOR_INVOICE
+            - NOT_ISSUABLE
+            - NO_CUSTOMER
+            - null
+        reason:
+          type: string
+          nullable: true
+          description: "WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...)."
+        canSkip:
+          type: boolean
+          nullable: true
+          description: "NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued."
+      required:
+        - state
+        - document
+        - offers
+        - place
+        - why
+        - reason
+        - canSkip
+      description: "MUT-1957: what happens next; always present since 1.431.0-mut1957 (this route never issues: OFFER or WAITS)."
     SettleReceivableRequest:
       type: object
       properties:
@@ -12662,6 +12766,9 @@ components:
           description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       additionalProperties: false
     ChequeInput:
       type: object
@@ -16796,6 +16903,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Cheque"
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the bundle (one receipt for the client's cheques), read from its first payment; always present since 1.431.0-mut1957."
       required:
         - bundleId
         - payments
@@ -16908,6 +17019,10 @@ components:
               type: integer
               minimum: 0
               exclusiveMinimum: true
+            next:
+              allOf:
+                - $ref: "#/components/schemas/NextStep"
+                - description: "MUT-1957: `received` only: what happens next (always present on a Received since 1.431.0-mut1957; a replay recomputes it)."
     CreateIncomeRequest:
       type: object
       properties:
@@ -16955,6 +17070,12 @@ components:
           description: When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.431.0-mut1957."
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - kind
         - amount
@@ -18582,6 +18703,9 @@ components:
             - number
             - forNumber
           description: "MUT-711 (ADR-273): an allocation number the business requested by hand on the Tax Authority site, for a document that needs one when MTB3A cannot request it. Saved with source MANUAL. The number is never reserved: if another document took `forNumber` first, 409 ALLOCATION_NUMBER_MOVED (`details.next`) and nothing is issued. 422 ALLOCATION_NOT_NEEDED for a document that needs none. Since 1.133.0-mut711."
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.431.0-mut1957."
         lines:
           type: array
           items:
@@ -20378,6 +20502,10 @@ components:
                 allOf:
                   - $ref: "#/components/schemas/IssuedDocumentBase"
                   - nullable: true
+              next:
+                allOf:
+                  - $ref: "#/components/schemas/NextStep"
+                  - description: "MUT-1957: held and refused items wait in To issue (WAITS, with the refusal in `reason`). Since 1.431.0-mut1957."
             required:
               - entry
               - status
@@ -20487,6 +20615,10 @@ components:
             - status
             - reason
             - document
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next; always present since 1.431.0-mut1957. `issue.status` stays for older clients."
       required:
         - receivable
         - payment
@@ -20508,6 +20640,9 @@ components:
           $ref: "#/components/schemas/CaptureSource"
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -20527,6 +20662,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.431.0-mut1957."
       required:
         - payment
         - receivables
@@ -20553,6 +20692,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/IssuedDocumentBase"
             - nullable: true
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for this entry."
       required:
         - receivableId
         - status
@@ -20591,6 +20734,9 @@ components:
           description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - customerId
         - currency
@@ -20611,6 +20757,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.431.0-mut1957."
       required:
         - payment
         - receivables
@@ -20633,6 +20783,9 @@ components:
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - allocations
       additionalProperties: false
