@@ -70,6 +70,9 @@ const senderOr = (n: Names, generic: string) => senderOf(n) || generic;
 /** Arabic and Hebrew: the name in a bidi isolate, so a Latin name's punctuation stays with it. */
 const rtlSender = (n: Names) => (senderOf(n) ? `\u2068${senderOf(n)}\u2069` : '');
 
+/** A bare name in a bidi isolate. */
+const rtlName = (name: string) => `\u2068${name.trim()}\u2069`;
+
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   // MUT-981 (epic MUT-977, copy deck MUT-979); MUT-1815 (Basel, 2026-12-12, overrides ADR-352): the office or accountant
@@ -117,6 +120,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: () => ({ title: AR_TITLE, body: 'أرسل أحد عملائك فترة جاهزة للمراجعة' }),
     en: () => ({ title: EN_TITLE, body: 'A client sent a period ready for review' }),
     he: () => ({ title: HE_TITLE, body: 'לקוח שלח תקופה מוכנה לבדיקה' }),
+  },
+  // MUT-1995 (ADR-563; copy MUT-1887): the employee's first name, `names.employee`; no name: the generic line.
+  form101_sent: {
+    ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} أرسل/ت نموذج 101` : 'وصل نموذج 101 جديد' }),
+    en: (_v, n) => ({ title: EN_TITLE, body: n.employee?.trim() ? `${n.employee.trim()} sent Form 101` : 'A new Form 101 arrived' }),
+    he: (_v, n) => ({ title: HE_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} שלח/ה טופס 101` : 'התקבל טופס 101 חדש' }),
   },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {

@@ -10545,3 +10545,13 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Built as (MUT-1988, API 1.434.0, analytics 2.156.0).** `count=only` answers a page with empty `items` and `count` (capped 9999), so generated clients keep one response type. The contract has no array or null type and reserves `surface`, so `list_filtered.kinds[]` is six `has_*` booleans, `segment` has a `none` value, `results` is `zero | one_to_nine | ten_plus`, the tile origin on `more_item_opened` and `quick_entry_completed` is `entry_point` (not `surface`), and `documents_list_filtered` gains `via` for the trigger (its `from` already names the list). Prisma `contains` does not escape `%` and `_`; the store escapes them.
 
 **Consequences.** Three routes gain additive query params (no breaking change; OpenAPI bumps). **Reversible:** the params are optional; turning `section_tools` off restores today's phone pages. **Cost:** org-scoped `ILIKE` scans; a `tech-debt` Task is filed if p95 passes 300 ms on a 10k-expense seed.
+
+## ADR-563: Form 101 sent: the owners hear it, with the employee's first name in the line (MUT-1995, epic MUT-1884; extends ADR-548 and ADR-531), 2026-12-14
+
+**Override log.** *What is extended:* ADR-548 d5 / ADR-352 (no names on the lock screen except the accountant-message kinds and `tax_details_reminder`) gain `form101_sent`: the employee's first name. *Why:* Basel, 2026-12-14 ("push should be fixed"), with the MUT-1887 copy "{first name} sent Form 101" the phone's MUT-1907 expects. Reversible: pass no `names` and the line is generic.
+
+1. **One kind, `form101_sent`**, through `EventPush` (ADR-531): same gate, same opt-out (the accountant-notices switch, the one switch the person has), quiet hours and budget skip, never held. Moment `push.form101_sent` (catalog 1.11.0).
+2. **To owners and co-owners** of the profile, once each (`pushOwnersOf`). Not to accountants: the phone's tap opens the owner's Employees screen.
+3. **`data` is ids only**: `profileId`, `employeeId`, `versionId`. The first name lives only in the line (`names.employee`), at send, in the person's locale (ar, en, he).
+4. **Sent after the lock** inside `Form101EmployeeService.lock`; a push failure never fails the send.
+

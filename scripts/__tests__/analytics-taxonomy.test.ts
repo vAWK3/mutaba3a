@@ -329,6 +329,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.155.0': '10fc3bcb57985fbe9da8280d4be778ecd160a2da6fd2721614cdd0c8b944dccb',
   // MUT-1988 (epic MUT-1986, ADR-562): section_add_opened, list_filtered, expenses_tab_opened (phone); more_item_opened and quick_entry_completed gain entry_point and choose_photo; documents_list_filtered gains has_period, has_range, has_payer, via.
   '2.156.0': '36ff903cf2c38f8b3e74b302de7ce63857fb47a567f2778faef89a04e435bd90',
+  // MUT-1995: push_form101_sent joins the moment enum on moment_shown and moment_answered.
+  '2.157.0': '797614d1e7194e1d610cf2bbd5550f1590c41573b099d91221151aba5ce07fed',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

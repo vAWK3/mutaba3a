@@ -167,9 +167,11 @@ the budget, and period-status `reminderDefaults.caps` reads `MOMENTS_PUSH_PER_*`
 
 ## Event pushes (MUT-617, ADR-531)
 
-Four server pushes for what the phone can't know offline, each a catalog moment: `push.receipts_ready` (service), `push.accountant_accepted`,
+Four server pushes (a fifth, `push.form101_sent`, MUT-1995 below) for what the phone can't know offline, each a catalog moment: `push.receipts_ready` (service), `push.accountant_accepted`,
 `push.receipts_asked` and `push.period_ready` (accountant). They go through `server/src/push/event-push.ts`, which skips (and never holds) an
 event when push is off, the operator switched the moment off, the person's own switch is off (receipts: Reminders › Receipts; the other three:
 the accountant-notices mail category), it is quiet hours (21:00–08:30), a receipts push meets a day off or a fixed best time, or the per-day push
 budget (local and server pushes together) is spent. `GET /v1/me/moments/push-plan` lists `serverPushesSent` (last 48 hours) and each push carries
 `data.replaces`, so the phone drops its own reminder for the same thing.
+
+`push.form101_sent` (MUT-1995, ADR-563, accountant class, same gate and switch): an employee sent Form 101, to each owner and co-owner of the profile. The line carries the employee's first name ("{first name} sent Form 101"); `data` is ids only (`profileId`, `employeeId`, `versionId`).

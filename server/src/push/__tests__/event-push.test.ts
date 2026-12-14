@@ -144,3 +144,21 @@ describe('the four event push lines (MUT-617)', () => {
     }
   });
 });
+
+describe('form101_sent copy (MUT-1995, ADR-563)', () => {
+  it('prints the first name in each language, the generic line without one', () => {
+    expect(renderPush('form101_sent', {}, 'en', { employee: 'Lina' }).body).toBe('Lina sent Form 101');
+    expect(renderPush('form101_sent', {}, 'en').body).toBe('A new Form 101 arrived');
+    expect(renderPush('form101_sent', {}, 'ar', { employee: 'لينا' }).body).toContain('لينا');
+    expect(renderPush('form101_sent', {}, 'he', { employee: 'לינה' }).body).toContain('טופס 101');
+    expect(renderPush('form101_sent', {}, 'he').body).toBe('התקבל טופס 101 חדש');
+  });
+
+  it('goes through the gate like the other event pushes: sent once with the name only in the line', async () => {
+    const { user, sender, eventPush } = await seeded();
+    const result = await eventPush.send(user.id, 'form101_sent', { eventKey: 'v1', data: { profileId: 'p', employeeId: 'e', versionId: 'v1' }, names: { employee: 'Lina' } }, NOON);
+    expect(result).toEqual({ status: 'sent' });
+    expect(sender.deliveries[0]).toMatchObject({ body: 'Lina sent Form 101', data: { kind: 'form101_sent', profileId: 'p', employeeId: 'e', versionId: 'v1' } });
+    expect(Object.keys(sender.deliveries[0]!.data).sort()).toEqual(['employeeId', 'kind', 'profileId', 'versionId']);
+  });
+});
