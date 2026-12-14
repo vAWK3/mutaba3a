@@ -302,6 +302,8 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     lapsePasskeyPromptHide(email);
     // The trial step shown a moment ago spent today's in-app moment; thirty days on, the ledger has aged too.
     ageMomentLedger(email);
+    // One interrupting moment per tab (a reload keeps it): the visit thirty days on is a new tab.
+    await page.evaluate(() => sessionStorage.removeItem('mut-moment-tab'));
     await page.reload();
     await expect(suggestion(page)).toBeVisible();
     await expect(suggestion(page).getByText('Your password still works.')).toBeVisible();
