@@ -384,7 +384,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -442,8 +442,11 @@ const toSignImage = (row: { id: string; organizationId: string; contentType: str
  * treated as having none of its scopes rather than some of them.
  */
 /** MUT-1448: the month a Needs receipt row lists under: its statement's, else that of its own date (alias `e`, `c` = bank_statement_confirms). */
-function toAllocationHold(row: { id: string; organizationId: string; requestKey: string; docType: string; currency: string; documentDate: string; grossMinor: bigint; customerName: string | null; message: string | null; status: string; requestedByUserId: string | null; decidedByUserId: string | null; decidedVia: string | null; decidedAt: Date | null; createdAt: Date }): AllocationHoldRecord {
-  return { ...row, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'] };
+function toAllocationHold(row: { id: string; organizationId: string; requestKey: string; docType: string; currency: string; documentDate: string; grossMinor: bigint; customerName: string | null; message: string | null; status: string; requestedByUserId: string | null; decidedByUserId: string | null; decidedVia: string | null; decidedAt: Date | null; createdAt: Date; entryKind: string | null; entryId: string | null; shareOf: string | null }): AllocationHoldRecord {
+  const { entryKind, entryId, shareOf, ...rest } = row;
+  // MUT-2004: holds written before have no entry.
+  const entry = entryKind && entryId ? { kind: entryKind as 'owed' | 'received', id: entryId, shareOf } : null;
+  return { ...rest, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'], entry };
 }
 
 const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
@@ -2417,7 +2420,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     // MUT-1952: the same, for a held issue: this.prisma is its own connection, so the hold outlives the issue's rollback.
     saveAllocationHold: async (hold, at) => {
-      await this.prisma.allocationHold.createMany({ data: [{ ...hold, status: 'HELD', createdAt: at }], skipDuplicates: true });
+      const { entry, ...fields } = hold;
+      await this.prisma.allocationHold.createMany({ data: [{ ...fields, entryKind: entry?.kind ?? null, entryId: entry?.id ?? null, shareOf: entry?.shareOf ?? null, status: 'HELD', createdAt: at }], skipDuplicates: true });
       return toAllocationHold(await this.prisma.allocationHold.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: hold.organizationId, requestKey: hold.requestKey } } }));
     },
     allocationHold: async (organizationId, requestKey) => {
@@ -2426,6 +2430,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     allocationHolds: async (organizationId, statuses, limit) =>
       (await this.prisma.allocationHold.findMany({ where: { organizationId, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
+    openHoldsForEntries: async (organizationId, entryIds) =>
+      entryIds.length === 0 ? [] : (await this.prisma.allocationHold.findMany({ where: { organizationId, entryId: { in: [...entryIds] }, status: { in: [...OPEN_ALLOCATION_HOLD_STATUSES] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })).map(toAllocationHold),
     decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
       const changed = await this.prisma.allocationHold.updateMany({ where: { organizationId, requestKey, status: { in: [...from] } }, data: { status: to, ...(decision ? { decidedByUserId: decision.byUserId, decidedVia: decision.via, decidedAt: at } : {}) } });
       if (changed.count === 0) return null;

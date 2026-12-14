@@ -379,7 +379,7 @@ import type {
   PartnerEventRepository,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -2523,7 +2523,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     saveAllocationHold: async (hold, at) => {
       const key = `${hold.organizationId}:${hold.requestKey}`;
-      const kept = this.allocationHolds.get(key) ?? { ...hold, id: randomUUID(), status: 'HELD' as const, decidedByUserId: null, decidedVia: null, decidedAt: null, createdAt: at };
+      const kept = this.allocationHolds.get(key) ?? { ...hold, entry: hold.entry ? { ...hold.entry } : null, id: randomUUID(), status: 'HELD' as const, decidedByUserId: null, decidedVia: null, decidedAt: null, createdAt: at };
       this.allocationHolds.set(key, kept);
       return { ...kept };
     },
@@ -2536,6 +2536,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((h) => h.organizationId === organizationId && statuses.includes(h.status))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
+        .map((h) => ({ ...h })),
+    openHoldsForEntries: async (organizationId, entryIds) =>
+      [...this.allocationHolds.values()]
+        .filter((h) => h.organizationId === organizationId && h.entry !== null && entryIds.includes(h.entry.id) && OPEN_ALLOCATION_HOLD_STATUSES.includes(h.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .map((h) => ({ ...h })),
     decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
       const key = `${organizationId}:${requestKey}`;

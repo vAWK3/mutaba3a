@@ -8309,8 +8309,16 @@ export interface AllocationHoldRecord {
   decidedVia: 'OWNER' | 'ACCOUNTANT' | null;
   decidedAt: Date | null;
   createdAt: Date;
+  /** MUT-2004: the entry the held issue was for (Issue all, a payment's documents, the drawer from an entry); null for an issue from no entry and for holds written before. */
+  entry: AllocationHoldEntry | null;
 }
-export type AllocationHoldInput = Omit<AllocationHoldRecord, 'id' | 'createdAt' | 'status' | 'decidedByUserId' | 'decidedVia' | 'decidedAt'>;
+/** MUT-2004: an entry as the API names it (`fromEntry`): an Owed or a Received, and a lump sum's share (the Owed it pays). */
+export interface AllocationHoldEntry {
+  kind: 'owed' | 'received';
+  id: string;
+  shareOf: string | null;
+}
+export type AllocationHoldInput = Omit<AllocationHoldRecord, 'id' | 'createdAt' | 'status' | 'decidedByUserId' | 'decidedVia' | 'decidedAt' | 'entry'> & { entry?: AllocationHoldEntry | null };
 
 /** MUT-572: what asking for an allocation number came to. `allocated` carries the 9 digits printed on the document. */
 export type AllocationOutcome =
@@ -8462,6 +8470,8 @@ export interface IssuingRepository {
   allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
   /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
   allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /** MUT-2004: the open holds (OPEN_ALLOCATION_HOLD_STATUSES) of these entries (by entry id, any kind or share), newest first. */
+  openHoldsForEntries(organizationId: string, entryIds: readonly string[]): Promise<AllocationHoldRecord[]>;
   /**
    * MUT-1952: moves a hold to `to` only while it is in one of `from` (one guarded statement, never read then write); the new row,
    * or null when it was not in `from` (someone decided first) or does not exist. `decision` names who decided and when; left out (the owner's
