@@ -1,0 +1,68 @@
+app: portal
+area: business-details
+title: Business details (تفاصيل المصلحة), read first and edited one group at a time
+tier: secondary
+# MUT-1948 (option B, Basel 2026-12-14): four groups (name, business type, numbers, address), each with its own Edit; a group
+# with a gap opens by itself; one summary names what issuing lacks; the type is one menu row; the income-tax track's (i)
+# opens the Tax Authority's page. The address is the profile's (ONE_BUSINESS_IDENTITY, MUT-1964).
+paths:
+  - src/hosted/components/TaxIdentityForm.tsx
+  - src/hosted/components/BusinessDetailsDrawer.tsx
+  - src/hosted/components/IdentityFacts.tsx
+  - src/hosted/components/OfficialInfoLink.tsx
+  - src/hosted/components/RadioCards.tsx
+  - src/hosted/components/BusinessTypeChoice.tsx
+  - src/hosted/data/identityGroups.ts
+  - src/hosted/data/identityFactRows.ts
+  - src/hosted/data/taxAuthorityLinks.ts
+  - src/hosted/data/taxIdentityRules.ts
+features:
+  - id: business-details-layout
+    title: Business details reads as groups; a licensed dealer's address is filled in its group and the values read back (MUT-1948)
+    tier: secondary
+    tickets: [MUT-1948]
+    steps:
+      - Open Business details on desktop
+      - Fill the street and city of the address group, which opened by itself, and press Save
+      - Edit Business type, then Cancel
+    expect:
+      - Name, Business type, Numbers and Address read as facts with the ID masked, and Save shows only while a group is open
+      - PATCH /v1/profiles carries the address with If-Match
+      - The type is one menu row and the saved address reads back
+  - id: business-details-type-switch
+    title: Switching the business type redraws the numbers in place and keeps what was typed (MUT-1948)
+    tier: secondary
+    tickets: [MUT-1948]
+    steps:
+      - Edit Numbers and type the ID number, then Edit Business type and choose Company
+      - Switch back to Licensed dealer
+    expect:
+      - The company number appears in place, the ID number and the track hide
+      - The ID number typed earlier is still there
+  - id: business-details-missing-summary
+    title: One summary names what issuing lacks, and filling a field takes it out (MUT-1948)
+    tier: secondary
+    tickets: [MUT-1948]
+    steps:
+      - Open Business details of a profile with no ID number and no address
+      - Fill the ID number
+    expect:
+      - One line reads To issue documents, add the ID number and the address, with no mark on any field
+      - The ID number leaves the summary
+  - id: business-details-narrow
+    title: Business details at 375 px has no horizontal scroll (MUT-1948)
+    tier: secondary
+    tickets: [MUT-1948]
+    steps:
+      - Open Business details at 375 px, then open the type
+    expect:
+      - No horizontal scroll, every control reachable
+  - id: business-details-track-links
+    title: The income-tax track has no explainer line and each choice links to the Tax Authority's page (MUT-1948)
+    tier: secondary
+    tickets: [MUT-1948]
+    steps:
+      - Edit Business type of a licensed dealer
+    expect:
+      - No explainer line under Regular or Small business
+      - Each choice has an (i) link to its gov.il page that opens in a new tab

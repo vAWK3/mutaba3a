@@ -106,7 +106,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ProfileEditForm.tsx': { ltr: 2, auto: 1 }, // IANA timezone and the bill terms' day count (digits); the name input (D)
   'src/hosted/components/ClientBusinessDetails.tsx': { ltr: 3, auto: 3 }, // MUT-642: the VAT number (B); the address, often Hebrew in an en/ar page (D). MUT-1411: + the Details card's email and phone (B) and the name (D)
   // MUT-646: the invoicing setup. Numbers, phone and email (B); names, addresses, bank details and footer, in any script (D)
-  'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 6, auto: 5 },
+  'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 9, auto: 5 }, // MUT-1964: the contacts step's phone, email and website
   // MUT-646: the letterhead reads in the document's language, not the portal's: English left to right, Hebrew and Arabic right to left
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
   // MUT-1615: the signer name is typed in the language of the name
@@ -122,7 +122,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/issuing/ShekelEquivalent.tsx': { auto: 1 }, // MUT-1868: the rate row mixes a word, digits and a date
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
   'src/hosted/components/SendDocumentDrawer.tsx': { ltr: 2 }, // MUT-1411: the address to send to (B)
-  'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 2, auto: 2 }, // MUT-1412: registration numbers (B) and names (D) in the read view
+  'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the client number input and the notes (the read view's rows are IdentityFacts since MUT-1948)
   'src/hosted/pages/client-books/ClientDrawer.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the drawer's numbers (B) and names (D)
   'src/hosted/pages/client-books/ClientNumbers.tsx': { ltr: 2 }, // MUT-1412: the ranges' bounds (B)
   'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 2, auto: 4 }, // MUT-662: + the cancel reason (D). MUT-1589: the document page (layout B) repeats the client name (D), the cancel reason (D) and the allocation number (B) in its facts and rail
@@ -150,7 +150,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/sharing/NewShareLinkDrawer.tsx': { ltr: 2 }, // MUT-561: the PIN field and the link's URL
   'src/hosted/components/ProfileCreateDrawer.tsx': { auto: 1 }, // the name input (D)
   'src/hosted/pages/client-books/DeskCells.tsx': { auto: 1 }, // MUT-1408: the matched value under a client's name (D)
-  'src/hosted/components/TaxIdentityForm.tsx': { auto: 1, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction
+  'src/hosted/components/TaxIdentityForm.tsx': { auto: 3, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction. MUT-1948: the street and city inputs (D)
+  'src/hosted/components/IdentityFacts.tsx': { ltr: 1, auto: 1 }, // MUT-1948: numbers read left to right, names by their own script
   'src/hosted/components/BusinessTypePrompt.tsx': { auto: 1 }, // MUT-1409: the profile's name on the Home card (D)
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
   'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 2 }, // MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text

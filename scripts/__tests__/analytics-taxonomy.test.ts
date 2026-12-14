@@ -321,6 +321,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.151.0': '41d7f52b720badfa232cd3ad6a395bac3da729020da2e69e9b429fe062a34e16',
   // MUT-1966 (MUT-1951, epic MUT-566): allocation_skipped_shown, issue_client_form_opened, issue_client_form_closed; document_issued gains allocation_skipped; customer_saved gains opened_from.
   '2.152.0': '8bef567a14fe69c74dd7acc5ae07f7a8fef53749aea66a4a4862655051d529d3',
+  // MUT-1964 (MUT-1949, epic MUT-566): invoicing_identity_shown, invoicing_identity_change_opened (Invoicing step 1 reads the business details).
+  '2.153.0': '79d42692f0f6e543abe1d6fb0634b07cc674dc9183749166e0cf046cd6bdc054',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -663,6 +665,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_group_created: ['portal'],
       bill_created: ['portal'],
       invoicing_setup_completed: ['portal'],
+      // MUT-1964 (contract 2.153.0): Invoicing step 1 reads the business details.
+      invoicing_identity_change_opened: ['portal', 'ios', 'android'],
+      invoicing_identity_shown: ['portal', 'ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],

@@ -20,7 +20,7 @@ import { documentLookOn, isAccentKey } from './letterheadAccents';
 import { UniformFileExport } from './UniformFileExport';
 import { MalafatInvoicing } from './MalafatInvoicing';
 import { isManagedInMalafat, onMalafatFirm } from '../../data/malafatFirm';
-import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
+import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepTitleKey, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
@@ -193,7 +193,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
 
   return (
     <div className={showPdf ? 'hp-setup-columns hp-setup-columns--look' : 'hp-setup-columns'}>
-      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} onPick={go} />}
+      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} onPick={go} identityOn={setup.identity !== undefined} />}
       <section className="hp-setup-panel" aria-labelledby="hp-setup-step-title">
         <p className="hp-setup-progress" role="status" data-testid="setup-progress">
           {t('hosted.invoicing.progress', { done: String(done.size) })}
@@ -203,7 +203,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
           {t('hosted.invoicing.stepOf', { n: String(n) })} · {t(REQUIRED_STEPS.has(current) ? 'hosted.invoicing.required' : 'hosted.invoicing.optional')}
           {done.has(current) && ` · ${t('hosted.invoicing.complete')}`}
         </p>
-        <h2 id="hp-setup-step-title">{t(`hosted.invoicing.steps.${current}`)}</h2>
+        <h2 id="hp-setup-step-title">{t(stepTitleKey(current, setup))}</h2>
         {!writable ? (
           <p className="hp-muted">{t('hosted.invoicing.readOnly')}</p>
         ) : current === 'details' ? (
@@ -241,7 +241,7 @@ function Status({ setup }: { setup: IssuingSetup }) {
       </div>
     );
   }
-  const steps = setup.missing.map((m) => t(`hosted.invoicing.steps.${m === 'DETAILS' ? 'details' : 'numbering'}`)).join(' · ');
+  const steps = setup.missing.map((m) => t(stepTitleKey(m === 'DETAILS' ? 'details' : 'numbering', setup))).join(' · ');
   return (
     <p className="hp-setup-blocked" data-testid="setup-blocked">
       {t('hosted.invoicing.blocked', { steps })}

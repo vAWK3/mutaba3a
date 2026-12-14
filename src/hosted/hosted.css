@@ -3471,6 +3471,28 @@ div.hp-msg-row-main { cursor: default; }
 .hp-msg-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-inline-size: 3ch; }
 .hp-number-input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
+/* MUT-1948 (option B): Business details reads first and edits one group at a time. A readable column, short number fields, the type's numbers redrawn in place. */
+.hp-tax-identity-form { display: grid; gap: var(--space-5); max-inline-size: 680px; }
+.hp-identity-read { display: grid; gap: var(--space-5); }
+.hp-identity-group { display: grid; gap: var(--space-3); padding-block-end: var(--space-4); border-block-end: 1px solid var(--divider); }
+.hp-identity-group:last-child { border-block-end: 0; padding-block-end: 0; }
+.hp-identity-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-identity-group-title { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.hp-identity-fields { display: grid; gap: var(--space-3); }
+.hp-identity-fields .hp-number-input { max-inline-size: 220px; }
+.hp-identity-fields .hp-street-input { max-inline-size: 340px; }
+.hp-identity-fields .hp-city-input { max-inline-size: 220px; }
+.hp-identity-summary { margin: 0; color: var(--text-secondary); }
+.hp-info-link { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 44px; min-block-size: 44px; color: var(--text-secondary); border-radius: var(--radius-md); }
+.hp-info-link:hover { color: var(--text-primary, inherit); }
+.hp-info-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-type-card-row { display: flex; align-items: center; gap: var(--space-1); }
+.hp-type-card-row > .hp-type-card { flex: 1; min-inline-size: 0; }
+@media (prefers-reduced-motion: no-preference) { .hp-identity-fields { animation: hp-identity-in 200ms var(--ease-spring, ease-out); } }
+@media (prefers-reduced-motion: reduce) { .hp-identity-fields { animation: hp-identity-fade 200ms linear; } }
+@keyframes hp-identity-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes hp-identity-fade { from { opacity: 0; } to { opacity: 1; } }
+
 /* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
 .hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }

@@ -12,6 +12,8 @@ export interface RadioCardOption<T extends string> {
   note?: string;
   /** MUT-665: a small drawing at the card's start (the statement layout glyphs); decoration, the label carries the meaning. */
   art?: ReactNode;
+  /** MUT-1948: a link or control beside the card (an official-page (i)). Outside the label, so pressing it never picks the card. */
+  aside?: ReactNode;
 }
 
 export interface RadioCardsProps<T extends string> {
@@ -32,7 +34,7 @@ export function RadioCards<T extends string>({ name, options, value, onChange, l
     <div className="hp-type-cards" role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
       {options.map((option) => {
         const off = disabled?.value === option.value;
-        return (
+        const card = (
           <label key={option.value} className={`hp-type-card ${value === option.value ? 'hp-type-card-on' : ''} ${off ? 'hp-type-card-off' : ''}`}>
             <input type="radio" name={name} value={option.value} checked={value === option.value} disabled={off} onChange={() => onChange(option.value)} />
             {option.art && <span className="hp-type-card-art">{option.art}</span>}
@@ -41,6 +43,14 @@ export function RadioCards<T extends string>({ name, options, value, onChange, l
               {(off ? disabled.reason : option.note) && <span className="hp-type-card-seed">{off ? disabled.reason : option.note}</span>}
             </span>
           </label>
+        );
+        return option.aside ? (
+          <div key={option.value} className="hp-type-card-row">
+            {card}
+            {option.aside}
+          </div>
+        ) : (
+          card
         );
       })}
     </div>

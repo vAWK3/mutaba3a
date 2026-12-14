@@ -54,6 +54,7 @@ import { formatInstant } from '../format/dates';
 import { PlanLimitNotice, UpgradeTo, UpgradeToSolo } from './PlanLimitNotice';
 import { LeftLine } from './StarterPlan';
 import { isTwoFactorRefusal } from '../twoFactor/twoFactor';
+import { stepTitleKey } from '../pages/invoicing/setupSteps';
 
 /**
  * MUT-570 (direction B, P1/P2/P4): issue a tax invoice, invoice-receipt, receipt or credit note from a drawer over the
@@ -636,7 +637,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     >
       {closed ? (
         <div className="hp-issue-blocked" role="status" data-testid="issue-blocked">
-          <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => m === 'TAX_IDENTITY' ? t('hosted.taxIdentity.title') : t(`hosted.invoicing.steps.${m === 'DETAILS' ? 'details' : 'numbering'}`)).join(' · ') })}</p>
+          <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => m === 'TAX_IDENTITY' ? t('hosted.taxIdentity.title') : t(stepTitleKey(m === 'DETAILS' ? 'details' : 'numbering', setup.data!))).join(' · ') })}</p>
           <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`}>
             {t('hosted.issue.openSetup')}
           </Link>
