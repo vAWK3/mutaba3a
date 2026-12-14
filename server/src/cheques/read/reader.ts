@@ -4,11 +4,12 @@ import type { AttachmentStorage } from '../../attachments/storage.js';
 import { ApiError } from '../../errors.js';
 import { formatMoney, type Currency } from '../../money.js';
 import { loadReceiptAiGate, receiptAiGate } from '../../receipts/ai/gate.js';
+import { noteAiLimitReached, type AiLimitEvents } from '../../receipts/ai/limit-reached.js';
 import type { ReceiptAiModel } from '../../receipts/ai/model.js';
 import { OcrReadError, type OcrClient } from '../../receipts/ocr-client.js';
 import { scanLimitError } from '../../expenses/receipts-compose.js';
 import type { LedgerStore, Organization, UsageStamp } from '../../repositories/ports.js';
-import { hardCapOf } from '../../usage/caps.js';
+import { hardCapOf, weekCapOf } from '../../usage/caps.js';
 import { usageEvent } from '../../usage/event.js';
 import { classifyDirection, DIRECTION_THRESHOLDS, type DirectionThresholds, type ReadDirection } from './direction.js';
 import { extractCheque, missingRequired, type ChequeFieldName, type ChequeFields } from './extract.js';
@@ -46,6 +47,8 @@ export interface ChequeReadDeps {
   model: ReceiptAiModel | null;
   thresholds?: DirectionThresholds;
   now: () => Date;
+  /** MUT-1647: where `ai_read_limit_reached` goes (once per payer per window); absent = not noted. */
+  limitEvents?: AiLimitEvents;
 }
 
 export interface ChequeReadInput {
@@ -64,6 +67,8 @@ export interface ChequeReadResult {
   imageFileId: string;
   fields: ChequeFields;
   aiRead: boolean;
+  /** MUT-1647: the AI fallback was not asked because the payer's AI reads for the week or month are used up; null otherwise (never says "not opted in": the client knows `receiptAi.on`). */
+  aiSkipped: 'limit' | null;
   /** MUT-1827: nothing of the cheque's printed line (number, bank, branch, account) was read: the photo is not a cheque (a receipt). */
   notCheque: boolean;
   direction: ReadDirection;
@@ -93,25 +98,38 @@ function filled(ocr: ChequeFields, ai: ChequeFields): ChequeFields {
   return { ...ai, ...ocr };
 }
 
-async function aiFill(deps: ChequeReadDeps, input: ChequeReadInput, stamp: UsageStamp, readId: string): Promise<ChequeFields | null> {
+/** What the AI fallback did for a cheque: its fields, or none, and whether the limit (not consent or an error) is why. */
+interface AiFillResult {
+  fields: ChequeFields | null;
+  skipped: 'limit' | null;
+}
+
+async function aiFill(deps: ChequeReadDeps, input: ChequeReadInput, stamp: UsageStamp, readId: string): Promise<AiFillResult> {
   const { model, ocr, store } = deps;
-  if (!model?.readCheque) return null;
+  const none: AiFillResult = { fields: null, skipped: null };
+  if (!model?.readCheque) return none;
+  const at = deps.now();
+  const limited = async (window: 'week' | 'month'): Promise<AiFillResult> => {
+    await noteAiLimitReached({ store, events: deps.limitEvents }, { organization: input.organization, window, now: at });
+    return { fields: null, skipped: 'limit' };
+  };
   // MUT-1647: the AI reads the photo only for an uploader who turned AI reading on (the receipts' consent, the same
   // gate); not opted in = nothing sent, nothing counted. The model is present only while RECEIPT_AI is on.
-  const verdict = receiptAiGate(await loadReceiptAiGate(store, { organization: input.organization, uploaderUserId: input.userId }, deps.now(), true));
-  if (!verdict.ok && verdict.reason !== 'cap') return null;
-  // The AI read counts against the payer's AI-read cap first; at the cap nothing is sent (the fields stay empty).
+  const verdict = receiptAiGate(await loadReceiptAiGate(store, { organization: input.organization, uploaderUserId: input.userId }, at, true));
+  if (!verdict.ok) return verdict.reason === 'cap' ? limited(verdict.window) : none;
+  // The AI read counts against both of the payer's windows first (the month and the calendar week, one transaction);
+  // at the cap nothing is sent (the fields stay empty).
   const cap = hardCapOf(stamp.plan, 'AI_READS', stamp.caps, stamp.limits) ?? 0;
-  const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'FILL', entityKey: readId, organizationId: input.organization.id }, deps.now()), cap);
-  if (counted.kind === 'cap_reached') return null;
+  const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'FILL', entityKey: readId, organizationId: input.organization.id }, at), cap, weekCapOf(stamp.plan, 'AI_READS', stamp.limits));
+  if (counted.kind === 'cap_reached') return limited(counted.window);
   try {
     const image = (await ocr.read({ body: input.bytes, contentType: input.mimeType, hint: 'photo', aiImage: 'only' })).aiImage;
-    if (!image) return null;
-    return await model.readCheque({ image });
+    if (!image) return none;
+    return { fields: await model.readCheque({ image }), skipped: null };
   } catch (err) {
     // A failed AI read, whatever threw it, leaves the OCR read as it is: the person types the rest (never an error to them).
     void err;
-    return null;
+    return none;
   }
 }
 
@@ -173,10 +191,12 @@ export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInp
 
   const missing: ChequeFieldName[] = missingRequired(fields);
   let aiRead = false;
+  let aiSkipped: 'limit' | null = null;
   if (missing.length > 0) {
     const ai = await aiFill(deps, input, stamp, readId);
-    if (ai) {
-      fields = filled(fields, ai);
+    aiSkipped = ai.skipped;
+    if (ai.fields) {
+      fields = filled(fields, ai.fields);
       aiRead = true;
     }
   }
@@ -185,7 +205,7 @@ export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInp
   const verdict = classifyDirection(fields, own, deps.thresholds ?? DIRECTION_THRESHOLDS);
   // A cheque of the profile's own is paid out, not owed in: no customer to suggest for it.
   const match = verdict.direction === 'ISSUED' ? NO_MATCH : await suggestMatch(store, input.organization.id, fields);
-  return { readId, imageFileId, fields, aiRead, notCheque: readsAsNotCheque(fields), direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
+  return { readId, imageFileId, fields, aiRead, aiSkipped, notCheque: readsAsNotCheque(fields), direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
 }
 
 /** The wire's `fields` and `confidence`: strings or null, per field. */

@@ -193,16 +193,23 @@ describe('MUT-507 slice 6: the inbox AI fallback reads what OCR left empty', () 
     expect(await t.aiReads()).toBe(0);
   });
 
-  it('a Starter plan never calls the model: nothing is asked for, marked or counted', async () => {
+  it('MUT-1647: a Starter plan reads like the paid ones, 3 a week: the model is called and counted, the fourth that week is not asked for', async () => {
     const t = await setup({ tier: null });
     const organization = (await t.store.organizations.getById(t.org.id))!;
     expect((await loadReceiptAiGate(t.store, { organization, uploaderUserId: t.user.id }, NOW, true)).plan).toBe('starter');
-    const { id } = await t.uploaded();
-    expect(await t.reader.readOne(id)).toBe('done');
-    expect(await t.item(id)).toMatchObject({ readStatus: 'DONE', aiReadStatus: 'NONE' });
-    expect(t.aiAsked()).toEqual([]);
-    expect(t.model.calls).toHaveLength(0);
-    expect(await t.aiReads()).toBe(0);
+    for (let i = 0; i < 3; i += 1) {
+      const { id } = await t.uploaded();
+      expect(await t.reader.readOne(id)).toBe('done');
+      expect(await t.item(id)).toMatchObject({ readStatus: 'DONE', aiReadStatus: 'PENDING' });
+      expect(await t.reader.readAi(id)).toBe('done');
+    }
+    expect(t.model.calls).toHaveLength(3);
+    expect(await t.aiReads()).toBe(3);
+    const { id: fourth } = await t.uploaded();
+    expect(await t.reader.readOne(fourth)).toBe('done');
+    expect(await t.item(fourth)).toMatchObject({ readStatus: 'DONE', aiReadStatus: 'NONE' });
+    expect(t.model.calls).toHaveLength(3);
+    expect(await t.aiReads()).toBe(3);
   });
 
   it('not opted in: nothing is asked for and nothing is sent', async () => {

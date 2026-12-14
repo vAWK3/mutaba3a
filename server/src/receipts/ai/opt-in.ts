@@ -9,8 +9,8 @@ import { aiAvailableFrom, loadProfileEntitlements } from './view.js';
  * MUT-1013 (epic MUT-1006): turning AI receipt reading on and off, and the review offer's two answers.
  *
  *  - On records the consent time and the current consent version, with `user.receipt_ai_changed` in every profile the
- *    person belongs to; off clears both. Only for a person one of whose profiles is on Solo, Business or Firm
- *    (403 PLAN_REQUIRED otherwise; turning off is always allowed), and who said yes to the current `receipt_ai`
+ *    person belongs to; off clears both. Only for a person one of whose profiles is on a plan with AI reads: Starter,
+ *    Solo, Business or Firm (MUT-1647; 403 PLAN_REQUIRED otherwise; turning off is always allowed), and who said yes to the current `receipt_ai`
  *    agreement (MUT-1253, 409 AI_AGREEMENT_REQUIRED otherwise; checked before `readFirst` and the backfill, so
  *    nothing is read or claimed without it).
  *  - From the offer, `readFirst` names the receipt the offer was on: it must be the person's own To-review receipt
@@ -65,7 +65,7 @@ export async function setReceiptAi(deps: { sessionStore: Pick<LedgerStore, 'user
   }
 
   if (!aiAvailableFrom((await loadProfileEntitlements(store, userId, now)).flatMap((p) => (p.entitlement ? [p.entitlement] : [])))) {
-    throw new ApiError('PLAN_REQUIRED', 'AI reading comes with Solo, Business or Firm');
+    throw new ApiError('PLAN_REQUIRED', 'AI reading needs a plan with AI reads');
   }
   if (!acceptedCurrent(await sessionStore.consents.answersOf(userId), RECEIPT_AI_AGREEMENT_ID)) {
     throw new ApiError('AI_AGREEMENT_REQUIRED', 'Agree to AI reading first (PUT /v1/me/consents/receipt_ai)');
@@ -101,8 +101,10 @@ async function ownToReview(store: OptInStore, userId: string, receiptId: string)
 }
 
 /**
- * In order, the receipts each payer still has AI reads for this month (and whose profile reads with AI at all). The
- * reader counts each read atomically when it runs; this only keeps the backfill from asking for more than fits.
+ * In order, the receipts each payer still has AI reads for this month and this week, whichever room is smaller (and
+ * whose profile reads with AI at all): a Starter first turn-on asks for at most the week's 3 (MUT-1647, Basel
+ * 2026-12-14). The reader counts each read atomically when it runs; this only keeps the backfill from asking for more
+ * than fits.
  */
 async function withinCaps(store: OptInStore, receipts: readonly ExpenseReceiptRecord[], now: Date): Promise<string[]> {
   const left = new Map<string, number>();
@@ -113,7 +115,7 @@ async function withinCaps(store: OptInStore, receipts: readonly ExpenseReceiptRe
       const organization = await store.organizations.getById(receipt.organizationId);
       // The opt-in was just recorded: only the plan and the cap can refuse here.
       const gate = organization ? await loadReceiptAiGate(store, { organization, uploaderUserId: null }, now, true) : null;
-      const room = gate && gate.limit !== null && RECEIPT_AI_PLANS.has(gate.plan) ? Math.max(0, gate.limit - gate.used) : 0;
+      const room = gate && gate.limit !== null && RECEIPT_AI_PLANS.has(gate.plan) ? Math.max(0, Math.min(gate.limit - gate.used, gate.weekLimit != null ? gate.weekLimit - (gate.weekUsed ?? 0) : Infinity)) : 0;
       payerOf.set(receipt.organizationId, gate?.subjectKey ?? null);
       if (gate && !left.has(gate.subjectKey)) left.set(gate.subjectKey, room);
     }

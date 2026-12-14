@@ -257,14 +257,28 @@ describe('MUT-1009 nothing is sent without the gate', () => {
     expect(h.model.calls).toEqual([]);
   });
 
-  it('at the cap when the OCR read ends: not asked for', async () => {
+  it('at the cap when the OCR read ends: not asked for; the receipt is marked skipped for the limit (MUT-1647 R1)', async () => {
     const { h, orgId, as } = await setup();
     const organization = (await h.store.organizations.getById(orgId))!;
     for (let i = 0; i < 100; i += 1) expect(await meterAiRead(h.store, { organization, receiptId: `other-${i}`, detail: 'FILL' }, h.clock.now)).toBe('counted');
     const done = await upload(h, as, TOTAL_ONLY);
     await h.dispatcher.idle();
     expect(h.model.calls).toEqual([]);
-    expect((await stored(h, orgId, done.id)).aiReadStatus ?? 'NONE').toBe('NONE');
+    expect(await stored(h, orgId, done.id)).toMatchObject({ aiReadStatus: 'SKIPPED', aiReadFailReason: 'cap' });
+    expect((await wire(h, as, done.id)).aiSkipped).toBe('limit');
+  });
+
+  it('MUT-1647 R2/R3: with room left, or for a person who never opted in, aiSkipped is null', async () => {
+    const { h, orgId, as } = await setup();
+    h.model.answers.primary = async (input) => answer('primary', { date: ai(input.receivedOn), vendorName: ai('Cafe Yafa') })(input);
+    const done = await upload(h, as, TOTAL_ONLY);
+    await h.dispatcher.idle();
+    expect(await stored(h, orgId, done.id)).toMatchObject({ aiReadStatus: 'DONE' });
+    expect((await wire(h, as, done.id)).aiSkipped).toBeNull();
+    const off = await setup({ optIn: false });
+    const unasked = await upload(off.h, off.as, TOTAL_ONLY);
+    await off.h.dispatcher.idle();
+    expect((await wire(off.h, off.as, unasked.id)).aiSkipped).toBeNull();
   });
 
   it('the cap reached between the ask and the read: SKIPPED `cap`, nothing sent', async () => {

@@ -56,7 +56,7 @@ describe('MUT-1013 GET /v1/me receiptAi', () => {
   it('a paid person: available, off, offered, their own cap', async () => {
     const h = harness({ receiptAi: true });
     const p = await signedIn(h, 'SOLO');
-    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2026-11-01' } });
+    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2026-11-01', window: 'month' } });
   });
 
   it('with RECEIPT_AI off on the server: not available, no offer, no cap', async () => {
@@ -92,6 +92,16 @@ describe('MUT-1013 PUT /v1/me/receipt-ai', () => {
     await put(h, p.token, { on: true });
     expect((await h.store.users.receiptAiOf(p.id))!.consentAt).toEqual(first);
     expect((await h.store.audit.list(p.organizationId, {}, { limit: 10, cursor: null })).items.filter((e) => e.action === 'user.receipt_ai_changed')).toHaveLength(1);
+  });
+
+  it('MUT-1647 O1/O6: a Starter person turns AI on with the agreement; their cap is 3 a week, resetting on the next Sunday', async () => {
+    const h = harness({ receiptAi: true, openSignup: true });
+    const p = await signedIn(h, null);
+    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 3, level: 'ok', resetsOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), window: 'week' } });
+    expect((await put(h, p.token, { on: true })).status).toBe(200);
+    expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentVersion: RECEIPT_AI_CONSENT_VERSION });
+    const cap = (await me(h, p.token)).receiptAi.cap;
+    expect(new Date(`${cap.resetsOn}T00:00:00Z`).getUTCDay()).toBe(0);
   });
 
   it('403 PLAN_REQUIRED without Solo, Business or Firm on any profile; turning off still works', async () => {
@@ -197,6 +207,17 @@ describe('MUT-1013 the one-time backfill (AC10)', () => {
     const organization = (await h.store.organizations.getById(p.organizationId))!;
     for (let i = 0; i < 98; i += 1) expect(await meterAiRead(h.store, { organization, receiptId: `seed-${i}`, detail: 'FILL' }, h.clock.now)).toBe('counted');
     for (let i = 0; i < 4; i += 1) await toReview(h, p, NO_VENDOR, i);
+    await put(h, p.token, { on: true });
+    expect(requester.calls[0]).toHaveLength(2);
+  });
+
+  it('MUT-1647 O4: a Starter first turn-on asks for at most the room left in the week and the month (3 minus 1 used = 2)', async () => {
+    const requester = recordingRequester();
+    const h = harness({ receiptAi: true, openSignup: true, receiptAiRequester: requester });
+    const p = await signedIn(h, null);
+    const organization = (await h.store.organizations.getById(p.organizationId))!;
+    expect(await meterAiRead(h.store, { organization, receiptId: 'seed-0', detail: 'FILL' }, h.clock.now)).toBe('counted');
+    for (let i = 0; i < 10; i += 1) await toReview(h, p, NO_VENDOR, i % 5);
     await put(h, p.token, { on: true });
     expect(requester.calls[0]).toHaveLength(2);
   });

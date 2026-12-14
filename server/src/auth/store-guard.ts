@@ -1341,6 +1341,7 @@ export const STORE_ACCESS: StoreAccess = {
     record: 'control',
     addRouteUsage: 'control',
     countersFor: 'sessionOnly',
+    weekCountOf: 'sessionOnly',
     rollup: 'operator',
     standing: 'operator',
     people: 'operator',

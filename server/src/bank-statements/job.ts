@@ -6,6 +6,7 @@ import type { BankStatementReadRecord, LedgerStore, StatementWindowRecord } from
 import { readStatement } from './read.js';
 import { statementThumbnailKey } from './retention.js';
 import { statementAccountKind } from '../payment-accounts/rules.js';
+import type { AiLimitEvents } from '../receipts/ai/limit-reached.js';
 import { statementAiStep, type StatementAiEvents } from './ai-step.js';
 import type { StatementAiModel } from './ai-model.js';
 
@@ -56,7 +57,7 @@ export interface StatementReaderOptions {
   logger: Logger;
   now: () => Date;
   /** MUT-1361 (ADR-536): the AI step, once the rows are read. Absent or off: rules only. */
-  ai?: { model: StatementAiModel | null; flagOn: boolean; events?: StatementAiEvents };
+  ai?: { model: StatementAiModel | null; flagOn: boolean; events?: StatementAiEvents; limitEvents?: AiLimitEvents };
 }
 
 /** Where a statement's file lives: under its profile's prefix, so deleting the profile empties it too. */
