@@ -10471,3 +10471,17 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 - Not built: partner device credentials (when MUT-1176 lands they read with `business:read` and never write); push delivery (webhooks) to apps; an app-side drift check of values.
 
 **Why:** one record, one write path, every app told. **Reversible:** flag off stops the routes and the overlay change; the tables can stay. **Cost:** two small tables, one insert per connected app per identity change.
+
+## ADR-558: Money received always asks for the customer first; a document with no customer only by an explicit Skip (overrides MUT-660 N1), 2026-12-14
+
+**Status:** Accepted (Basel, 2026-12-14, on MUT-1957 / MUT-1956).
+
+**Context.** MUT-660's N1 made money received with no client due a tax invoice-receipt with no client, and the issue drawer issued it without asking. On the 2026-12-13 sandbox run that silently issued #70044 for $2,000 with no customer, hiding the allocation-number choice.
+
+**Decision.**
+1. Recording money received, or issuing from it, always asks for the customer first. The person chooses a customer (the full Add client form, MUT-1951) or presses **Skip (private sale)**.
+2. Skip is offered only where the document type allows no customer (receipt, or invoice-receipt to a private buyer). Above the allocation threshold, Skip shows «لن يُطلب رقم تخصيص: لم يُختر زبون.».
+3. Nothing is issued with no customer unless Skip was pressed. `documentsDue` and the MUT-1957 next step follow the chosen customer, or the Skip.
+4. Walk-in sales without a customer belong to Sondok (POS, restaurants and the like), not to MTB3A's money-received flow.
+
+**Override log.** *What is overridden:* MUT-660 N1 ("money received with no client is due an invoice-receipt", issued with no question). *What replaces it:* points 1–3 above. *Why:* Basel, 2026-12-14: "we always want a customer first; in the Sondok POS (restaurants and such with walk-in customers) there wouldn't be such a thing." *Date:* 2026-12-14.
