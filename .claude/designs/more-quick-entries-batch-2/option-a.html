@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Option A: one Add grid</title><link rel="stylesheet" href="wf.css"></head><body>
+<nav class="top ltr"><a href="index.html">← Index</a><a href="option-b.html">B</a><a href="option-c.html">C</a><a href="flows.html">Flows</a></nav>
+<h1>A · شبكة «إضافة» واحدة · One Add grid (recommended)</h1>
+<p class="lede ltr">Everything that starts from a paper or a number is a tile in the approved Add grid. The allocation check is the 8th tile (an even 2 × 4 grid). The portal corner gets the same Add tiles in a 3-column grid above its existing rows. Dashed blue = new against the approved MUT-1928 wireframe.</p>
+
+<div class="row">
+<div class="col"><p class="label">Phone · Israeli business, connected</p>
+<div class="phone rec"><div class="sheet"><div class="grab"></div><div class="t">المزيد</div>
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="tile"><i></i>إصدار مستند</div><div class="tile"><i></i>فاتورة</div>
+<div class="tile"><i></i>شيك وارد</div><div class="tile"><i></i>شيك صادر</div>
+<div class="tile"><i></i>مصروف</div><div class="tile"><i></i>كشف حساب</div>
+<div class="tile new"><i></i>رقم تخصيص</div><div class="tile"><i></i>الاختصارات</div></div>
+<div class="sep"></div>
+<div class="r"><i></i>فحص الدفاتر<span class="cnt">3</span></div>
+<div class="r"><i></i>شيكات للصرف<span class="cnt">2</span></div>
+<div class="sep"></div>
+<div class="r"><i></i>التقارير<b>‹</b></div>
+<div class="r"><i></i>صرف العملات<b>‹</b></div>
+</div></div>
+<div class="cap">Order: Issue document · Invoice · Cheque in · Cheque out · Expense · Statement · Allocation number · Shortcuts (Shortcuts stays last: it is a list, not an entry). Large text → the approved row fallback, same order.</div></div>
+
+<div class="col"><p class="label">Phone · personal profile</p>
+<div class="phone"><div class="sheet"><div class="grab"></div><div class="t">المزيد</div>
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="tile"><i></i>شيك صادر</div><div class="tile"><i></i>مصروف</div>
+<div class="tile"><i></i>كشف حساب</div><div class="tile"><i></i>الاختصارات</div></div>
+<div class="sep"></div>
+<div class="r"><i></i>التقارير<b>‹</b></div>
+<div class="r"><i></i>صرف العملات<b>‹</b></div>
+<div class="r"><i></i>المجموعات<b>‹</b></div>
+</div></div>
+<div class="cap">Hidden, not greyed: no issuing, no Received, no Tax Authority on a personal profile. The grid closes up.</div></div>
+
+<div class="col"><p class="label">Phone · Israeli business, NOT connected</p>
+<div class="phone"><div class="sheet"><div class="grab"></div><div class="t">المزيد</div>
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="tile"><i></i>إصدار مستند</div><div class="tile"><i></i>فاتورة</div>
+<div class="tile"><i></i>شيك وارد</div><div class="tile"><i></i>شيك صادر</div>
+<div class="tile"><i></i>مصروف</div><div class="tile"><i></i>كشف حساب</div>
+<div class="tile new"><i></i>رقم تخصيص</div><div class="tile"><i></i>الاختصارات</div></div>
+</div></div>
+<div class="cap">Same tile; tap opens the Connect to the Tax Authority step (Basel's MUT-574 rule). No lock, no hint.</div></div>
+</div>
+
+<h2>Portal · ✦ corner</h2>
+<div class="desk rec"><div class="pill"><span class="chip">الرئيسية</span><span class="chip">الدخل</span><span class="chip on">المصاريف</span><span class="chip">الزبائن</span><span class="chip">التقارير</span><span class="corner">✦<span class="dot"></span></span></div>
+<div class="page">صفحة المصاريف</div>
+<div class="menu"><div class="mgrid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:4px 10px 6px">
+<div class="tile"><i></i>إصدار مستند</div><div class="tile"><i></i>فاتورة</div><div class="tile"><i></i>شيك وارد</div>
+<div class="tile"><i></i>شيك صادر</div><div class="tile"><i></i>مصروف</div><div class="tile"><i></i>كشف حساب</div>
+<div class="tile new"><i></i>رقم تخصيص</div></div>
+<div class="sep"></div>
+<div class="mi"><i></i>التقارير</div><div class="mi"><i></i>صرف العملات</div><div class="mi"><i></i>المجموعات</div>
+</div></div>
+<p class="cap">340 px menu, tiles 3 across (7 tiles: 3 · 3 · 1). No Shortcuts on the portal (no pins there). Each tile opens a drawer over the current page (shell overlay keys), never a page. Menu rows lose their sub-lines (MUT-1570 rule, matches the phone). Open queues stay on their portal pages (Home's lanes, Expenses' places); the ✦ dot appears only if Basel wants parity with the phone. Under 760 px the menu is the bottom sheet, same content.</p>
+
+<h3>Why A</h3>
+<ul class="ltr"><li>One rule a person can learn: "start something" = a tile. The allocation check ends in an expense, so it is an entry, not a tool.</li><li>Eight tiles fill the 2-column grid evenly; no new block, no new heading (Basel: group, don't clutter).</li><li>Smallest change to an approved design: one tile, one portal grid.</li></ul>
+<h3>Cost</h3>
+<ul class="ltr"><li>Tile 9 (payslip, when MUT-1575 lands) makes the grid odd again; it appears only for payroll profiles.</li><li>Portal: 7 drawer entries; two need new drawer hosts (`?addInvoices=1`, `?allocationCheck=1`).</li></ul>
+</body></html>

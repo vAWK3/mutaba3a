@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { composeDocument, type ComposeInput } from '../../issuing/compose.js';
 import { documentsDue } from '../../issuing/documents-due.js';
+import { grantedAllocator } from '../../issuing/allocation-grant.js';
 import { buildStatement } from '../../statements/build.js';
 import { ledgerEntries } from '../../statements/lines.js';
 import { summarizePeriod } from '../../statements/period.js';
@@ -92,6 +93,149 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const plain = await w.issued(store, w.issue(), 4);
       expect(plain).toMatchObject({ number: 3, allocationNumber: null, allocationSource: null });
       expect((await store.issuing.gaps(w.a.id)).find((g) => g.docType === 'TAX_INVOICE')).toMatchObject({ last: 3, missing: [] });
+    });
+
+    it('MUT-924 (ADR-552): a granted allocation is also a clearance row (kind from the pack, source kept); no number, no row', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const manual = (allocationNumber: string, forNumber: number) => async (n: number) =>
+        n === forNumber ? ({ kind: 'allocated', number: allocationNumber, source: 'MANUAL' } as const) : ({ kind: 'number_moved', requestedFor: forNumber, next: n } as const);
+      const viaApi = async () => ({ kind: 'allocated', number: '444444444', source: 'API' } as const);
+      const first = await w.issued(store, w.issue({ allocate: manual('123456789', 1) }));
+      expect(await store.issuing.clearances(w.a.id, first.id)).toEqual([expect.objectContaining({ documentId: first.id, organizationId: w.a.id, jurisdiction: 'IL', kind: 'IL_ALLOCATION', reference: '123456789', source: 'MANUAL' })]);
+      const second = await w.issued(store, w.issue({ allocate: viaApi }), 2);
+      expect(await store.issuing.clearances(w.a.id, second.id)).toMatchObject([{ kind: 'IL_ALLOCATION', reference: '444444444', source: 'API' }]);
+      // A given number (the route's own path) is a clearance too, sourced API when the input names none.
+      const given = await w.issued(store, w.issue({ allocationNumber: '555555555' }), 3);
+      expect(await store.issuing.clearances(w.a.id, given.id)).toMatchObject([{ reference: '555555555', source: 'API' }]);
+      // The document's own column stays what readers use, equal to the clearance's reference.
+      expect(await store.issuing.getById(w.a.id, first.id)).toMatchObject({ allocationNumber: '123456789' });
+      const plain = await w.issued(store, w.issue(), 4);
+      expect(await store.issuing.clearances(w.a.id, plain.id)).toEqual([]);
+    });
+
+    it('MUT-924: a held or refused allocation records no clearance and no document; another profile reads none of them', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const held = await store.issuing.issue(w.issue({ allocate: async () => ({ kind: 'held', message: 'CONTINUE' }) }), at(1));
+      expect(held).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'held' } });
+      const refused = await store.issuing.issue(w.issue({ allocate: async () => ({ kind: 'refused', errors: [{ code: 12, message: 'no', param: null }] }) }), at(2));
+      expect(refused).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'refused' } });
+      const doc = await w.issued(store, w.issue({ allocate: async () => ({ kind: 'allocated', number: '666666666', source: 'API' }) }), 3);
+      expect(doc.number).toBe(1); // neither refusal took a number
+      expect(await store.issuing.clearances(w.b.id, doc.id)).toEqual([]);
+    });
+
+    describe('MUT-1953 (ADR-556): a granted allocation number survives a failed issue', () => {
+      const ctx = (w: Awaited<ReturnType<typeof world>>, requestKey: string) => ({ organizationId: w.a.id, requestKey, invoiceId: 'f'.repeat(40), docType: 'TAX_INVOICE' });
+      const counting = (number = '555555555') => {
+        const calls: number[] = [];
+        return { calls, ask: async (n: number) => (calls.push(n), ({ kind: 'allocated', number, source: 'API' }) as const) };
+      };
+
+      it('AC1: a failure after the approval, then a retry, issues with the first number and asks the Tax Authority once', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const ta = counting();
+        // First try: the Tax Authority answers, then the issue fails (a database error, a timeout, a deploy).
+        const failing = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async (n) => {
+          const outcome = await ta.ask(n);
+          return outcome;
+        });
+        await expect(
+          store.issuing.issue(w.issue({ requestKey, allocate: async (n) => { await failing(n); throw new Error('connection lost'); } }), at(1)),
+        ).rejects.toThrow('connection lost');
+        expect(await store.issuing.allocationGrant(w.a.id, requestKey)).toMatchObject({ number: '555555555', documentNumber: 1, invoiceId: 'f'.repeat(40) });
+        // The retry, same key: the same grant is reused, no second call.
+        const retry = grantedAllocator(store.issuing, ctx(w, requestKey), at(2), ta.ask);
+        const doc = await w.issued(store, w.issue({ requestKey, allocate: retry }), 2);
+        expect(doc).toMatchObject({ number: 1, allocationNumber: '555555555', allocationSource: 'API' });
+        expect(ta.calls).toEqual([1]);
+        expect(await store.issuing.clearances(w.a.id, doc.id)).toMatchObject([{ reference: '555555555', source: 'API' }]);
+      });
+
+      it('a grant that has a document is not an orphan; one without is, only after the cut-off', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const keep = `key-${unique()}`;
+        const lost = `key-${unique()}`;
+        await w.issued(store, w.issue({ requestKey: keep, allocate: grantedAllocator(store.issuing, ctx(w, keep), at(1), counting('111111111').ask) }), 1);
+        await grantedAllocator(store.issuing, ctx(w, lost), at(2), counting('222222222').ask)(2);
+        const orphans = async (ms: number) => (await store.issuing.orphanedAllocationGrants(at(ms), 100)).filter((g) => g.organizationId === w.a.id);
+        expect(await orphans(1)).toEqual([]);
+        expect(await orphans(5)).toMatchObject([{ requestKey: lost, number: '222222222', documentNumber: 2 }]);
+        // The same key issued later: it stops being an orphan.
+        await w.issued(store, w.issue({ requestKey: lost, allocate: grantedAllocator(store.issuing, ctx(w, lost), at(6), counting().ask) }), 6);
+        expect(await orphans(9)).toEqual([]);
+      });
+
+      it('a retry that would take another document number is refused, not issued under a number the Tax Authority never saw', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const ta = counting();
+        await grantedAllocator(store.issuing, ctx(w, requestKey), at(1), ta.ask)(1);
+        await w.issued(store, w.issue(), 2); // another document takes number 1
+        const result = await store.issuing.issue(w.issue({ requestKey, allocate: grantedAllocator(store.issuing, ctx(w, requestKey), at(3), ta.ask) }), at(3));
+        expect(result).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'grant_number_moved', grantedFor: 1, next: 2 } });
+        expect(ta.calls).toEqual([1]);
+      });
+
+      it('keeps one grant per request key, the first, and never another profile’s', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const first = await store.issuing.saveAllocationGrant({ ...ctx(w, requestKey), documentNumber: 1, number: '123456789' }, at(1));
+        const second = await store.issuing.saveAllocationGrant({ ...ctx(w, requestKey), documentNumber: 1, number: '987654321' }, at(2));
+        expect(second).toMatchObject({ id: first.id, number: '123456789' });
+        expect(await store.issuing.allocationGrant(w.b.id, requestKey)).toBeNull();
+      });
+
+      it('does not keep a manual number, a held answer or a refusal', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const held = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async () => ({ kind: 'held', message: null }));
+        expect(await held(1)).toEqual({ kind: 'held', message: null });
+        const manual = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async () => ({ kind: 'allocated', number: '123456789', source: 'MANUAL' }));
+        await manual(1);
+        expect(await store.issuing.allocationGrant(w.a.id, requestKey)).toBeNull();
+      });
+    });
+
+    describe('MUT-1952 (ADR-560): a held issue is kept for the accountant’s decision', () => {
+      const hold = (w: Awaited<ReturnType<typeof world>>, requestKey: string) => ({ organizationId: w.a.id, requestKey, docType: 'TAX_INVOICE', currency: 'ILS', documentDate: '2026-11-05', grossMinor: 708_000n, customerName: 'Acme', message: 'held', requestedByUserId: null });
+
+      it('keeps one hold per request key (the first), HELD, and never another profile’s', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const first = await store.issuing.saveAllocationHold(hold(w, requestKey), at(1));
+        const second = await store.issuing.saveAllocationHold({ ...hold(w, requestKey), message: 'again' }, at(2));
+        expect(first).toMatchObject({ status: 'HELD', grossMinor: 708_000n, customerName: 'Acme', decidedVia: null });
+        expect(second).toMatchObject({ id: first.id, message: 'held' });
+        expect(await store.issuing.allocationHold(w.b.id, requestKey)).toBeNull();
+        expect(await store.issuing.allocationHolds(w.a.id, ['HELD'], 10)).toMatchObject([{ requestKey }]);
+        expect(await store.issuing.allocationHolds(w.b.id, ['HELD'], 10)).toEqual([]);
+      });
+
+      it('a decision moves a hold only from the statuses it starts from, once, and names who decided', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        await store.issuing.saveAllocationHold(hold(w, requestKey), at(1));
+        const decision = { byUserId: w.user.id, via: 'ACCOUNTANT' as const };
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['REVIEW_REQUESTED'], to: 'CANCELLED', decision, at: at(2) })).toBeNull();
+        const approved = await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['HELD', 'REVIEW_REQUESTED'], to: 'CONTINUE_APPROVED', decision, at: at(3) });
+        expect(approved).toMatchObject({ status: 'CONTINUE_APPROVED', decidedVia: 'ACCOUNTANT', decidedByUserId: w.user.id });
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['HELD', 'REVIEW_REQUESTED'], to: 'CANCELLED', decision, at: at(4) })).toBeNull();
+        // Closing it as issued keeps the decision.
+        const issued = await store.issuing.decideAllocationHold({ organizationId: w.a.id, requestKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: at(5) });
+        expect(issued).toMatchObject({ status: 'ISSUED', decidedVia: 'ACCOUNTANT', decidedByUserId: w.user.id });
+        expect(await store.issuing.allocationHolds(w.a.id, ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED'], 10)).toEqual([]);
+        expect(await store.issuing.decideAllocationHold({ organizationId: w.b.id, requestKey, from: ['ISSUED'], to: 'CANCELLED', decision, at: at(6) })).toBeNull();
+      });
     });
 
     it('issues a tax invoice: number 1, its lines, and an Owed posted under the document', async () => {
@@ -473,6 +617,40 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(found[0]!.lines).toEqual(second.lines);
       expect((await store.issuing.inRange(w.a.id, '2026-11-01', '2026-11-01')).map((d) => d.id)).toEqual([first.id]);
       expect(await store.issuing.inRange(w.b.id, '2026-01-01', '2026-12-31')).toEqual([]);
+    });
+
+    it('MUT-875: pages the documents of one type in a range by number or by date, keyset, whole', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const dates = ['2026-11-01', '2026-11-05', '2026-11-05', '2026-11-12', '2026-11-12', '2026-11-12', '2026-11-20'];
+      const invoices: Awaited<ReturnType<typeof w.issued>>[] = [];
+      for (const [i, documentDate] of dates.entries()) invoices.push(await w.issued(store, w.issue({ documentDate }), i + 1));
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', customerId: null, documentDate: '2026-11-12' }), 20);
+      const range = { from: '2026-11-02', to: '2026-11-20' };
+      const walk = async (by: 'number' | 'date', limit: number, docType: 'TAX_INVOICE' | 'RECEIPT' = 'TAX_INVOICE') => {
+        const pages: string[][] = [];
+        let after: { documentDate: string; number: number } | null = null;
+        for (;;) {
+          const page = await store.issuing.inRangePage(w.a.id, { ...range, docType, by, after, limit });
+          if (page.length === 0) break;
+          pages.push(page.map((d) => d.id));
+          if (page.length < limit) break;
+          const last = page[page.length - 1]!;
+          after = { documentDate: last.documentDate, number: last.number };
+        }
+        return pages;
+      };
+      // The range keeps the second to the seventh invoice; either order, pages of 2 then of 100 hold the same documents.
+      const inRange = invoices.slice(1).map((d) => d.id);
+      expect(await walk('number', 2)).toEqual([inRange.slice(0, 2), inRange.slice(2, 4), inRange.slice(4)]);
+      expect((await walk('date', 2)).flat()).toEqual(inRange);
+      expect(await walk('date', 100)).toEqual([inRange]);
+      expect(await walk('number', 6)).toEqual([inRange]);
+      expect(await walk('date', 1, 'RECEIPT')).toEqual([[receipt.id]]);
+      const page = await store.issuing.inRangePage(w.a.id, { ...range, docType: 'TAX_INVOICE', by: 'date', after: null, limit: 3 });
+      expect(page).toEqual((await store.issuing.inRange(w.a.id, range.from, range.to)).filter((d) => d.docType === 'TAX_INVOICE').slice(0, 3));
+      expect(page[0]!.lines.length).toBeGreaterThan(0);
+      expect(await store.issuing.inRangePage(w.b.id, { ...range, docType: 'TAX_INVOICE', by: 'number', after: null, limit: 10 })).toEqual([]);
     });
 
     it('MUT-1170: counts the documents dated in a range, both ends inclusive, issued by a moment', async () => {

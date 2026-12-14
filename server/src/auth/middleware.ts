@@ -24,7 +24,7 @@ import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, ses
 import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -187,6 +187,8 @@ export type AppEnv = {
      * tax identity gates issuing (`TAX_IDENTITY`). Off, none of it applies.
      */
     taxDetailsRequired: boolean;
+    /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */
+    oneBusinessIdentity: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
     /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */
@@ -461,6 +463,8 @@ function assertAccountantMayCall(method: string, endpoint: string, access: Route
   const reads = method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
   // MUT-1725 (ADR-512 d5): a writing office passes the same gate for a write whose every tag it holds (writability.ts).
   if (!reads) {
+    // MUT-1599: internal notes, any grant (read or write), under the same derived scope check as a GET.
+    if (ACCOUNTANT_NOTE_ROUTES.has(endpoint) && access && accountantMayRead(endpoint, access.scopes)) return;
     if (writeScopes && accountantMayWrite(endpoint, access?.scopes ?? [], writeScopes)) return;
     throw accountantReadOnly();
   }
@@ -932,4 +936,21 @@ function principalNotAccepted(): ApiError {
 
 function sessionExpired(): ApiError {
   return new ApiError('SESSION_EXPIRED', 'The session has expired or was signed out; sign in again');
+}
+
+/** MUT-1970 (ADR-557): what the partner door's business identity routes need to check a bearer credential themselves. */
+export type PartnerBearerOptions = Pick<AuthenticateOptions, 'store' | 'environment' | 'rateLimiter' | 'delegation'>;
+
+/**
+ * MUT-1970 (ADR-557): a bearer on `/partner/v1/{provider}/profiles/{id}/business-identity`, checked by the same rules as
+ * on /v1: an org API key, or a delegated token (the person through the partner app). A device session (a person's
+ * phone) is not a partner's credential there. Null when the request carries no bearer.
+ */
+export async function partnerBearer(c: Context<AppEnv>, options: PartnerBearerOptions): Promise<{ kind: 'apiKey'; auth: ApiKeyAuth } | { kind: 'delegated'; identity: SessionIdentity } | null> {
+  const bearer = bearerToken(c);
+  if (!bearer) return null;
+  const full = options as AuthenticateOptions;
+  if (isOAuthToken(bearer)) return { kind: 'delegated', identity: await authenticateDelegated(c, bearer, full) };
+  if (isDeviceSessionToken(bearer)) throw principalNotAccepted();
+  return { kind: 'apiKey', auth: await authenticateApiKey(c, bearer, full) };
 }

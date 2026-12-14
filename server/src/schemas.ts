@@ -2377,9 +2377,11 @@ export const UpdateProfileRequestSchema = z
     billTermDays: z.number().int().min(0).max(365).optional(),
     /** MUT-1606 (ADR-488): customers pay by transfer; null = not asked (Later). BUSINESS only (409 NOT_BUSINESS); 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
     customersPayByTransfer: z.boolean().nullable().optional(),
+    /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY; 422 FEATURE_OFF while off): the business's address, owned by the profile and copied onto the details printed on documents. BUSINESS only (409 NOT_BUSINESS); once invoicing is set up a change needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED). Additive since 1.427.0-mut1962. */
+    address: OrganizationAddressSchema.optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, address' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -5378,6 +5380,29 @@ export const IncomeStatusSchema = z.enum(['unallocated', 'partial', 'allocated',
 const incomeText = z.string().trim().min(1).max(200);
 const incomeNotes = z.string().max(2000);
 
+/**
+ * MUT-1957 (ADR-558): what every money-in answer says happens next. Decided on the server (issuing/next-step.ts); clients render it.
+ * NONE: no invoicing, or nothing is due. ISSUED: `document`. OFFER: `offers` (Later is the other choice, not a call). WAITS:
+ * `place` and `why` (`reason` is the raw refusal code MUT-1952 maps). NEEDS_CUSTOMER: money received asks for the customer
+ * first; `canSkip` says whether a private sale may skip it. Since 1.433.0-mut1957.
+ */
+const NextStepDocTypeSchema = z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']);
+export const NextStepSchema = z
+  .object({
+    state: z.enum(['NONE', 'NEEDS_CUSTOMER', 'ISSUED', 'OFFER', 'WAITS']),
+    document: z.object({ id: uuid, docType: NextStepDocTypeSchema, number: z.number().int(), documentDate: IsoDateSchema }).nullable().openapi({ description: 'ISSUED: the document issued in this step.' }),
+    offers: z
+      .array(z.object({ docType: NextStepDocTypeSchema, appliesToDocumentId: uuid.nullable(), skipCustomer: z.boolean() }))
+      .openapi({ description: 'OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request).' }),
+    place: z.enum(['TO_ISSUE', 'WITHOUT_DOCUMENT']).nullable().openapi({ description: 'WAITS: where the money waits.' }),
+    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER']).nullable(),
+    reason: z.string().nullable().openapi({ description: 'WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...).' }),
+    canSkip: z.boolean().nullable().openapi({ description: 'NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued.' }),
+  })
+  .openapi('NextStep');
+/** MUT-1957: the client's "Offer to issue after saving"; off keeps the place and drops the offer. Absent is on. */
+const offerAfterSavingInput = z.boolean().optional().openapi({ description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.' });
+
 export const CreateIncomeRequestSchema = z
   .object({
     kind: IncomeKindSchema,
@@ -5401,6 +5426,8 @@ export const CreateIncomeRequestSchema = z
     /** MUT-339 (S4): when the phone saved it; the server keeps it as when it was logged, clamped to the last 48 hours. */
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     cheque: chequeInput,
+    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957.' }),
+    offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
   .openapi('CreateIncomeRequest');
@@ -5439,6 +5466,7 @@ export const IncomeResponseSchema = z
  */
 export const IncomeCaptureResponseSchema = IncomeResponseSchema.extend({
   receivedCount: z.number().int().positive().optional(),
+  next: NextStepSchema.optional().openapi({ description: 'MUT-1957: `received` only: what happens next (always present on a Received since 1.433.0-mut1957; a replay recomputes it).' }),
 }).openapi('IncomeCaptureResponse');
 
 export const IncomeIdParamSchema = z.object({ incomeId: uuid });
@@ -5473,11 +5501,12 @@ export const SettleReceivableRequestSchema = z
     captureSource: CaptureSourceSchema.optional(),
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     cheque: chequeInput,
+    offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
   .openapi('SettleReceivableRequest');
 
-export const SettleReceivableResponseSchema = z.object({ receivable: ReceivableSchema, payment: PaymentSchema }).openapi('SettleReceivableResponse');
+export const SettleReceivableResponseSchema = z.object({ receivable: ReceivableSchema, payment: PaymentSchema, next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next; always present since 1.433.0-mut1957 (this route never issues: OFFER or WAITS).' }) }).openapi('SettleReceivableResponse');
 
 /** MUT-661 (ADR-280): a payment against an Owed, and (on by default) the document that goes with it in the same step. */
 export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.omit({ paymentAccountId: true }).extend({
@@ -5503,6 +5532,7 @@ export const SettleBatchRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
     cheque: chequeInput,
+    offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
   .openapi('SettleBatchRequest');
@@ -7375,22 +7405,13 @@ export const OperatorConnectPartnerResponseSchema = z
   .openapi('OperatorConnectPartnerResponse');
 
 /** MUT-1881 (ADR-543 d1): a partner app's backend, at its first sign-up, asks for the business's profile. */
-export const ProvisionPartnerProfileRequestSchema = z
-  .object({
-    externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
-    displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
-    defaultCurrency: CurrencySchema.default('ILS'),
-    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
-  })
-  .openapi('ProvisionPartnerProfileRequest');
-
-export const ProvisionPartnerProfileResponseSchema = z
-  .object({
-    profileId: z.string().uuid().openapi({ description: 'The business id every app maps its tenant to (ADR-543 d1).' }),
-    created: z.boolean().openapi({ description: 'True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).' }),
-    integration: IntegrationSchema,
-  })
-  .openapi('ProvisionPartnerProfileResponse');
+/** MUT-1881: the provisioning body; the route's schema (business-identity/schemas.ts) adds MUT-1970's business identity. */
+export const ProvisionPartnerProfileBaseSchema = z.object({
+  externalTenantId: z.string().trim().min(1).max(128).openapi({ description: 'The app’s own tenant id for this business; the key the profile is found by on every later call.' }),
+  displayName: z.string().trim().min(1).max(200).openapi({ description: 'The business name, used only when a profile is created.' }),
+  defaultCurrency: CurrencySchema.default('ILS'),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
+});
 
 export const OperatorMalafatDelegationSchema = z
   .object({
@@ -7504,9 +7525,9 @@ export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('Docume
 export const IssuerDetailsRequestSchema = z
   .object({
     legalName: z.string().trim().max(200).optional().openapi({ description: 'The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language.' }),
-    vatId: z.string().regex(/^\d{9}$/, '9 digits').openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).' }),
+    vatId: z.string().regex(/^\d{9}$/, '9 digits').optional().openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.' }),
     country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740.' }),
-    dealerType: DealerTypeSchema,
+    dealerType: DealerTypeSchema.optional().openapi({ description: 'Required, except with `one_business_identity` (see vatId).' }),
     address: z.string().trim().max(300).nullable().optional(),
     city: z.string().trim().max(100).nullable().optional(),
     phone: z.string().trim().max(40).nullable().optional(),
@@ -7515,6 +7536,7 @@ export const IssuerDetailsRequestSchema = z
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: the default for new documents (default false)' }),
   })
   .openapi('IssuerDetailsRequest');
+export type IssuerDetailsRequest = z.infer<typeof IssuerDetailsRequestSchema>;
 
 export const IssuerDetailsSchema = z
   .object({
@@ -7634,6 +7656,76 @@ export const AllocationDecisionRequestSchema = z
     choice: z.enum(['CANCEL', 'FURTHER_OBJECTION']),
   })
   .openapi('AllocationDecisionRequest');
+/** MUT-1952 (ADR-560): a held issue, as the owner and the accountant read it. */
+export const AllocationHoldSchema = z
+  .object({
+    heldKey: z.string().openapi({ description: "The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls." }),
+    docType: z.string(),
+    documentDate: z.string(),
+    currency: z.string(),
+    grossMinor: z.string().openapi({ description: 'The document total, minor units of `currency`, as an integer string (ADR-004).' }),
+    customerName: z.string().nullable(),
+    authorityMessage: z.string().nullable().openapi({ description: "The Tax Authority's own message, untranslated (Hebrew or English): shown behind \"Show original error\"." }),
+    status: z.enum(['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED', 'CANCELLED', 'ISSUED']).openapi({ description: "HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final." }),
+    decidedVia: z.enum(['OWNER', 'ACCOUNTANT']).nullable(),
+    decidedAt: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .openapi('AllocationHold');
+export const AllocationHoldListSchema = z.object({ holds: z.array(AllocationHoldSchema) }).openapi('AllocationHoldList');
+export const ClientAllocationHoldListSchema = z
+  .object({ holds: z.array(AllocationHoldSchema), canWrite: z.boolean().openapi({ description: 'Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY.' }) })
+  .openapi('ClientAllocationHoldList');
+export const AccountantHoldDecisionRequestSchema = z
+  .object({
+    choice: z.enum(['CONTINUE', 'CANCEL', 'FURTHER_OBJECTION']).openapi({ description: "CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review." }),
+  })
+  .openapi('AccountantHoldDecisionRequest');
+
+/** MUT-574 (ADR-553): an allocation-number check, as a draft (the More tool, the drawer, To review) or a saved expense. */
+const AllocationMinorSchema = z.string().regex(/^-?[0-9]{1,15}$/).openapi({ description: 'Minor units of the currency, as an integer string (ADR-004).' });
+export const AllocationCheckEntrySchema = z.enum(['more', 'expense', 'review']).openapi({ description: 'Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.' });
+export const AllocationCheckRequestSchema = z
+  .object({
+    allocationNumber: z.string().min(1).max(80).openapi({ description: 'The full number (up to 30 digits) or its 9 rightmost digits; spaces, dashes and direction marks are dropped.' }),
+    entry: AllocationCheckEntrySchema.optional(),
+    expected: z
+      .object({
+        supplierTaxId: z.string().max(20).nullable().optional(),
+        occurredOn: IsoDateSchema.nullable().optional(),
+        currency: z.string().length(3).nullable().optional(),
+        amountMinor: AllocationMinorSchema.nullable().optional().openapi({ description: 'The gross (with VAT).' }),
+        netMinor: AllocationMinorSchema.nullable().optional(),
+        vatMinor: AllocationMinorSchema.nullable().optional(),
+      })
+      .optional()
+      .openapi({ description: 'What the person has (typed or scanned). Absent fields are not compared; amounts only when `currency` is ILS.' }),
+  })
+  .openapi('AllocationCheckRequest');
+export const AllocationCheckExpenseRequestSchema = z.object({ entry: AllocationCheckEntrySchema.optional() }).openapi('AllocationCheckExpenseRequest');
+export const AllocationCheckSchema = z
+  .object({
+    status: z.enum(['checked', 'mismatch', 'couldnt_check']),
+    reason: z.enum(['unknown', 'unavailable', 'reconnect', 'needs_supplier']).nullable().openapi({ description: "Only with couldnt_check: the number is unknown to the Tax Authority, it did not answer, the connection must be renewed, or it needs the supplier's VAT number." }),
+    mismatches: z.array(z.object({ field: z.enum(['issuer', 'amount', 'vat', 'date']), expected: z.string(), reported: z.string() })).openapi({ description: 'Each field that differs (amounts in agorot). Nothing is overwritten.' }),
+    invoice: z
+      .object({
+        allocationNumber: z.string().openapi({ description: 'The 9 rightmost digits, what an expense stores.' }),
+        supplierTaxId: z.string().nullable(),
+        supplierName: z.string().nullable().openapi({ description: "The name of this profile's supplier with that number; null when there is none (look it up with /v1/business-lookup)." }),
+        vendorId: z.string().uuid().nullable(),
+        invoiceType: z.number().int().nullable().openapi({ description: '305 tax invoice, 320 tax invoice-receipt, 330 credit…' }),
+        referenceNumber: z.string().nullable(),
+        invoiceDate: IsoDateSchema.nullable(),
+        currency: z.literal('ILS'),
+        amountMinor: AllocationMinorSchema.nullable(),
+        netMinor: AllocationMinorSchema.nullable(),
+        vatMinor: AllocationMinorSchema.nullable(),
+      })
+      .nullable()
+      .openapi({ description: 'What the Tax Authority reported: the fill. Null unless the number was found.' }),
+  })
+  .openapi('AllocationCheck');
 /** MUT-570: the document styles a business can pick, in the order to show them. */
 export const IssuingStylesSchema = z
   .object({ styles: z.array(z.object({ key: z.string().openapi({ description: 'The value PUT /v1/issuer/defaults takes as documentStyle' }) })) })
@@ -7791,6 +7883,26 @@ const MissingItemSchema = z
   })
   .openapi('IssuingMissingItem');
 
+/** MUT-1962 (MUT-1949, ADR-554): the business's identity as the Invoicing step shows it (Business details own it). */
+export const IssuingIdentitySchema = z
+  .object({
+    legalName: z.string().nullable(),
+    businessType: BusinessTypeSchema.nullable(),
+    number: z
+      .object({
+        kind: z.enum(['companyNumber', 'vatFileNumber', 'idNumber']).openapi({ description: 'Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID.' }),
+        value: z.string().nullable().openapi({ description: 'The number; null for an ID number (only its last 4 are shown here).' }),
+        last4: z.string(),
+      })
+      .nullable()
+      .openapi({ description: 'The number documents print; null while the type has none.' }),
+    address: z.object({ line1: z.string(), city: z.string() }).nullable().openapi({ description: 'The profile’s address; null while it has none.' }),
+    gaps: z.array(TaxIdentityFieldSchema).openapi({ description: 'What Business details still lack to issue (as `taxIdentityFields`).' }),
+    addressMissing: z.boolean(),
+    complete: z.boolean().openapi({ description: 'No gaps and an address.' }),
+  })
+  .openapi('IssuingIdentity');
+
 export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
@@ -7808,6 +7920,7 @@ export const IssuingSetupSchema = z
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),
     missingItems: z.array(MissingItemSchema).optional().openapi({ description: 'MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740.' }),
     managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
+    identity: IssuingIdentitySchema.optional().openapi({ description: 'MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962.' }),
   })
   .openapi('IssuingSetup');
 
@@ -7973,6 +8086,7 @@ export const IssueDocumentRequestSchema = z
         description:
           'MUT-711 (ADR-273): an allocation number the business requested by hand on the Tax Authority site, for a document that needs one when MTB3A cannot request it. Saved with source MANUAL. The number is never reserved: if another document took `forNumber` first, 409 ALLOCATION_NUMBER_MOVED (`details.next`) and nothing is issued. 422 ALLOCATION_NOT_NEEDED for a document that needs none. Since 1.133.0-mut711.',
       }),
+    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
   .openapi('IssueDocumentRequest');
@@ -8068,6 +8182,10 @@ export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   fx: IssuedFxSchema.nullable().openapi({ description: 'MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue\'s answer is the truth: the official rate may be published in between. Since 1.417.0-mut667.' }),
   vatTreatment: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']).openapi({ description: 'MUT-667/MUT-1866: the document\'s VAT treatment. Since 1.417.0-mut667.' }),
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
+  allocationSkipped: z
+    .object({ reason: z.enum(['CUSTOMER_NO_NUMBER', 'NO_CUSTOMER']) })
+    .nullable()
+    .openapi({ description: 'MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer\'s country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
   warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocumentPreview');
@@ -8199,6 +8317,27 @@ export const IssuedDocumentEventSchema = z
 export const IssuedDocumentEventsSchema = z
   .object({ items: z.array(IssuedDocumentEventSchema) })
   .openapi('IssuedDocumentEvents', { description: 'MUT-1641: a document\'s log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641.' });
+// ---- MUT-1599 (epic MUT-1586): internal notes on issued documents ----
+/** 1-2000 characters after trim, plain text, newlines kept. */
+export const NOTE_BODY_MAX = 2000;
+export const IssuedDocumentNoteParamSchema = z.object({ documentId: uuid, noteId: uuid });
+export const IssuedDocumentNoteBodySchema = z
+  .object({ body: z.string().openapi({ description: `The note, plain text: 1-${NOTE_BODY_MAX} characters after trimming; newlines kept.` }) })
+  .strict()
+  .openapi('IssuedDocumentNoteInput');
+export const IssuedDocumentNoteSchema = z
+  .object({
+    id: uuid,
+    body: z.string(),
+    author: z.object({ id: uuid, name: z.string() }).nullable().openapi({ description: 'Who wrote it; null once their account is gone.' }),
+    createdAt: z.string().datetime(),
+    editedAt: z.string().datetime().nullable(),
+    mine: z.boolean().openapi({ description: 'The caller wrote it: only they edit, delete or restore it.' }),
+  })
+  .openapi('IssuedDocumentNote', { description: 'MUT-1599: an internal note on an issued document. Never printed, sent, shared or put in any file that leaves MTB3A. Not the printed note (`notes` on the document). Since 1.424.0-mut1599.' });
+export const IssuedDocumentNotesSchema = z
+  .object({ items: z.array(IssuedDocumentNoteSchema) })
+  .openapi('IssuedDocumentNotes', { description: 'MUT-1599: a document\'s live internal notes, oldest first. Since 1.424.0-mut1599.' });
 // ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
 const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
 const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);
@@ -8388,6 +8527,7 @@ export const IssueDueResultSchema = z
         status: z.enum(['issued', 'held', 'refused']),
         reason: z.string().nullable().openapi({ description: 'Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason)' }),
         document: IssuedDocumentBaseSchema.nullable(),
+        next: NextStepSchema.optional().openapi({ description: 'MUT-1957: held and refused items wait in To issue (WAITS, with the refusal in `reason`). Since 1.433.0-mut1957.' }),
       }),
     ),
     issued: z.number().int(),
@@ -8407,6 +8547,7 @@ export const SettleAndIssueResponseSchema = z
       reason: z.string().nullable().openapi({ description: 'The refusal’s reason (ALLOCATION_NUMBER_REQUIRED, ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, …) when status is held or failed' }),
       document: IssuedDocumentBaseSchema.nullable(),
     }),
+    next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next; always present since 1.433.0-mut1957. `issue.status` stays for older clients.' }),
   })
   .openapi('SettleAndIssueResponse');
 
@@ -8420,6 +8561,7 @@ export const ApplyPaymentRequestSchema = z
       .openapi({ description: 'The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.' }),
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into. Absent keeps the one it has; null clears it; an id must fit the payment’s method (422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND), checked before anything is applied. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).' }),
+    offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
   .openapi('ApplyPaymentRequest');
@@ -8431,6 +8573,7 @@ export const SettleBatchIssueSchema = z
     status: z.enum(['issued', 'not_requested', 'not_due', 'held', 'failed']).openapi({ description: 'As SettleAndIssueResponse.issue.status, per entry' }),
     reason: z.string().nullable(),
     document: IssuedDocumentBaseSchema.nullable(),
+    next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next for this entry.' }),
   })
   .openapi('SettleBatchIssue');
 export const SettleBatchResponseSchema = z
@@ -8438,6 +8581,7 @@ export const SettleBatchResponseSchema = z
     payment: PaymentSchema,
     receivables: z.array(ReceivableSchema).openapi({ description: 'The entries it paid, as they read after it, in the order of the request' }),
     issues: z.array(SettleBatchIssueSchema).openapi({ description: 'One per entry, in the same order. Empty when invoicing is off for the profile.' }),
+    next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957.' }),
   })
   .openapi('SettleBatchResponse');
 export const ApplyPaymentResponseSchema = z
@@ -8445,6 +8589,7 @@ export const ApplyPaymentResponseSchema = z
     payment: PaymentSchema,
     receivables: z.array(ReceivableSchema).openapi({ description: 'The entries it was applied to, as they read after it, in the order of the request' }),
     issues: z.array(SettleBatchIssueSchema).openapi({ description: 'One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.' }),
+    next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957.' }),
   })
   .openapi('ApplyPaymentResponse');
 
@@ -8562,6 +8707,23 @@ export const OperatorPilotEndingRowSchema = z
   })
   .openapi('OperatorPilotEndingRow');
 export const OperatorPilotEndingSchema = z.object({ items: z.array(OperatorPilotEndingRowSchema) }).openapi('OperatorPilotEnding');
+
+// ---- MUT-1953: Operator > Allocation orphans -----------------------------------------
+
+export const OperatorAllocationOrphanSchema = z
+  .object({
+    id: z.string().uuid(),
+    organizationId: z.string().uuid(),
+    requestKey: z.string().openapi({ description: 'The issue\u2019s Idempotency-Key' }),
+    invoiceId: z.string().openapi({ description: 'What the Tax Authority knows the invoice as' }),
+    docType: z.string(),
+    documentNumber: z.number().int().openapi({ description: 'The document number the approval was asked for' }),
+    number: z.string().openapi({ description: 'The granted allocation number' }),
+    grantedAt: z.string().datetime(),
+    cancellable: z.literal(false).openapi({ description: 'The Tax Authority\u2019s decision service answers an unapproved invoice only: an approved number is recorded, not cancelled' }),
+  })
+  .openapi('OperatorAllocationOrphan');
+export const OperatorAllocationOrphansSchema = z.object({ items: z.array(OperatorAllocationOrphanSchema) }).openapi('OperatorAllocationOrphans');
 
 export const OperatorUsageRoutesSchema = z
   .object({
@@ -10500,7 +10662,7 @@ export const ChequeBundleRequestSchema = z
   .openapi('ChequeBundleRequest');
 
 export const ChequeBundleResponseSchema = z
-  .object({ bundleId: uuid, payments: z.array(PaymentSchema), cheques: z.array(ChequeSchema) })
+  .object({ bundleId: uuid, payments: z.array(PaymentSchema), cheques: z.array(ChequeSchema), next: NextStepSchema.optional().openapi({ description: 'MUT-1957: what happens next for the bundle (one receipt for the client\'s cheques), read from its first payment; always present since 1.433.0-mut1957.' }) })
   .openapi('ChequeBundleResponse');
 
 export const ChequeChangeResponseSchema = z

@@ -83,7 +83,7 @@ export type UniformFileDocument = Pick<
  * MUT-1867 (MUT-667, ADR-544, T9): the file speaks shekels. A foreign-currency document is written with its frozen
  * shekel figures (`legalDocumentOf`), and its own total and currency go in C100 1217/1218.
  */
-function inShekels(doc: UniformFileDocument): UniformFileDocument {
+export function inShekels(doc: UniformFileDocument): UniformFileDocument {
   if (!doc.currency || !doc.baseCurrency) return doc;
   return legalDocumentOf(doc as UniformFileDocument & { currency: string; lines: UniformFileDocument['lines'] });
 }
@@ -205,18 +205,18 @@ export function israelTime(at: Date): IsraelTime {
   return { date: `${year}${month}${day}`, time: `${hour}${minute}`, yy: year.slice(-2), mmddhhmm: `${month}${day}${hour}${minute}` };
 }
 
-const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
+export const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
 const nineDigits = (value: unknown): string | null => (typeof value === 'string' && /^\d{9}$/.test(value) ? value : null);
 /** MUT-1853 (Q5): the customer's Israeli number only; a client abroad's (`country` on the snapshot, not IL) is never reported. */
-const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['country'] && customer['country'] !== HOME_COUNTRY ? null : nineDigits(customer['taxId']));
+export const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['country'] && customer['country'] !== HOME_COUNTRY ? null : nineDigits(customer['taxId']));
 
-const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
+export const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
 
 const ceilDiv = (n: bigint, d: bigint) => (n + d - 1n) / d;
 
 type DocumentLine = UniformFileDocument['lines'][number];
 
-interface CatalogItem {
+export interface CatalogItem {
   sku: string;
   name: string;
   /** Hundredths of a unit (M100's two implied decimals). */
@@ -234,24 +234,25 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
-const itemKey = (line: DocumentLine) => `${line.kind}|${line.description.trim()}`;
+export const itemKey = (line: DocumentLine) => `${line.kind}|${line.description.trim()}`;
 
-/** One M100 item per distinct line (kind + description); D110 1259 carries its SKU (spec 1455: unique). */
-function buildCatalog(documents: readonly UniformFileDocument[]): Map<string, CatalogItem> {
-  const catalog = new Map<string, CatalogItem>();
-  const taken = new Set<string>();
-  for (const doc of documents) {
-    if (doc.docType === 'RECEIPT') continue;
+/** The M100 catalog as documents arrive: SKUs are given in order of first appearance (the order documents are written in). */
+export class CatalogBuilder {
+  readonly items = new Map<string, CatalogItem>();
+  readonly #taken = new Set<string>();
+
+  add(doc: UniformFileDocument): void {
+    if (doc.docType === 'RECEIPT') return;
     for (const line of doc.lines) {
       const key = itemKey(line);
-      let item = catalog.get(key);
+      let item = this.items.get(key);
       if (!item) {
         const base = `${line.kind === 'GOODS' ? 'G' : 'S'}${fnv1a(key)}`;
         let sku = base;
-        for (let n = 2; taken.has(sku); n++) sku = `${base}-${n}`.slice(0, SKU_WIDTH);
-        taken.add(sku);
+        for (let n = 2; this.#taken.has(sku); n++) sku = `${base}-${n}`.slice(0, SKU_WIDTH);
+        this.#taken.add(sku);
         item = { sku, name: line.description.trim(), inHundredths: 0n, outHundredths: 0n };
-        catalog.set(key, item);
+        this.items.set(key, item);
       }
       // Stock moves only for goods on documents that deliver or take them back; a payment request is not a sale.
       if (line.kind !== 'GOODS' || doc.docType === 'PAYMENT_REQUEST') continue;
@@ -260,14 +261,26 @@ function buildCatalog(documents: readonly UniformFileDocument[]): Map<string, Ca
       else item.outHundredths += hundredths;
     }
   }
-  return catalog;
 }
 
-interface CustomerAccount {
+/** One M100 item per distinct line (kind + description); D110 1259 carries its SKU (spec 1455: unique). */
+function buildCatalog(documents: readonly UniformFileDocument[]): Map<string, CatalogItem> {
+  const catalog = new CatalogBuilder();
+  for (const doc of documents) catalog.add(doc);
+  return catalog.items;
+}
+
+export interface CustomerAccount {
   name: string;
   address: string | null;
   taxId: string | null;
 }
+
+export const customerAccountOf = (doc: UniformFileDocument): CustomerAccount => ({ name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: homeTaxId(doc.customer) });
+
+/** True when `doc` is later than `seen` (documentDate, then issuedAt; a tie keeps the first). */
+export const isLaterDocument = (doc: Pick<UniformFileDocument, 'documentDate' | 'issuedAt'>, seen: Pick<UniformFileDocument, 'documentDate' | 'issuedAt'>): boolean =>
+  doc.documentDate > seen.documentDate || (doc.documentDate === seen.documentDate && doc.issuedAt > seen.issuedAt);
 
 /** One B110 per customer key, named and addressed as on the latest document that uses it. */
 function buildAccounts(documents: readonly UniformFileDocument[]): Map<string, CustomerAccount> {
@@ -275,14 +288,9 @@ function buildAccounts(documents: readonly UniformFileDocument[]): Map<string, C
   for (const doc of documents) {
     const key = customerKey(doc);
     const seen = latest.get(key);
-    if (!seen || doc.documentDate > seen.documentDate || (doc.documentDate === seen.documentDate && doc.issuedAt > seen.issuedAt)) latest.set(key, doc);
+    if (!seen || isLaterDocument(doc, seen)) latest.set(key, doc);
   }
-  return new Map(
-    [...latest].map(([key, doc]) => [
-      key,
-      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: homeTaxId(doc.customer) },
-    ]),
-  );
+  return new Map([...latest].map(([key, doc]) => [key, customerAccountOf(doc)]));
 }
 
 /** The line's unit price before VAT, and the discount that makes quantity × price − discount its net, to the agora. */
@@ -293,7 +301,7 @@ function lineFigures(line: UniformFileDocument['lines'][number]): { unitMinor: b
   return { unitMinor, discountMinor: before > line.netMinor ? before - line.netMinor : 0n };
 }
 
-interface AccountRow {
+export interface AccountRow {
   account: BookAccount;
   address: string | null;
   taxId: string | null;
@@ -302,7 +310,7 @@ interface AccountRow {
   credit: bigint;
 }
 
-const signedOf = (side: 'D' | 'C', minor: bigint) => (side === 'D' ? minor : -minor);
+export const signedOf = (side: 'D' | 'C', minor: bigint) => (side === 'D' ? minor : -minor);
 
 /**
  * The accounts B110 holds and the journal B100 writes (MUT-1156). Without `books` only the documents' customers, at
@@ -335,7 +343,26 @@ function bookkeeping(input: UniformFileInput, documents: readonly UniformFileDoc
       moved.set(line.account, total);
     }
   }
-  const fixed = new Map<string, BookAccount>([...history.accounts, ...journal.accounts, [RETAINED.key, RETAINED]]);
+  const { rows, trial } = accountRows({
+    rangeCustomers, moved, opening, fixed: new Map<string, BookAccount>([...history.accounts, ...journal.accounts, [RETAINED.key, RETAINED]]), customers,
+    trialOf: books ? { entries: journal.entries.length, foreignExpenses: journal.foreignExpenses } : null,
+  });
+  return { journal, rows, trial };
+}
+
+/**
+ * B110's rows (one per account the file uses, by key) and, with `trialOf`, the trial balance. `fixed` are the book
+ * accounts, `customers` the latest name and address per customer key.
+ */
+export function accountRows(input: {
+  rangeCustomers: ReadonlySet<string>;
+  moved: ReadonlyMap<string, { debit: bigint; credit: bigint }>;
+  opening: ReadonlyMap<string, bigint>;
+  fixed: ReadonlyMap<string, BookAccount>;
+  customers: ReadonlyMap<string, CustomerAccount>;
+  trialOf: { entries: number; foreignExpenses: number } | null;
+}): { rows: AccountRow[]; trial: TrialBalance | undefined } {
+  const { rangeCustomers, moved, opening, fixed, customers, trialOf } = input;
   const keys = new Set<string>([...rangeCustomers, ...moved.keys(), ...[...opening].filter(([, v]) => v !== 0n).map(([k]) => k)]);
   const rows = [...keys]
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
@@ -345,44 +372,52 @@ function bookkeeping(input: UniformFileInput, documents: readonly UniformFileDoc
       const total = moved.get(key) ?? { debit: 0n, credit: 0n };
       return { account, address: customer?.address ?? null, taxId: customer?.taxId ?? null, opening: opening.get(key) ?? 0n, debit: total.debit, credit: total.credit };
     });
-  const trial = books
+  const trial = trialOf
     ? {
         rows: rows
           .map((r) => ({ key: r.account.key, name: r.account.name, group: r.account.group.code, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.opening + r.debit - r.credit }))
           .sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
         debit: rows.reduce((s, r) => s + r.debit, 0n),
         credit: rows.reduce((s, r) => s + r.credit, 0n),
-        transactions: journal.entries.length,
-        foreignExpenses: journal.foreignExpenses,
+        transactions: trialOf.entries,
+        foreignExpenses: trialOf.foreignExpenses,
       }
     : undefined;
-  return { journal, rows, trial };
+  return { rows, trial };
 }
 
 const BATCH_NONE = 0;
 const DEBIT = 1;
 const CREDIT = 2;
 
-function writeJournal(out: Writer, journal: Journal, vat: string): void {
-  journal.entries.forEach((entry: JournalEntry, index) => {
-    const entered = israelTime(entry.enteredAt).date;
-    const date = isoDate(entry.date);
-    entry.lines.forEach((line, row) => {
-      out.add(
-        'B100',
-        {
-          1350: 'B100', 1352: vat, 1353: index + 1, 1354: row + 1, 1355: BATCH_NONE, 1356: entry.label,
-          1357: entry.ref.number, 1358: entry.ref.type, 1359: entry.base?.number, 1360: entry.base?.type ?? 0,
-          1361: entry.details, 1362: date, 1363: date, 1364: line.account, 1366: line.side === 'D' ? DEBIT : CREDIT,
-          1368: line.minor, 1375: entered,
-        },
-        1351,
-      );
-    });
+/** One journal entry's B100 lines; `index` is the entry's number in the file (1353), from 1. */
+export function writeJournalEntry(out: RecordSink, entry: JournalEntry, index: number, vat: string): void {
+  const entered = israelTime(entry.enteredAt).date;
+  const date = isoDate(entry.date);
+  entry.lines.forEach((line, row) => {
+    out.add(
+      'B100',
+      {
+        1350: 'B100', 1352: vat, 1353: index, 1354: row + 1, 1355: BATCH_NONE, 1356: entry.label,
+        1357: entry.ref.number, 1358: entry.ref.type, 1359: entry.base?.number, 1360: entry.base?.type ?? 0,
+        1361: entry.details, 1362: date, 1363: date, 1364: line.account, 1366: line.side === 'D' ? DEBIT : CREDIT,
+        1368: line.minor, 1375: entered,
+      },
+      1351,
+    );
   });
 }
 
-class Writer {
+function writeJournal(out: RecordSink, journal: Journal, vat: string): void {
+  journal.entries.forEach((entry: JournalEntry, index) => writeJournalEntry(out, entry, index + 1, vat));
+}
+
+/** What a record is written to: it numbers the record itself (the field named by `numberField`). */
+export interface RecordSink {
+  add(code: RecordCode, values: Record<number, FieldValue>, numberField: number): void;
+}
+
+class Writer implements RecordSink {
   readonly lines: string[] = [];
   readonly counts = new Map<RecordCode, number>();
 
@@ -392,7 +427,7 @@ class Writer {
   }
 }
 
-function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFileInput, catalog: ReadonlyMap<string, CatalogItem>): void {
+export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: { issuer: { vatId: string }; originals: UniformFileInput['originals'] }, catalog: ReadonlyMap<string, CatalogItem>): void {
   const vat = input.issuer.vatId;
   const type = DOC_TYPE_CODES[doc.docType];
   const number = String(doc.number);
@@ -460,11 +495,11 @@ function cardCompanyCode(issuer: string | null): number | undefined {
   return CARD_COMPANY_CODES.find(([pattern]) => pattern.test(issuer))?.[1];
 }
 
-const byCodeThenNumber = (a: UniformFileDocument, b: UniformFileDocument) =>
+export const byCodeThenNumber = (a: UniformFileDocument, b: UniformFileDocument) =>
   DOC_TYPE_CODES[a.docType] - DOC_TYPE_CODES[b.docType] || a.number - b.number;
 
 /** Every record ends in CR LF, the last one too (spec §2.4 ט). Byte arrays only (no Node Buffer: see encodeLine). */
-function crlf(records: string[]): Uint8Array {
+export function crlf(records: string[]): Uint8Array {
   const lines = records.map(encodeLine);
   const out = new Uint8Array(lines.reduce((n, l) => n + l.length + 2, 0));
   let at = 0;
@@ -477,15 +512,68 @@ function crlf(records: string[]): Uint8Array {
   return out;
 }
 
-export function buildUniformFile(input: UniformFileInput): UniformFile {
+export function writeOpening(out: RecordSink, vat: string, primaryId: string): void {
+  out.add('A100', { 1100: 'A100', 1102: vat, 1103: primaryId, 1104: CONSTANT }, 1101);
+}
+
+export function writeClosing(out: RecordSink, vat: string, primaryId: string, totalRecords: number): void {
+  out.add('Z900', { 1150: 'Z900', 1152: vat, 1153: primaryId, 1154: CONSTANT, 1155: totalRecords }, 1151);
+}
+
+export function writeAccountRow(out: RecordSink, vat: string, row: AccountRow): void {
+  out.add(
+    'B110',
+    {
+      1400: 'B110', 1402: vat, 1403: row.account.key, 1404: row.account.name, 1405: row.account.group.code, 1406: row.account.group.name,
+      1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1419: row.taxId,
+    },
+    1401,
+  );
+}
+
+export function writeCatalogItem(out: RecordSink, vat: string, item: CatalogItem): void {
+  out.add(
+    'M100',
+    { 1450: 'M100', 1452: vat, 1455: item.sku, 1456: item.name, 1459: UNIT, 1460: 0n, 1461: item.inHundredths, 1462: item.outHundredths },
+    1451,
+  );
+}
+
+/** INI.TXT's records: A000, then one summary line per record type present (A100 and Z900 are counted in A000 1002). */
+export function iniRecords(args: {
+  input: Pick<UniformFileInput, 'issuer' | 'software' | 'primaryId' | 'range'> & { books?: object | null | undefined };
+  folder: string;
+  produced: { date: string; time: string };
+  totalRecords: number;
+  counts: ReadonlyMap<RecordCode, number>;
+}): string[] {
+  const { input, folder, produced, totalRecords, counts } = args;
   const { issuer, software, primaryId } = input;
+  const a000 = renderRecord('A000', {
+    1000: 'A000', 1002: totalRecords, 1003: issuer.vatId, 1004: primaryId, 1005: CONSTANT,
+    1006: software.registrationNumber, 1007: software.name, 1008: software.version, 1009: software.houseVatId, 1010: software.houseName,
+    1011: MULTI_YEAR_SOFTWARE, 1012: folder.replace(/\//g, '\\'), 1013: input.books ? DOUBLE_ENTRY : NO_BOOKKEEPING, 1014: input.books ? BALANCE_PER_TRANSACTION : 0,
+    1015: issuer.dealerType === 'COMPANY' ? issuer.vatId : null,
+    1018: issuer.legalName, 1019: issuer.address, 1021: issuer.city,
+    1024: isoDate(input.range.from), 1025: isoDate(input.range.to), 1026: produced.date, 1027: produced.time,
+    1028: LANGUAGE_HEBREW, 1029: CHARSET_ISO_8859_8, 1030: COMPRESSION, 1032: LEADING_CURRENCY, 1034: NO_BRANCHES,
+  });
+  const summaryCodes: RecordCode[] = ['B100', 'B110', 'C100', 'D110', 'D120', 'M100'];
+  return [a000, ...summaryCodes.filter((c) => counts.has(c)).map((c) => renderRecord('INI_SUMMARY', { 1050: c, 1051: counts.get(c) }))];
+}
+
+/** The file's folder inside the zip (spec §2.2). */
+export const folderOf = (vatId: string, produced: { yy: string; mmddhhmm: string }) => `OPENFRMT/${vatId.slice(0, 8)}.${produced.yy}/${produced.mmddhhmm}`;
+
+export function buildUniformFile(input: UniformFileInput): UniformFile {
+  const { issuer, primaryId } = input;
   const produced = israelTime(input.producedAt);
-  const folder = `OPENFRMT/${issuer.vatId.slice(0, 8)}.${produced.yy}/${produced.mmddhhmm}`;
+  const folder = folderOf(issuer.vatId, produced);
   const documents = [...input.documents].map(inShekels).sort(byCodeThenNumber);
   const catalog = buildCatalog(documents);
 
   const out = new Writer();
-  out.add('A100', { 1100: 'A100', 1102: issuer.vatId, 1103: primaryId, 1104: CONSTANT }, 1101);
+  writeOpening(out, issuer.vatId, primaryId);
   for (const doc of documents) {
     try {
       writeDocument(out, doc, input, catalog);
@@ -501,40 +589,12 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
     if (err instanceof FieldOverflowError) throw new BooksTooLargeError(err.message);
     throw err;
   }
-  for (const row of rows) {
-    out.add(
-      'B110',
-      {
-        1400: 'B110', 1402: issuer.vatId, 1403: row.account.key, 1404: row.account.name, 1405: row.account.group.code, 1406: row.account.group.name,
-        1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1419: row.taxId,
-      },
-      1401,
-    );
-  }
-  for (const item of catalog.values()) {
-    out.add(
-      'M100',
-      {
-        1450: 'M100', 1452: issuer.vatId, 1455: item.sku, 1456: item.name, 1459: UNIT,
-        1460: 0n, 1461: item.inHundredths, 1462: item.outHundredths,
-      },
-      1451,
-    );
-  }
+  for (const row of rows) writeAccountRow(out, issuer.vatId, row);
+  for (const item of catalog.values()) writeCatalogItem(out, issuer.vatId, item);
   const totalRecords = out.lines.length + 1;
-  out.add('Z900', { 1150: 'Z900', 1152: issuer.vatId, 1153: primaryId, 1154: CONSTANT, 1155: totalRecords }, 1151);
+  writeClosing(out, issuer.vatId, primaryId, totalRecords);
 
-  const a000 = renderRecord('A000', {
-    1000: 'A000', 1002: totalRecords, 1003: issuer.vatId, 1004: primaryId, 1005: CONSTANT,
-    1006: software.registrationNumber, 1007: software.name, 1008: software.version, 1009: software.houseVatId, 1010: software.houseName,
-    1011: MULTI_YEAR_SOFTWARE, 1012: folder.replace(/\//g, '\\'), 1013: input.books ? DOUBLE_ENTRY : NO_BOOKKEEPING, 1014: input.books ? BALANCE_PER_TRANSACTION : 0,
-    1015: issuer.dealerType === 'COMPANY' ? issuer.vatId : null,
-    1018: issuer.legalName, 1019: issuer.address, 1021: issuer.city,
-    1024: isoDate(input.range.from), 1025: isoDate(input.range.to), 1026: produced.date, 1027: produced.time,
-    1028: LANGUAGE_HEBREW, 1029: CHARSET_ISO_8859_8, 1030: COMPRESSION, 1032: LEADING_CURRENCY, 1034: NO_BRANCHES,
-  });
-  const summaryCodes: RecordCode[] = ['B100', 'B110', 'C100', 'D110', 'D120', 'M100'];
-  const summary = summaryCodes.filter((c) => out.counts.has(c)).map((c) => renderRecord('INI_SUMMARY', { 1050: c, 1051: out.counts.get(c) }));
+  const ini = iniRecords({ input, folder, produced, totalRecords, counts: out.counts });
 
   const byType = ISSUED_DOC_TYPES.map((docType) => {
     const ofType = documents.filter((d) => d.docType === docType);
@@ -545,7 +605,7 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
 
   return {
     folder,
-    ini: crlf([a000, ...summary]),
+    ini: crlf(ini),
     bkmv: crlf(out.lines),
     totalRecords,
     recordCounts: [...out.counts].map(([code, count]) => ({ code, count })),

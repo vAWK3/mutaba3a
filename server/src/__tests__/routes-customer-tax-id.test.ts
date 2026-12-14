@@ -95,3 +95,17 @@ describe('issued documents carry the customer number and address (MUT-642 AC2)',
     expect((await read(await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: w.on }))).customer).toEqual({ name: 'Acme', taxId: '510000045', address: '5 Herzl St, Haifa' });
   });
 });
+
+/** MUT-1958: the drawer's country question saves the country only; the number is touched only when it changes. */
+describe('a country-only update (MUT-1958)', () => {
+  it('saves IL on a client with a tax number and audits only `country`', async () => {
+    const h = harness();
+    const w = await profile(h);
+    const created = await read(await h.app.request('/v1/customers', json({ name: 'Acme', kind: 'BUSINESS', taxId: '516123452' }, { ...w.on, ...idem() })));
+    const saved = await h.app.request(`/v1/customers/${created.id}`, json({ country: 'IL' }, { ...w.on, 'if-match': String(created.version) }, 'PATCH'));
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(await read(saved)).toMatchObject({ country: 'IL', taxId: '516123452' });
+    const events = (await h.store.audit.list(w.profileId, {}, { limit: 20, cursor: null })).items.filter((e) => e.action === 'customer.updated');
+    expect(events[0]?.metadata).toMatchObject({ fields: ['country'] });
+  });
+});

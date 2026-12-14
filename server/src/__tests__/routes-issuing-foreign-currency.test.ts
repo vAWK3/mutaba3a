@@ -129,6 +129,18 @@ describe('issuing in a foreign currency (MUT-667)', () => {
     expect((await read(res)).fx).toMatchObject({ rate: '3.60000000', rateDate: '2026-11-05', source: 'ISSUER', proposed: { rate: '3.70000000' }, netBase: '360.00' });
   });
 
+  it('MUT-1952: a credit note in another currency than its original is refused CURRENCY_MISMATCH, in either direction', async () => {
+    const h = accountantHarness();
+    const w = await profile(h);
+    await rates(h, [['USD', '2026-11-04', '3.7']]);
+    const dollars = await read(await issue(h, w.on, invoice(w.business)));
+    const shekels = await read(await issue(h, w.on, invoice(w.business, { currency: 'ILS' })));
+    const credit = (originalId: string, currency: string) => ({ docType: 'CREDIT_NOTE', documentDate: '2026-11-05', currency, language: 'en', customerId: w.business, originalId, lines: [{ description: 'Refund', kind: 'SERVICE', quantity: '1', unitPrice: '10.00' }] });
+    expect(await reasonOf(await issue(h, w.on, credit(dollars.id, 'ILS')))).toBe('CURRENCY_MISMATCH');
+    expect(await reasonOf(await issue(h, w.on, credit(shekels.id, 'USD')))).toBe('CURRENCY_MISMATCH');
+    expect((await issue(h, w.on, credit(shekels.id, 'ILS'))).status).toBe(201);
+  });
+
   it('the allocation threshold is in shekels, and the person\'s own rate is the one measured', async () => {
     const h = accountantHarness();
     const w = await profile(h);

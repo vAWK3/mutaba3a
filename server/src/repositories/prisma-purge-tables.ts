@@ -8,6 +8,10 @@
 export const PURGE_PROFILE_TABLES = [
   // MUT-1443: a cheque names its payment, bill payment or expense (RESTRICT), so it goes before all of them.
   'cheques',
+  // MUT-1953: an allocation number granted for an issue that may never have become a document (no foreign keys).
+  'allocation_grants',
+  // MUT-1952: an issue the Tax Authority held, waiting for the accountant's decision (no foreign keys).
+  'allocation_holds',
   // MUT-1483: cheques read from email and waiting to be confirmed; the read fields name the drawer and payee. Plain ids, no foreign keys to the rows above.
   'cheque_intakes',
   // MUT-1800: an application names its credit, bill and expense (RESTRICT), so it goes before all of them.
@@ -37,6 +41,9 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_credits',
   'vendor_names',
   'api_keys',
+  // MUT-1970: the partner outbox names its connection (no foreign keys), so it goes before the integrations.
+  'partner_events',
+  'business_identity_versions',
   'integrations',
   'audit_events',
   'idempotency_keys',
@@ -157,6 +164,8 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issued_document_copies: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_deliveries: 'kept 7 years from each document\'s date: the delivery state of a copy MTB3A emailed (MUT-1435, MUT-644)',
   issued_document_cancellations: 'kept 7 years from each document\'s date: a payment request\'s cancellation, INSERT-only (MUT-662, MUT-644)',
+  issued_document_clearances: 'kept 7 years from each document\'s date: the tax authority\'s clearance of it (Israel: the allocation number), INSERT-only (MUT-924, MUT-644)',
+  issued_document_notes: 'kept 7 years from each document\'s date: internal notes on it, never printed or sent; deleted with it (MUT-1599, MUT-644)',
   issued_cancellation_counters: 'kept 7 years, until its last document goes: numbering of the retained cancellations (MUT-662, MUT-644)',
   issuer_logos: 'kept 7 years, until its last document goes: the logo each retained document prints (MUT-646, MUT-644)',
   issuer_sign_images: 'kept 7 years, until its last document goes: the signature and stamp each retained document prints (MUT-1633, MUT-644)',
@@ -180,6 +189,8 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
   ['issued_document_deliveries', 'documentId'],
   ['issued_document_originals', 'documentId'],
   ['issued_document_cancellations', 'documentId'],
+  ['issued_document_notes', 'documentId'],
+  ['issued_document_clearances', 'documentId'],
   ['issued_documents', 'id'],
 ] as const;
 
@@ -356,6 +367,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.
   'profile_tax_identities.answeredByUserId',
+  // MUT-1599: who wrote an internal note on an issued document; a plain id (the note stays, without its author).
+  'issued_document_notes.createdByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-1443: who recorded a cheque; a plain id.

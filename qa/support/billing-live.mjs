@@ -321,6 +321,8 @@ async function main() {
     cwd: ROOT,
     env: {
       ...withoutAppAssociation(process.env),
+      // MUT-1950: `npm run dev` writes production's flags; the next release's go on top for QA.
+      QA_NEXT_RELEASE: '1',
       NODE_ENV: 'development',
       // ADR-236: a QA API never reports, whatever the shell exports
       SENTRY_ENABLED: 'false',

@@ -1,4 +1,6 @@
+import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
@@ -32,6 +34,7 @@ import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
@@ -86,6 +89,10 @@ import type {
   IssuedDocumentCounterRecord,
   IssuedDocumentFilter,
   IssuedDocumentRecord,
+  IssuedDocumentNoteRepository,
+  AllocationGrantRecord,
+  AllocationHoldRecord,
+  IssuedDocumentClearanceRecord,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
@@ -106,6 +113,7 @@ import type {
   VatSweepPerson,
   VatSweepTarget,
   IssuingRepository,
+  IssuerIdentityRow,
   JsonObject,
   IssuingRetentionAction,
   IssuingRetentionEventRecord,
@@ -367,6 +375,7 @@ import type {
   ScanState,
   ScanKind,
   ScanTarget,
+  PartnerEventRepository,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
@@ -403,6 +412,7 @@ import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSear
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
+import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { pickOffice } from '../accountants/office.js';
 
@@ -675,6 +685,11 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billCounters = new Map<string, number>();
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
+  /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
+  private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
+  /** MUT-1953: granted allocation numbers by `organizationId:requestKey`. Outside the snapshot (a rollback never takes back a Tax Authority answer). */
+  private readonly allocationGrants = new Map<string, AllocationGrantRecord>();
+  private readonly allocationHolds = new Map<string, AllocationHoldRecord>();
   private readonly cancellationCounters = new Map<string, number>();
   private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
@@ -770,7 +785,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((o) => profileOwnerOf(o) === userId)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
         .map((o) => ({ ...o })),
-    updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit) => {
+    updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit, issuerCopy) => {
       const org = this.orgs.get(id);
       // MUT-373 (OV2): the creator, or a co-owner — ownsProfile, the same rule the Postgres query spells out.
       if (!org || !ownsProfile(org, ownerUserId, this.members.get(membershipKey(ownerUserId, id))?.role ?? null)) return { kind: 'not_found' };
@@ -793,6 +808,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
       const payByTransfer = payByTransferWrite(org, patch.profileType ?? from, patch.customersPayByTransfer);
       if (payByTransfer === 'refuse') return { kind: 'not_business' };
+      // MUT-1962: so is its address (Business details own it, ADR-554).
+      if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
@@ -803,7 +820,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
       if (payByTransfer === null) delete org.customersPayByTransfer;
       else if (payByTransfer !== undefined) org.customersPayByTransfer = payByTransfer;
+      if (patch.address !== undefined) Object.assign(org, patch.address);
       org.version += 1;
+      if (issuerCopy) this.applyIssuerCopy(id, issuerCopy, at);
+      // MUT-1970 (ADR-557): the address is part of the business identity.
+      if (patch.address !== undefined) this.partnerEventRows.changed(id, at);
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
       return { kind: 'updated', record: { ...org }, typeChange: typeChange?.impact ?? null };
@@ -2310,6 +2331,22 @@ export class MemoryLedgerStore implements LedgerStore {
     return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
   }
 
+  /** MUT-1963: a profile's latest issued document (read only): when, and the issuer snapshot it printed. */
+  private latestIssuedOf(organizationId: string): { issuedAt: Date; printed: JsonObject } | null {
+    let latest: IssuedDocumentRecord | null = null;
+    for (const d of this.issuedDocMap.values()) if (d.organizationId === organizationId && (!latest || d.issuedAt > latest.issuedAt)) latest = d;
+    return latest ? { issuedAt: latest.issuedAt, printed: latest.issuer } : null;
+  }
+
+  /** MUT-1962 (ADR-554): the owners' copy onto the issuer details, as Postgres' `applyIssuerCopy` (version + 1 on a change). */
+  private applyIssuerCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void {
+    const issuer = this.issuerMap.get(organizationId);
+    const changed = copyChanges(issuer ?? null, copy);
+    if (!issuer || changed.length === 0) return;
+    for (const f of changed) Object.assign(issuer, { [f]: copy[f] });
+    Object.assign(issuer, { version: issuer.version + 1, updatedAt: at });
+  }
+
   /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
   private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, at: Date): void {
     const org = this.orgs.get(organizationId);
@@ -2318,6 +2355,31 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly issuing: IssuingRepository = {
+    identityRows: async (after, limit) => {
+      const ids = [...this.issuerMap.keys()].filter((id) => after === null || id > after).sort();
+      const out: IssuerIdentityRow[] = [];
+      for (const organizationId of ids.slice(0, limit)) {
+        const org = this.orgs.get(organizationId);
+        const issuer = this.issuerMap.get(organizationId)!;
+        const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
+        out.push({ organizationId, business, issuer: { legalName: issuer.legalName, dealerType: issuer.dealerType, vatId: issuer.vatId, address: issuer.address, city: issuer.city, country: issuer.country, updatedAt: issuer.updatedAt }, identity: await this.taxIdentities.get(organizationId), address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null }, latest: this.latestIssuedOf(organizationId) });
+      }
+      return out;
+    },
+    reconcileIdentity: async (organizationId, write, at) => {
+      if (write.identity) {
+        const current = await this.taxIdentities.get(organizationId);
+        if ((current?.version ?? null) !== write.identity.expectedVersion) return 'stale';
+        const result = await this.taxIdentities.put(organizationId, { ...write.identity.values, ...(write.identity.sealed ? { sealed: write.identity.sealed } : {}), fieldChanges: current?.fieldChanges ?? {}, answered: null }, write.identity.expectedVersion, at, write.copy);
+        if (result.kind !== 'created' && result.kind !== 'updated') return 'stale';
+      }
+      const org = this.orgs.get(organizationId);
+      if (write.address && org) Object.assign(org, write.address, { version: org.version + 1 });
+      this.applyIssuerCopy(organizationId, write.copy, at);
+      // MUT-1970 (ADR-557): an address-only write (the identity's put above already counted the change).
+      if (write.address && !write.identity) this.partnerEventRows.changed(organizationId, at);
+      return 'applied';
+    },
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);
       return r ? { ...r } : null;
@@ -2446,6 +2508,47 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return this.issueNow(input, at);
     },
+    clearances: async (organizationId, documentId) => (this.issuedClearances.get(documentId) ?? []).filter((c) => c.organizationId === organizationId).map((c) => ({ ...c })),
+    allocationGrant: async (organizationId, requestKey) => {
+      const g = this.allocationGrants.get(`${organizationId}:${requestKey}`);
+      return g ? { ...g } : null;
+    },
+    saveAllocationGrant: async (grant, at) => {
+      const key = `${grant.organizationId}:${grant.requestKey}`;
+      const kept = this.allocationGrants.get(key) ?? { ...grant, id: randomUUID(), createdAt: at };
+      this.allocationGrants.set(key, kept);
+      return { ...kept };
+    },
+    saveAllocationHold: async (hold, at) => {
+      const key = `${hold.organizationId}:${hold.requestKey}`;
+      const kept = this.allocationHolds.get(key) ?? { ...hold, id: randomUUID(), status: 'HELD' as const, decidedByUserId: null, decidedVia: null, decidedAt: null, createdAt: at };
+      this.allocationHolds.set(key, kept);
+      return { ...kept };
+    },
+    allocationHold: async (organizationId, requestKey) => {
+      const h = this.allocationHolds.get(`${organizationId}:${requestKey}`);
+      return h ? { ...h } : null;
+    },
+    allocationHolds: async (organizationId, statuses, limit) =>
+      [...this.allocationHolds.values()]
+        .filter((h) => h.organizationId === organizationId && statuses.includes(h.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((h) => ({ ...h })),
+    decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
+      const key = `${organizationId}:${requestKey}`;
+      const h = this.allocationHolds.get(key);
+      if (!h || !from.includes(h.status)) return null;
+      const next = { ...h, status: to, ...(decision ? { decidedByUserId: decision.byUserId, decidedVia: decision.via, decidedAt: at } : {}) };
+      this.allocationHolds.set(key, next);
+      return { ...next };
+    },
+    orphanedAllocationGrants: async (before, limit) =>
+      [...this.allocationGrants.values()]
+        .filter((g) => g.createdAt < before && ![...this.issuedDocMap.values()].some((d) => d.organizationId === g.organizationId && d.requestKey === g.requestKey))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((g) => ({ ...g })),
     getById: async (organizationId, id) => {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
@@ -2676,6 +2779,13 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
         .sort((a, b) => DOC_TYPE_RANK[a.docType] - DOC_TYPE_RANK[b.docType] || a.number - b.number)
+        .map(cloneIssued),
+    inRangePage: async (organizationId, q) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && d.docType === q.docType && d.documentDate >= q.from && d.documentDate <= q.to)
+        .sort((a, b) => (q.by === 'date' && a.documentDate !== b.documentDate ? (a.documentDate < b.documentDate ? -1 : 1) : a.number - b.number))
+        .filter((d) => !q.after || (q.by === 'number' ? d.number > q.after.number : d.documentDate > q.after.documentDate || (d.documentDate === q.after.documentDate && d.number > q.after.number)))
+        .slice(0, q.limit)
         .map(cloneIssued),
     cancelPaymentRequest: async (organizationId, documentId, cancel, at): Promise<CancelPaymentRequestResult> => {
       const replay = [...this.issuedCancellations.values()].find((c) => c.organizationId === organizationId && c.requestKey === cancel.requestKey);
@@ -3230,6 +3340,8 @@ export class MemoryLedgerStore implements LedgerStore {
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
+    const clearance = clearanceOf(document);
+    if (clearance) this.issuedClearances.set(id, [{ id: randomUUID(), organizationId: document.organizationId, documentId: id, ...clearance, createdAt: at }]);
     return document;
   }
 
@@ -7959,7 +8071,26 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!issuer || (issuer.legalName === legalName && issuer.dealerType === dealerType)) return;
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
+    applyCopy: (organizationId, copy, at) => this.applyIssuerCopy(organizationId, copy, at),
+    changed: (organizationId, at) => this.partnerEventRows.changed(organizationId, at),
   });
+  /** MUT-1970 (ADR-557): the business identity's version and the partner outbox. */
+  private readonly partnerEventRows = new MemoryPartnerEvents(() => this.ints.values());
+  readonly partnerEvents: PartnerEventRepository = {
+    businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
+    feed: (provider, page) => this.partnerEventRows.feed(provider, page),
+    laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
+  };
+  /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
+  private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
+  /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
+  readonly documentNotes: IssuedDocumentNoteRepository = {
+    list: (organizationId, documentId) => this.documentNoteRows.list(organizationId, documentId),
+    add: (organizationId, documentId, note, actor, at) => this.documentNoteRows.add(organizationId, documentId, note, actor, at),
+    edit: (organizationId, documentId, noteId, body, actor, at) => this.documentNoteRows.edit(organizationId, documentId, noteId, body, actor, at),
+    remove: (organizationId, documentId, noteId, actor, at) => this.documentNoteRows.remove(organizationId, documentId, noteId, actor, at),
+    restore: (organizationId, documentId, noteId, actor) => this.documentNoteRows.restore(organizationId, documentId, noteId, actor),
+  };
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   private readonly officeEntryRows = new MemoryOfficeEntries();
   /** MUT-1725: the repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
@@ -8504,6 +8635,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1407: their client records and numbering ranges.
       this.clientRecords.forgetPerson(userId);
       this.officeEntryRows.forgetPerson(userId);
+      this.documentNoteRows.forgetPerson(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
@@ -8633,6 +8765,9 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
+    rows += this.issuedClearances.get(doc.id)?.length ?? 0;
+    this.issuedClearances.delete(doc.id);
+    rows += this.documentNoteRows.dropDocument(doc.id);
     this.issuedDocMap.delete(doc.id);
     return rows;
   }
@@ -8703,6 +8838,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
+    // MUT-1970: their business identity version and partner events.
+    this.partnerEventRows.dropProfiles(deleted);
     // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).
     this.clientRecords.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).

@@ -79,6 +79,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/TakeCardPane.tsx': { auto: 1, ltr: 1 }, // the street and city, one shared input (D); the postal code (B)
   'src/hosted/pages/client-books/ClientBookBand.tsx': { auto: 3 }, // MUT-1728: the acting-for band's client and office names (D)
   'src/hosted/pages/client-books/ClientBookCustomers.tsx': { auto: 2, ltr: 1 }, // MUT-1777: the customer's name and email (D); the phone (B)
+  'src/hosted/pages/client-books/ClientHolds.tsx': { auto: 2, ltr: 1 }, // MUT-1952: the client's customer name and the Tax Authority's text (D); the total reads left to right
   'src/hosted/pages/client-books/ClientBookPage.tsx': { auto: 3 }, // owner and profile names (D); the month fields are DateField's (MUT-588)
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 4, ltr: 7 }, // owner and profile names (D); MUT-1552: the desk's manager name (D); MUT-762: the contact column's email and phones (B). MUT-1412: + the No., ID / Company no. and withholding cells (B). MUT-1730: + the fee amount cell (B)
   'src/hosted/pages/client-books/ClientContactDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-762: the client's and owner's names (D); email and phone (B)
@@ -106,7 +107,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ProfileEditForm.tsx': { ltr: 2, auto: 1 }, // IANA timezone and the bill terms' day count (digits); the name input (D)
   'src/hosted/components/ClientBusinessDetails.tsx': { ltr: 3, auto: 3 }, // MUT-642: the VAT number (B); the address, often Hebrew in an en/ar page (D). MUT-1411: + the Details card's email and phone (B) and the name (D)
   // MUT-646: the invoicing setup. Numbers, phone and email (B); names, addresses, bank details and footer, in any script (D)
-  'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 6, auto: 5 },
+  'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 9, auto: 5 }, // MUT-1964: the contacts step's phone, email and website
   // MUT-646: the letterhead reads in the document's language, not the portal's: English left to right, Hebrew and Arabic right to left
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
   // MUT-1615: the signer name is typed in the language of the name
@@ -116,13 +117,15 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/invoicing/UniformFileSend.tsx': { ltr: 1 }, // MUT-1321: the sent range's dates
 
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
-  // MUT-643: + the refund reference.
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 5, auto: 2 },
+  // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 6, auto: 2 },
+  'src/hosted/components/issuing/IssueHelpPane.tsx': { auto: 3 }, // MUT-1952: the accountant's name and the person's own text (D)
+  'src/hosted/components/issuing/IssueRefusalBanner.tsx': { auto: 1, ltr: 1 }, // MUT-1952: the Tax Authority's own text (D); the request id is a Latin token
   'src/hosted/components/issuing/RateOverridePopover.tsx': { ltr: 1 }, // MUT-1868: the rate is typed digits
   'src/hosted/components/issuing/ShekelEquivalent.tsx': { auto: 1 }, // MUT-1868: the rate row mixes a word, digits and a date
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
   'src/hosted/components/SendDocumentDrawer.tsx': { ltr: 2 }, // MUT-1411: the address to send to (B)
-  'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 2, auto: 2 }, // MUT-1412: registration numbers (B) and names (D) in the read view
+  'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the client number input and the notes (the read view's rows are IdentityFacts since MUT-1948)
   'src/hosted/pages/client-books/ClientDrawer.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the drawer's numbers (B) and names (D)
   'src/hosted/pages/client-books/ClientNumbers.tsx': { ltr: 2 }, // MUT-1412: the ranges' bounds (B)
   'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 2, auto: 4 }, // MUT-662: + the cancel reason (D). MUT-1589: the document page (layout B) repeats the client name (D), the cancel reason (D) and the allocation number (B) in its facts and rail
@@ -150,7 +153,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/sharing/NewShareLinkDrawer.tsx': { ltr: 2 }, // MUT-561: the PIN field and the link's URL
   'src/hosted/components/ProfileCreateDrawer.tsx': { auto: 1 }, // the name input (D)
   'src/hosted/pages/client-books/DeskCells.tsx': { auto: 1 }, // MUT-1408: the matched value under a client's name (D)
-  'src/hosted/components/TaxIdentityForm.tsx': { auto: 1, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction
+  'src/hosted/components/TaxIdentityForm.tsx': { auto: 3, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction. MUT-1948: the street and city inputs (D)
+  'src/hosted/components/IdentityFacts.tsx': { ltr: 1, auto: 1 }, // MUT-1948: numbers read left to right, names by their own script
   'src/hosted/components/BusinessTypePrompt.tsx': { auto: 1 }, // MUT-1409: the profile's name on the Home card (D)
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
   'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 2 }, // MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text
@@ -175,6 +179,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview
   'src/hosted/pages/views/PaymentsList.tsx': { ltr: 1 }, // payment number
+  'src/hosted/pages/views/issued/DocumentHistory.tsx': { auto: 2 }, // MUT-1909: an entry's text (an address inside it) and the person's name
+  'src/hosted/pages/views/issued/DocumentNotes.tsx': { auto: 2 }, // MUT-1909: a note's body and the field it is typed in
   'src/hosted/pages/auth/SignInPage.tsx': { ltr: 2 }, // email, password
   'src/hosted/pages/auth/SetupPage.tsx': { ltr: 2 }, // account email, password (the name moved to SignupBusinessStep, MUT-788)
   'src/hosted/pages/auth/SignupBusinessStep.tsx': { auto: 3, ltr: 1 }, // MUT-788: business name, address line and city; the postal code
@@ -245,6 +251,17 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/ClientDetailPage.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)
+  // MUT-1853 / MUT-1904 / MUT-1905: tax details and the electronic Form 101: ID, tax and passport numbers read left to right (B); names and addresses are text the person typed (D); the declaration and result carry Hebrew form text whichever language the page is in (rtl)
+  'src/hosted/components/MissingTaxDetailsCard.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/pages/employees/Form101Part.tsx': { auto: 2, ltr: 1 },
+  'src/hosted/pages/employees/Form101ReviewDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/employees/Form101Waiting.tsx': { auto: 1 },
+  'src/hosted/pages/form-101/ResultScreen.tsx': { auto: 3, rtl: 1 },
+  'src/hosted/pages/form-101/SignIn.tsx': { auto: 2, ltr: 4 },
+  'src/hosted/pages/form-101/steps/AttachmentRows.tsx': { auto: 1 },
+  'src/hosted/pages/form-101/steps/DeclarationStep.tsx': { auto: 1, ltr: 1, rtl: 1 },
+  'src/hosted/pages/form-101/steps/FieldControls.tsx': { ltr: 1 },
+  'src/hosted/pages/form-101/steps/RenderedPart.tsx': { auto: 1 },
 };
 
 /**

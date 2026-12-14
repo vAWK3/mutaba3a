@@ -5,7 +5,7 @@ import type { JsonObject } from '../repositories/ports.js';
  * MUT-1240 (epic MUT-1238, plan D5, ADR-470): the context pack a thread carries, so staff need not ask "which screen,
  * which version". An allow-list, never a pass-through:
  *
- *   - only these keys are kept: platform, appVersion, route, screen, lastErrorId, lastRequestIds (at most 5), guideId, feature (MUT-1243: the page or drawer Help was opened from),
+ *   - only these keys are kept: platform, appVersion, route, screen, lastErrorId, lastRequestIds (at most 5), errorCode, requestId (MUT-1952: the refusal's code and the refused request's id), guideId, feature (MUT-1243: the page or drawer Help was opened from),
  *     plus `plan` and `locale`, which the SERVER sets from its own data (whatever the client sent for them is dropped);
  *   - every string is cut to 200 characters; anything of the wrong type is dropped, never a 422 (the person's message
  *     matters more than a bad context line);
@@ -20,6 +20,8 @@ export const SUPPORT_PLATFORMS = ['web', 'ios', 'android'] as const;
 export type SupportPlatform = (typeof SUPPORT_PLATFORMS)[number];
 
 const capped = z.string().transform((s) => s.slice(0, CONTEXT_STRING_MAX));
+/** MUT-1952: an error code is shouty snake case (ALLOCATION_HELD); anything else is dropped. */
+const errorCode = z.string().regex(/^[A-Z0-9_]{1,64}$/);
 const optional = <T extends z.ZodTypeAny>(schema: T) => schema.optional().catch(undefined);
 
 const ClientContextSchema = z
@@ -30,6 +32,8 @@ const ClientContextSchema = z
     screen: optional(capped),
     lastErrorId: optional(capped),
     lastRequestIds: optional(z.array(z.unknown()).transform((ids) => ids.filter((id): id is string => typeof id === 'string').slice(0, CONTEXT_REQUEST_IDS_MAX).map((id) => id.slice(0, CONTEXT_STRING_MAX)))),
+    errorCode: optional(errorCode),
+    requestId: optional(capped),
     guideId: optional(capped),
     feature: optional(capped),
   })
@@ -44,6 +48,10 @@ export interface SupportContextPack {
   screen?: string;
   lastErrorId?: string;
   lastRequestIds?: string[];
+  /** MUT-1952: the refusal's error code (`details.reason`, else `code`) when the person asked for help from an error. */
+  errorCode?: string;
+  /** MUT-1952: the refused request's id (X-Request-Id), so staff find the server's log line. */
+  requestId?: string;
   guideId?: string;
   feature?: string;
 }

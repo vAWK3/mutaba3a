@@ -32,7 +32,7 @@ Rule 12 restricts giving a benefit to obtain accounting work; compensation from 
 
 ## 3. Which entity pays
 
-Barmajiyat Ltd sells subscriptions on Stripe; Narabnd owns MTB3A (MUT-700).
+Barmajiyat Ltd sells subscriptions on Stripe and owns MTB3A; Basel Sader personally is the Tax Authority software house (MUT-700).
 
 - Which entity pays the partner, and how the payment is booked.
 

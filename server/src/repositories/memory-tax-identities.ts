@@ -1,3 +1,4 @@
+import type { IssuerIdentityCopy } from '../business-identity/compose.js';
 import type { DealerType } from '../issuing/types.js';
 import { DEFAULT_ACTIVITY, dealerTypeOf, type BusinessType } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
@@ -10,6 +11,10 @@ export interface MemoryIssuerMirror {
   vatIdOf(organizationId: string): string | null;
   /** Sets the issuer details' legal name and dealer type when they exist (version + 1 on a change). */
   mirror(organizationId: string, legalName: string, dealerType: DealerType, at: Date): void;
+  /** MUT-1962 (ADR-554): writes the owners' copy onto the issuer details when they exist (version + 1 on a change). */
+  applyCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void;
+  /** MUT-1970 (ADR-557): the business identity changed: its version moves and each connected app is told. */
+  changed(organizationId: string, at: Date): void;
 }
 
 const NO_ID: SealedIdNumber = { idNumberSealed: null, idNumberDigest: null, idNumberLast4: null };
@@ -43,7 +48,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     return out;
   };
 
-  put: TaxIdentityRepository['put'] = async (organizationId, write, expectedVersion, at) => {
+  put: TaxIdentityRepository['put'] = async (organizationId, write, expectedVersion, at, issuerCopy) => {
     const existing = this.#rows.get(organizationId);
     if (expectedVersion === null && existing) return { kind: 'stale', record: this.#copy(existing) };
     if (expectedVersion !== null && !existing) return { kind: 'not_found' };
@@ -60,7 +65,9 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
       updatedAt: at,
     };
     this.#rows.set(organizationId, next);
-    if (next.legalName !== null && next.businessType !== null) this.issuer.mirror(organizationId, next.legalName, dealerTypeOf(next.businessType), at);
+    if (issuerCopy) this.issuer.applyCopy(organizationId, issuerCopy, at);
+    else if (next.legalName !== null && next.businessType !== null) this.issuer.mirror(organizationId, next.legalName, dealerTypeOf(next.businessType), at);
+    this.issuer.changed(organizationId, at);
     return { kind: existing ? 'updated' : 'created', record: this.#copy(next) };
   };
 
@@ -111,6 +118,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     if (!sync) return;
     const base = current ?? this.#blank(organizationId, at);
     this.#rows.set(organizationId, { ...base, ...sync.values, fieldChanges: sync.fieldChanges, answeredAt: sync.answeredAt, version: current ? current.version + 1 : 1, updatedAt: at });
+    this.issuer.changed(organizationId, at);
   }
 
   /** The stored business type (VAT periods read it before the issuer's dealer type). */

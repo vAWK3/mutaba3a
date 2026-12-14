@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
+import { deriveClearances } from '../../scripts/post-roll.js';
 import { describeLedgerStoreIssuedStatesContract } from './store-contract-issued-states.js';
 import { describeLedgerStoreIssuingContract } from './store-contract-issuing.js';
 
@@ -65,6 +66,29 @@ if (!url) {
       expect(await store.issuing.getById(org.id, old)).toMatchObject({ allocationNumber: '123456789', allocationSource: 'API' });
       await expect(insert(2, null, 'MANUAL')).rejects.toThrow(/issued_documents_allocation_source/);
       await expect(insert(2, '123456789', 'OTHER')).rejects.toThrow(/issued_documents_allocation_source/);
+    });
+
+    it('MUT-924 (ADR-552): the derive gives an old document its IL_ALLOCATION clearance, once, and the row is INSERT-only', async () => {
+      const org = await store.organizations.create({ name: 'Derive', slug: `derive-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      await raw.$executeRaw`INSERT INTO "issued_document_counters" VALUES (${org.id}::uuid, 'TAX_INVOICE', 1, 4)`;
+      const insert = (number: number, allocationNumber: string | null, source: string | null) => {
+        const id = crypto.randomUUID();
+        return raw.$executeRaw`INSERT INTO "issued_documents" ("id","organizationId","docType","number","documentDate","currency","subtotalMinor","discountMinor","netMinor","vatRateBasisPoints","vatMinor","grossMinor","pricesIncludeVat","issuer","customer","language","style","ink","coreVersion","createdByUserId","requestKey","allocationNumber","allocationSource")
+          VALUES (${id}::uuid, ${org.id}::uuid, 'TAX_INVOICE', ${number}, '2026-11-22', 'ILS', 100, 0, 100, 1800, 18, 118, false, '{}', '{}', 'he', 'PROFESSIONAL', 'BLACK', '1.0.0', ${org.id}::uuid, ${unique()}, ${allocationNumber}, ${source})`.then(() => id);
+      };
+      const old = await insert(1, '123456789', null);
+      const manual = await insert(2, '222222222', 'MANUAL');
+      const plain = await insert(3, null, null);
+      expect(await deriveClearances(raw)).toBeGreaterThanOrEqual(2);
+      expect(await store.issuing.clearances(org.id, old)).toMatchObject([{ jurisdiction: 'IL', kind: 'IL_ALLOCATION', reference: '123456789', source: 'DERIVED' }]);
+      expect(await store.issuing.clearances(org.id, manual)).toMatchObject([{ reference: '222222222', source: 'MANUAL' }]);
+      expect(await store.issuing.clearances(org.id, plain)).toEqual([]);
+      // Re-run: nothing new for these documents.
+      await deriveClearances(raw);
+      expect(await store.issuing.clearances(org.id, old)).toHaveLength(1);
+      await expect(raw.$executeRaw`UPDATE "issued_document_clearances" SET "reference" = '1' WHERE "documentId" = ${old}::uuid`).rejects.toThrow(/immutable|append-only/);
+      await expect(raw.$executeRaw`DELETE FROM "issued_document_clearances" WHERE "documentId" = ${old}::uuid`).rejects.toThrow(/immutable|append-only/);
+      await expect(raw.$executeRawUnsafe(`TRUNCATE "issued_document_clearances"`)).rejects.toThrow(/immutable|append-only/);
     });
 
     it('never moves a counter back, nor deletes it, once a document of its type exists', async () => {

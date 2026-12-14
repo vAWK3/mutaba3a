@@ -36,6 +36,9 @@
 ## HelpButton, HelpDrawer (MUT-1243)
 `src/hosted/help/`. `PageHeader help="<feature>"` / `Drawer help="<feature>"` show the "?"; it opens `?help=<feature>` (guides for the feature from `topicsFor`, search, Ask row with door `page`). Features: `src/content/guides/features.ts`. `DrawerFrame headerExtra` is the shared slot.
 
+## DocumentHistory, DocumentNotes (MUT-1909)
+`src/hosted/pages/views/issued/`. `DocumentHistory({ profileId, doc, open, onToggle })`: the closed History row (count, `ErrorIcon` while `lastSendFailed`) and the in-place list; the page owns `open` so the Delivery fact can open it. `DocumentNotes({ profile, doc })`: always-open internal notes with the in-place field, `MoreActionsMenu` on your own notes and the Undo toast. `documentLog.ts` is pure (`historyRows`, `byDay`, `lastSendFailed`, `personOf`, `dayLabelOf`, `clockOf`, `lengthBucket`). Data: `src/hosted/data/documentHistoryQueries.ts`; analytics: `src/hosted/analytics/documentHistory.ts`. CSS `.hp-history-*`, `.hp-note-*`, `.hp-row-flash` in `hosted.css`. Tests: `DocumentHistoryNotes.test.tsx`.
+
 ## IssuedActionBar (MUT-1590)
 `src/hosted/components/IssuedActionBar.tsx`: the bar at the bottom of the issued document page: compact chip once the watched status line is out of view, `MoreActionsMenu` (now with `placement: 'up'`, `tone: 'danger'`, `disabled`) and one main button. Rules in `pages/views/issuedActions.ts` (`mainActionOf`, `menuOf`). Tests: `IssuedActionBar.test.tsx`, `issuedActions.test.ts`.
 
@@ -108,6 +111,7 @@ MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, whi
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
 - `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
 - `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `AddClientView` (`src/hosted/components/AddClientView.tsx`, MUT-1967): the Add client form and its save without a drawer (create, or update a given client), with `customer_saved` tracking. Used by `AddClientDrawer` and by the issue drawer's second view (MUT-1951 option C: new client, fix a business without its number, Add number from the no-allocation line). Props: `initial`, `customer`, `requireTaxId`, `focusTaxId`, `tracking`, `onSaved`, `onPendingChange`; the host renders the submit button with `form={formId}`.
 - `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`): the clients page's add-client drawer (`?newClient=true`), opened by the Get started `client` step. Get started itself is MUT-676's `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`); MUT-788 adds steps, not a card.
 
 ## Layout Components
@@ -2974,7 +2978,9 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 `src/hosted/support/`: `AskDrawer` (topics, message, context line, Received; `signedOut` adds email + Turnstile), `ThreadDrawer` (bubbles, composer, Ask again), `SupportDrawers` (mounts both from the URL keys), `YourQuestions` + `AskForHelpRow` (You › Help), `AskHelpAction` (an error banner's «اطلب المساعدة»), `SaveFailedBanner` + `saveFailure.ts` (`useSaveFailure`, `isUnexplainedSaveFailure`), `SignInAskDoor`, `SupportLinkRedirect`; hooks `useSupportDrawers` (`openAsk`, `openThread`, `close`), `useSupport` (`useSupportEnabled`, `useSupportUnread`, `useSupportThreads`, `useDotPhase`), `useSignedOutSupport`, `useWhenText`; pure `contextPack.ts`, `when.ts`, `draft.ts`, `requestIds.ts`. Also: `SectionTabs` tab `dot`, `RowButton` `className`, `Unreachable` `ask`/`askRequestId`, `Scene` motion `support-sent`, `lastReportedEventId()` (observability gate).
 
 ### Business type and Business details (MUT-1409)
-`BusinessTypeChoice` / `IncomeTaxTrackChoice` (`components/BusinessTypeChoice.tsx`): the five types and the two tracks as one-column `RadioCards`. `TaxIdentityForm`: the registration fields, shared by the owner's `BusinessDetailsDrawer` (`?businessDetails=<id>`) and the accountant's Full details (MUT-1412), with the masked ID, inline check digit and a «changed by the other party» label. `BusinessTypePrompt`: the Home card. `BusinessDetailsEntryRow`: the profile sheet's row. Rules in `data/taxIdentityRules.ts`, queries in `data/taxIdentityQueries.ts`.
+`BusinessTypeChoice` / `IncomeTaxTrackChoice` (`components/BusinessTypeChoice.tsx`): the five types and the two tracks as one-column `RadioCards` (MUT-1948: each track carries an `OfficialInfoLink` to the Tax Authority's page, no explainer line; Business details itself takes the type as one `Select`). `TaxIdentityForm`: the registration fields, shared by the owner's `BusinessDetailsDrawer` (`?businessDetails=<id>`) and the accountant's Full details (MUT-1412), with the masked ID, inline check digit and a «changed by the other party» label. `BusinessTypePrompt`: the Home card. `BusinessDetailsEntryRow`: the profile sheet's row. Rules in `data/taxIdentityRules.ts`, queries in `data/taxIdentityQueries.ts`.
+
+MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one group at a time (`data/identityGroups.ts`: groups Name, Business type, Numbers, Address; which open by themselves; one summary; props `gaps`, `address`, `prefillName`, `editAll`, `onEditingChange`; `onSubmit(patch, address?)`, the address saved by the caller with `PATCH /v1/profiles/{id}`). `IdentityFacts` (`components/IdentityFacts.tsx`, rows from `data/identityFactRows.ts` `factRowsOf`): the one fact-row list (label, value, numbers LTR, a changed-by mark, an extra such as Show) for Business details' read state, the accountant's Full details and Invoicing step 1's done rows. `OfficialInfoLink` (`components/OfficialInfoLink.tsx`): an (i) link that opens an official page in a new tab; `RadioCards` options take an `aside`. `data/taxAuthorityLinks.ts` `TRACK_INFO_URL`: the two Tax Authority pages. `ContactsStep` (in `InvoicingSteps.tsx`): Invoicing step 1 with the identity as done rows (flag `one_business_identity` and `setup.identity`), `stepTitleKey` (`setupSteps.ts`) names it Contact details.
 
 ### Business details: transfer (MUT-1578)
 `Unfold` (height + opacity in place, inert closed, reduced motion = cross-fade); `InfoToggleHint` (an (i) button beside a switch row and its one `role="note"` line; MUT-1577 reuses it); `ElsewhereSwitchRow` (the issues-elsewhere switch with its (i), three places); `TransferDetailsFields` (bank list + Other bank, branch, account, holder, "+ IBAN"; checks as the server via `server/src/banking`; `fixedBank` + `tail` for a saved account; MUT-1580's issue drawer reuses it); `TransferQuestion` (Yes/No, fields under Yes) with `useTransferDraft`; `TransferGroup` (Business details › Bank transfer). Pure: `data/transferRules.ts`, `lib/banking/legacyBankText.ts`.
@@ -3050,3 +3056,36 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 ### MissingMark (MUT-1853)
 **Location**: `src/hosted/components/MissingMark.tsx`
 **Purpose**: the `missing` icon for tax details still owed before a business profile can issue; picks `MissingRtlIcon` in right-to-left reading. Decoration, or an image named by `label`. Used by `MissingTaxDetailsCard` and the profile page's Business details row.
+
+### Stepper (MUT-1904)
+**Location**: `src/components/ui/Stepper.tsx` (+ `.css`)
+**Purpose**: a step rail with progress: at 760 px and wider a rail at the inline start (finished steps carry a check and can be clicked to go back, later ones are muted), on a phone a 4 px segmented bar and "3 of 5". `aria-current="step"` on the current one. Words come from the caller. Not `StatusSegment` (a segment control). Used by the employee's Form 101 page (`pages/form-101/FormFlow.tsx`).
+**Usage**: `<Stepper steps={[{id,label,reference}]} current done={Set} onSelect railLabel counter doneLabel />`.
+### Form 101 page parts (MUT-1904)
+`pages/form-101/form101Rules.ts` (adapter over the shared Appendix A table: `stepsFor`, `isDrawn`, `prune`, `attachmentSlots`, `problemsOf`), `form101Labels.ts` (field, choice and document words, the declaration aids), `steps/FieldControls.tsx` (one control per table field type, `RowsEditor`), `steps/AttachmentRows.tsx` (camera first, Unchanged), `ResultScreen.tsx`. Reuse them for the employer's review (MUT-1905) rather than redrawing the form.
+
+### Form 101 employer parts (MUT-1905)
+`pages/employees/Form101Part.tsx` (the employee drawer's part: invite pane, versions), `Form101Waiting.tsx` (the group at the top of Employees), `Form101ReviewDrawer.tsx` (wide review: U/A, reject, read-only), `useForm101Chips.tsx` (problem chips), `form101Rules.ts`, `data/form101Queries.ts`. The phone (MUT-1907) mirrors them natively over the same API.
+
+## MUT-875 — the uniform file streamed
+| Where | Exports | Used by |
+|---|---|---|
+| `server/src/issuing/uniform-file-source.ts` | `storeUniformFileSource(store, orgId, range, pageSize?)`, `EARLIEST_ISSUING_DATE` | `routes/issuing.ts` (`uniformFileOf`: the download, the Tax Authority send, the closed profile's archive) |
+| `server/src/jurisdictions/il/uniform-file/stream.ts` | `prepareUniformFile`, `memoryUniformFileSource`, types `UniformFileSource`, `UniformFilePage`, `UniformFileStreamBooks`, `PreparedUniformFile` | `il/uniform-file/statutory-file.ts` (`build`), tests |
+| `server/src/jurisdictions/il/uniform-file/zip.ts` | `uniformFileZipStream` (the zip as chunks) | `statutory-file.ts` |
+| `server/src/http/collect-bytes.ts` | `collectBytes` (chunks to one array) | the Tax Authority send (BKMVDATA whole), the archive |
+| `IssuingRepository.inRangePage` | one page of one type, by number or by date, keyset | `storeUniformFileSource` |
+
+## IssueRefusalBanner, IssueHelpPane, ClientHolds, issueRefusals, issueHelp, allocationHolds (MUT-1952 part 2)
+| File | Exports | Used by |
+|---|---|---|
+| `src/hosted/components/issuing/IssueRefusalBanner.tsx` | `IssueRefusalBanner`, `BannerAction` (a refusal's line, actions with an optional confirm, Ask, collapsed original error, reference with Copy) | `IssueDocumentDrawer` |
+| `src/hosted/components/issuing/IssueHelpPane.tsx` | `IssueHelpPane` (Ask for help: accountant, support or both; editable draft text) | `IssueDocumentDrawer` |
+| `src/hosted/pages/client-books/ClientHolds.tsx` | `ClientHolds` (the accountant's held issues with the three choices) | `ClientBookPage` |
+| `src/hosted/data/issueRefusals.ts` | `ISSUE_REFUSALS` (code to group, key, actions, help route), `issueRefusalEntry`, `issueRefusalCodeOf`, `isHeldRefusal` | the drawer, the map test; the phone must match it |
+| `src/hosted/data/issueHelp.ts` | `helpTargets`, `helpDraftText`, `accountantOptions`, `supportCategoryOf` | `IssueHelpPane` |
+| `src/hosted/data/allocationHolds.ts` | `holdsApi`, `useOwnHolds`, `useCancelHold`, `useClientHolds`, `useDecideHold`, `approvedHoldFor` | the drawer, `ClientHolds` |
+| `server/src/support/hold-decision-notice.ts` | `notifyOwnerOfHoldDecision`, `HOLD_DECISION_TEXT` | `routes/client-allocation-holds.ts` |
+| `src/hosted/components/nextStep/NextStepCard.tsx`, `NextStepResult.tsx` (`NextStepResult`, `NextStepFooter`, `NextStepOutcome`) | The result card a money-in drawer becomes after saving (MUT-1957, ADR-558): renders the server's `next` (ISSUED, OFFER, WAITS, NEEDS_CUSTOMER); `onCustomerChosen` is the seam for MUT-1956 | `RecordPaymentDrawer`, `SettleClientDrawer`, `IncomeCaptureDrawer` |
+| `src/hosted/data/nextStep.ts` | `nextStepCardKind`, `waitsLineKey`, `waitsReasonKey`, `placeLocation`, `shownProps`, `actedProps`, `nextStateOf`, `nextOfIssueResult` | the card, the drawers, Issue all's toast |
+| `src/hosted/components/issueOffers.ts` `issueStartForNext`, `cheques/bundleReceipt.ts` `bundleOfferStart` | the issue drawer's start for the offer `next` made, for a Received and for a bundle | `IncomeCaptureDrawer`, `RecordPaymentDrawer` |

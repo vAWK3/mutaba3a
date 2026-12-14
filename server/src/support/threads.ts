@@ -27,6 +27,16 @@ import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } f
  */
 export const CONVERSATION_BODY_MAX = 2000;
 
+/**
+ * MUT-1952 / MUT-1984 (ADR-559): a client's message that asks the accountant for help with a refused issue. Urgent: the
+ * accountant's push ignores quiet hours. Only a client writes one. `code` is the refusal's error code, `requestId` the
+ * refused request's id (both shown to the accountant in the text the person wrote; kept here as ids for the audit).
+ */
+export interface AskForHelp {
+  code: string;
+  requestId: string | null;
+}
+
 export interface ThreadDeps {
   /** The caller's guarded store (their own threads, their own writes). */
   store: LedgerStore;
@@ -103,7 +113,7 @@ export async function writeInThread(
   deps: ThreadDeps,
   thread: ConversationThreadRecord,
   access: ThreadAccess,
-  input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void },
+  input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void; help?: AskForHelp },
 ): Promise<WriteResult> {
   if (access.write === 'ended') throw new ApiError('THREAD_ENDED', 'This conversation has ended');
   return access.side === 'accountant' ? accountantWrites(deps, thread, input) : clientWrites(deps, thread, input);
@@ -131,7 +141,7 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
   return { ...written, deferredUntil };
 }
 
-async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void }): Promise<WriteResult> {
+async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void; help?: AskForHelp }): Promise<WriteResult> {
   await checkRate(deps.limiters, thread.id, 'client', input.now, input.retryAfter);
   const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now });
   // MUT-1732: the accountant gets the app row, and push and mail at most once per 15 minutes per conversation, not in quiet hours.
@@ -139,7 +149,7 @@ async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, 
   const routed = (await routedSideOf(deps.resolver, thread.organizationId, input.now)).filter((r) => r.to !== 'holder' || r.userId === thread.counterpartyUserId);
   const side = routed.map((r) => r.userId);
   for (const r of routed) deps.events.routed?.({ kind: 'message_reply', to: r.to });
-  const plans = await Promise.all(side.map(async (recipientUserId) => ({ recipientUserId, plan: await noticePlanFor(deps, thread.id, recipientUserId, input.now) })));
+  const plans = await Promise.all(side.map(async (recipientUserId) => ({ recipientUserId, plan: await noticePlanFor(deps, thread.id, recipientUserId, input.now, input.help !== undefined) })));
   await deps.store.accountantMessages.recordDeliveries(
     plans.flatMap(({ recipientUserId, plan }) => plan.rows.map((p) => ({ messageId: written.message.id, recipientUserId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore }))),
     input.now,
@@ -152,13 +162,14 @@ async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, 
   }
   // The writer's quiet-hours line: a notice (new or already waiting) goes at 08:30.
   const notifies = plans.some(({ plan }) => plan.coalesced.length > 0 || plan.rows.some((p) => p.status === 'PENDING'));
-  const deferredUntil = quiet && notifies ? sendableAt : null;
-  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null });
+  // MUT-1984: an urgent message's push goes now; only its mail waits, and the mail is not what the writer is told about.
+  const deferredUntil = quiet && notifies && input.help === undefined ? sendableAt : null;
+  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, ...(input.help ? { help: input.help } : {}) });
   return { ...written, deferredUntil };
 }
 
 /** MUT-1732: the accountant's channels for a client's message now (kinds/accountant-notices.ts), read beneath the guard. */
-async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId: string, now: Date): Promise<NoticePlan> {
+async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId: string, now: Date, urgent: boolean): Promise<NoticePlan> {
   const { store } = deps.resolver;
   const [person, live, covered] = await Promise.all([
     store.users.getById(recipientUserId),
@@ -166,7 +177,7 @@ async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId
     deps.store.accountantMessages.coveredNotices({ threadId, recipientUserId, since: new Date(now.getTime() - CLIENT_NOTICE_WINDOW_MS) }),
   ]);
   const facts = { active: !!person && person.status === 'ACTIVE' && person.closure === null, hasPush: live > 0, mailWanted: !!person && mailWanted(person.mailPrefs, 'accountantNotices'), hasEmail: !!person && person.email.length > 0 };
-  return clientNoticePlan(facts, now, nextSendableAt(now), covered);
+  return clientNoticePlan(facts, now, nextSendableAt(now), covered, urgent);
 }
 
 async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date }) {
@@ -179,8 +190,9 @@ async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input:
   return written;
 }
 
-async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRecord; message: SupportMessageRecord }, input: { side: ThreadSide; actorId: string; requestId: string | null; deferred: boolean }): Promise<void> {
-  await audit(deps, written.thread, { action: 'thread.message', actorId: input.actorId, requestId: input.requestId, metadata: { senderKind: input.side, messageId: written.message.id } });
+async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRecord; message: SupportMessageRecord }, input: { side: ThreadSide; actorId: string; requestId: string | null; deferred: boolean; help?: AskForHelp }): Promise<void> {
+  // MUT-1952: an Ask for help names the refusal's code and the request that was refused (ids and codes only, never the text).
+  await audit(deps, written.thread, { action: 'thread.message', actorId: input.actorId, requestId: input.requestId, metadata: { senderKind: input.side, messageId: written.message.id, ...(input.help ? { askForHelp: 'true', errorCode: input.help.code, ...(input.help.requestId ? { refusedRequestId: input.help.requestId } : {}) } : {}) } });
   deps.events.message({ from: input.side, deferred: input.deferred });
 }
 

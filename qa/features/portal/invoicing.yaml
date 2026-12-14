@@ -958,3 +958,55 @@ features:
       - "With the setting on, issue a document, close the drawer, then reload the page"
     expect:
       - "No request is sent; the main button is Send; the drawer does not open again"
+  - id: setup-identity-from-profile
+    title: "Invoicing step 1 (Contact details) shows the business identity from Business details as done rows and asks only the contacts (MUT-1964)"
+    tier: core
+    tickets: [MUT-1964, MUT-1949]
+    # Behind ONE_BUSINESS_IDENTITY.
+    paths:
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+      - src/hosted/data/identityFactRows.ts
+      - src/hosted/components/IdentityFacts.tsx
+    steps:
+      - "Complete Business details with a licensed dealer's ID number and an address, then open Invoicing and begin the setup"
+      - "Fill a phone and choose Next"
+    expect:
+      - "Step 1 is named Contact details and shows name, type, number (the ID masked to its last 4) and address as done rows"
+      - "Nothing but country, phone or email, and website is asked; Next saves only those with PUT /v1/issuer"
+      - "The letterhead shows the same name and address"
+  - id: setup-identity-missing
+    title: "A gap in Business details reads as one line with Complete, which opens Business details over Invoicing; saving turns the rows done (MUT-1964)"
+    tier: secondary
+    tickets: [MUT-1964, MUT-1949]
+    paths:
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+      - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+      - src/hosted/pages/invoicing/setupSteps.ts
+    steps:
+      - "Open step 1 of a profile with no ID number and no address"
+      - "Choose Complete, fill the number, street and city, save and close"
+    expect:
+      - "One line names what is missing and Complete; Next is off"
+      - "Business details opens over Invoicing with the missing groups open"
+      - "Back on step 1 the rows are done and Next is on, without leaving Invoicing"
+  - id: identity-change-reaches-invoicing
+    title: "A change saved in Business details shows on Invoicing step 1 at once (MUT-1964)"
+    tier: secondary
+    tickets: [MUT-1964, MUT-1949]
+    paths:
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+      - src/hosted/data/taxIdentityQueries.ts
+    steps:
+      - "On step 1 choose Edit on the identity, change the street in Business details and save"
+    expect:
+      - "PATCH /v1/profiles carries the address, and the row reads the new street"
+  - id: identity-company
+    title: "A company's number shows in full on step 1 and the letterhead (MUT-1964)"
+    tier: secondary
+    tickets: [MUT-1964, MUT-1949]
+    paths:
+      - src/hosted/pages/invoicing/Letterhead.tsx
+    steps:
+      - "Open step 1 of a company whose company number is saved"
+    expect:
+      - "The rows read Company and the number on documents; the letterhead prints the company number"

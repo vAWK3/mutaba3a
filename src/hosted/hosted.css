@@ -919,6 +919,14 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-settle-line-done { color: var(--success); }
 .hp-settle-line-owed { color: var(--muted); }
 .hp-settle-line-over { color: var(--error); }
+/* MUT-1957: the result card a drawer becomes after money is saved (option B). */
+.hp-next { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-next-saved { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: var(--weight-medium); color: var(--success); }
+.hp-next-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); }
+.hp-next-line { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-next-line-ok { color: var(--success); font-weight: var(--weight-medium); }
+.hp-next-reason { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-next-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-ask-choices { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); }
 .hp-ask-choice { display: flex; flex-direction: column; gap: var(--space-1); text-align: start; padding: var(--space-3) var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); color: inherit; cursor: pointer; min-height: 44px; }
 .hp-ask-choice:hover:not(:disabled) { background: var(--surface-2); }
@@ -2275,6 +2283,38 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-form { display: grid; gap: var(--space-4); }
 .hp-issue-field { display: grid; gap: var(--space-1); }
 .hp-issue-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
+/* MUT-1967 (MUT-1951 option C): the issue drawer's second view (Add client) pushes in from the reading end; back returns. */
+.hp-issue-client-view { display: grid; gap: var(--space-3); animation: hp-issue-push var(--duration-toggle) var(--ease-spring); }
+.hp-issue-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-issue-back-icon { width: 16px; height: 16px; }
+[dir="rtl"] .hp-issue-back-icon { transform: scaleX(-1); }
+@keyframes hp-issue-push { from { opacity: 0; transform: translateX(var(--space-4)); } to { opacity: 1; transform: none; } }
+[dir="rtl"] .hp-issue-client-view { animation-name: hp-issue-push-rtl; }
+@keyframes hp-issue-push-rtl { from { opacity: 0; transform: translateX(calc(-1 * var(--space-4))); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-issue-client-view, [dir="rtl"] .hp-issue-client-view { animation-name: hp-fade-in; }
+}
+@keyframes hp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.hp-issue-client-number { margin: 0; font-size: var(--text-label); }
+/* MUT-1967 (ADR-555): one line under the client when no allocation number will be requested; information, not a block. */
+.hp-issue-allocation-skipped { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-label); }
+.hp-issue-allocation-skipped > span { flex: 1 1 12rem; min-width: 0; }
+.hp-issue-allocation-skipped .hp-banner-icon { margin-top: 0; color: var(--accent-2); }
+.hp-issue-refusal > div { display: grid; gap: var(--space-2); min-width: 0; flex: 1; }
+.hp-issue-refusal p { margin: 0; }
+.hp-issue-original summary { cursor: pointer; font-size: var(--text-label); }
+.hp-issue-original p { margin-block-start: var(--space-1); white-space: pre-wrap; font-size: var(--text-label); }
+.hp-issue-reference { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+.hp-issue-help, .hp-issue-help-form { display: grid; gap: var(--space-3); }
+.hp-issue-help-to { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-issue-help-to .hp-banner-icon { margin-top: 0; }
+.hp-issue-help-pick { display: grid; gap: var(--space-1); }
+.hp-issue-help-attach { display: flex; align-items: center; gap: var(--space-2); }
+.hp-client-holds { display: grid; gap: var(--space-2); margin-block: var(--space-3); padding: var(--space-3); border: 1px solid var(--warning-muted); border-radius: var(--radius-md); background: var(--warning-subtle); }
+.hp-client-holds h2 { margin: 0; font-size: var(--text-body); }
+.hp-client-holds ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.hp-client-holds li { display: grid; gap: var(--space-2); }
+.hp-client-holds p { margin: 0; }
 .hp-issue-lines { display: grid; gap: var(--space-3); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }
@@ -2831,9 +2871,18 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-pe-nuqta { from { translate: 0 -8px; scale: 0.6; } to { translate: 0 0; scale: 1; } }
 
 
+/* MUT-1904 M1 (ANIMATION-SPEC section 16, 760 ms once, spring only, no overshoot: the employer still has to sign): the page
+   settles onto the ground and the lock closes on it; the shackle closes down at 300 ms; the nuqta comes last, at 480 ms. */
+.hp-scene--form-locked [data-part="page"], .hp-scene--form-locked [data-part="fold"], .hp-scene--form-locked [data-part="lines"], .hp-scene--form-locked [data-part="lock"], .hp-scene--form-locked [data-part="keyhole"] { animation: hp-fl-settle 360ms var(--ease-spring) both, hp-pu-fade 120ms linear both; }
+.hp-scene--form-locked [data-part="shackle"] { animation: hp-fl-shackle 200ms var(--ease-spring) 300ms both; }
+.hp-scene--form-locked [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-fl-nuqta 280ms var(--ease-spring) 480ms both, hp-pu-fade 80ms linear 480ms both; }
+@keyframes hp-fl-settle { from { translate: 0 -6px; } to { translate: 0 0; } }
+@keyframes hp-fl-shackle { from { translate: 0 -8px; } to { translate: 0 0; } }
+@keyframes hp-fl-nuqta { from { scale: 0.6; } to { scale: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle * { animation: none !important; }
-  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle { animation: hp-pu-fade 150ms linear both; }
+  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle *, .hp-scene--form-locked * { animation: none !important; }
+  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle, .hp-scene--form-locked { animation: hp-pu-fade 150ms linear both; }
 }
 
 /* MUT-734 (wireframe mut-734 A): Change plan, the list and the preview in one pane; the scheduled line with Undo. */
@@ -3445,6 +3494,28 @@ div.hp-msg-row-main { cursor: default; }
 .hp-msg-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-inline-size: 3ch; }
 .hp-number-input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
+/* MUT-1948 (option B): Business details reads first and edits one group at a time. A readable column, short number fields, the type's numbers redrawn in place. */
+.hp-tax-identity-form { display: grid; gap: var(--space-5); max-inline-size: 680px; }
+.hp-identity-read { display: grid; gap: var(--space-5); }
+.hp-identity-group { display: grid; gap: var(--space-3); padding-block-end: var(--space-4); border-block-end: 1px solid var(--divider); }
+.hp-identity-group:last-child { border-block-end: 0; padding-block-end: 0; }
+.hp-identity-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-identity-group-title { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.hp-identity-fields { display: grid; gap: var(--space-3); }
+.hp-identity-fields .hp-number-input { max-inline-size: 220px; }
+.hp-identity-fields .hp-street-input { max-inline-size: 340px; }
+.hp-identity-fields .hp-city-input { max-inline-size: 220px; }
+.hp-identity-summary { margin: 0; color: var(--text-secondary); }
+.hp-info-link { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 44px; min-block-size: 44px; color: var(--text-secondary); border-radius: var(--radius-md); }
+.hp-info-link:hover { color: var(--text-primary, inherit); }
+.hp-info-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-type-card-row { display: flex; align-items: center; gap: var(--space-1); }
+.hp-type-card-row > .hp-type-card { flex: 1; min-inline-size: 0; }
+@media (prefers-reduced-motion: no-preference) { .hp-identity-fields { animation: hp-identity-in 200ms var(--ease-spring, ease-out); } }
+@media (prefers-reduced-motion: reduce) { .hp-identity-fields { animation: hp-identity-fade 200ms linear; } }
+@keyframes hp-identity-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes hp-identity-fade { from { opacity: 0; } to { opacity: 1; } }
+
 /* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
 .hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
@@ -3707,12 +3778,90 @@ div.hp-msg-row-main { cursor: default; }
 .hp-issue-shekel h3 { margin: 0; font-size: var(--text-body); }
 .hp-rate-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .hp-rate-row .hp-link-button, .hp-rate-actions .hp-link-button { display: inline-flex; align-items: center; min-height: 44px; }
-.hp-rate-text { font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-rate-text { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
 .hp-rate-popover { inset-block-start: 100%; inset-inline-end: 0; display: grid; gap: var(--space-2); min-width: 240px; padding: var(--space-3); }
 .hp-rate-reference { margin: 0; font-size: var(--text-label); color: var(--muted); }
 .hp-rate-reference[data-far='true'] { color: var(--warning); }
 .hp-rate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-issue-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-label); cursor: pointer; }
 .hp-issue-chip:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
-.hp-issue-totals dd, .hp-issue-shekel .hp-rate-text bdi { font-variant-numeric: tabular-nums; }
 .hp-chip-field { position: relative; justify-items: start; }
+
+/* MUT-1909 (epic MUT-1586, layout A): internal notes and the History row in the issued document's rail. Notes are always
+   open; History is one closed row that opens in place (grid rows 0fr → 1fr with opacity, so a second click reverses from
+   where it is; a 150 ms fade and a snap under reduced motion). Only a send that went wrong is coloured. */
+.hp-notes, .hp-history { display: grid; gap: var(--space-2); min-width: 0; }
+.hp-notes-title { margin: 0; font-size: var(--text-body); }
+.hp-history-head { margin: 0; font-size: var(--text-body); }
+.hp-history-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: 0; background: none; border: 0; border-block-start: 1px solid var(--divider); color: var(--text); font: inherit; font-weight: var(--weight-bold); text-align: start; cursor: pointer; }
+.hp-history-row:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; border-radius: var(--radius-xs); }
+.hp-history-name { flex: 1; }
+.hp-history-count { color: var(--muted); font-weight: var(--weight-regular, 400); }
+.hp-history-problem { display: inline-flex; color: var(--error); }
+.hp-history-panel { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--duration-toggle) var(--ease-spring), opacity var(--duration-toggle) var(--ease-spring), visibility 0s linear var(--duration-toggle); }
+.hp-history-panel[data-open='true'] { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.hp-history-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-history-panel { transition: opacity 150ms linear, visibility 0s linear 150ms; }
+  .hp-history-panel[data-open='true'] { transition-delay: 0s; }
+}
+.hp-history-day { display: grid; padding-block-start: var(--space-2); }
+.hp-history-day-title { margin: 0; font-size: var(--text-label); font-weight: var(--weight-bold); color: var(--muted); }
+.hp-history-list { list-style: none; margin: 0; padding: 0; }
+.hp-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'text time' 'person person'; column-gap: var(--space-3); padding-block: var(--space-2); border-radius: var(--radius-xs); outline: none; }
+.hp-history-text { grid-area: text; display: flex; gap: var(--space-1); align-items: flex-start; overflow-wrap: anywhere; }
+.hp-history-time { grid-area: time; color: var(--muted); font-size: var(--text-label); }
+.hp-history-person { grid-area: person; color: var(--muted); font-size: var(--text-label); }
+.hp-history-entry[data-problem] .hp-history-text { color: var(--error); }
+.hp-history-entry-icon { flex: none; margin-block-start: var(--space-0-5); }
+@media (max-width: 359px) { .hp-history-entry { grid-template-areas: 'text text' 'person time'; } .hp-history-time { justify-self: end; } }
+.hp-history-all { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; }
+.hp-history-failed { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
+.hp-history-failed p { margin: 0; }
+.hp-history-skeleton { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.hp-history-skeleton span { height: 14px; border-radius: var(--radius-xs); background: var(--qr-plate); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-history-skeleton span:last-child { width: 60%; }
+@media (prefers-reduced-motion: reduce) { .hp-history-skeleton span { animation: none; } }
+
+.hp-note-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.hp-note-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-toggle) var(--ease-spring), opacity var(--duration-toggle) var(--ease-spring); }
+.hp-note-wrap[data-leaving] { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.hp-note-wrap[data-leaving] .hp-note-clip { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .hp-note-wrap { transition: opacity 150ms linear; } .hp-note-wrap[data-leaving] { grid-template-rows: 1fr; } }
+.hp-note-clip { min-height: 0; border-radius: var(--radius-xs); }
+.hp-note { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); padding-block: var(--space-2); }
+.hp-note-body { grid-column: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-note-meta { grid-column: 1; margin: 0; font-size: var(--text-label); }
+.hp-note-menu { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin-block: calc(var(--space-2) * -1); background: none; border: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.hp-note-menu:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: -2px; }
+.hp-note .hp-popover { inset-block-start: 100%; inset-inline-end: 0; min-width: 160px; }
+.hp-note-add { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0; justify-self: start; background: none; border: 0; color: var(--accent-text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.hp-note-add:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; border-radius: var(--radius-xs); }
+.hp-note-composer { display: grid; gap: var(--space-2); }
+.hp-note-field { width: 100%; min-height: 88px; padding: var(--space-2) var(--space-3); resize: vertical; font: inherit; color: var(--text); background: var(--input-bg, var(--surface-2)); border: 1px solid var(--border-control); border-radius: var(--radius-sm); field-sizing: content; max-height: 40vh; }
+.hp-note-field:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 1px; }
+.hp-note-field[aria-invalid='true'] { border-color: var(--error); }
+.hp-note-counter { margin: 0; font-size: var(--text-label); color: var(--muted); text-align: end; }
+.hp-note-counter-over { color: var(--error); }
+.hp-note-error { display: flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--error); font-size: var(--text-label); }
+.hp-note-actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.hp-row-flash { animation: saved-flash-fade 1.5s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .hp-row-flash { animation: none; background-color: var(--accent-subtle); } }
+.hp-issued-delivery-link { text-align: start; text-decoration-line: none; color: inherit; font-size: inherit; }
+.hp-issued-delivery-link:hover { text-decoration-line: underline; }
+/* MUT-1905: the employer's Form 101 (waiting group, the drawer's part, the review drawer). */
+.hp-emp-waiting { margin: 0 0 var(--space-4); }
+.hp-emp-waiting h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); }
+.hp-emp-waiting ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-emp-waiting li { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border); }
+.hp-emp-f101, .hp-emp-f101-pane, .hp-f101-decision, .hp-f101-pane { display: grid; gap: var(--space-3); align-content: start; }
+.hp-emp-f101-year { display: flex; align-items: center; gap: var(--space-2); }
+.hp-emp-f101-year h3 { margin: 0; }
+.hp-emp-f101-versions, .hp-f101-attachments { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-emp-f101-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.hp-emp-f101-name { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.hp-f101-form { display: grid; gap: var(--space-3); }
+.hp-f101-attachments li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.hp-f101-drop { display: grid; place-items: center; min-height: 88px; border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3); }
+.hp-f101-drop--on { border-color: var(--accent-text); background: var(--field-bg, transparent); }
+.hp-f101-outcome { display: flex; align-items: center; gap: var(--space-2); margin: 0; }

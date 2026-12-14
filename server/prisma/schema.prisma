@@ -3851,6 +3851,133 @@ model IssuedDocumentDelivery {
   @@map("issued_document_deliveries")
 }
 
+/// MUT-1599 (epic MUT-1586): internal notes on an issued document, written by the people who work on the books (owner,
+/// members, accountants with a grant). Never printed, sent, shared or put in any file that leaves MTB3A: only the notes
+/// routes read them. Not the printed note (`issued_documents.notes`). The author edits and soft-deletes their own
+/// (`deletedAt`; a restore clears it). No foreign keys: kept with the document and deleted with it by the retention sweep.
+model IssuedDocumentNote {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  documentId      String    @db.Uuid
+  /// 1-2000 characters after trim, plain text, newlines kept.
+  body            String
+  /// A plain id, no foreign key: null once the author's account is deleted (the note stays).
+  createdByUserId String?   @db.Uuid
+  /// The Idempotency-Key that added it: a retried add returns the same note.
+  requestKey      String    @db.VarChar(128)
+  createdAt       DateTime  @default(now())
+  editedAt        DateTime?
+  deletedAt       DateTime?
+
+  @@unique([documentId, requestKey])
+  @@index([organizationId, documentId, createdAt])
+  @@map("issued_document_notes")
+}
+
+/// MUT-924 (TD-351, ADR-552): the tax authority's clearance of an issued document, one row per document and kind, INSERT-only
+/// (a trigger), kept 7 years with the document. Israel's allocation number is the first kind (IL_ALLOCATION); the kind
+/// is the jurisdiction pack's `clearance.kind`, so another country's clearance is a new kind, not a new column.
+/// Only a granted clearance is a row: a held or refused one rolls the issue back, leaving no document to name.
+/// `issued_documents.allocationNumber` stays and is what readers still use (ADR-552). No foreign keys, like the rest.
+model IssuedDocumentClearance {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  documentId     String   @db.Uuid
+  /// ISO 3166-1 alpha-2 of the pack that cleared it (the document's own `jurisdiction`).
+  jurisdiction   String   @db.VarChar(2)
+  /// The pack's clearance kind, e.g. IL_ALLOCATION.
+  kind           String   @db.VarChar(32)
+  /// What the authority returned: the allocation number (last nine digits) for IL_ALLOCATION.
+  reference      String   @db.VarChar(64)
+  /// API (requested by MTB3A), MANUAL (requested by hand), DERIVED (backfilled from a document's allocation number, source unknown).
+  source         String   @db.VarChar(8)
+  createdAt      DateTime @default(now())
+
+  @@unique([documentId, kind])
+  @@index([organizationId, documentId])
+  @@map("issued_document_clearances")
+}
+
+/// MUT-1953 (ADR-556): an allocation number the Tax Authority granted for one issue request, written on its own connection
+/// BEFORE the issue's transaction can fail, so a retry of the same Idempotency-Key reuses it and asks nobody. Never updated;
+/// "no document carries this key" is what makes a grant an orphan. No foreign keys (a document may never exist).
+model AllocationGrant {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  /// The issue's Idempotency-Key, the same on every retry of it.
+  requestKey     String   @db.VarChar(128)
+  /// What the Tax Authority knows the invoice as (allocationInvoiceId of the key).
+  invoiceId      String   @db.VarChar(50)
+  docType        String   @db.VarChar(32)
+  /// The document number the approval was asked for; the grant is reused only for this number.
+  documentNumber Int
+  /// The granted number (last nine digits).
+  number         String   @db.VarChar(9)
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([createdAt])
+  @@map("allocation_grants")
+}
+
+/// MUT-1952 (ADR-560): an issue the Tax Authority held for its allocation number, kept the moment it answers `held`, on its own
+/// connection (the issue's transaction rolled back). It is what the accountant's desk lists and decides on: issue without a number,
+/// cancel, or ask the Tax Authority for a review. `status`: HELD, REVIEW_REQUESTED, CONTINUE_APPROVED, CANCELLED, ISSUED. The
+/// summary (type, date, total, client's name) is shown to the accountant; `message` is the Tax Authority's own text, never logged.
+/// No foreign keys (purged with its profile); the user ids are plain ids.
+model AllocationHold {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @db.Uuid
+  /// The held issue's Idempotency-Key (`heldKey` on the refusal and in the decision calls).
+  requestKey        String    @db.VarChar(128)
+  docType           String    @db.VarChar(32)
+  currency          String    @db.VarChar(3)
+  documentDate      String    @db.VarChar(10)
+  grossMinor        BigInt
+  customerName      String?   @db.VarChar(200)
+  message           String?   @db.VarChar(2000)
+  status            String    @db.VarChar(24)
+  requestedByUserId String?   @db.Uuid
+  decidedByUserId   String?   @db.Uuid
+  /// OWNER or ACCOUNTANT.
+  decidedVia        String?   @db.VarChar(12)
+  decidedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, status, createdAt])
+  @@map("allocation_holds")
+}
+
+/// MUT-1970 (ADR-557): a profile's business identity version (Business details and the profile's address). Moves by one
+/// on every change, in the writer's transaction; absent = 0. No foreign key: purged with the profile.
+model BusinessIdentityVersion {
+  organizationId String   @id @db.Uuid
+  version        Int
+  updatedAt      DateTime
+
+  @@map("business_identity_versions")
+}
+
+/// MUT-1970 (ADR-557): the partner outbox. One row per CONNECTED partner app per change, ids and a version only; the
+/// app pulls them (GET /partner/v1/{provider}/events) and its cursor stamps `deliveredAt`. No foreign keys.
+model PartnerEvent {
+  seq            BigInt              @id @default(autoincrement())
+  provider       IntegrationProvider
+  integrationId  String              @db.Uuid
+  organizationId String              @db.Uuid
+  /// business_identity.changed
+  type           String              @db.VarChar(64)
+  version        Int
+  createdAt      DateTime
+  deliveredAt    DateTime?
+
+  @@index([provider, seq])
+  @@index([organizationId])
+  @@index([integrationId, deliveredAt])
+  @@map("partner_events")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

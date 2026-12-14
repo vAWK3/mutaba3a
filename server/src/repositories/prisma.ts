@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
@@ -36,7 +37,9 @@ import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
-import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
+import { prismaDocumentNotes } from './prisma-document-notes.js';
+import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
+import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
@@ -117,6 +120,10 @@ import type {
   DeliveryRowState,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
+  AllocationGrantRecord,
+  AllocationHoldRecord,
+  IssuedDocumentClearanceRecord,
+  ClearanceSource,
   CancelPaymentRequestResult,
   IssuingRepository,
   IssuingRetentionAction,
@@ -434,6 +441,10 @@ const toSignImage = (row: { id: string; organizationId: string; contentType: str
  * treated as having none of its scopes rather than some of them.
  */
 /** MUT-1448: the month a Needs receipt row lists under: its statement's, else that of its own date (alias `e`, `c` = bank_statement_confirms). */
+function toAllocationHold(row: { id: string; organizationId: string; requestKey: string; docType: string; currency: string; documentDate: string; grossMinor: bigint; customerName: string | null; message: string | null; status: string; requestedByUserId: string | null; decidedByUserId: string | null; decidedVia: string | null; decidedAt: Date | null; createdAt: Date }): AllocationHoldRecord {
+  return { ...row, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'] };
+}
+
 const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
 
 /** A business profile (personal-profile.ts `isBusinessProfile`) as SQL, for the expense alias `e`. */
@@ -525,7 +536,7 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     countOwnedBy: (userId) => this.prisma.organization.count({ where: ownedBy(userId) }),
     listOwnedBy: (userId) => this.prisma.organization.findMany({ where: ownedBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit) =>
+    updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit, issuerCopy) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           // MUT-182, in order (eng review D3/D4): hold the row, check owner and version, retype (uncategorize, delete,
@@ -551,6 +562,8 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
           const payByTransfer = payByTransferWrite(current, patch.profileType ?? from, patch.customersPayByTransfer);
           if (payByTransfer === 'refuse') return { kind: 'not_business' as const };
+          // MUT-1962: so is its address (Business details own it, ADR-554).
+          if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
@@ -561,7 +574,11 @@ export class PrismaLedgerStore implements LedgerStore {
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
           if (payByTransfer !== undefined) data.customersPayByTransfer = payByTransfer;
+          if (patch.address !== undefined) Object.assign(data, patch.address);
           const record = await tx.organization.update({ where: { id }, data });
+          if (issuerCopy) await applyIssuerCopy(tx, id, issuerCopy, at);
+          // MUT-1970 (ADR-557): the address is part of the business identity.
+          if (patch.address !== undefined) await businessIdentityChanged(tx, id, at);
           const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
           return { kind: 'updated' as const, record, typeChange: typeChange?.impact ?? null };
@@ -2217,6 +2234,43 @@ export class PrismaLedgerStore implements LedgerStore {
    * document. A refusal throws IssueRefused so the whole transaction, counter increment included, rolls back: no gap.
    */
   readonly issuing: IssuingRepository = {
+    identityRows: async (after, limit) => {
+      const issuers = await this.prisma.issuerDetails.findMany({ where: after ? { organizationId: { gt: after } } : {}, orderBy: { organizationId: 'asc' }, take: limit, select: { organizationId: true, legalName: true, dealerType: true, vatId: true, address: true, city: true, country: true, updatedAt: true } });
+      const ids = issuers.map((i) => i.organizationId);
+      const [orgs, identities, latest] = await Promise.all([
+        this.prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, personalOwnerUserId: true, profileType: true, addressLine1: true, city: true, postalCode: true, addressCountry: true } }),
+        this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids } } }),
+        // MUT-1963: each profile's latest issued document (read only).
+        this.prisma.issuedDocument.findMany({ where: { organizationId: { in: ids } }, distinct: ['organizationId'], orderBy: [{ organizationId: 'asc' }, { issuedAt: 'desc' }], select: { organizationId: true, issuedAt: true, issuer: true } }),
+      ]);
+      const latestOf = new Map(latest.map((d) => [d.organizationId, { issuedAt: d.issuedAt, printed: d.issuer as JsonObject }]));
+      const orgOf = new Map(orgs.map((o) => [o.id, o]));
+      const identityOf = new Map(identities.map((t) => [t.organizationId, toTaxIdentity(t)]));
+      return issuers.map(({ organizationId, ...issuer }) => {
+        const org = orgOf.get(organizationId);
+        const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
+        return { organizationId, business, issuer, identity: identityOf.get(organizationId) ?? null, address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null }, latest: latestOf.get(organizationId) ?? null };
+      });
+    },
+    reconcileIdentity: (organizationId, write, at) =>
+      this.prisma.$transaction(async (tx) => {
+        if (write.identity) {
+          const { values, sealed, expectedVersion } = write.identity;
+          const data = { ...values, ...(sealed ?? {}), updatedAt: at };
+          if (expectedVersion === null) {
+            if (await tx.profileTaxIdentity.findUnique({ where: { organizationId }, select: { version: true } })) return 'stale' as const;
+            await tx.profileTaxIdentity.create({ data: { organizationId, ...data, createdAt: at } });
+          } else {
+            const { count } = await tx.profileTaxIdentity.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...data, version: { increment: 1 } } });
+            if (count !== 1) return 'stale' as const;
+          }
+        }
+        if (write.address) await tx.organization.update({ where: { id: organizationId }, data: { ...write.address, version: { increment: 1 } } });
+        await applyIssuerCopy(tx, organizationId, write.copy, at);
+        // MUT-1970 (ADR-557): the reconcile job and the partner door's address: the business identity moved (once).
+        if (write.identity || write.address) await businessIdentityChanged(tx, organizationId, at);
+        return 'applied' as const;
+      }),
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
     // MUT-1406 (ADR-474 d2): the save and the tax identity's sync (legal name, business type) are one transaction.
     putIssuer: async (organizationId, input, expectedVersion, at) => {
@@ -2353,6 +2407,34 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    clearances: async (organizationId, documentId) => (await this.prisma.issuedDocumentClearance.findMany({ where: { organizationId, documentId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toClearance),
+    allocationGrant: (organizationId, requestKey) => this.prisma.allocationGrant.findUnique({ where: { organizationId_requestKey: { organizationId, requestKey } } }),
+    // MUT-1953: this.prisma is its own connection, never the issue's transaction: the grant outlives a rollback.
+    saveAllocationGrant: async (grant, at) => {
+      await this.prisma.allocationGrant.createMany({ data: [{ ...grant, createdAt: at }], skipDuplicates: true });
+      return this.prisma.allocationGrant.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: grant.organizationId, requestKey: grant.requestKey } } });
+    },
+    // MUT-1952: the same, for a held issue: this.prisma is its own connection, so the hold outlives the issue's rollback.
+    saveAllocationHold: async (hold, at) => {
+      await this.prisma.allocationHold.createMany({ data: [{ ...hold, status: 'HELD', createdAt: at }], skipDuplicates: true });
+      return toAllocationHold(await this.prisma.allocationHold.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: hold.organizationId, requestKey: hold.requestKey } } }));
+    },
+    allocationHold: async (organizationId, requestKey) => {
+      const row = await this.prisma.allocationHold.findUnique({ where: { organizationId_requestKey: { organizationId, requestKey } } });
+      return row ? toAllocationHold(row) : null;
+    },
+    allocationHolds: async (organizationId, statuses, limit) =>
+      (await this.prisma.allocationHold.findMany({ where: { organizationId, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
+    decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {
+      const changed = await this.prisma.allocationHold.updateMany({ where: { organizationId, requestKey, status: { in: [...from] } }, data: { status: to, ...(decision ? { decidedByUserId: decision.byUserId, decidedVia: decision.via, decidedAt: at } : {}) } });
+      if (changed.count === 0) return null;
+      return toAllocationHold(await this.prisma.allocationHold.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId, requestKey } } }));
+    },
+    orphanedAllocationGrants: (before, limit) =>
+      this.prisma.$queryRaw<AllocationGrantRecord[]>`SELECT g."id"::text AS "id", g."organizationId"::text AS "organizationId", g."requestKey", g."invoiceId", g."docType", g."documentNumber", g."number", g."createdAt"
+        FROM "allocation_grants" g
+        WHERE g."createdAt" < ${before} AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = g."organizationId" AND d."requestKey" = g."requestKey")
+        ORDER BY g."createdAt", g."id" LIMIT ${limit}`,
     getById: async (organizationId, id) => {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
@@ -2600,17 +2682,21 @@ export class PrismaLedgerStore implements LedgerStore {
         where: { organizationId, documentDate: { gte: from, lte: to } },
         orderBy: [{ docType: 'asc' }, { number: 'asc' }],
       });
-      // Lines in chunks: a whole history can pass Postgres's bind-parameter limit in one IN list.
-      const byDocument = new Map<string, IssuedLineRow[]>();
-      for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
-        const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);
-        const lines = await this.prisma.issuedDocumentLine.findMany({ where: { organizationId, documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
-        for (const line of lines) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line]);
-      }
-      const paymentLines = await paymentLinesByDocument(this.prisma, rows.map((r) => r.id));
-      return rows
-        .map((row) => issuedRecord(row, byDocument.get(row.id) ?? [], paymentLines.get(row.id) ?? []))
-        .sort((a, b) => DOC_TYPE_RANK[a.docType] - DOC_TYPE_RANK[b.docType] || a.number - b.number);
+      return (await issuedRecordsOf(this.prisma, organizationId, rows)).sort((x, y) => DOC_TYPE_RANK[x.docType] - DOC_TYPE_RANK[y.docType] || x.number - y.number);
+    },
+    inRangePage: async (organizationId, q) => {
+      const { after } = q;
+      const keyset: Prisma.IssuedDocumentWhereInput = !after
+        ? {}
+        : q.by === 'number'
+          ? { number: { gt: after.number } }
+          : { OR: [{ documentDate: { gt: after.documentDate } }, { documentDate: after.documentDate, number: { gt: after.number } }] };
+      const rows = await this.prisma.issuedDocument.findMany({
+        where: { organizationId, docType: q.docType, documentDate: { gte: q.from, lte: q.to }, ...keyset },
+        orderBy: q.by === 'date' ? [{ documentDate: 'asc' }, { number: 'asc' }] : [{ number: 'asc' }],
+        take: q.limit,
+      });
+      return issuedRecordsOf(this.prisma, organizationId, rows);
     },
     gaps: async (organizationId) => {
       const [counters, numbers] = await Promise.all([
@@ -6796,9 +6882,12 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1740 (ADR-513 d5): Malafat's brand packs. */
   readonly brandPacks = prismaBrandPacks(() => this.prisma, auditRows);
+  readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
+  /** MUT-1599: internal notes on issued documents. */
+  readonly documentNotes = prismaDocumentNotes(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);
@@ -9724,6 +9813,18 @@ function paymentLineData(documentId: string, organizationId: string, line: Issue
   };
 }
 
+/** The rows as records, in the order given: their lines (chunked: a whole history can pass Postgres's bind-parameter limit in one IN list) and payment lines. */
+async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
+  const byDocument = new Map<string, IssuedLineRow[]>();
+  for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
+    const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);
+    const lines = await db.issuedDocumentLine.findMany({ where: { organizationId, documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
+    for (const line of lines) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line]);
+  }
+  const paymentLines = await paymentLinesByDocument(db, rows.map((r) => r.id));
+  return rows.map((row) => issuedRecord(row, byDocument.get(row.id) ?? [], paymentLines.get(row.id) ?? []));
+}
+
 /** MUT-1481: each document's payment lines, by document id (chunked like the lines: a whole history can be large). */
 async function paymentLinesByDocument(db: Pick<PrismaClient, 'issuedDocumentPaymentLine'> | Tx, ids: readonly string[]): Promise<Map<string, IssuedPaymentLineRow[]>> {
   const out = new Map<string, IssuedPaymentLineRow[]>();
@@ -10281,6 +10382,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     netBaseMinor: lineBaseOf(composed, i),
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
+  // MUT-924 (ADR-552): a granted clearance is a row of its own, in the document's transaction (a refused issue leaves none).
+  const clearance = clearanceOf({ jurisdiction: input.jurisdiction, allocationNumber, allocationSource });
+  if (clearance) await tx.issuedDocumentClearance.create({ data: { organizationId, documentId, ...clearance, createdAt: at } });
   const paymentLineRecords = paymentLineRows(paymentLines, lineLinks);
   if (paymentLineRecords.length > 0) await tx.issuedDocumentPaymentLine.createMany({ data: paymentLineRecords.map((l) => paymentLineData(documentId, organizationId, l)) });
   // MUT-735 (ADR-281): metered strictly after the document row, so two requests racing on one key resolve through the
@@ -10292,6 +10396,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
   return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
+}
+
+/** MUT-924: a clearance row as the port's record. */
+function toClearance(row: { id: string; organizationId: string; documentId: string; jurisdiction: string; kind: string; reference: string; source: string; createdAt: Date }): IssuedDocumentClearanceRecord {
+  return { ...row, source: row.source as ClearanceSource };
 }
 
 /** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */

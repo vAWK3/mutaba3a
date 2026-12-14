@@ -2,7 +2,8 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { UniformFile } from '../export.js';
 import { uniformFileReport } from '../report.js';
-import { uniformFileZip } from '../zip.js';
+import { collectBytes } from '../../../../http/collect-bytes.js';
+import { uniformFileZipStream } from '../zip.js';
 
 /** MUT-569: the download (D7): the OPENFRMT folder with INI.TXT and BKMVDATA.zip, plus the printable report (§2.6 b, appendix 4). */
 
@@ -64,8 +65,12 @@ describe('uniformFileReport', () => {
 });
 
 describe('uniformFileZip', () => {
-  it('holds INI.TXT and BKMVDATA.zip (with BKMVDATA.TXT) in the folder, and the report', () => {
-    const entries = unzipSync(uniformFileZip(file, '<html></html>'));
+  it('holds INI.TXT and BKMVDATA.zip (with BKMVDATA.TXT) in the folder, and the report', async () => {
+    async function* bkmv() {
+      yield file.bkmv.subarray(0, 1000);
+      yield file.bkmv.subarray(1000);
+    }
+    const entries = unzipSync(await collectBytes(uniformFileZipStream({ folder: file.folder, ini: file.ini, bkmv }, '<html></html>')));
     expect(Object.keys(entries).sort()).toEqual([
       'OPENFRMT/51515151.26/11221830/BKMVDATA.zip',
       'OPENFRMT/51515151.26/11221830/INI.TXT',

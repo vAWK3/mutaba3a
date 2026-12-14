@@ -10,7 +10,7 @@ import { ToastProvider } from '../Toast';
 import { RecordPaymentDrawer } from '../RecordPaymentDrawer';
 
 const issuing = vi.hoisted(() => ({ value: { canIssue: true, defaultPreference: 'ON_PAYMENT' as string } }));
-vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value }));
+vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value, useIssueAfterSave: () => ({ offer: true, exempt: false, defaultPreference: 'ON_PAYMENT' }) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal: vi.fn(async () => {}) }));
 
 const R = 'b1111111-1111-4111-8111-111111111111';
@@ -67,7 +67,9 @@ describe('Record payment with its document (MUT-661)', () => {
     await user.type(screen.getByLabelText(/Amount/), '1000');
     await user.click(screen.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.path).toBe(`/v1/receivables/${R}/settle-and-issue`));
-    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ amount: '1000.00', issue: true });
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ amount: '1000.00', offerAfterSaving: true });
+    // MUT-1957: left on, the control says nothing and the server's rule decides (an explicit issue only for a person's No).
+    expect(calls.find((c) => c.method === 'POST')?.body).not.toHaveProperty('issue');
     expect(await screen.findByText(/Document 12 issued/)).toBeInTheDocument();
   });
 

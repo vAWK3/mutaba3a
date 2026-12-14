@@ -26,6 +26,8 @@ const suggestion = (n: number, matchedBy: 'reference' | 'vendor_amount' | 'filed
   title: null,
   ...over,
 });
+// Created now, so the unapply event's age bucket is "today" whatever day the suite runs on.
+const CREATED_AT = new Date().toISOString();
 const read = { vendor: 'Bezeq', vendorId: null, currency: 'ILS', amount: '234.00', issueDate: '2026-12-01', reference: 'CN-1043', referencedNumber: '4471' };
 const credit = (over: Record<string, unknown> = {}) => ({
   id: 'c1111111-1111-4111-8111-111111111111',
@@ -40,10 +42,10 @@ const credit = (over: Record<string, unknown> = {}) => ({
   referencedNumber: '4471',
   status: 'APPLIED',
   receiptId: REVIEW_ID[1],
-  applications: [{ id: 'a1111111-1111-4111-8111-111111111111', target: { kind: 'bill', id: BILL[1] }, amount: '234.00', appliedOn: '2026-12-01', createdAt: '2026-12-12T10:00:00Z', reversedAt: null }],
+  applications: [{ id: 'a1111111-1111-4111-8111-111111111111', target: { kind: 'bill', id: BILL[1] }, amount: '234.00', appliedOn: '2026-12-01', createdAt: CREATED_AT, reversedAt: null }],
   version: 2,
-  createdAt: '2026-12-12T10:00:00Z',
-  updatedAt: '2026-12-12T10:00:00Z',
+  createdAt: CREATED_AT,
+  updatedAt: CREATED_AT,
   ...over,
 });
 

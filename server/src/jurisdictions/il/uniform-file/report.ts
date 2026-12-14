@@ -130,7 +130,7 @@ const signedShekels = (minor: bigint) => (minor < 0n ? '-' : '') + shekels(minor
 
 const ltr = (s: string) => `<bdi dir="ltr">${escape(s)}</bdi>`;
 
-export function uniformFileReport(file: UniformFile, meta: ReportMeta, language: ReportLanguage): string {
+export function uniformFileReport(file: Pick<UniformFile, 'folder' | 'recordCounts' | 'byType' | 'totalRecords' | 'trialBalance'>, meta: ReportMeta, language: ReportLanguage): string {
   const l = LABELS[language];
   const row = (label: string, value: string) => `<tr><th>${label}</th><td>${value}</td></tr>`;
   const recordRows = file.recordCounts

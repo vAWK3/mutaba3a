@@ -4,13 +4,15 @@ import { setupLinkOrigin } from '../auth/account-setup.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { ApiError } from '../errors.js';
-import { TaxAuthorityError, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
+import { TaxAuthorityError, type DecisionAnswer, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
 import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
 import type { JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { managedByOf } from '../issuing/managed-by.js';
 import type { UsagePlan } from '../usage/kinds.js';
-import { AllocationDecisionRequestSchema, TaxAuthorityConnectRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema, UniformFileTransmissionListSchema, UniformFileTransmissionRequestSchema, UniformFileTransmissionSchema } from '../schemas.js';
+import { ALLOCATION_HOLD_STATUSES, OPEN_ALLOCATION_HOLD_STATUSES } from '../repositories/ports.js';
+import { allocationHoldView, authorityMessageOf } from '../issuing/allocation-hold.js';
+import { AllocationDecisionRequestSchema, AllocationHoldListSchema, TaxAuthorityConnectRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema, UniformFileTransmissionListSchema, UniformFileTransmissionRequestSchema, UniformFileTransmissionSchema } from '../schemas.js';
 import { refreshTransmission, transmitUniformFile, type TransmitOutcome } from '../jurisdictions/il/tax-authority/transmit.js';
 import type { UniformFileTransmissionRecord } from '../repositories/ports.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -222,7 +224,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       tags: ['Issuing'],
       summary: 'Report the choice for a held allocation number',
       description:
-        'MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, the owner reports CANCEL (abandon the invoice) or FURTHER_OBJECTION (ask for a hearing) to the Tax Authority, naming the held request by its Idempotency-Key. To issue without a number, send the issue again with a new key and `withoutAllocation.heldKey`; that reports CONTINUE. Reverse charge is not offered yet (ADR-264).',
+        'MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, CANCEL abandons the invoice at the Tax Authority, naming the held request by its Idempotency-Key (`heldKey` on the refusal). MUT-1952 (ADR-560): the owner may only CANCEL; FURTHER_OBJECTION (ask for a hearing) and issuing without a number are the profile\'s accountant\'s (403 ACCOUNTANT_DECISION_REQUIRED for the owner; POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision). Issuing without a number is the issue sent again with a new key and `withoutAllocation.heldKey` once the accountant approved (409 ACCOUNTANT_APPROVAL_REQUIRED before); that reports CONTINUE. Reverse charge is not offered yet (ADR-264).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(deps.store)] as const,
       request: { body: { required: true, content: { 'application/json': { schema: AllocationDecisionRequestSchema } } } },
@@ -231,11 +233,37 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     async (c) => {
       const ta = configured();
       const organization = await deps.issuingProfile(c, true);
-      await requirePlan(organization, c.get('now')());
       const { heldKey, choice } = c.req.valid('json');
-      await reportDecision(ta, deps, organization.id, heldKey, choice, c.get('now')());
-      await deps.audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice });
+      // MUT-1952 (ADR-560): a hearing is the accountant's to ask for; the owner only abandons the invoice.
+      if (choice !== 'CANCEL') throw new ApiError('READ_ONLY_PROFILE', 'Your accountant decides this', { reason: 'ACCOUNTANT_DECISION_REQUIRED', choice });
+      await requirePlan(organization, c.get('now')());
+      const now = c.get('now')();
+      const { user } = sessionAuth(c);
+      await reportDecision(ta, deps, organization.id, heldKey, choice, userNameOf(user), now);
+      await deps.store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: heldKey, from: OPEN_ALLOCATION_HOLD_STATUSES, to: 'CANCELLED', decision: { byUserId: user.id, via: 'OWNER' }, at: now });
+      await deps.audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice, via: 'owner' });
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issuing/allocation-holds',
+      tags: ['Issuing'],
+      summary: 'The profile\'s issues the Tax Authority is holding for an allocation number',
+      description:
+        'MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 20; `status=all` adds the decided ones. A hold appears the moment the issue answers 409 ALLOCATION_HELD (`heldKey` is its key), so a reload still finds it. `CONTINUE_APPROVED` means the accountant allowed issuing without a number: send the issue again with a new key and `withoutAllocation.heldKey`. `message` is the Tax Authority\'s own text (untranslated). 404 when this server has no Tax Authority connection configured.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: z.object({ status: z.enum(['open', 'all']).optional() }) },
+      responses: { 200: json('The holds', AllocationHoldListSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      configured();
+      const organization = await deps.issuingProfile(c, false);
+      const statuses = c.req.valid('query').status === 'all' ? ALLOCATION_HOLD_STATUSES : OPEN_ALLOCATION_HOLD_STATUSES;
+      return c.json({ holds: (await deps.store.issuing.allocationHolds(organization.id, statuses, 20)).map(allocationHoldView) }, 200);
     },
   );
 
@@ -318,19 +346,22 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
   );
 }
 
+/** Who the Tax Authority is told decided or issued: the person's name, else their email (as on the Approval). */
+const userNameOf = (user: { displayName?: string | null; email: string }) => user.displayName?.trim() || user.email;
+
 /** Reports a held invoice's choice to the Tax Authority (InvoiceDecision); throws when it isn't heard. */
-export async function reportDecision(ta: TaxAuthorityDeps, deps: Pick<TaxAuthorityRouteDeps, 'vatNumberOf'>, organizationId: string, heldKey: string, choice: DecisionChoice, now: Date): Promise<void> {
+export async function reportDecision(ta: TaxAuthorityDeps, deps: Pick<TaxAuthorityRouteDeps, 'vatNumberOf'>, organizationId: string, heldKey: string, choice: DecisionChoice, userName: string, now: Date): Promise<void> {
   const token = await accessTokenFor(ta, organizationId, now);
   if (!token) throw new ApiError('CONFLICT', 'Connect this profile to the Tax Authority first', { reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
   const vatNumber = await deps.vatNumberOf(organizationId);
   if (vatNumber === null) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
-  let answer: { ok: boolean; message: string | null };
+  let answer: DecisionAnswer;
   try {
-    answer = await ta.client.decide(token, choice, { invoiceId: allocationInvoiceId(organizationId, heldKey), vatNumber, accountingSoftwareNumber: ta.accountingSoftwareNumber });
+    answer = await ta.client.decide(token, choice, { invoiceId: allocationInvoiceId(organizationId, heldKey), vatNumber, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName });
   } catch {
     throw new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; try again shortly');
   }
-  if (!answer.ok) throw new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the choice', { reason: 'ALLOCATION_DECISION_REFUSED', message: answer.message });
+  if (!answer.ok) throw new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the choice', { reason: 'ALLOCATION_DECISION_REFUSED', message: answer.message, errors: answer.errors, authorityMessage: authorityMessageOf(answer.message, answer.errors) });
 }
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;

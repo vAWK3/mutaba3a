@@ -292,6 +292,11 @@ describe('STORE_ACCESS', () => {
       'invoiceCopies.startEmail',
       // MUT-1435: the email provider's delivery webhook (sent → delivered / bounced), on the unguarded store.
       'issuing.applyDeliveryEvent',
+      // MUT-1962 (ADR-554): the business identity drift count reads every profile's issuer copy, on the unguarded store.
+      'issuing.identityRows',
+      'issuing.orphanedAllocationGrants',
+      // MUT-1963: the reconcile job's write, on the unguarded store.
+      'issuing.reconcileIdentity',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.
@@ -352,6 +357,10 @@ describe('STORE_ACCESS', () => {
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',
+      // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
+      'partnerEvents.businessIdentityVersion',
+      'partnerEvents.feed',
+      'partnerEvents.laggingConnections',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',

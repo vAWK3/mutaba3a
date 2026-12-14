@@ -21,6 +21,17 @@ describe('MUT-644: the retention sweep’s tables (ADR-277 D4)', () => {
   });
 });
 
+describe('MUT-924: the clearance record is a retained issuing table', () => {
+  it('goes with its document in the sweep, before the document itself, and the purge keeps it 7 years', () => {
+    const perDocument = RETAINED_ISSUING_DOCUMENT_TABLES.map(([table]) => table) as string[];
+    expect(perDocument).toContain('issued_document_clearances');
+    expect(perDocument.indexOf('issued_document_clearances')).toBeLessThan(perDocument.indexOf('issued_documents'));
+    expect(RETAINED_ISSUING_DOCUMENT_TABLES.find(([table]) => table === 'issued_document_clearances')?.[1]).toBe('documentId');
+    expect(PURGE_PROFILE_TABLES_EXEMPT['issued_document_clearances']).toMatch(/^kept 7 years from each document/);
+    expect(PURGE_PROFILE_TABLES as readonly string[]).not.toContain('issued_document_clearances');
+  });
+});
+
 describe('MUT-333 catalog: tables and user columns added since', () => {
   it('statement links (MUT-665) go with their profile, before the customers they name', () => {
     const tables = PURGE_PROFILE_TABLES as readonly string[];

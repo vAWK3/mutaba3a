@@ -5,6 +5,12 @@ export type SetupStep = 'details' | 'logo' | 'defaults' | 'numbering' | 'taxAuth
 export const SETUP_STEPS: readonly SetupStep[] = ['details', 'logo', 'defaults', 'numbering', 'taxAuthority'];
 export const REQUIRED_STEPS: ReadonlySet<SetupStep> = new Set(['details', 'numbering']);
 
+/**
+ * MUT-1964 (Basel, 2026-12-14): where Business details own the identity (the setup carries `identity`), step 1 asks only
+ * the contacts and is named «Contact details»; "Business details" would sit beside it and mean something else.
+ */
+export const stepTitleKey = (step: SetupStep, setup: { identity?: unknown }): string => `hosted.invoicing.steps.${step === 'details' && setup.identity ? 'contact' : step}`;
+
 /** MUT-1579: where the Tax Authority step's Next/Later goes: a required step still to do, else null (leave setup for the profile home). */
 export function afterTaxAuthority(steps: Partial<Record<SetupStep, string>>): SetupStep | null {
   return SETUP_STEPS.find((step) => steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? null;

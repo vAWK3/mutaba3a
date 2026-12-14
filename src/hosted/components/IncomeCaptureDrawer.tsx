@@ -10,7 +10,9 @@ import { isolate, isolateAmount } from '../../lib/utils';
 import type { Currency, HostedProfile, IncomeResponse } from '../api/client';
 import { useIssueAfterSave } from '../data/issuedQueries';
 import type { IssueStart } from './IssueDocumentDrawer';
-import { issueOffers } from './issueOffers';
+import { issueOffers, issueStartForNext } from './issueOffers';
+import { nextStateOf, nextStepCardKind } from '../data/nextStep';
+import { NextStepFooter, NextStepResult, type NextStepOutcome } from './nextStep/NextStepResult';
 import { useAskDocumentsPreference } from './IssueOffer';
 import type { DocumentsPreference } from '../api/client';
 import { useSetupHint } from './setupHint';
@@ -30,7 +32,7 @@ import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { ChequePays } from './cheques/ChequePays';
-import { bundleReceiptStart } from './cheques/bundleReceipt';
+import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { apiErrorReason, ApiError } from '../api/client';
@@ -107,6 +109,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const holdCreate = useHeldCreate();
   // One save at a time from Save until the confirmation settles: a second Enter in between must not start another.
   const saving = useRef(false);
+  // MUT-1957 (option B): once saved, the drawer becomes the result card when the server's `next` has something to say.
+  const [outcome, setOutcome] = useState<NextStepOutcome | null>(null);
   const create = useCreateIncome(profile.id);
   const issueAfterSave = useIssueAfterSave(profile);
   const offerIssue = issueAfterSave.offer && !!onOfferIssue;
@@ -223,6 +227,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       ...toCreateIncomeRequest(values),
       ...(single ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}),
+      ...(values.kind === 'received' ? { offerAfterSaving: issueAfterSave.offer } : {}),
     };
     try {
       if (chequeMode && (drafts.length > 1 || paysId)) {
@@ -241,7 +246,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
         // MUT-1825: one receipt for the n cheques (MUT-1481's `fromEntry {kind: 'bundle'}`), offered with the toast like any document.
         const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
-        const receipt = bundleReceiptStart({
+        const receipt = held.value.next ? null : bundleReceiptStart({
           offer: offerIssue,
           currency: values.currency,
           customerId: values.customerId,
@@ -250,6 +255,20 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           lineDescription: t('hosted.issue.offer.line'),
           noDocument: preference === 'NO_DOCUMENT',
         });
+        if (nextStepCardKind(held.value.next)) {
+          const bundled = held.value;
+          setOutcome({
+            saved: tp('hosted.cheques.saved.bundle', drafts.length),
+            next: bundled.next!,
+            path: 'cheque',
+            currency: values.currency,
+            preference,
+            onDone: onClose,
+            openIssue: (offer) =>
+              onOfferIssue?.(bundleOfferStart({ docType: offer.docType, currency: values.currency, customerId: values.customerId, sum: chequeSum, bundleId: bundled.bundleId, lineDescription: t('hosted.issue.offer.line') })),
+          });
+          return;
+        }
         showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
           tone: 'info',
           icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
@@ -274,7 +293,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
       if (single) trackChequesSaved(drafts, 'income', values.occurredOn);
-      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase() } : {}) });
+      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase(), ...nextStateOf(saved.next) } : {}) });
       // MUT-648 (round 3, variant 1) / MUT-661: the save toast offers the document the client's preference says this
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;
@@ -302,6 +321,29 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           ...(hint ? hintOf() : {}),
         });
       };
+      // MUT-1957: the server's `next` is the answer. A client with no documents preference still gets the one-time question first.
+      const asksFirst = offerIssue && !!askPreference && issuableCurrency(saved.currency, rules.data) && !!saved.customerId && !!client && !client.documentsPreference;
+      if (values.kind === 'received' && !asksFirst && nextStepCardKind(saved.next)) {
+        setOutcome({
+          saved: message,
+          next: saved.next!,
+          path: 'received',
+          currency: saved.currency,
+          preference: client?.documentsPreference ?? issueAfterSave.defaultPreference,
+          onDone: () => {
+            onSaved?.(saved);
+            onClose();
+          },
+          openIssue: (offer) => onOfferIssue?.(issueStartForNext(saved, offer, t('hosted.issue.offer.line'))),
+          // The seam for MUT-1956: the chosen customer starts the same issue flow, which asks for what it still needs.
+          onCustomerChosen: (customerId) => {
+            onOfferIssue?.(issueStartForNext(saved, { docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null }, t('hosted.issue.offer.line'), customerId));
+            onSaved?.(saved);
+            onClose();
+          },
+        });
+        return;
+      }
       const mustAsk = offerIssue && !!askPreference && issuableCurrency(saved.currency, rules.data) && !!saved.customerId && !!client && !client.documentsPreference;
       if (mustAsk && askPreference) {
         showToast(message, { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
@@ -362,10 +404,10 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       help="income-drawer"
       size={drafts.some((d) => d.photoUrl) ? 'wide' : undefined}
       title={t('hosted.income.drawerTitle')}
-      onClose={onClose}
+      onClose={outcome ? outcome.onDone : onClose}
       closeLabel={t('common.close')}
       footer={
-        <>
+        outcome ? <NextStepFooter onDone={outcome.onDone} /> : <>
           <SaveFailedBanner failure={saveFailure.failure} />
           <div className="drawer-footer-right">
             <Button type="button" variant="secondary" onClick={onClose}>
@@ -378,6 +420,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         </>
       }
     >
+      {outcome ? <NextStepResult profileId={profile.id} outcome={outcome} /> : (
       <form id={FORM_ID} onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
           {kinds.length > 1 && (
             <div className="form-group">
@@ -599,6 +642,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
             </div>
           )}
       </form>
+      )}
     </Drawer>
     {recordAsPayment.sheet}
     </>

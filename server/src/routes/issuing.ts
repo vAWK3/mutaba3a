@@ -1,3 +1,4 @@
+import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
@@ -16,21 +17,25 @@ import { DELEGATED_AUDIT_VIA } from '../auth/delegation.js';
 import { delegatedIssuingStepUp } from '../auth/malafat-step-up-gate.js';
 import { brandedIssuer, missingItems, withFixUrls, type MissingItem } from '../issuing/malafat-brand.js';
 import { assertBrandUnchanged, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
-import { countIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
+import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
+import { defaultPack, packFor, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileExpense, type UniformFileHouse, type UniformFileStreamBooks } from '../jurisdictions/index.js';
+import { collectBytes } from '../http/collect-bytes.js';
+import { pullStream } from '../http/pull-stream.js';
+import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
+import { customerSkipAllowed } from '../issuing/next-step.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
@@ -51,13 +56,20 @@ import { rulesFor } from '../issuing/rules.js';
 import { fxColumnsOf, legalAmountsOfComposed, lineBaseOf } from '../issuing/legal-amounts.js';
 import { foreignCurrencyOn, withIssuingCurrencies } from '../issuing/foreign-currency.js';
 import { isForeignCustomer, resolveVatTreatment, type DocumentVatTreatment } from '../issuing/export.js';
+import { allocationSkippedOf } from '../issuing/allocation-skipped.js';
 import { canonicalRate, farFromProposed, ISSUER_RATE_SOURCE, parseOverrideRate, type FxRateChoice } from '../issuing/fx.js';
 import type { RepresentativeRateDeps } from '../jurisdictions/il/representative-rate.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
+import { authorityMessageOf } from '../issuing/allocation-hold.js';
 import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import { customerTaxIdRequiredToIssue, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
+import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
+import { issuerCopyOf } from '../business-identity/compose.js';
+import { identityBlockOf as sharedIdentityBlockOf } from '../business-identity/read.js';
+import { addressFromIssuer, asIssuerFieldError, identityPatchFromIssuer } from '../business-identity/write-through.js';
+import { openIdNumber, writeTaxIdentity } from '../tax-identity/service.js';
+import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
@@ -78,6 +90,7 @@ import {
   IssuedDocumentSchema,
   IssuerDefaultsRequestSchema,
   IssuerDetailsRequestSchema,
+  type IssuerDetailsRequest,
   IssuerDetailsSchema,
   IssuingCounterSchema,
   IssuingGapsSchema,
@@ -103,6 +116,7 @@ import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResp
 import { PERSON_OR_MALAFAT } from './security.js';
 import { registerExternalInvoiceRoutes } from './external-invoices.js';
 import { registerTaxAuthorityRoutes, reportDecision } from './tax-authority.js';
+import { registerAllocationCheckRoutes } from './allocation-check.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { ComposedDocument } from '../issuing/compose.js';
@@ -191,7 +205,6 @@ export async function creditedOriginalsOf(store: LedgerStore, organizationId: st
 const DAY_MS = 86_400_000;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 const BOOKS_PAGE = 500;
-const OWED_CHUNK = 500;
 
 /** MUT-1156: a profile's live expenses dated in the range (either end open), every page. */
 async function expensesForBooks(store: LedgerStore, organizationId: string, range: { from?: string; to: string }): Promise<UniformFileExpense[]> {
@@ -209,58 +222,45 @@ async function expensesForBooks(store: LedgerStore, organizationId: string, rang
 }
 
 /**
- * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the range's documents: the range's expenses and
- * categories, everything before the range (opening balances), which tax invoices are settled (cash basis: they post
- * income) and the refunds credit notes paid out.
+ * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the documents: the range's expenses and categories,
+ * the expenses before the range (opening balances) and the refunds credit notes paid out. MUT-875: the documents
+ * themselves (the range's, and everything before it) and which tax invoices are settled come a page at a time from
+ * `storeUniformFileSource`; the expenses are small rows, held whole.
  */
-async function uniformFileBooksOf(store: LedgerStore, organizationId: string, documents: readonly IssuedDocumentRecord[], range: { from: string; to: string }): Promise<UniformFileBooks> {
+async function uniformFileBooksOf(store: LedgerStore, organizationId: string, range: { from: string; to: string }): Promise<UniformFileStreamBooks> {
   const before = dayBefore(range.from);
   const hasHistory = range.from > EARLIEST_ISSUING_DATE;
-  const [historyDocuments, expenses, historyExpenses, categories, refunds] = await Promise.all([
-    hasHistory ? store.issuing.inRange(organizationId, EARLIEST_ISSUING_DATE, before) : [],
+  const [expenses, historyExpenses, categories, refunds] = await Promise.all([
     expensesForBooks(store, organizationId, range),
     hasHistory ? expensesForBooks(store, organizationId, { to: before }) : [],
     store.expenseCategories.list(organizationId, { includeArchived: true }),
     store.refunds.list(organizationId, {}),
   ]);
-  const invoices = [...historyDocuments, ...documents].filter((d) => d.docType === 'TAX_INVOICE');
-  const owedIds = [...new Set(invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
-  const owed = new Map<string, { settled: boolean }>();
-  for (let i = 0; i < owedIds.length; i += OWED_CHUNK) {
-    for (const r of await store.receivables.getByIds(organizationId, owedIds.slice(i, i + OWED_CHUNK))) owed.set(r.id, { settled: r.paidMinor + r.creditedMinor >= r.grossMinor });
-  }
-  // An invoice with no Owed behind it was issued against money already received.
-  const settled = new Set(invoices.filter((d) => !d.receivableId || owed.get(d.receivableId)?.settled === true).map((d) => d.id));
   return {
     expenses,
     categories: new Map(categories.map((c) => [c.id, c.name])),
-    historyDocuments,
     historyExpenses,
-    settled,
     refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
   };
 }
 
 /**
- * MUT-569: the uniform file's zip for these documents. MUT-644: also the operator's archive of a closed profile.
+ * MUT-569: the uniform file for the documents of a range. MUT-644: also the operator's archive of a closed profile.
  * MUT-741: built by the issuer's jurisdiction pack (Israel's uniform file); a country without one has nothing to download.
  * MUT-1156: with `books` (the download), the file also carries the double-entry journal; the archive is documents only.
+ * MUT-875: the documents are read a page at a time, first to check and count, then as the zip (or BKMVDATA) is pulled.
  */
-export async function uniformFileZipOf(
+export async function uniformFileOf(
   store: LedgerStore,
   house: UniformFileHouse,
-  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
-): Promise<{ file: UniformFile; zip: Uint8Array }> {
-  const { organizationId, issuer, documents, range, now, lang } = input;
+  input: { organizationId: string; issuer: IssuerDetailsRecord; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
+): Promise<StatutoryFileBuild> {
+  const { organizationId, issuer, range, now, lang } = input;
   const statutoryFile = packFor(issuer.country).statutoryFile;
   if (!statutoryFile) throw new ApiError('NOT_FOUND', 'This country has no uniform file');
-  const originals = await creditedOriginalsOf(store, organizationId, documents);
-  const books = input.books ? await uniformFileBooksOf(store, organizationId, documents, range) : null;
-  return statutoryFile.zipOf({ house, coreVersion: ISSUING_CORE_VERSION, issuer, documents, originals, range, now, lang, books });
+  const books = input.books ? await uniformFileBooksOf(store, organizationId, range) : null;
+  return statutoryFile.build({ house, coreVersion: ISSUING_CORE_VERSION, issuer, source: storeUniformFileSource(store, organizationId, range), range, now, lang, books });
 }
-
-/** No document predates this (the issuing core shipped in 2026; the uniform file's dates are 8 digits). */
-const EARLIEST_ISSUING_DATE = '2000-01-01';
 
 /** A real calendar day (the regex lets 2026-02-31 through). */
 const isCalendarDay = (iso: string) => {
@@ -406,16 +406,21 @@ export interface IssuedPdf {
 }
 
 /** MUT-572: an allocation that didn't come back, as the answer the person can act on. Nothing was issued in any case. */
-function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated' }>): ApiError {
+function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated' }>, heldKey: string): ApiError {
   switch (outcome.kind) {
     case 'not_connected':
       return new ApiError('CONFLICT', 'This invoice needs an allocation number: connect the profile to the Tax Authority first', { reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
     case 'held':
-      return new ApiError('CONFLICT', 'The Tax Authority held the allocation number for this invoice', { reason: 'ALLOCATION_HELD', choices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], message: outcome.message });
+      // MUT-1952 (ADR-560): the owner may only cancel; issuing without a number and asking for a review are the accountant's (`accountantChoices`).
+      // `heldKey` names this request in the decision calls and survives a reload; `authorityMessage` is the Tax Authority's own text, for "Show original error".
+      return new ApiError('CONFLICT', 'The Tax Authority held the allocation number for this invoice', { reason: 'ALLOCATION_HELD', choices: ['CANCEL'], accountantChoices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], heldKey, message: outcome.message, authorityMessage: outcome.message });
     case 'refused':
-      return new ApiError('VALIDATION_FAILED', 'The Tax Authority refused the allocation request', { reason: 'ALLOCATION_REFUSED', errors: outcome.errors });
+      return new ApiError('VALIDATION_FAILED', 'The Tax Authority refused the allocation request', { reason: 'ALLOCATION_REFUSED', errors: outcome.errors, authorityMessage: authorityMessageOf(null, outcome.errors) });
     case 'unavailable':
       return new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; nothing was issued. Send the same request again.');
+    case 'grant_number_moved':
+      // MUT-1953: the Tax Authority granted a number for this request under another document number; the grant is the operator's to settle.
+      return new ApiError('CONFLICT', 'A number was already granted for this request under another document number; nothing was issued', { reason: 'ALLOCATION_GRANT_NUMBER_MOVED', grantedFor: outcome.grantedFor, next: outcome.next });
     case 'number_moved':
       // MUT-711 (AC3): the number was only previewed; another document took it, so this one would print a number requested for another.
       return new ApiError('CONFLICT', `This document's number is now ${outcome.next}; request the allocation number again for ${outcome.next}`, { reason: 'ALLOCATION_NUMBER_MOVED', field: 'manualAllocation', requestedFor: outcome.requestedFor, next: outcome.next });
@@ -531,13 +536,13 @@ export interface IssuingFx {
   logger?: Pick<Logger, 'warn'>;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null): OpenAPIHono<AppEnv> {
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-667 (ADR-544): the official rates a foreign-currency document is issued at; no `fx` = the stored rates only.
   const rateDeps: RepresentativeRateDeps = { store, url: fx?.url ?? null, timeoutMs: fx?.timeoutMs ?? 5000, attempts: new Map(), ...(fx?.fetch ? { fetch: fx.fetch } : {}), ...(fx?.logger ? { logger: fx.logger } : {}), ...(fx?.now ? { now: fx.now } : {}) };
   // MUT-725: a counted refusal on a Malafat firm sends `issuing_refused` (codes only).
   // MUT-1738: Malafat acting as the person changes nothing in issuing without a fresh step-up assertion.
-  for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, countIssuingRefusals(events), delegatedIssuingStepUp(store));
+  for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, logIssuingRefusals(events), countIssuingRefusals(events),delegatedIssuingStepUp(store));
 
   const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
   /** The Tax Authority connection and the issued-elsewhere inbox keep their owner-only writes (MUT-1260 leaves them). */
@@ -558,12 +563,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
       if (managed) {
-        const items = missingItems(stored, setup, brandPack, body.language, identityGaps).filter((i) => i.required);
+        const items = missingItems(stored, setup, brandPack, body.language, identityGaps, c.get('oneBusinessIdentity')).filter((i) => i.required);
         if (items.length > 0) {
           throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: missingOfItems(items), fields: [], ...taxIdentityFieldsOf(identityGaps), missingItems: await fixLinksFor(c, items, brandPack) });
         }
       }
-      const current = managed && stored ? brandedIssuer(stored, brandPack, body.language) : stored;
+      const current = managed && stored ? brandedIssuer(stored, brandPack, body.language, c.get('oneBusinessIdentity')) : stored;
       const missing = managed ? [] : setupMissing(current, setup, identityGaps);
       if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current), ...taxIdentityFieldsOf(identityGaps) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
@@ -647,14 +652,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       } else if (tax.deps && needs && !body.manualAllocation) {
         const ta = tax.deps;
         if (body.withoutAllocation) {
-          // Held earlier: the person chose to issue without a number; the Tax Authority hears CONTINUE first.
-          await reportDecision(ta, { vatNumberOf: async () => Number(issuer.vatId) }, organization.id, body.withoutAllocation.heldKey, 'CONTINUE', now);
+          // MUT-1952 (ADR-560): issuing without a number is the accountant's decision, never the owner's own: the hold must carry
+          // the accountant's CONTINUE_APPROVED. The Tax Authority then hears CONTINUE as this issue goes through.
+          const hold = await store.issuing.allocationHold(organization.id, body.withoutAllocation.heldKey);
+          if (hold?.status !== 'CONTINUE_APPROVED') {
+            throw new ApiError('CONFLICT', 'Your accountant decides whether this invoice is issued without an allocation number', { reason: 'ACCOUNTANT_APPROVAL_REQUIRED', heldKey: body.withoutAllocation.heldKey, status: hold?.status ?? null });
+          }
+          await reportDecision(ta, { vatNumberOf: async () => Number(issuer.vatId) }, organization.id, body.withoutAllocation.heldKey, 'CONTINUE', user.displayName?.trim() || user.email, now);
         } else {
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
-          input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
+          const ask = clearance!.allocator(ta, organization.id, now, (number) =>
             clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxIdOf(customer, issuer.country)!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, ...(customer && isForeignCustomer(customer, issuer.country) ? { customerCountryCode: customer.country! } : {}), accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
+          // MUT-1953 (ADR-556): the answer is kept before the issue's transaction can fail; a retry of this key reuses it.
+          input.allocate = grantedAllocator(store.issuing, { organizationId: organization.id, requestKey: input.requestKey, invoiceId, docType }, now, ask);
         }
       }
       const result = await store.issuing.issue(input, now);
@@ -681,7 +693,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'entry_not_found':
           throw new ApiError('NOT_FOUND', 'No such entry to issue for, or it already has a document', { field: 'fromEntry' });
         case 'allocation_failed':
-          throw allocationError(result.outcome);
+          // MUT-1952 (ADR-560): a held issue is kept (its own connection: the issue rolled back) for the accountant's desk. Best effort, as a grant.
+          if (result.outcome.kind === 'held') {
+            try {
+              await store.issuing.saveAllocationHold({ organizationId: organization.id, requestKey, docType: body.docType, currency: body.currency, documentDate, grossMinor: composed.grossMinor, customerName: customer?.name?.slice(0, 200) ?? null, message: result.outcome.message?.slice(0, 2000) ?? null, requestedByUserId: user.id }, now);
+            } catch {
+              // The refusal is what the person needs now; the choice can still be reported by the cancel route.
+            }
+          }
+          throw allocationError(result.outcome, requestKey);
         case 'entry_mismatch':
           throw new ApiError('VALIDATION_FAILED', `The document's ${result.field} must match the entry's`, { field: 'fromEntry', reason: 'ENTRY_MISMATCH', mismatch: result.field });
         case 'plan_limit': {
@@ -690,6 +710,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw planLimitError({ limit: 'documents', plan, nextPlan: nextPlanFor(plan), canUpgrade: tax.canUpgrade ?? false, used: result.used, cap: result.cap, resetsOn: resetsOn(usageMonthOf(now)), ...giftDetail(input.usage) });
         }
         case 'issued':
+          // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
+          if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
@@ -790,13 +812,92 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * TAX_DETAILS_REQUIRED is on (`on` false: nothing is read and nothing is added to any answer). A personal profile has none.
    */
   async function taxIdentityOf(c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null): Promise<{ on: boolean; gaps: TaxIdentityField[]; ownerRemindedAt: Date | null }> {
-    if (!c.get('taxDetailsRequired') || !c.get('clientIdentity') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
+    // MUT-1962 (ADR-554): with one business identity the name, type and number print from it, so they gate issuing too.
+    if (!(c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) || !c.get('clientIdentity') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
     const facts = await store.taxIdentities.issuingFactsOf(organization.id);
     const pack = issuer ? packFor(issuer.country) : defaultPack();
     return { on: true, gaps: taxIdentityGaps(facts, pack.taxIdentity.requiredForIssuing), ownerRemindedAt: facts?.ownerRemindedAt ?? null };
   }
 
   const taxIdentityGapsOf = async (c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null) => (await taxIdentityOf(c, organization, issuer)).gaps;
+
+  /** MUT-1962 (ADR-554): one business identity applies here: the flag, a vault, and a profile whose setup Malafat does not manage. */
+  function oneIdentityOn(c: Context<AppEnv>, organization: Organization): boolean {
+    return c.get('oneBusinessIdentity') && identityVault !== null && isBusinessProfile(organization) && !managedByOf(organization, c.get('malafatFirmIssuing'));
+  }
+
+  /**
+   * MUT-1962 (ADR-554, D8): what an issuer body holds of the identity that differs from the owners is written to them
+   * (their rules and refusals, named by the issuer field), audited as the issuer's. MUT-1970: also a Malafat-managed
+   * firm's PUT /v1/issuer, so its name, type and number never live outside Business details (ADR-557).
+   */
+  async function identityThroughOwners(c: Context<AppEnv>, organization: Organization, fields: { legalName?: string | undefined; vatId?: string | undefined; dealerType?: DealerType | undefined }): Promise<void> {
+    const vault = identityVault!;
+    const { user } = c.get('identity');
+    const identity = await store.taxIdentities.get(organization.id);
+    const patch = identityPatchFromIssuer(fields, identity, openIdNumber(vault, identity));
+    if (Object.keys(patch).length === 0) return;
+    const written = await writeTaxIdentity(store, vault, { organization, userId: user.id, by: 'OWNER', patch, expectedVersion: identity?.version ?? null, now: c.get('now')(), copy: {} }).catch((err: unknown) => {
+      throw asIssuerFieldError(err);
+    });
+    if (written.changedFields.length > 0) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields: written.changedFields, as: 'issuer' }, requestId: c.get('requestId') });
+  }
+
+  /**
+   * MUT-1962 (ADR-554, D8): PUT /v1/issuer while Business details own the identity. What the body holds that differs from
+   * the owners is written to them first (their rules and refusals, named by the issuer field); the details then save
+   * with the owners' copy and the body's contacts. A body without the identity (a new client) takes it from the owners;
+   * without a printable name and number yet, 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY.
+   */
+  async function saveIssuerFromOwners(c: Context<AppEnv>, organization: Organization, body: IssuerDetailsRequest, expectedVersion: number | null): Promise<IssuerDetailsRecord> {
+    const vault = identityVault!;
+    const { user } = c.get('identity');
+    const now = c.get('now')();
+    const current = await store.issuing.getIssuer(organization.id);
+    if (expectedVersion === null && current) throw versionMismatch(current.version);
+    if (expectedVersion !== null && !current) throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
+    if (current && current.version !== expectedVersion) throw versionMismatch(current.version);
+    const country = body.country ?? current?.country ?? DEFAULT_COUNTRY;
+    assertLive(c.get('invoicingJurisdictions'), country);
+    if (current && country !== current.country && (await store.issuing.counters(organization.id)).some((k) => k.next > k.start)) {
+      throw new ApiError('CONFLICT', 'The country cannot be changed after the first document', { reason: 'COUNTRY_LOCKED', field: 'country' });
+    }
+    const pack = packFor(country);
+    const vatId = body.vatId === undefined ? undefined : pack.taxId.normalize(body.vatId);
+    if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
+    await identityThroughOwners(c, organization, { legalName: body.legalName, vatId, dealerType: body.dealerType });
+    const address = addressFromIssuer(body, organization, country);
+    if (address) {
+      const moved = await store.organizations.updateOwned(organization.id, user.id, organization.version, { address }, null, now, { actorId: user.id, requestId: c.get('requestId'), fields: ['address'], preset: null }, { address: address.addressLine1!, city: address.city! });
+      if (moved.kind === 'stale') throw versionMismatch(moved.record.version);
+      if (moved.kind !== 'updated') throw new ApiError('NOT_FOUND', 'Profile not found');
+    }
+    const owners = await store.taxIdentities.get(organization.id);
+    const profile = address ? ((await store.organizations.getById(organization.id)) ?? organization) : organization;
+    const copy = issuerCopyOf(owners, openIdNumber(vault, owners), profile, country);
+    const legalName = copy.legalName ?? current?.legalName;
+    const printed = copy.vatId ?? current?.vatId;
+    const dealerType = copy.dealerType ?? current?.dealerType;
+    if (!legalName || !printed || !dealerType) {
+      const fields = taxIdentityGaps(issuingFactsOf(owners), pack.taxIdentity.requiredForIssuing);
+      throw new ApiError('CONFLICT', 'Complete the business details first', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: ['TAX_IDENTITY'], fields: [], taxIdentityFields: fields });
+    }
+    const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference, accent: current.accent, signLine: current.signLine, signerName: current.signerName } : DEFAULTS;
+    const place = copy.address !== undefined ? { address: copy.address, city: copy.city ?? null } : { address: body.address !== undefined ? body.address : (current?.address ?? null), city: body.city !== undefined ? body.city : (current?.city ?? null) };
+    const input: IssuerDetailsInput = { ...kept, legalName, vatId: printed, vatIdScheme: pack.taxId.scheme, country, dealerType, ...place, phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
+    // The owners' write may have moved the details' version on: the If-Match was checked above, before it.
+    const fresh = await store.issuing.getIssuer(organization.id);
+    const result = await store.issuing.putIssuer(organization.id, input, fresh ? fresh.version : null, now);
+    if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
+    if (result.kind === 'stale') throw versionMismatch(result.record.version);
+    await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
+    return result.record;
+  }
+
+  /** MUT-1962 (ADR-554): what Business details hold, for the Invoicing step to show as done (the setup read, flag on). */
+  async function identityBlockOf(organization: Organization, issuer: IssuerDetailsRecord | null) {
+    return sharedIdentityBlockOf(await store.taxIdentities.get(organization.id), organization, issuer);
+  }
 
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {
     const issuer = await store.issuing.getIssuer(organizationId);
@@ -860,6 +961,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function fxChoiceFor(body: IssueBody, pack: JurisdictionPack, foreignOn: boolean, documentDate: string, original: IssuedDocumentRecord | null): Promise<FxRateChoice | null> {
     const base = pack.currency.base;
     const override = body.fxRateOverride?.rate;
+    // MUT-1952: a credit note is in its original's currency, shekels included (a shekel note for a dollar invoice, or the other way round, is refused).
+    if (original && original.currency !== body.currency) throw validationError('CURRENCY_MISMATCH', 'A credit note is in its original document\'s currency', { field: 'currency' });
     if (body.currency === base) {
       if (override !== undefined) throw validationError('FX_RATE_NOT_APPLICABLE', 'A document in the base currency has no exchange rate', { field: 'fxRateOverride' });
       return null;
@@ -906,7 +1009,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!ok) throw new ApiError('VALIDATION_FAILED', message, { field, reason: 'FIELD_NOT_ALLOWED_FOR_TYPE' });
     };
     const takesPayment = body.docType === 'TAX_INVOICE_RECEIPT' || body.docType === 'RECEIPT';
-    // MUT-660 (N1): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
+    // MUT-1957 (ADR-558): Skip (a private sale) names a document with no customer, and only where the type allows one.
+    // The clients send it after asking for the customer; the request is still accepted without it (older clients), see ADR-558's amendment.
+    if (body.skipCustomer) needs(!body.customerId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received'), 'skipCustomer', 'this document cannot be issued without a customer');
+    // MUT-660 (N1, superseded by ADR-558 for what the app offers): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
     needs(body.docType === 'RECEIPT' || !!body.customerId || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
@@ -998,7 +1104,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!issuer) throw new ApiError('NOT_FOUND', 'No business details yet', { reason: 'ISSUER_DETAILS_REQUIRED' });
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       // MUT-1740: what the next document prints in its default language (the brand pack over the invoicing items).
-      const shown = managed ? brandedIssuer(issuer, await store.brandPacks.get(organization.id), issuer.defaultLanguage) : issuer;
+      const shown = managed ? brandedIssuer(issuer, await store.brandPacks.get(organization.id), issuer.defaultLanguage, c.get('oneBusinessIdentity')) : issuer;
       return c.json(withManagedBy(serializeIssuer(shown), managed), 200);
     },
   );
@@ -1020,6 +1126,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'setup');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
+      // MUT-1962 (ADR-554): Business details own the identity; this save writes through to them (old phone builds, D8).
+      if (oneIdentityOn(c, organization)) return c.json(serializeIssuer(await saveIssuerFromOwners(c, organization, body, expectedVersion)), 200);
+      if (body.vatId === undefined) throw new ApiError('VALIDATION_FAILED', 'vatId is required', { field: 'vatId' });
+      if (body.dealerType === undefined) throw new ApiError('VALIDATION_FAILED', 'dealerType is required', { field: 'dealerType' });
       // MUT-646: the defaults have their own step (PUT /v1/issuer/defaults); saving the details keeps them.
       const current = expectedVersion === null ? null : await store.issuing.getIssuer(organization.id);
       // MUT-740 (ADR-287 D1, D4): the country is chosen here, live, locked after the first document; an Israeli number's check digit counts.
@@ -1038,18 +1148,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const stored = managed ? (current ?? (await store.issuing.getIssuer(organization.id))) : null;
       // MUT-1740: "as it stands" is what documents print now: the brand pack over the stored details.
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
-      const printed = stored ? brandedIssuer(stored, brandPack, stored.defaultLanguage) : null;
+      const printed = stored ? brandedIssuer(stored, brandPack, stored.defaultLanguage, c.get('oneBusinessIdentity')) : null;
       if (managed) assertBrandUnchanged({ address: body.address, city: body.city, phone: body.phone, email: body.email, website: body.website }, printed ?? (brandPack ? { address: brandPack.address, city: null, phone: brandPack.phone, email: brandPack.email, website: brandPack.website } : null));
       const brand = managed ? { address: stored?.address ?? null, city: stored?.city ?? null, phone: stored?.phone ?? null, email: stored?.email ?? null, website: stored?.website ?? null } : contact;
-      const legalName = body.legalName?.trim() ?? '';
+      let legalName = body.legalName?.trim() ?? '';
+      let identity = { vatId, dealerType: body.dealerType };
+      // MUT-1970 (ADR-557): with one business identity a managed firm's name, type and number go through Business details
+      // too, and the details print their copy (and the profile's address), never the brand pack's.
+      if (managed && c.get('oneBusinessIdentity') && identityVault && isBusinessProfile(organization)) {
+        await identityThroughOwners(c, organization, { legalName: legalName || undefined, vatId, dealerType: body.dealerType });
+        const owners = await store.taxIdentities.get(organization.id);
+        const profile = (await store.organizations.getById(organization.id)) ?? organization;
+        const copy = issuerCopyOf(owners, openIdNumber(identityVault, owners), profile, country);
+        legalName = copy.legalName ?? legalName;
+        identity = { vatId: copy.vatId ?? vatId, dealerType: copy.dealerType ?? body.dealerType };
+        Object.assign(brand, { address: copy.address ?? brand.address, city: copy.city ?? brand.city });
+      }
       // MUT-1740: only a firm managed in Malafat may leave it empty (its brand pack names the firm).
       if (!legalName && !managed) throw validationError('LEGAL_NAME_REQUIRED', 'Add the name printed on documents', { field: 'legalName' });
-      const input: IssuerDetailsInput = { ...kept, legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
+      const input: IssuerDetailsInput = { ...kept, legalName, vatId: identity.vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: identity.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
-      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage) : result.record), managed), 200);
+      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage, c.get('oneBusinessIdentity')) : result.record), managed), 200);
     },
   );
 
@@ -1073,7 +1195,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const current = await mustIssuer(organization.id);
       // MUT-726: on a managed firm the letterhead (style, ink, accent, footer, signer) comes from Malafat's brand pack.
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage));
+      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity')));
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
       const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
@@ -1286,7 +1408,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const connected = !!tax.deps && !!clearance && clearance.statusOf(connection, tax.deps.client.environment, now).state === 'connected' && (await taxPlanOf(organization, now)).allowed;
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
     // MUT-1740: a managed firm's details are complete when the brand pack and Malafat's invoicing items are in.
-    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps) : null;
+    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps, c.get('oneBusinessIdentity')) : null;
     const required = items?.filter((i) => i.required) ?? null;
     const missing = required ? missingOfItems(required) : setupMissing(issuer, setup, identity.gaps);
     const detailsDone = required ? !required.some((i) => i.item !== 'numbering' && i.item !== 'taxIdentity') : !!issuer && detailsGaps(issuer).length === 0;
@@ -1298,6 +1420,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       fields: required ? [] : detailsGaps(issuer),
       ...taxIdentityFieldsOf(identity.gaps),
       ...(identity.on ? { ownerRemindedAt: identity.ownerRemindedAt?.toISOString() ?? null } : {}),
+      ...(!brand && oneIdentityOn(c, organization) ? { identity: await identityBlockOf(organization, issuer) } : {}),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
       hasSignature: !!setup?.signatureId,
@@ -1487,6 +1610,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, customer, now);
+      // MUT-1966 (ADR-555): a number would be needed, but the customer has none (or there is no customer): none is requested.
+      const pack = packFor(issuer.country);
+      const allocationSkipped = allocation ? null : allocationSkippedOf(pack.clearance, { docType: body.docType, currency: body.currency, documentDate, composed }, customer, pack.country);
       // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       const { paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor, todayFor(organization, now));
@@ -1497,7 +1623,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const own = (isSupportedCurrency(body.currency) ? body.currency : packFor(issuer.country).currency.base) as Currency;
       const shown = (minor: bigint) => formatMoney({ minor, currency: own });
       const creditNote = facts ? { outstanding: shown(facts.outstandingMinor), paid: shown(facts.paidMinor), maximum: shown(facts.maximumMinor) } : null;
-      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: (vatTreatment ?? 'STANDARD') as DocumentVatTreatment, allocation, creditNote, warnings }, 200);
+      return c.json({ ...serializeComposedTotals({ ...composed, currency: own }), fx: serializeFx(composed.fx), vatTreatment: (vatTreatment ?? 'STANDARD') as DocumentVatTreatment, allocation, allocationSkipped, creditNote, warnings }, 200);
     },
   );
 
@@ -2183,6 +2309,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   if (issuedPdf) registerPdfRoutes(issuedPdf.render);
   registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, invoiceInbox: external.issuedElsewhereLinks ?? false, issuingProfile: ownerWritable, audit });
 
+  // MUT-574 (ADR-553): check a received allocation number over the profile's own connection (expense scopes, any writer).
+  registerAllocationCheckRoutes(app, { store, taxAuthority: tax.deps, planOf: taxPlanOf });
+
   registerTaxAuthorityRoutes(app, { store, taxAuthority: tax.deps, issuingProfile: ownerWritable, setupProfile: (c) => issuingProfile(c, 'setup'), audit, portalOrigin: tax.portalOrigin, servesPortal: tax.servesPortal ?? false, planOf: taxPlanOf, canUpgrade: tax.canUpgrade ?? false, vatNumberOf: async (id) => {
     const issuer = await store.issuing.getIssuer(id);
     // TD-350: the Tax Authority takes a number; a non-numeric tax ID (a second pack, MUT-743) must not reach this.
@@ -2194,9 +2323,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const issuer = await mustIssuer(organization.id);
     const caseNumber = Number(issuer.vatId);
     if (!Number.isInteger(caseNumber)) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
-    const documents = await store.issuing.inRange(organization.id, range.from, range.to);
-    const { file } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range, now, lang: 'he', books: true });
-    return { caseNumber, ini: new Uint8Array(file.ini), bkm: new Uint8Array(file.bkmv) };
+    const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range, now, lang: 'he', books: true });
+    // The upload takes the file whole: BKMVDATA is held once, as bytes, never with the documents beside it.
+    return { caseNumber, ini: file.ini, bkm: await collectBytes(file.bkmv()) };
   } });
 
   app.openapi(
@@ -2223,15 +2352,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const now = c.get('now')();
       assertUniformRange(organization, now, from, to);
       const issuer = await mustIssuer(organization.id);
-      const documents = await store.issuing.inRange(organization.id, from, to);
-      const { file, zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range: { from, to }, now, lang, books: true });
+      const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range: { from, to }, now, lang, books: true });
       // A member's export is recorded; an accountant reads under a read-only store, like every issuing read (no audit).
-      if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: documents.length, records: file.totalRecords });
-      return c.body(new Uint8Array(zip), 200, {
+      if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: file.documents, records: file.totalRecords });
+      // MUT-875: streamed; the counts in the headers come from the first pass over the documents.
+      const body = pullStream(file.zip(), { onError: (error) => fx?.logger?.warn({ err: error, organizationId: organization.id }, 'uniform file download failed mid-stream') });
+      return c.body(body, 200, {
         'content-type': packFor(issuer.country).statutoryFile!.mime,
         'content-disposition': `attachment; filename="OPENFRMT-${issuer.vatId}-${from}_${to}.zip"`,
         'cache-control': 'no-store',
-        'x-uniform-file-documents': String(documents.length),
+        'x-uniform-file-documents': String(file.documents),
         'x-uniform-file-records': String(file.totalRecords),
       });
     },

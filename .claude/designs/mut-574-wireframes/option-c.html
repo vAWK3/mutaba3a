@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-574 option C</title><link rel="stylesheet" href="wf.css"></head>
+<body>
+<nav class="top"><a href="index.html">← All options</a><a href="option-a.html">A</a><a href="option-b.html">B</a></nav>
+<h1>C. Scan first</h1>
+<p class="lede">The number usually sits on paper or a PDF. The phone opens on the camera with "Type the number" under it; the portal opens on the field with "Upload the invoice" beside it. The answer is a compact sheet with Add as expense.</p>
+<p class="note">Reading the number from a photo needs the server's reader (the phone app has no on-device text reading today): the scan uploads the image, the receipt reader returns the number, then the check runs. One extra round trip; it reuses MUT-557's reader.</p>
+
+<h2>1 · Open</h2>
+<div class="row">
+<div><p class="label">Phone · camera</p>
+<div class="phone"><div class="head"><span>✕</span><span>Allocation number</span><span></span></div>
+ <div class="body"><div class="cam">point at the invoice</div><p style="text-align:center"><span class="btn ghost">Type the number</span></p></div></div></div>
+<div><p class="label">Portal · drawer</p>
+<div class="desk" style="min-height:300px"><div class="drawer"><b>Check an allocation number</b>
+ <div class="field"><span class="ph">Allocation number</span><span class="btn">Check</span></div>
+ <div class="card" style="text-align:center;color:var(--mute)">Drop the invoice PDF or photo here</div></div></div></div>
+</div>
+
+<h2>2 · Found</h2>
+<div class="row">
+<div><p class="label">Phone · answer sheet over the camera</p>
+<div class="phone"><div class="cam" style="height:100%;border-radius:0"></div>
+ <div class="sheet"><div class="grab"></div><b>245 024 664</b>
+ <div class="card"><dl><dt>Supplier</dt><dd>Acme Digital Ltd.</dd><dt>VAT no.</dt><dd>516123452</dd><dt>Date</dt><dd>2 أيلول 2026</dd><dt>Amount</dt><dd>₪7,080.00 · VAT ₪1,080.00</dd></dl></div>
+ <span class="btn" style="width:100%;text-align:center">Add as expense</span></div></div></div>
+<div><p class="label">Portal · same answer card as A</p>
+<div class="desk" style="min-height:300px"><div class="drawer"><b>Check an allocation number</b><div class="field">245 024 664</div>
+ <div class="card"><dl><dt>Supplier</dt><dd>Acme Digital Ltd.</dd><dt>Date</dt><dd>2 أيلول 2026</dd><dt>Amount</dt><dd>₪7,080.00 · VAT ₪1,080.00</dd></dl></div><span class="btn">Add as expense</span>
+ <p class="note">When an invoice file was dropped, Add as expense attaches it as the receipt.</p></div></div></div>
+</div>
+
+<h2>3 · Scanned amount differs</h2>
+<div class="row"><div><p class="label">Phone · the reader's amount kept, the reported one beside it</p>
+<div class="card" style="width:300px"><dl><dt>Amount</dt><dd>₪7,080.00 <span class="was">₪6,500.00 on the scan</span></dd></dl><div class="problem">Doesn’t match: amount</div><span class="btn" style="width:100%;text-align:center">Add as expense</span></div></div></div>
+<p class="note">Add as expense then asks which amount to keep (the scan's is the default; nothing is replaced silently). Not connected: as A.</p>
+</body></html>

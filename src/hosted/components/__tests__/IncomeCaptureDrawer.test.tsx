@@ -234,7 +234,7 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     await user.click(screen.getByRole('radio', { name: 'Bank transfer' }));
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', method: 'BANK' });
+    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', method: 'BANK', offerAfterSaving: false });
     expect(strip(screen.getByTestId('toast-live').textContent)).toBe('Saved · ₪500.00 received');
   });
 
@@ -261,7 +261,7 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     await user.click(screen.getByRole('radio', { name: 'Received' }));
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', customerId: C1, method: 'CASH' });
+    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', customerId: C1, method: 'CASH', offerAfterSaving: false });
   });
 
   it('saves Owed with what it was for and a due date after a round trip through Received (MUT-408)', async () => {
@@ -289,7 +289,7 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     await user.click(screen.getByRole('radio', { name: 'Received' }));
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', customerId: C1, method: 'BANK' });
+    expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', customerId: C1, method: 'BANK', offerAfterSaving: false });
   });
 
   it('summarises the hidden defaults, and opens More details when the server faults a hidden field (1A)', async () => {
@@ -537,3 +537,50 @@ describe('IncomeCaptureDrawer matters (MUT-318)', () => {
   });
 });
 
+describe('IncomeCaptureDrawer renders the next step the server answers after a Received (MUT-1957, ADR-558, option B)', () => {
+  const step = (over: Record<string, unknown>) => ({ state: 'NONE', document: null, offers: [], place: null, why: null, reason: null, canSkip: null, ...over });
+  const OFFER = step({ state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null, skipCustomer: false }] });
+
+  async function saveReceived(next: unknown, props: Partial<ComponentProps<typeof IncomeCaptureDrawer>> = {}) {
+    const posts = stub((r) => json({ id: 'i1', ...(r.body as object), status: 'PAID', title: null, notes: null, dueDate: null, projectId: null, next }, 201));
+    const view = renderDrawer({ initialKind: 'received', ...props });
+    await screen.findByLabelText('Amount');
+    await view.user.type(screen.getByLabelText('Amount'), '₪2000');
+    await view.user.click(screen.getByRole('button', { name: 'Save income' }));
+    return { ...view, posts };
+  }
+
+  it('OFFER: the drawer becomes the card with the document button; Issue opens the issue flow for the saved entry, and next_state is tracked', async () => {
+    trackPortal.mockClear();
+    const onOfferIssue = vi.fn();
+    const { user, onClose, posts } = await saveReceived(OFFER, { onOfferIssue });
+    const issue = await screen.findByRole('button', { name: 'Issue a tax invoice-receipt' });
+    expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(posts[0].body).toHaveProperty('offerAfterSaving');
+    expect(trackPortal).toHaveBeenCalledWith('income_recorded', expect.objectContaining({ paid: true, next_state: 'offer' }));
+    await user.click(issue);
+    expect(onOfferIssue).toHaveBeenCalledWith(expect.objectContaining({ docType: 'TAX_INVOICE_RECEIPT', fromEntry: { kind: 'received', id: 'i1' } }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('WAITS Without document: names the place with a link, no button', async () => {
+    await saveReceived(step({ state: 'WAITS', place: 'WITHOUT_DOCUMENT', why: 'NO_DOCUMENT' }));
+    expect(await screen.findByRole('link', { name: 'Kept in Without document' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Issue/ })).toBeNull();
+  });
+
+  it('NEEDS_CUSTOMER: asks to choose a client with the existing picker, in place of the form', async () => {
+    await saveReceived(step({ state: 'NEEDS_CUSTOMER', canSkip: true }));
+    expect(await screen.findByPlaceholderText('Choose a client')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+  });
+
+  it('NONE: today’s confirmation toast and the drawer closes', async () => {
+    const { onClose } = await saveReceived(step({}));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(strip(screen.getByTestId('toast-live').textContent)).toMatch(/^Saved · /);
+    expect(screen.queryByTestId('next-step')).toBeNull();
+  });
+});

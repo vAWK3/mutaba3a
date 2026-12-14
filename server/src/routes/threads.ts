@@ -28,6 +28,7 @@ import {
   ThreadIdParamSchema,
   ThreadListQuerySchema,
   ThreadListSchema,
+  ClientThreadMessageRequestSchema,
   ThreadMessageRequestSchema,
   ThreadWriteResponseSchema,
 } from './thread-schemas.js';
@@ -253,10 +254,10 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Accountant threads'],
       summary: 'Write to the accountant in a conversation (MUT-1711)',
       description:
-        'In the accountant\'s app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
+        'In the accountant\'s app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'threads.message')] as const,
-      request: { params: ThreadIdParamSchema, body: jsonBody(ThreadMessageRequestSchema) },
+      request: { params: ThreadIdParamSchema, body: jsonBody(ClientThreadMessageRequestSchema) },
       responses: {
         201: { description: 'Written', content: { 'application/json': { schema: ThreadWriteResponseSchema } } },
         401: errorResponse('No valid session'),
@@ -270,8 +271,9 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await clientThread(c, c.req.valid('param').id);
       const { user } = c.get('identity');
       const now = c.get('now')();
-      const written = await writeInThread(deps, thread, access, { userId: user.id, body: c.req.valid('json').body, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
-      // MUT-1732: the accountant's push and mail go at once (outside quiet hours).
+      const { body, help } = c.req.valid('json');
+      const written = await writeInThread(deps, thread, access, { userId: user.id, body, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c), ...(help ? { help: { code: help.code, requestId: help.requestId ?? null } } : {}) });
+      // MUT-1732: the accountant's push and mail go at once (outside quiet hours). MUT-1984: the push always does, with no 15-minute cadence; an Ask for help ignores quiet hours too.
       options.dispatchSoon(now);
       return c.json({ message: messageView(written.message, user.id), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
     },

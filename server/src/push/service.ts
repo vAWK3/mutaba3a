@@ -52,7 +52,7 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
     const results: PushSendResult[] = [];
     for (const device of devices) {
       try {
-        results.push(await sender.send({ platform: device.platform, token: device.token, title, body, data }));
+        results.push(await sender.send({ platform: device.platform, token: device.token, title, body, data, ...(request.collapseKey ? { collapseKey: request.collapseKey } : {}) }));
       } catch (err) {
         logger.warn({ err, event: 'push_send_threw' }, 'push not sent');
         results.push({ outcome: 'failed', errorCode: SEND_ERROR });

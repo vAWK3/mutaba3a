@@ -1,0 +1,48 @@
+app: portal
+area: issue-add-client
+title: Adding a client while issuing opens the full Add client form, and a line says when no allocation number will be requested (MUT-1951)
+tier: secondary
+# MUT-1967 (epic MUT-566, MUT-1951 option C, replaces MUT-1855's portal part): Add «name» in the issue drawer opens the
+# Add client form as the drawer's second view and returns with the client picked; MUT-1966's preview allocationSkipped
+# shows one line with Add number. Written with the build, not run yet (sprint builder mode).
+paths:
+  - src/hosted/components/IssueDocumentDrawer.tsx
+  - src/hosted/components/AddClientView.tsx
+  - src/hosted/components/AddClientDrawer.tsx
+  - src/hosted/components/CustomerForm.tsx
+  - src/hosted/components/customerFormValues.ts
+  - src/hosted/analytics/customerSaved.ts
+features:
+  - id: issue-add-client-full-form
+    title: Add a business client from the issue drawer with its number, and come back to the invoice with it picked
+    tier: secondary
+    tickets: [MUT-1951, MUT-1967]
+    steps:
+      - Open Issue a document, type a line of 10,000, then type Galilee Bakery in Client and choose Add client “Galilee Bakery”
+      - Read the New client view
+      - Type 515234565 and office@galilee.example, then choose Save and continue
+    expect:
+      - Nothing is created on Add client; the drawer shows New client with a back link to Issue a document, Business chosen, the business name filled, and email, phone and address fields
+      - The registry line names Galilee Bakery Ltd
+      - POST /v1/customers carries kind BUSINESS, taxId 515234565 and the email; the drawer is back on Issue a document with the client picked, 515234565 beside it, the line as typed, and the allocation panel
+  - id: issue-add-client-back-keeps-draft
+    title: Back from the New client view returns to the invoice as it was, with nothing created
+    tier: secondary
+    tickets: [MUT-1967]
+    steps:
+      - Open Issue a document, type a line, type Galilee Bakery in Client and choose Add client “Galilee Bakery”
+      - Choose Issue a document (back)
+    expect:
+      - The invoice shows the line and Galilee Bakery in Client; no POST /v1/customers was sent
+  - id: issue-allocation-line-add-number
+    title: A 10,000 tax invoice to a client with no number shows the no-allocation line; Add number fixes it
+    tier: secondary
+    tickets: [MUT-1951, MUT-1966, MUT-1967]
+    steps:
+      - Open Issue a document, choose Sami Khoury (no number) and a line of 10,000
+      - Read the line under the client
+      - Choose Add number, type 516123452 and choose Save and continue
+    expect:
+      - No allocation number will be requested, the client has no number, shows under the client; Issue stays available
+      - Add number opens Sami Khoury's form with the focus on the number
+      - PATCH /v1/customers/{id} carries taxId 516123452; back on the invoice the line is gone and the allocation panel shows

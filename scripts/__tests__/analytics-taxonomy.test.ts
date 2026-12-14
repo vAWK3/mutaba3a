@@ -309,6 +309,24 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.145.0': '97f36a41f80d1f657e48a953d5b4443118d16f198a6dac3a0d9acfae77542e09',
   // MUT-1913 (epic MUT-1261): quick_surface_opened (via; ios, android), the app opened from a widget, the Quick Settings tile, the control or a lock-screen widget.
   '2.146.0': '37304138eaed9ad6abbc5f9b2efb7a23e79380c818fc4ca031e54edd7b3e2bf4',
+  // MUT-1909 (epic MUT-1586): document_history_opened gains via (delivery, row): the Delivery fact's link or the History row.
+  '2.147.0': 'c3ed4d9cf38dda83a7fd9c74755f85e8de5c2c723f5938edfecee0bad0935a89',
+  // MUT-574 (epic MUT-566): allocation_number_checked (result, reason, entry, trigger, mismatch_*) and allocation_number_filled (entry, read_differed); never the number, a VAT number or an amount.
+  '2.148.0': '83d4a4cda9c6189d046be92459ca7ad23e103786355ba195faca7fec0e72c0ec',
+  // MUT-1929 (epic MUT-1928): more_item_opened.item gains the seven quick-entry tiles (issue_document, invoice, cheque_in, cheque_out, expense, statement, shortcuts); new phone event quick_entry_completed (item, outcome saved | cancelled).
+  '2.149.0': '9803184438cb182cd7007047c32836236e400ce30bb4a953e360f48792a25aaf',
+  // MUT-1936, MUT-1937 (epic MUT-1928): issue_document_started.from gains more and capture; expenses_place_opened gains from (expenses | more); cheques_to_clear_opened.from gains more.
+  '2.150.0': 'e3218dd3f8e2871cda8d09bce048a2c1f18633951440ebc92ccfb3ab259ae892',
+  // MUT-1930 (epic MUT-1928): invoice_inbox_opened.from gains more (the ✦ More sheet's Invoice tile).
+  '2.151.0': '41d7f52b720badfa232cd3ad6a395bac3da729020da2e69e9b429fe062a34e16',
+  // MUT-1966 (MUT-1951, epic MUT-566): allocation_skipped_shown, issue_client_form_opened, issue_client_form_closed; document_issued gains allocation_skipped; customer_saved gains opened_from.
+  '2.152.0': '8bef567a14fe69c74dd7acc5ae07f7a8fef53749aea66a4a4862655051d529d3',
+  // MUT-1964 (MUT-1949, epic MUT-566): invoicing_identity_shown, invoicing_identity_change_opened (Invoicing step 1 reads the business details).
+  '2.153.0': '79d42692f0f6e543abe1d6fb0634b07cc674dc9183749166e0cf046cd6bdc054',
+  // MUT-1957 (epic MUT-566, ADR-558): money_next_step_shown, money_next_step_acted (apps); income_recorded gains next_state.
+  '2.154.0': 'fac9950964a493f49048c335137779cb7b6cb3531da86a6118e4d9cbae136475',
+  // MUT-1952 part 2 (epic MUT-566, ADR-560): issue_refusal_action, issue_help_opened, issue_help_sent, issue_help_not_sent, issue_allocation_decision; document_issue_refused.code lists every code the issue path answers.
+  '2.155.0': '10fc3bcb57985fbe9da8280d4be778ecd160a2da6fd2721614cdd0c8b944dccb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -541,6 +559,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      allocation_skipped_shown: ['portal', 'ios', 'android'],
+      issue_client_form_opened: ['portal', 'ios', 'android'],
+      issue_client_form_closed: ['portal', 'ios', 'android'],
+      allocation_number_checked: ['portal', 'ios', 'android'],
+      allocation_number_filled: ['portal', 'ios', 'android'],
       documents_list_filtered: ['portal', 'ios', 'android'],
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],
@@ -646,6 +669,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_group_created: ['portal'],
       bill_created: ['portal'],
       invoicing_setup_completed: ['portal'],
+      // MUT-1964 (contract 2.153.0): Invoicing step 1 reads the business details.
+      invoicing_identity_change_opened: ['portal', 'ios', 'android'],
+      issue_refusal_action: ['portal', 'ios', 'android'],
+      issue_help_opened: ['portal', 'ios', 'android'],
+      issue_help_sent: ['portal', 'ios', 'android'],
+      issue_help_not_sent: ['portal', 'ios', 'android'],
+      issue_allocation_decision: ['portal', 'ios', 'android'],
+      invoicing_identity_shown: ['portal', 'ios', 'android'],
+      // MUT-1957 (contract 2.154.0): the result card after money is recorded.
+      money_next_step_shown: ['portal', 'ios', 'android'],
+      money_next_step_acted: ['portal', 'ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],
@@ -768,6 +802,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
       more_item_opened: ['portal', 'ios', 'android'],
+      quick_entry_completed: ['ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],
@@ -894,7 +929,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
     const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
-    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'] });
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});
@@ -922,6 +957,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_issued')).toEqual({
       doc_type: DOC_TYPES,
       allocation: ['api', 'manual', 'none'],
+      // MUT-1966 (2.152.0): why no allocation number was requested.
+      allocation_skipped: ['none', 'customer_no_number', 'no_customer'],
       // MUT-1481 (2.129.0): how a receipt or invoice-receipt was paid.
       payment_lines: ['one', 'two_to_three', 'four_plus'],
       paid_cash: 'boolean',

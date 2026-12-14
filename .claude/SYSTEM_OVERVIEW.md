@@ -441,6 +441,7 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   `issued_document_states` view in Postgres held to it by a parity test. The list filters by `state` and `notSent`,
   `/counts` gives the chip counts (numbers only), `/{id}/events` the document's log; `sendIssuedDocument` is the one
   send action (EMAIL, SMS; bulk send and send-after-issuing call it). Accountants never see recipients.
+- MUT-1909 (epic MUT-1586): the issued document's page (behind `document_actions`) carries, in its rail, Internal notes (always open, `…/notes`, MUT-1599) and a History row (`…/events`, MUT-1598) that opens in place; own entries read You. Notes and the log are separate queries under the document's key.
 - MUT-640 (ADR-261): issued documents print server-side as PDFs (Hebrew, Arabic, English; Professional, Modern or Minimal; black
   or blue ink), with Malafat's tri-script engine; the first produced copy is the original, later ones copies.
 - MUT-641 (ADR-265): every issued-document PDF that leaves is signed (PAdES B-T: CAdES-detached + RFC 3161 time-stamp);
@@ -823,6 +824,9 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited), `POST …/seen`: the owner's write with `by: ACCOUNTANT`, plus `changedByClient` per accountant. No approve step.
 - Each accountant save that changed something mails every owner once (`tax-identity-changed`, field names only, accountant-notices); in the app the owner sees «غيّره المحاسب» on those fields until they open Business details. Screens: MUT-1412 (portal), MUT-1438 (phone), MUT-1409/1437 (owner).
 
+## MUT-1962 — One business identity (2026-12-13, ADR-554, MUT-1949, epic MUT-566), dark behind `ONE_BUSINESS_IDENTITY`
+- Business details (`profile_tax_identities`) own the legal name, type and printed number; the profile owns its address (`PATCH /v1/profiles` `address`). `issuer_details.legalName/dealerType/vatId/address/city` are a copy every owner write sets in the same transaction (`business-identity/compose.ts`, `applyIssuerCopy`). `PUT /v1/issuer` writes an old client's values through to the owners. The setup read carries `identity` for the Invoicing step's done rows. A change to what prints needs the second step once invoicing is set up. Daily drift count `POST /jobs/v1/business-identity/drift`. Screens: MUT-1964 (portal), MUT-1965 (phone). MUT-1963: `POST /jobs/v1/business-identity/reconcile` settles profiles set up before (dry run by default; Basel's D4 rule; never touches issued documents).
+
 ## MUT-1853 — Tax details required (2026-12-12, ADR-541, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
 - A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
 
@@ -836,3 +840,9 @@ MUT-1732: a client starts the conversation by grant (`POST /v1/threads`, `starta
 
 ### 2026-12-13 addendum: partner apps and the people directory (MUT-1881, MUT-1882, ADR-547)
 Mthool joins Malafat as an `IntegrationProvider` with its own scope set; an operator connects a profile to a partner tenant, and a partner app provisions or finds its profile through `/partner/v1/{provider}/profiles`. The people directory (`server/src/platform/people`, tables `directory_employees`, `employee_payroll`, `people_events`) holds who works where, reachable by a `people:*` key or by the app's service-token door; payroll keeps its paperwork on the same ids.
+
+### 2026-12-14 addendum: one business identity across the suite (MUT-1970, ADR-557, behind `ONE_BUSINESS_IDENTITY`)
+Partner apps read a connected profile's business identity at `GET /partner/v1/{provider}/profiles/{id}/business-identity` (`business:read`; service token, org key or delegated token) and change it only with `PATCH` on the same path (`business:write`, the owner's delegated token, If-Match, the signed second step for printed fields), through Business details' own write path. Every identity change moves `business_identity_versions` and records `business_identity.changed` in `partner_events` for each connected app in the same transaction; apps pull `GET /partner/v1/{provider}/events?after=` (the cursor records delivery). Provisioning takes `businessIdentity` for a new profile. With the flag on, Malafat's brand pack no longer prints a managed firm's address or legal identity (brand assets stay).
+
+## MUT-1904 — The employee's Form 101 page (2026-12-13, ADR-546, epic MUT-1884), behind `FORM_101`
+Public portal route `/101#token` (`pages/form-101/`): the employee signs in (first visit: code, then a password; return: password, then code), fills the parts that apply to them in a stepper (ב, ג with an Israeli ID, ו when married, ד·ה, ח with an ID, ט), reads the whole form, ticks the Tax Authority's Hebrew declaration, types the password again and sends. It speaks to the public `/v1/form-101/*` door only, keeps its session in memory, and the screens follow the shared Appendix A table. The employer's side is MUT-1905 (portal) and MUT-1907 (phone). The phone app does not claim `/101`, so the link opens the browser.

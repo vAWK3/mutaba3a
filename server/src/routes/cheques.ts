@@ -28,6 +28,7 @@ import {
   ListChequesQuerySchema,
   UpdateChequeRequestSchema,
 } from '../schemas.js';
+import { nextStepFor } from '../issuing/next-step-store.js';
 import { outstandingMinor, serializeAllocation, serializePayment } from '../serializers.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON } from './security.js';
@@ -372,7 +373,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-709's rule: the first cheque's payment carries the request key, so a retry after a 5xx finds the bundle.
       const clientRequestKey = paymentRequestKey(c);
       const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
-      if (earlier) return c.json(await bundleView(organization.id, earlier), 201);
+      if (earlier) return c.json({ ...(await bundleView(organization.id, earlier)), next: await nextStepFor(store, c, { paymentId: earlier.id, customerId: body.customerId, attempt: { status: 'none' } }) }, 201);
 
       const customer = await store.customers.getById(organization.id, body.customerId);
       if (!customer) throw new ApiError('NOT_FOUND', 'No such client');
@@ -416,7 +417,8 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
       const cheques = await store.cheques.forPayments(organization.id, created.map((x) => x.payment.id));
       for (const cheque of cheques.values()) await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', cheque);
-      return c.json(await bundleView(organization.id, created[0]!.payment), 201);
+      // MUT-1957: one step for the bundle, read from its first payment (the receipt is one for the client's cheques).
+      return c.json({ ...(await bundleView(organization.id, created[0]!.payment)), next: await nextStepFor(store, c, { paymentId: created[0]!.payment.id, customerId: body.customerId, attempt: { status: 'none' } }) }, 201);
     },
   );
 

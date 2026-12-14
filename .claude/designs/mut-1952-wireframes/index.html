@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1952 part 2 · refusal wireframes (DRAFT)</title>
+<style>
+:root{--bg:#f6f4ef;--surface:#fff;--text:#1d1b24;--muted:#5a5668;--border:#d9d4c9;--accent:#4b3fb5;--warn-sub:#fbefcf;--warn:#7a5200}
+@media (prefers-color-scheme:dark){:root{--bg:#15131c;--surface:#201d2a;--text:#f1eef8;--muted:#b3adc4;--border:#3a3548;--accent:#b4a9ff;--warn-sub:#3a2e12;--warn:#f2c46b}}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,"Segoe UI",Tahoma,Arial,sans-serif;padding:28px 16px}
+main{max-width:860px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}.tag{background:var(--warn-sub);color:var(--warn);border-radius:6px;padding:2px 8px;font-size:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin:14px 0}.card h2{margin:0 0 6px;font-size:17px}a{color:var(--accent)}
+.rec{border-color:var(--accent)}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-top:1px solid var(--border);padding:6px 8px;text-align:start;vertical-align:top}
+p{margin:6px 0}.m{color:var(--muted)}
+</style>
+<main>
+<h1>MUT-1952 part 2 · a refused issue: the line, the next step, Ask for help <span class="tag">DRAFT</span></h1>
+<p class="m">Three options, each showing the portal drawer beside the Flutter phone. Switch language (Arabic first, English, Hebrew), light or dark, and the scene: Tax Authority refused, held, outage, number moved, and Ask for help to the accountant or to support. Copy is draft until Basel approves it. Brief: <code>../mut-1952-part2.md</code>. Copy deck: <code>../mut-1952-refusals-copy.md</code>.</p>
+
+<div class="card rec"><h2><a href="option-a.html">A · Banner in place</a> (recommended)</h2>
+<p>The refusal stays in the drawer's banner slot at the top of the body, with its actions in it: fix actions first, Ask for help last, the reference under them. The form and the footer do not move. Ask for help swaps the body for a pane with Back. Phone: the banner sits above the pinned Issue button; Ask opens a sheet.</p>
+<p class="m">Apple-design: spatial consistency (nothing the person was looking at moves, the draft stays visible and the field at fault is outlined), feedback close to the cause, restraint (one line, one primary), the sheet is dismissible. Matches DESIGN.md's banner slot and the phone's banner above the pinned action. Risk: a long form can push the banner off screen; part 1's scroll-into-view and focus already cover it.</p></div>
+
+<div class="card"><h2><a href="option-b.html">B · Footer takes over</a></h2>
+<p>The banner is one line and the reference. The footer's primary becomes the next step ("Try again", "Check the client"); Ask for help sits at the footer start; further choices sit beside it. Ask opens as a sheet over the drawer. Phone: the pinned button becomes the action.</p>
+<p class="m">Apple-design: the primary is always where the thumb or cursor already is, which is fast. But the primary changes meaning under the person and Issue disappears, which breaks "one place, one meaning"; a held invoice's destructive choice next to a primary is easy to tap by mistake.</p></div>
+
+<div class="card"><h2><a href="option-c.html">C · Result pane</a></h2>
+<p>A refusal replaces the drawer body (the phone's whole screen) with one result: icon, the line, the actions stacked, Ask for help, Back to the draft. Ask expands in the same pane.</p>
+<p class="m">Apple-design: calm and clear, like a result screen, good for the held invoice with three choices and for an outage with nothing to fix. But it hides the draft and the field at fault, so a one-field fix costs an extra tap back, and replacing the whole view is heavier than a banner.</p></div>
+
+<div class="card"><h2>Icons (custom set only)</h2>
+<p>Used from <code>src/components/icons/generated</code>: Error, Pending (held), Offline (outage), Support, Accountant, Copy, Refresh. The drawings here are stand-ins. Missing: none required. Nice to have, for Claude Design if wanted: a "held" mark distinct from Pending, and a "hearing" mark for Ask for a review; until then Pending, and no icon on the review action.</p></div>
+
+<div class="card"><h2>Left open by all three</h2>
+<table><tr><th>Where</th><th>Question</th></tr>
+<tr><td>Held</td><td>The wireframes show all three choices, the destructive one in red; "Issue without a number" asks for a confirm first.</td></tr>
+<tr><td>Ask</td><td>Accountant first when the profile has one; support first for system faults (the number-moved scene shows Ask as the only action).</td></tr>
+<tr><td>Reference</td><td>Under every refusal that offers Ask, with Copy; the same on the phone (never shown there today).</td></tr></table></div>
+</main>

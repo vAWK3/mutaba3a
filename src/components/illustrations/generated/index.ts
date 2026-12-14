@@ -31,6 +31,10 @@ import { DocumentsEmptyScene } from './DocumentsEmptyScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
 import { EmailInScene } from './EmailInScene';
 import { EmptyStateScene } from './EmptyStateScene';
+import { FormLockedRtlScene } from './FormLockedRtlScene';
+import { FormLockedScene } from './FormLockedScene';
+import { FormSignedRtlScene } from './FormSignedRtlScene';
+import { FormSignedScene } from './FormSignedScene';
 import { GetstartedCardRtlScene } from './GetstartedCardRtlScene';
 import { GetstartedCardScene } from './GetstartedCardScene';
 import { GetstartedDoneRtlScene } from './GetstartedDoneRtlScene';
@@ -336,6 +340,10 @@ export const SCENE_ART = {
   'email-in-rtl': EmailInRtlScene,
   'email-in': EmailInScene,
   'empty-state': EmptyStateScene,
+  'form-locked-rtl': FormLockedRtlScene,
+  'form-locked': FormLockedScene,
+  'form-signed-rtl': FormSignedRtlScene,
+  'form-signed': FormSignedScene,
   'getstarted-card-rtl': GetstartedCardRtlScene,
   'getstarted-card': GetstartedCardScene,
   'getstarted-done-rtl': GetstartedDoneRtlScene,

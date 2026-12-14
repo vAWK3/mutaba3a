@@ -1,0 +1,20 @@
+/* MUT-1904: the Form 101 stepper. A phone shows the segmented bar and the counter; 760 px and wider shows the rail. */
+.stepper-progress { display: grid; gap: var(--space-1-5); }
+.stepper-segments { display: flex; gap: var(--space-0-5); }
+.stepper-segment { flex: 1; height: 4px; border-radius: var(--radius-xs); background: var(--border); }
+.stepper-segment-on { background: var(--accent-text); }
+.stepper-counter { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.stepper-rail { display: none; }
+.stepper-rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.stepper-step { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--muted); font: inherit; text-align: start; cursor: default; }
+.stepper-step-done { color: var(--text); cursor: pointer; }
+.stepper-step-current { color: var(--text); font-weight: var(--weight-semibold); background: var(--field-bg, transparent); }
+.stepper-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-size: var(--text-label); }
+.stepper-step-done .stepper-mark { background: var(--accent-text); border-color: transparent; color: var(--on-accent); }
+.stepper-step-current .stepper-mark { border-color: var(--accent-text); }
+.stepper-ref { margin-inline-start: var(--space-1-5); color: var(--muted); font-weight: var(--weight-regular, 400); }
+@media (min-width: 760px) {
+  .stepper-progress { display: none; }
+  .stepper-rail { display: block; }
+}
+.stepper-sr { position: absolute; width: 1px; height: 1px; margin: calc(var(--space-px) * -1); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

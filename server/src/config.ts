@@ -63,6 +63,13 @@ const envSchema = z.object({
   MUTABA3A_ADMIN_TOKEN: secret('MUTABA3A_ADMIN_TOKEN'),
   API_KEY_ENVIRONMENT: z.enum(['live', 'test']),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+  /**
+   * MUT-872 (ADR-550): Upstash Redis (REST), where every rate-limit budget is counted so the limits hold across Cloud Run
+   * instances. Both or neither; production and staging refuse to start without them. Unset = the in-process limiter
+   * (dev, tests). Secret Manager in production (`mutaba3a-api-upstash-redis-rest-*`).
+   */
+  UPSTASH_REDIS_REST_URL: z.string().regex(/^https:\/\/[^\s/]+\/?$/, "must be the database's https REST URL").optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   SERVICE_VERSION: z.string().min(1).default('0.0.0-dev'),
   /** Private GCS bucket for attachments (M6). Absent = attachments routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
   ATTACHMENTS_BUCKET: z.string().min(3).optional(),
@@ -509,6 +516,13 @@ const envSchema = z.object({
    */
   TAX_DETAILS_REQUIRED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
+   * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
+   * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the
+   * owners; the setup read carries `identity`. Off (the default): none of it. Needs CLIENT_IDENTITY.
+   */
+  ONE_BUSINESS_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
@@ -805,6 +819,8 @@ const envSchema = z.object({
   MUTABA3A_JOB_TOKEN: secret('MUTABA3A_JOB_TOKEN').optional(),
   /** MUT-1881 (ADR-543): Mthool's backend calls /partner/v1/MTHOOL/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
   MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
+  /** MUT-1970 (ADR-557): Malafat's backend reads the business identity feed (/partner/v1/MALAFAT/events) with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
+  MALAFAT_SERVICE_TOKEN: secret('MALAFAT_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it
@@ -1119,6 +1135,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
   if (config.FORM_101 && config.FORM_101_SIGNER === 'upload' && config.NODE_ENV === 'production' && !/BEGIN CERTIFICATE/.test(config.FORM_101_TRUST_ANCHORS ?? '')) refuse('FORM_101_TRUST_ANCHORS', 'uploaded signatures are checked against the licensed CAs: set their PEM bundle');
@@ -1128,6 +1145,13 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   for (const previous of previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)) {
     if (previous.length < 32 || PLACEHOLDER_SECRET.test(previous)) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'each earlier key must be a real secret of at least 32 characters (openssl rand -hex 32), comma separated');
     if (previous === config.TWO_FACTOR_SEAL_KEY) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'lists the current key; it holds only the earlier ones');
+  }
+  // MUT-872: the rate-limit store is both or neither; a deployed server refuses to start without it.
+  if (Boolean(config.UPSTASH_REDIS_REST_URL) !== Boolean(config.UPSTASH_REDIS_REST_TOKEN)) {
+    refuse(config.UPSTASH_REDIS_REST_URL ? 'UPSTASH_REDIS_REST_TOKEN' : 'UPSTASH_REDIS_REST_URL', 'set both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or neither');
+  }
+  if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.UPSTASH_REDIS_REST_URL) {
+    refuse('UPSTASH_REDIS_REST_URL', `rate limits are shared across instances on ${config.NODE_ENV}; set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN`);
   }
   if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TWO_FACTOR_SEAL_KEY) {
     refuse('TWO_FACTOR_SEAL_KEY', `two-step sign-in secrets need their own key on ${config.NODE_ENV}`);

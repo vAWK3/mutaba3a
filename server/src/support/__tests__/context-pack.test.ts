@@ -16,6 +16,12 @@ describe('contextPackOf (MUT-1240 D5)', () => {
     expect((contextPackOf({ feature: 'x'.repeat(500) }, SERVER) as { feature: string }).feature).toHaveLength(200);
   });
 
+  it('keeps the refusal code and the refused request id (MUT-1952); a code of another shape is dropped', () => {
+    expect(contextPackOf({ errorCode: 'ALLOCATION_HELD', requestId: 'req-9' }, SERVER)).toEqual({ errorCode: 'ALLOCATION_HELD', requestId: 'req-9', plan: 'solo', locale: 'ar' });
+    expect(contextPackOf({ errorCode: 'held for Acme Ltd', requestId: 'r'.repeat(500) }, SERVER)).toEqual({ requestId: 'r'.repeat(CONTEXT_STRING_MAX), plan: 'solo', locale: 'ar' });
+    expect(storedContextPack({ errorCode: 'INTERNAL', plan: 'solo', locale: 'ar' })).toMatchObject({ errorCode: 'INTERNAL' });
+  });
+
   it('plan and locale come from the server, never the client', () => {
     expect(contextPackOf({ plan: 'firm', locale: 'en' }, SERVER)).toEqual({ plan: 'solo', locale: 'ar' });
     expect(contextPackOf({ plan: 'firm' }, { plan: null, locale: null })).toEqual({});

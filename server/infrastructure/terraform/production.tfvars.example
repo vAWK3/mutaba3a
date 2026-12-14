@@ -60,7 +60,7 @@ live_label          = false
 # accountant_messages = false       # MUT-980/981: templates, preview, sending and the minute dispatch job (after both migrations, Basel's sign-off of the starter copy, MUT-979, and of the cadence and caps, MUT-977)
 # payroll = false                   # MUT-992: employees and their documents (after the migrations; Basel turns it on at the release, MUT-1000)
 # review_inbox = false              # MUT-1489: To review for money in and out (/v1/review*); on after QA of MUT-1491 and MUT-1492
-# document_actions = false          # MUT-1589: the issued document's new page (status line, PDF as the page, bottom bar); on after QA
+# document_actions = true           # MUT-1589: the issued document's new page (status line, PDF as the page, bottom bar); on in production since 2026-12-11; MUT-1586 history and notes ride on it
 # client_identity = false           # MUT-1406: business profiles' tax identity (after the migration and the ID backfill job; on after QA)
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)
 # MUT-1222 (Moments): Basel decides at the release (MUT-1222). All three stay false until then; the holdout salt is generated (moments.tf).
@@ -70,6 +70,7 @@ live_label          = false
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
 # document_send = false             # MUT-1435: send an issued document to a customer by email; on after QA of the epic MUT-1400 portal and phone
 # document_sms = false              # MUT-1436: the SMS channel of that send; needs document_send, the two SMS secrets (sms.tf) and sms_provider_url
+# one_business_identity = false   # MUT-1962 (ADR-554): Business details own the identity; on only after the MUT-1963 reconcile has run
 # tax_details_required = false    # MUT-1853 (ADR-541): tax details required; on only after the phone build with MUT-1857/1858 is live
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
@@ -137,3 +138,6 @@ live_label          = false
 # MUT-1881 (ADR-547): Mthool's service token, an existing secret created by hand (Terraform only reads it and lets the
 # API's service account access it). Without it the Mthool door answers 503.
 # mthool_service_token_secret = "mthool-service-token"
+
+# MUT-1970 (ADR-557): Malafat's service token (the business identity feed), an existing secret created by hand.
+# malafat_service_token_secret = "malafat-service-token"

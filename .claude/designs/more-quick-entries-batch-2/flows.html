@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick entry flows</title><link rel="stylesheet" href="wf.css"></head><body>
+<nav class="top ltr"><a href="index.html">← Index</a><a href="option-a.html">A</a><a href="option-b.html">B</a><a href="option-c.html">C</a></nav>
+<h1>المسارات من البداية للنهاية · Flows end to end</h1>
+<p class="lede ltr">The same in all three options: only the entry differs. Every flow is one that already exists (phone sheets, portal drawers); the quick entry opens it with the profile and direction already set. Dashed blue = new code. Arabic is draft until arabic-copy-pass and Basel.</p>
+
+<h2>1 · شيك وارد · Cheque in</h2>
+<p class="label">Phone</p>
+<div class="flow">
+ <div class="phone"><div class="scr"><div class="ttl"><span>امسح الشيك</span><span>✕</span></div>
+  <div class="cam">ماسح النظام · system scanner</div>
+  <div class="btn sec">اختر ملفًا</div></div>
+  <div class="cap" style="padding:8px 14px">1. Tile opens the system scanner (`scanChequesFor(ChequeScan.all)`). Choose file is the scanner's own way out; camera off → existing sheet.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>شيك وارد</span><span>✕</span></div>
+  <div class="field"><small>المبلغ</small>₪ 4,200</div>
+  <div class="field"><small>تاريخ الاستحقاق</small>15 كانون الثاني 2027</div>
+  <div class="field"><small>البنك · الفرع · الحساب</small>12 · 645 · 123456</div>
+  <div class="field new"><small>الزبون</small>اختر زبونًا ›</div>
+  <div class="field"><small>يسدّد</small>فاتورة 1043 · ₪ 4,200</div>
+  <div class="btn">حفظ</div></div>
+  <div class="cap" style="padding:8px 14px">2. `ChequeReviewSheet` (received). New: no Owed row yet, so the customer is picked here; Owed match is suggested after the pick.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>المزيد</span></div><div class="page">…</div></div>
+  <div class="sheet"><div class="grab"></div><div class="t">تم حفظ الشيك</div>
+  <div class="r"><i></i>إصدار إيصال<b>‹</b></div><div class="btn sec">لاحقًا</div></div>
+  <div class="cap" style="padding:8px 14px;position:absolute;top:60px">3. Saved: received payment + cheque in To clear. Existing receipt offer (`issueDocument`). `quick_entry_completed {item: cheque_in, outcome: saved}`.</div></div>
+</div>
+<p class="label">Portal</p>
+<div class="desk"><div class="pill"><span class="chip">الرئيسية</span><span class="chip on">الدخل</span><span class="chip">المصاريف</span><span class="chip">الزبائن</span><span class="corner">✦</span></div>
+ <div class="page">‎/p/…/owed?newIncome=received&amp;by=cheque</div>
+ <div class="drawer"><div class="dh"><span>دخل جديد</span><span>✕</span></div>
+  <div class="seg"><span>نقدًا</span><span>تحويل</span><span class="on">شيك</span><span>بطاقة</span></div>
+  <div class="drop new">اسحب صورة الشيك هنا · أو اختر ملفًا</div>
+  <div class="field"><small>المبلغ</small>₪ 4,200 (من الصورة)</div>
+  <div class="field"><small>الزبون</small>استوديو رنا</div>
+  <div class="field"><small>تاريخ الاستحقاق</small>15 كانون الثاني 2027</div>
+  <div class="df"><span>إلغاء</span><span class="p">حفظ</span></div></div></div>
+<p class="cap">Portal: the corner row opens `IncomeCaptureDrawer` with the cheque method chosen (new search value `by=cheque`); its `ChequeBlock` already has `ChequeDropZone` → `POST /v1/cheques/read`. Ends in received income + cheque.</p>
+
+<h2>2 · شيك صادر · Cheque out</h2>
+<div class="flow">
+ <div class="phone"><div class="scr"><div class="ttl"><span>امسح الشيك</span><span>✕</span></div><div class="cam">ماسح النظام</div><div class="btn sec">اختر ملفًا</div></div><div class="cap" style="padding:8px 14px">1. Same scanner.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>شيك صادر</span><span>✕</span></div>
+  <div class="field"><small>المبلغ</small>₪ 1,850</div>
+  <div class="field"><small>تاريخ الاستحقاق</small>1 شباط 2027</div>
+  <div class="field new"><small>لأمر</small>شركة الكهرباء</div>
+  <div class="btn">التالي</div></div><div class="cap" style="padding:8px 14px">2. `ChequeReviewSheet` with direction ISSUED (new parameter; today hard-coded received). Payee, not customer.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>ماذا يسدّد؟</span><span>✕</span></div>
+  <div class="r"><i></i>فاتورة كهرباء · ₪ 1,850<b>‹</b></div>
+  <div class="r"><i></i>مصروف جديد<b>‹</b></div>
+  <div class="btn">حفظ</div></div><div class="cap" style="padding:8px 14px">3. Existing `WhatItPaysSheet`: a bill (marked paid) or a new expense. Ends in Cheques to clear (out).</div></div>
+</div>
+<p class="cap">Portal: corner row → `?newExpense=1&amp;paidBy=cheque` → the expense drawer's `ChequeBlock` (ISSUED) with its drop zone. Server check first: `POST /v1/cheques` with ISSUED, a payee and no Owed link (MUT-1932's note).</p>
+
+<h2>3 · فاتورة · Invoice: scan → approve details → income recorded</h2>
+<div class="flow">
+ <div class="phone"><div class="scr"><div class="ttl"><span>امسح فاتورة</span><span>✕</span></div><div class="cam">ماسح النظام · عدة صفحات</div><div class="btn sec">اختر ملفات</div></div><div class="cap" style="padding:8px 14px">1. Tile skips the Invoices screen's "+" menu (`invoice_add_menu.dart`) and goes straight to scan; files from the scanner's way out.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>الفواتير</span><span>✕</span></div>
+  <div class="r"><i></i>فاتورة 1043 · جاري القراءة</div>
+  <div class="r"><i></i>فاتورة 1044 · جاهزة</div>
+  <div class="r"><i></i>فاتورة 1045 · جاهزة</div>
+  <div class="btn">راجِع 1 من 3</div></div><div class="cap" style="padding:8px 14px">2. Existing `InvoiceAddSheet`: reads in the background (SERVER_OCR).</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>1 من 3</span><span>✕</span></div>
+  <div class="orig" style="height:150px;margin:0 14px">الأصل</div>
+  <div class="field"><small>الزبون</small>استوديو رنا</div>
+  <div class="field"><small>رقم · تاريخ</small>1043 · 2 كانون الأول</div>
+  <div class="field"><small>المجموع</small>₪ 5,900</div>
+  <div class="seg"><span class="on">مستحق</span><span>مقبوض</span></div>
+  <div class="btn">اعتمد والتالي</div></div><div class="cap" style="padding:8px 14px">3. Existing `InvoiceReviewSheet`. Approve = Owed or Received income recorded (or attached to a matching row).</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>الفواتير</span></div><div class="page">…</div></div>
+  <div class="toast">3 فواتير سُجّلت كدخل</div><div class="cap" style="padding:8px 14px;position:absolute;top:60px">4. Last approve closes back to where More was opened. `quick_entry_completed {item: invoice, outcome: saved}`.</div></div>
+</div>
+<p class="label">Portal</p>
+<div class="desk"><div class="pill"><span class="chip">الرئيسية</span><span class="chip on">الدخل</span><span class="chip">المصاريف</span><span class="chip">الزبائن</span><span class="corner">✦</span></div>
+ <div class="page">‎?addInvoices=1 → then ?item=invoice:… (wide review)</div>
+ <div class="drawer wide"><div class="dh"><span>فاتورة 1 من 3</span><span>✕</span></div>
+  <div class="split"><div class="orig">الأصل · original</div>
+   <div><div class="field"><small>الزبون</small>استوديو رنا</div><div class="field"><small>رقم</small>1043</div><div class="field"><small>التاريخ</small>2 كانون الأول 2026</div><div class="field"><small>المجموع</small>₪ 5,900</div><div class="seg"><span class="on">مستحق</span><span>مقبوض</span></div></div></div>
+  <div class="df"><span>تخطٍّ</span><span class="p">اعتمد والتالي</span></div></div></div>
+<p class="cap">Portal: new drawer key `?addInvoices=1` hosting the existing `InvoiceUploadList` drop (`useInvoiceFiles`), then the existing wide `InvoiceReviewDrawer`. With To review on, copies go to To review and the drawer hands over to `?item=invoice:…`. Ends in income (`/v1/income-invoices/approve`).</p>
+
+<h2>4 · تحقّق من رقم تخصيص · Allocation number check (MUT-574)</h2>
+<div class="flow">
+ <div class="phone"><div class="scr"><div class="ttl"><span>رقم تخصيص</span><span>✕</span></div>
+  <div class="field"><small>رقم التخصيص</small>245024664</div>
+  <div class="btn sec">امسح</div><div class="btn">تحقّق</div></div><div class="cap" style="padding:8px 14px">1. Type, paste (9 or long) or scan. MUT-574 option A shown; Basel's A/B/C pick on MUT-574 still stands and drops in here unchanged.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>رقم تخصيص</span><span>✕</span></div>
+  <div class="card"><dl><dt>المورّد</dt><dd>شركة الإضاءة</dd><dt>رقم المشتغل</dt><dd>514000000</dd><dt>التاريخ</dt><dd>2 أيلول 2026</dd><dt>المبلغ</dt><dd>₪ 11,800</dd><dt>ض.ق.م</dt><dd>₪ 1,800</dd></dl></div>
+  <div class="btn">أضِفه كمصروف</div></div><div class="cap" style="padding:8px 14px">2. No "checked" chip: the details are the answer. Problems only: «تعذّر التحقق», «لا يطابق: …».</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>مصروف</span><span>✕</span></div>
+  <div class="field"><small>المورّد</small>شركة الإضاءة</div><div class="field"><small>المبلغ</small>₪ 11,800 · ض.ق.م ₪ 1,800</div><div class="field"><small>رقم التخصيص</small>245024664</div>
+  <div class="btn">حفظ</div></div><div class="cap" style="padding:8px 14px">3. Expense sheet prefilled. Ends in an expense. `allocation_number_filled {entry: more}`.</div></div>
+ <div class="phone"><div class="scr"><div class="ttl"><span>سلطة الضرائب</span><span>✕</span></div><div class="page">خطوة الربط بسلطة الضرائب</div><div class="btn">ربط</div></div><div class="cap" style="padding:8px 14px">Not connected: the tile stays and opens the existing Connect step, no text (Basel, MUT-574).</div></div>
+</div>
+<p class="cap">Portal: corner → drawer `?allocationCheck=1` (new shell overlay key so it opens over any page) → field + Check → card → Add as expense → `?newExpense=1` prefilled. Not connected → `/p/$id/profiles/$editId/invoicing?step=taxAuthority`.</p>
+</body></html>

@@ -32,6 +32,8 @@ const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_
 const RECEIPT_AI_AGREEMENT = consentCatalog.consents.find((c) => c.id === 'receipt_ai')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
+/** MUT-1909: the signed-in person's own id in seeded logs and notes. */
+export const STUB_SELF_ID = 'a0000000-0000-4000-8000-000000000001';
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
 
 /** Today's calendar date in the stub profiles' zone, as the portal computes it (format/dates.ts todayInZone). */
@@ -564,6 +566,8 @@ export interface FakeApiSeed {
   clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
+  /** MUT-1957: Owed entries (ids) that have an open payment request: payment request first then issues the invoice-receipt that names it. */
+  openRequests?: string[];
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
   payments?: StubPayment[];
@@ -651,6 +655,16 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
   taxDetailsRequired?: boolean;
+  /** MUT-1952: POST /v1/issued-documents answers this refusal (every issue is refused) and nothing is issued. */
+  issueRefusal?: { status: number; code: string; details?: Json };
+  /**
+   * MUT-1964 (ONE_BUSINESS_IDENTITY on; needs `identity` and `invoicing`): /v1/me names `one_business_identity`, the profile carries
+   * its address (`addresses`, saved by PATCH /v1/profiles/{id}), and the invoicing setup answers `identity` (name, type, number,
+   * address, gaps) with the details step asking only the contacts.
+   */
+  oneBusinessIdentity?: boolean;
+  /** MUT-1964: the profiles' addresses (street and city), by profile id. */
+  addresses?: Record<string, { line1: string; city: string }>;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
   /**
@@ -739,6 +753,11 @@ export interface FakeApiSeed {
    */
   manualAllocation?: boolean;
   /**
+   * MUT-1967 (MUT-1966, ADR-555): clients count by their own number. A client with no number previews `allocationSkipped`
+   * CUSTOMER_NO_NUMBER instead of an allocation (and issues with none); one with a number previews the allocation as above.
+   */
+  clientsByNumber?: boolean;
+  /**
    * MUT-736 (ADR-282): the Tax Authority is on here, and the payer's plan is `plan`. Starter has no connection: the step
    * offers the upgrade, Connect answers 409 PLAN_LIMIT, a kept connection (`connected`) reads `suspended`, and a tax
    * invoice of 5,000.00 or more previews MANUAL with `automaticOn: 'solo'`. Solo connects (the stand-in sign-in comes
@@ -761,6 +780,8 @@ export interface DueSeed {
   issuable?: boolean;
   reason?: string | null;
   hasTaxDocument?: boolean;
+  /** MUT-1957: the Tax Authority holds its allocation number: Issue all answers held and the item stays in To issue. */
+  held?: boolean;
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -793,6 +814,33 @@ export interface StubIssuedSeed {
   to?: string | null;
   /** Bulk send skips it: the customer has no email on record. */
   noEmail?: boolean;
+  /** MUT-1909: the document's log (GET …/events), oldest first; none = one ISSUED entry. */
+  events?: StubEventSeed[];
+  /** MUT-1909: the document's internal notes (GET …/notes), oldest first. */
+  notes?: StubNoteSeed[];
+}
+
+/** MUT-1909: one entry of a seeded document's log. `by` is who did it: the viewer, a named colleague, or nobody (the system). */
+export interface StubEventSeed {
+  kind: 'ISSUED' | 'SENT' | 'SEND_FAILED' | 'BOUNCED' | 'SHARED' | 'DOWNLOADED' | 'PAYMENT' | 'PAYMENT_REVERSED' | 'WRITTEN_OFF' | 'WRITE_OFF_UNDONE' | 'CREDITED' | 'CANCELLED';
+  at: string;
+  by?: 'self' | 'system' | string;
+  to?: string | null;
+  channel?: 'EMAIL' | 'SMS' | 'SHARE';
+  copyIndex?: number;
+  amount?: string;
+  number?: number;
+  source?: 'undo' | 'payment';
+}
+
+/** MUT-1909: one seeded internal note. */
+export interface StubNoteSeed {
+  id?: string;
+  body: string;
+  at: string;
+  /** A colleague's name; none = the viewer's own note. */
+  author?: string;
+  editedAt?: string | null;
 }
 
 interface StubIssuing {
@@ -811,6 +859,9 @@ interface StubIssuing {
   refunds?: { id: string; customerId: string; amount: number; refundedOn: string; creditNoteId: string; method: string; reference: string | null }[];
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received; a removed one leaves the list. */
   external: (Record<string, Json> & { id: string; entryKind: string; entryId: string })[];
+  /** MUT-1909: each document's log and notes (deleted notes keep their `deletedAt`). */
+  events?: Map<string, Record<string, Json>[]>;
+  notes?: Map<string, Record<string, Json>[]>;
 }
 const ISSUER_DEFAULTS = { country: 'IL', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', pricesIncludeVat: false, paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true };
 const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const;
@@ -1183,6 +1234,9 @@ export class FakeApi {
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
   private readonly taxDetailsRequired: boolean;
+  private readonly issueRefusal: { status: number; code: string; details?: Json } | null;
+  private readonly oneIdentity: boolean;
+  private readonly addresses = new Map<string, { line1: string; city: string; postalCode: null; country: string }>();
   /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
   private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
@@ -1211,7 +1265,9 @@ export class FakeApi {
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
   private readonly offerAfterSave: boolean;
+  private readonly openRequests: Set<string>;
   private readonly manualAllocation: boolean;
+  private readonly clientsByNumber: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
   private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean; sendRefusal: string | null } | null;
   /** MUT-1321: the uniform-file sends per profile, newest first (the Tax Authority's stand-in). */
@@ -1362,6 +1418,9 @@ export class FakeApi {
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.taxDetailsRequired = seed.taxDetailsRequired === true;
+    this.issueRefusal = seed.issueRefusal ?? null;
+    this.oneIdentity = seed.oneBusinessIdentity === true && seed.identity !== undefined;
+    for (const [id, a] of Object.entries(seed.addresses ?? {})) this.addresses.set(id, { ...a, postalCode: null, country: 'IL' });
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
@@ -1382,7 +1441,9 @@ export class FakeApi {
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
+    this.openRequests = new Set(seed.openRequests ?? []);
     this.manualAllocation = seed.manualAllocation ?? false;
+    this.clientsByNumber = seed.clientsByNumber ?? false;
     this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
@@ -1433,9 +1494,13 @@ export class FakeApi {
     if (e.method === 'POST' && id === 'issue') {
       const results = (body.items ?? []).map((r) => {
         const d = this.due.items.find((x) => same(x, r));
-        if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null };
+        const waits = (why: string, reason: string) => ({ state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why, reason, canSkip: null });
+        if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null, ...(d ? { next: waits('NOT_ISSUABLE', d.reason ?? 'NOT_ISSUABLE') } : {}) };
+        if (d.held) return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, next: waits('HELD', 'ALLOCATION_HELD') };
         this.due.items = this.due.items.filter((x) => x !== d);
-        return { entry: r, status: 'issued', reason: null, document: { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount } };
+        const document = { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount };
+        // MUT-1957: each item carries its own next step, as the server answers it
+        return { entry: r, status: 'issued', reason: null, document, next: { state: 'ISSUED', document: { id: document.id, docType: document.docType, number: document.number, documentDate: this.today }, offers: [], place: null, why: null, reason: null, canSkip: null } };
       });
       return json({ results, issued: results.filter((r) => r.status === 'issued').length });
     }
@@ -1571,7 +1636,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -1587,7 +1652,7 @@ export class FakeApi {
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
-        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
         // MUT-1409: this map is the last word on `profiles`, so the tax identity's answer-state is added here.
         const withState = this.identity && base.type === 'BUSINESS' && base.owned ? { ...base, taxIdentityState: this.identity.stateOf(base.id) } : base;
         if (this.paid && withState.owned) return { ...withState, billing: this.paidBilling(withState.id) };
@@ -2239,11 +2304,12 @@ export class FakeApi {
     }
     if (resource === 'customers' && method === 'POST' && !id) {
       // MUT-286: the client picker's Add «name». The new client joins the directory the next GET returns.
-      const created = { ...customer(this.customers.length), name: String((e.body as { name?: unknown } | null)?.name ?? '') };
+      // MUT-1967: the full Add client form's fields are kept as sent (kind, number, contact, email, phone, address).
+      const created = { ...customer(this.customers.length), ...((e.body as object | null) ?? {}), name: String((e.body as { name?: unknown } | null)?.name ?? '') };
       this.customers.push(created);
       return json(created, 201);
     }
-    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents') return this.issuingAnswer(e, resource, id, sub, subId);
+    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents') return this.issuingAnswer(e, resource, id, sub, subId, action);
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
@@ -2751,7 +2817,7 @@ export class FakeApi {
     return json({ steps: state.steps.map((id) => ({ id, done: id === 'invoicing' ? invoicingDone : state.done.has(id) })), dismissed: state.dismissed });
   }
 
-  private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string) {
+  private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string, action?: string) {
     const profileId = e.headers['x-mutaba3a-profile'];
     const profile = this.profiles.find((p) => p.stub.id === profileId);
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
@@ -2780,6 +2846,13 @@ export class FakeApi {
           delivery: { state: d.delivery ?? 'NOT_SENT', at: d.delivery && d.delivery !== 'NOT_SENT' ? `${d.documentDate}T11:00:00.000Z` : null, channel: d.delivery === 'SENT' || d.delivery === 'BOUNCED' ? 'EMAIL' : null, to: d.to ?? null, emailState: d.delivery === 'BOUNCED' ? 'BOUNCED' : null, sendCount: d.delivery && d.delivery !== 'NOT_SENT' ? 1 : 0 },
         });
       });
+      state.events = new Map();
+      state.notes = new Map();
+      (this.issuedSeeds[profileId!] ?? []).forEach((d, i) => {
+        const id = uid(0xd0, 500 + i);
+        if (d.events) state.events!.set(id, d.events.map((ev) => this.eventOf(ev)));
+        if (d.notes) state.notes!.set(id, d.notes.map((n, j) => ({ id: n.id ?? uid(0xc0, 600 + i * 10 + j), body: n.body, author: n.author ? { id: uid(0xa0, 2), name: n.author } : { id: STUB_SELF_ID, name: 'Nour' }, createdAt: n.at, editedAt: n.editedAt ?? null, mine: !n.author, deletedAt: null })));
+      });
       this.issuing.set(profileId!, state);
     }
     const body = (e.body ?? {}) as Record<string, Json>;
@@ -2787,10 +2860,12 @@ export class FakeApi {
     // MUT-1617: the server's detailsGaps: an address, a city, and a phone or an email.
     const gapsOf = (): string[] => {
       const has = (key: string) => typeof state.issuer?.[key] === 'string' && (state.issuer[key] as string).trim() !== '';
+      // MUT-1964: the address and city are the profile's; the details step asks the contacts only.
+      if (this.oneIdentity) return has('phone') || has('email') ? [] : ['phone|email'];
       return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
     };
     const managed = this.malafatMissing;
-    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...(this.taxDetailsRequired && this.identity && this.identity.gapsOf(profileId!).length > 0 ? ['TAX_IDENTITY'] : [])]);
+    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...((this.taxDetailsRequired || this.oneIdentity) && this.identity && (this.identity.gapsOf(profileId!).length > 0 || (this.oneIdentity && !this.addresses.has(profileId!))) ? ['TAX_IDENTITY'] : [])]);
     // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
     const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
     const missingItems = () =>
@@ -2804,6 +2879,7 @@ export class FakeApi {
         missing,
         fields: gapsOf(),
         ...(missing.includes('TAX_IDENTITY') ? { taxIdentityFields: this.identity!.gapsOf(profileId!), ownerRemindedAt: this.identity!.remindedAt(profileId!) } : {}),
+        ...(this.oneIdentity && this.identity ? { identity: this.identityBlock(profileId!) } : {}),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
         hasSignature: !!state.signImages.signature,
@@ -2815,7 +2891,7 @@ export class FakeApi {
       });
     };
     const { method } = e;
-    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf());
+    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
       if (id === 'setup' && !sub && method === 'GET') return setup();
@@ -2854,7 +2930,7 @@ export class FakeApi {
     if (!id && method === 'PUT') {
       if ((ifMatch === null) !== !state.issuer || (state.issuer && state.issuer.version !== ifMatch)) return conflict('VERSION_MISMATCH');
       const kept = state.issuer ?? ISSUER_DEFAULTS;
-      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...body, version: (state.issuer?.version ?? 0) + 1 };
+      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, version: (state.issuer?.version ?? 0) + 1 };
       return json(state.issuer);
     }
     if (id === 'defaults' && method === 'PUT') {
@@ -2891,7 +2967,7 @@ export class FakeApi {
   }
 
   /** MUT-570: issued documents as the server answers them: 18% VAT, gap-free numbers per type, an Owed per tax invoice. */
-  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = []) {
+  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
     // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
@@ -2971,7 +3047,8 @@ export class FakeApi {
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      return json({ ...totals, ...foreignFacts.facts, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      const skipped = this.allocationSkippedFor(body, totals.net);
+      return json({ ...totals, ...foreignFacts.facts, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -2989,8 +3066,10 @@ export class FakeApi {
       const d = state.docs.find((x) => x.id === id);
       return d ? json(withFacts(d)) : json(null, 404);
     }
+    if (id && (sub === 'events' || sub === 'notes')) return this.historyAnswer(e, state, id, sub, subId, action);
     if (id && sub === 'pdf') return pdf;
     if (method === 'POST' && !id) {
+      if (this.issueRefusal) return json({ error: { code: this.issueRefusal.code, message: this.issueRefusal.code, details: this.issueRefusal.details ?? null, requestId: 'req-qa-1952' } }, this.issueRefusal.status);
       if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
       const body = e.body as Record<string, Json>;
       // MUT-727 (ADR-513 d4): on a Malafat firm a free-standing document needs its matter, a project of the document's client.
@@ -3061,6 +3140,64 @@ export class FakeApi {
     return notFound();
   }
 
+  /** MUT-1909: a seeded log entry as the server's serializer writes it. */
+  private eventOf(ev: StubEventSeed): Record<string, Json> {
+    const named = ev.by !== undefined && ev.by !== 'self' && ev.by !== 'system';
+    const self = ev.by === undefined || ev.by === 'self';
+    return {
+      at: ev.at, kind: ev.kind,
+      actorUserId: ev.by === 'system' ? null : self ? STUB_SELF_ID : uid(0xa0, 2),
+      actor: ev.by === 'system' ? null : { id: self ? STUB_SELF_ID : uid(0xa0, 2), name: named ? String(ev.by) : 'Nour' },
+      isSelf: self, channel: ev.channel ?? null, to: ev.to ?? null, copyIndex: ev.copyIndex ?? null,
+      copyMark: ev.copyIndex === undefined ? null : ev.copyIndex === 0 ? 'ORIGINAL' : 'COPY',
+      source: ev.source ?? null, amount: ev.amount ?? null, number: ev.number ?? null, docType: null,
+    };
+  }
+
+  /** MUT-1909: GET …/events and the notes routes (list, add, edit, delete, restore) over each document's seeded rows. */
+  private historyAnswer(e: Logged, state: StubIssuing, id: string, sub: 'events' | 'notes', subId?: string, action?: string) {
+    const doc = state.docs.find((x) => x.id === id);
+    if (!doc) return notFound();
+    const { method } = e;
+    if (sub === 'events') {
+      if (method !== 'GET') return notFound();
+      const seeded = state.events?.get(id);
+      return json({ items: seeded ?? [this.eventOf({ kind: 'ISSUED', at: String(doc.issuedAt) })] });
+    }
+    const all = state.notes?.get(id) ?? [];
+    state.notes?.set(id, all);
+    const live = () => all.filter((n) => !n.deletedAt);
+    const shown = (n: Record<string, Json>) => ({ id: n.id, body: n.body, author: n.author, createdAt: n.createdAt, editedAt: n.editedAt, mine: n.mine });
+    if (!subId) {
+      if (method === 'GET') return json({ items: live().map(shown) });
+      if (method === 'POST') {
+        const body = String(((e.body ?? {}) as { body?: string }).body ?? '').trim();
+        if (body === '' || body.length > 2000) return json({ error: { code: 'VALIDATION_FAILED', message: 'length', details: { reason: 'NOTE_BODY_LENGTH' } } }, 422);
+        const note = { id: uid(0xc0, 900 + all.length), body, author: { id: STUB_SELF_ID, name: 'Nour' }, createdAt: `2026-12-11T${String(10 + all.length).padStart(2, '0')}:00:00.000Z`, editedAt: null, mine: true, deletedAt: null };
+        all.push(note);
+        return json(shown(note), 201);
+      }
+      return notFound();
+    }
+    const note = all.find((n) => n.id === subId);
+    if (!note) return notFound();
+    if (!note.mine) return json({ error: { code: 'FORBIDDEN', message: 'author only', details: { reason: 'NOT_NOTE_AUTHOR' } } }, 403);
+    if (method === 'PATCH') {
+      note.body = String(((e.body ?? {}) as { body?: string }).body ?? '').trim();
+      note.editedAt = '2026-12-11T12:00:00.000Z';
+      return json(shown(note));
+    }
+    if (method === 'DELETE') {
+      note.deletedAt = '2026-12-11T12:00:00.000Z';
+      return { status: 204, body: '' };
+    }
+    if (method === 'POST' && action === 'restore') {
+      note.deletedAt = null;
+      return json(shown(note));
+    }
+    return notFound();
+  }
+
   /** MUT-1594: a list state chip's rule (unpaid = open or partly paid; overdue is a subset of unpaid). */
   private issuedStateMatches(d: Record<string, Json>, state: string | null | undefined): boolean {
     if (!state) return true;
@@ -3111,7 +3248,16 @@ export class FakeApi {
 
   /** MUT-711: a tax invoice of 5,000.00 or more before VAT to a client, where allocation numbers are in play here. */
   private needsAllocation(body: Record<string, Json>, net: string): boolean {
+    return this.qualifiesForAllocation(body, net) && !this.allocationSkippedFor(body, net);
+  }
+
+  private qualifiesForAllocation(body: Record<string, Json>, net: string): boolean {
     return (this.manualAllocation || !!this.taxAuthority) && (body.docType === 'TAX_INVOICE' || body.docType === 'TAX_INVOICE_RECEIPT') && !!body.customerId && toMinor(net) >= 500_000;
+  }
+
+  /** MUT-1967 (`clientsByNumber`): a qualifying invoice to a client with no number gets no allocation request. */
+  private allocationSkippedFor(body: Record<string, Json>, net: string): boolean {
+    return this.clientsByNumber && this.qualifiesForAllocation(body, net) && !this.customers.find((c) => c.id === body.customerId)?.taxId;
   }
 
   /** MUT-736: MTB3A requests the number itself: the Tax Authority is on, the plan includes it and the profile is connected. */
@@ -3453,7 +3599,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number; customersPayByTransfer?: boolean | null };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number; customersPayByTransfer?: boolean | null; address?: { line1: string; city: string; postalCode?: string; country: string } };
+      // MUT-1964: the profile's address (Business details), and the printed copy the server writes with it.
+      if (body.address && this.oneIdentity) {
+        this.addresses.set(id!, { line1: body.address.line1, city: body.address.city, postalCode: null, country: body.address.country });
+        const issuer = this.issuing?.get(id!)?.issuer;
+        if (issuer) this.issuing!.get(id!)!.issuer = { ...issuer, address: body.address.line1, city: body.address.city };
+      }
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
       const nextType = body.type ?? state.stub.type;
       // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
@@ -3466,6 +3618,26 @@ export class FakeApi {
       return json({ profile, typeChange: typeChanged ? { uncategorizedExpenses: this.uncategorized, deletedCategories: 6, preset: body.type === 'BUSINESS' ? 'general' : 'personal' } : null });
     }
     return undefined;
+  }
+
+  /** MUT-1964: the printed copy the server takes from Business details and the profile's address (flag on); nothing otherwise. */
+  private ownersCopy(profileId: string): Record<string, Json> {
+    if (!this.oneIdentity || !this.identity) return {};
+    const i = this.identity.identityOf(profileId);
+    const company = i.businessType === 'COMPANY' || i.businessType === 'NONPROFIT' || i.businessType === 'PARTNERSHIP';
+    const vatId = company ? i.companyNumber : (i.vatFileNumber ?? i.idNumber);
+    const a = this.addresses.get(profileId);
+    return { ...(i.legalName ? { legalName: i.legalName } : {}), ...(vatId ? { vatId } : {}), ...(i.businessType ? { dealerType: i.businessType === 'PARTNERSHIP' ? 'LICENSED' : i.businessType } : {}), ...(a ? { address: a.line1, city: a.city } : {}) };
+  }
+
+  /** MUT-1964: the setup's `identity` block as the server composes it (a dealer's ID as its last 4, never the number). */
+  private identityBlock(profileId: string) {
+    const i = this.identity!.identityOf(profileId);
+    const gaps = this.identity!.gapsOf(profileId);
+    const company = i.businessType === 'COMPANY' || i.businessType === 'NONPROFIT' || i.businessType === 'PARTNERSHIP';
+    const number = company ? (i.companyNumber ? { kind: 'companyNumber', value: i.companyNumber, last4: i.companyNumber.slice(-4) } : null) : i.vatFileNumber ? { kind: 'vatFileNumber', value: i.vatFileNumber, last4: i.vatFileNumber.slice(-4) } : i.idNumber ? { kind: 'idNumber', value: null, last4: i.idNumber.slice(-4) } : null;
+    const a = this.addresses.get(profileId);
+    return { legalName: i.legalName, businessType: i.businessType, number, address: a ? { line1: a.line1, city: a.city } : null, gaps, addressMissing: !a, complete: gaps.length === 0 && !!a };
   }
 
   /** MUT-373: the creator removed the signed-in person from this profile, elsewhere. */
@@ -3527,11 +3699,19 @@ export class FakeApi {
       });
       this.payments.unshift(made);
       // MUT-661: settle-and-issue also answers what happened to the payment's document (the fake issues no real document).
+      const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
       if (sub === 'settle-and-issue') {
-        const issue = body.issue === false ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
-        return json({ receivable: found, payment: made, issue }, 201);
+        const preference = this.preferenceOf(found.customerId);
+        // MUT-1957: the rule's default (no `issue` sent) issues, except payment request first with no request, which offers.
+        const issues = body.issue === true || (body.issue === undefined && (preference !== 'PAYMENT_REQUEST_FIRST' || this.openRequests.has(found.id)));
+        const issue = !issues ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
+        const next = this.nextAfter(found.customerId, { issued: issues ? (issue.document as Json) : null, notAsked: body.issue === false, offerAfterSaving });
+        this.queueDue(next, made.id, found.customerId, body.amount, found.currency as Currency, body.paidAt);
+        return json({ receivable: found, payment: made, issue, ...(next ? { next } : {}) }, 201);
       }
-      return json({ receivable: found, payment: made }, 201);
+      const next = this.nextAfter(found.customerId, { issued: null, notAsked: true, offerAfterSaving });
+      this.queueDue(next, made.id, found.customerId, body.amount, found.currency as Currency, body.paidAt);
+      return json({ receivable: found, payment: made, ...(next ? { next } : {}) }, 201);
     }
     return undefined;
   }
@@ -3568,6 +3748,33 @@ export class FakeApi {
     return json({ payment: made, receivables: touched.map(({ r }) => r), issues: [] }, 201);
   }
 
+  /** What a step leaves waiting (an offer not taken, a Later) is in To issue, as `documentsDue` derives it. */
+  private queueDue(next: Json | null, paymentId: string, customerId: string | null, amount: string, currency: Currency, date: string) {
+    if (!next || !customerId || !this.issuing) return;
+    const waiting = next.state === 'OFFER' || (next.state === 'WAITS' && next.place === 'TO_ISSUE');
+    if (waiting) this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId, amount, currency, date });
+  }
+
+  private preferenceOf(customerId: string | null): string {
+    return this.customers.find((c) => c.id === customerId)?.documentsPreference ?? 'ON_PAYMENT';
+  }
+
+  /**
+   * MUT-1957 (ADR-558): the server's `next` for money recorded, as server/src/issuing/next-step.ts answers it, by the
+   * client's documents preference. Null while invoicing is off (the server answers none). `issued` is the document the step
+   * issued, `notAsked` a Later (or a plain settle), `offerAfterSaving` the person's setting.
+   */
+  private nextAfter(customerId: string | null, step: { issued: Json | null; notAsked: boolean; offerAfterSaving?: boolean }): Json | null {
+    if (!this.issuing) return null;
+    const none = { document: null, offers: [], place: null, why: null, reason: null, canSkip: null };
+    if (!customerId) return { ...none, state: 'NEEDS_CUSTOMER', canSkip: true };
+    if (this.preferenceOf(customerId) === 'NO_DOCUMENT') return { ...none, state: 'WAITS', place: 'WITHOUT_DOCUMENT', why: 'NO_DOCUMENT' };
+    if (step.issued) return { ...none, state: 'ISSUED', document: { id: step.issued.id, docType: step.issued.docType, number: step.issued.number, documentDate: todayInJerusalem() } };
+    if (step.notAsked) return { ...none, state: 'WAITS', place: 'TO_ISSUE', why: 'LATER' };
+    if (step.offerAfterSaving === false) return { ...none, state: 'WAITS', place: 'TO_ISSUE', why: 'OFFER_OFF' };
+    return { ...none, state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null, skipCustomer: false }] };
+  }
+
   private income(body: Json) {
     const b = body as { kind: 'received' | 'owed'; amount: string; currency: Currency; occurredOn: string; customerId?: string; projectId?: string; title?: string; dueDate?: string; method?: 'CASH' | 'BANK'; notes?: string };
     const n = this.serial++;
@@ -3581,7 +3788,9 @@ export class FakeApi {
     const made = payment(n, { customerId: b.customerId ?? null, amount: b.amount, currency: b.currency, receivedOn: b.occurredOn, method: b.method, mine: true });
     this.payments.unshift(made);
     if ((body as { cheque?: Json }).cheque) this.chequesFake?.record((body as { cheque: Json }).cheque, { id: made.id, amount: b.amount, currency: b.currency, customerId: b.customerId ?? null });
-    return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated' }, 201);
+    const next = this.nextAfter(b.customerId ?? null, { issued: null, notAsked: false, offerAfterSaving: (body as { offerAfterSaving?: boolean }).offerAfterSaving });
+    this.queueDue(next, made.id, b.customerId ?? null, b.amount, b.currency, b.occurredOn);
+    return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated', ...(next ? { next } : {}) }, 201);
   }
 
   /** MUT-224: GET one payment; PATCH its received date with If-Match (MUT-223), allocations untouched. */

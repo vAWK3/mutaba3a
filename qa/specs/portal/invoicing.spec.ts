@@ -1335,11 +1335,14 @@ test('the first Owed for a client asks how documents are issued, once; a payment
     await drawer.getByLabel('Amount (ILS)').fill('1000');
     await expect(drawer.getByTestId('settle-issue')).toBeChecked();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
-    await expect(drawer).toHaveCount(0);
   });
 
-  await step('AC4 The toast says the payment is recorded and its document is issued', async () => {
-    await expect(toast).toContainText('Document 1 issued');
+  await step('AC4 The result card says the payment is recorded and its document is issued', async () => {
+    // MUT-1957 (option B): the drawer becomes the card; Close hands back to the page
+    const drawer = page.getByRole('dialog', { name: /Record payment/ });
+    await expect(drawer).toContainText('Document 1 issued');
+    await drawer.getByTestId('next-step-done').click();
+    await expect(drawer).toHaveCount(0);
   });
 
   await step('AC5 With the control off, only the payment is recorded', async () => {
@@ -1348,8 +1351,9 @@ test('the first Owed for a client asks how documents are issued, once; a payment
     await drawer.getByLabel('Amount (ILS)').fill('400');
     await drawer.getByTestId('settle-issue').uncheck();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
-    await expect(drawer).toHaveCount(0);
-    await expect(toast).not.toContainText('issued');
+    // The card names where it waits; nothing was issued
+    await expect(drawer.getByRole('link', { name: 'Waits in To issue' })).toBeVisible();
+    await expect(drawer).not.toContainText('issued.');
   });
 });
 
@@ -1796,5 +1800,113 @@ test('Style and defaults asks no payment terms and no bank box, and the preview 
   await step('No payment terms and no bank details field', async () => {
     await expect(page.getByLabel('Payment terms, in days')).toHaveCount(0);
     await expect(page.getByLabel(/Bank details/)).toHaveCount(0);
+  });
+});
+
+/**
+ * MUT-1964 (ONE_BUSINESS_IDENTITY, MUT-1949): Invoicing step 1 (Contact details) reads the business identity from Business
+ * details: done rows with Edit, or one line with Complete; both open Business details over the page.
+ */
+const SAFA = '66666666-6666-4666-8666-666666666666';
+const safaSetupPath = `/p/${SAFA}/profiles/${SAFA}/invoicing`;
+const identityApi = (identity: NonNullable<ConstructorParameters<typeof FakeApi>[0]['identity']>[string], address?: { line1: string; city: string }) =>
+  new FakeApi({ profiles: [office(SAFA, 'Safa Garage')], identity: { [SAFA]: identity }, oneBusinessIdentity: true, invoicing: true, ...(address ? { addresses: { [SAFA]: address } } : {}) });
+const beginStep1 = async (page: import('@playwright/test').Page) => {
+  await page.getByRole('button', { name: 'Begin setup' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Contact details' })).toBeVisible();
+};
+
+test('Business details complete: step 1 shows the identity as done rows, asks only the contacts, and the letterhead prints the same', { tag: '@portal.invoicing.setup-identity-from-profile' }, async ({ page, step }) => {
+  const api = identityApi({ legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', idNumber: '123456782', version: 3 }, { line1: 'Main St 1', city: 'Nazareth' });
+  const rows = page.getByTestId('setup-identity');
+
+  await step('Open Invoicing and begin the setup', async () => {
+    await api.open(page, safaSetupPath);
+    await beginStep1(page);
+  });
+  await step('The four done rows read from Business details; the dealer’s ID is masked; nothing to type but the contacts', async () => {
+    await expect(rows.getByText('Safa Garage Ltd')).toBeVisible();
+    await expect(rows.getByText('Licensed dealer')).toBeVisible();
+    await expect(rows.getByText('•••••6782')).toBeVisible();
+    await expect(rows.getByText('Main St 1')).toBeVisible();
+    await expect(rows.getByText('Nazareth')).toBeVisible();
+    await expect(page.getByLabel('Legal name')).toHaveCount(0);
+    await expect(page.getByLabel('VAT file or company number')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+  await step('Fill a phone and choose Next: only the contacts are saved', async () => {
+    await page.getByLabel('Country').selectOption('IL');
+    await page.getByLabel('Phone').fill('0501234567');
+    await page.getByRole('button', { name: 'Next' }).click();
+    const put = api.last('PUT', /^\/v1\/issuer$/);
+    expect(put?.body).toEqual({ country: 'IL', phone: '0501234567', email: null, website: null });
+    await expect(page.getByTestId('letterhead')).toContainText('Safa Garage Ltd');
+    await expect(page.getByTestId('letterhead')).toContainText('Main St 1');
+  });
+});
+
+test('Business details missing the number and address: one line with Complete opens Business details over Invoicing; saving turns the rows done', { tag: '@portal.invoicing.setup-identity-missing' }, async ({ page, step }) => {
+  const api = identityApi({ legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 3 });
+  const missing = page.getByTestId('identity-missing');
+
+  await step('Step 1 shows one line and Complete; Next is off', async () => {
+    await api.open(page, safaSetupPath);
+    await beginStep1(page);
+    await expect(missing).toContainText('To issue documents, add: ID number (ת.ז.) · Address');
+    await page.getByLabel('Phone').fill('0501234567');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+  await step('Complete opens Business details over the page, with the gaps open', async () => {
+    await missing.getByRole('button', { name: 'Complete' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Business details' });
+    await expect(drawer).toBeVisible();
+    await drawer.getByLabel('ID number (ת.ז.)').fill('123456782');
+    await drawer.getByLabel('Street and number').fill('Main St 1');
+    await drawer.getByLabel('City').fill('Nazareth');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PUT', new RegExp(`^/v1/profiles/${SAFA}/tax-identity$`)).length).toBe(1);
+    await drawer.getByRole('button', { name: 'Close' }).click();
+  });
+  await step('Back on step 1 the rows are done and Next is on, without leaving Invoicing', async () => {
+    await expect(page.getByTestId('identity-missing')).toHaveCount(0);
+    await expect(page.getByTestId('setup-identity').getByText('Main St 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+});
+
+test('A change in Business details reaches Invoicing at once, on the rows and the letterhead', { tag: '@portal.invoicing.identity-change-reaches-invoicing' }, async ({ page, step }) => {
+  const api = identityApi({ legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', idNumber: '123456782', version: 3 }, { line1: 'Main St 1', city: 'Nazareth' });
+
+  await step('Open step 1 and Edit the identity', async () => {
+    await api.open(page, safaSetupPath);
+    await beginStep1(page);
+    await page.getByTestId('identity-change').click();
+  });
+  await step('Change the street in Business details and save', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Business details' });
+    await drawer.getByRole('button', { name: 'Edit Address' }).click();
+    await drawer.getByLabel('Street and number').fill('Hermon 12');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PATCH', new RegExp(`^/v1/profiles/${SAFA}$`)).length).toBe(1);
+    await drawer.getByRole('button', { name: 'Close' }).click();
+  });
+  await step('The row reads the new street', async () => {
+    await expect(page.getByTestId('setup-identity').getByText('Hermon 12')).toBeVisible();
+    await expect(page.getByTestId('setup-identity').getByText('Main St 1')).toHaveCount(0);
+  });
+});
+
+test('A company: the done rows carry the company number in full and the letterhead prints it', { tag: '@portal.invoicing.identity-company' }, async ({ page, step }) => {
+  const api = identityApi({ legalName: 'Safa Garage Ltd', businessType: 'COMPANY', incomeTaxTrack: 'COMPANY', companyNumber: '516123452', version: 3 }, { line1: 'Main St 1', city: 'Nazareth' });
+
+  await step('Open step 1 of a company', async () => {
+    await api.open(page, safaSetupPath);
+    await beginStep1(page);
+  });
+  await step('The rows read Company and the number on documents in full', async () => {
+    const rows = page.getByTestId('setup-identity');
+    await expect(rows.getByText('Company', { exact: true })).toBeVisible();
+    await expect(rows.getByText('516123452')).toBeVisible();
+    await expect(page.getByTestId('letterhead')).toContainText('516123452');
   });
 });

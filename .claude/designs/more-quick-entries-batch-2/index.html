@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>More Quick Entries</title><link rel="stylesheet" href="wf.css"></head><body>
+<h1>المزيد: مداخل سريعة · More quick entries, batch 2 (draft)</h1>
+<p class="lede ltr">Builds on the approved MUT-1928 design (phone: Add tiles with row fallback, Open rows, ✦ dot; brief and wireframes on branch <code>claude/inspiring-panini-08cd17</code>). This page decides what that design leaves open: where the allocation check (MUT-574) goes, what the portal ✦ corner looks like (MUT-1935), and what else joins later. Brief: <code>.claude/designs/more-quick-entries-batch-2.md</code>.</p>
+<nav class="top ltr"><a href="option-a.html">Option A · one Add grid (recommended)</a><a href="option-b.html">Option B · Add + Tools block</a><a href="option-c.html">Option C · inside Expense</a><a href="flows.html">Flows end to end (shared)</a></nav>
+
+<h2 class="ltr" style="text-align:left">What we have (verified in code 2026-12-13)</h2>
+<table>
+<tr><th>Entry</th><th>Phone today</th><th>Portal today</th><th>Ends in</th><th>Gate</th><th>In More?</th></tr>
+<tr><td>Issue document</td><td>Capture ⋯, Income, To issue</td><td>Income › To issue, client page</td><td>Issued document</td><td><code>invoicing</code></td><td>Approved tile (MUT-1936)</td></tr>
+<tr><td>Invoice (scan/upload → approve → income)</td><td>Invoices “+” (scan / files) → add sheet → review → approve; share-in</td><td>/owed/invoices upload + wide review; To review</td><td>Owed or Received income</td><td><code>invoice_inbox</code>, owned business, not Malafat; SERVER_OCR</td><td>Approved tile (MUT-1930)</td></tr>
+<tr><td>Cheque in</td><td>Scan auto-detect; Record payment › Cheque</td><td>ChequeBlock in income / payment drawers; email intake</td><td>Received payment + cheque</td><td><code>cheques</code>, takes Received</td><td>Approved tile (MUT-1931)</td></tr>
+<tr><td>Cheque out</td><td>Own cheque scan → What it pays; bill pay</td><td>ChequeBlock (ISSUED) in expense drawer, bill pay</td><td>Expense or bill paid + cheque</td><td><code>cheques</code></td><td>Approved tile (MUT-1932)</td></tr>
+<tr><td>Expense (receipt)</td><td>Capture Receipt mode, Receipts scan bar</td><td>Home drop zone, Receipts gallery</td><td>To review → expense</td><td>—</td><td>Approved tile (MUT-1933)</td></tr>
+<tr><td>Statement (bank + card)</td><td>Expenses bar file icon</td><td>/expenses/statements</td><td>Rows to profiles → entries</td><td>BANK_STATEMENTS</td><td>Approved tile (MUT-1933)</td></tr>
+<tr><td>Shortcuts</td><td>Account › Ways to log › Shortcuts; no Add (MUT-1927/1938)</td><td>none</td><td>One-tap entry</td><td>—</td><td>Approved tile, phone only (MUT-1934)</td></tr>
+<tr><td><b>Allocation number check</b></td><td>none (field only, MUT-557)</td><td>none; server merged</td><td>Expense prefilled</td><td>Israel, Tax Authority connected (else Connect)</td><td><b>Open: this page</b></td></tr>
+<tr><td>Currency exchange</td><td>More row</td><td>✦ row</td><td>Conversion</td><td>not submitter</td><td>Stays a row</td></tr>
+<tr><td>Payslip → salary expense</td><td>not built (MUT-1575)</td><td>payslip file only</td><td>—</td><td>PAYROLL</td><td>Later tile, payroll profiles</td></tr>
+<tr><td>Form 101</td><td>no UI</td><td>Employees drawer, public /101</td><td>Signed form</td><td>FORM_101</td><td>No: per-employee, lives in Employees</td></tr>
+<tr><td>Talk to MTB3A (voice)</td><td>iOS: Capture card, Shortcuts screen</td><td>—</td><td>Siri set up</td><td>iOS</td><td>No: setup, lives in Shortcuts</td></tr>
+<tr><td>Documents due / Issue all</td><td>To issue, one by one; no Issue all</td><td>Documents due page</td><td>Documents issued</td><td><code>invoicing</code></td><td>Open queue (To issue), undecided batch</td></tr>
+<tr><td>Payment received</td><td>Owed row</td><td>Owed row</td><td>Payment</td><td>—</td><td>No: starts from a row</td></tr>
+</table>
+</body></html>

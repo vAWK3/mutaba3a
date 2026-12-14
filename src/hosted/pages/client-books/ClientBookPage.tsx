@@ -33,6 +33,7 @@ import { useSavedFlashStore, FLASH_MS } from '../../../lib/savedFlashStore';
 import type { Customer } from '../../api/client';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import { ClientBookBand } from './ClientBookBand';
+import { ClientHolds } from './ClientHolds';
 import { canWriteClient, readClientBookOrder, stepOf } from './clientBookWriteRules';
 import { takeBookTravel, type BookTravel } from './travel';
 import { ClientDocumentsGallery } from './ClientDocumentsGallery';
@@ -235,6 +236,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         )}
         <ClientReceiptEmail profileId={profileId} profileName={client.name} />
       </header>
+      {/* MUT-1952 (ADR-560): the issues the Tax Authority holds for this client's allocation numbers; nothing while there are none. */}
+      <ClientHolds profileId={profileId} />
 
       <div className="hp-client-book-body">
         <aside className="hp-client-book-side" aria-label={t('hosted.clientBooks.filters.label')}>

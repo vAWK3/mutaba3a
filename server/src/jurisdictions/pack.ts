@@ -1,11 +1,12 @@
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { NumberingRanges } from '../client-records/numbering.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
-import type { IssuedDocumentRecord, IssuerDetailsRecord } from '../repositories/ports.js';
+import type { IssuerDetailsRecord } from '../repositories/ports.js';
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
-import type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
+import type { UniformFileHouse } from './il/uniform-file/export.js';
+import type { UniformFileSource, UniformFileStreamBooks } from './il/uniform-file/stream.js';
 import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
 import type { RepresentativeRateDeps } from './il/representative-rate.js';
 
@@ -121,7 +122,7 @@ export interface JurisdictionPack {
    * The tax authority's pre-issue clearance (Israel: the allocation number, ADR-264). Absent where the country has none.
    * Israel-shaped until MUT-742/743 generalise it (the neutral `clearance` plan feature).
    */
-  readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
+  readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationAmountsQualify' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
   /**
    * MUT-1481 (L5, ADR-534): the most cash one document should take, per payer kind, in `currency`. A warning only, never a
    * refusal. Absent where the country has no such law (no warning).
@@ -131,19 +132,22 @@ export interface JurisdictionPack {
   readonly statutoryFile?: {
     readonly mime: string;
     readonly housePlaceholder: UniformFileHouse;
-    /** The file and its zip for these documents; a 422 `UNIFORM_FILE_AMOUNT_TOO_LARGE` when a document will not fit. */
-    readonly zipOf: (input: {
+    /**
+     * MUT-875 (TD-323): the file for the documents `source` pages through, ready to stream: what the response headers carry,
+     * INI, and the zip and BKMVDATA as chunks (each reads the source again). A 422 `UNIFORM_FILE_AMOUNT_TOO_LARGE` here,
+     * before any byte, when a document will not fit.
+     */
+    readonly build: (input: {
       house: UniformFileHouse;
       coreVersion: string;
       issuer: IssuerDetailsRecord;
-      documents: IssuedDocumentRecord[];
-      originals: Map<string, { docType: IssuedDocType; number: number }>;
+      source: UniformFileSource;
       range: { from: string; to: string };
       now: Date;
       lang: 'ar' | 'en' | 'he';
       /** MUT-1156: the bookkeeping module's records (the journal); absent = documents only. */
-      books?: UniformFileBooks | null;
-    }) => { file: UniformFile; zip: Uint8Array };
+      books?: UniformFileStreamBooks | null;
+    }) => Promise<StatutoryFileBuild>;
   };
   /**
    * MUT-1323: the detailed VAT report for one VAT period, for the accountant (Israel: PCN874, דוח מע"מ מפורט). Who may
@@ -153,6 +157,20 @@ export interface JurisdictionPack {
     readonly availability: typeof vatDetailedAvailability;
     readonly build: typeof buildPcn874;
   };
+}
+
+/** MUT-875: a statutory file ready to stream (see `JurisdictionPack.statutoryFile.build`). */
+export interface StatutoryFileBuild {
+  /** How many documents the range holds. */
+  documents: number;
+  /** Every BKMVDATA record. */
+  totalRecords: number;
+  /** INI.TXT. */
+  ini: Uint8Array;
+  /** BKMVDATA.TXT in chunks (reads the documents again). */
+  bkmv(): AsyncGenerator<Uint8Array, void, undefined>;
+  /** The download's zip in chunks (reads the documents again). */
+  zip(): AsyncGenerator<Uint8Array, void, undefined>;
 }
 
 /** MUT-1853: a tax identity field a pack may require before issuing (the names the 409's `taxIdentityFields` carries). */

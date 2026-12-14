@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.423.0-mut1598
+  version: 1.433.0-mut1957
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1241,6 +1241,7 @@ components:
                 - PRINCIPAL_NOT_ACCEPTED
                 - READ_ONLY_PROFILE
                 - THREAD_BLOCKED
+                - NOT_NOTE_AUTHOR
                 - ROLE_NOT_PERMITTED
                 - TEAM_ACCESS_REQUIRED
                 - PROFILE_KIND_NOT_ALLOWED
@@ -3818,6 +3819,86 @@ components:
           maximum: 9999
       required:
         - decision
+    ClientAllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+        canWrite:
+          type: boolean
+          description: "Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY."
+      required:
+        - holds
+        - canWrite
+    AllocationHold:
+      type: object
+      properties:
+        heldKey:
+          type: string
+          description: "The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls."
+        docType:
+          type: string
+        documentDate:
+          type: string
+        currency:
+          type: string
+        grossMinor:
+          type: string
+          description: The document total, minor units of `currency`, as an integer string (ADR-004).
+        customerName:
+          type: string
+          nullable: true
+        authorityMessage:
+          type: string
+          nullable: true
+          description: "The Tax Authority's own message, untranslated (Hebrew or English): shown behind \"Show original error\"."
+        status:
+          type: string
+          enum:
+            - HELD
+            - REVIEW_REQUESTED
+            - CONTINUE_APPROVED
+            - CANCELLED
+            - ISSUED
+          description: HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final.
+        decidedVia:
+          type: string
+          nullable: true
+          enum:
+            - OWNER
+            - ACCOUNTANT
+            - null
+        decidedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - heldKey
+        - docType
+        - documentDate
+        - currency
+        - grossMinor
+        - customerName
+        - authorityMessage
+        - status
+        - decidedVia
+        - decidedAt
+        - createdAt
+    AccountantHoldDecisionRequest:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+            - CONTINUE
+            - CANCEL
+            - FURTHER_OBJECTION
+          description: "CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review."
+      required:
+        - choice
     MessageTemplateList:
       type: object
       properties:
@@ -4743,6 +4824,28 @@ components:
       required:
         - message
         - deferredUntil
+    ClientThreadMessageRequest:
+      allOf:
+        - $ref: "#/components/schemas/ThreadMessageRequest"
+        - type: object
+          properties:
+            help:
+              $ref: "#/components/schemas/AskForHelp"
+    AskForHelp:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_]{1,64}$
+          description: The refusal's error code (details.reason, else code), e.g. ALLOCATION_HELD.
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The refused request's id (the X-Request-Id of the answer).
+      required:
+        - code
+      description: "Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours."
     ThreadMessageRequest:
       type: object
       properties:
@@ -5760,6 +5863,8 @@ components:
         - firm:write
         - people:read
         - people:write
+        - business:read
+        - business:write
     Integration:
       type: object
       nullable: true
@@ -12282,6 +12387,8 @@ components:
           $ref: "#/components/schemas/Receivable"
         payment:
           $ref: "#/components/schemas/Payment"
+        next:
+          $ref: "#/components/schemas/NextStep"
       required:
         - receivable
         - payment
@@ -12637,6 +12744,108 @@ components:
         - receivableOutstanding
         - receivableStatus
         - createdAt
+    NextStep:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - NONE
+            - NEEDS_CUSTOMER
+            - ISSUED
+            - OFFER
+            - WAITS
+        document:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            docType:
+              type: string
+              enum:
+                - TAX_INVOICE
+                - TAX_INVOICE_RECEIPT
+                - CREDIT_NOTE
+                - RECEIPT
+                - PAYMENT_REQUEST
+            number:
+              type: integer
+            documentDate:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - id
+            - docType
+            - number
+            - documentDate
+          description: "ISSUED: the document issued in this step."
+        offers:
+          type: array
+          items:
+            type: object
+            properties:
+              docType:
+                type: string
+                enum:
+                  - TAX_INVOICE
+                  - TAX_INVOICE_RECEIPT
+                  - CREDIT_NOTE
+                  - RECEIPT
+                  - PAYMENT_REQUEST
+              appliesToDocumentId:
+                type: string
+                nullable: true
+                format: uuid
+              skipCustomer:
+                type: boolean
+            required:
+              - docType
+              - appliesToDocumentId
+              - skipCustomer
+          description: "OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request)."
+        place:
+          type: string
+          nullable: true
+          enum:
+            - TO_ISSUE
+            - WITHOUT_DOCUMENT
+            - null
+          description: "WAITS: where the money waits."
+        why:
+          type: string
+          nullable: true
+          enum:
+            - LATER
+            - HELD
+            - FAILED
+            - SETUP_INCOMPLETE
+            - OFFER_OFF
+            - TAX_INVOICE_FIRST
+            - NO_DOCUMENT
+            - NOT_FOR_INVOICE
+            - NOT_ISSUABLE
+            - NO_CUSTOMER
+            - null
+        reason:
+          type: string
+          nullable: true
+          description: "WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...)."
+        canSkip:
+          type: boolean
+          nullable: true
+          description: "NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued."
+      required:
+        - state
+        - document
+        - offers
+        - place
+        - why
+        - reason
+        - canSkip
+      description: "MUT-1957: what happens next; always present since 1.433.0-mut1957 (this route never issues: OFFER or WAITS)."
     SettleReceivableRequest:
       type: object
       properties:
@@ -12659,6 +12868,9 @@ components:
           description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       additionalProperties: false
     ChequeInput:
       type: object
@@ -16793,6 +17005,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Cheque"
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the bundle (one receipt for the client's cheques), read from its first payment; always present since 1.433.0-mut1957."
       required:
         - bundleId
         - payments
@@ -16905,6 +17121,10 @@ components:
               type: integer
               minimum: 0
               exclusiveMinimum: true
+            next:
+              allOf:
+                - $ref: "#/components/schemas/NextStep"
+                - description: "MUT-1957: `received` only: what happens next (always present on a Received since 1.433.0-mut1957; a replay recomputes it)."
     CreateIncomeRequest:
       type: object
       properties:
@@ -16952,6 +17172,12 @@ components:
           description: When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957."
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - kind
         - amount
@@ -17436,13 +17662,15 @@ components:
         vatId:
           type: string
           pattern: ^\d{9}$
-          description: VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).
+          description: "VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). Required, except with `one_business_identity` (MUT-1962, ADR-554, since 1.427.0-mut1962): then the legal name, dealer type, number, address and city are Business details’ and the profile’s; absent, they are taken from there; sent and different, they are written there first (their refusals name this body’s fields), and a name or number still missing there is 409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY."
         country:
           type: string
           pattern: ^[A-Z]{2}$
           description: "MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740."
         dealerType:
-          $ref: "#/components/schemas/DealerType"
+          allOf:
+            - $ref: "#/components/schemas/DealerType"
+            - description: Required, except with `one_business_identity` (see vatId).
         address:
           type: string
           nullable: true
@@ -17467,9 +17695,6 @@ components:
         pricesIncludeVat:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
-      required:
-        - vatId
-        - dealerType
     IssuerDefaultsRequest:
       type: object
       properties:
@@ -17651,6 +17876,8 @@ components:
           enum:
             - MALAFAT
           description: "MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726."
+        identity:
+          $ref: "#/components/schemas/IssuingIdentity"
       required:
         - steps
         - canIssue
@@ -17700,6 +17927,67 @@ components:
         - item
         - source
         - required
+    IssuingIdentity:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        number:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - companyNumber
+                - vatFileNumber
+                - idNumber
+              description: "Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID."
+            value:
+              type: string
+              nullable: true
+              description: The number; null for an ID number (only its last 4 are shown here).
+            last4:
+              type: string
+          required:
+            - kind
+            - value
+            - last4
+          description: The number documents print; null while the type has none.
+        address:
+          type: object
+          nullable: true
+          properties:
+            line1:
+              type: string
+            city:
+              type: string
+          required:
+            - line1
+            - city
+          description: The profile’s address; null while it has none.
+        gaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxIdentityIssuingField"
+          description: What Business details still lack to issue (as `taxIdentityFields`).
+        addressMissing:
+          type: boolean
+        complete:
+          type: boolean
+          description: No gaps and an address.
+      required:
+        - legalName
+        - businessType
+        - number
+        - address
+        - gaps
+        - addressMissing
+        - complete
+      description: "MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962."
     IssuingNumberingRequest:
       type: object
       properties:
@@ -18076,6 +18364,18 @@ components:
           description: "MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667."
         allocation:
           $ref: "#/components/schemas/IssueAllocation"
+        allocationSkipped:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
+              enum:
+                - CUSTOMER_NO_NUMBER
+                - NO_CUSTOMER
+          required:
+            - reason
+          description: "MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer's country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966."
         creditNote:
           $ref: "#/components/schemas/CreditNoteFacts"
         warnings:
@@ -18095,6 +18395,7 @@ components:
         - fx
         - vatTreatment
         - allocation
+        - allocationSkipped
         - creditNote
         - warnings
     IssuedFx:
@@ -18504,6 +18805,9 @@ components:
             - number
             - forNumber
           description: "MUT-711 (ADR-273): an allocation number the business requested by hand on the Tax Authority site, for a document that needs one when MTB3A cannot request it. Saved with source MANUAL. The number is never reserved: if another document took `forNumber` first, 409 ALLOCATION_NUMBER_MOVED (`details.next`) and nothing is issued. 422 ALLOCATION_NOT_NEEDED for a document that needs none. Since 1.133.0-mut711."
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957."
         lines:
           type: array
           items:
@@ -19786,6 +20090,173 @@ components:
       required:
         - url
         - expiresAt
+    AllocationCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - checked
+            - mismatch
+            - couldnt_check
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - unknown
+            - unavailable
+            - reconnect
+            - needs_supplier
+            - null
+          description: "Only with couldnt_check: the number is unknown to the Tax Authority, it did not answer, the connection must be renewed, or it needs the supplier's VAT number."
+        mismatches:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                enum:
+                  - issuer
+                  - amount
+                  - vat
+                  - date
+              expected:
+                type: string
+              reported:
+                type: string
+            required:
+              - field
+              - expected
+              - reported
+          description: Each field that differs (amounts in agorot). Nothing is overwritten.
+        invoice:
+          type: object
+          nullable: true
+          properties:
+            allocationNumber:
+              type: string
+              description: The 9 rightmost digits, what an expense stores.
+            supplierTaxId:
+              type: string
+              nullable: true
+            supplierName:
+              type: string
+              nullable: true
+              description: The name of this profile's supplier with that number; null when there is none (look it up with /v1/business-lookup).
+            vendorId:
+              type: string
+              nullable: true
+              format: uuid
+            invoiceType:
+              type: integer
+              nullable: true
+              description: 305 tax invoice, 320 tax invoice-receipt, 330 credit…
+            referenceNumber:
+              type: string
+              nullable: true
+            invoiceDate:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+              enum:
+                - ILS
+            amountMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            netMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            vatMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+          required:
+            - allocationNumber
+            - supplierTaxId
+            - supplierName
+            - vendorId
+            - invoiceType
+            - referenceNumber
+            - invoiceDate
+            - currency
+            - amountMinor
+            - netMinor
+            - vatMinor
+          description: "What the Tax Authority reported: the fill. Null unless the number was found."
+      required:
+        - status
+        - reason
+        - mismatches
+        - invoice
+    AllocationCheckRequest:
+      type: object
+      properties:
+        allocationNumber:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The full number (up to 30 digits) or its 9 rightmost digits; spaces, dashes and direction marks are dropped.
+        entry:
+          type: string
+          enum:
+            - more
+            - expense
+            - review
+          description: "Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only."
+        expected:
+          type: object
+          properties:
+            supplierTaxId:
+              type: string
+              nullable: true
+              maxLength: 20
+            occurredOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+              nullable: true
+              minLength: 3
+              maxLength: 3
+            amountMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: The gross (with VAT).
+            netMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            vatMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+          description: What the person has (typed or scanned). Absent fields are not compared; amounts only when `currency` is ILS.
+      required:
+        - allocationNumber
+    AllocationCheckExpenseRequest:
+      type: object
+      properties:
+        entry:
+          type: string
+          enum:
+            - more
+            - expense
+            - review
+          description: "Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only."
     TaxAuthorityStatus:
       type: object
       properties:
@@ -19872,6 +20343,15 @@ components:
       required:
         - heldKey
         - choice
+    AllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+      required:
+        - holds
     UniformFileTransmission:
       type: object
       properties:
@@ -20133,6 +20613,10 @@ components:
                 allOf:
                   - $ref: "#/components/schemas/IssuedDocumentBase"
                   - nullable: true
+              next:
+                allOf:
+                  - $ref: "#/components/schemas/NextStep"
+                  - description: "MUT-1957: held and refused items wait in To issue (WAITS, with the refusal in `reason`). Since 1.433.0-mut1957."
             required:
               - entry
               - status
@@ -20242,6 +20726,10 @@ components:
             - status
             - reason
             - document
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next; always present since 1.433.0-mut1957. `issue.status` stays for older clients."
       required:
         - receivable
         - payment
@@ -20263,6 +20751,9 @@ components:
           $ref: "#/components/schemas/CaptureSource"
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -20282,6 +20773,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957."
       required:
         - payment
         - receivables
@@ -20308,6 +20803,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/IssuedDocumentBase"
             - nullable: true
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for this entry."
       required:
         - receivableId
         - status
@@ -20346,6 +20845,9 @@ components:
           description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - customerId
         - currency
@@ -20366,6 +20868,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957."
       required:
         - payment
         - receivables
@@ -20388,6 +20894,9 @@ components:
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - allocations
       additionalProperties: false
@@ -20555,6 +21064,64 @@ components:
               - history
       required:
         - contacts
+    IssuedDocumentNotes:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuedDocumentNote"
+      required:
+        - items
+      description: "MUT-1599: a document's live internal notes, oldest first. Since 1.424.0-mut1599."
+    IssuedDocumentNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        author:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+          description: Who wrote it; null once their account is gone.
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          nullable: true
+          format: date-time
+        mine:
+          type: boolean
+          description: "The caller wrote it: only they edit, delete or restore it."
+      required:
+        - id
+        - body
+        - author
+        - createdAt
+        - editedAt
+        - mine
+      description: "MUT-1599: an internal note on an issued document. Never printed, sent, shared or put in any file that leaves MTB3A. Not the printed note (`notes` on the document). Since 1.424.0-mut1599."
+    IssuedDocumentNoteInput:
+      type: object
+      properties:
+        body:
+          type: string
+          description: "The note, plain text: 1-2000 characters after trimming; newlines kept."
+      required:
+        - body
+      additionalProperties: false
     FxRatesResponse:
       type: object
       properties:
@@ -20768,6 +21335,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        address:
+          $ref: "#/components/schemas/OrganizationAddress"
       additionalProperties: false
     ProfileTypeChange:
       type: object
@@ -28757,6 +29326,9 @@ components:
           description: True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).
         integration:
           $ref: "#/components/schemas/Integration"
+        businessIdentityApplied:
+          type: boolean
+          description: Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.
       required:
         - profileId
         - created
@@ -28780,9 +29352,65 @@ components:
           type: string
           minLength: 1
           default: Asia/Jerusalem
+        businessIdentity:
+          $ref: "#/components/schemas/BusinessIdentityInput"
       required:
         - externalTenantId
         - displayName
+    BusinessIdentityInput:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up.
+        tradeName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The name customers know (at most 200 characters).
+        businessType:
+          $ref: "#/components/schemas/BusinessType"
+        incomeTaxTrack:
+          type: string
+          nullable: true
+          enum:
+            - REGULAR
+            - SMALL_BUSINESS
+            - COMPANY
+            - null
+          description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        activity:
+          allOf:
+            - $ref: "#/components/schemas/ProfileActivity"
+            - description: "MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set."
+        companyNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored."
+        idNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4."
+        withholdingFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL."
+        vatFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "The VAT file number, when it differs from the company or ID number: 9 digits with the check digit."
+        address:
+          allOf:
+            - $ref: "#/components/schemas/OrganizationAddress"
+            - description: The business address (the profile’s). Not cleared here.
+      additionalProperties: false
+      description: "The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off."
     PartnerEntitlements:
       type: object
       properties:
@@ -28804,6 +29432,138 @@ components:
       required:
         - profileId
         - entitlements
+    PartnerBusinessIdentity:
+      allOf:
+        - $ref: "#/components/schemas/IssuingIdentity"
+        - type: object
+          properties:
+            number:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - companyNumber
+                    - vatFileNumber
+                    - idNumber
+                  description: "Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID."
+                value:
+                  type: string
+                  nullable: true
+                  description: "The number documents print, whole (an ID included: every document prints it)."
+                last4:
+                  type: string
+              required:
+                - kind
+                - value
+                - last4
+              description: The number documents print; null while the type has none.
+            address:
+              type: object
+              nullable: true
+              properties:
+                line1:
+                  type: string
+                city:
+                  type: string
+                postalCode:
+                  type: string
+                  nullable: true
+                country:
+                  type: string
+                  nullable: true
+              required:
+                - line1
+                - city
+                - postalCode
+                - country
+              description: The profile’s address; null while it has none.
+            profileId:
+              type: string
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              description: Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app.
+            tradeName:
+              type: string
+              nullable: true
+            incomeTaxTrack:
+              allOf:
+                - $ref: "#/components/schemas/IncomeTaxTrack"
+                - nullable: true
+            companyNumber:
+              type: string
+              nullable: true
+            vatFileNumber:
+              type: string
+              nullable: true
+            withholdingFileNumber:
+              type: string
+              nullable: true
+          required:
+            - profileId
+            - version
+            - tradeName
+            - incomeTaxTrack
+            - companyNumber
+            - vatFileNumber
+            - withholdingFileNumber
+      description: "A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    PartnerBusinessIdentityWritten:
+      allOf:
+        - $ref: "#/components/schemas/PartnerBusinessIdentity"
+        - type: object
+          properties:
+            warnings:
+              type: array
+              items:
+                type: string
+                enum:
+                  - WITHHOLDING_FILE_UNUSUAL
+          required:
+            - warnings
+      description: "A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    PartnerEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerEvent"
+        next:
+          type: integer
+          description: Pass as `after` to continue; equals `after` when nothing is new.
+      required:
+        - items
+        - next
+    PartnerEvent:
+      type: object
+      properties:
+        seq:
+          type: integer
+          description: Orders the feed. Pass the last one you handled as `after`.
+        type:
+          type: string
+          enum:
+            - business_identity.changed
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: The version the change produced; re-read when yours is older.
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - seq
+        - type
+        - profileId
+        - version
+        - occurredAt
+      description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -29701,6 +30461,56 @@ components:
         - phone
         - whatsapp
         - message
+    OperatorAllocationOrphans:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAllocationOrphan"
+      required:
+        - items
+    OperatorAllocationOrphan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        requestKey:
+          type: string
+          description: The issue’s Idempotency-Key
+        invoiceId:
+          type: string
+          description: What the Tax Authority knows the invoice as
+        docType:
+          type: string
+        documentNumber:
+          type: integer
+          description: The document number the approval was asked for
+        number:
+          type: string
+          description: The granted allocation number
+        grantedAt:
+          type: string
+          format: date-time
+        cancellable:
+          type: boolean
+          enum:
+            - false
+          description: "The Tax Authority’s decision service answers an unapproved invoice only: an approved number is recorded, not cancelled"
+      required:
+        - id
+        - organizationId
+        - requestKey
+        - invoiceId
+        - docType
+        - documentNumber
+        - number
+        - grantedAt
+        - cancellable
     OperatorConsents:
       type: object
       properties:
@@ -31057,6 +31867,117 @@ components:
       required:
         - sealed
         - skipped
+    BusinessIdentityReconcile:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        checked:
+          type: integer
+          description: Business profiles with issuer details.
+        unchanged:
+          type: integer
+          description: "Already one identity: nothing to do."
+        changed:
+          type: integer
+          description: Profiles written (or, in a dry run, that would be).
+        filled:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Owner fields filled from the issuer details, per field.
+        toIssuer:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Differences settled for the issuer’s value (what the latest document printed, or the later write).
+        toOwner:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            businessType:
+              type: integer
+            number:
+              type: integer
+            address:
+              type: integer
+          description: Differences settled for the owner’s value (the issuer details take the copy).
+        review:
+          type: object
+          properties:
+            count:
+              type: integer
+            profileIds:
+              type: array
+              items:
+                type: string
+          required:
+            - count
+            - profileIds
+          description: "Left untouched for Basel: the accountant changed the field after the latest document (D4), or the issuer’s value does not fit Business details’ rules."
+        stale:
+          type: integer
+          description: Changed while the job ran; run it again.
+      required:
+        - dryRun
+        - checked
+        - unchanged
+        - changed
+        - filled
+        - toIssuer
+        - toOwner
+        - review
+        - stale
+    BusinessIdentityDrift:
+      type: object
+      properties:
+        checked:
+          type: integer
+          description: Business profiles with issuer details.
+        drifted:
+          type: integer
+          description: Of those, how many differ from their owners in any field.
+        byField:
+          type: object
+          properties:
+            legalName:
+              type: integer
+            dealerType:
+              type: integer
+            vatId:
+              type: integer
+            address:
+              type: integer
+            city:
+              type: integer
+          description: Profiles that differ, per field.
+        partnersLagging:
+          type: object
+          properties:
+            MALAFAT:
+              type: integer
+            MTHOOL:
+              type: integer
+          description: "MUT-1970 (ADR-557): per partner app, its connections holding a `business_identity.changed` older than a day that it has not read yet (its copy may be stale). Since 1.430.0-mut1970."
+      required:
+        - checked
+        - drifted
+        - byField
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -33574,7 +34495,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         profileId:
           type: string
           format: uuid
@@ -33699,7 +34620,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         turnstileToken:
           type: string
           minLength: 1
@@ -42354,6 +43275,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: A client's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 50: each with the document's type, date, total, the client's customer and the Tax Authority's own message (untranslated). `canWrite` says whether this grant may decide (else the decision call answers 403 ACCOUNTANT_READ_ONLY). An ACTIVE grant on the profile, else 404. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientAllocationHoldList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds/{heldKey}/decision:
+    post:
+      tags:
+        - Issuing
+      summary: "Decide on a held allocation number: issue without one, cancel, or ask for a review"
+      description: "MUT-1952 (ADR-560): CONTINUE (from HELD or REVIEW_REQUESTED) approves issuing without a number: the hold becomes CONTINUE_APPROVED and the owner's client re-sends the issue (new key, `withoutAllocation.heldKey`), which tells the Tax Authority. CANCEL (from any open status) abandons the invoice at the Tax Authority. FURTHER_OBJECTION (from HELD) asks the Tax Authority for a review. CANCEL and FURTHER_OBJECTION are reported to the Tax Authority now, under the accountant's name: 422 ALLOCATION_DECISION_REFUSED with its text, 502 TAX_AUTHORITY_UNAVAILABLE (nothing changed; try again). 409 ALLOCATION_HOLD_STATE when the hold is not in a status the choice starts from (`status`); 409 PLAN_LIMIT on a plan without the connection. 403 READ_ONLY_PROFILE reason ACCOUNTANT_READ_ONLY without a writing grant. Needs the two-step sign-in where the issuing gate is on. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: heldKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountantHoldDecisionRequest"
+      responses:
+        "200":
+          description: The hold now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHold"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE, reason ACCOUNTANT_READ_ONLY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, no such hold, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: ALLOCATION_HOLD_STATE, PLAN_LIMIT or TAX_AUTHORITY_NOT_CONNECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "ALLOCATION_DECISION_REFUSED: the Tax Authority did not accept the choice"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: TAX_AUTHORITY_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/message-templates:
     get:
       tags:
@@ -43338,7 +44366,7 @@ paths:
       tags:
         - Accountant threads
       summary: Write to the accountant in a conversation (MUT-1711)
-      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      description: "In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711."
       security:
         - session: []
         - deviceSession: []
@@ -43354,7 +44382,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ThreadMessageRequest"
+              $ref: "#/components/schemas/ClientThreadMessageRequest"
       responses:
         "201":
           description: Written
@@ -57461,6 +58489,131 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/allocation-numbers/check:
+    post:
+      tags:
+        - Expenses
+      summary: Check an allocation number with the Tax Authority, and read the invoice it belongs to
+      description: "MUT-574: for a profile connected to the Tax Authority (MUT-571). Answers `checked`, `mismatch` (each field that differs from `expected`: issuer, amount, vat, date) or `couldnt_check` with its reason, and `invoice`: what the Tax Authority reported, to fill an expense with. Writes nothing. 409 TAX_AUTHORITY_NOT_CONNECTED (nothing is sent), 422 ALLOCATION_NUMBER_INVALID, 422 ISSUER_DETAILS_REQUIRED, 404 TAX_AUTHORITY_OFF where the server has no connection configured. Since 1.425.0-mut574."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AllocationCheckRequest"
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationCheck"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/allocation-check:
+    post:
+      tags:
+        - Expenses
+      summary: Check a saved expense’s allocation number with the Tax Authority
+      description: "MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AllocationCheckExpenseRequest"
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationCheck"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/tax-authority:
     get:
       tags:
@@ -57637,7 +58790,7 @@ paths:
       tags:
         - Issuing
       summary: Report the choice for a held allocation number
-      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, the owner reports CANCEL (abandon the invoice) or FURTHER_OBJECTION (ask for a hearing) to the Tax Authority, naming the held request by its Idempotency-Key. To issue without a number, send the issue again with a new key and `withoutAllocation.heldKey`; that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
+      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, CANCEL abandons the invoice at the Tax Authority, naming the held request by its Idempotency-Key (`heldKey` on the refusal). MUT-1952 (ADR-560): the owner may only CANCEL; FURTHER_OBJECTION (ask for a hearing) and issuing without a number are the profile's accountant's (403 ACCOUNTANT_DECISION_REQUIRED for the owner; POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision). Issuing without a number is the issue sent again with a new key and `withoutAllocation.heldKey` once the accountant approved (409 ACCOUNTANT_APPROVAL_REQUIRED before); that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
       security:
         - session: []
         - deviceSession: []
@@ -57677,6 +58830,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: The profile's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 20; `status=all` adds the decided ones. A hold appears the moment the issue answers 409 ALLOCATION_HELD (`heldKey` is its key), so a reload still finds it. `CONTINUE_APPROVED` means the accountant allowed issuing without a number: send the issue again with a new key and `withoutAllocation.heldKey`. `message` is the Tax Authority's own text (untranslated). 404 when this server has no Tax Authority connection configured."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - open
+              - all
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHoldList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -58663,6 +59866,304 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/notes:
+    get:
+      tags:
+        - Issuing
+      summary: A document's internal notes
+      description: "MUT-1599: the live internal notes, oldest first, each with its author, `mine` and `editedAt`. Whoever opens the document reads them, an accountant with a grant included. Never printed, sent or shared. Since 1.424.0-mut1599."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentNotes"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Issuing
+      summary: Add an internal note
+      description: "MUT-1599: whoever opens the document adds a note (an accountant with a read or write grant included). 1-2000 characters after trimming (422 NOTE_BODY_LENGTH). The same Idempotency-Key returns the same note. Since 1.424.0-mut1599."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuedDocumentNoteInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentNote"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/notes/{noteId}:
+    patch:
+      tags:
+        - Issuing
+      summary: Edit an internal note
+      description: "MUT-1599: a new body; sets editedAt. Only the author; anyone else answers 403 NOT_NOTE_AUTHOR. 404 for a note not on this document (or, for edit and delete, already deleted). Since 1.424.0-mut1599."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: noteId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuedDocumentNoteInput"
+      responses:
+        "200":
+          description: Edited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentNote"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Issuing
+      summary: Delete an internal note
+      description: "MUT-1599: the note leaves the list; POST …/restore brings it back (Undo). Only the author; anyone else answers 403 NOT_NOTE_AUTHOR. 404 for a note not on this document (or, for edit and delete, already deleted). Since 1.424.0-mut1599."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: noteId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/notes/{noteId}/restore:
+    post:
+      tags:
+        - Issuing
+      summary: Restore a deleted internal note
+      description: "MUT-1599: Undo of a delete; the note returns as it was. Only the author (403 NOT_NOTE_AUTHOR); 404 for a note that isn't deleted. Since 1.424.0-mut1599."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: noteId
+          in: path
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentNote"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer)"
           content:
             application/json:
               schema:
@@ -67355,7 +68856,7 @@ paths:
       tags:
         - Partner apps
       summary: Find or create the business profile for a partner app’s tenant (MUT-1881, ADR-543)
-      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system."
+      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets it (200, `created: false`); a new one gets a new Business profile and its connection (201). A profile that already exists elsewhere is pointed at a tenant by the operator beforehand, never by this call. Audited as the system. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile keeps its details (`businessIdentityApplied: false`)."
       security:
         - serviceToken: []
       parameters:
@@ -67397,7 +68898,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: Validation failed
+          description: Validation failed; FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field
           content:
             application/json:
               schema:
@@ -67455,6 +68956,200 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: The profile is not connected to this app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/business-identity:
+    get:
+      tags:
+        - Partner apps
+      summary: A connected profile’s business identity (MUT-1970, ADR-557)
+      description: "The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - serviceToken: []
+        - apiKey: []
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The business identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerBusinessIdentity"
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE (business:read)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Partner apps
+      summary: Change a connected profile’s business identity, as its owner (MUT-1970, ADR-557)
+      description: "The only way a partner app writes business details. Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). Business details’ own write path: the same validation and refusals as PUT /v1/profiles/{id}/tax-identity, the change marks per field, the audit rows (with `via`), and the copy onto the details printed on documents. Once invoicing is set up, a change to what documents print (the name, type, printed number or address) needs the owner’s second step: the app’s signed `X-Malafat-Step-Up` assertion (ADR-513 d3) from the connection’s registered key, else 403 TWO_STEP_REQUIRED. If-Match: the `version` read; a stale one is 409 VERSION_MISMATCH (details.currentVersion) before anything is written. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: The business identity `version` you read.
+          required: true
+          description: The business identity `version` you read.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/BusinessIdentityInput"
+                - description: Business details’ fields as PUT /v1/profiles/{id}/tax-identity takes them (a field left out keeps its value; null clears it), plus the address. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.
+      responses:
+        "200":
+          description: Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerBusinessIdentityWritten"
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write); TWO_STEP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/events:
+    get:
+      tags:
+        - Partner apps
+      summary: "The app’s change feed: business_identity.changed (MUT-1970, ADR-557)"
+      description: "Every change to a connected profile’s business identity, from any app, MTB3A’s portal and phone, the accountant or the reconcile job, oldest first, after the `seq` you last handled. Ids and a version only: re-read the business identity when the version is newer than yours. Delivery is at least once: an event stays in the feed until you pass a later `after`, which records it delivered. Scope `business:read`, the app’s service token. 404 while ONE_BUSINESS_IDENTITY is off."
+      security:
+        - serviceToken: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+            default: 0
+            description: The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered.
+          required: false
+          description: The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered.
+          name: after
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEventPage"
+        "401":
+          description: SERVICE_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE (business:read)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Off on this server
           content:
             application/json:
               schema:
@@ -68859,6 +70554,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/allocation-orphans:
+    get:
+      tags:
+        - Operator
+      summary: Allocation numbers granted for an issue that never became a document (MUT-1953)
+      description: "Each number the Tax Authority granted whose issue request key no issued document carries, 15 minutes after the grant (a phone retries within that). Oldest first, at most 200. `cancellable` is false: the Tax Authority’s decision service answers an unapproved invoice only, so an approved number is recorded here for the accountant, not cancelled. Since 1.429.0-mut1953."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorAllocationOrphans"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/consents:
     get:
       tags:
@@ -70127,6 +71849,72 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: This is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-identity/reconcile:
+    post:
+      tags:
+        - Issuing
+      summary: Settle profiles set up before one business identity (one-off; a dry run unless dryRun=false)
+      description: "MUT-1963 (ADR-554 d7, D4). Per field, the owners (Business details, the profile address) and the issuer details are made one: an empty owner takes the issuer’s value; a difference keeps what the latest issued document printed, or without documents the later write; an owner field the accountant changed after the latest document is left for review. Counts only (and the review profiles’ ids), never a value. Issued documents are never changed. Safe to repeat. Runs before ONE_BUSINESS_IDENTITY is turned on; 404 while CLIENT_IDENTITY is off. Since 1.428.0-mut1963."
+      security:
+        - jobToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            default: "true"
+            description: false writes; anything else is a dry run.
+          required: false
+          description: false writes; anything else is a dry run.
+          name: dryRun
+          in: query
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessIdentityReconcile"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-identity/drift:
+    post:
+      tags:
+        - Issuing
+      summary: Count business profiles whose printed identity differs from Business details (daily)
+      description: "MUT-1962 (ADR-554). Read-only; counts only. Since 1.427.0-mut1962. MUT-1970 (ADR-557): also `partnersLagging`, per partner app the connections a day behind on `business_identity.changed`."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessIdentityDrift"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (ONE_BUSINESS_IDENTITY)
           content:
             application/json:
               schema:
@@ -76893,7 +78681,7 @@ paths:
       tags:
         - Tax identity
       summary: Edit the business profile’s tax identity
-      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406."
+      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1962 (ADR-554, with `one_business_identity`): the issuer details take the whole copy (legal name, dealer type, the printed number: the company number, else the VAT file, else the ID; and the profile address), and once invoicing is set up a write that changes what documents print needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED, as PUT /v1/issuer). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406."
       security:
         - session: []
         - deviceSession: []
@@ -76918,7 +78706,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TaxIdentity"
         "403":
-          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          description: "READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter); TWO_FACTOR_SETUP_REQUIRED (MUT-1962: a change to what documents print needs the second sign-in step)"
           content:
             application/json:
               schema:

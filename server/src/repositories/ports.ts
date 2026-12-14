@@ -1,3 +1,5 @@
+import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
+import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
 import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -14,7 +16,8 @@ import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
-import type { OrganizationAddress } from '../organization-address.js';
+import type { OrganizationAddress, OrganizationAddressColumns } from '../organization-address.js';
+import type { IssuerIdentityCopy } from '../business-identity/compose.js';
 import type { SessionKind } from '../auth/sessions.js';
 import type { TermsLocale, TermsSurface } from '../legal.js';
 import type { IsoDate, IsoMonth, PaymentTerms } from '../dates.js';
@@ -291,6 +294,8 @@ export interface UpdateOwnedOrganizationPatch {
   billTermDays?: number;
   /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
   customersPayByTransfer?: boolean | null;
+  /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY): the business's address, only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
+  address?: OrganizationAddressColumns;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -378,6 +383,8 @@ export interface OrganizationRepository {
     preset: readonly ExpenseCategoryInput[] | null,
     at: Date,
     audit: UpdateOwnedProfileAudit,
+    /** MUT-1962 (ADR-554): the owners' copy written onto the issuer details in the same transaction (when they exist). */
+    issuerCopy?: IssuerIdentityCopy,
   ): Promise<UpdateOwnedOrganizationResult>;
   /** What a type change would do right now (the preview). */
   typeChangeImpact(id: string): Promise<ProfileTypeChange>;
@@ -4107,8 +4114,16 @@ export interface LedgerStore {
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
   issuing: IssuingRepository;
+  /** MUT-1599 (epic MUT-1586): internal notes on issued documents; session only, never read by anything that leaves MTB3A. */
+  documentNotes: IssuedDocumentNoteRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
+  /**
+   * MUT-1970 (ADR-557): the partner outbox. Every change to a profile's business identity moves its version and records
+   * one `business_identity.changed` per CONNECTED partner app, in the writer's own transaction; the apps pull them.
+   * Read on the store beneath the guard (the partner door has no person).
+   */
+  partnerEvents: PartnerEventRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -8186,11 +8201,77 @@ export interface IssueDocumentInput {
 /** MUT-711 (ADR-273): API = requested by MTB3A (MUT-572); MANUAL = requested by hand on the Tax Authority site. */
 export type AllocationSource = 'API' | 'MANUAL';
 
+/** MUT-924 (ADR-552): where a clearance came from; DERIVED = backfilled from a document's allocation number when its own source is unknown. */
+export type ClearanceSource = AllocationSource | 'DERIVED';
+
+/** MUT-924 (ADR-552): the tax authority's clearance of an issued document, INSERT-only; one per document and kind. */
+export interface IssuedDocumentClearanceRecord {
+  id: string;
+  organizationId: string;
+  documentId: string;
+  /** The country of the pack that cleared it. */
+  jurisdiction: string;
+  /** The pack's `clearance.kind` (Israel: IL_ALLOCATION). */
+  kind: string;
+  /** What the authority returned (Israel: the nine-digit allocation number). */
+  reference: string;
+  source: ClearanceSource;
+  createdAt: Date;
+}
+
+/** MUT-1953 (ADR-556): an allocation number the Tax Authority granted for one issue request, kept before the issue's transaction. */
+export interface AllocationGrantRecord {
+  id: string;
+  organizationId: string;
+  requestKey: string;
+  invoiceId: string;
+  docType: string;
+  /** The document number the approval was asked for. */
+  documentNumber: number;
+  /** The granted number (last nine digits). */
+  number: string;
+  createdAt: Date;
+}
+export type AllocationGrantInput = Omit<AllocationGrantRecord, 'id' | 'createdAt'>;
+
+/**
+ * MUT-1952 (ADR-560): an issue the Tax Authority held for its allocation number. `HELD` waits for a decision;
+ * `REVIEW_REQUESTED` (the Tax Authority was asked for a hearing) still waits; `CONTINUE_APPROVED` (the accountant allowed issuing
+ * without a number) lets the owner's issue through; `CANCELLED` and `ISSUED` are final.
+ */
+export const ALLOCATION_HOLD_STATUSES = ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED', 'CANCELLED', 'ISSUED'] as const;
+export type AllocationHoldStatus = (typeof ALLOCATION_HOLD_STATUSES)[number];
+/** The ones still open: a decision or an issue is due. */
+export const OPEN_ALLOCATION_HOLD_STATUSES: readonly AllocationHoldStatus[] = ['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED'];
+
+export interface AllocationHoldRecord {
+  id: string;
+  organizationId: string;
+  /** The held issue's Idempotency-Key: `heldKey` on the refusal. */
+  requestKey: string;
+  docType: string;
+  currency: string;
+  documentDate: string;
+  grossMinor: bigint;
+  customerName: string | null;
+  /** The Tax Authority's own message (Hebrew or English, untranslated). Shown behind "Show original error"; never logged. */
+  message: string | null;
+  status: AllocationHoldStatus;
+  requestedByUserId: string | null;
+  decidedByUserId: string | null;
+  decidedVia: 'OWNER' | 'ACCOUNTANT' | null;
+  decidedAt: Date | null;
+  createdAt: Date;
+}
+export type AllocationHoldInput = Omit<AllocationHoldRecord, 'id' | 'createdAt' | 'status' | 'decidedByUserId' | 'decidedVia' | 'decidedAt'>;
+
 /** MUT-572: what asking for an allocation number came to. `allocated` carries the 9 digits printed on the document. */
 export type AllocationOutcome =
   | { kind: 'allocated'; number: string; source: AllocationSource }
   /** MUT-711: a manual number was requested for another document number; the next one is now `next`. */
   | { kind: 'number_moved'; requestedFor: number; next: number }
+  /** MUT-1953: the Tax Authority already granted a number for this request, for another document number than this retry would take. */
+  | { kind: 'grant_number_moved'; grantedFor: number; next: number }
   /** The Tax Authority held the number: the person picks one of the four choices (InvoiceDecision). */
   | { kind: 'held'; message: string | null }
   /** The request was refused for its content (fix and send again). */
@@ -8275,7 +8356,71 @@ export interface IssuedNumberGap {
   missing: number[];
 }
 
+/** MUT-875: a page of `inRangePage`; see there. */
+export interface IssuedRangePageQuery {
+  from: IsoDate;
+  to: IsoDate;
+  docType: IssuedDocType;
+  by: 'number' | 'date';
+  after: { documentDate: IsoDate; number: number } | null;
+  limit: number;
+}
+
+/**
+ * MUT-1962 (ADR-554): one business profile with issuer details, as the drift count (and MUT-1963's reconcile) reads it:
+ * the issuer's identity columns, the tax identity row (null when none) and the profile's address columns.
+ */
+export interface IssuerIdentityRow {
+  organizationId: string;
+  /** A business profile (only these are checked; a page keeps the others so its length says whether more follow). */
+  business: boolean;
+  issuer: Pick<IssuerDetailsRecord, 'legalName' | 'dealerType' | 'vatId' | 'address' | 'city' | 'country' | 'updatedAt'>;
+  identity: TaxIdentityRecord | null;
+  address: OrganizationAddressColumns;
+  /** MUT-1963: the profile's latest issued document (by `issuedAt`): when, and the issuer snapshot it printed. Null: none. */
+  latest: { issuedAt: Date; printed: JsonObject } | null;
+}
+
+/** MUT-1963 (ADR-554 d7): one profile's reconcile, written in one transaction. */
+export interface IdentityReconcileWrite {
+  /** The tax identity's new plain values (and the sealed ID when it changes), at `expectedVersion` (null: create). No `fieldChanges` stamp. */
+  identity: { values: TaxIdentityPlainValues; sealed?: SealedIdNumber; expectedVersion: number | null } | null;
+  /** The profile's new address columns. */
+  address: OrganizationAddressColumns | null;
+  /** The owners' copy onto the issuer details (the fields that differ). */
+  copy: IssuerIdentityCopy;
+}
+
 export interface IssuingRepository {
+  /**
+   * MUT-1962 (ADR-554): profiles with issuer details, by profile id after `after`, at most `limit`. A job's read
+   * (the operator class): it runs beneath every guard.
+   */
+  identityRows(after: string | null, limit: number): Promise<IssuerIdentityRow[]>;
+  /** MUT-1963 (ADR-554 d7): the reconcile job's write for one profile, one transaction; `stale` when the identity moved on. Never touches issued documents. */
+  reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
+  /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
+  clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
+  /** MUT-1953 (ADR-556): the number already granted for this issue request, or null. */
+  allocationGrant(organizationId: string, requestKey: string): Promise<AllocationGrantRecord | null>;
+  /**
+   * MUT-1953: keeps a granted number on its own connection, outside any issue transaction. One per (profile, request key):
+   * a second save returns the first.
+   */
+  saveAllocationGrant(grant: AllocationGrantInput, at: Date): Promise<AllocationGrantRecord>;
+  /** MUT-1952 (ADR-560): keeps a held issue on its own connection, outside any issue transaction. One per (profile, request key): a second save returns the first. */
+  saveAllocationHold(hold: AllocationHoldInput, at: Date): Promise<AllocationHoldRecord>;
+  allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
+  /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
+  allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /**
+   * MUT-1952: moves a hold to `to` only while it is in one of `from` (one guarded statement, never read then write); the new row,
+   * or null when it was not in `from` (someone decided first) or does not exist. `decision` names who decided and when; left out (the owner's
+   * issue moving an approved hold to ISSUED) it keeps the earlier decision.
+   */
+  decideAllocationHold(input: { organizationId: string; requestKey: string; from: readonly AllocationHoldStatus[]; to: AllocationHoldStatus; decision?: { byUserId: string; via: 'OWNER' | 'ACCOUNTANT' }; at: Date }): Promise<AllocationHoldRecord | null>;
+  /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
+  orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
@@ -8344,6 +8489,12 @@ export interface IssuingRepository {
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
+  /**
+   * MUT-875 (TD-323): one page of the documents of one type dated `from`…`to`, with lines and payment lines, for the uniform
+   * file's stream. `by: 'number'` runs by number (keyset on `after.number`); `by: 'date'` by document date then number
+   * (keyset on both). `after` null starts at the beginning; a page shorter than `limit` is the last.
+   */
+  inRangePage(organizationId: string, query: IssuedRangePageQuery): Promise<IssuedDocumentRecord[]>;
   /** MUT-1170: how many documents are dated `from`…`to` (both inclusive) and were issued at or before `issuedBy` (a period download's estimate). */
   countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
@@ -8429,6 +8580,49 @@ export interface IssuingRepository {
   months(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status' | 'from' | 'to'>, options: { today: IsoDate; notSent: boolean }): Promise<IssuedMonthCount[]>;
   /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
   documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
+}
+
+// ---- MUT-1599 (epic MUT-1586): internal notes on issued documents ------------------------------------------------
+
+/** One internal note on an issued document. Never printed, sent, shared or put in a file that leaves MTB3A. */
+export interface IssuedDocumentNoteRecord {
+  id: string;
+  organizationId: string;
+  documentId: string;
+  body: string;
+  /** Null once the author's account is deleted. */
+  createdByUserId: string | null;
+  createdAt: Date;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+/** Who wrote a note change, for the audit row the store writes with it (ids only, never the body). */
+export interface NoteActor {
+  userId: string;
+  requestId: string | null;
+}
+
+/** A note an author may change: `not_found` (no such live note on that document), `not_author`, or the note after the change. */
+export type NoteChangeResult = { kind: 'not_found' } | { kind: 'not_author' } | { kind: 'changed'; note: IssuedDocumentNoteRecord };
+
+/**
+ * MUT-1599: internal notes, their own rows (not the printed `issued_documents.notes`). Each write appends its audit row
+ * (`issued_document.note_added|note_edited|note_deleted|note_restored`, ids only) in the same transaction, so the
+ * accountant's guard opens these writes alone and never `audit.append`. Only the notes routes, the store guard and the
+ * retention sweep name this port (a source-scan test holds it).
+ */
+export interface IssuedDocumentNoteRepository {
+  /** The document's live notes, oldest first. */
+  list(organizationId: string, documentId: string): Promise<IssuedDocumentNoteRecord[]>;
+  /** Adds a note; the same `requestKey` on the same document returns the note it added (`created` false). */
+  add(organizationId: string, documentId: string, note: { body: string; requestKey: string }, actor: NoteActor, at: Date): Promise<{ note: IssuedDocumentNoteRecord; created: boolean }>;
+  /** The author's own live note gets a new body and `editedAt`. */
+  edit(organizationId: string, documentId: string, noteId: string, body: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
+  /** The author's own live note is soft-deleted (`deletedAt`). */
+  remove(organizationId: string, documentId: string, noteId: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
+  /** The author's own deleted note comes back (Undo); `not_found` when it isn't deleted. */
+  restore(organizationId: string, documentId: string, noteId: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
 }
 
 export interface NotForInvoiceItem {
@@ -10592,6 +10786,35 @@ export interface PayrollFileRecord extends ScanState {
 }
 
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
+
+/** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
+export type PartnerEventType = 'business_identity.changed';
+
+export interface PartnerEventRecord {
+  /** Orders the feed, per server; an app keeps the last one it handled. */
+  seq: number;
+  provider: IntegrationProvider;
+  integrationId: string;
+  organizationId: string;
+  type: PartnerEventType;
+  /** The business identity's version the change produced. */
+  version: number;
+  createdAt: Date;
+  /** When the app read past it (its cursor moved beyond `seq`); null while undelivered. */
+  deliveredAt: Date | null;
+}
+
+export interface PartnerEventRepository {
+  /** The profile's business identity version: 0 until its first change. */
+  businessIdentityVersion(organizationId: string): Promise<number>;
+  /**
+   * One app's feed: its events after `afterSeq`, oldest first, for connections still CONNECTED. The cursor is the
+   * acknowledgement: every event of that app at or before `afterSeq` is stamped delivered at `at` (at least once).
+   */
+  feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
+  /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
+  laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
+}
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
 

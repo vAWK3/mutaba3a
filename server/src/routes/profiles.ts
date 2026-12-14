@@ -1,4 +1,7 @@
 import { answerAtSetup, planSetupAnswer } from '../tax-identity/service.js';
+import { assertTwoFactor } from '../auth/two-factor-flow.js';
+import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
+import { addressColumnsFor } from '../organization-address.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -93,6 +96,19 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   /** How many people own the profile (the preview's early answer; PATCH decides under the row lock). */
   async function ownerCount(organization: Organization): Promise<number> {
     return (await store.memberships.listOwnersOf([organization.id])).filter((e) => canCoOwn(organization) || e.userId === profileOwnerOf(organization)).length;
+  }
+
+  /**
+   * MUT-1962 (ADR-554): the address is the profile's (Business details); the issuer details take it in the same write.
+   * 422 FEATURE_OFF while ONE_BUSINESS_IDENTITY is off. Once invoicing is set up, a change to the printed address needs
+   * the second sign-in step, as PUT /v1/issuer does.
+   */
+  async function addressCopy(c: Context<AppEnv>, organization: Organization, address: { line1: string; city: string } | undefined): Promise<IssuerIdentityCopy | undefined> {
+    if (address === undefined) return undefined;
+    if (!c.get('oneBusinessIdentity')) throw new ApiError('VALIDATION_FAILED', 'The business address is not available yet', { reason: 'FEATURE_OFF', field: 'address' });
+    const copy: IssuerIdentityCopy = { address: address.line1, city: address.city };
+    if (copyChanges(await store.issuing.getIssuer(organization.id), copy).length > 0) await assertTwoFactor(c, store);
+    return copy;
   }
 
   /** The built-in personal profile is always PERSONAL (eng review D2): PATCH refuses to retype it, and the preview of that change says the same. */
@@ -191,6 +207,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
       const current = await ownedBy(user, c.req.valid('param').profileId);
       assertRetypable(current, body.type);
+      const issuerCopy = await addressCopy(c, current, body.address);
       const target = body.type ? presetFor({ writerOfRecord: null, profileType: body.type }, user.locale) : null;
       const now = c.get('now')();
       const result = await store.organizations.updateOwned(
@@ -204,16 +221,18 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           ...(body.issuesInvoicesElsewhere !== undefined ? { issuesInvoicesElsewhere: body.issuesInvoicesElsewhere } : {}),
           ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}),
           ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}),
+          ...(body.address !== undefined ? { address: addressColumnsFor({ ...body.address, postalCode: body.address.postalCode ?? null }) } : {}),
         },
         target?.categories ?? null,
         now,
         // Audited inside the same transaction (qa-reconcile D3), the type change with what it removed (D4).
         { actorId: user.id, requestId: c.get('requestId'), fields: Object.keys(body), preset: target ? { name: target.preset, locale: user.locale } : null },
+        issuerCopy,
       );
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
-      if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
+      if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : body.address !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a business address', { reason: 'NOT_BUSINESS' }) : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;

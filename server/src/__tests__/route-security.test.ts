@@ -217,6 +217,10 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/tax-authority/connect',
   'DELETE /v1/issuing/tax-authority',
   'POST /v1/issuing/allocation-decisions',
+  'GET /v1/issuing/allocation-holds',
+  // MUT-574: checking a received allocation number (a draft, or a saved expense).
+  'POST /v1/allocation-numbers/check',
+  'POST /v1/expenses/{expenseId}/allocation-check',
   'GET /v1/issuing/settings',
   'PUT /v1/issuing/starting-numbers/{docType}',
   'GET /v1/issuing/gaps',
@@ -238,6 +242,12 @@ const ISSUING_OPERATIONS = [
   // MUT-1641: the status chips' counts and a document's log.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  // MUT-1599: internal notes (a person's session only; never Malafat's delegated token or a key).
+  'GET /v1/issued-documents/{documentId}/notes',
+  'POST /v1/issued-documents/{documentId}/notes',
+  'PATCH /v1/issued-documents/{documentId}/notes/{noteId}',
+  'DELETE /v1/issued-documents/{documentId}/notes/{noteId}',
+  'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore',
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',
@@ -329,6 +339,9 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
+  // MUT-1952 (ADR-560): the accountant's decision on a held allocation number.
+  'GET /v1/clients/{profileId}/allocation-holds',
+  'POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision',
   'GET /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts',
   // MUT-980 (epic MUT-977): the accountant's message templates, the office name and the preview.
   'GET /v1/clients/message-templates',
@@ -559,6 +572,8 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/provisioned-accounts',
   // MUT-1108: Operator › Pilot ending.
   'GET /v1/operator/pilot-ending',
+  // MUT-1953: Operator > Allocation orphans.
+  'GET /v1/operator/allocation-orphans',
   // MUT-735: Operator › Usage.
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',

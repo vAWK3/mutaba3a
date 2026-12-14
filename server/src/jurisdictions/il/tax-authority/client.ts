@@ -108,19 +108,85 @@ export interface FileStatusItem {
 
 export type FileStatusAnswer = { kind: 'statuses'; items: FileStatusItem[] } | { kind: 'unauthorized' } | { kind: 'unavailable' };
 
+/** A held invoice's choice (InvoiceDecisionApi): who decides is required, as on the Approval (sandbox error 446). */
+export interface DecisionRequest {
+  invoiceId: string;
+  vatNumber: number;
+  accountingSoftwareNumber: number;
+  userName: string;
+}
+
+/** `message` is the plain text it answers with; `errors` are its coded refusals (empty when accepted). */
+export interface DecisionAnswer {
+  ok: boolean;
+  message: string | null;
+  errors: Extract<ApprovalAnswer, { kind: 'refused' }>['errors'];
+}
+
+/** MUT-574: ask the Invoice Information service about an allocation number. The profile is the customer. */
+export interface InvoiceDetailsRequest {
+  customerVatNumber: number;
+  /** The full number or its 9 rightmost digits. */
+  confirmationNumber: string;
+  /** The supplier's VAT number: v1 wants it only when it asks again; v2 always. */
+  vatNumber?: number;
+}
+
+/** What the Tax Authority reports for an allocation number (shekels; null where it said nothing). */
+export interface ReportedInvoice {
+  invoiceType: number | null;
+  vatNumber: number | null;
+  referenceNumber: string | null;
+  customerVatNumber: number | null;
+  customerName: string | null;
+  invoiceDate: string | null;
+  amountBeforeDiscount: number | null;
+  discount: number | null;
+  paymentAmount: number | null;
+  vatAmount: number | null;
+  paymentAmountIncludingVat: number | null;
+}
+
+/** `message` is the service's own short text (never a token), kept for the log and the live check. */
+export type InvoiceDetailsAnswer =
+  | { kind: 'found'; invoice: ReportedInvoice }
+  | { kind: 'needs_supplier' }
+  | { kind: 'not_found'; status: number; message: string | null }
+  | { kind: 'unauthorized' }
+  | { kind: 'unavailable'; status: number | null; message: string | null };
+
+export interface ConfirmationNumberRequest {
+  customerVatNumber: number;
+  vatNumber: number;
+  paymentAmount: number;
+  vatAmount: number;
+  invoiceDate: string;
+  invoiceReferenceNumber: string;
+}
+
+export type ConfirmationNumberAnswer =
+  | { kind: 'found'; confirmationNumber: string }
+  | { kind: 'not_found'; status: number; message: string | null }
+  | { kind: 'unauthorized' }
+  | { kind: 'unavailable'; status: number | null; message: string | null };
+
 export interface TaxAuthorityClient {
   readonly environment: string;
   authorizeUrl(state: string): string;
   exchangeCode(code: string): Promise<TaxAuthorityTokens>;
   refresh(refreshToken: string): Promise<TaxAuthorityTokens>;
   approve(accessToken: string, request: ApprovalRequest): Promise<ApprovalAnswer>;
-  decide(accessToken: string, choice: DecisionChoice, request: { invoiceId: string; vatNumber: number; accountingSoftwareNumber: number }): Promise<{ ok: boolean; message: string | null }>;
+  decide(accessToken: string, choice: DecisionChoice, request: DecisionRequest): Promise<DecisionAnswer>;
   /** MUT-1321: the links to upload a period's INI and BKM files. */
   uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer>;
   /** MUT-1321: start the resumable upload for one link and send the bytes in the guide's chunks. */
   uploadFile(link: UploadLink, bytes: Uint8Array): Promise<UploadAnswer>;
   /** MUT-1321: where each uploaded file stands. */
   fileStatus(accessToken: string, fileUniqueIds: readonly string[]): Promise<FileStatusAnswer>;
+  /** MUT-574: an allocation number's invoice (Invoice Information, `/details`). */
+  invoiceDetails(accessToken: string, request: InvoiceDetailsRequest): Promise<InvoiceDetailsAnswer>;
+  /** MUT-574: the allocation number of an invoice given its details (`/confirmationNumber`). */
+  confirmationNumberFor(accessToken: string, request: ConfirmationNumberRequest): Promise<ConfirmationNumberAnswer>;
 }
 
 export class TaxAuthorityError extends Error {
@@ -146,7 +212,12 @@ export interface TaxAuthorityClientOptions {
   scope: string;
   timeoutMs: number;
   fetch?: typeof fetch;
+  /** MUT-574: the Invoice Information service's path under `baseUrl`; v1 is what the sandbox app is subscribed to. */
+  invoiceInformationPath?: string;
 }
+
+/** MUT-574: v1 is the sandbox app's subscription (Basel, 2026-12-13); v2 is a path change, the client reads both shapes. */
+export const DEFAULT_INVOICE_INFORMATION_PATH = '/invoice-information/v1';
 
 /**
  * The Tax Authority holds an invoice by answering without a number; its codes for "held" are not in the published
@@ -154,7 +225,9 @@ export interface TaxAuthorityClientOptions {
  * these codes is read as held; anything else as refused (fix and send again).
  */
 // 460 "Invoice not approved" (param vat_number): the sandbox's held dealer 777777723 answers it (live check, 2026-11-22).
-export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460]);
+// 461 "The unapproved invoice exists. No decision was sent" (param invoice_id): the sandbox's dealer 777777731 answers it on the first
+// request and on a retry, so it is the same held state with the choices offered (live check, 2026-12-13).
+export const HELD_ERROR_CODES: ReadonlySet<number> = new Set<number>([460, 461]);
 
 const DECISION_PATH: Record<DecisionChoice, string> = { CANCEL: 'Cancel', CONTINUE: 'Continue', FURTHER_OBJECTION: 'FurtherObjection' };
 
@@ -207,14 +280,16 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
     return { kind: 'refused', errors };
   }
 
-  async decide(accessToken: string, choice: DecisionChoice, request: { invoiceId: string; vatNumber: number; accountingSoftwareNumber: number }) {
+  async decide(accessToken: string, choice: DecisionChoice, request: DecisionRequest): Promise<DecisionAnswer> {
     const response = await this.send(`${this.options.baseUrl}/InvoiceDecisionApi/v1/${DECISION_PATH[choice]}`, accessToken, {
-      invoice_id: request.invoiceId,
+      invoice_id: request.invoiceId.slice(0, 50),
       vat_number: request.vatNumber,
       accounting_software_number: request.accountingSoftwareNumber,
+      // Error 446 (sandbox, 2026-12-13): one of user_id or user_name is required, as on the Approval.
+      user_name: request.userName.slice(0, 25),
     });
     const answer = (await response.json().catch(() => null)) as { message?: unknown } | null;
-    return { ok: response.ok, message: typeof answer?.message === 'string' ? answer.message : null };
+    return { ok: response.ok, message: typeof answer?.message === 'string' ? answer.message : null, errors: errorsOf(answer?.message) };
   }
 
   async uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer> {
@@ -277,6 +352,66 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
     return { kind: 'statuses', items: answer.map(fileStatusOf) };
   }
 
+  async invoiceDetails(accessToken: string, request: InvoiceDetailsRequest): Promise<InvoiceDetailsAnswer> {
+    const v2 = this.invoiceInformationIsV2();
+    const body = v2
+      ? { customer_vat_number: request.customerVatNumber, confirmation_number: request.confirmationNumber.slice(0, 30), ...(request.vatNumber !== undefined ? { vat_number: request.vatNumber } : {}) }
+      : { Customer_VAT_Number: request.customerVatNumber, Confirmation_Number: request.confirmationNumber.slice(0, 30), ...(request.vatNumber !== undefined ? { Vat_Number: request.vatNumber } : {}) };
+    const reached = await this.invoiceInformation('/details', accessToken, body);
+    if (reached.kind !== 'answered') return reached;
+    const { status, answer } = reached;
+    const message = field(answer, 'message');
+    if (status === 200) {
+      const list = Array.isArray(message) ? message : message && typeof message === 'object' ? [message] : [];
+      if (list.length === 1) return { kind: 'found', invoice: reportedOf(list[0]) };
+      // "OK / For correct information please send VAT number." (v1): ask again with the supplier's number.
+      if (typeof message === 'string' && /vat number/i.test(message)) return { kind: 'needs_supplier' };
+      return { kind: 'not_found', status, message: typeof message === 'string' ? message : null };
+    }
+    return { kind: 'not_found', status, message: typeof message === 'string' ? message : null };
+  }
+
+  async confirmationNumberFor(accessToken: string, request: ConfirmationNumberRequest): Promise<ConfirmationNumberAnswer> {
+    const v2 = this.invoiceInformationIsV2();
+    const r = request;
+    const body = v2
+      ? { customer_vat_number: r.customerVatNumber, vat_number: r.vatNumber, payment_amount: r.paymentAmount, vat_amount: r.vatAmount, invoice_date: r.invoiceDate, invoice_reference_number: r.invoiceReferenceNumber.slice(0, 20) }
+      : { Customer_VAT_Number: r.customerVatNumber, Vat_Number: r.vatNumber, Payment_Amount: r.paymentAmount, VAT_Amount: r.vatAmount, Invoice_Date: r.invoiceDate, Invoice_Reference_Number: r.invoiceReferenceNumber.slice(0, 20) };
+    const reached = await this.invoiceInformation('/confirmationNumber', accessToken, body);
+    if (reached.kind !== 'answered') return reached;
+    const { status, answer } = reached;
+    const number = field(answer, 'confirmation_number');
+    const message = field(answer, 'message');
+    if (status === 200 && typeof number === 'string' && /^\d{9,}$/.test(number)) return { kind: 'found', confirmationNumber: number };
+    return { kind: 'not_found', status, message: typeof message === 'string' ? message : null };
+  }
+
+  private invoiceInformationIsV2(): boolean {
+    return /\/v2\/?$/.test(this.options.invoiceInformationPath ?? DEFAULT_INVOICE_INFORMATION_PATH);
+  }
+
+  /** One Invoice Information call: the transport and auth outcomes here, the answer's meaning with the caller. */
+  private async invoiceInformation(
+    endpoint: string,
+    accessToken: string,
+    body: unknown,
+  ): Promise<{ kind: 'answered'; status: number; answer: unknown } | { kind: 'unauthorized' } | { kind: 'unavailable'; status: number | null; message: string | null }> {
+    const base = `${this.options.baseUrl}${(this.options.invoiceInformationPath ?? DEFAULT_INVOICE_INFORMATION_PATH).replace(/\/+$/, '')}`;
+    let response: Response;
+    try {
+      response = await this.send(`${base}${endpoint}`, accessToken, body);
+    } catch {
+      return { kind: 'unavailable', status: null, message: null };
+    }
+    if (response.status === 401 || response.status === 403) return { kind: 'unauthorized' };
+    const answer = (await response.json().catch(() => null)) as unknown;
+    if (response.status === 406 || response.status >= 500) {
+      const message = field(answer, 'message');
+      return { kind: 'unavailable', status: response.status, message: typeof message === 'string' ? message.slice(0, 200) : null };
+    }
+    return { kind: 'answered', status: response.status, answer };
+  }
+
   private async send(url: string, accessToken: string, body: unknown): Promise<Response> {
     return this.fetcher(url, {
       method: 'POST',
@@ -313,6 +448,38 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
       consentedOn: consented && !Number.isNaN(consented.getTime()) ? consented : null,
     };
   }
+}
+
+/** A field by its name in any casing (v1 PascalCase, v2 snake_case). */
+function field(raw: unknown, name: string): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) if (key.toLowerCase() === wanted) return value;
+  return undefined;
+}
+
+function reportedOf(raw: unknown): ReportedInvoice {
+  const num = (name: string) => {
+    const v = field(raw, name);
+    return typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+  };
+  const str = (name: string) => {
+    const v = field(raw, name);
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : typeof v === 'number' ? String(v) : null;
+  };
+  return {
+    invoiceType: num('invoice_type'),
+    vatNumber: num('vat_number'),
+    referenceNumber: str('invoice_reference_number'),
+    customerVatNumber: num('customer_vat_number'),
+    customerName: str('customer_name'),
+    invoiceDate: str('invoice_date')?.slice(0, 10) ?? null,
+    amountBeforeDiscount: num('amount_before_discount'),
+    discount: num('discount'),
+    paymentAmount: num('payment_amount'),
+    vatAmount: num('vat_amount'),
+    paymentAmountIncludingVat: num('payment_amount_including_vat'),
+  };
 }
 
 function uploadLinkOf(raw: unknown): UploadLink[] {

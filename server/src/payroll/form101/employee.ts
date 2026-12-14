@@ -43,7 +43,7 @@ export interface Form101EmployeeOptions {
   storage: AttachmentStorage | null;
   uploadTtlSeconds: number;
   events: Form101Events;
-  /** The portal's host for the WebOTP line (`@app.mtb3a.com #123456`); null leaves it out. */
+  /** The portal's host for the WebOTP line (`@<portal host> #123456`); null leaves it out. */
   portalHost: string | null;
 }
 

@@ -280,12 +280,12 @@ variable "min_instances" {
 }
 
 variable "max_instances" {
-  description = "Cloud Run maximum instances. Stays at 1 until TD-017 (shared rate-limit store) is resolved: the per-key limiter is in-process, so N instances would allow N × RATE_LIMIT_PER_MINUTE."
+  description = "Cloud Run maximum instances. MUT-872 (ADR-550): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word: sign-in lockout counters (SignInThrottle) and the in-process timers (TD-215) are per instance, and 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
   type        = number
   default     = 1
   validation {
-    condition     = var.max_instances >= 1 && var.max_instances <= 1
-    error_message = "max_instances must stay 1 until TD-017 is resolved; raise this validation together with the shared rate limiter."
+    condition     = var.max_instances >= 1 && var.max_instances <= 10
+    error_message = "max_instances must be between 1 and 10 (MUT-872: rate limits are shared in Upstash; the database connection precondition in main.tf is the real ceiling)."
   }
 }
 
@@ -766,6 +766,12 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "one_business_identity" {
+  description = "MUT-1962 (MUT-1949, ADR-554): sets ONE_BUSINESS_IDENTITY=true: `one_business_identity` in /v1/me features; Business details own the legal name, business type and printed number, the profile owns its address (PATCH /v1/profiles takes it); the issuer details hold a copy the server writes in the owner's transaction; PUT /v1/issuer writes through to the owners; the setup read carries `identity`; the daily drift job runs. Needs client_identity. No migration. false (default) = none of it. Turn on only after the reconcile job (MUT-1963) has run (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool
@@ -1085,6 +1091,12 @@ variable "store_links_file" {
 
 variable "mthool_service_token_secret" {
   description = "MUT-1881 (ADR-547): the id of the EXISTING Secret Manager secret holding Mthool's service token (production: mthool-service-token, created by hand, not by Terraform). Set, it is read as data, the API's service account may access it, and it reaches Cloud Run as MTHOOL_SERVICE_TOKEN, opening /partner/v1/MTHOOL/*. Empty (default) = no token mounted, the Mthool door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
+variable "malafat_service_token_secret" {
+  description = "MUT-1970 (ADR-557): the id of the EXISTING Secret Manager secret holding Malafat's service token (production: malafat-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as MALAFAT_SERVICE_TOKEN, opening /partner/v1/MALAFAT/* (the business identity feed). Empty (default) = no token mounted, the Malafat door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
   type        = string
   default     = ""
 }

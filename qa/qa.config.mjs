@@ -22,6 +22,13 @@ export const QA_SENTRY_DSN = 'https://00000000000000000000000000000000@o45120298
  * request to either service locally, and the dummy key and DSN are never a real project's.
  */
 const TELEMETRY_OFF = { SENTRY_ENABLED: 'false', POSTHOG_ENABLED: 'false' };
+/**
+ * MUT-1950: every local API this config starts (qa/support/selfservice-live.mjs, billing-live.mjs) begins with
+ * production's flags (server/.env.prod-flags, generated from production.tfvars; external services on their local
+ * fakes) plus server/.env.next-release-flags (QA_NEXT_RELEASE=1), under the values its env block sets by hand. The API
+ * prints "flags match production" or the differences at startup. Telemetry stays off whatever production says.
+ * The portal's VITE_* flags follow the same source: see INFRA.md "Local flags mirror production".
+ */
 const TELEMETRY_CHECKED_LOCALLY = { SENTRY_ENABLED: 'true', POSTHOG_ENABLED: 'true' };
 
 // Heap cap for the QA dev servers. Node's default lets each one grow to ~4 GB, and a long recorded run

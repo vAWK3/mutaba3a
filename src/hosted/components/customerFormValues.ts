@@ -34,6 +34,12 @@ export const customerFormOf = (c: Customer): CustomerFormValues => ({
   originalCountry: formCountryOf(c.country),
 });
 
+/**
+ * MUT-1958: the form shows the home country (Israel) as the empty option. Where the country field is shown, the person
+ * saw Israel, so the save says IL; sending nothing or null left the client "with no country", and the issue drawer asked.
+ */
+export const withHomeCountry = (values: CustomerFormValues, home: string): CustomerFormValues => (values.country === '' ? { ...values, country: home } : values);
+
 /** What the form saves: kind, the cleaned fields (empty = cleared), and the contact only on a business. */
 export function customerBodyOf(values: CustomerFormValues, number: string | null) {
   return {
@@ -46,5 +52,20 @@ export function customerBodyOf(values: CustomerFormValues, number: string | null
     contactName: values.kind === 'BUSINESS' ? values.contactName.trim() || null : null,
     ...(values.country !== values.originalCountry ? { country: values.country || null } : {}),
   };
+}
+
+/** MUT-1967 (MUT-1951 D3): the documents a business usually receives; the issue flow's new client starts on Business for them. */
+const BUSINESS_FIRST_DOCS: readonly string[] = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'];
+
+/**
+ * MUT-1967: the issue flow's Add client starts from what was typed in the client field: nine digits are the number (a
+ * business; the registry fills the rest), anything else the name. A tax invoice or invoice-receipt starts on Business,
+ * other documents on Person (today's default).
+ */
+export function issueClientInitial(typed: string, docType: string): CustomerFormValues {
+  const text = typed.trim();
+  const digits = text.replace(/[\s-]/g, '');
+  if (/^\d{9}$/.test(digits)) return { ...emptyCustomerForm(), kind: 'BUSINESS', taxId: digits };
+  return { ...emptyCustomerForm(), kind: BUSINESS_FIRST_DOCS.includes(docType) ? 'BUSINESS' : 'PERSON', name: text };
 }
 

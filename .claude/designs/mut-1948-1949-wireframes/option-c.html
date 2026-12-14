@@ -1,0 +1,593 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1948 Business Details C</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a control bar, a stage with the desktop portal frame beside the phone frame, then notes, the /apple-design table and the copy deck. Tokens are MTB3A Brand v2 (theme.css roles). */
+:root{
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#5E566F;
+  --primary:#795DBA; --primary-solid:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --butter:#F6E8B3; --butter-ink:#67450A; --rose:#FFCED5; --rose-ink:#742B35;
+  --border-strong:#C9C2D6; --overlay:rgba(60,45,90,.40); --shadow:0 12px 40px rgba(60,45,90,.18); --hot:#795DBA; --bezel:#17121f;
+  --font:"IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif; --mono:"IBM Plex Mono","IBM Plex Sans Hebrew",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --butter:#57451E; --butter-ink:#F0DE99; --rose:#62313A; --rose-ink:#FFC2CB;
+    --border-strong:#5E5570; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5); --hot:#BCA9F7; --bezel:#000; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-solid:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --butter:#57451E; --butter-ink:#F0DE99; --rose:#62313A; --rose-ink:#FFC2CB;
+  --border-strong:#5E5570; --overlay:rgba(10,6,18,.60); --shadow:0 12px 40px rgba(0,0,0,.5); --hot:#BCA9F7; --bezel:#000; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 var(--font);overflow-x:hidden}
+button{font:inherit;color:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.wrap{max-width:1640px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
+.ctl h1{font-size:20px;margin:0;margin-inline-end:auto;font-weight:700;text-wrap:balance}
+.ctl h1 small{font-weight:400;color:var(--ink2);font-size:13px;margin-inline-start:8px}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grp>span{font-size:13px;color:var(--ink2)}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.seg button:focus-visible,.steps button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:12px;display:grid;gap:4px}
+.thesis .meta{font-size:13px;color:var(--ink2)}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;font-size:12px;padding:1px 10px;margin-inline-start:8px;font-weight:600}
+.draft{display:inline-block;background:var(--butter);color:var(--butter-ink);border-radius:999px;font-size:12px;padding:1px 10px;font-weight:600}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.steps button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:44px;text-align:start}
+.steps button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media (max-width:1200px){.stage{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;min-width:0}
+figcaption{font-size:13px;color:var(--ink2);margin-bottom:6px}
+.fw{position:relative;width:100%;overflow:hidden}
+.fi{position:absolute;top:0;left:0;transform-origin:top left}
+.notes{margin-top:18px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.notes section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-width:0}
+.notes h2{font-size:16px;margin:0 0 6px}
+.notes ul{margin:0;padding-inline-start:18px;font-size:14px}
+.notes li{margin:3px 0}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-top:18px}
+.tbl table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+.tbl th,.tbl td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font-weight:600;color:var(--ink2);font-size:13px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.good{color:var(--mint-ink)}
+h2.sh{font-size:17px;margin:24px 0 0}
+/* ---------- inside frames ---------- */
+.frame{background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-size:15px}
+.ico{display:inline-flex;align-items:center;justify-content:center;border:1px dashed currentColor;border-radius:6px;font-size:9px;line-height:1.1;padding:1px 3px;opacity:.75;white-space:nowrap;vertical-align:middle;font-family:var(--mono)}
+.hot{outline:2px dashed var(--hot);outline-offset:3px;animation:hotp 1.6s ease-in-out infinite}
+@keyframes hotp{50%{outline-color:transparent}}
+@media (prefers-reduced-motion: reduce){.hot{animation:none}}
+.btn{border:0;border-radius:999px;padding:0 18px;min-height:44px;font-weight:600;background:var(--primary-solid);color:var(--on-primary);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sec{background:transparent;border:1px solid var(--border-strong);color:var(--ink)}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.45}
+.lnk{color:var(--primary-solid);font-weight:600;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+:root[data-theme="dark"] .lnk{color:var(--primary)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .lnk{color:var(--primary)}}
+.muted{color:var(--ink2);font-size:13px}
+.fld{display:grid;gap:4px;margin-bottom:12px;min-width:0}
+.fld label{font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.inp{background:var(--field);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:8px 12px;display:flex;align-items:center;gap:8px;min-width:0}
+.inp.focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
+.inp.warn{border-color:var(--butter-ink);border-style:dashed}
+.inp.ltr{direction:ltr;justify-content:flex-end}
+[dir="ltr"] .inp.ltr{justify-content:flex-start}
+.inp .sp{flex:1}
+.inp.sel::after{content:"⌄";margin-inline-start:auto;color:var(--ink2)}
+.fld.short{max-width:220px}
+.fld.mid{max-width:340px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:0 12px}
+.err{font-size:12px;color:var(--rose-ink)}
+.mark{font-size:11px;font-weight:600;background:var(--lav);color:var(--lav-ink);border-radius:999px;padding:0 8px;line-height:18px}
+.sec{margin-bottom:6px}
+.sec>h4{font-size:13px;font-weight:600;color:var(--ink2);margin:14px 0 8px;letter-spacing:.02em}
+.sec:first-child>h4{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--border-strong);border-radius:999px;padding:5px 12px;font-size:14px;min-height:36px;display:inline-flex;align-items:center;background:var(--surface)}
+.chip.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.sgc{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:10px;padding:3px;gap:2px;margin-bottom:12px}
+.sgc span{text-align:center;padding:7px 2px;border-radius:8px;font-size:13px;white-space:nowrap}
+.sgc span.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14);font-weight:600}
+.sum{display:flex;gap:8px;align-items:flex-start;background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px;flex-wrap:wrap}
+.sum .t{flex:1 1 200px}
+.sum u{text-underline-offset:3px;cursor:pointer}
+.banner{display:flex;gap:8px;align-items:center;background:var(--rose);color:var(--rose-ink);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.banner .t{flex:1}
+.rg{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:6px}
+.rg .r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:44px}
+.rg .r:last-child{border-bottom:0}
+.rg .r .k{color:var(--ink2);font-size:14px}
+.rg .r .v{display:flex;gap:6px;align-items:center;font-weight:500;text-align:end;flex-wrap:wrap;justify-content:flex-end}
+.rg.edit{border-color:var(--primary);padding:12px 12px 2px}
+.rgh{display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px}
+.rgh h4{margin:0;font-size:13px;color:var(--ink2);font-weight:600}
+.tcard{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);margin-bottom:12px}
+.tcard .div{border-top:1px solid var(--line);margin:4px 0 12px}
+.miss{border:1.5px solid var(--butter-ink);border-radius:14px;padding:12px;background:color-mix(in srgb,var(--butter) 45%,var(--surface));margin-bottom:14px}
+.miss h4{margin:0 0 10px;font-size:14px;color:var(--butter-ink);display:flex;gap:6px;align-items:center}
+.idbox{display:flex;align-items:center;gap:8px}
+.idbox .num{flex:1}
+.dim{opacity:.38;filter:saturate(.6)}
+.trow{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);min-height:44px;margin-top:8px}
+.print{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px;display:grid;gap:2px}
+.print .n{font-weight:700;font-size:16px}
+.print .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.gap{border-top:1px dashed var(--butter-ink);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--butter-ink);font-size:14px}
+/* desktop */
+.desk{width:1180px;height:760px;border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.desk .topb{height:56px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:12px;font-size:14px;color:var(--ink2)}
+.pillnav{display:flex;gap:4px;background:var(--field);border-radius:999px;padding:4px}
+.pillnav span{padding:4px 12px;border-radius:999px}
+.pillnav span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.pchip{display:inline-flex;align-items:center;gap:6px;background:var(--field);border-radius:999px;padding:5px 12px;color:var(--ink);font-weight:500}
+.pchip i{width:10px;height:10px;border-radius:50%;background:#C98A5B;display:inline-block}
+.settings{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;padding:22px 28px}
+.slist .r{padding:10px 12px;border-radius:10px;font-size:14px;display:flex;justify-content:space-between}
+.slist .r.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.slist h3{margin:6px 0 14px;font-size:20px}
+.pane h2{margin:0 0 10px;font-size:22px}
+.stepper{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.stepper span{font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.stepper span.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.invgrid{display:grid;grid-template-columns:minmax(0,520px) 280px;gap:28px;align-items:start}
+.lh{border:1px solid var(--line);border-radius:6px;background:#fff;color:#2a2233;padding:16px;font-size:12px;display:grid;gap:3px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.lh .n{font-size:14px;font-weight:700}
+.lh .bar{height:6px;background:#eee;border-radius:3px;margin-top:6px}
+.ov{position:absolute;inset:0;background:var(--overlay)}
+.drawer{position:absolute;top:0;bottom:0;width:480px;background:var(--surface);display:flex;flex-direction:column;box-shadow:var(--shadow)}
+[dir="rtl"] .drawer{left:0} [dir="ltr"] .drawer{right:0}
+.drawer .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);min-height:58px}
+.drawer .hd h3{margin:0;font-size:18px;flex:1}
+.drawer .bd{flex:1;overflow:auto;padding:16px 18px;scrollbar-width:thin}
+.drawer .ft{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;justify-content:flex-end;align-items:center;background:var(--canvas)}
+.drawer .ft .sp{flex:1}
+.desk-page{padding:22px 28px}
+.desk-page .ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.desk-page .ph h2{margin:0;font-size:22px}
+.desk-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;max-width:680px}
+.desk-card .pair{grid-template-columns:repeat(2,minmax(0,240px))}
+.under{padding:18px 28px;display:grid;gap:10px}
+.under .ghost{height:44px;border-bottom:1px solid var(--line);color:var(--ink2);font-size:14px;display:flex;align-items:center}
+/* phone */
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid var(--bezel);background:var(--canvas);display:flex;flex-direction:column}
+.phone .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600}
+.phone .nav{height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:600}
+.phone .nav .t{flex:1;text-align:center;font-size:17px}
+.phone .nav .bk{min-width:70px;color:var(--primary-solid);font-size:15px;display:flex;align-items:center;gap:2px}
+.phone .ppill{display:flex;justify-content:center;margin:-4px 0 6px}
+.phone .body{padding:6px 14px 110px;display:block;flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.phone .bottom{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 26px;background:linear-gradient(transparent,var(--canvas) 30%);display:flex;gap:10px;align-items:center}
+.phone .bottom .btn{flex:1}
+.phone .fld{margin-bottom:10px}
+.phone .inp{min-height:40px}
+.phone .fld.short,.phone .fld.mid{max-width:none}
+.phone .pair{grid-template-columns:minmax(0,1fr)}
+.phone .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.phone .stp{font-size:13px;color:var(--ink2);margin:0 0 8px;display:flex;justify-content:space-between}
+.phone .sgc{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+</style>
+
+<div class="wrap">
+<div class="ctl"><h1>MUT-1948 + MUT-1949 · Business details <small>three alternatives · one pick covers both tickets</small></h1>
+<div class="grp" id="optgrp"><span>Option</span><div class="seg" id="optseg"><button type="button" data-opt="A">A · One calm form</button><button type="button" data-opt="B">B · Read first ★</button><button type="button" data-opt="C">C · Type card, missing first</button></div></div>
+<div class="grp"><span>Business type</span><div class="seg" id="typeseg"></div></div>
+<div class="grp"><span>Language</span><div class="seg"><button type="button" data-lang="ar">ع</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="he">עב</button></div></div>
+<div class="grp"><span>Theme</span><div class="seg"><button type="button" data-theme="auto">Auto</button><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div></div>
+</div>
+<div class="thesis" id="thesis"></div>
+<div class="steps" id="steps"></div>
+<p id="cap" style="margin:0 0 10px;font-size:15px"></p>
+<div class="stage">
+<figure><figcaption id="deskcap"></figcaption><div class="fw"><div class="fi" id="desk"></div></div></figure>
+<figure><figcaption id="phonecap"></figcaption><div class="fw"><div class="fi" id="phone"></div></div></figure>
+</div>
+<div class="notes" id="notes"></div>
+
+<h2 class="sh">Judged against /apple-design</h2>
+<div class="tbl"><table>
+<thead><tr><th>Principle</th><th>A · One calm form</th><th>B · Read first ★</th><th>C · Type card, missing first</th></tr></thead>
+<tbody>
+<tr><td>Focus and simplicity: one task per screen, the next step obvious</td><td>Good: one Save, every field visible</td><td class="good">Best for the hundredth visit: facts to read and copy; edit one group at a time</td><td class="good">Best on a gap: the missing fields come first, nothing else to hunt</td></tr>
+<tr><td>Progressive disclosure</td><td>Weak: every field always open, 14 to 17 controls</td><td class="good">Each group opens only when changed; empty groups open by themselves</td><td>Good: type-dependent numbers sit inside the type card</td></tr>
+<tr><td>Spatial consistency: a field stays where it was</td><td>Numbers section grows or shrinks under the type</td><td class="good">Read and edit share one row order; type change only redraws the numbers group</td><td class="good">The type card grows in place; everything below moves together, once</td></tr>
+<tr><td>Feedback: state shows only when wrong</td><td>One summary line, dashed field edge</td><td>One summary line; empty groups open</td><td>The summary is a card of the missing fields themselves</td></tr>
+<tr><td>Familiarity in this product</td><td>Like today's drawer, cleaned up</td><td class="good">Same as the phone's read-then-edit section, the accountant's Full details read view, and Invoicing step 1's done rows: one fact-row component for all three</td><td>Reuses MUT-1856's missing-fields card (<code>TaxDetailsFields</code>)</td></tr>
+<tr><td>Phone at 375 pt, Dynamic Type to the largest size</td><td>Long scroll; chips wrap to 3 rows</td><td class="good">Settings-style rows; the type is one menu row</td><td>Segmented 2×3 grid; radio list at large text (<code>AdaptiveChoice</code>)</td></tr>
+<tr><td>Size (portal · phone)</td><td>M · M</td><td>M+ · M (group edit state)</td><td>M · M</td></tr>
+</tbody></table></div>
+<p style="font-size:14px;color:var(--ink2);margin-top:10px">Recommendation: <b style="color:var(--ink)">B</b>. People open Business details to read or copy a number far more often than to change one. B shows the facts, opens only the group being changed, and uses the same fact rows in Invoicing step 1 and on the accountant's Full details page. Choose A for the smallest change from today; choose C if most visits are to fix a gap.</p>
+
+<h2 class="sh">Copy deck <span class="draft">DRAFT · Arabic for Basel or a native reviewer</span></h2>
+<div class="tbl"><table id="deck"><thead><tr><th>Key</th><th>Arabic</th><th>English</th><th>Hebrew</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+<p style="font-size:13px;color:var(--ink2)">arabic-copy-pass checker: 14 new Arabic strings, 8/8 categories clean. Second-model pass not run. Every other label in the frames is an approved string that is already in the product.</p>
+</div>
+
+<script>window.FIXED='C';</script>
+<script>
+(function(){
+var FIX = window.FIXED;
+var st = {opt:'B', step:0, type:'LICENSED', lang:'ar', theme:'auto'};
+try { var saved = JSON.parse(localStorage.getItem('mut1948-wf') || '{}'); for (var k in saved) st[k] = saved[k]; } catch (e) {}
+if (FIX) st.opt = FIX;
+function persist(){ try { localStorage.setItem('mut1948-wf', JSON.stringify(st)); } catch (e) {} }
+
+var TYPES = ['LICENSED','EXEMPT','COMPANY','PARTNERSHIP','NONPROFIT'];
+var S = {
+ ar:{dir:'rtl', title:'تفاصيل المصلحة', gName:'الاسم', gType:'نوع المصلحة', gNumbers:'الأرقام', gAddress:'العنوان',
+  legal:'الاسم القانوني', trade:'الاسم التجاري', types:{LICENSED:'مشتغل مرخّص',EXEMPT:'مشتغل معفى',COMPANY:'شركة',PARTNERSHIP:'شراكة',NONPROFIT:'جمعية'},
+  track:'مسار ضريبة الدخل', trR:'عادي', trS:'صاحب مصلحة صغيرة', act:'مجال العمل', actS:'خدمات', actL:'مهنة حرة',
+  company:'رقم الشركة (ח.פ.)', idn:'رقم الهوية', wh:'رقم ملف الخصومات', vat:'رقم ملف ضريبة القيمة المضافة', addVat:'إضافة ملف ضريبة القيمة المضافة',
+  street:'الشارع والرقم', city:'المدينة', summary:'لإصدار المستندات، أكمِل:', complete:'إكمال', edit:'تعديل', save:'حفظ', cancel:'إلغاء', show:'إظهار',
+  offline:'غير متصل', chAcc:'غيّره المحاسب', chCli:'غيّره العميل', elsewhere:'تغيّر في مكان آخر.', reload:'إعادة التحميل', needed:'مطلوب للفوترة',
+  transfer:'التحويل البنكي', transferVal:'نعم · لئومي 10 · ••4417', inv:'الفوترة', invSteps:['بيانات المصلحة','الشعار','مظهر المستندات وإعداداتها','الترقيم','سلطة الضرائب'],
+  country:'الدولة', countryVal:'إسرائيل', phoneL:'الهاتف', email:'البريد الإلكتروني', web:'الموقع الإلكتروني', phoneOrEmail:'هاتف أو بريد إلكتروني · مطلوب', next:'التالي',
+  printed:'الرقم على المستندات', fullDetails:'التفاصيل الكاملة', clientBooks:'دفاتر العملاء', sharing:'المشاركة', employees:'الموظفون', profiles:'الملفات',
+  pill:['الرئيسية','الدخل','المصاريف','الزبائن'], deskPill:['دفاتر العملاء','الرسائل','دفاتري'], stepOf:'1 من 5', profileName:'استوديو رنا'},
+ en:{dir:'ltr', title:'Business details', gName:'Name', gType:'Business type', gNumbers:'Numbers', gAddress:'Address',
+  legal:'Legal name', trade:'Trade name', types:{LICENSED:'Licensed dealer',EXEMPT:'Exempt dealer',COMPANY:'Company',PARTNERSHIP:'Partnership',NONPROFIT:'Nonprofit'},
+  track:'Income tax track', trR:'Regular', trS:'Small business', act:'Line of business', actS:'Services', actL:'Liberal profession',
+  company:'Company number (ח.פ.)', idn:'ID number (ת.ז.)', wh:'Withholding file number', vat:'VAT file number', addVat:'Add a VAT file number',
+  street:'Street and number', city:'City', summary:'To issue documents, add:', complete:'Complete', edit:'Edit', save:'Save', cancel:'Cancel', show:'Show',
+  offline:'Offline', chAcc:'Changed by your accountant', chCli:'Changed by client', elsewhere:'Changed elsewhere.', reload:'Reload', needed:'Needed to issue',
+  transfer:'Bank transfer', transferVal:'Yes · Leumi 10 · ••4417', inv:'Invoicing', invSteps:['Business details','Logo','Style and defaults','Numbering','Tax Authority'],
+  country:'Country', countryVal:'Israel', phoneL:'Phone', email:'Email', web:'Website', phoneOrEmail:'Phone or email · Required', next:'Next',
+  printed:'Number on documents', fullDetails:'Full details', clientBooks:'Client books', sharing:'Sharing', employees:'Employees', profiles:'Profiles',
+  pill:['Home','Income','Expenses','Customers'], deskPill:['Client books','Messages','My books'], stepOf:'1 of 5', profileName:'Rana Studio'},
+ he:{dir:'rtl', title:'פרטי העסק', gName:'שם', gType:'סוג העסק', gNumbers:'מספרים', gAddress:'כתובת',
+  legal:'שם משפטי', trade:'שם מסחרי', types:{LICENSED:'עוסק מורשה',EXEMPT:'עוסק פטור',COMPANY:'חברה',PARTNERSHIP:'שותפות',NONPROFIT:'עמותה'},
+  track:'מסלול מס הכנסה', trR:'רגיל', trS:'בעל עסק זעיר', act:'תחום פעילות', actS:'מתן שירותים', actL:'מקצוע חופשי',
+  company:'ח.פ.', idn:'מספר זהות', wh:'מספר תיק ניכויים', vat:'מספר תיק מע״מ', addVat:'הוספת תיק מע״מ',
+  street:'רחוב ומספר', city:'עיר', summary:'כדי להפיק מסמכים, יש להשלים:', complete:'השלמה', edit:'עריכה', save:'שמירה', cancel:'ביטול', show:'הצגה',
+  offline:'לא מחובר', chAcc:'שונה ע״י רואה החשבון', chCli:'שונה ע״י הלקוח', elsewhere:'השתנה במקום אחר.', reload:'טעינה מחדש', needed:'נדרש להפקה',
+  transfer:'העברה בנקאית', transferVal:'כן · לאומי 10 · ••4417', inv:'הפקת מסמכים', invSteps:['פרטי העסק','לוגו','סגנון וברירות מחדל','מספור','רשות המסים'],
+  country:'מדינה', countryVal:'ישראל', phoneL:'טלפון', email:'אימייל', web:'אתר', phoneOrEmail:'טלפון או אימייל · נדרש', next:'הבא',
+  printed:'המספר במסמכים', fullDetails:'פרטים מלאים', clientBooks:'כרטסות לקוחות', sharing:'שיתוף', employees:'עובדים', profiles:'פרופילים',
+  pill:['בית','הכנסות','הוצאות','לקוחות'], deskPill:['כרטסות לקוחות','הודעות','הכרטסת שלי'], stepOf:'1 מתוך 5', profileName:'סטודיו ראנה'}
+};
+var SEED = {
+ LICENSED:{ar:['رنا حداد','استوديو رنا','شارع الأنبياء 18','حيفا'],en:['Rana Haddad','Rana Studio','18 HaNevi’im St','Haifa'],he:['ראנה חדאד','סטודיו ראנה','רחוב הנביאים 18','חיפה'],track:'R',act:'L'},
+ EXEMPT:{ar:['سامر خوري','سامر للتصوير','شارع بولس السادس 41','الناصرة'],en:['Samer Khoury','Samer Photo','41 Paulus VI St','Nazareth'],he:['סאמר ח׳ורי','סאמר צילום','רחוב פאולוס השישי 41','נצרת'],track:'S',act:'S'},
+ COMPANY:{ar:['مخبز الجليل م.ض.','مخبز الجليل','شارع الحرمون 12','الناصرة'],en:['Galilee Bakery Ltd','Galilee Bakery','12 Hermon St','Nazareth'],he:['מאפיית הגליל בע״מ','מאפיית הגליל','רחוב החרמון 12','נצרת'],cn:'514783920',act:'S'},
+ PARTNERSHIP:{ar:['خوري وحداد للهندسة','خوري وحداد','شارع يافا 97','القدس'],en:['Khoury & Haddad Engineering','Khoury & Haddad','97 Jaffa Rd','Jerusalem'],he:['ח׳ורי וחדאד הנדסה','ח׳ורי וחדאד','רחוב יפו 97','ירושלים'],cn:'558201347',act:'L'},
+ NONPROFIT:{ar:['جمعية بيت الموسيقى','بيت الموسيقى','شارع عباس 22','حيفا'],en:['Beit al-Musica Association','Beit al-Musica','22 Abbas St','Haifa'],he:['עמותת בית המוסיקה','בית המוסיקה','רחוב עבאס 22','חיפה'],cn:'580412339',act:'S'}
+};
+var DEALER = function(t){ return t === 'LICENSED' || t === 'EXEMPT'; };
+var takesCompany = function(t){ return t === 'COMPANY' || t === 'NONPROFIT' || t === 'PARTNERSHIP'; };
+var takesId = function(t){ return DEALER(t) || t === 'PARTNERSHIP'; };
+var MASK = '•••••3125', WH = '937451206';
+
+var STEPS = {
+ en:['1 · Business details','2 · Missing details','3 · Accountant changed · offline','4 · Accountant’s Full details','5 · Invoicing step 1','6 · Invoicing: Complete'],
+ ar:['١ · تفاصيل المصلحة','٢ · تفاصيل ناقصة','٣ · غيّره المحاسب · غير متصل','٤ · صفحة المحاسب','٥ · الفوترة: الخطوة ١','٦ · الفوترة: إكمال']
+};
+var CAPS = {
+ en:['The owner opens Business details from the profile chip (or the profile’s settings page, same form). Change the business type above: only that type’s numbers show, in place; typed values are kept.',
+  'Issuing needs the number and the city. One line names what is missing; each name moves focus to its field. Nothing else is marked.',
+  'The accountant changed the withholding file: its mark stays until the drawer closes. The ID number shows masked with Show (an audited read). Offline: Save is off and says why in one word.',
+  'The accountant’s Full details page (ClientDetailsPage): the same form in a readable 680 px column, numbers two to a row. Phone: the save met a newer version.',
+  'Invoicing step 1 (MUT-1949): name, type, number and address come from Business details as done rows with one Edit. The step asks only the contacts. The letterhead preview reads the same identity.',
+  'The number and the city are missing. One line with Complete opens Business details over Invoicing, focus on the first gap. Saving brings the person back to step 1 with the rows done.'],
+ ar:['يفتح المالك تفاصيل المصلحة من شارة الملف (أو من صفحة إعدادات الملف، النموذج نفسه). غيّر نوع المصلحة من الأعلى: تظهر أرقام هذا النوع فقط في مكانها، وتبقى القيم المكتوبة.',
+  'يحتاج الإصدار إلى الرقم والمدينة. سطر واحد يذكر الناقص؛ كل اسم ينقل المؤشر إلى حقله. لا علامات أخرى.',
+  'غيّر المحاسب ملف الخصومات: تبقى العلامة حتى يُغلق الدرج. رقم الهوية مخفي مع «إظهار». بلا اتصال: الحفظ متوقف وكلمة واحدة تقول السبب.',
+  'صفحة التفاصيل الكاملة عند المحاسب: النموذج نفسه في عمود مقروء بعرض 680، والأرقام اثنان في الصف. الهاتف: الحفظ وجد نسخة أحدث.',
+  'الخطوة الأولى في الفوترة (MUT-1949): الاسم والنوع والرقم والعنوان تأتي من تفاصيل المصلحة صفوفًا مكتملة مع «تعديل» واحد. تسأل الخطوة عن وسائل التواصل فقط.',
+  'الرقم والمدينة ناقصان. سطر واحد مع «إكمال» يفتح تفاصيل المصلحة فوق الفوترة، والمؤشر على أول نقص. بعد الحفظ يعود الشخص إلى الخطوة الأولى.']
+};
+var THESIS = {
+ A:{t:'A · One calm form', l:'Today’s drawer, regrouped: four titled sections (Name, Business type, Numbers, Address), the type as wrapping chips, short number fields two to a row, one summary line when something is missing.', best:'Smallest change; every field visible; one Save.', cost:'Still a long form: every visit shows 14 to 17 controls even to copy one number.', learns:'Stripe and Wix business-info forms (sections with short fields).'},
+ B:{t:'B · Read first, edit a group', l:'The drawer opens as facts in four row groups, each with its own Edit. Only the group being changed becomes a form; a group with a gap opens by itself. The type is one menu row. The same fact rows are Invoicing step 1 and the accountant’s read view.', best:'Reading and copying numbers; calm; one component for three places.', cost:'A group edit state to build; filling everything on a brand-new profile takes one tap per group (empty groups open, so usually none).', learns:'iOS Settings › Apple ID, Shopify store details, Green Invoice business profile.'},
+ C:{t:'C · Type card, missing first', l:'Fields are grouped by what depends on what: the type card holds the type (segmented), its track and its own number. When issuing is blocked, a card of the missing fields themselves opens the drawer, above everything else.', best:'Fixing a gap in seconds; shows clearly which number belongs to which type.', cost:'Two layouts (gap / no gap); a segmented control of 5 is tight at 480 px and becomes a 2×3 grid on the phone.', learns:'MUT-1856’s missing-fields card in the issue drawer; Revolut Business onboarding.'}
+};
+
+function esc(s){ return String(s); }
+function L(){ return S[st.lang]; }
+function seedOf(t){ var s = SEED[t][st.lang]; return {legal:s[0], trade:s[1], street:s[2], city:s[3], track:SEED[t].track, act:SEED[t].act, cn:SEED[t].cn}; }
+function ico(name){ return '<span class="ico">' + name + '</span>'; }
+function numv(v){ return '<span class="num">' + v + '</span>'; }
+
+function fld(label, val, o){
+  o = o || {};
+  var cls = 'fld' + (o.short ? ' short' : '') + (o.mid ? ' mid' : '');
+  var ic = 'inp' + (o.num ? ' ltr' : '') + (o.warn ? ' warn' : '') + (o.focus ? ' focus hot' : '') + (o.sel ? ' sel' : '');
+  var inner = val ? (o.num ? numv(val) : val) : '';
+  return '<div class="' + cls + '">' + (label ? '<label>' + label + (o.mark || '') + '</label>' : '') + '<div class="' + ic + '">' + inner + (o.trail || '') + '</div>' + (o.err ? '<div class="err">' + o.err + '</div>' : '') + '</div>';
+}
+function mark(t){ return '<span class="mark">' + t + '</span>'; }
+function chips(list, on){ return '<div class="chips">' + list.map(function(x){ return '<span class="chip' + (x[0] === on ? ' on' : '') + '">' + x[1] + '</span>'; }).join('') + '</div>'; }
+
+/* ctx: {miss, changed, offline, who:'owner'|'accountant', phone, focusFirst} */
+function missingList(t){ var s = L(); return [takesCompany(t) ? s.company : s.idn, s.city]; }
+function summaryLine(t){ var s = L(); return '<div class="sum" role="status">' + ico('MissingMark') + '<span class="t">' + s.summary + ' ' + missingList(t).map(function(x){ return '<u>' + x + '</u>'; }).join(' · ') + '</span></div>'; }
+
+function idField(ctx, t, opts){
+  var s = L(); opts = opts || {};
+  if (ctx.miss && DEALER(t)) return fld(s.idn, '', {num:1, short:!ctx.phone, warn:1, focus:ctx.focusFirst});
+  return fld(s.idn, '', {num:1, short:!ctx.phone, trail:'<span class="num" style="flex:1">' + MASK + '</span><span class="lnk">' + s.show + '</span>'});
+}
+function companyField(ctx, t){
+  var s = L(), d = seedOf(t);
+  if (ctx.miss && takesCompany(t)) return fld(s.company, '', {num:1, short:!ctx.phone, warn:1, focus:ctx.focusFirst});
+  return fld(s.company, d.cn, {num:1, short:!ctx.phone});
+}
+function whField(ctx){ var s = L(); return fld(s.wh, WH, {num:1, short:!ctx.phone, mark: ctx.changed ? mark(ctx.who === 'accountant' ? s.chCli : s.chAcc) : ''}); }
+function vatLink(){ var s = L(); return '<div class="fld"><span class="lnk">' + ico('AddIcon') + ' ' + s.addVat + '</span></div>'; }
+function typeNumbers(ctx, t){
+  var out = [];
+  if (takesCompany(t)) out.push(companyField(ctx, t));
+  if (takesId(t)) out.push(idField(ctx, t));
+  return out;
+}
+function streetCity(ctx, t){
+  var s = L(), d = seedOf(t);
+  var city = ctx.miss ? fld(s.city, '', {short:!ctx.phone, warn:1}) : fld(s.city, d.city, {short:!ctx.phone});
+  return fld(s.street, d.street, {mid:!ctx.phone}) + city;
+}
+function trackChips(t){ var s = L(), d = seedOf(t); return DEALER(t) ? '<div class="fld"><label>' + s.track + '</label>' + chips([['R', s.trR], ['S', s.trS]], d.track) + '</div>' : ''; }
+function actChips(t){ var s = L(), d = seedOf(t); return '<div class="fld"><label>' + s.act + '</label>' + chips([['S', s.actS], ['L', s.actL]], d.act) + '</div>'; }
+function typeChips(t){ var s = L(); return chips(TYPES.map(function(x){ return [x, s.types[x]]; }), t); }
+function typeSeg(t, phone){ var s = L(); return '<div class="sgc">' + TYPES.map(function(x){ return '<span class="' + (x === t ? 'on' : '') + '">' + s.types[x] + '</span>'; }).join('') + '</div>'; }
+function transferRow(){ var s = L(); return '<div class="trow"><span>' + s.transfer + '</span><span class="muted">' + s.transferVal + ' ›</span></div>'; }
+function pairWrap(items, phone){ return phone ? items.join('') : '<div class="pair">' + items.join('') + '</div>'; }
+
+/* ---- Option A: one calm form ---- */
+function bodyA(ctx, t){
+  var s = L(), d = seedOf(t), h = '';
+  if (ctx.miss) h += summaryLine(t);
+  h += '<div class="sec"><h4>' + s.gName + '</h4>' + fld(s.legal, d.legal, {mid:!ctx.phone}) + fld(s.trade, d.trade, {mid:!ctx.phone}) + '</div>';
+  h += '<div class="sec"><h4>' + s.gType + '</h4>' + typeChips(t) + trackChips(t) + actChips(t) + '</div>';
+  var nums = typeNumbers(ctx, t); nums.push(whField(ctx));
+  h += '<div class="sec"><h4>' + s.gNumbers + '</h4>' + pairWrap(nums, ctx.phone) + vatLink() + '</div>';
+  h += '<div class="sec"><h4>' + s.gAddress + '</h4>' + streetCity(ctx, t) + '</div>';
+  if (ctx.who !== 'accountant') h += transferRow();
+  return h;
+}
+/* ---- Option B: read first, edit a group ---- */
+function rows(list){ return '<div class="rg">' + list.map(function(r){ return '<div class="r"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; }).join('') + '</div>'; }
+function grpHead(title, action){ return '<div class="rgh"><h4>' + title + '</h4>' + (action ? '<span class="lnk">' + action + '</span>' : '') + '</div>'; }
+function bodyB(ctx, t, openGroup){
+  var s = L(), d = seedOf(t), h = '';
+  if (ctx.miss) h += summaryLine(t);
+  h += grpHead(s.gName, openGroup === 'name' ? '' : s.edit) + rows([[s.legal, d.legal], [s.trade, d.trade]]);
+  if (openGroup === 'type') {
+    h += grpHead(s.gType, '') + '<div class="rg edit">' + fld('', s.types[t], {sel:1, focus:1}) + trackChips(t) + actChips(t) + '</div>';
+  } else {
+    var tr = [[s.gType, s.types[t]]];
+    if (DEALER(t)) tr.push([s.track, d.track === 'R' ? s.trR : s.trS]);
+    tr.push([s.act, d.act === 'S' ? s.actS : s.actL]);
+    h += grpHead(s.gType, s.edit) + rows(tr);
+  }
+  if (ctx.miss || openGroup === 'numbers') {
+    var nums = typeNumbers(ctx, t); nums.push(whField(ctx));
+    h += grpHead(s.gNumbers, '') + '<div class="rg edit">' + pairWrap(nums, ctx.phone) + vatLink() + '</div>';
+  } else {
+    var nr = [];
+    if (takesCompany(t)) nr.push([s.company, numv(d.cn)]);
+    if (takesId(t)) nr.push([s.idn, numv(MASK) + '<span class="lnk">' + s.show + '</span>']);
+    nr.push([s.wh, (ctx.changed ? mark(ctx.who === 'accountant' ? s.chCli : s.chAcc) : '') + numv(WH)]);
+    h += grpHead(s.gNumbers, s.edit) + rows(nr) + '<div style="margin-top:4px">' + vatLink() + '</div>';
+  }
+  if (ctx.miss) h += grpHead(s.gAddress, '') + '<div class="rg edit">' + streetCity(ctx, t) + '</div>';
+  else h += grpHead(s.gAddress, s.edit) + rows([[s.street, d.street], [s.city, d.city]]);
+  if (ctx.who !== 'accountant') h += transferRow();
+  return h;
+}
+/* ---- Option C: type card, missing first ---- */
+function bodyC(ctx, t){
+  var s = L(), d = seedOf(t), h = '';
+  if (ctx.miss) {
+    var first = takesCompany(t) ? fld(s.company, '', {num:1, focus:ctx.focusFirst}) : fld(s.idn, '', {num:1, focus:ctx.focusFirst});
+    h += '<div class="miss"><h4>' + ico('MissingMark') + s.summary + '</h4>' + (ctx.phone ? first + fld(s.city, '') : '<div class="pair">' + first + fld(s.city, '') + '</div>') + '</div>';
+  }
+  h += '<div class="sec"><h4>' + s.gName + '</h4>' + fld(s.legal, d.legal, {mid:!ctx.phone}) + fld(s.trade, d.trade, {mid:!ctx.phone}) + '</div>';
+  var nums = [];
+  /* A field shown in the missing card is not repeated below. */
+  if (takesCompany(t) && !ctx.miss) nums.push(fld(s.company, d.cn, {num:1, short:!ctx.phone}));
+  if (takesId(t) && !(ctx.miss && DEALER(t))) nums.push(idField({phone:ctx.phone}, t));
+  h += '<div class="sec"><h4>' + s.gType + '</h4><div class="tcard">' + typeSeg(t, ctx.phone) + trackChips(t) + (nums.length ? '<div class="div"></div>' + pairWrap(nums, ctx.phone) : '') + '</div></div>';
+  h += '<div class="sec"><h4>' + s.gNumbers + '</h4>' + whField(ctx) + vatLink() + actChips(t) + '</div>';
+  h += '<div class="sec"><h4>' + s.gAddress + '</h4>' + (ctx.miss ? fld(s.street, d.street, {mid:!ctx.phone}) : streetCity(ctx, t)) + '</div>';
+  if (ctx.who !== 'accountant') h += transferRow();
+  return h;
+}
+function body(ctx, t, openGroup){
+  if (st.opt === 'A') return bodyA(ctx, t);
+  if (st.opt === 'C') return bodyC(ctx, t);
+  return bodyB(ctx, t, openGroup);
+}
+function footerFor(ctx){
+  var s = L();
+  if (st.opt === 'B' && !ctx.bOpen) return '<span class="sp"></span>' + (ctx.offline ? '<span class="muted">' + s.offline + '</span>' : '');
+  return (ctx.offline ? '<span class="muted">' + s.offline + '</span>' : '') + '<span class="sp"></span><button class="btn sec" type="button" tabindex="-1">' + s.cancel + '</button><button class="btn" type="button" tabindex="-1"' + (ctx.offline ? ' disabled' : '') + '>' + s.save + '</button>';
+}
+
+/* ---- invoicing identity block ---- */
+function printedNumber(t){ var d = seedOf(t); return takesCompany(t) ? d.cn : MASK; }
+function invIdentity(t, miss, phone){
+  var s = L(), d = seedOf(t);
+  var gap = '<div class="gap"><span>' + s.summary + ' ' + missingList(t).join(' · ') + '</span><button class="btn sm" type="button" tabindex="-1">' + s.complete + '</button></div>';
+  if (st.opt === 'A') {
+    var lines = '<div class="print"><div class="h"><span class="muted">' + s.title + '</span>' + (miss ? '' : '<span class="lnk">' + s.edit + '</span>') + '</div>' +
+      '<div class="n">' + d.legal + '</div><div>' + s.types[t] + (miss ? '' : ' · ' + numv(printedNumber(t))) + '</div><div>' + d.street + (miss ? '' : '، ' + d.city) + '</div>' + (miss ? gap : '') + '</div>';
+    return lines;
+  }
+  if (st.opt === 'C' && miss) {
+    return '<div class="sum" style="align-items:center">' + ico('MissingMark') + '<span class="t">' + s.summary + ' ' + missingList(t).join(' · ') + '</span><button class="btn sm" type="button" tabindex="-1">' + s.complete + '</button></div>' +
+      rows([[s.legal, d.legal], [s.gType, s.types[t]], [s.street, d.street]]);
+  }
+  var r = [[s.legal, d.legal], [s.gType, s.types[t]]];
+  if (!miss) { r.push([s.printed, numv(printedNumber(t))]); r.push([s.gAddress, d.street + '، ' + d.city]); }
+  else r.push([s.street, d.street]);
+  return grpHead(s.title, miss ? '' : s.edit) + rows(r) + (miss ? '<div class="sum" style="margin-top:8px;align-items:center"><span class="t">' + s.summary + ' ' + missingList(t).join(' · ') + '</span><button class="btn sm" type="button" tabindex="-1">' + s.complete + '</button></div>' : '');
+}
+function contacts(phone){
+  var s = L();
+  var c = fld(s.country, s.countryVal + ' ' + ico('LockIcon'), {short:!phone});
+  var pe = phone ? fld(s.phoneL, '050-7123456', {num:1}) + fld(s.email, 'rana@ranastudio.co.il', {num:1}) : '<div class="pair">' + fld(s.phoneL, '050-7123456', {num:1}) + fld(s.email, 'rana@ranastudio.co.il', {num:1}) + '</div>';
+  return '<div class="muted" style="margin:14px 0 8px">' + s.phoneOrEmail + '</div>' + pe + fld(s.web, 'ranastudio.co.il', {num:1, mid:!phone}) + c;
+}
+function letterhead(t, miss){
+  var s = L(), d = seedOf(t);
+  return '<div class="lh"><div style="display:flex;justify-content:space-between"><div class="n">' + d.legal + '</div>' + ico('logo') + '</div><div>' + s.types[t] + ' ' + (miss ? '—' : numv(printedNumber(t))) + '</div><div>' + d.street + (miss ? '' : '، ' + d.city) + '</div><div class="num">050-7123456 · rana@ranastudio.co.il</div><div class="bar"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:85%"></div></div>';
+}
+
+/* ---- desktop frames ---- */
+function deskTop(accountant){
+  var s = L(), d = seedOf(st.type);
+  if (accountant) return '<div class="topb"><span class="pchip">' + s.clientBooks + '</span><div class="pillnav">' + s.deskPill.map(function(x, i){ return '<span class="' + (i === 0 ? 'on' : '') + '">' + x + '</span>'; }).join('') + '</div><span style="flex:1"></span>' + ico('You') + '</div>';
+  return '<div class="topb"><span class="pchip"><i></i>' + d.trade + ' ▾</span><div class="pillnav">' + s.pill.map(function(x, i){ return '<span class="' + (i === 0 ? 'on' : '') + '">' + x + '</span>'; }).join('') + '</div><span style="flex:1"></span>' + ico('You') + '</div>';
+}
+function settingsList(active){
+  var s = L(), d = seedOf(st.type);
+  var items = [[s.title, active === 'bd'], [s.inv, active === 'inv'], [s.sharing, false], [s.employees, false]];
+  return '<div class="slist"><span class="lnk">‹ ' + s.profiles + '</span><h3>' + d.trade + '</h3>' + items.map(function(x){ return '<div class="r' + (x[1] ? ' on' : '') + '"><span>' + x[0] + '</span><span>›</span></div>'; }).join('') + '</div>';
+}
+function invPane(miss, phone){
+  var s = L(), t = st.type;
+  return '<div class="pane"><h2>' + s.inv + '</h2><div class="stepper">' + s.invSteps.map(function(x, i){ return '<span class="' + (i === 0 ? 'on' : '') + '">' + (i + 1) + ' · ' + x + '</span>'; }).join('') + '</div>' +
+    '<div class="invgrid"><div>' + invIdentity(t, miss, false) + contacts(false) + '<div style="margin-top:14px;display:flex;justify-content:flex-end"><button class="btn" type="button" tabindex="-1"' + (miss ? ' disabled' : '') + '>' + s.next + '</button></div></div><div>' + letterhead(t, miss) + '</div></div></div>';
+}
+function drawer(title, inner, foot){ return '<div class="ov"></div><div class="drawer"><div class="hd"><h3>' + title + '</h3>' + ico('CloseIcon') + '</div><div class="bd">' + inner + '</div><div class="ft">' + foot + '</div></div>'; }
+function renderDesk(){
+  var s = L(), t = st.type, i = st.step, h = '';
+  if (i <= 2) {
+    var ctx = {miss: i === 1, changed: i === 2, offline: i === 2, who:'owner', focusFirst: i === 1};
+    var og = i === 0 ? 'type' : (i === 2 ? null : null);
+    ctx.bOpen = st.opt === 'B' && (og || ctx.miss);
+    h = deskTop(false) + '<div class="desk-page dim"><div class="ph"><h2>' + s.pill[0] + '</h2></div><div class="under" style="padding:0"><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div></div></div>' +
+      drawer(s.title, body(ctx, t, og), footerFor(ctx));
+  } else if (i === 3) {
+    var d = seedOf(t);
+    var ctx2 = {miss:false, changed:true, offline:false, who:'accountant'};
+    var inner = st.opt === 'B' ? bodyB(ctx2, t, 'numbers') : body(ctx2, t);
+    h = deskTop(true) + '<div class="desk-page"><div class="ph"><span class="lnk">‹ ' + s.clientBooks + '</span></div><div class="ph"><h2>' + d.legal + '</h2></div><div class="desk-card"><div class="muted" style="margin-bottom:10px">' + s.fullDetails + '</div>' + inner +
+      '<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" type="button" tabindex="-1">' + s.save + '</button><button class="btn sec" type="button" tabindex="-1">' + s.cancel + '</button></div></div></div>';
+  } else if (i === 4) {
+    h = deskTop(false) + '<div class="settings">' + settingsList('inv') + invPane(false) + '</div>';
+  } else {
+    var ctx3 = {miss:true, who:'owner', focusFirst:true, bOpen:true};
+    h = deskTop(false) + '<div class="settings dim">' + settingsList('inv') + invPane(true) + '</div>' + drawer(s.title, body(ctx3, t), footerFor(ctx3));
+  }
+  return '<div class="frame desk" dir="' + s.dir + '" lang="' + st.lang + '">' + h + '</div>';
+}
+
+/* ---- phone frames ---- */
+function phoneShell(back, title, inner, bottom, pill){
+  var s = L(), d = seedOf(st.type);
+  return '<div class="frame phone" dir="' + s.dir + '" lang="' + st.lang + '"><div class="status"><span class="num">09:41</span><span>' + ico('5G ▮') + '</span></div>' +
+    '<div class="nav"><span class="bk">' + (back ? '‹ ' + back : '') + '</span><span class="t">' + title + '</span><span style="min-width:70px"></span></div>' +
+    (pill ? '<div class="ppill"><span class="pchip"><i></i>' + d.trade + '</span></div>' : '') +
+    '<div class="body">' + inner + '</div>' + (bottom ? '<div class="bottom">' + bottom + '</div>' : '') + '</div>';
+}
+function renderPhone(){
+  var s = L(), t = st.type, i = st.step;
+  var saveBar = function(off){ return (off ? '<span class="muted">' + s.offline + '</span>' : '') + '<button class="btn" type="button" tabindex="-1"' + (off ? ' disabled' : '') + '>' + s.save + '</button>'; };
+  if (i <= 3) {
+    var ctx = {miss: i === 1, changed: i === 2, offline: i === 2, who:'owner', phone:true, focusFirst: i === 1};
+    var og = i === 0 ? 'type' : null;
+    var inner = (i === 3 ? '<div class="banner" role="alert"><span class="t">' + s.elsewhere + '</span><span class="lnk">' + s.reload + '</span></div>' : '') + body(ctx, t, og);
+    var needsBar = st.opt !== 'B' || og || ctx.miss || i === 3;
+    return phoneShell(s.profiles, s.title, inner, needsBar ? saveBar(ctx.offline) : '', true);
+  }
+  if (i === 4) {
+    var inv = '<div class="stp"><span>' + s.invSteps[0] + '</span><span>' + s.stepOf + '</span></div>' + invIdentity(t, false, true) + contacts(true);
+    return phoneShell(s.profiles, s.inv, inv, '<button class="btn" type="button" tabindex="-1">' + s.next + '</button>', true);
+  }
+  var ctx5 = {miss:true, who:'owner', phone:true, focusFirst:true};
+  return phoneShell(s.inv, s.title, body(ctx5, t), saveBar(false), true);
+}
+
+/* ---- page chrome ---- */
+function pressed(sel, attr, val){ document.querySelectorAll(sel).forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute(attr) === val)); }); }
+function fit(){
+  [['desk', 1180, 760], ['phone', 390, 844]].forEach(function(f){
+    var inner = document.getElementById(f[0]), outer = inner.parentNode;
+    var w = outer.clientWidth || f[1], sc = Math.min(1, w / f[1]);
+    inner.style.transform = 'scale(' + sc + ')';
+    outer.style.height = Math.ceil(f[2] * sc) + 'px';
+    if (st.lang !== 'en' && false) {}
+  });
+}
+function renderDeck(){
+  var rowsD = [
+   ['group.name','الاسم','Name','שם','new'],['group.type','نوع المصلحة','Business type','סוג העסק','existing (taxIdentity.type)'],['group.numbers','الأرقام','Numbers','מספרים','new'],['group.address','العنوان','Address','כתובת','new'],
+   ['withholdingFile','رقم ملف الخصومات','Withholding file number','מספר תיק ניכויים','changed (was «ملف الخصومات»)'],['vatFile','رقم ملف ضريبة القيمة المضافة','VAT file number','מספר תיק מע״מ','changed (was «ملف ضريبة القيمة المضافة»)'],
+   ['addVat','إضافة ملف ضريبة القيمة المضافة','Add a VAT file number','הוספת תיק מע״מ','changed (was «ملف ضريبة مختلف»)'],['street','الشارع والرقم','Street and number','רחוב ומספר','new'],['city','المدينة','City','עיר','existing (invoicing.details.city)'],
+   ['missingSummary','لإصدار المستندات، أكمِل: {items}','To issue documents, add: {items}','כדי להפיק מסמכים, יש להשלים: {items}','new; replaces the per-field «مطلوب للفوترة» marks'],
+   ['complete','إكمال','Complete','השלמה','new'],['printedNumber','الرقم على المستندات','Number on documents','המספר במסמכים','new (Invoicing step 1, B)'],
+   ['track lines','(removed)','(removed)','(removed)','the two explainer lines under the track choices go (minimal copy)']
+  ];
+  document.querySelector('#deck tbody').innerHTML = rowsD.map(function(r){ return '<tr><td><code>' + r[0] + '</code></td><td dir="rtl" lang="ar">' + r[1] + '</td><td>' + r[2] + '</td><td dir="rtl" lang="he">' + r[3] + '</td><td>' + r[4] + '</td></tr>'; }).join('');
+}
+function render(){
+  var root = document.documentElement;
+  if (st.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', st.theme);
+  pressed('[data-opt]', 'data-opt', st.opt); pressed('[data-lang]', 'data-lang', st.lang); pressed('[data-theme]', 'data-theme', st.theme); pressed('[data-type]', 'data-type', st.type);
+  if (FIX) document.getElementById('optgrp').hidden = true;
+  var th = THESIS[st.opt];
+  document.getElementById('thesis').innerHTML = '<div><b>' + th.t + '</b>' + (st.opt === 'B' ? '<span class="rec">Recommended</span>' : '') + ' <span class="draft">Copy DRAFT</span></div><div>' + th.l + '</div><div class="meta">Best at: ' + th.best + ' · Costs: ' + th.cost + ' · Learns from: ' + th.learns + '</div>';
+  var stepNames = st.lang === 'ar' ? STEPS.ar : STEPS.en;
+  document.getElementById('steps').innerHTML = stepNames.map(function(n, i){ return '<button type="button" data-step="' + i + '" aria-pressed="' + (i === st.step) + '">' + n + '</button>'; }).join('');
+  document.getElementById('cap').textContent = (st.lang === 'ar' ? CAPS.ar : CAPS.en)[st.step];
+  document.getElementById('deskcap').textContent = st.step === 3 ? 'Portal · desktop · accountant desk (ClientDetailsPage)' : (st.step >= 4 ? 'Portal · desktop · Profile › Invoicing' : 'Portal · desktop · Business details drawer');
+  document.getElementById('phonecap').textContent = 'Phone (Flutter) · 390×844 · ' + (st.step === 4 ? 'invoicing_setup_screen _DetailsStep' : 'business_details_screen + tax_identity_section');
+  document.getElementById('desk').innerHTML = renderDesk();
+  document.getElementById('phone').innerHTML = renderPhone();
+  document.getElementById('notes').innerHTML = notesHtml();
+  fit(); persist();
+}
+function notesHtml(){
+  return '<section><h2>Same in all three</h2><ul>' +
+   '<li>The form gains the address (street, city): the profile owns it (MUT-1949 D1, D2). Phone, email and website stay in Invoicing (D3).</li>' +
+   '<li>Only the chosen type’s numbers show: company number for a company, partnership or nonprofit; ID for a dealer; both for a partnership. Values typed for another type are kept while the drawer is open.</li>' +
+   '<li>Type change: the numbers group redraws in place, 200 ms height and fade (reduced motion: fade only).</li>' +
+   '<li>Numbers are LTR, mono, sized for 9 digits; two short fields share a row on desktop.</li>' +
+   '<li>One summary line when issuing is blocked; per-field error text only after Save.</li>' +
+   '<li>Kept as today: ID reveal (audited), accountant-changed marks, conflict + Reload, offline, the remind-owner flow on the bookkeeper’s issue card (<code>MissingTaxDetailsCard</code>, unchanged).</li></ul></section>' +
+   '<section><h2>Invoicing step 1 (MUT-1949)</h2><ul>' +
+   '<li>Name, type, number and address show as done; Edit or Complete opens the Business details drawer over Invoicing (phone: pushes the screen; back returns to step 1).</li>' +
+   '<li>The step asks phone or email (one required), website, and the country (locked after the first document).</li>' +
+   '<li>The registry lookup and the dealer select leave this step.</li>' +
+   '<li>Next stays off while identity is incomplete; the server answers <code>TAX_IDENTITY</code>.</li></ul></section>' +
+   '<section><h2>Icons (custom set only)</h2><ul>' +
+   '<li>In the set: MissingMark, AddIcon, LockIcon, CloseIcon, EditIcon, ChevronIcon, OfficeWroteMark.</li>' +
+   '<li>Missing: none. No per-type glyphs are proposed; if Basel wants them on the type control, that is a Claude Design brief.</li></ul></section>' +
+   '<section><h2>Questions for Basel</h2><ul>' +
+   '<li><b>A, B or C?</b> Recommended: B.</li>' +
+   '<li><b>ID number in Invoicing step 1:</b> show a dealer’s ID in full? Recommended: no, masked (last 4) in the row; the letterhead preview keeps the full printed number.</li>' +
+   '<li><b>Rename step 1</b> («بيانات المصلحة» beside «تفاصيل المصلحة»)? Recommended: «التواصل» / Contact details / פרטי התקשרות (DRAFT).</li>' +
+   '<li><b>Track explainer lines</b> under Regular / Small business: remove? Recommended: yes (minimal copy); a Guide can explain the tracks.</li></ul></section>';
+}
+
+document.addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.opt && !FIX) st.opt = b.dataset.opt;
+  else if (b.dataset.lang) st.lang = b.dataset.lang;
+  else if (b.dataset.theme) st.theme = b.dataset.theme;
+  else if (b.dataset.type) st.type = b.dataset.type;
+  else if (b.dataset.step) st.step = +b.dataset.step;
+  else return;
+  render();
+});
+document.getElementById('typeseg').innerHTML = TYPES.map(function(x){ return '<button type="button" data-type="' + x + '">' + S.en.types[x] + '</button>'; }).join('');
+renderDeck();
+window.addEventListener('resize', fit);
+render();
+})();
+</script>

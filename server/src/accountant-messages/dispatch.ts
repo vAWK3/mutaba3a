@@ -177,6 +177,9 @@ function threadData(d: ClaimedAccountantMessageDelivery): Record<string, string>
   return { profileId: d.organizationId, ...(d.threadId ? { threadId: d.threadId } : {}) };
 }
 
+/** MUT-1984: one notification per conversation (the thread, else the client's profile): at most 64 bytes, an id and nothing else. */
+const collapseKeyOf = (d: ClaimedAccountantMessageDelivery): string => `thread:${d.threadId ?? d.organizationId}`;
+
 /** MUT-1732: a client's message reaches the accountant only while they are still on the profile's accountant side. */
 async function stillTheAccountant(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<boolean> {
   const resolver = { store: deps.store, ...(deps.accountantPlan ? { accountantPlan: deps.accountantPlan } : {}), pushEnabled: deps.push.enabled };
@@ -211,7 +214,8 @@ function pushOutcome(result: { sent: number; failed: number }): Outcome {
 async function deliverClientPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
   if (!(await stillTheAccountant(deps, d))) return { status: 'SKIPPED', reason: 'GRANT_ENDED', providerRef: null };
   const sender = await clientSenderName(deps.store, d.organizationId, d.accountantUserId);
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) } }, deps.now);
+  // MUT-1984 (ADR-559): every message pushes at once; a conversation's quick follow-ups collapse into one notification (its key).
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) }, collapseKey: collapseKeyOf(d) }, deps.now);
   return pushOutcome(result);
 }
 

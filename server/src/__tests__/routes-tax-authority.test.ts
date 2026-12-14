@@ -216,7 +216,36 @@ describe('allocation numbers (MUT-572)', () => {
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toHaveLength(1);
   });
 
-  it('AC2: a held number offers the choices; the choice is reported; "continue" issues without a number', async () => {
+  it('MUT-1953 AC1: the issue fails after the Tax Authority granted a number; the same key again issues with that number and asks once', async () => {
+    const { h, client } = harness();
+    const w = await profile(h);
+    await connect(h, w.on);
+    const issuing = h.store.issuing;
+    const real = issuing.issue;
+    let failOnce = true;
+    // The transaction fails after the approval (a database error, a deploy mid-request): the allocate hook ran, the write did not.
+    issuing.issue = async (input, at) => {
+      if (failOnce && input.allocate) {
+        failOnce = false;
+        await input.allocate(1);
+        throw new Error('connection lost');
+      }
+      return real(input, at);
+    };
+    const key = idem();
+    const failed = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...key }));
+    expect(failed.status).toBe(500);
+    expect(client.approvals).toHaveLength(1);
+    const again = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...key }));
+    expect(again.status, await again.clone().text()).toBe(201);
+    const doc = await read(again);
+    expect(doc).toMatchObject({ number: 1, allocationNumber: '000100001' });
+    expect(client.approvals).toHaveLength(1);
+    // A document now carries the key: nothing is left over for the operator.
+    expect(await h.store.issuing.orphanedAllocationGrants(new Date(Date.now() + 86_400_000 * 365), 10)).toEqual([]);
+  });
+
+  it('AC2 (MUT-1952, ADR-560): a held number answers with its key and the owner\'s one choice; the owner cancels, and neither a hearing nor "continue" is the owner\'s', async () => {
     const { h, client } = harness();
     const w = await profile(h);
     await connect(h, w.on);
@@ -224,18 +253,32 @@ describe('allocation numbers (MUT-572)', () => {
     const heldKey = idem();
     const held = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...heldKey }));
     expect(held.status).toBe(409);
-    expect((await read(held)).error.details).toMatchObject({ reason: 'ALLOCATION_HELD', choices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'] });
+    expect((await read(held)).error.details).toMatchObject({ reason: 'ALLOCATION_HELD', choices: ['CANCEL'], accountantChoices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], heldKey: heldKey['idempotency-key'] });
     const objection = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'FURTHER_OBJECTION' }, w.on));
-    expect(objection.status).toBe(204);
+    expect(objection.status).toBe(403);
     const continued = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00', { withoutAllocation: { heldKey: heldKey['idempotency-key'] } }), { ...w.on, ...idem() }));
-    expect(continued.status, await continued.clone().text()).toBe(201);
-    const doc = await read(continued);
-    expect(doc).toMatchObject({ number: 1, allocationNumber: null });
+    expect(continued.status).toBe(409);
+    const cancelled = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'CANCEL' }, w.on));
+    expect(cancelled.status).toBe(204);
     const heldId = client.approvals[0]!.request.invoiceId;
-    expect(client.decisions).toEqual([
-      { choice: 'FURTHER_OBJECTION', invoiceId: heldId },
-      { choice: 'CONTINUE', invoiceId: heldId },
-    ]);
+    // 2026-12-13 (sandbox error 446): every decision names the person, as the Approval does.
+    const who = client.approvals[0]!.request.userName;
+    expect(who).toBeTruthy();
+    expect(client.decisions).toEqual([{ choice: 'CANCEL', invoiceId: heldId, userName: who }]);
+    // The accountant's side (hearing, issue without a number) is in routes-client-allocation-holds.test.ts.
+  });
+
+  it("a decision the Tax Authority refuses says why (2026-12-13: error 446 was hidden as a null message)", async () => {
+    const { h, client } = harness();
+    const w = await profile(h);
+    await connect(h, w.on);
+    client.answers = [{ kind: 'held', message: 'Invoice held' }];
+    const heldKey = idem();
+    await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...heldKey }));
+    client.decisionRefusal = { ok: false, message: null, errors: [{ code: 446, message: 'Requeried one of the two fields: user ID or user name', param: 'user_id / user_name' }] };
+    const refused = await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: heldKey['idempotency-key'], choice: 'CANCEL' }, w.on));
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'ALLOCATION_DECISION_REFUSED', errors: [{ code: 446, param: 'user_id / user_name' }] });
   });
 
   it('a refused request says why, and takes no number', async () => {

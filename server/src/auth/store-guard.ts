@@ -365,6 +365,9 @@ export const STORE_ACCESS: StoreAccess = {
   stepUp: { putKey: { write: 'integration' }, usableKeys: 'read', claimJti: 'control' },
   // MUT-1740 (ADR-513 d5): Malafat pushes the brand pack with the firm's key; issuing reads it to print.
   brandPacks: { get: 'read', apply: { write: 'integration' } },
+  // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
+  // partner door and the drift job, both on the store beneath the guard (no person).
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
@@ -676,6 +679,10 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-161; MUT-194 (ADR-075) adds the optimistic update and the soft delete.
   // MUT-568 (ADR-260): the issuing core. `issue` posts its own Owed/Received/credit inside the issuing domain's write.
   issuing: {
+    // MUT-1962 (ADR-554): the drift count's scan, a job beneath the guard.
+    identityRows: 'operator',
+    // MUT-1963 (ADR-554 d7): the one-off reconcile job's write, beneath the guard.
+    reconcileIdentity: 'operator',
     getIssuer: { read: 'issuing' },
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.
@@ -718,11 +725,23 @@ export const STORE_ACCESS: StoreAccess = {
     setStartingNumber: { write: 'issuing' },
     issue: { write: 'issuing' },
     getById: { read: 'issuing' },
+    // MUT-924 (ADR-552): a document's clearances, read like the document.
+    clearances: { read: 'issuing' },
+    // MUT-1953 (ADR-556): the number granted for an issue request, kept before the issue's transaction.
+    allocationGrant: { read: 'issuing' },
+    saveAllocationGrant: { write: 'issuing' },
+    orphanedAllocationGrants: 'operator',
+    // MUT-1952 (ADR-560): a held issue and its decision. The owner's own door; the accountant's routes run beneath the guard after their grant check.
+    saveAllocationHold: { write: 'issuing' },
+    allocationHold: { read: 'issuing' },
+    allocationHolds: { read: 'issuing' },
+    decideAllocationHold: { write: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    inRangePage: { read: 'issuing' },
     countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-1184: SEND copies and the consent log.
@@ -746,6 +765,16 @@ export const STORE_ACCESS: StoreAccess = {
     listExternalBetween: { read: 'issuing' },
     getExternal: { read: 'issuing' },
     removeExternal: { write: 'issuing' },
+  },
+  // MUT-1599 (epic MUT-1586): internal notes. Anyone who opens the document reads and adds them (a read of issuing), so
+  // the writes are a session's own act (`sessionOnly`: never an API key, a share link or an agent); the route keeps
+  // edits and deletes to the author. An accountant passes only through ACCOUNTANT_NOTE_WRITES.
+  documentNotes: {
+    list: { read: 'issuing' },
+    add: 'sessionOnly',
+    edit: 'sessionOnly',
+    remove: 'sessionOnly',
+    restore: 'sessionOnly',
   },
   conversions: {
     create: { write: 'conversions' },
@@ -1597,12 +1626,23 @@ export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_F
  */
 export const ACCOUNTANT_REFUSED_READS: ReadonlySet<string> = new Set(['expenses.withoutReceiptItems']);
 
+/**
+ * MUT-1599 (epic MUT-1586, Q1 recommended A): the only writes every accountant with a grant makes, read or write: their
+ * own internal notes on the client's issued documents. Each store method writes its own audit row, so no `control`
+ * method opens with them. Listed, never derived; the route keeps edits and deletes to the author.
+ */
+export const ACCOUNTANT_NOTE_WRITES: ReadonlySet<string> = new Set(['documentNotes.add', 'documentNotes.edit', 'documentNotes.remove', 'documentNotes.restore']);
+
 export function accountantStoreGuard(write: OfficeWrite | null = null): StoreGuard {
   const base = readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly);
-  if (write) return officeWriteGuard(base, write);
+  if (write) {
+    const office = officeWriteGuard(base, write);
+    return { ...office, assertCanCall: (repo, method) => (ACCOUNTANT_NOTE_WRITES.has(`${repo}.${method}`) ? undefined : office.assertCanCall(repo, method)) };
+  }
   return {
     ...base,
     assertCanCall(repo, method) {
+      if (ACCOUNTANT_NOTE_WRITES.has(`${repo}.${method}`)) return;
       if (ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) throw accountantReadOnly();
       base.assertCanCall(repo, method);
     },

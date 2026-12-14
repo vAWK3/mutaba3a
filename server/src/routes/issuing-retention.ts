@@ -18,7 +18,8 @@ import {
   RetainedIssuingListSchema,
   RetainedIssuingQuerySchema,
 } from '../schemas.js';
-import { renderIssuedWithLogo, uniformFileZipOf, type IssuedPdf } from './issuing.js';
+import { collectBytes } from '../http/collect-bytes.js';
+import { renderIssuedWithLogo, uniformFileOf, type IssuedPdf } from './issuing.js';
 
 /**
  * MUT-644 (ADR-277, amended 2026-11-25): the operator's doors to closed profiles' issued documents, each kept 7 years
@@ -141,7 +142,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
       const issuer = await store.issuing.getIssuer(organizationId);
       if (issuer && documents.length > 0) {
         const range = { from: documents.reduce((min, d) => (d.documentDate < min ? d.documentDate : min), documents[0]!.documentDate), to: held.newestDocumentDate! };
-        const { zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId, issuer, documents, range, now, lang });
+        const zip = await collectBytes((await uniformFileOf(store, uniformFileHouse, { organizationId, issuer, range, now, lang })).zip());
         files[`uniform-file/OPENFRMT-${issuer.vatId}-${range.from}_${range.to}.zip`] = [zip, { level: 0 }];
       }
       files['README.txt'] = strToU8(readme(held, originals, unproduced.length));

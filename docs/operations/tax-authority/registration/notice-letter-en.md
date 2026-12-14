@@ -14,7 +14,7 @@ Assessing officer {name / assessment office}
 **Subject: Notice of the place where the books are kept and the place of the backup**
 **{business name}, business number {number}, file number {number}**
 
-1. Under the Income Tax Regulations (Bookkeeping), 5733-1973, I notify you that the business's books and the documents it issues are kept in a computerised system called **MTB3A** (software house: Narabnd Studio Ltd).
+1. Under the Income Tax Regulations (Bookkeeping), 5733-1973, I notify you that the business's books and the documents it issues are kept in a computerised system called **MTB3A** (software house: Basel Sader).
 
 2. **Where the books are kept:** Google Cloud, region me-west1, Tel Aviv, Israel. The database, the files (receipts and issued documents) and the daily backup are stored there.
 

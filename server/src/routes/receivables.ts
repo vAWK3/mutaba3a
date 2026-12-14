@@ -18,6 +18,7 @@ import type { AllocationRecord, CreditRecord, LedgerStore, NewCheque, PaymentAcc
 import { chequeFromBody, type ChequeBody } from '../cheques/service.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
+import { nextStepFor } from '../issuing/next-step-store.js';
 import { allocationFailure } from '../payments/allocation-error.js';
 import {
   CreditRequestSchema,
@@ -717,7 +718,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // DELETE /v1/income/{id} (routes/income.ts).
       if (!receivable || receivable.origin !== 'ADJUSTMENT') throw new ApiError('NOT_FOUND', 'No such receivable');
       const { payment, receivable: settled } = await settleOwed(store, c, receivable, body);
-      return c.json({ receivable: settled, payment }, 201);
+      // MUT-1957: this route never issues, so the document is offered, or the place it waits is named.
+      const next = await nextStepFor(store, c, { paymentId: payment.id, customerId: receivable.customerId, attempt: { status: 'none' }, ...(body.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });
+      return c.json({ receivable: settled, payment, next }, 201);
     },
   );
 

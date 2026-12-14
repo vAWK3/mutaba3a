@@ -20,6 +20,8 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
 const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket'];
+/** MUT-1599 (Basel 2026-12-13, A): the writes every accountant with a grant makes: their own internal notes (routes-issued-document-notes.test.ts runs them). */
+const ALLOWED_NOTE_WRITES = ['POST /v1/issued-documents/{documentId}/notes', 'PATCH /v1/issued-documents/{documentId}/notes/{noteId}', 'DELETE /v1/issued-documents/{documentId}/notes/{noteId}', 'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore'];
 
 const ALLOWED_GETS = [
   'GET /v1/attachments',
@@ -59,6 +61,8 @@ const ALLOWED_GETS = [
   // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  // MUT-1599: a document's internal notes; the accountant adds and changes their own (ALLOWED_NOTE_WRITES).
+  'GET /v1/issued-documents/{documentId}/notes',
   'GET /v1/issued-documents/{documentId}/pdf',
   'GET /v1/issuer',
   // MUT-646: the setup and the logo.
@@ -73,6 +77,8 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/external-invoices/{externalInvoiceId}/file',
   // MUT-571: whether the profile is connected to the Tax Authority.
   'GET /v1/issuing/tax-authority',
+  // MUT-1952 (ADR-560): the profile's issues the Tax Authority holds; an accountant reads them (the desk's own list is under /v1/clients).
+  'GET /v1/issuing/allocation-holds',
   'GET /v1/issuing/styles',
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.
@@ -294,7 +300,8 @@ describe('the accountant route matrix (MUT-559)', () => {
   });
 
   it('refuses every write with 403 READ_ONLY_PROFILE, ACCOUNTANT_READ_ONLY, before the route runs', async () => {
-    const writes = operations.filter((op) => op.method !== 'GET' && !ALLOWED_READ_POSTS.includes(op.key));
+    const writes = operations.filter((op) => op.method !== 'GET' && !ALLOWED_READ_POSTS.includes(op.key) && !ALLOWED_NOTE_WRITES.includes(op.key));
+    expect(operations.filter((op) => ALLOWED_NOTE_WRITES.includes(op.key)).map((op) => op.key).sort()).toEqual([...ALLOWED_NOTE_WRITES].sort());
     expect(writes.length).toBeGreaterThan(30);
     const wrong: string[] = [];
     for (const op of writes) {
