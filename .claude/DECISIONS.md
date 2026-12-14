@@ -10611,3 +10611,18 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Held answers carry `heldKey` (Issue all, settle batch and payment apply `issues[]`).
 
 **Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
+
+## ADR-567 (renumber at merge): AI reads have a weekly hard cap beside the monthly one; Starter reads 3 a week; AI needs the person's consent on every document (MUT-1647; amends MUT-1013 "Starter 0", ADR-536 gate), 2026-12-14
+
+**Override log.** *What is replaced:* MUT-1013's rule that Starter's AI-read limit is 0 and the validator keeps it there (`starter-ai-reads`). *Why:* Basel, 2026-12-10 and 2026-12-14: AI runs whenever a person agrees, metered, with a small taste for Starter. *What replaces it:* the weekly limit below. ADR-464 (Anthropic API) and ADR-536 (statement AI) stand.
+
+1. **Window.** A calendar week from Sunday 00:00 Asia/Jerusalem (`usage/week.ts`), not a rolling 7 days: one race-free counter like the month's and one reset day to show.
+2. **Plan data (MUT-949).** `aiReadsPerWeek` is a plan limit like any other: Starter 3 (monthly ceiling 18, so the week is the number a person sees), paid plans' weekly equals their monthly. The operator edits it with MUT-950's rules (increase now, decrease on the 1st of next month). Rule `ai-week-over-month`: a week never exceeds its month.
+3. **Atomic check.** `usage_week_counters` + `record(event, cap, weekCap)`: month and week are upserted in one transaction, week first; either refusing rolls back, and the refusal names the window (`week` when both are full). Two reads at 2 of 3 can't both pass.
+4. **Starter gets the same second look (Sonnet) as paid plans**; the first turn-on backfill on any plan is capped by the smaller of the month's and the week's room.
+5. **Consent on every document.** The gate (flag, uploader consent, plan, both windows) is the only way to the AI for receipts, cheques and statements. The cheque reader checked the cap alone before; a person who never agreed had cheque photos sent. Fixed in its own commit.
+6. **Limit is never an error.** The read finishes with OCR only. Receipts and cheque reads say `aiSkipped: 'limit'` (never "not opted in": the client knows from `receiptAi.on`); `/v1/me.receiptAi.cap.window` says which window the numbers are of.
+7. **Telemetry.** `ai_read_limit_reached {plan, window}` from the API, once per payer per window, deduped by the usage ledger (`AI_LIMIT_HIT`, unique `<subjectKey>:<window>:<period>`), production API only (ADR-236).
+8. **No permanent "never ask".** The ask design is being redone; no migration marks people.
+
+**Consequences.** One additive table, one new usage kind, no new flag (RECEIPT_AI still gates). Cost per active Starter person about $0.60 a year (brief §11). **Reversible:** set Starter's week and month to 0 in the plan-limits editor; the table can stay. **Migration:** `20261214200000_mut1647_usage_week_counters`.
