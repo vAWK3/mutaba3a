@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1957 wireframes (draft)</title>
+<style>:root{--bg:#f6f5f2;--text:#1b1b1a;--muted:#6b6a66;--border:#dcd9d2;--surface:#fff;--accent:#1f5f4a}
+:root[data-theme=dark]{--bg:#121413;--text:#eceae5;--muted:#a09e98;--border:#363a38;--surface:#1c1f1e;--accent:#5fc3a0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:24px;max-width:960px;margin-inline:auto}
+a{color:var(--accent)}table{border-collapse:collapse;width:100%;background:var(--surface)}td,th{border:1px solid var(--border);padding:8px;text-align:start;vertical-align:top;font-size:14px}
+.draft{color:#b86e00;border:1px solid #b86e00;border-radius:6px;padding:1px 7px;font-size:12px}</style>
+<script>try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<h1>MUT-1957 · Every payment ends with a next step <span class="draft">DRAFT</span></h1>
+<p>Three ways to show it. Each page shows the portal and the Flutter phone side by side for the four documents preferences, with Arabic (right to left), English and Hebrew, light and dark, and a switch between settling an Owed and a direct Received. Icons are from our custom set. Brief: <code>.claude/designs/mut-1957-next-step-after-money.md</code>.</p>
+<table><tr><th>Option</th><th>What it is</th><th>Apple-design verdict</th></tr>
+<tr><td><a href="option-a.html">A · Confirmation line</a><br><b>Recommended</b></td><td>The save toast/snackbar gains a line that names the state: issued, offered (Issue | Later), or where it waits (link).</td><td>Feedback at the point of action, no new surface, one home for results. The offer is easy to miss only until it times out, and then the line has already named the place.</td></tr>
+<tr><td><a href="option-b.html">B · Result step</a></td><td>After saving, the drawer or sheet becomes a result card with the action and Later.</td><td>Impossible to miss, but an extra tap on every save, including the common ones.</td></tr>
+<tr><td><a href="option-c.html">C · Decide in the form</a></td><td>A Document row (Issue now | Later) in every settle and Received form, then a toast confirms.</td><td>Honest choice at the moment of deciding, but a heavier form, against restraint.</td></tr></table>
+<p>The four cases: Document with payment; Payment request first with an open request; Payment request first with no request; No document. The wireframes show what the server's single <code>next</code> answer renders as. Nothing here is built.</p>
