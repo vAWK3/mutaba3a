@@ -1,0 +1,198 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1956 Option A: the issue drawer's first view (wireframe, draft)</title>
+<style>
+:root{--bg:#f6f5f2;--surface:#fff;--surface2:#efede8;--text:#1b1b1a;--muted:#6b6a66;--border:#dcd9d2;--accent:#1f5f4a;--accent-ink:#fff;--warn:#b86e00;--ok:#1a7f4b;--scrim:rgba(0,0,0,.28)}
+:root[data-theme=dark]{--bg:#121413;--surface:#1c1f1e;--surface2:#262a28;--text:#eceae5;--muted:#a09e98;--border:#363a38;--accent:#5fc3a0;--accent-ink:#0c1a14;--warn:#e2a24a;--ok:#5fd596;--scrim:rgba(0,0,0,.5)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header.top h1{font-size:16px;margin:0;flex:1 1 280px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--text);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.draft{font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:1px 7px}
+main{padding:16px;max-width:1280px;margin:0 auto}
+.note{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.note h2{font-size:14px;margin:0 0 6px}.note ul{margin:0;padding-inline-start:20px}.note li{margin:2px 0}
+.cap{margin:0 0 10px;color:var(--muted);font-size:13px}
+.pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr);gap:16px;align-items:start;margin-bottom:14px}
+@media(max-width:860px){.pair{grid-template-columns:1fr}}
+.label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.desk{position:relative;height:430px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);overflow:hidden}
+.desk.short{height:210px}
+.desk .bar{height:34px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted)}
+.desk .page{padding:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);background:var(--surface);border-radius:8px;margin-bottom:6px;font-size:13px}
+.scrim{position:absolute;inset:34px 0 0 0;background:var(--scrim)}
+.drawer{position:absolute;inset-block:34px 0;inset-inline-end:0;width:64%;background:var(--surface);border-inline-start:1px solid var(--border);display:flex;flex-direction:column}
+.drawer .hd{padding:12px 14px;border-bottom:1px solid var(--border);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.drawer .bd{padding:14px;flex:1;overflow:hidden}.drawer .ft{padding:10px 14px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.field{margin-bottom:10px}.field b{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:3px}
+.input{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--bg);font-size:13px;min-height:32px}
+.input.err{border-color:var(--warn)}.input.focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.errl{color:var(--warn);font-size:12px;margin-top:3px}
+.btn{border:0;border-radius:9px;padding:8px 14px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--border)}.btn.off{opacity:.45}
+.list{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden;margin-top:6px}
+.list .it{padding:8px 10px;border-bottom:1px solid var(--border);font-size:13px;display:flex;gap:8px;align-items:center}.list .it:last-child{border:0}
+.list .it small{color:var(--muted)}.list .it.add{color:var(--accent);font-weight:600}
+.sec{font-size:11px;color:var(--muted);margin:8px 0 2px}
+.line{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:8px 0;color:var(--text)}
+.line .ic{color:var(--muted);margin-top:2px}
+.card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg);margin-top:10px}
+.card .t{display:flex;gap:8px;align-items:center;font-weight:600}.card .s{color:var(--muted);font-size:13px;margin:2px 0 10px}.card .a{display:flex;gap:8px;flex-wrap:wrap}
+.ok{color:var(--ok)}.ic{width:18px;height:18px;flex:none}
+[dir=rtl] .ic.mir{transform:scaleX(-1)}.ic.back{transform:scaleX(-1)}[dir=rtl] .ic.back{transform:none}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:6px 10px;font-size:13px;background:var(--surface)}
+.chip.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.phone{width:290px;max-width:100%;height:560px;margin-inline:auto;border:8px solid var(--text);border-radius:34px;background:var(--surface);position:relative;overflow:hidden}
+.phone .ph{padding:34px 14px 8px;font-weight:600;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}.phone .pb{padding:10px 12px}
+.sheet{position:absolute;inset-inline:0;bottom:0;top:96px;background:var(--surface);border-top:1px solid var(--border);border-radius:18px 18px 0 0;padding:14px;box-shadow:0 -8px 24px rgba(0,0,0,.18);overflow:hidden}
+.page-p{position:absolute;inset:0;background:var(--surface);padding:34px 14px 14px;overflow:hidden}
+.page-p .ph2{font-weight:600;display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.grp{border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-bottom:10px;overflow:hidden}
+.grp .gh{padding:8px 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);font-size:13px}
+.grp .gi{padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;border-bottom:1px solid var(--border)}.grp .gi:last-child{border:0}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}.cmp td,.cmp th{border:1px solid var(--border);padding:6px 8px;text-align:start;vertical-align:top}
+a{color:var(--accent)}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-tir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M13 7.5l-4 5.5"/><circle cx="9" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="13" cy="12.5" r="1.15" fill="currentColor" stroke="none"/><path d="M15 18.5l2 2 4-4.5"/></symbol>
+<symbol id="i-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+<symbol id="i-pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2v3.5a5 5 0 0 0 2.5 4.3L12 12l2.5-2.2A5 5 0 0 0 17 5.5V2M7 22v-3.5a5 5 0 0 1 2.5-4.3L12 12l2.5 2.2a5 5 0 0 1 2.5 4.3V22"/><circle cx="12" cy="18.3" r="1.7" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-client" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7M14 5v14"/></symbol>
+</svg>
+<header class="top">
+<h1>MUT-1956 · Option A: the issue drawer's first view <span class="draft">DRAFT · wireframe + copy for Basel's approval</span></h1>
+<span class="seg" id="lang"><button data-v="ar">العربية</button><button data-v="en">English</button><button data-v="he">עברית</button></span>
+<span class="seg" id="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+<a href="index.html">Index</a>
+</header>
+<main>
+<div class="note" id="note"></div>
+<div class="seg" id="scenes" style="margin-bottom:12px"></div>
+<div id="stage"></div>
+</main>
+<script>
+const OPTION='a';
+const T={
+ar:{dir:'rtl',client:'الزبون',ph:'اختر زبوناً',typed:'رامي',saved:'تم تسجيل الدفعة · $2,000',incomeT:'دخل مقبوض',issueT:'إصدار مستند',newT:'زبون جديد',
+ r1:'رامي حداد',r1s:'050 123 4567',r2:'رامي للتجارة',r2s:'515234565',rec:'زبائن حديثون',add:'إضافة زبون «رامي»',skip:'تجاوز (بيع خاص)',priv:'بيع خاص',
+ over:'لن يُطلب رقم تخصيص: لم يُختر زبون.',upd:'حدّث الدخل أيضًا',updSub:'الدخل المسجّل بلا زبون',tir:'إصدار فاتورة ضريبية وإيصال',later:'لاحقًا',issued:'صدر المستند 70045.',show:'عرض',
+ issue:'إصدار',save:'حفظ ومتابعة',saveRec:'تسجيل',amount:'المبلغ',docType:'نوع المستند',taxInv:'فاتورة ضريبية',rcpt:'إيصال',errClient:'اختر زبوناً',
+ toIssue:'للإصدار',noClient:'بلا زبون',pickClient:'اختر الزبون',issueAll:'إصدار الكل',nameF:'الاسم',numF:'رقم الزبون',emailF:'البريد',phoneF:'الهاتف',addrF:'العنوان',
+ scenes:['الخطوة: اختيار الزبون','البحث والإضافة','نموذج زبون جديد','تجاوز · أقل من الحد','تجاوز · فوق الحد','تجاوز غير مسموح','تحديث الدخل','الانتقال إلى بطاقة النتيجة','للإصدار وإصدار الكل'],
+ forP:'دخل مقبوض · $2,000',paid:'الدفعة من'},
+en:{dir:'ltr',client:'Client',ph:'Choose a client',typed:'Rami',saved:'Payment recorded · $2,000',incomeT:'Received income',issueT:'Issue a document',newT:'New client',
+ r1:'Rami Haddad',r1s:'050 123 4567',r2:'Rami Trading',r2s:'515234565',rec:'Recent clients',add:'Add client “Rami”',skip:'Skip (private sale)',priv:'Private sale',
+ over:'No allocation number will be requested: no client was chosen.',upd:'Update the income too',updSub:'The income is recorded with no client',tir:'Issue a tax invoice-receipt',later:'Later',issued:'Document 70045 issued.',show:'Show',
+ issue:'Issue',save:'Save and continue',saveRec:'Record',amount:'Amount',docType:'Document type',taxInv:'Tax invoice',rcpt:'Receipt',errClient:'Choose a client',
+ toIssue:'To issue',noClient:'No client',pickClient:'Choose a client',issueAll:'Issue all',nameF:'Name',numF:'Client number',emailF:'Email',phoneF:'Phone',addrF:'Address',
+ scenes:['The step: choose a client','Search and add','New client form','Skip · under the threshold','Skip · above the threshold','Skip not allowed','Update the income','Hand-off to the result card','To issue and Issue all'],
+ forP:'Received income · $2,000',paid:'Payment from'},
+he:{dir:'rtl',client:'לקוח',ph:'בחירת לקוח',typed:'רמי',saved:'התשלום נרשם · $2,000',incomeT:'הכנסה שהתקבלה',issueT:'הפקת מסמך',newT:'לקוח חדש',
+ r1:'רמי חדד',r1s:'050 123 4567',r2:'רמי מסחר',r2s:'515234565',rec:'לקוחות אחרונים',add:'הוספת לקוח «רמי»',skip:'דלגו (מכירה פרטית)',priv:'מכירה פרטית',
+ over:'לא יבוקש מספר הקצאה: לא נבחר לקוח.',upd:'עדכנו גם את ההכנסה',updSub:'ההכנסה נרשמה בלי לקוח',tir:'הפקת חשבונית מס קבלה',later:'אחר כך',issued:'המסמך 70045 הופק.',show:'הצגה',
+ issue:'הפקה',save:'שמירה והמשך',saveRec:'רישום',amount:'סכום',docType:'סוג מסמך',taxInv:'חשבונית מס',rcpt:'קבלה',errClient:'בחירת לקוח',
+ toIssue:'להפקה',noClient:'ללא לקוח',pickClient:'בחירת לקוח',issueAll:'הפקת הכל',nameF:'שם',numF:'מספר לקוח',emailF:'אימייל',phoneF:'טלפון',addrF:'כתובת',
+ scenes:['השלב: בחירת לקוח','חיפוש והוספה','טופס לקוח חדש','דילוג · מתחת לסף','דילוג · מעל הסף','דילוג לא מותר','עדכון ההכנסה','מעבר לכרטיס התוצאה','להפקה והפקת הכל'],
+ forP:'הכנסה שהתקבלה · $2,000',paid:'תשלום מאת'}
+};
+const st={lang:'ar',theme:'light',scene:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem('mut1956wf'+OPTION)||'{}'))}catch(e){}
+const ic=(n,m)=>`<svg class="ic${m?' mir':''}"><use href="#i-${n}"/></svg>`;
+
+/* the customer step, one component: flags say what it shows */
+function step(s,o){
+ const q=o.q?s.typed:'';
+ let h=`<div class="field"><b>${s.client}</b><div class="input ${o.err?'err':''} ${o.q?'focus':''}">${ic('search')}<span>${o.picked?s.r1:(q||'<span style="color:var(--muted)">'+s.ph+'</span>')}</span></div>${o.err?`<div class="errl">${s.errClient}</div>`:''}</div>`;
+ if(o.picked&&o.upd) h+=`<div class="line">${ic('info')}<span>${s.updSub}</span></div><div><button class="btn">${ic('client')}${s.upd}</button></div>`;
+ else if(o.skipPicked) h+=`<div class="line">${ic('success')}<span><b>${s.priv}</b></span></div>${o.over?`<div class="line">${ic('info')}<span>${s.over}</span></div>`:''}`;
+ else if(!o.picked){
+  if(o.q) h+=`<div class="list"><div class="it">${ic('client')}<span>${s.r1}<br><small>${s.r1s}</small></span></div><div class="it">${ic('client')}<span>${s.r2}<br><small>${s.r2s}</small></span></div><div class="it add">${ic('plus')}${s.add}</div></div>`;
+  else h+=`<div class="sec">${s.rec}</div><div class="list"><div class="it">${ic('client')}<span>${s.r1}</span></div><div class="it">${ic('client')}<span>${s.r2}</span></div></div>`;
+  if(o.showSkip) h+=`<div style="margin-top:10px"><button class="btn ghost">${ic('skip',1)}${s.skip}</button></div>`;
+ }
+ return h;
+}
+function newClientForm(s){
+ return ['nameF','numF','emailF','phoneF','addrF'].map((k,i)=>`<div class="field"><b>${s[k]}</b><div class="input">${i===0?s.typed:''}</div></div>`).join('');
+}
+function card(s,kind,priv){
+ if(kind==='issued') return `<div class="card"><div class="t ok">${ic('tir')}${s.issued}</div>${priv?`<div class="s">${s.priv}</div>`:'<div class="s">'+s.r1+'</div>'}<div class="a"><button class="btn">${s.show}</button></div></div>`;
+ return `<div class="card"><div class="t">${ic('pending')}${s.tir}</div><div class="s">$2,000 · ${priv?s.priv:s.r1}</div><div class="a"><button class="btn">${s.tir}</button><button class="btn ghost">${s.later}</button></div></div>`;
+}
+const flags=[ // per scene: what the step shows
+ {showSkip:1},{q:1,showSkip:1},null,{skipPicked:1},{skipPicked:1,over:1},{noSkip:1},{picked:1,upd:1},{handoff:1},null];
+
+function page(s,label){return `<div class="bar">${label}</div><div class="page"><div class="row"><span>${s.r1}</span><span>$2,000</span></div><div class="row"><span>…</span><span>…</span></div></div>`}
+function drawer(s,title,body,foot,back){
+ return `<div class="scrim"></div><div class="drawer"><div class="hd"><span>${back?'<svg class="ic back"><use href="#i-chev"/></svg>':''} ${title}</span><span>✕</span></div><div class="bd">${body}</div><div class="ft">${foot}</div></div>`;
+}
+const issueFoot=(s,on)=>`<button class="btn ${on?'':'off'}">${s.issue}</button>`;
+
+/* the three containers */
+function portalStep(s,sc,f){
+ const issueBody=(extra)=>`<div class="field"><b>${s.docType}</b><div class="input">${sc===5?s.taxInv:s.tir.replace('إصدار ','').replace('Issue a ','').replace('הפקת ','')}</div></div>`+extra;
+ if(sc===2) return page(s,s.incomeT)+drawer(s,s.newT,newClientForm(s),`<button class="btn">${s.save}</button>`,true);
+ if(sc===5) return page(s,s.incomeT)+drawer(s,s.issueT,`<div class="field"><b>${s.docType}</b><div class="input">${s.taxInv}</div></div>`+step(s,{err:1}),issueFoot(s,0));
+ if(sc===8) return dueDesk(s);
+ if(OPTION==='a'){
+  if(sc===7) return page(s,s.incomeT)+drawer(s,s.issueT,`<div class="field"><b>${s.client}</b><div class="input">${s.r1}</div></div><div class="field"><b>${s.amount}</b><div class="input">$2,000</div></div>`,issueFoot(s,1))+'';
+  return page(s,s.incomeT)+drawer(s,s.issueT,issueBody(step(s,f||{})),issueFoot(s,sc>=3&&sc!==1&&sc!==0));
+ }
+ if(OPTION==='b'){
+  const savedRow=`<div class="t ok" style="display:flex;gap:8px;align-items:center;font-weight:600">${ic('success')}${s.saved}</div>`;
+  if(sc===7) return page(s,s.incomeT)+drawer(s,s.incomeT,savedRow+card(s,'offer',false),'<button class="btn ghost">✓</button>');
+  return page(s,s.incomeT)+drawer(s,s.incomeT,savedRow+`<div class="card">${step(s,f||{})}</div>`,'<button class="btn ghost">✓</button>');
+ }
+ // C: the customer is asked in the form, before saving
+ const form=(inner)=>`${inner}<div class="field"><b>${s.amount}</b><div class="input">$2,000</div></div>`;
+ if(sc===7) return page(s,s.incomeT)+drawer(s,s.incomeT,`<div class="t ok" style="display:flex;gap:8px;align-items:center;font-weight:600">${ic('success')}${s.saved}</div>`+card(s,'offer',false),'<button class="btn ghost">✓</button>');
+ return page(s,s.incomeT)+drawer(s,s.incomeT,form(step(s,f||{}).replace(/<button class="btn ghost">.*?<\/button>/,m=>m)),`<button class="btn ${sc>=3?'':'off'}">${s.saveRec}</button>`);
+}
+function dueDesk(s){
+ return `<div class="bar">${s.toIssue}</div><div class="page"><div class="grp"><div class="gh"><span>${s.r1}</span><button class="btn" style="padding:4px 10px">${s.issueAll}</button></div><div class="gi"><span>$900</span><span class="chip">${ic('tir')}${s.tir.length>26?s.tir.slice(0,26)+'…':s.tir}</span></div></div>
+ <div class="grp"><div class="gh"><span>${s.noClient}</span><span style="color:var(--muted);font-weight:400;font-size:12px">${s.issueAll} ✕</span></div><div class="gi"><span>$2,000</span><button class="btn ghost" style="padding:4px 10px">${ic('client')}${s.pickClient}</button></div></div>
+ <div class="grp"><div class="gh"><span>${s.priv}</span><button class="btn" style="padding:4px 10px">${s.issueAll}</button></div><div class="gi"><span>$350</span><span class="chip">${ic('tir')}${s.rcpt}</span></div></div></div>`;
+}
+function phoneStep(s,sc,f){
+ const hd=(t,back)=>`<div class="ph2">${back?'<svg class="ic back"><use href="#i-chev"/></svg>':''}${t}</div>`;
+ if(sc===2) return `<div class="page-p">${hd(s.newT,1)}${newClientForm(s)}<button class="btn" style="width:100%;justify-content:center">${s.save}</button></div>`;
+ if(sc===8) return `<div class="page-p">${hd(s.toIssue)}<div class="grp"><div class="gh"><span>${s.r1}</span><span class="chip">${s.issueAll}</span></div><div class="gi"><span>$900</span><span>${ic('tir')}</span></div></div><div class="grp"><div class="gh"><span>${s.noClient}</span></div><div class="gi"><span>$2,000</span><span class="chip">${ic('client')}${s.pickClient}</span></div></div><div class="grp"><div class="gh"><span>${s.priv}</span><span class="chip">${s.issueAll}</span></div><div class="gi"><span>$350</span><span>${ic('file')}</span></div></div></div>`;
+ if(sc===5) return `<div class="page-p">${hd(s.issueT)}<div class="field"><b>${s.docType}</b><div class="input">${s.taxInv}</div></div>${step(s,{err:1})}</div>`;
+ const base=`<div class="ph">${s.forP}</div><div class="pb"><div class="row"><span>${s.r1}</span><span>$2,000</span></div></div>`;
+ if(OPTION==='a'){
+  if(sc===7) return `<div class="page-p">${hd(s.issueT)}<div class="field"><b>${s.client}</b><div class="input">${s.r1}</div></div><button class="btn" style="width:100%;justify-content:center">${s.issue}</button></div>`;
+  return `<div class="page-p">${hd(s.issueT,1)}<div class="field"><b>${s.docType}</b><div class="input">${s.tir.length>24?s.tir.slice(0,24)+'…':s.tir}</div></div>${step(s,f||{})}</div>`;
+ }
+ const saved=`<div class="t ok" style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:6px">${ic('success')}${s.saved}</div>`;
+ if(OPTION==='b'){
+  if(sc===7) return base+`<div class="sheet">${saved}${card(s,'offer',false)}</div>`;
+  return base+`<div class="sheet">${saved}<div class="card">${step(s,f||{})}</div></div>`;
+ }
+ if(sc===7) return base+`<div class="sheet">${saved}${card(s,'offer',false)}</div>`;
+ return base+`<div class="sheet"><div style="font-weight:600;margin-bottom:8px">${s.incomeT}</div>${step(s,f||{})}<div class="field" style="margin-top:8px"><b>${s.amount}</b><div class="input">$2,000</div></div><button class="btn ${sc>=3?'':'off'}" style="width:100%;justify-content:center">${s.saveRec}</button></div>`;
+}
+const NOTE={
+ a:['A · The step is the issue drawer\'s first view (and a pushed page on the phone).','After saving a Received with no client, the 1957 result card carries one action: <b>Choose a client</b>. It opens the issue drawer on this step; the draft is behind it.','Same view serves an entry opened from To issue, a New document and an old unsorted entry: one component, drawer-second-view pattern (MUT-87), like MUT-1951 C.','Cost: one extra tap and a second surface after every customerless save.'],
+ b:['B · The result card is the step (recommended).','The 1957 card after saving is in state NEEDS_CUSTOMER: search, add, Skip right where the person is. Choosing or skipping turns the same card into the OFFER card (Issue | Later).','The issue drawer opens on the same component when an entry has no client, so there is one step everywhere.','Cost: a heavier card; the Add client form still opens as the drawer\'s second view.'],
+ c:['C · Ask in the Received form, before saving.','The income form carries Client with Skip beside it; a customerless save is not possible from the app. The step appears only for old or synced entries (issue drawer first view).','Honest and the fewest taps for new entries, but the capture form gets longer and the person decides before knowing what the document will be; the server still answers NEEDS_CUSTOMER for any client that sends none.','Cost: the fast capture form loses its speed; phone offline saves still need the step on sync.']
+};
+function render(){
+ const s=T[st.lang];document.documentElement.lang=st.lang;document.documentElement.dir=s.dir;document.documentElement.dataset.theme=st.theme;
+ for(const id of['lang','theme'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st[id]));
+ document.getElementById('scenes').innerHTML=s.scenes.map((n,i)=>`<button data-v="${i}" aria-pressed="${i===st.scene}">${i+1}. ${n}</button>`).join('');
+ const n=NOTE[OPTION];document.getElementById('note').innerHTML=`<h2>${n[0]}</h2><ul>${n.slice(1).map(x=>'<li>'+x+'</li>').join('')}</ul>`;
+ const sc=st.scene,f=flags[sc];
+ const caps=['The money is saved; no client. The step shows recents, search, Add, and Skip (a Received allows it).','A typed name: matches, then Add client with the typed name (nothing is created yet).','MUT-1951\'s full Add client form, as the drawer\'s second view; saving returns with the client chosen.','Skip chosen on a 320 or 400, under the threshold: folds to “Private sale”. No line.','Skip chosen, net at or above the threshold: the approved line shows. Issue stays pressable.','A tax invoice (305), payment request or credit note: no Skip; the field is required (existing error). Switching type from a receipt clears a Skip.','A client chosen on an entry that has none: one tap writes the client to the income (the document must match its entry, so this is the link the issue needs).','After the client or Skip, the flow hands to MUT-1957\'s card (Issue | Later, or the issued line).','To issue and Issue all: an entry with no client is a group of its own: no bulk issue; each row asks for a client (or Skip). Needs the stored skip (brief S3).'];
+ document.getElementById('stage').innerHTML=`<p class="cap">${caps[sc]}</p><div class="pair"><div><p class="label">Portal</p><div class="desk">${portalStep(s,sc,f)}</div></div><div><p class="label">Phone (Flutter)</p><div class="phone">${phoneStep(s,sc,f)}</div></div></div>`;
+}
+for(const id of['lang','theme','scenes'])document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(id==='scenes')st.scene=+v;else st[id]=v;try{localStorage.setItem('mut1956wf'+OPTION,JSON.stringify(st))}catch(_){}render()});
+render();
+</script>
