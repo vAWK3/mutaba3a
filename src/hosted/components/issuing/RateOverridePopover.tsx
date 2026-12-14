@@ -36,6 +36,8 @@ export function RateOverridePopover({ initial, reference, onDraft, onDone, onUse
   const [value, setValue] = useState(initial !== '' ? initial : reference ? shownRate(reference.rate) : '');
   const panelRef = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
+  const mounted = useRef(false);
+  const left = useRef(false);
   const cancel = useRef(onCancel);
   useEffect(() => {
     cancel.current = onCancel;
@@ -55,13 +57,19 @@ export function RateOverridePopover({ initial, reference, onDraft, onDone, onUse
         anchorRef.current?.focus();
       }
     };
+    mounted.current = true;
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown, true);
-      // Leaving without Done or the way back keeps the rate that was in force.
-      if (!finished.current) cancel.current();
+      // Leaving without Done or the way back keeps the rate that was in force. StrictMode's test unmount mounts again at once: that is no leaving.
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (mounted.current || finished.current || left.current) return;
+        left.current = true;
+        cancel.current();
+      });
     };
   }, [anchorRef]);
 
