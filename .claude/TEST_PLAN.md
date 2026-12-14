@@ -6652,3 +6652,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Local flags mirror production (MUT-1950, 2026-12-14)
 - `server/src/env/__tests__/prod-flags.test.ts`: variable and tfvars parsing, every env-mapping pattern, requires, the drift test (unmapped Terraform flag, stale table entries, next-release names), the generated file loads through `loadConfig`, telemetry off, stand-ins applied, portal mirror, no secret.
 - `server/src/env/__tests__/flag-layers.test.ts`: layer order and precedence, the startup line (match, differences with origin, next release, no file).
+
+## Issue refusals visible (MUT-1952 part 1, 2026-12-14)
+- `src/hosted/data/__tests__/issueRefusals.test.ts`: every code the server raises on the issue path (read from its sources) has an entry; keys exist in ar/en/he; reason before code; unknown falls to the general message.
+- `src/hosted/components/__tests__/IssueRefusalVisible.test.tsx`: a 422 shows the line, in focus, and keeps the draft; own-message code; tax-details refusal with no card falls back to the line; 502 Tax Authority outage visible.
+- `server/src/__tests__/issuing-refusal-log.test.ts`: a 4xx logs code, reason, request id and no personal data; a success logs nothing.
+- QA (not run): `@portal.issuing.refusal-visible`.

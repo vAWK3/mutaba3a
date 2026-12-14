@@ -16,6 +16,7 @@ paths:
   - src/hosted/components/MissingTaxDetailsCard.tsx
   - src/hosted/data/useTaxDetailsCard.ts
   - src/hosted/data/taxDetailsGap.ts
+  - src/hosted/data/issueRefusals.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -116,3 +117,14 @@ features:
     expect:
       - The save sends country IL (never null)
       - The drawer shows the totals with no Where is the client based question
+  - id: refusal-visible
+    title: A refused issue shows its line on screen, in focus, and the draft is kept
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Open To issue and choose Issue on an owed
+      - Choose Issue the tax invoice and the server refuses it (422)
+      - Read the line
+    expect:
+      - A line in the drawer says the document could not be issued, it is scrolled into view and holds focus (a screen reader reads it)
+      - The client, the lines and the price are still in the drawer, and Issue the tax invoice can be pressed again
