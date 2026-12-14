@@ -55,7 +55,8 @@ async function withAccountantThreads(page: Page) {
 }
 
 test('a held number offers Cancel and a number by hand, never Issue without a number, and the original error is collapsed', { tag: '@portal.issuing.refusal-held-choices' }, async ({ page, step }) => {
-  const api = world(held);
+  // A held number only comes back on an invoice that asks for one: above the threshold, the Tax Authority on.
+  const api = world(held, { taxAuthority: { plan: 'solo', connected: true }, documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '12000.00', currency: 'ILS', date: daysAgo(1) }] });
   const decisions: unknown[] = [];
   let drawer = drawerOf(page);
 

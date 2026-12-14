@@ -1074,6 +1074,7 @@ test('Record payment on a client’s page pays three open entries oldest first; 
       currency: 'ILS',
       paidAt: todayInJerusalem(),
       method: 'BANK',
+      offerAfterSaving: false,
       allocations: [
         { receivableId: receivable(52, { customerId: C1, gross: '0' }).id, amount: '3000.00' },
         { receivableId: receivable(53, { customerId: C1, gross: '0' }).id, amount: '2000.00' },
@@ -1176,6 +1177,7 @@ test('A client’s loose ₪1,500 is applied to the two oldest of three open ent
         { receivableId: receivable(71, { customerId: C1, gross: '0' }).id, amount: '900.00' },
         { receivableId: receivable(72, { customerId: C1, gross: '0' }).id, amount: '600.00' },
       ],
+      offerAfterSaving: false,
     });
     expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
   });
