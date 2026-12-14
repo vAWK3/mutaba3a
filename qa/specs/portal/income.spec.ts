@@ -77,7 +77,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
 
   await step('The server got the canonical amount, the client and the method, with an Idempotency-Key', async () => {
     const post = api.last('POST', /^\/v1\/income$/);
-    expect(post?.body).toEqual({ kind: 'received', amount: '1200.00', currency: 'ILS', occurredOn: todayInJerusalem(), customerId: C1, method: 'BANK' });
+    expect(post?.body).toEqual({ kind: 'received', amount: '1200.00', currency: 'ILS', occurredOn: todayInJerusalem(), customerId: C1, method: 'BANK', offerAfterSaving: false });
     expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
     expect(post?.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
   });
@@ -353,7 +353,7 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
     await expect(page.getByTestId('toast-live')).toHaveText(/Payment recorded · .*200\.00.* from .*Client 1/);
     const settle = api.last('POST', /\/settle$/);
     expect(settle?.path).toBe(`/v1/receivables/${receivable(1, { customerId: C1, gross: '0' }).id}/settle`);
-    expect(settle?.body).toEqual({ amount: '200.00', paidAt: todayInJerusalem(), method: 'BANK' });
+    expect(settle?.body).toEqual({ amount: '200.00', paidAt: todayInJerusalem(), method: 'BANK', offerAfterSaving: false });
     expect(settle?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -822,7 +822,7 @@ test('Add income switched from Owed to Received after opening More details still
 
   await step('The server got Received with its method and none of the Owed-only fields', async () => {
     const post = api.last('POST', /^\/v1\/income$/);
-    expect(post?.body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: todayInJerusalem(), customerId: C1, method: 'BANK' });
+    expect(post?.body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: todayInJerusalem(), customerId: C1, method: 'BANK', offerAfterSaving: false });
   });
 });
 
