@@ -289,8 +289,11 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     await passReceiptTour(page, 'en');
     await page.goto('/');
   });
-  await step('Home opens on the free-trial step (MUT-1721); close it: no passkey card, the offer was just answered', async () => {
-    await reachHome(page);
+  await step('Home opens on the free-trial step (MUT-1721); answer it with Continue: no passkey card, the offer was just answered', async () => {
+    // Continue answers the step for good; closing it (Escape) leaves it due, and it would take the next visit's one moment.
+    await expect(page.getByRole('dialog', { name: 'Your free trial' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Your free trial' }).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);

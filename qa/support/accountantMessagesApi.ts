@@ -102,4 +102,6 @@ export async function clientWrites(client: LivePerson, profileId: string, body: 
   const { startable, threads } = await api<{ startable: Array<{ grantId: string }>; threads: Array<{ id: string }> }>(client, 'GET', `/v1/threads?profileId=${profileId}`);
   const threadId = threads[0]?.id ?? (await api<{ id: string }>(client, 'POST', '/v1/threads', { profileId, grantId: startable[0]!.grantId })).id;
   await api(client, 'POST', `/v1/threads/${threadId}/messages`, { body });
+  // The mail to the accountant goes out with the dispatch job, as the minute timer runs it.
+  await runDispatch();
 }

@@ -547,6 +547,8 @@ export interface FakeApiSeed {
   cheques?: ChequesSeed;
   /** MUT-1662: WRITE_OFF is off (`/v1/me` features leaves out `write_off`). Default on, as the server. */
   writeOffOff?: boolean;
+  /** Further `/v1/me` features this world names (`accountant_threads`, ...), for a flag a spec needs and no seed field covers. */
+  extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
@@ -1290,6 +1292,7 @@ export class FakeApi {
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
   private readonly writeOffOff: boolean;
+  private readonly extraFeatures: string[];
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
@@ -1319,6 +1322,7 @@ export class FakeApi {
       : null;
     this.businessDetails = seed.businessDetails === true;
     this.writeOffOff = seed.writeOffOff === true;
+    this.extraFeatures = seed.extraFeatures ?? [];
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
@@ -1642,7 +1646,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.taxDetailsFeature ? ['tax_details_required'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)

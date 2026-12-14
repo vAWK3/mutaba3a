@@ -43,17 +43,6 @@ async function openDrawerAndRefuse(page: Page, api: FakeApi) {
   return drawer;
 }
 
-/** `/v1/me` names the accountant conversations (ACCOUNTANT_THREADS): the page is read again after. */
-async function withAccountantThreads(page: Page) {
-  await page.route('**/v1/me', async (route) => {
-    const response = await route.fetch();
-    const me = (await response.json()) as { user: { features: string[] } };
-    me.user.features = [...me.user.features, 'accountant_threads'];
-    await route.fulfill({ response, json: me });
-  });
-  await page.reload();
-}
-
 test('a held number offers Cancel and a number by hand, never Issue without a number, and the original error is collapsed', { tag: '@portal.issuing.refusal-held-choices' }, async ({ page, step }) => {
   // A held number only comes back on an invoice that asks for one: above the threshold, the Tax Authority on.
   const api = world(held, { taxAuthority: { plan: 'solo', connected: true }, documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '12000.00', currency: 'ILS', date: daysAgo(1) }] });
@@ -146,13 +135,12 @@ test('Ask for help on a refusal with no accountant opens a support ticket with t
 });
 
 test('Ask the accountant on a held number sends a help message with the code and the request id to the conversation', { tag: '@portal.issuing.ask-help-accountant' }, async ({ page, step }) => {
-  const api = world(held, { support: { threads: [] } });
+  const api = world(held, { support: { threads: [] }, extraFeatures: ['accountant_threads'] });
   const posts: { path: string; body: unknown }[] = [];
   let drawer = drawerOf(page);
 
   await step('Open the drawer, with the accountant conversations on, and issue: held', async () => {
     await api.open(page, toIssue);
-    await withAccountantThreads(page);
     await page.route('**/v1/issuing/allocation-holds', (route) => json(route, { holds: [] }));
     await page.route('**/v1/threads**', async (route) => {
       const request = route.request();
