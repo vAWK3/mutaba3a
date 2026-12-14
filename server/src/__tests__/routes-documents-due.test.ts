@@ -101,13 +101,15 @@ describe('documents due routes (MUT-660)', () => {
     expect(await count(h, w)).toBe(0);
   });
 
-  it('N1: money received with no client is due an invoice-receipt, issued linked to it', async () => {
+  // MUT-660 N1 (money received with no client is due an invoice-receipt, issued without asking) is SUPERSEDED by ADR-558
+  // (MUT-1957): customer first, and a document with no customer only after an explicit Skip.
+  it('ADR-558 (supersedes N1): money received with no client is due nothing, and Issue all will not issue it', async () => {
     const h = accountantHarness();
     const w = await invoicing(h);
     const cash = await income(h, w, 'received', '450.00', null);
-    expect(items(await due(h, w))).toMatchObject([{ kind: 'TAX_INVOICE_RECEIPT', entry: { id: cash.id } }]);
+    expect(items(await due(h, w))).toEqual([]);
     const result = await read(await issueAll(h, w, null, [{ kind: 'received', id: cash.id }]));
-    expect(result.results[0]).toMatchObject({ status: 'issued', document: { docType: 'TAX_INVOICE_RECEIPT', customerId: null, paymentId: cash.id } });
+    expect(result.results[0]).toMatchObject({ status: 'refused', reason: 'NOT_DUE', document: null, next: { state: 'NONE' } });
   });
 
   it('Issue all refuses what isn’t due, another client’s item and what can’t be issued here, and a replay issues nothing new', async () => {
@@ -133,7 +135,8 @@ describe('documents due routes (MUT-660)', () => {
     const h = accountantHarness();
     const w = await invoicing(h);
     const a = await income(h, w, 'received', '100.00', w.nour.id);
-    const b = await income(h, w, 'received', '200.00', null);
+    // MUT-1957 (ADR-558): money with no customer is due nothing, so the second entry is a client's.
+    const b = await income(h, w, 'received', '200.00', w.rami.id);
     expect(await count(h, w)).toBe(2);
     const body = { items: [{ kind: 'received', id: a.id }, { kind: 'received', id: b.id }], value: true };
     const key = idem();
@@ -142,7 +145,7 @@ describe('documents due routes (MUT-660)', () => {
     expect(await read(await h.app.request('/v1/documents-due/not-for-invoice', json(body, { ...w.on, ...key })))).toEqual({ changed: 2 });
     expect(await read(await h.app.request('/v1/documents-due/not-for-invoice', json(body, { ...w.on, ...idem() })))).toEqual({ changed: 0 });
     expect(await count(h, w)).toBe(0);
-    expect(items(await due(h, w, '?view=not-for-invoice')).map((i) => [i.kind, i.entry.id])).toEqual([[null, a.id], [null, b.id]]);
+    expect(items(await due(h, w, '?view=not-for-invoice')).map((i) => [i.kind, i.entry.id]).sort()).toEqual([[null, a.id], [null, b.id]].sort());
     expect(await read(await h.app.request('/v1/documents-due/not-for-invoice', json({ ...body, value: false }, { ...w.on, ...idem() })))).toEqual({ changed: 2 });
     expect(await count(h, w)).toBe(2);
   });

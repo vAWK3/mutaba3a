@@ -192,8 +192,13 @@ describe('documentsDue: payments (Received)', () => {
     expect(items.map((i) => `${i.entry.kind}:${i.kind}:${i.amountMinor}`)).toEqual([`receivable:PAYMENT_REQUEST:${ils(3400)}`, `payment:TAX_INVOICE_RECEIPT:${ils(700)}`]);
   });
 
-  it('N1: money received with no client is due an invoice-receipt', () => {
-    expect(documentsDue(input({ payments: [paid({ customerId: null })] }), IL_PACK)[0]).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', customerId: null, linkOnly: true, issuable: true });
+  // MUT-660 N1 ("money received with no client is due an invoice-receipt") is SUPERSEDED by ADR-558 (MUT-1957, Basel 2026-12-14):
+  // money received asks for the customer first, so a customer-less payment is due nothing; a document with no customer
+  // happens only after an explicit Skip on the request that issues it.
+  it('ADR-558 (supersedes N1): money received with no client is due nothing, under every preference and dealer type', () => {
+    expect(documentsDue(input({ payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
+    expect(documentsDue(input({ defaultPreference: 'PAYMENT_REQUEST_FIRST', payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
+    expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
   });
 
   it('AC4: no document, and not for invoice (the payment or its Owed), are due nothing', () => {
@@ -307,7 +312,7 @@ describe('documentsDue: payments (Received)', () => {
 });
 
 describe('documentsDue: order and the older-than filter', () => {
-  it('groups by client (no client last), oldest first within a client', () => {
+  it('groups by client, oldest first within a client (money with no client is due nothing, ADR-558)', () => {
     const items = documentsDue(input({
       payments: [
         paid({ id: 'a', customerId: null, receivedOn: '2026-01-01' }),
@@ -316,7 +321,7 @@ describe('documentsDue: order and the older-than filter', () => {
       ],
       receivables: [owed({ id: 'r9', postingDate: '2026-11-02' })],
     }), IL_PACK);
-    expect(items.map((i) => i.entry.id)).toEqual(['c', 'b', 'r9', 'a']);
+    expect(items.map((i) => i.entry.id)).toEqual(['c', 'b', 'r9']);
   });
 
   it('olderThan keeps items dated before today minus N months, month ends included', () => {

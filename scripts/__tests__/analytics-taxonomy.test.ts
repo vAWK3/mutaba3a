@@ -323,6 +323,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.152.0': '8bef567a14fe69c74dd7acc5ae07f7a8fef53749aea66a4a4862655051d529d3',
   // MUT-1964 (MUT-1949, epic MUT-566): invoicing_identity_shown, invoicing_identity_change_opened (Invoicing step 1 reads the business details).
   '2.153.0': '79d42692f0f6e543abe1d6fb0634b07cc674dc9183749166e0cf046cd6bdc054',
+  // MUT-1957 (epic MUT-566, ADR-558): money_next_step_shown, money_next_step_acted (apps); income_recorded gains next_state.
+  '2.154.0': 'fac9950964a493f49048c335137779cb7b6cb3531da86a6118e4d9cbae136475',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -668,6 +670,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1964 (contract 2.153.0): Invoicing step 1 reads the business details.
       invoicing_identity_change_opened: ['portal', 'ios', 'android'],
       invoicing_identity_shown: ['portal', 'ios', 'android'],
+      // MUT-1957 (contract 2.154.0): the result card after money is recorded.
+      money_next_step_shown: ['portal', 'ios', 'android'],
+      money_next_step_acted: ['portal', 'ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],

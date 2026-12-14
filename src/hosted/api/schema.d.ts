@@ -67514,6 +67514,7 @@ export interface components {
         SettleReceivableResponse: {
             receivable: components["schemas"]["Receivable"];
             payment: components["schemas"]["Payment"];
+            next?: components["schemas"]["NextStep"];
         };
         Payment: {
             /** Format: uuid */
@@ -67666,6 +67667,40 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description MUT-1957: what happens next; always present since 1.433.0-mut1957 (this route never issues: OFFER or WAITS). */
+        NextStep: {
+            /** @enum {string} */
+            state: "NONE" | "NEEDS_CUSTOMER" | "ISSUED" | "OFFER" | "WAITS";
+            /** @description ISSUED: the document issued in this step. */
+            document: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                number: number;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                documentDate: string;
+            } | null;
+            /** @description OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request). */
+            offers: {
+                /** @enum {string} */
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                /** Format: uuid */
+                appliesToDocumentId: string | null;
+                skipCustomer: boolean;
+            }[];
+            /**
+             * @description WAITS: where the money waits.
+             * @enum {string|null}
+             */
+            place: "TO_ISSUE" | "WITHOUT_DOCUMENT" | null;
+            /** @enum {string|null} */
+            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | null;
+            /** @description WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...). */
+            reason: string | null;
+            /** @description NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued. */
+            canSkip: boolean | null;
+        };
         SettleReceivableRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount?: string;
@@ -67679,6 +67714,8 @@ export interface components {
              */
             paymentAccountId?: string | null;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
+            offerAfterSaving?: boolean;
         };
         /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         ChequeInput: {
@@ -69369,6 +69406,7 @@ export interface components {
             bundleId: string;
             payments: components["schemas"]["Payment"][];
             cheques: components["schemas"]["Cheque"][];
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         ChequeBundleRequest: {
             /** Format: uuid */
@@ -69425,6 +69463,7 @@ export interface components {
         };
         IncomeCaptureResponse: components["schemas"]["IncomeResponse"] & {
             receivedCount?: number;
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         CreateIncomeRequest: {
             kind: components["schemas"]["IncomeKind"];
@@ -69454,6 +69493,10 @@ export interface components {
              */
             capturedAt?: string;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957. */
+            skipCustomer?: boolean;
+            /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
+            offerAfterSaving?: boolean;
         };
         /** @description MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472). */
         UpdateIncomeRequest: {
@@ -70160,6 +70203,8 @@ export interface components {
                 /** @description The document number it was requested for: the preview's `allocation.nextNumber` at the time. */
                 forNumber: number;
             };
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
+            skipCustomer?: boolean;
             lines: {
                 description: string;
                 /** @enum {string} */
@@ -70938,6 +70983,7 @@ export interface components {
                 /** @description Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason) */
                 reason: string | null;
                 document: components["schemas"]["IssuedDocumentBase"] & unknown;
+                next?: components["schemas"]["NextStep"] & unknown;
             }[];
             issued: number;
             limit?: components["schemas"]["PlanLimitDetails"];
@@ -70982,6 +71028,7 @@ export interface components {
                 reason: string | null;
                 document: components["schemas"]["IssuedDocumentBase"] & unknown;
             };
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         SettleAndIssueRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
@@ -70991,6 +71038,8 @@ export interface components {
             method?: components["schemas"]["PaymentMethod"];
             captureSource?: components["schemas"]["CaptureSource"];
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
+            offerAfterSaving?: boolean;
             /** @description Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue. */
             issue?: boolean;
         };
@@ -71000,6 +71049,7 @@ export interface components {
             receivables: components["schemas"]["Receivable"][];
             /** @description One per entry, in the same order. Empty when invoicing is off for the profile. */
             issues: components["schemas"]["SettleBatchIssue"][];
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         SettleBatchIssue: {
             /** Format: uuid */
@@ -71011,6 +71061,7 @@ export interface components {
             status: "issued" | "not_requested" | "not_due" | "held" | "failed";
             reason: string | null;
             document: components["schemas"]["IssuedDocumentBase"] & unknown;
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         SettleBatchRequest: {
             /** Format: uuid */
@@ -71030,6 +71081,8 @@ export interface components {
             /** @description Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue. */
             issue?: boolean;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
+            offerAfterSaving?: boolean;
         };
         ApplyPaymentResponse: {
             payment: components["schemas"]["Payment"];
@@ -71037,6 +71090,7 @@ export interface components {
             receivables: components["schemas"]["Receivable"][];
             /** @description One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile. */
             issues: components["schemas"]["SettleBatchIssue"][];
+            next?: components["schemas"]["NextStep"] & unknown;
         };
         ApplyPaymentRequest: {
             /** @description The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice. */
@@ -71048,6 +71102,8 @@ export interface components {
             paymentAccountId?: string | null;
             /** @description Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet). */
             issue?: boolean;
+            /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
+            offerAfterSaving?: boolean;
         };
         NotForInvoiceResult: {
             changed: number;
