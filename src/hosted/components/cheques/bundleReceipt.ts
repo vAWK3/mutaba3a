@@ -23,3 +23,18 @@ export function bundleReceiptStart(input: {
     fromEntry: { kind: 'bundle', bundleId: input.bundleId },
   };
 }
+
+/**
+ * MUT-1957: the document the server's `next` offers for a bundle (its `docType`), as the issue drawer's start. The server
+ * already decided that it is offered, so none of `bundleReceiptStart`'s gates (shekels, the offer setting) apply here.
+ */
+export function bundleOfferStart(input: { docType: NonNullable<IssueStart['docType']>; currency: string; customerId: string; sum: string | null; bundleId: string; lineDescription: string }): IssueStart {
+  return {
+    docType: input.docType,
+    customerId: input.customerId,
+    ...(input.currency !== 'ILS' ? { currency: input.currency } : {}),
+    lines: input.sum ? [{ description: input.lineDescription, kind: 'SERVICE', quantity: '1', unitPrice: input.sum, discount: '', pricesIncludeVat: true }] : [],
+    pricesIncludeVat: true,
+    fromEntry: { kind: 'bundle', bundleId: input.bundleId },
+  };
+}

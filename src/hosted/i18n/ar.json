@@ -1217,6 +1217,19 @@
         "show": "عرض"
       }
     },
+    "nextStep": {
+      "keptWithout": "محفوظ في «بلا مستند»",
+      "taxInvoiceWaits": "الفاتورة الضريبية بانتظارك في «للإصدار»",
+      "later": "لاحقًا",
+      "issueAllWaits": {
+        "zero": "{count} بانتظارك في «للإصدار»",
+        "one": "{count} بانتظارك في «للإصدار»",
+        "two": "{count} بانتظارك في «للإصدار»",
+        "few": "{count} بانتظارك في «للإصدار»",
+        "many": "{count} بانتظارك في «للإصدار»",
+        "other": "{count} بانتظارك في «للإصدار»"
+      }
+    },
     "settleClient": {
       "button": "تسجيل دفعة",
       "buttonLabel": "تسجيل دفعة بعملة {currency}",

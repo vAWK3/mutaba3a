@@ -16,7 +16,7 @@ import { unnamedControls } from '../../__tests__/a11yNames';
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
 const issuing = vi.hoisted(() => ({ value: { canIssue: false, defaultPreference: 'ON_PAYMENT' as string } }));
-vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value }));
+vi.mock('../../data/issuedQueries', () => ({ useIssueWithPayment: () => issuing.value, useIssueAfterSave: () => ({ offer: true, exempt: false, defaultPreference: 'ON_PAYMENT' }) }));
 
 const C1 = CUSTOMERS[0].id;
 const P1 = PROJECTS[0].id;
@@ -277,7 +277,7 @@ describe('SettleClientDrawer (MUT-1025)', () => {
       customerId: C1,
       currency: 'ILS',
       method: 'BANK',
-      issue: true,
+      offerAfterSaving: true,
       allocations: [
         { receivableId: A, amount: '3000.00' },
         { receivableId: B, amount: '2000.00' },

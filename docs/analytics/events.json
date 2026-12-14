@@ -105,7 +105,31 @@
       "properties": {
         "currency": { "type": "currency", "description": "The entry's currency code. Never the amount." },
         "paid": { "type": "boolean", "description": "Whether it was saved as already paid." },
-        "method": { "type": "enum", "values": ["cash", "card", "cheque", "bank"], "description": "MUT-1414 (contract 2.70.0): how received money came in; sent only when it was saved as paid, absent on Owed. Portal first; the phone adds it with its own method row." }
+        "method": { "type": "enum", "values": ["cash", "card", "cheque", "bank"], "description": "MUT-1414 (contract 2.70.0): how received money came in; sent only when it was saved as paid, absent on Owed. Portal first; the phone adds it with its own method row." },
+        "next_state": { "type": "enum", "values": ["none", "needs_customer", "issued", "offer", "waits"], "description": "MUT-1957 (contract 2.154.0, ADR-558): the `next.state` the API answered for the saved Received (the apps send it when they have the answer; a phone entry saved offline sends none). Absent on Owed." }
+      }
+    },
+    "money_next_step_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1957 (contract 2.154.0, epic MUT-566, ADR-558): the result card after money was recorded, or after Issue all, showed what happens next (the API's `next`). Never an amount, a name, a number or an id.",
+      "properties": {
+        "path": { "type": "enum", "values": ["settle", "settle_many", "apply", "received", "cheque", "issue_all"], "description": "Which money-in action ended in the card." },
+        "state": { "type": "enum", "values": ["needs_customer", "issued", "offer", "waits"], "description": "The card's `next.state`. NONE shows no card and sends nothing." },
+        "place": { "type": "enum", "values": ["to_issue", "without_document"], "description": "Only with state waits: where the money waits." },
+        "why": { "type": "enum", "values": ["later", "held", "failed", "setup_incomplete", "offer_off", "tax_invoice_first", "no_document", "not_for_invoice", "not_issuable", "no_customer"], "description": "Only with state waits: the API's `next.why`." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice_receipt", "receipt", "tax_invoice", "payment_request"], "description": "Only with state offer or issued: the document offered or issued." },
+        "preference": { "type": "enum", "values": ["on_payment", "payment_request_first", "tax_invoice_first", "no_document"], "description": "The client's documents preference when the card was shown; absent with no client." },
+        "currency": { "type": "currency", "description": "The money's currency code. Never the amount." }
+      }
+    },
+    "money_next_step_acted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1957 (contract 2.154.0, epic MUT-566, ADR-558): what the person did on the result card. Never an amount, a name, a number or an id.",
+      "properties": {
+        "action": { "type": "enum", "values": ["issue", "later", "open_place", "choose_customer", "skip_customer"], "description": "issue = the offer's button, later = Later, open_place = the link to To issue or Without document, choose_customer / skip_customer = the customer step ADR-558 asks for first." },
+        "path": { "type": "enum", "values": ["settle", "settle_many", "apply", "received", "cheque", "issue_all"], "description": "As in money_next_step_shown." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice_receipt", "receipt", "tax_invoice", "payment_request"], "description": "Only with action issue: the document offered." },
+        "preference": { "type": "enum", "values": ["on_payment", "payment_request_first", "tax_invoice_first", "no_document"], "description": "As in money_next_step_shown." }
       }
     },
     "expense_recorded": {

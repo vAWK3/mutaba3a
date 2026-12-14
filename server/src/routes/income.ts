@@ -16,6 +16,7 @@ import { CAPTURE_UNDO_REASON, type LedgerStore } from '../repositories/ports.js'
 import { CreateIncomeRequestSchema, IfMatchHeaderSchema, IncomeCaptureResponseSchema, IncomeIdParamSchema, IncomeResponseSchema, UpdateIncomeRequestSchema } from '../schemas.js';
 import { serializeIncomeEntry } from '../serializers.js';
 import { chequeFromBody, chequeOf } from '../cheques/service.js';
+import { nextStepFor } from '../issuing/next-step-store.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
@@ -62,6 +63,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (amountMinor <= 0n) throw validationError('AMOUNT_INVALID', 'amount must be positive', { field: 'amount' });
       const links = await resolveIncomeLinks(store, organization.id, body.kind, { customerId: body.customerId ?? null, projectId: body.projectId ?? null }, body.currency, rules);
 
+      // MUT-1957 (ADR-558): Skip (a private sale) names money received with no customer; with a customer, or on Owed, it means nothing.
+      if (body.skipCustomer && (body.kind !== 'received' || links.customerId)) throw validationError('SKIP_WITH_CUSTOMER', 'Skip applies only to money received with no customer', { field: 'skipCustomer' });
+      const nextOf = (paymentId: string) => nextStepFor(store, c, { paymentId, customerId: links.customerId, skipCustomer: body.skipCustomer === true, attempt: { status: 'none' }, ...(body.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });
       const metadata = { amount: body.amount, currency: body.currency, customerId: links.customerId, projectId: links.projectId, ...(body.kind === 'received' ? { origin: 'CAPTURE' } : {}), ...(body.captureSource ? { captureSource: body.captureSource } : {}) };
 
       if (body.kind === 'received') {
@@ -69,7 +73,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // that payment and record nothing. receivedCount is left out: it is the count right after a new capture.
         const clientRequestKey = paymentRequestKey(c);
         const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
-        if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)) }, 201);
+        if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)), next: await nextOf(earlier.id) }, 201);
         const method = body.method ?? 'CASH';
         // MUT-1443: a cheque's details, saved with the payment in one write.
         const cheque = await chequeFromBody(c, store, organization.id, method, body.cheque, occurredOn, today);
@@ -96,8 +100,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
           loggedAtOf(body.capturedAt, now),
         );
-        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata, requestId: c.get('requestId') });
-        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), ...(await chequeField(store, organization.id, payment.id, cheque !== undefined)), receivedCount: postedCount }, 201);
+        // MUT-1957: what the person is told next, kept in the audit so it answers "what was this person told".
+        const next = await nextOf(payment.id);
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata: { ...metadata, nextState: next.state }, requestId: c.get('requestId') });
+        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), ...(await chequeField(store, organization.id, payment.id, cheque !== undefined)), receivedCount: postedCount, next }, 201);
       }
 
       if (body.cheque !== undefined) throw validationError('CHEQUE_METHOD_MISMATCH', 'Owed money has no cheque yet', { field: 'cheque' });

@@ -1187,6 +1187,16 @@
         "show": "הצגה"
       }
     },
+    "nextStep": {
+      "keptWithout": "נשמר ב«ללא מסמך»",
+      "taxInvoiceWaits": "חשבונית המס ממתינה ב«להפקה»",
+      "later": "אחר כך",
+      "issueAllWaits": {
+        "one": "{count} ממתין ב«להפקה»",
+        "two": "{count} ממתינים ב«להפקה»",
+        "other": "{count} ממתינים ב«להפקה»"
+      }
+    },
     "settleClient": {
       "button": "רישום תשלום",
       "buttonLabel": "רישום תשלום ב-{currency}",

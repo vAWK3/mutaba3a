@@ -323,8 +323,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.152.0': '8bef567a14fe69c74dd7acc5ae07f7a8fef53749aea66a4a4862655051d529d3',
   // MUT-1964 (MUT-1949, epic MUT-566): invoicing_identity_shown, invoicing_identity_change_opened (Invoicing step 1 reads the business details).
   '2.153.0': '79d42692f0f6e543abe1d6fb0634b07cc674dc9183749166e0cf046cd6bdc054',
+  // MUT-1957 (epic MUT-566, ADR-558): money_next_step_shown, money_next_step_acted (apps); income_recorded gains next_state.
+  '2.154.0': 'fac9950964a493f49048c335137779cb7b6cb3531da86a6118e4d9cbae136475',
   // MUT-1952 part 2 (epic MUT-566, ADR-560): issue_refusal_action, issue_help_opened, issue_help_sent, issue_help_not_sent, issue_allocation_decision; document_issue_refused.code lists every code the issue path answers.
-  '2.155.0': 'dbf09306913318b29ce63712dd3a053e5dfe2625da8874ca4b3f64e75c1ac647',
+  '2.155.0': '10fc3bcb57985fbe9da8280d4be778ecd160a2da6fd2721614cdd0c8b944dccb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -675,6 +677,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issue_help_not_sent: ['portal', 'ios', 'android'],
       issue_allocation_decision: ['portal', 'ios', 'android'],
       invoicing_identity_shown: ['portal', 'ios', 'android'],
+      // MUT-1957 (contract 2.154.0): the result card after money is recorded.
+      money_next_step_shown: ['portal', 'ios', 'android'],
+      money_next_step_acted: ['portal', 'ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],

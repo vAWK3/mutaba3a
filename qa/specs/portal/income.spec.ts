@@ -131,12 +131,12 @@ test('Record income first, then issue its document from the offer: the document 
     await income.getByLabel('Client').fill('Client 1');
     await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await income.getByRole('button', { name: 'Save income' }).click();
-    await expect(income).toHaveCount(0);
-    await expect(toast).toContainText('Saved');
+    // MUT-1957 (option B): the drawer becomes the result card with the offer
+    await expect(income.getByText(/Saved/)).toBeVisible();
+    await expect(toast).toHaveCount(1);
   });
   await step('Issue its document from the offer', async () => {
-    // The toast also offers a quiet Issue a receipt; the main action is the tax invoice-receipt
-    await toast.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
+    await income.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
     await expect(issue).toBeVisible();
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toBeVisible();

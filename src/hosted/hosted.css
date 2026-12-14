@@ -919,6 +919,14 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-settle-line-done { color: var(--success); }
 .hp-settle-line-owed { color: var(--muted); }
 .hp-settle-line-over { color: var(--error); }
+/* MUT-1957: the result card a drawer becomes after money is saved (option B). */
+.hp-next { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-next-saved { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: var(--weight-medium); color: var(--success); }
+.hp-next-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); }
+.hp-next-line { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-next-line-ok { color: var(--success); font-weight: var(--weight-medium); }
+.hp-next-reason { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-next-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-ask-choices { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); }
 .hp-ask-choice { display: flex; flex-direction: column; gap: var(--space-1); text-align: start; padding: var(--space-3) var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); color: inherit; cursor: pointer; min-height: 44px; }
 .hp-ask-choice:hover:not(:disabled) { background: var(--surface-2); }

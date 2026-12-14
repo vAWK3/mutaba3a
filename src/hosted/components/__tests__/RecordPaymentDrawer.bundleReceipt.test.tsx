@@ -34,7 +34,7 @@ const BUSINESS = profile({
 const owed = (): Receivable => ({ ...receivable(R, C1, P1, '5000.00', 'DUE', '2026-10-15'), origin: 'ADJUSTMENT' });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function stub() {
+function stub(bundleNext?: unknown) {
   const posts: StubRequest[] = [];
   vi.stubGlobal(
     'fetch',
@@ -48,7 +48,7 @@ function stub() {
       if (method === 'GET' && url.pathname === '/v1/cheques') return json({ items: [], nextCursor: null });
       if (method === 'POST') {
         posts.push(request);
-        return url.pathname.endsWith('/settle') ? json({ receivable: owed(), payment: {} }, 201) : json({ bundleId: 'b9', payments: [], cheques: [] }, 201);
+        return url.pathname.endsWith('/settle') ? json({ receivable: owed(), payment: {} }, 201) : json({ bundleId: 'b9', payments: [], cheques: [], ...(bundleNext ? { next: bundleNext } : {}) }, 201);
       }
       return json({ error: { code: 'NOT_FOUND', message: 'x', details: null, requestId: 'r' } }, 404);
     }),
@@ -120,5 +120,21 @@ describe('one receipt for n cheques on an Owed (MUT-1830)', () => {
     expect(onOfferIssue).toHaveBeenCalledWith(
       expect.objectContaining({ docType: 'RECEIPT', customerId: C1, fromEntry: { kind: 'bundle', bundleId: 'b9' }, lines: [expect.objectContaining({ unitPrice: '1500.50', pricesIncludeVat: true })] }),
     );
+  });
+  it('MUT-1957: when the server answers a next step the drawer becomes the result card; Issue opens the bundle receipt the server offered', async () => {
+    const next = { state: 'OFFER', document: null, offers: [{ docType: 'RECEIPT', appliesToDocumentId: null, skipCustomer: false }], place: null, why: null, reason: null, canSkip: null };
+    stub(next);
+    const { user, onClose, onOfferIssue } = renderDrawer();
+    await openCheque(user);
+    await fill(user, 0, { number: '77', amount: '1000', due: '2026-11-20' });
+    await user.click(screen.getByTestId('cheque-next'));
+    await fill(user, 1, { number: '78', amount: '500.50', due: '2026-12-20' });
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    const issue = await screen.findByRole('button', { name: 'Issue a receipt' });
+    expect(screen.getByText(/2 cheques/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(issue);
+    expect(onOfferIssue).toHaveBeenCalledWith(expect.objectContaining({ docType: 'RECEIPT', fromEntry: { kind: 'bundle', bundleId: 'b9' }, lines: [expect.objectContaining({ unitPrice: '1500.50' })] }));
+    expect(onClose).toHaveBeenCalled();
   });
 });
