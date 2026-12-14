@@ -31,6 +31,10 @@ export const SCOPES = [
   // MUT-1881/1882 (ADR-543): the people directory, who works where. Held by Mthool's key (and any app granted the directory).
   'people:read',
   'people:write',
+  // MUT-1970 (ADR-557): one business identity across the suite. A partner app reads a connected profile's Business
+  // details and writes them only through MTB3A (the write also needs the owner's delegated token).
+  'business:read',
+  'business:write',
 ] as const;
 
 /** A scope an API key may hold: the published vocabulary above. */
@@ -67,15 +71,22 @@ export const MALAFAT_REQUIRED_SCOPES: readonly KeyScope[] = [
 ];
 
 /** MUT-717: scopes Malafat's integration uses when present, reported by GET /v1/integration but never required (a key issued before it keeps working). */
-export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'firm:write'];
+export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'firm:write', 'business:read', 'business:write'];
 
 /** MUT-1881 (ADR-514 d2): Mthool's scope set; it reads and writes the people directory, and binds and disconnects its own tenant. */
 export const MTHOOL_REQUIRED_SCOPES: readonly KeyScope[] = ['integration:read', 'integration:write', 'people:read', 'people:write'];
-export const MTHOOL_OPTIONAL_SCOPES: readonly KeyScope[] = [];
+/** MUT-1970 (ADR-557): optional, so a key issued before it keeps reporting complete; the service token holds the whole set. */
+export const MTHOOL_OPTIONAL_SCOPES: readonly KeyScope[] = ['business:read', 'business:write'];
 
 /** The scopes each partner app's integration requires and uses when present (GET /v1/integration reports them). */
 export function partnerScopeSet(provider: 'MALAFAT' | 'MTHOOL'): { required: readonly KeyScope[]; optional: readonly KeyScope[] } {
   return provider === 'MTHOOL' ? { required: MTHOOL_REQUIRED_SCOPES, optional: MTHOOL_OPTIONAL_SCOPES } : { required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES };
+}
+
+/** MUT-1970 (ADR-557): whether a partner app's scope set (required or optional) holds `scope`: what its service token and delegated tokens may do. */
+export function partnerHoldsScope(provider: 'MALAFAT' | 'MTHOOL', scope: KeyScope): boolean {
+  const set = partnerScopeSet(provider);
+  return set.required.includes(scope) || set.optional.includes(scope);
 }
 
 export function isKeyScope(value: string): value is KeyScope {

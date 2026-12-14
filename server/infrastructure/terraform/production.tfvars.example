@@ -138,3 +138,6 @@ live_label          = false
 # MUT-1881 (ADR-547): Mthool's service token, an existing secret created by hand (Terraform only reads it and lets the
 # API's service account access it). Without it the Mthool door answers 503.
 # mthool_service_token_secret = "mthool-service-token"
+
+# MUT-1970 (ADR-557): Malafat's service token (the business identity feed), an existing secret created by hand.
+# malafat_service_token_secret = "malafat-service-token"

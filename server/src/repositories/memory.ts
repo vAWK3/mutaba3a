@@ -34,6 +34,7 @@ import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
@@ -373,6 +374,7 @@ import type {
   ScanState,
   ScanKind,
   ScanTarget,
+  PartnerEventRepository,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
@@ -819,6 +821,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.address !== undefined) Object.assign(org, patch.address);
       org.version += 1;
       if (issuerCopy) this.applyIssuerCopy(id, issuerCopy, at);
+      // MUT-1970 (ADR-557): the address is part of the business identity.
+      if (patch.address !== undefined) this.partnerEventRows.changed(id, at);
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
       return { kind: 'updated', record: { ...org }, typeChange: typeChange?.impact ?? null };
@@ -2370,6 +2374,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const org = this.orgs.get(organizationId);
       if (write.address && org) Object.assign(org, write.address, { version: org.version + 1 });
       this.applyIssuerCopy(organizationId, write.copy, at);
+      // MUT-1970 (ADR-557): an address-only write (the identity's put above already counted the change).
+      if (write.address && !write.identity) this.partnerEventRows.changed(organizationId, at);
       return 'applied';
     },
     getIssuer: async (organizationId) => {
@@ -8040,7 +8046,15 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
     applyCopy: (organizationId, copy, at) => this.applyIssuerCopy(organizationId, copy, at),
+    changed: (organizationId, at) => this.partnerEventRows.changed(organizationId, at),
   });
+  /** MUT-1970 (ADR-557): the business identity's version and the partner outbox. */
+  private readonly partnerEventRows = new MemoryPartnerEvents(() => this.ints.values());
+  readonly partnerEvents: PartnerEventRepository = {
+    businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
+    feed: (provider, page) => this.partnerEventRows.feed(provider, page),
+    laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
+  };
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
   /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
@@ -8798,6 +8812,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
+    // MUT-1970: their business identity version and partner events.
+    this.partnerEventRows.dropProfiles(deleted);
     // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).
     this.clientRecords.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).

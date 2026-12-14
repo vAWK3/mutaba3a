@@ -1094,3 +1094,9 @@ variable "mthool_service_token_secret" {
   type        = string
   default     = ""
 }
+
+variable "malafat_service_token_secret" {
+  description = "MUT-1970 (ADR-557): the id of the EXISTING Secret Manager secret holding Malafat's service token (production: malafat-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as MALAFAT_SERVICE_TOKEN, opening /partner/v1/MALAFAT/* (the business identity feed). Empty (default) = no token mounted, the Malafat door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}

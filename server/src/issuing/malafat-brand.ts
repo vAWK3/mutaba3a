@@ -23,19 +23,25 @@ export function brandIdentityFor(pack: BrandPackRecord, language: string): { fir
 /**
  * The issuer details a managed firm's document prints in `language`: the brand pack over what Malafat's Partner set.
  * The name is the registered name when it is filled (Basel 2026-12-11), else the firm's name in that language.
+ *
+ * MUT-1970 (ADR-557, `oneIdentity` = ONE_BUSINESS_IDENTITY on): the overlay ends for the identity. The legal name, the
+ * address and the city print only from the issuer details, which hold the copy of Business details and the profile's
+ * address (ADR-554); the pack never replaces or fills them. The brand stays: contacts, footer, letterhead style,
+ * signatory, and the images (logo, signature, stamp) the PDF reads from the pack.
  */
-export function brandedIssuer(issuer: IssuerDetailsRecord, pack: BrandPackRecord | null, language: string): IssuerDetailsRecord {
+export function brandedIssuer(issuer: IssuerDetailsRecord, pack: BrandPackRecord | null, language: string, oneIdentity = false): IssuerDetailsRecord {
   if (!pack) return issuer;
   const identity = brandIdentityFor(pack, language);
+  const place = oneIdentity
+    ? { legalName: issuer.legalName, address: issuer.address, city: issuer.city }
+    : // The pack names no city: Malafat's address line carries it (the managed firm's gaps are `missingItems`).
+      { legalName: issuer.legalName.trim() || identity.firmName || '', address: identity.address, city: null };
   return {
     ...issuer,
-    legalName: issuer.legalName.trim() || identity.firmName || '',
-    address: identity.address,
+    ...place,
     phone: pack.phone,
     email: pack.email,
     website: pack.website,
-    // The pack names no city: Malafat's address line carries it (the managed firm's gaps are `missingItems`).
-    city: null,
     footerNote: pack.footerNote,
     documentStyle: (pack.documentStyle ?? issuer.documentStyle) as IssuerDetailsRecord['documentStyle'],
     signerName: pack.signatoryName ?? issuer.signerName,
@@ -56,8 +62,9 @@ export interface MissingItem {
 const TAB: Record<MissingItem['item'], string | null> = { firmName: 'identity', address: 'identity', footer: 'documents', vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing', taxIdentity: null };
 
 /** What a managed firm still lacks to issue in `language` (required items first), from the pack and the invoicing items. */
-export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string, taxIdentityGaps: readonly string[] = []): MissingItem[] {
-  const identity = pack ? brandIdentityFor(pack, language) : { firmName: null, address: null };
+export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string, taxIdentityGaps: readonly string[] = [], oneIdentity = false): MissingItem[] {
+  // MUT-1970 (ADR-557): with one business identity the name and address are Business details' (the issuer copy), never the pack's.
+  const identity = oneIdentity ? { firmName: null, address: issuer?.address?.trim() ? issuer.address : null } : pack ? brandIdentityFor(pack, language) : { firmName: null, address: null };
   const out: MissingItem[] = [];
   if (!identity.firmName && !issuer?.legalName.trim()) out.push({ item: 'firmName', source: 'brand', required: true });
   if (!identity.address) out.push({ item: 'address', source: 'brand', required: true });

@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest';
+import { MALAFAT_OPTIONAL_SCOPES, SCOPES, partnerHoldsScope, partnerScopeSet } from '../auth/scopes.js';
+import { profileIdVault } from '../pii/sealed-id.js';
+import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
+import { registerStepUpKey, stepUpFor, type StepUpKey } from './helpers/malafat-issuing.js';
+import { accountantHarness, businessOf, person, shared } from './helpers/accountants.js';
+import { ADMIN, json, read, type Person } from './helpers/oauth-agent.js';
+
+/**
+ * MUT-1970 (ADR-557): one business identity across the suite. A partner app reads a connected profile's Business
+ * details (`business:read`, any of its credentials) and writes them only through MTB3A, as the owner (`business:write`,
+ * the delegated token, If-Match, the second step for printed fields). Every change is recorded for each connected app.
+ */
+const VAULT = profileIdVault('profile-pii-test-key-with-at-least-32-characters', 'session-pepper-with-at-least-32-chars!!');
+const MTHOOL = { 'x-service-token': 'mthool-service-token-with-at-least-32-chars' };
+const MALAFAT = { 'x-service-token': 'malafat-service-token-with-at-least-32-chars' };
+const COMPANY_NO = '515251312';
+
+async function h(options: { on?: boolean } = {}) {
+  return delegatedHarness({
+    app: {
+      clientIdentity: { vault: VAULT },
+      ...(options.on === false ? {} : { oneBusinessIdentity: true }),
+      malafatFirmIssuing: true,
+      invoicingForAll: true,
+      partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'], MALAFAT: MALAFAT['x-service-token'] },
+    },
+  });
+}
+
+/** A Malafat firm, its Partner (an owner) connected through Malafat, and the firm also connected to Mthool. */
+async function firmWithPartner(t: DelegatedHarness) {
+  const firm = await malafatFirm(t);
+  const partner = await lawyer(t, firm);
+  const conn = await connectDelegated(t, partner, firm);
+  await t.store.integrations.connect({ organizationId: firm.organizationId, provider: 'MTHOOL', externalTenantId: `mt-${firm.tenant}`, displayName: 'Sader', connectedByApiKeyId: null, at: t.now() });
+  return { firm, partner, conn };
+}
+
+const path = (profileId: string, provider = 'MALAFAT') => `/partner/v1/${provider}/profiles/${profileId}/business-identity`;
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+async function readIdentity(t: DelegatedHarness, profileId: string, headers: Record<string, string> = MTHOOL, provider = 'MTHOOL') {
+  return t.app.request(path(profileId, provider), { headers });
+}
+async function patch(t: DelegatedHarness, firm: MalafatFirm, headers: Record<string, string>, body: Record<string, unknown>, version?: number) {
+  const current = version ?? (await read(await readIdentity(t, firm.organizationId))).version;
+  return t.app.request(path(firm.organizationId), json(body, { ...headers, 'if-match': String(current) }, 'PATCH'));
+}
+const feed = async (t: DelegatedHarness, provider: 'MALAFAT' | 'MTHOOL', after = 0) => read(await t.app.request(`/partner/v1/${provider}/events?after=${after}`, { headers: provider === 'MTHOOL' ? MTHOOL : MALAFAT }));
+const errorOf = async (res: Response) => (await read(res)).error as { code: string; details: Record<string, unknown> };
+
+describe('scopes', () => {
+  it('business:read and business:write are in the vocabulary and in both partner sets (optional, so old keys stay complete)', () => {
+    expect(SCOPES).toContain('business:read');
+    expect(SCOPES).toContain('business:write');
+    expect(MALAFAT_OPTIONAL_SCOPES).toEqual(expect.arrayContaining(['business:read', 'business:write']));
+    for (const provider of ['MALAFAT', 'MTHOOL'] as const) {
+      expect(partnerScopeSet(provider).required).not.toContain('business:write');
+      expect(partnerHoldsScope(provider, 'business:read')).toBe(true);
+      expect(partnerHoldsScope(provider, 'business:write')).toBe(true);
+    }
+    expect(partnerHoldsScope('MTHOOL', 'payments:write')).toBe(false);
+  });
+});
+
+describe('ONE_BUSINESS_IDENTITY off', () => {
+  it('every partner business identity route is 404, whatever the credential', async () => {
+    const t = await h({ on: false });
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await readIdentity(t, firm.organizationId)).status).toBe(404);
+    expect((await t.app.request(path(firm.organizationId), json({ legalName: 'X' }, { ...bearer(conn.access_token), 'if-match': '0' }, 'PATCH'))).status).toBe(404);
+    expect((await t.app.request('/partner/v1/MTHOOL/events', { headers: MTHOOL })).status).toBe(404);
+  });
+});
+
+describe('GET …/business-identity (business:read)', () => {
+  it('the app’s service token reads the identity, its version and the full address', async () => {
+    const t = await h();
+    const { firm, partner, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { businessType: 'COMPANY', legalName: 'Sader Law Ltd', companyNumber: COMPANY_NO, withholdingFileNumber: '912345678', address: { line1: 'Main St 1', city: 'Nazareth', postalCode: '16000', country: 'IL' } })).status).toBe(200);
+    const res = await readIdentity(t, firm.organizationId);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({
+      profileId: firm.organizationId,
+      legalName: 'Sader Law Ltd',
+      businessType: 'COMPANY',
+      number: { kind: 'companyNumber', value: COMPANY_NO, last4: '1312' },
+      address: { line1: 'Main St 1', city: 'Nazareth', postalCode: '16000', country: 'IL' },
+      withholdingFileNumber: '912345678',
+      gaps: [],
+      complete: true,
+    });
+    expect(body.version).toBeGreaterThan(0);
+    void partner;
+  });
+
+  it('a dealer’s printed ID is given whole (documents print it); the setup read still shows only its last 4', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', legalName: 'Rana Saleh', idNumber: '123456782' })).status).toBe(200);
+    expect((await read(await readIdentity(t, firm.organizationId))).number).toEqual({ kind: 'idNumber', value: '123456782', last4: '6782' });
+  });
+
+  it('works with the org API key that holds the scope, and with the person’s delegated token', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await readIdentity(t, firm.organizationId, bearer(firm.orgKey), 'MALAFAT')).status).toBe(200);
+    expect((await readIdentity(t, firm.organizationId, bearer(conn.access_token), 'MALAFAT')).status).toBe(200);
+    const narrow = (await read(await t.app.request(`/admin/v1/organizations/${firm.organizationId}/api-keys`, json({ name: 'narrow', scopes: ['integration:read'] }, ADMIN)))).secret as string;
+    const refused = await readIdentity(t, firm.organizationId, bearer(narrow), 'MALAFAT');
+    expect(refused.status).toBe(403);
+    expect((await errorOf(refused)).code).toBe('INSUFFICIENT_SCOPE');
+  });
+
+  it('only a profile connected to this app: another profile, another app’s connection or a bad token are refused', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    const other = await malafatFirm(t);
+    expect((await readIdentity(t, other.organizationId)).status).toBe(404);
+    expect((await readIdentity(t, firm.organizationId, bearer(other.orgKey), 'MALAFAT')).status).toBe(404);
+    expect((await readIdentity(t, firm.organizationId, { 'x-service-token': 'wrong-token-with-at-least-32-characters!!' })).status).toBe(401);
+    expect((await readIdentity(t, firm.organizationId, {})).status).toBe(401);
+  });
+});
+
+describe('PATCH …/business-identity (business:write, the owner’s delegated token)', () => {
+  it('writes through Business details’ own path: the identity, the marks, the audit with `via`, the version', async () => {
+    const t = await h();
+    const { firm, partner, conn } = await firmWithPartner(t);
+    const before = (await read(await readIdentity(t, firm.organizationId))).version as number;
+    const res = await patch(t, firm, bearer(conn.access_token), { businessType: 'COMPANY', legalName: 'Sader Law Ltd', companyNumber: COMPANY_NO });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({ legalName: 'Sader Law Ltd', number: { kind: 'companyNumber', value: COMPANY_NO }, warnings: [] });
+    expect(body.version).toBe(before + 1);
+    const record = await t.store.taxIdentities.get(firm.organizationId);
+    expect(record?.fieldChanges.legalName).toMatchObject({ by: 'OWNER' });
+    const audit = (await t.store.audit.listByOrganization(firm.organizationId, 50)).find((e) => e.action === 'tax_identity.updated');
+    expect(audit).toMatchObject({ actorType: 'USER', actorId: partner.userId, metadata: { as: 'owner', via: 'MALAFAT' } });
+  });
+
+  it('the app’s service token or an org key alone cannot write (OWNER_TOKEN_REQUIRED)', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    for (const headers of [MALAFAT, bearer(firm.orgKey)]) {
+      const res = await patch(t, firm, headers, { legalName: 'Nope' });
+      expect(res.status).toBe(403);
+      expect(await errorOf(res)).toMatchObject({ code: 'PRINCIPAL_NOT_ACCEPTED', details: { reason: 'OWNER_TOKEN_REQUIRED' } });
+    }
+    expect(await t.store.taxIdentities.get(firm.organizationId)).toBeNull();
+  });
+
+  it('a member who does not own the firm is refused NOT_OWNER', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    const associate = await lawyer(t, firm, 'ASSOCIATE');
+    const conn = await connectDelegated(t, associate, firm);
+    const res = await patch(t, firm, bearer(conn.access_token), { legalName: 'Nope' });
+    expect(res.status).toBe(403);
+    expect((await errorOf(res)).details).toMatchObject({ reason: 'NOT_OWNER' });
+  });
+
+  it('a stale version is 409 before anything is written; a missing If-Match is 422', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { legalName: 'First' })).status).toBe(200);
+    const stale = await patch(t, firm, bearer(conn.access_token), { legalName: 'Second' }, 0);
+    expect(stale.status).toBe(409);
+    expect((await errorOf(stale)).details).toMatchObject({ reason: 'VERSION_MISMATCH', currentVersion: 1 });
+    expect((await t.store.taxIdentities.get(firm.organizationId))?.legalName).toBe('First');
+    expect((await t.app.request(path(firm.organizationId), json({ legalName: 'X' }, bearer(conn.access_token), 'PATCH'))).status).toBe(422);
+  });
+
+  it('Business details’ refusals are the same (a bad company number is 422, nothing written)', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    const res = await patch(t, firm, bearer(conn.access_token), { businessType: 'COMPANY', companyNumber: '515251313' });
+    expect(res.status).toBe(422);
+    expect((await errorOf(res)).details).toMatchObject({ field: 'companyNumber' });
+    expect(await t.store.taxIdentities.get(firm.organizationId)).toBeNull();
+  });
+
+  describe('once invoicing is set up, a change to what documents print needs the owner’s second step', () => {
+    async function invoicingSetUp(t: DelegatedHarness) {
+      const setup = await firmWithPartner(t);
+      const key = await registerStepUpKey(t, setup.firm);
+      expect((await patch(t, setup.firm, bearer(setup.conn.access_token), { businessType: 'COMPANY', legalName: 'Sader Law Ltd', companyNumber: COMPANY_NO, address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } })).status).toBe(200);
+      const issuer = await t.app.request('/v1/issuer', json({ legalName: 'Sader Law Ltd', vatId: COMPANY_NO, dealerType: 'COMPANY' }, { ...setup.conn.headers(), 'x-malafat-step-up': await stepUpFor(t, setup.firm, setup.partner, key) }, 'PUT'));
+      expect(issuer.status, await issuer.clone().text()).toBe(200);
+      return { ...setup, key };
+    }
+    const withStep = async (t: DelegatedHarness, s: { firm: MalafatFirm; partner: Person; key: StepUpKey; conn: { access_token: string } }) => ({ ...bearer(s.conn.access_token), 'x-malafat-step-up': await stepUpFor(t, s.firm, s.partner, s.key) });
+
+    it('without the signed step: 403 TWO_STEP_REQUIRED and nothing written (name, address)', async () => {
+      const t = await h();
+      const s = await invoicingSetUp(t);
+      for (const body of [{ legalName: 'Renamed Ltd' }, { address: { line1: 'Harbour Rd 9', city: 'Haifa', country: 'IL' } }]) {
+        const res = await patch(t, s.firm, bearer(s.conn.access_token), body);
+        expect(res.status).toBe(403);
+        expect((await errorOf(res)).details).toMatchObject({ reason: 'TWO_STEP_REQUIRED' });
+      }
+      expect(await t.store.issuing.getIssuer(s.firm.organizationId)).toMatchObject({ legalName: 'Sader Law Ltd', address: 'Main St 1' });
+    });
+
+    it('with it: the details printed on documents take the copy in the same write', async () => {
+      const t = await h();
+      const s = await invoicingSetUp(t);
+      const res = await patch(t, s.firm, await withStep(t, s), { legalName: 'Renamed Ltd', address: { line1: 'Harbour Rd 9', city: 'Haifa', country: 'IL' } });
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await t.store.issuing.getIssuer(s.firm.organizationId)).toMatchObject({ legalName: 'Renamed Ltd', address: 'Harbour Rd 9', city: 'Haifa', vatId: COMPANY_NO });
+      expect(await t.store.organizations.getById(s.firm.organizationId)).toMatchObject({ addressLine1: 'Harbour Rd 9', city: 'Haifa' });
+    });
+
+    it('a field that does not print needs no step', async () => {
+      const t = await h();
+      const s = await invoicingSetUp(t);
+      expect((await patch(t, s.firm, bearer(s.conn.access_token), { withholdingFileNumber: '912345678' })).status).toBe(200);
+    });
+  });
+});
+
+describe('business_identity.changed: every change, from every door, reaches each connected app', () => {
+  it('the partner’s own write records one per connected app; the cursor acknowledges what was read', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { legalName: 'Sader Law Ltd' })).status).toBe(200);
+    const first = await feed(t, 'MTHOOL');
+    expect(first.items).toEqual([expect.objectContaining({ type: 'business_identity.changed', profileId: firm.organizationId, version: 1 })]);
+    expect(Object.keys(first.items[0])).toEqual(['seq', 'type', 'profileId', 'version', 'occurredAt']);
+    expect((await feed(t, 'MALAFAT')).items).toHaveLength(1);
+    // Read again from the start: still there (at least once) until a later cursor is passed.
+    expect((await feed(t, 'MTHOOL')).items).toHaveLength(1);
+    expect((await feed(t, 'MTHOOL', first.next)).items).toEqual([]);
+  });
+
+  it('MTB3A’s own doors: the owner’s Business details, the address, PUT /v1/issuer and the accountant each record one', async () => {
+    const a = accountantHarness({ clientIdentity: { vault: VAULT }, oneBusinessIdentity: true });
+    const owner = await person(a, { displayName: 'Samer Haddad' });
+    expect((await a.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const profileId = await businessOf(a, owner);
+    await a.store.integrations.connect({ organizationId: profileId, provider: 'MTHOOL', externalTenantId: 'mt-owned-1', displayName: 'Haddad', connectedByApiKeyId: null, at: a.now() });
+    const versions = async () => (await a.store.partnerEvents.feed('MTHOOL', { afterSeq: 0, limit: 50, at: a.now() })).map((e) => e.version);
+
+    expect((await a.app.request(`/v1/profiles/${profileId}/tax-identity`, json({ businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', legalName: 'Samer Haddad', idNumber: '123456782' }, owner.auth, 'PUT'))).status).toBe(200);
+    expect(await versions()).toEqual([1]);
+    const orgVersion = (await a.store.organizations.getById(profileId))!.version;
+    expect((await a.app.request(`/v1/profiles/${profileId}`, json({ address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } }, { ...owner.auth, 'if-match': String(orgVersion) }, 'PATCH'))).status).toBe(200);
+    expect(await versions()).toEqual([1, 2]);
+    const issuer = await a.app.request('/v1/issuer', json({ legalName: 'Samer H. Haddad', phone: '0501234567' }, owner.on(profileId), 'PUT'));
+    expect(issuer.status, await issuer.clone().text()).toBe(200);
+    expect((await versions()).length).toBeGreaterThanOrEqual(3);
+    const before = (await versions()).length;
+    const accountant = await person(a, { displayName: 'Hadi Khatib' });
+    await shared(a, owner, profileId, accountant);
+    const record = await a.store.taxIdentities.get(profileId);
+    const byAccountant = await a.app.request(`/v1/clients/${profileId}/tax-identity`, json({ withholdingFileNumber: '912345678' }, { ...accountant.auth, 'if-match': String(record!.version) }, 'PUT'));
+    expect(byAccountant.status, await byAccountant.clone().text()).toBe(200);
+    expect((await versions()).length).toBe(before + 1);
+  });
+
+  it('the store records it for every writer (owner, accountant, setup sync, reconcile, address): one per CONNECTED app, none for a disconnected one', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    const at = t.now();
+    await t.store.taxIdentities.put(firm.organizationId, { legalName: 'A', tradeName: null, businessType: null, incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null }, null, at);
+    await t.store.issuing.reconcileIdentity(firm.organizationId, { identity: null, address: { addressLine1: 'Main St 1', city: 'Nazareth', postalCode: null, addressCountry: 'IL' }, copy: {} }, at);
+    expect(await t.store.partnerEvents.businessIdentityVersion(firm.organizationId)).toBe(2);
+    const mthool = await t.store.partnerEvents.feed('MTHOOL', { afterSeq: 0, limit: 10, at });
+    expect(mthool.map((e) => e.version)).toEqual([1, 2]);
+    const integration = await t.store.integrations.findByOrganizationAndProvider(firm.organizationId, 'MTHOOL');
+    await t.store.integrations.disconnect(integration!.id, at);
+    await t.store.taxIdentities.put(firm.organizationId, { legalName: 'B', tradeName: null, businessType: null, incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null }, 1, at);
+    expect(await t.store.partnerEvents.feed('MTHOOL', { afterSeq: 0, limit: 10, at })).toEqual([]);
+    expect((await t.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 10, at })).map((e) => e.version)).toEqual([1, 2, 3]);
+  });
+
+  it('the drift job counts connections a day behind on an unread event', async () => {
+    const t = await h();
+    const { firm, conn } = await firmWithPartner(t);
+    expect((await patch(t, firm, bearer(conn.access_token), { legalName: 'Sader Law Ltd' })).status).toBe(200);
+    t.setNow(new Date(t.now().getTime() + 25 * 3600_000));
+    expect((await feed(t, 'MALAFAT', 0)).items).toHaveLength(1);
+    const lastSeq = (await feed(t, 'MALAFAT', 0)).next as number;
+    await feed(t, 'MALAFAT', lastSeq);
+    const res = await t.app.request('/jobs/v1/business-identity/drift', { method: 'POST', headers: { 'x-job-token': 'test-job-token-with-at-least-32-characters!!' } });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await read(res)).partnersLagging).toEqual({ MALAFAT: 0, MTHOOL: 1 });
+  });
+});
+
+describe('POST /partner/v1/{provider}/profiles with business details', () => {
+  const provision = (t: DelegatedHarness, body: Record<string, unknown>) => t.app.request('/partner/v1/MTHOOL/profiles', json(body, MTHOOL));
+  const DETAILS = { businessType: 'COMPANY', legalName: 'Haddad Ltd', companyNumber: COMPANY_NO, withholdingFileNumber: '912345678', address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } };
+
+  it('a new profile starts with them, through Business details’ rules; the owner is never asked again', async () => {
+    const t = await h();
+    const res = await provision(t, { externalTenantId: 'mt-new-1', displayName: 'Haddad', businessIdentity: DETAILS });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const body = await read(res);
+    expect(body).toMatchObject({ created: true, businessIdentityApplied: true });
+    expect(await read(await readIdentity(t, body.profileId))).toMatchObject({ legalName: 'Haddad Ltd', businessType: 'COMPANY', number: { value: COMPANY_NO }, address: { line1: 'Main St 1', city: 'Nazareth' }, complete: true });
+    expect((await t.store.taxIdentities.get(body.profileId))?.fieldChanges.legalName).toMatchObject({ by: 'OWNER' });
+    expect((await feed(t, 'MTHOOL')).items.length).toBeGreaterThan(0);
+  });
+
+  it('a refused body creates nothing', async () => {
+    const t = await h();
+    const res = await provision(t, { externalTenantId: 'mt-bad-1', displayName: 'Bad', businessIdentity: { businessType: 'COMPANY', companyNumber: '515251313' } });
+    expect(res.status).toBe(422);
+    expect(await t.store.integrations.findByProviderAndTenant('MTHOOL', 'mt-bad-1')).toBeNull();
+  });
+
+  it('a tenant that already has a profile keeps its details (applied false)', async () => {
+    const t = await h();
+    const created = await read(await provision(t, { externalTenantId: 'mt-keep-1', displayName: 'Haddad', businessIdentity: DETAILS }));
+    const again = await provision(t, { externalTenantId: 'mt-keep-1', displayName: 'Haddad', businessIdentity: { ...DETAILS, legalName: 'Other Ltd' } });
+    expect(again.status).toBe(200);
+    expect(await read(again)).toMatchObject({ created: false, businessIdentityApplied: false, profileId: created.profileId });
+    expect((await t.store.taxIdentities.get(created.profileId))?.legalName).toBe('Haddad Ltd');
+  });
+
+  it('off: details are refused 422 FEATURE_OFF; without them provisioning is unchanged', async () => {
+    const t = await h({ on: false });
+    const res = await provision(t, { externalTenantId: 'mt-off-1', displayName: 'Haddad', businessIdentity: DETAILS });
+    expect(res.status).toBe(422);
+    expect((await errorOf(res)).details).toMatchObject({ reason: 'FEATURE_OFF', field: 'businessIdentity' });
+    const plain = await provision(t, { externalTenantId: 'mt-off-1', displayName: 'Haddad' });
+    expect(plain.status).toBe(201);
+    expect((await read(plain)).businessIdentityApplied).toBeUndefined();
+  });
+});

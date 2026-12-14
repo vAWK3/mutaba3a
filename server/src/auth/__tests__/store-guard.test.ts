@@ -357,6 +357,10 @@ describe('STORE_ACCESS', () => {
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',
+      // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
+      'partnerEvents.businessIdentityVersion',
+      'partnerEvents.feed',
+      'partnerEvents.laggingConnections',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',

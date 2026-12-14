@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { asPartnerFromMalafat, brandPack, MALAFAT_LINKS, pushBrand, setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { ADMIN, json, read, type Person } from './helpers/oauth-agent.js';
+import { profileIdVault } from '../pii/sealed-id.js';
 
 /**
  * MUT-1740 (epic MUT-713, ADR-513 d5): a Malafat firm's documents read the branding Malafat already holds. Malafat
@@ -153,5 +154,45 @@ describe('missing items link back to Malafat (MUT-1740 AC5)', () => {
     const res = await ctx.h.app.request('/v1/issuer', json({ vatId: '123456782', dealerType: 'COMPANY' }, { ...(await asPartnerFromMalafat(ctx.h, ctx.f, ctx.partner, ctx.conn, ctx.key)), 'if-match': String(issuer.version) }, 'PUT'));
     expect(res.status, await res.clone().text()).toBe(200);
     expect(MALAFAT_LINKS.brand).toContain('{field}');
+  });
+});
+
+/**
+ * MUT-1970 (ADR-557, with ONE_BUSINESS_IDENTITY): the overlay ends for the identity. A managed firm's documents print
+ * the legal name and address from Business details (the issuer copy), never the brand pack's; contacts, footer, style
+ * and images stay the brand's. Off, everything above is unchanged.
+ */
+describe('one business identity: the brand pack no longer prints the address or the legal identity (MUT-1970)', () => {
+  const VAULT = profileIdVault('profile-pii-test-key-with-at-least-32-characters', 'session-pepper-with-at-least-32-chars!!');
+  async function oneIdentityFirm() {
+    const h = await delegatedHarness({ app: { malafatFirmIssuing: true, invoicingForAll: true, oneBusinessIdentity: true, clientIdentity: { vault: VAULT } } });
+    const f = await malafatFirm(h);
+    const partner = await lawyer(h, f, 'PARTNER');
+    const { conn, key } = await setUpFromMalafat(h, f, partner, { vatId: '515251312', dealerType: 'COMPANY', legalName: 'Sader Law Ltd' });
+    const session = { ...partner.cookie, 'x-mutaba3a-profile': f.organizationId };
+    return { h, f, partner, conn, key, session };
+  }
+
+  it('without an address in Business details the pack’s address does not count: the address is missing', async () => {
+    const ctx = await oneIdentityFirm();
+    const issuer = await read(await ctx.h.app.request('/v1/issuer', { headers: ctx.session }));
+    expect(issuer).toMatchObject({ legalName: 'Sader Law Ltd', address: null, phone: '0501234567', documentStyle: 'MODERN' });
+    const setup = await read(await ctx.h.app.request('/v1/issuing/setup?language=he', { headers: ctx.session }));
+    expect(setup.missingItems).toEqual([expect.objectContaining({ item: 'address', required: true })]);
+  });
+
+  it('the address and name come from Business details (written through MTB3A); contacts and style stay the brand’s', async () => {
+    const ctx = await oneIdentityFirm();
+    const identity = await read(await ctx.h.app.request(`/partner/v1/MALAFAT/profiles/${ctx.f.organizationId}/business-identity`, { headers: { authorization: `Bearer ${ctx.f.orgKey}` } }));
+    const res = await ctx.h.app.request(
+      `/partner/v1/MALAFAT/profiles/${ctx.f.organizationId}/business-identity`,
+      json({ address: { line1: 'Harbour Rd 9', city: 'Haifa', country: 'IL' } }, { authorization: `Bearer ${ctx.conn.access_token}`, 'if-match': String(identity.version), 'x-malafat-step-up': (await asPartnerFromMalafat(ctx.h, ctx.f, ctx.partner, ctx.conn, ctx.key))['x-malafat-step-up']! }, 'PATCH'),
+    );
+    expect(res.status, await res.clone().text()).toBe(200);
+    for (const language of ['he', 'ar', 'en']) {
+      const shown = await read(await ctx.h.app.request(`/v1/issuing/setup?language=${language}`, { headers: ctx.session }));
+      expect(shown.missingItems).toEqual([]);
+    }
+    expect(await read(await ctx.h.app.request('/v1/issuer', { headers: ctx.session }))).toMatchObject({ legalName: 'Sader Law Ltd', address: 'Harbour Rd 9', city: 'Haifa', phone: '0501234567', email: 'office@sader.law', website: 'https://sader.law', documentStyle: 'MODERN', footerNote: 'Thank you.' });
   });
 });

@@ -39,6 +39,9 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_credits',
   'vendor_names',
   'api_keys',
+  // MUT-1970: the partner outbox names its connection (no foreign keys), so it goes before the integrations.
+  'partner_events',
+  'business_identity_versions',
   'integrations',
   'audit_events',
   'idempotency_keys',

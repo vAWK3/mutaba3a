@@ -1448,6 +1448,19 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-1970 (ADR-557): Malafat's service token for /partner/v1/MALAFAT/*; only when malafat_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.malafat_service_token_enabled ? [var.malafat_service_token_secret] : []
+          content {
+            name = "MALAFAT_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         dynamic "env" {
           for_each = local.front_door_enabled ? [local.front_door_token_secret] : []
           content {
@@ -1651,6 +1664,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
+    google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,

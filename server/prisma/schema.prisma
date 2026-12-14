@@ -3920,6 +3920,35 @@ model AllocationGrant {
   @@map("allocation_grants")
 }
 
+/// MUT-1970 (ADR-557): a profile's business identity version (Business details and the profile's address). Moves by one
+/// on every change, in the writer's transaction; absent = 0. No foreign key: purged with the profile.
+model BusinessIdentityVersion {
+  organizationId String   @id @db.Uuid
+  version        Int
+  updatedAt      DateTime
+
+  @@map("business_identity_versions")
+}
+
+/// MUT-1970 (ADR-557): the partner outbox. One row per CONNECTED partner app per change, ids and a version only; the
+/// app pulls them (GET /partner/v1/{provider}/events) and its cursor stamps `deliveredAt`. No foreign keys.
+model PartnerEvent {
+  seq            BigInt              @id @default(autoincrement())
+  provider       IntegrationProvider
+  integrationId  String              @db.Uuid
+  organizationId String              @db.Uuid
+  /// business_identity.changed
+  type           String              @db.VarChar(64)
+  version        Int
+  createdAt      DateTime
+  deliveredAt    DateTime?
+
+  @@index([provider, seq])
+  @@index([organizationId])
+  @@index([integrationId, deliveredAt])
+  @@map("partner_events")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

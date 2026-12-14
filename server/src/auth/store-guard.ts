@@ -365,6 +365,9 @@ export const STORE_ACCESS: StoreAccess = {
   stepUp: { putKey: { write: 'integration' }, usableKeys: 'read', claimJti: 'control' },
   // MUT-1740 (ADR-513 d5): Malafat pushes the brand pack with the firm's key; issuing reads it to print.
   brandPacks: { get: 'read', apply: { write: 'integration' } },
+  // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
+  // partner door and the drift job, both on the store beneath the guard (no person).
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).

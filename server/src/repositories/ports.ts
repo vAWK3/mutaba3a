@@ -4118,6 +4118,12 @@ export interface LedgerStore {
   documentNotes: IssuedDocumentNoteRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
+  /**
+   * MUT-1970 (ADR-557): the partner outbox. Every change to a profile's business identity moves its version and records
+   * one `business_identity.changed` per CONNECTED partner app, in the writer's own transaction; the apps pull them.
+   * Read on the store beneath the guard (the partner door has no person).
+   */
+  partnerEvents: PartnerEventRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -10738,6 +10744,35 @@ export interface PayrollFileRecord extends ScanState {
 }
 
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
+
+/** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
+export type PartnerEventType = 'business_identity.changed';
+
+export interface PartnerEventRecord {
+  /** Orders the feed, per server; an app keeps the last one it handled. */
+  seq: number;
+  provider: IntegrationProvider;
+  integrationId: string;
+  organizationId: string;
+  type: PartnerEventType;
+  /** The business identity's version the change produced. */
+  version: number;
+  createdAt: Date;
+  /** When the app read past it (its cursor moved beyond `seq`); null while undelivered. */
+  deliveredAt: Date | null;
+}
+
+export interface PartnerEventRepository {
+  /** The profile's business identity version: 0 until its first change. */
+  businessIdentityVersion(organizationId: string): Promise<number>;
+  /**
+   * One app's feed: its events after `afterSeq`, oldest first, for connections still CONNECTED. The cursor is the
+   * acknowledgement: every event of that app at or before `afterSeq` is stamped delivered at `at` (at least once).
+   */
+  feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
+  /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
+  laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
+}
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
 

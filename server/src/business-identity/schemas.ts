@@ -1,0 +1,73 @@
+import { z } from '@hono/zod-openapi';
+import { IncomeTaxTrackSchema, IntegrationSchema, IssuingIdentitySchema, OrganizationAddressSchema, ProvisionPartnerProfileBaseSchema } from '../schemas.js';
+import { UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
+
+/** MUT-1970 (ADR-557): the partner door's business identity bodies and answers. */
+const SINCE = ' MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.';
+
+export const PartnerBusinessIdentitySchema = IssuingIdentitySchema.extend({
+  profileId: z.string().uuid(),
+  version: z.number().int().min(0).openapi({ description: 'Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app.' }),
+  number: z
+    .object({
+      kind: z.enum(['companyNumber', 'vatFileNumber', 'idNumber']).openapi({ description: 'Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID.' }),
+      value: z.string().nullable().openapi({ description: 'The number documents print, whole (an ID included: every document prints it).' }),
+      last4: z.string(),
+    })
+    .nullable()
+    .openapi({ description: 'The number documents print; null while the type has none.' }),
+  address: z
+    .object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string().nullable() })
+    .nullable()
+    .openapi({ description: 'The profile’s address; null while it has none.' }),
+  tradeName: z.string().nullable(),
+  incomeTaxTrack: IncomeTaxTrackSchema.nullable(),
+  companyNumber: z.string().nullable(),
+  vatFileNumber: z.string().nullable(),
+  withholdingFileNumber: z.string().nullable(),
+}).openapi('PartnerBusinessIdentity', { description: `A profile’s business identity as every app shows it: the setup read’s \`identity\` block, its version, and the rest of Business details an app prints.${SINCE}` });
+
+/** The identity fields a partner may send (Business details' own), and the address. */
+export const BusinessIdentityInputSchema = UpdateTaxIdentityRequestSchema.extend({
+  address: OrganizationAddressSchema.optional().openapi({ description: 'The business address (the profile’s). Not cleared here.' }),
+})
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })
+  .openapi('BusinessIdentityInput', { description: `Business details’ fields as PUT /v1/profiles/{id}/tax-identity takes them (a field left out keeps its value; null clears it), plus the address.${SINCE}` });
+
+export const PartnerBusinessIdentityWrittenSchema = PartnerBusinessIdentitySchema.extend({
+  warnings: z.array(z.enum(['WITHHOLDING_FILE_UNUSUAL'])),
+}).openapi('PartnerBusinessIdentityWritten');
+
+export const PartnerEventSchema = z
+  .object({
+    seq: z.number().int().openapi({ description: 'Orders the feed. Pass the last one you handled as `after`.' }),
+    type: z.enum(['business_identity.changed']),
+    profileId: z.string().uuid(),
+    version: z.number().int().openapi({ description: 'The version the change produced; re-read when yours is older.' }),
+    occurredAt: z.string().datetime(),
+  })
+  .openapi('PartnerEvent', { description: `Ids and a version, never a value: re-read the business identity.${SINCE}` });
+
+export const PartnerEventListQuerySchema = z.object({
+  after: z.coerce.number().int().min(0).default(0).openapi({ description: 'The `seq` of the last event you handled; 0 from the start. Every event at or before it counts as delivered.' }),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+});
+
+export const PartnerEventPageSchema = z.object({ items: z.array(PartnerEventSchema), next: z.number().int().openapi({ description: 'Pass as `after` to continue; equals `after` when nothing is new.' }) }).openapi('PartnerEventPage');
+
+/** The provisioning body (MUT-1881) with the business identity a new profile starts with (MUT-1970). */
+export const ProvisionPartnerProfileRequestSchema = ProvisionPartnerProfileBaseSchema.extend({
+  businessIdentity: BusinessIdentityInputSchema.optional().openapi({
+    description: `The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (\`businessIdentityApplied\` false): read them instead.${SINCE} 422 FEATURE_OFF while it is off.`,
+  }),
+}).openapi('ProvisionPartnerProfileRequest');
+
+export const ProvisionPartnerProfileResponseSchema = z
+  .object({
+    profileId: z.string().uuid().openapi({ description: 'The business id every app maps its tenant to (ADR-543 d1).' }),
+    created: z.boolean().openapi({ description: 'True when this call made the profile; false when the tenant already had one (an operator connected it, or an earlier call made it).' }),
+    integration: IntegrationSchema,
+    businessIdentityApplied: z.boolean().optional().openapi({ description: `Whether the sent \`businessIdentity\` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent.${SINCE}` }),
+  })
+  .openapi('ProvisionPartnerProfileResponse');

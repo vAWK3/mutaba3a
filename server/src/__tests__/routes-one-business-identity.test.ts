@@ -214,7 +214,7 @@ describe('the drift count', () => {
     const h = harness();
     const w = await business(h);
     expect((await putIssuer(h, w.on, ISSUER)).status).toBe(200);
-    expect(await read(await drift(h))).toEqual({ checked: 1, drifted: 0, byField: { legalName: 0, dealerType: 0, vatId: 0, address: 0, city: 0 } });
+    expect(await read(await drift(h))).toEqual({ checked: 1, drifted: 0, byField: { legalName: 0, dealerType: 0, vatId: 0, address: 0, city: 0 }, partnersLagging: { MALAFAT: 0, MTHOOL: 0 } });
     const issuer = (await issuerOf(h, w.profileId))!;
     // A write behind the app's back (the owners' doors never do this).
     await h.store.issuing.putIssuer(w.profileId, { ...issuer, vatId: VAT_FILE, city: 'Haifa' }, issuer.version, h.now());
