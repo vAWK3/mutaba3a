@@ -1,5 +1,5 @@
 {
-  "version": "2.156.0",
+  "version": "2.157.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -531,7 +531,8 @@
       "properties": {
         "choice": { "type": "enum", "values": ["continue", "cancel", "review"], "description": "continue = issue without a number (the accountant approves; the owner re-sends); cancel = abandon the invoice; review = ask the Tax Authority for a review." },
         "by": { "type": "enum", "values": ["owner", "accountant"], "description": "Who chose." },
-        "result": { "type": "enum", "values": ["done", "failed"], "description": "Whether the server accepted it." }
+        "result": { "type": "enum", "values": ["done", "failed"], "description": "Whether the server accepted it." },
+        "where": { "type": "enum", "values": ["drawer", "issue_all"], "description": "MUT-2004 (contract 2.157.0): the owner's choice or re-send came from the issue drawer or from Issue all on To issue. Absent on the accountant's desk and on older apps." }
       }
     },
     "client_manager_set": {

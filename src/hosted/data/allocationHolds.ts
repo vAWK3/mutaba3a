@@ -87,15 +87,23 @@ export interface DraftSummary {
   currency: string;
   /** The preview's gross, a decimal string with two decimals. */
   gross: string | null;
+  /** MUT-2004: the entry the drawer issues for, when it was opened from one. */
+  entry?: { kind: 'owed' | 'received'; id: string } | null;
 }
 
 const minorOf = (decimal: string): string => decimal.replace('.', '').replace(/^0+(?=\d)/, '');
 
-/** The accountant-approved hold that is this draft: same key as the held refusal of this session, else same type, date, currency and total. */
+/**
+ * The accountant-approved hold that is this draft: same key as the held refusal of this session, else (MUT-2004) the hold of
+ * the drawer's entry, else, for a hold that names no entry (made before MUT-2004), same type, date, currency and total.
+ */
 export function approvedHoldFor(holds: readonly AllocationHold[] | undefined, draft: DraftSummary, heldKey: string | null): AllocationHold | null {
   const approved = (holds ?? []).filter((h) => h.status === 'CONTINUE_APPROVED' && h.decidedVia === 'ACCOUNTANT');
   const byKey = heldKey ? approved.find((h) => h.heldKey === heldKey) : undefined;
   if (byKey) return byKey;
+  const entry = draft.entry;
+  const byEntry = entry ? approved.find((h) => h.entry?.kind === entry.kind && h.entry.id === entry.id && !h.entry.shareOf) : undefined;
+  if (byEntry) return byEntry;
   if (draft.gross === null) return null;
-  return approved.find((h) => h.docType === draft.docType && h.documentDate === draft.documentDate && h.currency === draft.currency && minorOf(h.grossMinor) === minorOf(draft.gross!)) ?? null;
+  return approved.find((h) => !h.entry && h.docType === draft.docType && h.documentDate === draft.documentDate && h.currency === draft.currency && minorOf(h.grossMinor) === minorOf(draft.gross!)) ?? null;
 }

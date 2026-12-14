@@ -28938,7 +28938,7 @@ export interface paths {
         put?: never;
         /**
          * Issue all: one client’s due documents, each with its type and amount
-         * @description MUT-660: issues each item (at most 25, one client per call) in turn, through the same single issue as POST /v1/issued-documents: a tax invoice, receipt or invoice-receipt linked to its entry, dated today, one line for its amount with VAT included. Each item answers issued, held (the Tax Authority held its allocation number: issue it on its own to choose) or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue’s own reason). Irreversible per item. The same Idempotency-Key returns the same answer, and an item is never issued twice. 409 ISSUING_SETUP_INCOMPLETE before the setup is done.
+         * @description MUT-660: issues each item (at most 25, one client per call) in turn, through the same single issue as POST /v1/issued-documents: a tax invoice, receipt or invoice-receipt linked to its entry, dated today, one line for its amount with VAT included. Each item answers issued, held (the Tax Authority held its allocation number: issue it on its own to choose) or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue’s own reason). Irreversible per item. The same Idempotency-Key returns the same answer, and an item is never issued twice. 409 ISSUING_SETUP_INCOMPLETE before the setup is done. MUT-2004 (ADR-560): a held item answers with its `heldKey`; an item whose entry has an open hold is not sent to the Tax Authority again (held, with that hold’s key). An item sent with `heldKey` of a hold the accountant approved (CONTINUE_APPROVED) is issued dated today without an allocation number, and the hold closes as ISSUED; any other hold, another entry’s or an unknown key is 409 ALLOCATION_HOLD_STATE and nothing in the call is issued.
          */
         post: {
             parameters: {
@@ -64320,6 +64320,15 @@ export interface components {
             decidedVia: "OWNER" | "ACCOUNTANT" | null;
             decidedAt: string | null;
             createdAt: string;
+            /** @description MUT-2004: the entry the held issue was for (`fromEntry`; Issue all and a payment’s documents always name one). Null for an issue from no entry and for holds made before 1.436.0-mut2004. Since 1.436.0-mut2004. */
+            entry?: {
+                /** @enum {string} */
+                kind: "owed" | "received";
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                shareOf: string | null;
+            } | null;
         };
         AccountantHoldDecisionRequest: {
             /**
@@ -71054,6 +71063,8 @@ export interface components {
                 /** Format: uuid */
                 customerId: string | null;
                 items: components["schemas"]["DueItem"][];
+                /** @description MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.436.0-mut2004. */
+                issueAll?: number;
             }[];
             counts: {
                 total: number;
@@ -71091,6 +71102,12 @@ export interface components {
              * @description MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.
              */
             shareOf: string | null;
+            /** @description MUT-2004 (ADR-560): the Tax Authority is holding this item’s allocation number (the newest open hold of its entry). HELD and REVIEW_REQUESTED wait for the accountant, and Issue all skips the item (answers held with this key); CONTINUE_APPROVED: send it in Issue all with `heldKey`. Null otherwise, and in the not-for-invoice view. Since 1.436.0-mut2004. */
+            hold?: {
+                heldKey: string;
+                /** @enum {string} */
+                status: "HELD" | "REVIEW_REQUESTED" | "CONTINUE_APPROVED";
+            } | null;
         };
         /**
          * @description The document due; null in the not-for-invoice view
@@ -71119,6 +71136,8 @@ export interface components {
                 /** @description Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason) */
                 reason: string | null;
                 document: components["schemas"]["IssuedDocumentBase"] & unknown;
+                /** @description MUT-2004: status held: the held issue’s key (the 409 ALLOCATION_HELD `heldKey`), for the decision calls and the re-send. Null otherwise. Since 1.436.0-mut2004. */
+                heldKey?: string | null;
                 next?: components["schemas"]["NextStep"] & unknown;
             }[];
             issued: number;
@@ -71130,6 +71149,8 @@ export interface components {
              * @description A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.234.0-mut85.
              */
             shareOf?: string;
+            /** @description MUT-2004 (ADR-560): send the item again after the accountant approved issuing it without an allocation number: its hold’s key (the item’s `hold.heldKey`). Issued dated today, with `withoutAllocation`, and the hold closes as ISSUED. A hold in any other status, of another entry, or unknown: 409 ALLOCATION_HOLD_STATE and nothing in the call is issued. In a response, echoed as sent. Since 1.436.0-mut2004. */
+            heldKey?: string;
         };
         PlanLimitDetails: {
             /**
@@ -71197,6 +71218,8 @@ export interface components {
             status: "issued" | "not_requested" | "not_due" | "held" | "failed";
             reason: string | null;
             document: components["schemas"]["IssuedDocumentBase"] & unknown;
+            /** @description MUT-2004: status held: the held issue’s key (the 409 ALLOCATION_HELD `heldKey`), for the decision calls and the re-send. Null otherwise. Since 1.436.0-mut2004. */
+            heldKey?: string | null;
             next?: components["schemas"]["NextStep"] & unknown;
         };
         SettleBatchRequest: {

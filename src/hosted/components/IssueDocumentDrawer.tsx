@@ -510,11 +510,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               due_changed: dueOverride !== null && dueOverride !== suggestedDue,
             });
           }
-          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done' });
+          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done', where: 'drawer' });
           onIssued(doc);
         },
         onError: (error) => {
-          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed' });
+          if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
@@ -584,7 +584,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // enter a number by hand; once the accountant approved (GET /v1/issuing/allocation-holds), one tap sends the issue again without a number.
   const holds = useOwnHolds(profile.id, refusedHeld || allocation?.mode === 'AUTOMATIC');
   const cancelHold = useCancelHold(profile.id);
-  const approved = approvedHoldFor(holds.data, { docType, documentDate, currency, gross: preview.data?.gross ?? null }, refusedHeld && typeof refusalDetails.heldKey === 'string' ? refusalDetails.heldKey : null);
+  const holdEntry = start.fromEntry && start.fromEntry.kind !== 'bundle' ? { kind: start.fromEntry.kind, id: start.fromEntry.id } : null;
+  const approved = approvedHoldFor(holds.data, { docType, documentDate, currency, gross: preview.data?.gross ?? null, entry: holdEntry }, refusedHeld && typeof refusalDetails.heldKey === 'string' ? refusalDetails.heldKey : null);
   const holdKey = approved?.heldKey ?? (refusedHeld && typeof refusalDetails.heldKey === 'string' ? refusalDetails.heldKey : null);
   const threadsOn = useConversationsOn();
   const supportOn = useSupportEnabled();
@@ -602,11 +603,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     if (!holdKey) return;
     cancelHold.mutate(holdKey, {
       onSuccess: () => {
-        void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'done' });
+        void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'done', where: 'drawer' });
         issue.reset();
         onClose();
       },
-      onError: () => void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'failed' }),
+      onError: () => void trackPortal('issue_allocation_decision', { choice: 'cancel', by: 'owner', result: 'failed', where: 'drawer' }),
     });
   };
   const retry = () => {
