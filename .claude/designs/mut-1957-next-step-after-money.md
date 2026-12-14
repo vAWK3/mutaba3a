@@ -1,6 +1,6 @@
 # MUT-1957: every payment ends with a next step (plan, copy, wireframes)
 
-Status: **DRAFT for Basel's approval** (2026-12-14). Planning only: no product code, no UI code before Basel approves a wireframe and the copy. Jira MUT-1957 (Bug, Highest, epic MUT-566). Relates MUT-648, MUT-660, MUT-661, MUT-662, MUT-1951, MUT-1952, MUT-1956.
+Status: **Approved (Basel, 2026-12-14): option B, recommendations 1–8, ADR-558; copy approved.** **Copy APPROVED by Basel, 2026-12-14** (the whole deck, including the lines added for his answers: Ask the accountant, Show original error, the option B result card). New lines a builder must add still go through arabic-copy-pass and are listed in its report. Planning only: no product code, no UI code before Basel approves a wireframe and the copy. Jira MUT-1957 (Bug, Highest, epic MUT-566). Relates MUT-648, MUT-660, MUT-661, MUT-662, MUT-1951, MUT-1952, MUT-1956.
 Wireframes: `.claude/designs/mut-1957-wireframes/index.html` (option-a, option-b, option-c). Phone code read (not changed): `mutaba3a-flutter/mutaba3a/lib`.
 
 ## 1. Problem and what the code says
@@ -87,7 +87,7 @@ Replay: `next` is derived from current state, so a retry of the same Idempotency
 - `API_VERSION` bump, `openapi:check`, contract tests on the memory and Prisma stores. No migration. Old phones keep working: they ignore `next`.
 - Local (signed-out) mode: invoicing is off, so `next` is null; nothing changes.
 
-## 5. Copy deck (DRAFT, ar/en/he)
+## 5. Copy deck (APPROVED, ar/en/he)
 
 Arabic written as Arabic, checked with `arabic_deslop.py` (6/6 strings, 7/7 categories clean), MSA, verbs, common words, زبون for the person's customer. A second pass from another model family was not run. **Draft until Basel or a native reviewer approves.** Reused keys keep their current text.
 
