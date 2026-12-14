@@ -361,7 +361,7 @@ export class MemoryPayroll implements PayrollRepository {
     if (existing) return existing.employeeId === input.employeeId && existing.month === input.month ? { kind: 'ok', payslip: { ...existing }, file: this.#fileView(row)!, replacedPayslipId: null, filed: false } : { kind: 'not_found' };
     if (row.status !== 'READY') Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: input.generation });
     const previous = this.#livePayslip(input.employeeId, input.month);
-    // A replacement proves the same salary expense (ADR-559 d3): the earlier row gives its link up (one live payslip per expense).
+    // A replacement proves the same salary expense (ADR-561 d3): the earlier row gives its link up (one live payslip per expense).
     const inherited = previous?.expenseId ?? null;
     if (previous) Object.assign(previous, { supersededAt: input.at, expenseId: null });
     

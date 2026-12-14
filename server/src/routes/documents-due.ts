@@ -6,7 +6,9 @@ import { ApiError } from '../errors.js';
 import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
+import { olderThan, preferenceOf, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
+import { attemptOfIssue, nextStepFor, paymentAttempt, type NextAttemptRecord } from '../issuing/next-step-store.js';
+import { nextStepAfterIssueItem } from '../issuing/next-step.js';
 import { documentsDueOf, issuerPackOf, toIssueListOf } from '../issuing/issuer-pack.js';
 import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import { formatMoney, type Currency } from '../money.js';
@@ -63,6 +65,9 @@ export interface DocumentsDueDeps {
 
 /** Issue all: at most this many documents per call (each one may ask the Tax Authority for a number, MUT-572). */
 export const ISSUE_ALL_MAX = 25;
+
+/** One entry's answer in a settled batch or an applied payment (`issues[]`). */
+type BatchIssue = { receivableId: string; status: 'issued' | 'not_requested' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null };
 
 /** A row of either view: a due document, or (not-for-invoice view, kind null) an entry marked not for invoice. */
 type ViewItem = Omit<DueItem, 'kind'> & { kind: DueItem['kind'] | null };
@@ -123,7 +128,6 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   /** The single issue for one due item: one line for its amount, VAT included, linked to its entry (MUT-648's shape). */
   async function requestFor(organization: Organization, item: DueItem, today: string): Promise<IssueRequest> {
     const issuer = await store.issuing.getIssuer(organization.id);
-    const base = (await issuerPackOf(store, organization.id)).currency.base as Currency;
     const language = languageOf(issuer?.defaultLanguage ?? 'he');
     const owed = item.entry.kind === 'receivable' ? await store.receivables.getById(organization.id, item.entry.id) : null;
     // MUT-85: a lump sum's per-entry document is described by the entry it pays.
@@ -132,14 +136,15 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     return {
       docType: item.kind as IssueRequest['docType'],
       documentDate: today,
-      currency: base,
+      // MUT-1957: the item's own currency (a USD payment is issued in USD, ADR-544), never the base's.
+      currency: item.currency as Currency,
       language,
       customerId: item.customerId,
       ...(owed && owed.dueDate >= today ? { dueDate: owed.dueDate } : {}),
       ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
       fromEntry: { kind: apiKind(item.entry.kind), id: item.entry.id, ...(item.shareOf ? { shareOf: item.shareOf } : {}) },
       pricesIncludeVat: true,
-      lines: [{ description, kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: item.amountMinor, currency: base }), pricesIncludeVat: true }],
+      lines: [{ description, kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: item.amountMinor, currency: item.currency as Currency }), pricesIncludeVat: true }],
     } as IssueRequest;
   }
 
@@ -230,7 +235,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
           }
         }
       }
-      return c.json({ results, issued: results.filter((r) => r.status === 'issued').length, ...(limit ? { limit } : {}) }, 200);
+      // MUT-1957: each item says where it waits (held and refused: To issue, with the refusal's own code).
+      const withNext = results.map((r) => ({ ...r, next: nextStepAfterIssueItem(r.status, r.reason, r.document) }));
+      return c.json({ results: withNext, issued: results.filter((r) => r.status === 'issued').length, ...(limit ? { limit } : {}) }, 200);
     },
   );
 
@@ -272,7 +279,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     if (!paid || !payment) throw new ApiError('INTERNAL', 'The receipt’s payment vanished');
     const allocations = (await store.payments.listAllocations(organization.id, payment.id)).map((a) => serializeAllocation(a, paid, base, today));
     await audit(c, 'payment.recorded', 'payment', payment.id, { number: payment.number, receivableId: owed.id, amount: formatMoney({ minor: amountMinor, currency: base }), currency: base });
-    return c.json({ receivable: serializeReceivable(paid, today), payment: serializePayment(payment, allocations, null, { userId: user.id, displayName: user.displayName }), issue: { status: 'issued' as const, reason: null, document: serializeIssuedDocument(receipt) } }, 201);
+    const next = await nextStepFor(store, c, { paymentId: payment.id, customerId: owed.customerId, attempt: { status: 'issued', document: receipt } });
+    return c.json({ receivable: serializeReceivable(paid, today), payment: serializePayment(payment, allocations, null, { userId: user.id, displayName: user.displayName }), issue: { status: 'issued' as const, reason: null, document: serializeIssuedDocument(receipt) }, next }, 201);
   }
 
   app.openapi(
@@ -296,10 +304,14 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       if (!receivable || receivable.deletedAt || (receivable.origin !== 'ADJUSTMENT' && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
       if (receivable.origin === 'ISSUED_DOCUMENT') return payTaxInvoice(c, organization, receivable, settleBody, issue, key);
       const settled = await settleOwed(store, c, receivable, settleBody);
-      const done = (status: 'issued' | 'not_requested' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null) =>
-        c.json({ receivable: settled.receivable, payment: settled.payment, issue: { status, reason, document: document ? serializeIssuedDocument(document) : null } }, 201);
-      if (issue === false) return done('not_requested', null, null);
       const paymentId = settled.payment.id;
+      // MUT-1957: every answer carries `next`, decided by the one rule (issuing/next-step.ts); `issue.status` stays for older clients.
+      const done = async (status: 'issued' | 'not_requested' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null, noAttempt = false) => {
+        const attempt: NextAttemptRecord = noAttempt ? { status: 'none' } : status === 'issued' && document ? { status: 'issued', document } : status === 'held' || status === 'failed' ? { status, reason: reason ?? status } : status === 'not_requested' ? { status } : { status: 'none' };
+        const next = await nextStepFor(store, c, { paymentId, customerId: receivable.customerId, attempt, ...(settleBody.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });
+        return c.json({ receivable: settled.receivable, payment: settled.payment, issue: { status, reason, document: document ? serializeIssuedDocument(document) : null }, next }, 201);
+      };
+      if (issue === false) return done('not_requested', null, null);
       const documentKey = paymentDocumentKey(key, paymentId);
       // A retry after the document was issued: answer with it (the payment is no longer due one).
       const existing = await store.issuing.moneyDocumentOn(organization.id, paymentId);
@@ -309,7 +321,11 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       }
       const item = (await documentsDueOf(store, organization)).find((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
       if (!item) return done('not_due', 'NOT_DUE', null);
-      if (!item.issuable) return done('failed', item.reason ?? 'NOT_ISSUABLE', null);
+      if (!item.issuable) return done('failed', item.reason ?? 'NOT_ISSUABLE', null, true);
+      // MUT-1957 (Basel, rec. 3): payment request first with no open request OFFERS a 320 (Later keeps it in To issue); it
+      // never issues by itself. An explicit `issue: true` is the person's yes. Every other preference issues by default.
+      const preference = preferenceOf(await store.issuing.dueInputs(organization.id), receivable.customerId);
+      if (issue === undefined && preference === 'PAYMENT_REQUEST_FIRST' && !item.appliesToDocumentId) return done('not_requested', null, null, true);
       try {
         const { document } = await issueOne(c, organization, await requestFor(organization, item, todayFor(organization, c.get('now')())), documentKey);
         return done('issued', null, document);
@@ -385,6 +401,17 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     return results;
   }
 
+  /**
+   * MUT-1957: `next` for a batch or an applied payment: one per entry (its share's attempt) and one for the payment. A
+   * profile with invoicing off has no `issues`, and answers NONE for the payment.
+   */
+  async function nextOfIssues(c: Context<AppEnv>, paymentId: string, customerId: string | null, issues: readonly BatchIssue[], offerAfterSaving: boolean | undefined) {
+    const offer = offerAfterSaving === false ? { offerAfterSaving: false } : {};
+    const entries = await Promise.all(issues.map(async (i) => ({ ...i, next: await nextStepFor(store, c, { paymentId, customerId, receivableId: i.receivableId, attempt: attemptOfIssue(i), ...offer }) })));
+    const payment = await nextStepFor(store, c, { paymentId, customerId, attempt: paymentAttempt(issues), ...offer });
+    return { issues: entries, payment };
+  }
+
   app.openapi(
     createRoute({
       method: 'post',
@@ -400,20 +427,21 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const { organization } = sessionAuth(c);
-      const { issue, ...money } = c.req.valid('json');
+      const { issue, offerAfterSaving, ...money } = c.req.valid('json');
       const key = c.req.valid('header')['idempotency-key'];
       const today = todayFor(organization, c.get('now')());
       const settled = await settleOwedBatch(store, c, money);
       const ids = settled.receivables.map((r) => r.id);
       const issuing = await issuingFor(c);
-      const issues = !issuing
+      const issues: BatchIssue[] = !issuing
         ? []
         : issue === false
           ? ids.map((receivableId) => ({ receivableId, status: 'not_requested' as const, reason: null, document: null }))
           : 'refused' in issuing
             ? ids.map((receivableId) => ({ receivableId, status: 'failed' as const, reason: issuing.refused, document: null }))
             : await issueShares(c, issuing.organization, settled.payment.id, ids, key, ids.length === 1);
-      return c.json({ payment: settled.payment, receivables: settled.receivables.map((r) => serializeReceivable(r, today)), issues }, 201);
+      const next = await nextOfIssues(c, settled.payment.id, money.customerId, issues, offerAfterSaving);
+      return c.json({ payment: settled.payment, receivables: settled.receivables.map((r) => serializeReceivable(r, today)), issues: next.issues, next: next.payment }, 201);
     },
   );
 
@@ -432,14 +460,14 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const { organization } = sessionAuth(c);
-      const { issue, ...money } = c.req.valid('json');
+      const { issue, offerAfterSaving, ...money } = c.req.valid('json');
       const key = c.req.valid('header')['idempotency-key'];
       const today = todayFor(organization, c.get('now')());
       const paymentId = c.req.valid('param').paymentId;
       const applied = await applyReceived(store, c, paymentId, money);
       const ids = applied.receivables.map((r) => r.id);
       const issuing = await issuingFor(c);
-      const issues = !issuing
+      const issues: BatchIssue[] = !issuing
         ? []
         : issue === false
           ? ids.map((receivableId) => ({ receivableId, status: 'not_requested' as const, reason: null, document: null }))
@@ -448,7 +476,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
             : 'refused' in issuing
               ? ids.map((receivableId) => ({ receivableId, status: 'failed' as const, reason: issuing.refused, document: null }))
               : await issueShares(c, issuing.organization, paymentId, ids, key, !applied.inShares);
-      return c.json({ payment: applied.payment, receivables: applied.receivables.map((r) => serializeReceivable(r, today)), issues }, 200);
+      const next = await nextOfIssues(c, paymentId, applied.payment.customerId, issues, offerAfterSaving);
+      return c.json({ payment: applied.payment, receivables: applied.receivables.map((r) => serializeReceivable(r, today)), issues: next.issues, next: next.payment }, 200);
     },
   );
 

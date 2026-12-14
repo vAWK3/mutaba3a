@@ -35,6 +35,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
+import { customerSkipAllowed } from '../issuing/next-step.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
@@ -61,6 +62,7 @@ import type { RepresentativeRateDeps } from '../jurisdictions/il/representative-
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
+import { authorityMessageOf } from '../issuing/allocation-hold.js';
 import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import { customerTaxIdRequiredToIssue, issuingFactsOf, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
 import { issuerCopyOf } from '../business-identity/compose.js';
@@ -404,14 +406,16 @@ export interface IssuedPdf {
 }
 
 /** MUT-572: an allocation that didn't come back, as the answer the person can act on. Nothing was issued in any case. */
-function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated' }>): ApiError {
+function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated' }>, heldKey: string): ApiError {
   switch (outcome.kind) {
     case 'not_connected':
       return new ApiError('CONFLICT', 'This invoice needs an allocation number: connect the profile to the Tax Authority first', { reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
     case 'held':
-      return new ApiError('CONFLICT', 'The Tax Authority held the allocation number for this invoice', { reason: 'ALLOCATION_HELD', choices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], message: outcome.message });
+      // MUT-1952 (ADR-560): the owner may only cancel; issuing without a number and asking for a review are the accountant's (`accountantChoices`).
+      // `heldKey` names this request in the decision calls and survives a reload; `authorityMessage` is the Tax Authority's own text, for "Show original error".
+      return new ApiError('CONFLICT', 'The Tax Authority held the allocation number for this invoice', { reason: 'ALLOCATION_HELD', choices: ['CANCEL'], accountantChoices: ['CANCEL', 'CONTINUE', 'FURTHER_OBJECTION'], heldKey, message: outcome.message, authorityMessage: outcome.message });
     case 'refused':
-      return new ApiError('VALIDATION_FAILED', 'The Tax Authority refused the allocation request', { reason: 'ALLOCATION_REFUSED', errors: outcome.errors });
+      return new ApiError('VALIDATION_FAILED', 'The Tax Authority refused the allocation request', { reason: 'ALLOCATION_REFUSED', errors: outcome.errors, authorityMessage: authorityMessageOf(null, outcome.errors) });
     case 'unavailable':
       return new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; nothing was issued. Send the same request again.');
     case 'grant_number_moved':
@@ -648,7 +652,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       } else if (tax.deps && needs && !body.manualAllocation) {
         const ta = tax.deps;
         if (body.withoutAllocation) {
-          // Held earlier: the person chose to issue without a number; the Tax Authority hears CONTINUE first.
+          // MUT-1952 (ADR-560): issuing without a number is the accountant's decision, never the owner's own: the hold must carry
+          // the accountant's CONTINUE_APPROVED. The Tax Authority then hears CONTINUE as this issue goes through.
+          const hold = await store.issuing.allocationHold(organization.id, body.withoutAllocation.heldKey);
+          if (hold?.status !== 'CONTINUE_APPROVED') {
+            throw new ApiError('CONFLICT', 'Your accountant decides whether this invoice is issued without an allocation number', { reason: 'ACCOUNTANT_APPROVAL_REQUIRED', heldKey: body.withoutAllocation.heldKey, status: hold?.status ?? null });
+          }
           await reportDecision(ta, { vatNumberOf: async () => Number(issuer.vatId) }, organization.id, body.withoutAllocation.heldKey, 'CONTINUE', user.displayName?.trim() || user.email, now);
         } else {
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
@@ -684,7 +693,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'entry_not_found':
           throw new ApiError('NOT_FOUND', 'No such entry to issue for, or it already has a document', { field: 'fromEntry' });
         case 'allocation_failed':
-          throw allocationError(result.outcome);
+          // MUT-1952 (ADR-560): a held issue is kept (its own connection: the issue rolled back) for the accountant's desk. Best effort, as a grant.
+          if (result.outcome.kind === 'held') {
+            try {
+              await store.issuing.saveAllocationHold({ organizationId: organization.id, requestKey, docType: body.docType, currency: body.currency, documentDate, grossMinor: composed.grossMinor, customerName: customer?.name?.slice(0, 200) ?? null, message: result.outcome.message?.slice(0, 2000) ?? null, requestedByUserId: user.id }, now);
+            } catch {
+              // The refusal is what the person needs now; the choice can still be reported by the cancel route.
+            }
+          }
+          throw allocationError(result.outcome, requestKey);
         case 'entry_mismatch':
           throw new ApiError('VALIDATION_FAILED', `The document's ${result.field} must match the entry's`, { field: 'fromEntry', reason: 'ENTRY_MISMATCH', mismatch: result.field });
         case 'plan_limit': {
@@ -693,6 +710,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw planLimitError({ limit: 'documents', plan, nextPlan: nextPlanFor(plan), canUpgrade: tax.canUpgrade ?? false, used: result.used, cap: result.cap, resetsOn: resetsOn(usageMonthOf(now)), ...giftDetail(input.usage) });
         }
         case 'issued':
+          // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
+          if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
@@ -942,6 +961,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function fxChoiceFor(body: IssueBody, pack: JurisdictionPack, foreignOn: boolean, documentDate: string, original: IssuedDocumentRecord | null): Promise<FxRateChoice | null> {
     const base = pack.currency.base;
     const override = body.fxRateOverride?.rate;
+    // MUT-1952: a credit note is in its original's currency, shekels included (a shekel note for a dollar invoice, or the other way round, is refused).
+    if (original && original.currency !== body.currency) throw validationError('CURRENCY_MISMATCH', 'A credit note is in its original document\'s currency', { field: 'currency' });
     if (body.currency === base) {
       if (override !== undefined) throw validationError('FX_RATE_NOT_APPLICABLE', 'A document in the base currency has no exchange rate', { field: 'fxRateOverride' });
       return null;
@@ -988,7 +1009,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!ok) throw new ApiError('VALIDATION_FAILED', message, { field, reason: 'FIELD_NOT_ALLOWED_FOR_TYPE' });
     };
     const takesPayment = body.docType === 'TAX_INVOICE_RECEIPT' || body.docType === 'RECEIPT';
-    // MUT-660 (N1): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
+    // MUT-1957 (ADR-558): Skip (a private sale) names a document with no customer, and only where the type allows one.
+    // The clients send it after asking for the customer; the request is still accepted without it (older clients), see ADR-558's amendment.
+    if (body.skipCustomer) needs(!body.customerId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received'), 'skipCustomer', 'this document cannot be issued without a customer');
+    // MUT-660 (N1, superseded by ADR-558 for what the app offers): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
     needs(body.docType === 'RECEIPT' || !!body.customerId || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).

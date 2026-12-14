@@ -23,7 +23,7 @@ import { PAYSLIP_MAX_BYTES } from './schemas.js';
 
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
-/** MUT-1575 (ADR-559): the owner and the accountant file, replace, withdraw, read and link payslips alike (the door already decided who may). */
+/** MUT-1575 (ADR-561): the owner and the accountant file, replace, withdraw, read and link payslips alike (the door already decided who may). */
 export function payslipView(payslip: PayslipRecord, file: Pick<PayrollFileRecord, 'filename' | 'sizeBytes' | 'scanStatus'> | null, salary: PayslipSalary | null = null) {
   return {
     id: payslip.id,
@@ -131,7 +131,7 @@ export class PayslipService {
   }
 
   /**
-   * MUT-1575 (ADR-559): reads the payslip's text layer and proposes its net pay, and lists the Salaries expenses it could
+   * MUT-1575 (ADR-561): reads the payslip's text layer and proposes its net pay, and lists the Salaries expenses it could
    * attach to. Nothing is stored. The text, the amount and the name stay in this call: the audit row carries ids, the month
    * and the status code only.
    */

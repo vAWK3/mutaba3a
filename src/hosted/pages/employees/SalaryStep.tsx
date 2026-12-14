@@ -16,7 +16,7 @@ import { formatDay, todayInZone } from '../../format/dates';
 import { candidatesFor, normalizeAmountText, salaryExpenseDate, salaryStart } from './employeeRules';
 
 /**
- * MUT-1575 (epic MUT-989, ADR-559): after a payslip is filed, one step: the net pay the server read from the PDF (a
+ * MUT-1575 (epic MUT-989, ADR-561): after a payslip is filed, one step: the net pay the server read from the PDF (a
  * proposal, in the profile's currency), the existing Salaries expense it matches or a new one, how it was paid, and
  * Confirm. A read that found nothing leaves the amount empty to type; the payslip is filed either way. A new expense is
  * made through the ordinary expense route under the key `payslip:{id}`, so a retry returns the same expense, and then the

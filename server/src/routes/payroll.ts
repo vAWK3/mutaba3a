@@ -87,7 +87,7 @@ const SUBPATHS: ReadonlyArray<readonly [string, string]> = [
   ['POST', '/employees/:employeeId/payslips/:payslipId/complete'],
   ['DELETE', '/employees/:employeeId/payslips/:payslipId'],
   ['GET', '/employees/:employeeId/payslips/:payslipId/download'],
-  // MUT-1575 (ADR-559): the payslip's proposed pay and its salary expense.
+  // MUT-1575 (ADR-561): the payslip's proposed pay and its salary expense.
   ['POST', '/employees/:employeeId/payslips/:payslipId/read'],
   ['PUT', '/employees/:employeeId/payslips/:payslipId/expense'],
 ];
@@ -344,7 +344,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
 
     // ---- MUT-994: payslips ---------------------------------------------------------------------------------------
     const payslipSince = ' MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.';
-    const payslipWrites = () => ' MUT-1575 (ADR-559): the owner files as the accountant does.';
+    const payslipWrites = () => ' MUT-1575 (ADR-561): the owner files as the accountant does.';
 
     app.openapi(
       createRoute({
@@ -448,8 +448,8 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         return c.json(await payslips.download(await requestOf(c, door, profileId), employeeId, payslipId), 200);
       },
     );
-    // ---- MUT-1575 (ADR-559): read the payslip's pay, link its salary expense -----------------------------------------
-    const salarySince = ' MUT-1575 (ADR-559). Additive.';
+    // ---- MUT-1575 (ADR-561): read the payslip's pay, link its salary expense -----------------------------------------
+    const salarySince = ' MUT-1575 (ADR-561). Additive.';
 
     app.openapi(
       createRoute({

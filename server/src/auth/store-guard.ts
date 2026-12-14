@@ -731,6 +731,11 @@ export const STORE_ACCESS: StoreAccess = {
     allocationGrant: { read: 'issuing' },
     saveAllocationGrant: { write: 'issuing' },
     orphanedAllocationGrants: 'operator',
+    // MUT-1952 (ADR-560): a held issue and its decision. The owner's own door; the accountant's routes run beneath the guard after their grant check.
+    saveAllocationHold: { write: 'issuing' },
+    allocationHold: { read: 'issuing' },
+    allocationHolds: { read: 'issuing' },
+    decideAllocationHold: { write: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
@@ -1101,7 +1106,7 @@ export const STORE_ACCESS: StoreAccess = {
     listLivePayslips: 'sessionOnly',
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
-    // MUT-1575 (ADR-559): the payslip-to-salary-expense link, its candidates and Books check R16's read.
+    // MUT-1575 (ADR-561): the payslip-to-salary-expense link, its candidates and Books check R16's read.
     linkPayslipExpense: 'sessionOnly',
     salaryCandidates: 'sessionOnly',
     salariesWithoutPayslip: 'sessionOnly',

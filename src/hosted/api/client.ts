@@ -2026,7 +2026,7 @@ export const api = {
     request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
   completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
     request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
-  /** MUT-1575 (ADR-559): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
+  /** MUT-1575 (ADR-561): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
   readPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<PayslipReading>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/read`),
   linkPayslipExpense: (door: PayrollDoor, employeeId: string, payslipId: string, expenseId: string) =>
     request<Payslip>('PUT', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/expense`, { body: { expenseId } }),

@@ -237,7 +237,7 @@ export const PayslipSchema = z
     uploadedAt: z.string().datetime(),
     /** Who filed it (the owner or the accountant). */
     uploadedByUserId: z.string().uuid().nullable(),
-    /** MUT-1575 (ADR-559): the salary expense it proves, and whether that expense says how it was paid; null = none yet. */
+    /** MUT-1575 (ADR-561): the salary expense it proves, and whether that expense says how it was paid; null = none yet. */
     salary: z.object({ expenseId: z.string().uuid(), paid: z.boolean() }).nullable(),
   })
   .openapi('Payslip');

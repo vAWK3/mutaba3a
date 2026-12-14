@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.431.0-mut1575
+  version: 1.434.0-mut1575
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3819,6 +3819,86 @@ components:
           maximum: 9999
       required:
         - decision
+    ClientAllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+        canWrite:
+          type: boolean
+          description: "Whether this grant may decide (a writing grant, ACCOUNTANT_WRITE on): else the decision call answers 403 ACCOUNTANT_READ_ONLY."
+      required:
+        - holds
+        - canWrite
+    AllocationHold:
+      type: object
+      properties:
+        heldKey:
+          type: string
+          description: "The held issue's Idempotency-Key: the `heldKey` of the 409 ALLOCATION_HELD refusal and of the decision calls."
+        docType:
+          type: string
+        documentDate:
+          type: string
+        currency:
+          type: string
+        grossMinor:
+          type: string
+          description: The document total, minor units of `currency`, as an integer string (ADR-004).
+        customerName:
+          type: string
+          nullable: true
+        authorityMessage:
+          type: string
+          nullable: true
+          description: "The Tax Authority's own message, untranslated (Hebrew or English): shown behind \"Show original error\"."
+        status:
+          type: string
+          enum:
+            - HELD
+            - REVIEW_REQUESTED
+            - CONTINUE_APPROVED
+            - CANCELLED
+            - ISSUED
+          description: HELD and REVIEW_REQUESTED wait for the accountant; CONTINUE_APPROVED lets the owner's issue (new key, `withoutAllocation.heldKey`) go through; CANCELLED and ISSUED are final.
+        decidedVia:
+          type: string
+          nullable: true
+          enum:
+            - OWNER
+            - ACCOUNTANT
+            - null
+        decidedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - heldKey
+        - docType
+        - documentDate
+        - currency
+        - grossMinor
+        - customerName
+        - authorityMessage
+        - status
+        - decidedVia
+        - decidedAt
+        - createdAt
+    AccountantHoldDecisionRequest:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+            - CONTINUE
+            - CANCEL
+            - FURTHER_OBJECTION
+          description: "CONTINUE: allow issuing without an allocation number (the owner's client then re-sends the issue). CANCEL: abandon the invoice at the Tax Authority. FURTHER_OBJECTION: ask the Tax Authority for a review."
+      required:
+        - choice
     MessageTemplateList:
       type: object
       properties:
@@ -4744,6 +4824,28 @@ components:
       required:
         - message
         - deferredUntil
+    ClientThreadMessageRequest:
+      allOf:
+        - $ref: "#/components/schemas/ThreadMessageRequest"
+        - type: object
+          properties:
+            help:
+              $ref: "#/components/schemas/AskForHelp"
+    AskForHelp:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_]{1,64}$
+          description: The refusal's error code (details.reason, else code), e.g. ALLOCATION_HELD.
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The refused request's id (the X-Request-Id of the answer).
+      required:
+        - code
+      description: "Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours."
     ThreadMessageRequest:
       type: object
       properties:
@@ -12290,6 +12392,8 @@ components:
           $ref: "#/components/schemas/Receivable"
         payment:
           $ref: "#/components/schemas/Payment"
+        next:
+          $ref: "#/components/schemas/NextStep"
       required:
         - receivable
         - payment
@@ -12645,6 +12749,108 @@ components:
         - receivableOutstanding
         - receivableStatus
         - createdAt
+    NextStep:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - NONE
+            - NEEDS_CUSTOMER
+            - ISSUED
+            - OFFER
+            - WAITS
+        document:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            docType:
+              type: string
+              enum:
+                - TAX_INVOICE
+                - TAX_INVOICE_RECEIPT
+                - CREDIT_NOTE
+                - RECEIPT
+                - PAYMENT_REQUEST
+            number:
+              type: integer
+            documentDate:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - id
+            - docType
+            - number
+            - documentDate
+          description: "ISSUED: the document issued in this step."
+        offers:
+          type: array
+          items:
+            type: object
+            properties:
+              docType:
+                type: string
+                enum:
+                  - TAX_INVOICE
+                  - TAX_INVOICE_RECEIPT
+                  - CREDIT_NOTE
+                  - RECEIPT
+                  - PAYMENT_REQUEST
+              appliesToDocumentId:
+                type: string
+                nullable: true
+                format: uuid
+              skipCustomer:
+                type: boolean
+            required:
+              - docType
+              - appliesToDocumentId
+              - skipCustomer
+          description: "OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request)."
+        place:
+          type: string
+          nullable: true
+          enum:
+            - TO_ISSUE
+            - WITHOUT_DOCUMENT
+            - null
+          description: "WAITS: where the money waits."
+        why:
+          type: string
+          nullable: true
+          enum:
+            - LATER
+            - HELD
+            - FAILED
+            - SETUP_INCOMPLETE
+            - OFFER_OFF
+            - TAX_INVOICE_FIRST
+            - NO_DOCUMENT
+            - NOT_FOR_INVOICE
+            - NOT_ISSUABLE
+            - NO_CUSTOMER
+            - null
+        reason:
+          type: string
+          nullable: true
+          description: "WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...)."
+        canSkip:
+          type: boolean
+          nullable: true
+          description: "NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued."
+      required:
+        - state
+        - document
+        - offers
+        - place
+        - why
+        - reason
+        - canSkip
+      description: "MUT-1957: what happens next; always present since 1.433.0-mut1957 (this route never issues: OFFER or WAITS)."
     SettleReceivableRequest:
       type: object
       properties:
@@ -12667,6 +12873,9 @@ components:
           description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       additionalProperties: false
     ChequeInput:
       type: object
@@ -16801,6 +17010,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Cheque"
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the bundle (one receipt for the client's cheques), read from its first payment; always present since 1.433.0-mut1957."
       required:
         - bundleId
         - payments
@@ -16913,6 +17126,10 @@ components:
               type: integer
               minimum: 0
               exclusiveMinimum: true
+            next:
+              allOf:
+                - $ref: "#/components/schemas/NextStep"
+                - description: "MUT-1957: `received` only: what happens next (always present on a Received since 1.433.0-mut1957; a replay recomputes it)."
     CreateIncomeRequest:
       type: object
       properties:
@@ -16960,6 +17177,12 @@ components:
           description: When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957."
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - kind
         - amount
@@ -18587,6 +18810,9 @@ components:
             - number
             - forNumber
           description: "MUT-711 (ADR-273): an allocation number the business requested by hand on the Tax Authority site, for a document that needs one when MTB3A cannot request it. Saved with source MANUAL. The number is never reserved: if another document took `forNumber` first, 409 ALLOCATION_NUMBER_MOVED (`details.next`) and nothing is issued. 422 ALLOCATION_NOT_NEEDED for a document that needs none. Since 1.133.0-mut711."
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957."
         lines:
           type: array
           items:
@@ -20122,6 +20348,15 @@ components:
       required:
         - heldKey
         - choice
+    AllocationHoldList:
+      type: object
+      properties:
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationHold"
+      required:
+        - holds
     UniformFileTransmission:
       type: object
       properties:
@@ -20383,6 +20618,10 @@ components:
                 allOf:
                   - $ref: "#/components/schemas/IssuedDocumentBase"
                   - nullable: true
+              next:
+                allOf:
+                  - $ref: "#/components/schemas/NextStep"
+                  - description: "MUT-1957: held and refused items wait in To issue (WAITS, with the refusal in `reason`). Since 1.433.0-mut1957."
             required:
               - entry
               - status
@@ -20492,6 +20731,10 @@ components:
             - status
             - reason
             - document
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next; always present since 1.433.0-mut1957. `issue.status` stays for older clients."
       required:
         - receivable
         - payment
@@ -20513,6 +20756,9 @@ components:
           $ref: "#/components/schemas/CaptureSource"
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -20532,6 +20778,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957."
       required:
         - payment
         - receivables
@@ -20558,6 +20808,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/IssuedDocumentBase"
             - nullable: true
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for this entry."
       required:
         - receivableId
         - status
@@ -20596,6 +20850,9 @@ components:
           description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - customerId
         - currency
@@ -20616,6 +20873,10 @@ components:
           items:
             $ref: "#/components/schemas/SettleBatchIssue"
           description: One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.
+        next:
+          allOf:
+            - $ref: "#/components/schemas/NextStep"
+            - description: "MUT-1957: what happens next for the payment; always present since 1.433.0-mut1957."
       required:
         - payment
         - receivables
@@ -20638,6 +20899,9 @@ components:
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).
+        offerAfterSaving:
+          type: boolean
+          description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
       required:
         - allocations
       additionalProperties: false
@@ -34236,7 +34500,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         profileId:
           type: string
           format: uuid
@@ -34361,7 +34625,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), errorCode (an upper-case code such as ALLOCATION_HELD; MUT-1952), requestId (the refused request id), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         turnstileToken:
           type: string
           minLength: 1
@@ -43096,6 +43360,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: A client's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 50: each with the document's type, date, total, the client's customer and the Tax Authority's own message (untranslated). `canWrite` says whether this grant may decide (else the decision call answers 403 ACCOUNTANT_READ_ONLY). An ACTIVE grant on the profile, else 404. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientAllocationHoldList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/allocation-holds/{heldKey}/decision:
+    post:
+      tags:
+        - Issuing
+      summary: "Decide on a held allocation number: issue without one, cancel, or ask for a review"
+      description: "MUT-1952 (ADR-560): CONTINUE (from HELD or REVIEW_REQUESTED) approves issuing without a number: the hold becomes CONTINUE_APPROVED and the owner's client re-sends the issue (new key, `withoutAllocation.heldKey`), which tells the Tax Authority. CANCEL (from any open status) abandons the invoice at the Tax Authority. FURTHER_OBJECTION (from HELD) asks the Tax Authority for a review. CANCEL and FURTHER_OBJECTION are reported to the Tax Authority now, under the accountant's name: 422 ALLOCATION_DECISION_REFUSED with its text, 502 TAX_AUTHORITY_UNAVAILABLE (nothing changed; try again). 409 ALLOCATION_HOLD_STATE when the hold is not in a status the choice starts from (`status`); 409 PLAN_LIMIT on a plan without the connection. 403 READ_ONLY_PROFILE reason ACCOUNTANT_READ_ONLY without a writing grant. Needs the two-step sign-in where the issuing gate is on. Since 1.432.0-mut1952."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: heldKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountantHoldDecisionRequest"
+      responses:
+        "200":
+          description: The hold now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHold"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE, reason ACCOUNTANT_READ_ONLY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, no such hold, or this server has no Tax Authority connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: ALLOCATION_HOLD_STATE, PLAN_LIMIT or TAX_AUTHORITY_NOT_CONNECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "ALLOCATION_DECISION_REFUSED: the Tax Authority did not accept the choice"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: TAX_AUTHORITY_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/message-templates:
     get:
       tags:
@@ -44080,7 +44451,7 @@ paths:
       tags:
         - Accountant threads
       summary: Write to the accountant in a conversation (MUT-1711)
-      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      description: "In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711."
       security:
         - session: []
         - deviceSession: []
@@ -44096,7 +44467,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ThreadMessageRequest"
+              $ref: "#/components/schemas/ClientThreadMessageRequest"
       responses:
         "201":
           description: Written
@@ -58504,7 +58875,7 @@ paths:
       tags:
         - Issuing
       summary: Report the choice for a held allocation number
-      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, the owner reports CANCEL (abandon the invoice) or FURTHER_OBJECTION (ask for a hearing) to the Tax Authority, naming the held request by its Idempotency-Key. To issue without a number, send the issue again with a new key and `withoutAllocation.heldKey`; that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
+      description: "MUT-736: 409 PLAN_LIMIT on a plan without the connection (Starter). MUT-572: after a 409 ALLOCATION_HELD, CANCEL abandons the invoice at the Tax Authority, naming the held request by its Idempotency-Key (`heldKey` on the refusal). MUT-1952 (ADR-560): the owner may only CANCEL; FURTHER_OBJECTION (ask for a hearing) and issuing without a number are the profile's accountant's (403 ACCOUNTANT_DECISION_REQUIRED for the owner; POST /v1/clients/{profileId}/allocation-holds/{heldKey}/decision). Issuing without a number is the issue sent again with a new key and `withoutAllocation.heldKey` once the accountant approved (409 ACCOUNTANT_APPROVAL_REQUIRED before); that reports CONTINUE. Reverse charge is not offered yet (ADR-264)."
       security:
         - session: []
         - deviceSession: []
@@ -58544,6 +58915,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/allocation-holds:
+    get:
+      tags:
+        - Issuing
+      summary: The profile's issues the Tax Authority is holding for an allocation number
+      description: "MUT-1952 (ADR-560): the open holds (HELD, REVIEW_REQUESTED, CONTINUE_APPROVED), newest first, at most 20; `status=all` adds the decided ones. A hold appears the moment the issue answers 409 ALLOCATION_HELD (`heldKey` is its key), so a reload still finds it. `CONTINUE_APPROVED` means the accountant allowed issuing without a number: send the issue again with a new key and `withoutAllocation.heldKey`. `message` is the Tax Authority's own text (untranslated). 404 when this server has no Tax Authority connection configured."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - open
+              - all
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: The holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationHoldList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -76615,7 +77036,7 @@ paths:
       tags:
         - Payroll
       summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -76674,7 +77095,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish filing: the payslip is live for its month"
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -76745,7 +77166,7 @@ paths:
       tags:
         - Payroll
       summary: Withdraw a live payslip
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -76847,7 +77268,7 @@ paths:
       tags:
         - Payroll
       summary: Read a payslip’s net pay and list the Salaries expenses it could attach to
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-559). Additive."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-561). Additive."
       security:
         - session: []
         - deviceSession: []
@@ -76906,7 +77327,7 @@ paths:
       tags:
         - Payroll
       summary: Link a live payslip to the salary expense it proves
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-559). Additive.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-561). Additive.
       security:
         - session: []
         - deviceSession: []
@@ -77564,7 +77985,7 @@ paths:
       tags:
         - Payroll
       summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -77629,7 +78050,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish filing: the payslip is live for its month"
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -77700,7 +78121,7 @@ paths:
       tags:
         - Payroll
       summary: Withdraw a live payslip
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-559): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-561): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -77802,7 +78223,7 @@ paths:
       tags:
         - Payroll
       summary: Read a payslip’s net pay and list the Salaries expenses it could attach to
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-559). Additive."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-561). Additive."
       security:
         - session: []
         - deviceSession: []
@@ -77861,7 +78282,7 @@ paths:
       tags:
         - Payroll
       summary: Link a live payslip to the salary expense it proves
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-559). Additive.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-561). Additive.
       security:
         - session: []
         - deviceSession: []

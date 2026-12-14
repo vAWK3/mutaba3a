@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { MoneyParseError, isSupportedCurrency, parseMoney, type Currency } from '../money.js';
 
 /**
- * MUT-1575 (epic MUT-989, ADR-559): reads a payslip PDF's TEXT LAYER and proposes the net pay, the month it names and
+ * MUT-1575 (epic MUT-989, ADR-561): reads a payslip PDF's TEXT LAYER and proposes the net pay, the month it names and
  * whether it names the employee. It runs in memory for one request: no OCR sidecar, no model, no third party, and the
  * text never leaves this module. What it returns is a number, a month and two booleans; every failure is a fixed code
  * with no cause, so no payslip text can ride an error into a log line or Sentry (ADR-396 d5). A scanned (image-only)

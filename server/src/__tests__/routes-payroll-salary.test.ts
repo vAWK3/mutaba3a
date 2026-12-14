@@ -4,7 +4,7 @@ import { person, read } from './helpers/accountants.js';
 import { addEmployee, call, clientBase, ownerBase, payrollHarness, payrollSetup, type PayrollHarness } from './helpers/payroll.js';
 
 /**
- * MUT-1575 (epic MUT-989, ADR-559): a filed payslip proposes its net pay (read from the PDF's text layer, in memory),
+ * MUT-1575 (epic MUT-989, ADR-561): a filed payslip proposes its net pay (read from the PDF's text layer, in memory),
  * attaches to or becomes a Salaries expense through the existing expense route, and says Paid or Unpaid. The harness
  * clock is 2026-11-06 (Asia/Jerusalem).
  */

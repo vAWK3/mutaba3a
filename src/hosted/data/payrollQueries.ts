@@ -116,7 +116,7 @@ export function useUploadPayslip(door: PayrollDoor, employeeId: string) {
 }
 
 /**
- * MUT-1575 (ADR-559): a payslip's proposed pay. The read waits for the scan (422 ATTACHMENT_NOT_READY, tried again every
+ * MUT-1575 (ADR-561): a payslip's proposed pay. The read waits for the scan (422 ATTACHMENT_NOT_READY, tried again every
  * two seconds for half a minute); any other failure leaves no proposal and the person types the amount. Never kept
  * (gcTime 0): the amount is a proposal, and it is never logged.
  */

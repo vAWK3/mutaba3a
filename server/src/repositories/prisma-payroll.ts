@@ -279,7 +279,7 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
           if (file.status !== 'READY') await tx.attachment.updateMany({ where: { id: file.id, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: input.at, objectGeneration: input.generation } });
           const previous = await tx.payslip.findFirst({ where: { employeeId: input.employeeId, month: input.month, supersededAt: null, withdrawnAt: null } });
           if (previous) await tx.payslip.update({ where: { id: previous.id }, data: { supersededAt: input.at } });
-          // A replacement proves the same salary expense (ADR-559 d3): the earlier row gives its link up first (one live payslip per expense).
+          // A replacement proves the same salary expense (ADR-561 d3): the earlier row gives its link up first (one live payslip per expense).
           const inherited = previous?.expenseId ?? null;
           if (previous && inherited) await tx.payslip.update({ where: { id: previous.id }, data: { expenseId: null } });
           const payslip = await tx.payslip.create({ data: { id: file.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: file.id, uploadedByUserId: input.userId, uploadedAt: input.at, expenseId: inherited } });

@@ -9,7 +9,7 @@ import { accountantHarness, businessOf, idem, JOB, json, person, read, shared, T
 
 /**
  * MUT-1732 (MUT-1427 S2b, epic MUT-1403): the client's side of starting a conversation (POST /v1/threads, `startable`),
- * the accountant's push and mail for a client's message (one per 15 minutes per conversation, held in quiet hours), the
+ * the accountant's push (at once for every message, one collapsing notification per conversation) and mail (one per 15 minutes per conversation) for a client's message, held in quiet hours except an Ask for help (MUT-1984), the
  * inbox's fixed queries, and the conversations in Your data. T0 is Friday 6 November 2026, 11:00 in Jerusalem (09:00Z).
  */
 const MIN = 60_000;
@@ -108,16 +108,19 @@ describe('the client starts a conversation (AC1, AC2)', () => {
 });
 
 describe("the accountant's push and mail for a client's message (AC3)", () => {
-  it('one push and one mail per 15 minutes per conversation; never the text; data opens the conversation', async () => {
+  it('MUT-1984: every message pushes at once with one collapse key per conversation; mail stays one per 15 minutes; never the text; data opens the conversation', async () => {
     const d = await desk();
     await call(d, 'POST', '/v1/push-devices', d.accountant, { platform: 'ios', token: 'acct-phone' });
     const threadId = await started(d);
     expect((await read(await clientWrites(d, threadId, 'First, 1200 ILS'))).deferredUntil).toBeNull();
     await drain(d);
-    d.h.setNow(new Date(T0.getTime() + 5 * MIN));
+    d.h.setNow(new Date(T0.getTime() + 60_000));
     await clientWrites(d, threadId, 'Second');
     await drain(d);
-    expect(accountantPushes(d)).toHaveLength(1);
+    // A minute later the second push goes out at once (no cadence), under the same collapse key; the mail is still batched.
+    expect(accountantPushes(d)).toHaveLength(2);
+    expect(new Set(accountantPushes(d).map((p) => p.collapseKey)).size).toBe(1);
+    expect(accountantPushes(d)[0]!.collapseKey).toBe(`thread:${threadId}`);
     expect(accountantMails(d)).toHaveLength(1);
     const [push] = accountantPushes(d);
     // MUT-1815: the client's business by name, never the text.
@@ -133,11 +136,11 @@ describe("the accountant's push and mail for a client's message (AC3)", () => {
     d.h.setNow(new Date(T0.getTime() + 21 * MIN));
     await clientWrites(d, threadId, 'Third');
     await drain(d);
-    expect(accountantPushes(d)).toHaveLength(2);
+    expect(accountantPushes(d)).toHaveLength(3);
     expect(accountantMails(d)).toHaveLength(2);
   });
 
-  it('a message after 21:00 waits until 08:30 (deferredUntil), and the night messages make one push and one mail', async () => {
+  it('a message after 21:00 waits until 08:30 (deferredUntil); the night messages push together then under one collapse key, with one mail', async () => {
     const d = await desk();
     await call(d, 'POST', '/v1/push-devices', d.accountant, { platform: 'ios', token: 'acct-phone' });
     const threadId = await started(d);
@@ -149,8 +152,38 @@ describe("the accountant's push and mail for a client's message (AC3)", () => {
     expect(accountantPushes(d)).toHaveLength(0);
     d.h.setNow(new Date('2026-11-07T06:31:00Z'));
     await drain(d);
-    expect(accountantPushes(d)).toHaveLength(1);
+    expect(accountantPushes(d)).toHaveLength(2);
+    expect(new Set(accountantPushes(d).map((p) => p.collapseKey)).size).toBe(1);
     expect(accountantMails(d)).toHaveLength(1);
+  });
+
+  it('MUT-1984: an Ask for help pushes at once in quiet hours (no deferredUntil); its mail still waits for the morning', async () => {
+    const d = await desk();
+    await call(d, 'POST', '/v1/push-devices', d.accountant, { platform: 'ios', token: 'acct-phone' });
+    const threadId = await started(d);
+    d.h.setNow(new Date('2026-11-06T19:05:00Z')); // 21:05 in Jerusalem
+    const asked = await call(d, 'POST', `/v1/threads/${threadId}/messages`, d.owner, { body: 'ALLOCATION_HELD, please decide', help: { code: 'ALLOCATION_HELD', requestId: 'req-123' } }, idem());
+    expect(asked.status).toBe(201);
+    expect((await read(asked)).deferredUntil).toBeNull();
+    await drain(d);
+    expect(accountantPushes(d)).toHaveLength(1);
+    expect(accountantPushes(d)[0]!.body).not.toContain('ALLOCATION_HELD');
+    expect(accountantMails(d)).toHaveLength(0);
+    d.h.setNow(new Date('2026-11-07T06:31:00Z'));
+    await drain(d);
+    expect(accountantMails(d)).toHaveLength(1);
+    // The audit keeps the ids and the code, never the text.
+    const events = await d.store.audit.listByOrganization(d.book, 100);
+    const ask = events.find((e) => e.action === 'thread.message' && e.metadata?.askForHelp === 'true');
+    expect(ask?.metadata).toMatchObject({ errorCode: 'ALLOCATION_HELD', refusedRequestId: 'req-123' });
+    expect(JSON.stringify(ask)).not.toContain('please decide');
+  });
+
+  it('MUT-1984: an Ask for help needs a code in the refusal-code shape', async () => {
+    const d = await desk();
+    const threadId = await started(d);
+    const bad = await call(d, 'POST', `/v1/threads/${threadId}/messages`, d.owner, { body: 'help', help: { code: 'not a code' } }, idem());
+    expect(bad.status).toBe(422);
   });
 
   it('the accountant-notices mail turned off: push only (pure plan)', () => {
@@ -164,10 +197,23 @@ describe("the accountant's push and mail for a client's message (AC3)", () => {
 });
 
 describe('the notice plan (pure)', () => {
-  it('covered channels get no row and are reported coalesced; an inactive account gets the app row only', () => {
-    const plan = clientNoticePlan({ active: true, hasPush: true, mailWanted: true, hasEmail: true }, T0, T0, new Set(['PUSH']));
-    expect(plan.rows.map((r) => r.channel)).toEqual(['APP', 'EMAIL']);
-    expect(plan.coalesced).toEqual(['PUSH']);
+  it('MUT-1984: push is never covered (no cadence); only the mail is; urgent pushes through quiet hours, the mail waits', () => {
+    const facts = { active: true, hasPush: true, mailWanted: true, hasEmail: true };
+    const covered = clientNoticePlan(facts, T0, T0, new Set(['PUSH', 'EMAIL']));
+    expect(covered.rows.map((r) => r.channel)).toEqual(['APP', 'PUSH']);
+    expect(covered.coalesced).toEqual(['EMAIL']);
+    const night = new Date(T0.getTime() + 60 * MIN);
+    const urgent = clientNoticePlan(facts, T0, night, new Set(), true);
+    expect(urgent.rows.find((r) => r.channel === 'PUSH')).toMatchObject({ status: 'PENDING', notBefore: null });
+    expect(urgent.rows.find((r) => r.channel === 'EMAIL')).toMatchObject({ status: 'PENDING', reason: 'QUIET_HOURS_DEFERRED', notBefore: night });
+    const ordinary = clientNoticePlan(facts, T0, night, new Set());
+    expect(ordinary.rows.find((r) => r.channel === 'PUSH')).toMatchObject({ reason: 'QUIET_HOURS_DEFERRED', notBefore: night });
+  });
+
+  it('a covered mail gets no row and is reported coalesced; an inactive account gets the app row only', () => {
+    const plan = clientNoticePlan({ active: true, hasPush: true, mailWanted: true, hasEmail: true }, T0, T0, new Set(['EMAIL']));
+    expect(plan.rows.map((r) => r.channel)).toEqual(['APP', 'PUSH']);
+    expect(plan.coalesced).toEqual(['EMAIL']);
     const inactive = clientNoticePlan({ active: false, hasPush: true, mailWanted: true, hasEmail: true }, T0, T0, new Set());
     expect(inactive.rows.filter((r) => r.status !== 'SKIPPED').map((r) => r.channel)).toEqual(['APP']);
     const night = clientNoticePlan({ active: true, hasPush: false, mailWanted: true, hasEmail: true }, T0, new Date(T0.getTime() + 60 * MIN), new Set());

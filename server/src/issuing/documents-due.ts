@@ -9,7 +9,7 @@ import type { DealerType } from './types.js';
 
 export const DOCUMENTS_PREFERENCES = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'] as const;
 export type DocumentsPreference = (typeof DOCUMENTS_PREFERENCES)[number];
-/** The profile default for a client with no preference, and for money received with no client (N1). */
+/** The profile default for a client with no preference. (Money received with no client is due nothing: ADR-558 replaced MUT-660 N1.) */
 export const DEFAULT_DOCUMENTS_PREFERENCE: DocumentsPreference = 'ON_PAYMENT';
 
 export type DueKind = 'TAX_INVOICE' | 'PAYMENT_REQUEST' | 'RECEIPT' | 'TAX_INVOICE_RECEIPT';
@@ -179,8 +179,13 @@ function receivableDue(input: DueContext, r: DueReceivableInput): DueItem[] {
   }];
 }
 
+/**
+ * MUT-1957 (ADR-558, overrides MUT-660 N1): money received with no customer is due nothing. Recording it asks for the
+ * customer first; a document with no customer happens only after an explicit Skip, on the request that issues it
+ * (`skipCustomer`), never from this derived list.
+ */
 function counted(p: DuePaymentInput): boolean {
-  return p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
+  return p.customerId !== null && p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
 }
 
 function exemptPaymentDue(input: DueContext, p: DuePaymentInput, byId: ReadonlyMap<string, DueReceivableInput>): DueItem[] {
@@ -229,7 +234,7 @@ function unallocatedDue(input: DueContext, p: DuePaymentInput): DueItem[] {
     if (p.receiptNumber) return [];
     return [{ ...paymentItem(p, 'RECEIPT', p.amountMinor, false, paymentReason(input, p)), appliesToDocumentId: open }];
   }
-  // No client: an invoice-receipt can't post an Owed, so it is linked (fromEntryMode).
+  // An invoice-receipt can't post an Owed, so it is linked (fromEntryMode). A payment with no customer never gets here (`counted`, ADR-558).
   return [paymentItem(p, 'TAX_INVOICE_RECEIPT', p.amountMinor, !p.customerId, paymentReason(input, p))];
 }
 
