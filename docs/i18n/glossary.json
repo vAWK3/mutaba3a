@@ -3432,7 +3432,7 @@
   {
     "id": "company",
     "en": "Company",
-    "ar": "شركة",
+    "ar": "شركة محدودة الضمان",
     "he": "תאגיד",
     "register": "common",
     "official": "VAT Law s.1 \"חבר בני אדם\" (Companies Law: חברה)",
@@ -3449,9 +3449,9 @@
       "he": []
     },
     "section": "Business types",
-    "note": "The lint rules חברה out as \"business\". תאגיד as the Tax Authority form field. A Ltd company in full: «شركة ذات مسؤولية محدودة» (Jordan Companies Law, T3; «مسؤولية محدودة» seen on gov.il. Israeli «محدودة الضمان» unconfirmed).",
+    "note": "The lint rules חברה out as \"business\". תאגיד as the Tax Authority form field. Arabic (Basel, 2026-12-14): «شركة محدودة الضمان», short form «م.ض.» after a company name, the common Israeli usage. Jordan's Companies Law says «شركة ذات مسؤولية محدودة». Not used.",
     "arSource": {
-      "tier": "T3",
+      "tier": "Basel 2026-12-14 (common Israeli usage)",
       "needsBrowserCheck": false
     }
   },

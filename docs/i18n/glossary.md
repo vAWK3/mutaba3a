@@ -24,7 +24,6 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 - **No Israeli Arabic source at all:** إشعار دائن (credit note; Jordan's JoFotara word, narrower there: returns only; here it means any reduction of a tax invoice).
 - **Kol Zchut only, literal:** شهادة إرسال (delivery note).
 - **Common usage only (T4), no official text:** عرض سعر, للتحصيل / محصَّل, للدفع / مدفوع, متأخر, شامل الضريبة, ذمم مدينة / ذمم دائنة, مدين / دائن. Israeli Arabic forums and accountants' sites gave no evidence either way: needs manual sampling.
-- **Ltd in Israeli Arabic:** «شركة ذات مسؤولية محدودة» (Jordan) vs «محدودة الضمان»: unconfirmed.
 
 ## Term count
 
@@ -299,7 +298,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | business-type | Business type | نوع المصلحة | סוג העסק | common | - | none: product word | he: סוג עסק | - | The legal form, below. |
 | licensed-dealer | Licensed dealer | مشتغل مرخّص | עוסק מורשה | common | T1 | VAT Law s.1 ; gov.il ar <https://www.gov.il/ar/service/vat-apply-online> | - | ar: مرخص له |  |
 | exempt-dealer | Exempt dealer | مشتغل معفى | עוסק פטור | common | T1 | VAT Law s.1 ; gov.il ar <https://www.gov.il/ar/service/request-open-exempt-dealer-via-internet> | - | ar: عامل معفى | Issues receipts only. Never sees VAT or tax-invoice words. |
-| company | Company | شركة | תאגיד | common | T3 | VAT Law s.1 "חבר בני אדם" (Companies Law: חברה) | he: חברה (business type) | - | The lint rules חברה out as "business". תאגיד as the Tax Authority form field. A Ltd company in full: «شركة ذات مسؤولية محدودة» (Jordan Companies Law, T3; «مسؤولية محدودة» seen on gov.il. Israeli «محدودة الضمان» unconfirmed). |
+| company | Company | شركة محدودة الضمان | תאגיד | common | Basel 2026-12-14 (common Israeli usage) | VAT Law s.1 "חבר בני אדם" (Companies Law: חברה) | he: חברה (business type) | - | The lint rules חברה out as "business". תאגיד as the Tax Authority form field. Arabic (Basel, 2026-12-14): «شركة محدودة الضمان», short form «م.ض.» after a company name, the common Israeli usage. Jordan's Companies Law says «شركة ذات مسؤولية محدودة». Not used. |
 | nonprofit | Nonprofit | جمعية | עמותה | common | - | Associations Law | - | - |  |
 | line-of-business | Line of business | مجال العمل | תחום פעילות | common | - | none: product word | - | - | Activity (services, retail). Not shipped. Never "business type" (MUT-1416). |
 

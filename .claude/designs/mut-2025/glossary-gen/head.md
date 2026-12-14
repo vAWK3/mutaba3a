@@ -24,7 +24,6 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 - **No Israeli Arabic source at all:** إشعار دائن (credit note; Jordan's JoFotara word, narrower there: returns only; here it means any reduction of a tax invoice).
 - **Kol Zchut only, literal:** شهادة إرسال (delivery note).
 - **Common usage only (T4), no official text:** عرض سعر, للتحصيل / محصَّل, للدفع / مدفوع, متأخر, شامل الضريبة, ذمم مدينة / ذمم دائنة, مدين / دائن. Israeli Arabic forums and accountants' sites gave no evidence either way: needs manual sampling.
-- **Ltd in Israeli Arabic:** «شركة ذات مسؤولية محدودة» (Jordan) vs «محدودة الضمان»: unconfirmed.
 
 ## Term count
 

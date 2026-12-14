@@ -318,8 +318,8 @@ T('licensed-dealer', 'Licensed dealer', 'مشتغل مرخّص', 'עוסק מו�
   avoid={'ar': ['مرخص له']})
 T('exempt-dealer', 'Exempt dealer', 'مشتغل معفى', 'עוסק פטור', off='VAT Law s.1 ; gov.il ar ' + EXEMPT_AR, legacy='Exempt dealer',
   avoid={'ar': ['عامل معفى']}, note='Issues receipts only; never sees VAT or tax-invoice words.')
-T('company', 'Company', 'شركة', 'תאגיד', off='VAT Law s.1 "חבר בני אדם" (Companies Law: חברה)', rep={'he': ['חברה (business type)']},
-  note='The lint rules חברה out as "business"; תאגיד as the Tax Authority form field. A Ltd company in full: «شركة ذات مسؤولية محدودة» (Jordan Companies Law, T3; «مسؤولية محدودة» seen on gov.il; Israeli «محدودة الضمان» unconfirmed).')
+T('company', 'Company', 'شركة محدودة الضمان', 'תאגיד', off='VAT Law s.1 "חבר בני אדם" (Companies Law: חברה)', rep={'he': ['חברה (business type)']},
+  note='The lint rules חברה out as "business"; תאגיד as the Tax Authority form field. Arabic (Basel, 2026-12-14): «شركة محدودة الضمان», short form «م.ض.» after a company name, the common Israeli usage. Jordan\'s Companies Law says «شركة ذات مسؤولية محدودة»; not used.')
 T('nonprofit', 'Nonprofit', 'جمعية', 'עמותה', off='Associations Law')
 T('line-of-business', 'Line of business', 'مجال العمل', 'תחום פעילות', off=PROD,
   note='Activity (services, retail); not shipped. Never "business type" (MUT-1416).')
@@ -501,7 +501,7 @@ AR_SRC = {
   'tax-invoice': ('T1', True), 'tax-invoice-receipt': ('T2 (adjective T1)', True), 'receipt': ('T2', False),
   'credit-note': ('T3', False), 'delivery-note': ('T2', False), 'bill': ('T4 (gov.il T1 extract: فاتورة المزود)', True),
   'allocation-number': ('T1', True), 'exempt-dealer': ('T1', False), 'licensed-dealer': ('T1', False),
-  'company': ('T3', False), 'acct-output-vat': ('T1', True), 'acct-input-vat': ('T1', True), 'vat': ('T1', False),
+  'company': ('Basel 2026-12-14 (common Israeli usage)', False), 'acct-output-vat': ('T1', True), 'acct-input-vat': ('T1', True), 'vat': ('T1', False),
   'before-vat': ('T1', True), 'vat-included': ('T4', False), 'vat-report': ('T1', True), 'vat-period': ('T1', True),
   'acct-receivables': ('T4', False), 'acct-payables': ('T4', False), 'collected': ('T4', False), 'to-collect': ('T4', False),
   'paid': ('T4', False), 'to-pay': ('T4', False), 'due-date': ('T2', False), 'overdue': ('T4', False),
