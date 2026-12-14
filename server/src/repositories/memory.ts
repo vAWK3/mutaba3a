@@ -2322,6 +2322,13 @@ export class MemoryLedgerStore implements LedgerStore {
     return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
   }
 
+  /** MUT-1963: a profile's latest issued document (read only): when, and the issuer snapshot it printed. */
+  private latestIssuedOf(organizationId: string): { issuedAt: Date; printed: JsonObject } | null {
+    let latest: IssuedDocumentRecord | null = null;
+    for (const d of this.issuedDocMap.values()) if (d.organizationId === organizationId && (!latest || d.issuedAt > latest.issuedAt)) latest = d;
+    return latest ? { issuedAt: latest.issuedAt, printed: latest.issuer } : null;
+  }
+
   /** MUT-1962 (ADR-554): the owners' copy onto the issuer details, as Postgres' `applyIssuerCopy` (version + 1 on a change). */
   private applyIssuerCopy(organizationId: string, copy: IssuerIdentityCopy, at: Date): void {
     const issuer = this.issuerMap.get(organizationId);
@@ -2346,9 +2353,21 @@ export class MemoryLedgerStore implements LedgerStore {
         const org = this.orgs.get(organizationId);
         const issuer = this.issuerMap.get(organizationId)!;
         const business = !!org && org.personalOwnerUserId === null && org.profileType !== 'PERSONAL';
-        out.push({ organizationId, business, issuer: { legalName: issuer.legalName, dealerType: issuer.dealerType, vatId: issuer.vatId, address: issuer.address, city: issuer.city, country: issuer.country, updatedAt: issuer.updatedAt }, identity: await this.taxIdentities.get(organizationId), address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null } });
+        out.push({ organizationId, business, issuer: { legalName: issuer.legalName, dealerType: issuer.dealerType, vatId: issuer.vatId, address: issuer.address, city: issuer.city, country: issuer.country, updatedAt: issuer.updatedAt }, identity: await this.taxIdentities.get(organizationId), address: { addressLine1: org?.addressLine1 ?? null, city: org?.city ?? null, postalCode: org?.postalCode ?? null, addressCountry: org?.addressCountry ?? null }, latest: this.latestIssuedOf(organizationId) });
       }
       return out;
+    },
+    reconcileIdentity: async (organizationId, write, at) => {
+      if (write.identity) {
+        const current = await this.taxIdentities.get(organizationId);
+        if ((current?.version ?? null) !== write.identity.expectedVersion) return 'stale';
+        const result = await this.taxIdentities.put(organizationId, { ...write.identity.values, ...(write.identity.sealed ? { sealed: write.identity.sealed } : {}), fieldChanges: current?.fieldChanges ?? {}, answered: null }, write.identity.expectedVersion, at, write.copy);
+        if (result.kind !== 'created' && result.kind !== 'updated') return 'stale';
+      }
+      const org = this.orgs.get(organizationId);
+      if (write.address && org) Object.assign(org, write.address, { version: org.version + 1 });
+      this.applyIssuerCopy(organizationId, write.copy, at);
+      return 'applied';
     },
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);

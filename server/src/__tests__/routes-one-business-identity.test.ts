@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { profileIdVault } from '../pii/sealed-id.js';
-import { ADMIN, JOB, accountantHarness, businessOf, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { ADMIN, JOB, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
 import { PEPPER } from './helpers/payroll.js';
 
 /**
@@ -220,5 +220,58 @@ describe('the drift count', () => {
     await h.store.issuing.putIssuer(w.profileId, { ...issuer, vatId: VAT_FILE, city: 'Haifa' }, issuer.version, h.now());
     expect(await read(await drift(h))).toMatchObject({ checked: 1, drifted: 1, byField: { vatId: 1, city: 1 } });
     expect((await drift(harness({ on: false }))).status).toBe(404);
+  });
+});
+
+describe('the reconcile (MUT-1963)', () => {
+  const reconcile = (h: H, dryRun?: boolean) => h.app.request(`/jobs/v1/business-identity/reconcile${dryRun === false ? '?dryRun=false' : ''}`, { method: 'POST', headers: JOB });
+
+  it('a profile set up before: a dry run writes nothing, the run fills the owners, a second run finds nothing; issued documents never change', async () => {
+    // Set up while the flag was off: the issuer holds the number and address; Business details only the name and type.
+    const h = harness({ on: false });
+    const w = await business(h);
+    expect((await putIssuer(h, w.on, ISSUER)).status).toBe(200);
+    expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'))).status).toBe(200);
+    const customer = await read(await h.app.request('/v1/customers', json({ name: 'Dana' }, { ...w.on, ...idem() })));
+    const issued = await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Flutter', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] }, { ...w.on, ...idem() }));
+    expect(issued.status, await issued.clone().text()).toBe(201);
+    const documentId = (await read(issued)).id as string;
+    const before = await (await h.app.request(`/v1/issued-documents/${documentId}`, { headers: w.on })).text();
+
+    const dry = await read(await reconcile(h));
+    expect(dry).toMatchObject({ dryRun: true, checked: 1, changed: 1, filled: { number: 1, address: 1 }, review: { count: 0 } });
+    expect((await identityOf(h, w.owner, w.profileId)).idNumber).toBeNull();
+
+    const run = await read(await reconcile(h, false));
+    expect(run).toMatchObject({ dryRun: false, changed: 1, filled: { number: 1, address: 1 }, stale: 0 });
+    const identity = await identityOf(h, w.owner, w.profileId);
+    expect(identity).toMatchObject({ idNumber: { last4: '6782' }, fieldChanges: { legalName: expect.anything() } });
+    expect(identity.fieldChanges).not.toHaveProperty('idNumber');
+    expect(await h.store.organizations.getById(w.profileId)).toMatchObject({ addressLine1: 'Main St 1', city: 'Nazareth' });
+
+    expect(await read(await reconcile(h, false))).toMatchObject({ checked: 1, unchanged: 1, changed: 0 });
+    expect(await (await h.app.request(`/v1/issued-documents/${documentId}`, { headers: w.on })).text()).toBe(before);
+    // With the flag turned on afterwards, nothing has drifted.
+    expect(await read(await drift(accountantHarness({ store: h.store, clientIdentity: { vault: VAULT }, oneBusinessIdentity: true })))).toMatchObject({ checked: 1, drifted: 0 });
+  });
+
+  it('a difference without documents: the later write wins (a tie goes to the issuer); the answer never holds a value', async () => {
+    const h = harness({ on: false });
+    const w = await business(h);
+    expect((await putIssuer(h, w.on, ISSUER)).status).toBe(200);
+    h.setNow(new Date(h.now().getTime() + 60_000));
+    expect((await putIdentity(h, w.owner, w.profileId, { idNumber: ID, vatFileNumber: VAT_FILE })).status).toBe(200);
+    const res = await reconcile(h, false);
+    const text = await res.clone().text();
+    expect(text).not.toContain(ID);
+    expect(text).not.toContain(VAT_FILE);
+    // No document yet: the identity's write is newer than the issuer's, so the owner wins and the copy follows.
+    expect(await read(res)).toMatchObject({ toOwner: { number: 1 } });
+    expect((await issuerOf(h, w.profileId))!.vatId).toBe(VAT_FILE);
+  });
+
+  it('404 while CLIENT_IDENTITY is off; available while ONE_BUSINESS_IDENTITY is still off', async () => {
+    expect((await reconcile(accountantHarness({}))).status).toBe(404);
+    expect((await reconcile(harness({ on: false }))).status).toBe(200);
   });
 });
