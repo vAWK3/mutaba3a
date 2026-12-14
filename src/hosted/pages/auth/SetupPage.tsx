@@ -25,7 +25,8 @@ import { SetupPasskeyStep, type SetupLinkKind } from './SetupPasskeyStep';
 import { SignupChoiceStep } from './SignupChoiceStep';
 import { SignupBusinessStep } from './SignupBusinessStep';
 import { SignupScanTour } from './SignupScanTour';
-import { nextScanStage, pathStartFor, type PathStage, type SignupChoice } from './signupPath';
+import { SignupAiStep } from './SignupAiStep';
+import { aiStepDue, nextScanStage, pathStartFor, type PathStage, type SignupChoice } from './signupPath';
 import { NEW_PASSWORD_POLICY, answerWasLost, passwordProblem, redeemFailure, tokenFromHash, type PasswordProblem } from './setupLink';
 import { TwoFactorFields } from '../../twoFactor/TwoFactorFields';
 import { HandoverClaimedMotion } from '../../components/HandoverClaimedMotion';
@@ -691,20 +692,39 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   );
 }
 
-/** MUT-788: the path after the passkey: the business screen, or one of the three receipt screens. */
+/**
+ * MUT-788: the path after the passkey: the business screen, or one of the three receipt screens. MUT-1647: then the AI
+ * reading agreement, while the start ask is due (read fresh: the business step has just made the profile its plan
+ * covers), and on to where the path was going whatever the answer.
+ */
 function SignupPath({ stage, onStage, wantedPlan }: { stage: PathStage; onStage: (next: PathStage | null) => void; wantedPlan: WantedPlan | null }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [afterAi, setAfterAi] = useState<(() => void) | null>(null);
   // MUT-365: a plan chosen with the sign-up ends the path in Billing › Subscribe on it, not on the page itself.
   const overlay = wantedPlan ? { search: subscribeOverlayOf(wantedPlan) } : {};
+  const finish = async (go: () => void) => {
+    const me = await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: () => api.me({ signal: AbortSignal.timeout(ME_TIMEOUT_MS) }), staleTime: 0 }).catch(() => null);
+    if (!aiStepDue(me?.receiptAi)) return go();
+    setAfterAi(() => go);
+    onStage('ai');
+  };
+  if (stage === 'ai') {
+    return (
+      <SetupLayout>
+        <SignupAiStep onDone={() => (afterAi ?? (() => void navigate({ to: '/', replace: true } as never)))()} />
+      </SetupLayout>
+    );
+  }
   if (stage === 'business') {
     return (
       <SetupLayout>
-        <SignupBusinessStep onCreated={(profile) => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, ...overlay, replace: true } as never)} />
+        <SignupBusinessStep onCreated={(profile) => void finish(() => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, ...overlay, replace: true } as never))} />
       </SetupLayout>
     );
   }
   // Home carries the overlay to the first profile (HomeRedirect); without a plan, the camera as before.
-  const onScan = () => void navigate((wantedPlan ? { to: '/', ...overlay, replace: true } : { to: '/capture', replace: true }) as never);
+  const onScan = () => void finish(() => void navigate((wantedPlan ? { to: '/', ...overlay, replace: true } : { to: '/capture', replace: true }) as never));
   return (
     <SetupLayout>
       <SignupScanTour key={stage} stage={stage} onNext={() => onStage(nextScanStage(stage))} onScan={onScan} />

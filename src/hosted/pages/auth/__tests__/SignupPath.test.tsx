@@ -346,3 +346,77 @@ describe('MUT-365: a plan chosen with the sign-up', () => {
     expect(api.calls.length).toBeGreaterThan(0);
   });
 });
+
+/** MUT-1647 approach (a): the AI reading agreement as the last step of both paths, while the start ask is due. */
+describe('MUT-1647: the AI step at the end of signup (PT1-PT5)', () => {
+  const START = { on: false, available: true, offer: false, ask: 'start', missedCount: 0, cap: null };
+  const meWith = (receiptAi: unknown) => ({ ...me(), receiptAi }) as unknown as ReturnType<typeof me>;
+  const consent = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', at: '2026-12-14T08:00:00.000Z' }, ask: false };
+  const turnedOn = { ...START, on: true, ask: null };
+
+  async function toScan3(extra: Record<string, Handler> = {}) {
+    const view = await openSignup({ 'GET /v1/me': () => ok(meWith(START)), ...extra });
+    await chooseTile(view.user, 'For my own expenses');
+    await passwordStep(view.user);
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Scan a receipt' }));
+    return view;
+  }
+
+  it('PT1/PT2: after scan 3, the agreement shows (title, its three points, two buttons) before capture', async () => {
+    await toScan3();
+    expect(await screen.findByRole('heading', { name: 'Read receipts with AI?' })).toBeInTheDocument();
+    expect(screen.getByTestId('signup-ai-step').querySelectorAll('li')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Agree and turn on' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+  });
+
+  it('PT3: Agree records the yes, turns reading on from onboarding (start), then goes to capture', async () => {
+    const { user, api, router } = await toScan3({ 'PUT /v1/me/consents/receipt_ai': () => ok(consent), 'PUT /v1/me/receipt-ai': () => ok(turnedOn) });
+    await user.click(await screen.findByRole('button', { name: 'Agree and turn on' }));
+    await waitFor(() => expect(locationOf(router)).toMatch(/\/p\/[0-9a-f-]{36}\/expenses/));
+    const paths = api.calls.map((c) => `${c.method} ${c.url.pathname}`);
+    expect(paths.indexOf('PUT /v1/me/consents/receipt_ai')).toBeLessThan(paths.indexOf('PUT /v1/me/receipt-ai'));
+    expect(api.calls.find((c) => c.url.pathname === '/v1/me/consents/receipt_ai')?.body).toMatchObject({ choice: 'yes', source: 'prompt', surface: 'portal' });
+    expect(api.calls.find((c) => c.url.pathname === '/v1/me/receipt-ai')?.body).toEqual({ on: true, at: 'onboarding', approach: 'start' });
+  });
+
+  it('PT4: Not now spends the start ask and goes to capture; nothing is agreed', async () => {
+    const { user, api, router } = await toScan3({ 'POST /v1/me/prompts/receiptAi/answer': () => ok({ timesShown: 1, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: true }) });
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(locationOf(router)).toMatch(/\/p\/[0-9a-f-]{36}\/expenses/));
+    expect(api.calls.find((c) => c.url.pathname === '/v1/me/prompts/receiptAi/answer')?.body).toEqual({ answer: 'later', approach: 'start' });
+    expect(api.calls.some((c) => c.url.pathname === '/v1/me/consents/receipt_ai' || c.url.pathname === '/v1/me/receipt-ai')).toBe(false);
+  });
+
+  it('PT5: a failed save says so and the path still goes on', async () => {
+    const { user, router } = await toScan3({ 'PUT /v1/me/consents/receipt_ai': () => fail(500, 'INTERNAL') });
+    await user.click(await screen.findByRole('button', { name: 'Agree and turn on' }));
+    expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+    await waitFor(() => expect(locationOf(router)).toMatch(/\/p\/[0-9a-f-]{36}\/expenses/));
+  });
+
+  it('PT1: after the business step too, and not at all while the ask is not start', async () => {
+    const business = profile({ id: ORG_B, name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS' });
+    const { user } = await openSignup({
+      [SIGN_IN]: () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' })])),
+      [CREATE_PROFILE]: () => ok(business),
+      'GET /v1/me': () => ok({ ...me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' }), business]), receiptAi: START }),
+    });
+    await chooseTile(user, 'For a business');
+    await passwordStep(user);
+    await user.type(await screen.findByLabelText('Business name'), 'Rana Studio');
+    await user.type(screen.getByLabelText('Address'), '12 Omar Street');
+    await user.type(screen.getByLabelText('City'), 'Ramallah');
+    await user.selectOptions(screen.getByLabelText('Country'), 'PS');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Read receipts with AI?' })).toBeInTheDocument();
+  });
+
+  it('PT1: skipped when the ask is not start (an older API, or not available)', async () => {
+    const { router } = await toScan3({ 'GET /v1/me': () => ok(meWith({ ...START, ask: null })) });
+    await waitFor(() => expect(locationOf(router)).toMatch(/\/p\/[0-9a-f-]{36}\/expenses/));
+    expect(screen.queryByRole('heading', { name: 'Read receipts with AI?' })).not.toBeInTheDocument();
+  });
+});
