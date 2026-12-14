@@ -8213,11 +8213,28 @@ export interface IssuedDocumentClearanceRecord {
   createdAt: Date;
 }
 
+/** MUT-1953 (ADR-556): an allocation number the Tax Authority granted for one issue request, kept before the issue's transaction. */
+export interface AllocationGrantRecord {
+  id: string;
+  organizationId: string;
+  requestKey: string;
+  invoiceId: string;
+  docType: string;
+  /** The document number the approval was asked for. */
+  documentNumber: number;
+  /** The granted number (last nine digits). */
+  number: string;
+  createdAt: Date;
+}
+export type AllocationGrantInput = Omit<AllocationGrantRecord, 'id' | 'createdAt'>;
+
 /** MUT-572: what asking for an allocation number came to. `allocated` carries the 9 digits printed on the document. */
 export type AllocationOutcome =
   | { kind: 'allocated'; number: string; source: AllocationSource }
   /** MUT-711: a manual number was requested for another document number; the next one is now `next`. */
   | { kind: 'number_moved'; requestedFor: number; next: number }
+  /** MUT-1953: the Tax Authority already granted a number for this request, for another document number than this retry would take. */
+  | { kind: 'grant_number_moved'; grantedFor: number; next: number }
   /** The Tax Authority held the number: the person picks one of the four choices (InvoiceDecision). */
   | { kind: 'held'; message: string | null }
   /** The request was refused for its content (fix and send again). */
@@ -8347,6 +8364,15 @@ export interface IssuingRepository {
   reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
   /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
+  /** MUT-1953 (ADR-556): the number already granted for this issue request, or null. */
+  allocationGrant(organizationId: string, requestKey: string): Promise<AllocationGrantRecord | null>;
+  /**
+   * MUT-1953: keeps a granted number on its own connection, outside any issue transaction. One per (profile, request key):
+   * a second save returns the first.
+   */
+  saveAllocationGrant(grant: AllocationGrantInput, at: Date): Promise<AllocationGrantRecord>;
+  /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
+  orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
   /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;

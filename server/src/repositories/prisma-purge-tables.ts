@@ -8,6 +8,8 @@
 export const PURGE_PROFILE_TABLES = [
   // MUT-1443: a cheque names its payment, bill payment or expense (RESTRICT), so it goes before all of them.
   'cheques',
+  // MUT-1953: an allocation number granted for an issue that may never have become a document (no foreign keys).
+  'allocation_grants',
   // MUT-1483: cheques read from email and waiting to be confirmed; the read fields name the drawer and payee. Plain ids, no foreign keys to the rows above.
   'cheque_intakes',
   // MUT-1800: an application names its credit, bill and expense (RESTRICT), so it goes before all of them.

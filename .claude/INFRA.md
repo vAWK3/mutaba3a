@@ -166,6 +166,8 @@ terraform apply -var image_tag ────▶  Cloud Run service  mutaba3a-api 
 - `docs/operations/pilot-runbook.md` — the pilot operator runbook (MUT-327): onboarding, resets, restores, incidents, support, offboarding. `server/scripts/restore-drill.sh` restores backups into scratch instances (**first drill passed 2026-11-01** on `mtb3a-production`, results in the runbook's §10, next due by 2026-12-31; run it on `mtb3a-production`, as `deploy.env`'s company account, which it reads itself; results go in the runbook's §10, one block per drill, every 60 days: `make release server` lists the drill as an open step when §10's newest `Drill date (UTC)` is missing or older), `server/scripts/profile-rows.sh` exports, restores or purges one profile.
 - `.github/workflows/server-ci.yml` — verification only; never pushes or deploys.
 
+- Operator > Allocation orphans (MUT-1953, ADR-556): `GET /v1/operator/allocation-orphans` behind the operator gate, no job or scheduler; table `allocation_grants` (migration `20261214090000_mut1953_allocation_grants`). Nothing to configure.
+
 ### Operator-held (not in code, by design)
 
 | Item | Where it lives | Notes |

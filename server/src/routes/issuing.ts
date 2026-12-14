@@ -1,3 +1,4 @@
+import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
@@ -412,6 +413,9 @@ function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated'
       return new ApiError('VALIDATION_FAILED', 'The Tax Authority refused the allocation request', { reason: 'ALLOCATION_REFUSED', errors: outcome.errors });
     case 'unavailable':
       return new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; nothing was issued. Send the same request again.');
+    case 'grant_number_moved':
+      // MUT-1953: the Tax Authority granted a number for this request under another document number; the grant is the operator's to settle.
+      return new ApiError('CONFLICT', 'A number was already granted for this request under another document number; nothing was issued', { reason: 'ALLOCATION_GRANT_NUMBER_MOVED', grantedFor: outcome.grantedFor, next: outcome.next });
     case 'number_moved':
       // MUT-711 (AC3): the number was only previewed; another document took it, so this one would print a number requested for another.
       return new ApiError('CONFLICT', `This document's number is now ${outcome.next}; request the allocation number again for ${outcome.next}`, { reason: 'ALLOCATION_NUMBER_MOVED', field: 'manualAllocation', requestedFor: outcome.requestedFor, next: outcome.next });
@@ -648,9 +652,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         } else {
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
-          input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
+          const ask = clearance!.allocator(ta, organization.id, now, (number) =>
             clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxIdOf(customer, issuer.country)!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, currency: body.currency, ...(customer && isForeignCustomer(customer, issuer.country) ? { customerCountryCode: customer.country! } : {}), accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
+          // MUT-1953 (ADR-556): the answer is kept before the issue's transaction can fail; a retry of this key reuses it.
+          input.allocate = grantedAllocator(store.issuing, { organizationId: organization.id, requestKey: input.requestKey, invoiceId, docType }, now, ask);
         }
       }
       const result = await store.issuing.issue(input, now);

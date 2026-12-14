@@ -3898,6 +3898,28 @@ model IssuedDocumentClearance {
   @@map("issued_document_clearances")
 }
 
+/// MUT-1953 (ADR-556): an allocation number the Tax Authority granted for one issue request, written on its own connection
+/// BEFORE the issue's transaction can fail, so a retry of the same Idempotency-Key reuses it and asks nobody. Never updated;
+/// "no document carries this key" is what makes a grant an orphan. No foreign keys (a document may never exist).
+model AllocationGrant {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  /// The issue's Idempotency-Key, the same on every retry of it.
+  requestKey     String   @db.VarChar(128)
+  /// What the Tax Authority knows the invoice as (allocationInvoiceId of the key).
+  invoiceId      String   @db.VarChar(50)
+  docType        String   @db.VarChar(32)
+  /// The document number the approval was asked for; the grant is reused only for this number.
+  documentNumber Int
+  /// The granted number (last nine digits).
+  number         String   @db.VarChar(9)
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([createdAt])
+  @@map("allocation_grants")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

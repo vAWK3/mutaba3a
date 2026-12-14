@@ -294,6 +294,7 @@ describe('STORE_ACCESS', () => {
       'issuing.applyDeliveryEvent',
       // MUT-1962 (ADR-554): the business identity drift count reads every profile's issuer copy, on the unguarded store.
       'issuing.identityRows',
+      'issuing.orphanedAllocationGrants',
       // MUT-1963: the reconcile job's write, on the unguarded store.
       'issuing.reconcileIdentity',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.

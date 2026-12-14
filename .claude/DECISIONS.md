@@ -10428,3 +10428,17 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 4. **Information, never a refusal.** Issue is unchanged: a private sale above the threshold without an allocation number is legal; the client shows one line with "Add number".
 
 **Consequences.** Additive contract (API 1.426.0-mut1966; analytics 2.152.0 adds the line's and the client form's events). Old phone builds ignore it. **Reversible:** drop the field.
+
+## ADR-556: A granted allocation number is kept before the issue's transaction, keyed by the request key; an approved number that never gets a document is recorded for the accountant, not cancelled (MUT-1953, epic MUT-566; builds on ADR-264, ADR-552, MUT-572), 2026-12-14
+
+**Context.** The Approval call runs inside the issue's transaction (ADR-264). Any failure after the answer (a database error, a timeout, a deploy) rolls the document back and leaves the granted number at the Tax Authority for an invoice MTB3A never issued; the retry asked again and got a new number or 461.
+
+**Decisions.**
+1. **Own table `allocation_grants`**, one row per (profile, request key): the invoice id sent to the Tax Authority, the document type and number the approval named, and the granted number. Written through the store's own connection (never the issue's transaction) the moment the Tax Authority answers `approved`; never updated (a trigger). No foreign keys, purged with its profile.
+2. **The retry reuses it.** `grantedAllocator` wraps the allocator: a grant for this key answers `allocated` with its number and makes no Approval call. The key is the Idempotency-Key the clients send (the phone keeps it across 5xx, timeout and offline), so no client change.
+3. **A grant belongs to its document number.** The approval names the document number as the invoice's reference; a retry that would take another number (something else was issued in between) is refused `grant_number_moved` (409 `ALLOCATION_GRANT_NUMBER_MOVED`), not issued under a number the Tax Authority never saw. The grant then waits as an orphan.
+4. **Only API grants are kept.** A manual number, a held or a refused answer keeps nothing (held and refused stay as ADR-552 d4 says).
+5. **An orphan is a grant no issued document carries** (same profile and request key) after 15 minutes, derived, not stored as a state. `GET /v1/operator/allocation-orphans` lists them for the operator (oldest first, at most 200).
+6. **Cancelling is not possible through the API.** The decision service (`InvoiceDecisionApi/v1/Cancel|Continue|FurtherObjection`) answers an unapproved (held) invoice; an approved invoice has no cancel call in the client or the guide we hold. The orphan is therefore recorded for the accountant (the list; `cancellable` false), and the accountant raises it with the Tax Authority. Revisit if the Tax Authority publishes a cancel for approved numbers.
+
+**Consequences.** One extra insert on the connection per approved issue. A failed save after the answer is swallowed (the issue may still commit with the number in hand). Needs the sandbox check by Basel. **Reversible:** drop the table and the wrapper; the issue then behaves as before.

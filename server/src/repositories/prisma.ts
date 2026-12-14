@@ -119,6 +119,7 @@ import type {
   DeliveryRowState,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
+  AllocationGrantRecord,
   IssuedDocumentClearanceRecord,
   ClearanceSource,
   CancelPaymentRequestResult,
@@ -2397,6 +2398,17 @@ export class PrismaLedgerStore implements LedgerStore {
       }
     },
     clearances: async (organizationId, documentId) => (await this.prisma.issuedDocumentClearance.findMany({ where: { organizationId, documentId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toClearance),
+    allocationGrant: (organizationId, requestKey) => this.prisma.allocationGrant.findUnique({ where: { organizationId_requestKey: { organizationId, requestKey } } }),
+    // MUT-1953: this.prisma is its own connection, never the issue's transaction: the grant outlives a rollback.
+    saveAllocationGrant: async (grant, at) => {
+      await this.prisma.allocationGrant.createMany({ data: [{ ...grant, createdAt: at }], skipDuplicates: true });
+      return this.prisma.allocationGrant.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId: grant.organizationId, requestKey: grant.requestKey } } });
+    },
+    orphanedAllocationGrants: (before, limit) =>
+      this.prisma.$queryRaw<AllocationGrantRecord[]>`SELECT g."id"::text AS "id", g."organizationId"::text AS "organizationId", g."requestKey", g."invoiceId", g."docType", g."documentNumber", g."number", g."createdAt"
+        FROM "allocation_grants" g
+        WHERE g."createdAt" < ${before} AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = g."organizationId" AND d."requestKey" = g."requestKey")
+        ORDER BY g."createdAt", g."id" LIMIT ${limit}`,
     getById: async (organizationId, id) => {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
