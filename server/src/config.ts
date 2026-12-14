@@ -558,6 +558,12 @@ const envSchema = z.object({
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
    */
   SUPPORT_AI_DRAFTS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1512: why sending a person's support messages to the model is allowed. `policy` = the published privacy policy
+   * covers support messages and Anthropic; `consent` = drafts only for requesters who agreed to AI processing. Empty =
+   * neither is in place, so SUPPORT_AI_DRAFTS_ENABLED=true is refused at startup.
+   */
+  SUPPORT_AI_DRAFTS_PRIVACY_BASIS: z.enum(['', 'policy', 'consent']).default(''),
   /** MUT-1244: the model that writes support drafts. Sonnet: refusal correctness matters more than the cents. */
   SUPPORT_AI_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
@@ -1112,6 +1118,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   // MUT-1244: support drafts call the same provider with its own model.
   if (config.SUPPORT_AI_DRAFTS_ENABLED && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'SUPPORT_AI_DRAFTS_ENABLED with RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key; or set SUPPORT_AI_DRAFTS_ENABLED=false');
   if (config.SUPPORT_AI_DRAFTS_ENABLED && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'SUPPORT_AI_DRAFTS_ENABLED needs the Vertex AI project to call');
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && !config.SUPPORT_AI_DRAFTS_PRIVACY_BASIS) refuse('SUPPORT_AI_DRAFTS_PRIVACY_BASIS', 'SUPPORT_AI_DRAFTS_ENABLED needs the privacy basis in place (policy or consent, MUT-1512); or set SUPPORT_AI_DRAFTS_ENABLED=false');
   if (deployedEnv && onVertex && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);

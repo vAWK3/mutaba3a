@@ -7,7 +7,7 @@ locals {
   support_drafts_on        = var.support_ai_drafts
   support_drafts_on_vertex = local.support_drafts_on && var.receipt_ai_provider == "vertex"
   support_drafts_candidate_env = local.support_drafts_on ? merge(
-    { SUPPORT_AI_DRAFTS_ENABLED = "true", RECEIPT_AI_PROVIDER = var.receipt_ai_provider, SUPPORT_AI_MODEL = var.support_ai_model },
+    { SUPPORT_AI_DRAFTS_ENABLED = "true", RECEIPT_AI_PROVIDER = var.receipt_ai_provider, SUPPORT_AI_MODEL = var.support_ai_model, SUPPORT_AI_DRAFTS_PRIVACY_BASIS = var.support_ai_drafts_privacy_basis },
     local.support_drafts_on_vertex ? { VERTEX_PROJECT = var.project_id, VERTEX_LOCATION = local.ai_location } : {},
   ) : {}
   # Cloud Run refuses a name twice: what the receipt AI already sets (same values) is left out here.
