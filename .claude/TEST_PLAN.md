@@ -6688,3 +6688,5 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `routes-suppliers.test.ts`: the route, `q`, cursors (own envelope), 422s, an accountant's counts.
 - Route matrices and `firm-roles.test.ts` list the new read.
 - No release-qa flow: `ios.expenses.tabs-suppliers` (MUT-1991).
+
+- **MUT-2004 (ADR-566): a hold knows its entry.** `store-contract-issuing.ts`: entry kept, null for old holds, `openHoldsForEntries` newest first, open only, per profile. `routes-client-allocation-holds.test.ts`: Issue all held → heldKey and entry (owner, desk, list `hold`, `issueAll`); drawer from entry keeps it; second Issue all skips (no Tax Authority call, one hold); approved re-send dated today, CONTINUE once, ISSUED; not approved / other entry / unknown key → 409, nothing issued; manual number cancels first, refusal keeps the hold; settle batch carries heldKey. `issueHelp.test.ts`: `approvedHoldFor` by entry first. Release-QA: none here (the portal ticket MUT-864 records the Issue all flows).
