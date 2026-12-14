@@ -293,6 +293,25 @@ export async function skipSetupPasskey(page: Page, language: 'en' | 'ar' = 'en')
   await page.getByRole('button', { name: SETUP_PASSKEY[language].notNow }).click();
 }
 
+/** MUT-1647: the AI reading agreement, the last step of both signup paths while the start ask is due (RECEIPT_AI on). */
+export const SETUP_AI_STEP = {
+  en: { title: 'Read receipts with AI?', agree: 'Agree and turn on', notNow: 'Not now' },
+  ar: { title: 'قراءة الإيصالات بالذكاء الاصطناعي؟', agree: 'أوافق وأشغّل', notNow: 'ليس الآن' },
+} as const;
+
+/**
+ * MUT-1647: with RECEIPT_AI on (the env runs the OCR sidecar) a new account ends signup on the AI reading agreement.
+ * Flows about something else answer it with Not now when it comes; without it they go on unchanged. Waits until the
+ * page either leaves /setup or shows the step.
+ */
+export async function passSetupAiStep(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
+  const copy = SETUP_AI_STEP[language];
+  const heading = page.getByRole('heading', { level: 2, name: copy.title });
+  const left = page.waitForURL((url) => !url.pathname.startsWith('/setup'), { timeout: 15_000 }).then(() => 'left' as const);
+  const shown = heading.waitFor({ timeout: 15_000 }).then(() => 'shown' as const);
+  if ((await Promise.race([left, shown]).catch(() => 'left' as const)) === 'shown') await page.getByRole('button', { name: copy.notNow }).click();
+}
+
 /** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
 export const SIGNUP_CHOICE = {
   en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses' },
@@ -320,6 +339,7 @@ export async function passReceiptTour(page: Page, language: 'en' | 'ar'): Promis
   await page.getByRole('button', { name: copy.next }).click();
   await page.getByRole('button', { name: copy.next }).click();
   await page.getByRole('button', { name: copy.cta }).click();
+  await passSetupAiStep(page, language);
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
 }
 
@@ -653,6 +673,7 @@ export async function supportThreadOf(cookie: string, threadId: string): Promise
  * or whose first sign-in did not run through /setup, arrives on plain Home and nothing is closed.
  */
 export async function reachHome(page: Page, timeout = 15_000): Promise<void> {
+  if (new URL(page.url()).pathname.startsWith('/setup')) await passSetupAiStep(page);
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}(\?billing=true&step=welcome)?$/, { timeout });
   if (page.url().includes('step=welcome')) {
     await page.keyboard.press('Escape');

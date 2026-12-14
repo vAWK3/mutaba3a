@@ -625,14 +625,17 @@ const aiRead = {
   categoryId: { value: groceries.id, source: 'ai', confidence: 0.8 },
 };
 
-function aiWorld(receiptAi: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
+function aiWorld(
+  receiptAi: { on?: boolean; offer?: boolean; agreed?: boolean; ask?: 'start' | 'review' | 'home' | null; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string; window?: 'week' | 'month' } } = {},
+  options: { starter?: boolean; aiSkipped?: 'limit' } = {},
+) {
   const personal = { ...office('99999999-9999-4999-8999-99999999999a', 'Personal'), isPersonalDefault: true };
   return new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio'), personal],
     categories: [groceries, travel],
-    paid: { plan: 'solo' },
+    ...(options.starter ? { starter: {} } : { paid: { plan: 'solo' } }),
     receiptAi: { ...receiptAi, aiRead },
-    receipts: [libraryReceipt(1, { filename: 'cafe.jpg', suggested: { readerVersion: 'ocr-1', date: { value: '2026-10-24', source: 'ocr', confidence: 0.9 } } })],
+    receipts: [libraryReceipt(1, { filename: 'cafe.jpg', suggested: { readerVersion: 'ocr-1', date: { value: '2026-10-24', source: 'ocr', confidence: 0.9 } }, ...(options.aiSkipped ? { aiSkipped: options.aiSkipped } : {}) })],
   });
 }
 
@@ -655,7 +658,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
 
   await step('Press Read', async () => {
     await offer.getByRole('button', { name: 'Read' }).click();
-    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, readFirst: first });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, at: 'prompt', approach: 'review', readFirst: first });
   });
 
   await step('The vendor, amount and currency fill, each marked to check, and the category is picked', async () => {
@@ -683,7 +686,9 @@ test('AI reading: Not now hides the offer, and Settings › Privacy & data has t
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await offer.getByRole('button', { name: 'Not now' }).click();
     await expect(offer).toBeHidden();
-    expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(1);
+    // MUT-1647: the offer is the review ask (approach b): Not now spends that ask, once.
+    expect(api.last('POST', /^\/v1\/me\/prompts\/receiptAi\/answer$/)?.body).toEqual({ answer: 'later', approach: 'review' });
+    expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(0);
     expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
   });
 
@@ -695,7 +700,7 @@ test('AI reading: Not now hides the offer, and Settings › Privacy & data has t
   await step('Turn it on: it saves, and the row says how many reads were used', async () => {
     await page.getByRole('switch', { name: /Read receipts with AI/ }).click();
     await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true');
-    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, at: 'settings' });
     await expect(page.getByText('3 of 100 this month')).toBeVisible();
   });
 });
@@ -732,7 +737,7 @@ test('AI reading: turning it on asks the agreement first; Agree and turn on reco
 
   await step('The yes is recorded with the account, then AI reading is on', async () => {
     expect(api.last('PUT', /^\/v1\/me\/consents\/receipt_ai$/)?.body).toEqual({ version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
-    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, at: 'settings' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 });
@@ -758,6 +763,7 @@ test('AI reading: Not now on the agreement leaves it off and sends nothing', { t
     expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
     expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
     expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(0);
+    expect(api.calls('POST', /^\/v1\/me\/prompts\/receiptAi\/answer$/)).toHaveLength(0);
     await expect(offer).toBeVisible();
     await expect(page.getByLabel('Vendor')).toHaveValue('');
   });
@@ -780,8 +786,42 @@ test('AI reading: turning it off never asks and saves at once', { tag: '@portal.
   await step('It is off at once: no agreement, one save with on:false', async () => {
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByRole('complementary', { name: AGREEMENT })).toHaveCount(0);
-    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: false });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: false, at: 'settings' });
     expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+  });
+});
+
+/**
+ * MUT-1647 (option A's quiet line): a Starter person's AI reads for the week ran out. The receipt's AI fallback was not
+ * asked (`aiSkipped: 'limit'`), so the fields it would have filled stay empty, with one muted line and See plans; the
+ * switch under You says the week.
+ */
+test('AI reading: on Starter, the week\'s reads ran out: the fields stay empty, one quiet line with the reset day and See plans; the switch says the week', { tag: '@portal.receipts.ai-starter-limit' }, async ({ page, step }) => {
+  const api = aiWorld({ on: true, ask: null, cap: { used: 3, limit: 3, level: 'at_cap', resetsOn: '2026-12-20', window: 'week' } }, { starter: true, aiSkipped: 'limit' });
+  const line = page.getByTestId('receipt-ai-limit');
+
+  await step('Open the receipt the reader read only a date from', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
+    await expect(page.getByLabel('Vendor')).toHaveValue('');
+  });
+
+  await step('One quiet line under the fields says the week\'s reads are used and when they come back, with See plans', async () => {
+    await expect(line).toContainText("This week's AI reads are used · Resets Sunday, December 20");
+    await expect(line.getByRole('button', { name: 'See plans' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Fill the gaps with AI' })).toHaveCount(0);
+  });
+
+  await step('See plans opens Billing on Subscribe', async () => {
+    await line.getByRole('button', { name: 'See plans' }).click();
+    await expect(page).toHaveURL(/billing=true/);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('Under Settings › Privacy & data the switch is on and says the week', async () => {
+    await openYou(page, 'privacy');
+    await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText(/This week's AI reads are used · Resets Sunday/)).toBeVisible();
   });
 });
 

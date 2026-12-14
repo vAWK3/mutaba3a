@@ -40,3 +40,40 @@ features:
       - The second tab shows the scan tip, in its own look, and the portal wrote it as shown after a second
       - The phone's API names the tip before the answer and none after it; the answer was written once through the moments events, not the old route
       - Nothing is over Spent and the portal asks nothing there; on Home, after leaving it, the usage ask shows
+  - id: ai-ask-start
+    title: A person who signed up before opens the app and the AI reading agreement shows once as the start screen; Not now spends that ask (MUT-1647, approach a)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/moments/ReceiptAiAskMoment.tsx
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/moments/MomentsProvider.tsx
+      - src/hosted/consent/useReceiptAiAsk.ts
+      - src/hosted/consent/ConsentAsk.tsx
+      - src/hosted/data/receiptAi.ts
+      - server/src/prompts/receipt-ai-ask.ts
+      - server/src/moments/eligibility.ts
+    steps:
+      - As a Starter person never asked, with AI reading off, open Home
+      - Read the agreement, press Not now
+      - Open Home again
+    expect:
+      - The agreement «Read receipts with AI?» shows with its three points and nothing above its title
+      - It closes; nothing is agreed or turned on; the moment is answered later once
+      - It does not come back
+  - id: ai-ask-home
+    title: The Home drawer leads with the person's count of documents with missing fields; Agree and turn on turns reading on from Home without asking the agreement again (MUT-1647, approach c)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/moments/ReceiptAiAskMoment.tsx
+      - src/hosted/consent/useReceiptAiAsk.ts
+      - src/hosted/consent/ConsentAsk.tsx
+      - src/hosted/analytics/portalAnalytics.ts
+      - server/src/receipts/ai/view.ts
+    steps:
+      - As a person who already agreed, with the Home ask due and 3 documents missing fields, open Home
+      - Press Agree and turn on
+    expect:
+      - The drawer shows «3 documents were missing fields in the last 30 days» above the agreement's title
+      - PUT /v1/me/receipt-ai {on:true, at:prompt, approach:home}; no second agreement; the moment is answered accept

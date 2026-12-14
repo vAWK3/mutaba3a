@@ -285,6 +285,8 @@ export interface StubLibraryReceipt {
   source?: 'upload' | 'email';
   /** MUT-1332: the server made its thumbnail (served as a real 1×1 image at its own URL). */
   hasThumbnail?: boolean;
+  /** MUT-1647: the AI fallback was not asked because the payer's reads ran out (the review's quiet limit line). */
+  aiSkipped?: 'limit' | null;
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -697,7 +699,20 @@ export interface FakeApiSeed {
    * MUT-1253: `agreed` is a yes to the current `receipt_ai` agreement (default: on, since on needs it); without it, turning
    * on answers 409 AI_AGREEMENT_REQUIRED, and PUT /v1/me/consents/receipt_ai records the answer.
    */
-  receiptAi?: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
+  receiptAi?: {
+    on?: boolean;
+    offer?: boolean;
+    agreed?: boolean;
+    cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string; window?: 'week' | 'month' };
+    aiRead?: Record<string, unknown>;
+    /**
+     * MUT-1647: the AI reading ask due now, as the server's `receipt-ai-ask.ts` says (default: `review` while `offer`,
+     * else none). An answer, Agree from any approach or the switch moving spends it here (null), as the server does.
+     */
+    ask?: 'start' | 'review' | 'home' | null;
+    /** MUT-1647: the Home ask's count of the person's documents with missing fields. */
+    missedCount?: number;
+  };
   /**
    * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
    * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
@@ -1250,7 +1265,7 @@ export class FakeApi {
   private readonly malafatMissing: Set<string> | null;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
-  private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string; window: 'week' | 'month' } | null; aiRead: Record<string, unknown>; ask: 'start' | 'review' | 'home' | null; missedCount: number } | null;
   private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
@@ -1432,7 +1447,15 @@ export class FakeApi {
     this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
-      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
+      ? {
+          on: seed.receiptAi.on ?? false,
+          offer: seed.receiptAi.offer ?? true,
+          agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false,
+          cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', window: 'month' as const, ...seed.receiptAi.cap } : null,
+          aiRead: seed.receiptAi.aiRead ?? {},
+          ask: seed.receiptAi.ask !== undefined ? seed.receiptAi.ask : (seed.receiptAi.offer ?? true) ? 'review' : null,
+          missedCount: seed.receiptAi.missedCount ?? 0,
+        }
       : null;
     this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: seed.reminders.tipsLevel !== 'off', tipsLevel: seed.reminders.tipsLevel ?? 'normal' } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
@@ -1746,6 +1769,8 @@ export class FakeApi {
         }
         this.momentsAnswered.add(String(event.momentId));
         if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
+        // MUT-1647: either AI reading moment's answer spends the one ask (the server applies it with the moment's approach).
+        if (String(event.momentId).startsWith('ask.receipt_ai_') && this.receiptAi) this.receiptAi.ask = null;
         if (event.momentId === this.featurePrompt?.momentId) this.featurePrompt.answer = String(event.answer);
         if (event.momentId === 'ask.daily_checkin' && this.checkin) {
           this.checkin.timesShown += 1;
@@ -1770,6 +1795,9 @@ export class FakeApi {
       const inviteDue = this.inviteOffer !== null && this.inviteOffer.answer === null && tipsLevel !== 'off' && inviteProfile !== null && (this.inviteOffer.slot === 'both' || this.inviteOffer.slot === query.get('slot'));
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
+        // MUT-1647: the AI reading ask's start screen and Home drawer, exactly the approach the server says is due.
+        { id: 'ask.receipt_ai_start', due: this.receiptAi?.on === false && this.receiptAi.ask === 'start', class: 'consent', source: { kind: 'prompt', key: 'receiptAi', scope: 'user' }, payload: {} },
+        { id: 'ask.receipt_ai_home', due: this.receiptAi?.on === false && this.receiptAi.ask === 'home', class: 'consent', source: { kind: 'prompt', key: 'receiptAi', scope: 'user' }, payload: {} },
         { id: 'notice.pilot_recap', due: pilotRecapDue, class: 'service', source: { kind: 'client', detector: 'pilot_recap_due' }, payload: {} },
         { id: 'notice.pilot_starter', due: pilotStarterDue, class: 'service', source: { kind: 'client', detector: 'pilot_starter_due' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
@@ -1814,10 +1842,23 @@ export class FakeApi {
     return json(this.agreementState());
   }
 
-  /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
+  /** MUT-1011, MUT-1647: /v1/me `receiptAi`; the offer is the review ask (approach b), true exactly while `ask` is review. */
   private receiptAiState() {
     const a = this.receiptAi!;
-    return { on: a.on, available: true, offer: a.offer && !a.on, cap: a.cap };
+    const ask = a.on ? null : a.ask;
+    return { on: a.on, available: true, offer: ask === 'review', ask, missedCount: ask === 'home' ? a.missedCount : 0, cap: a.cap };
+  }
+
+  /** MUT-1647: POST /v1/me/prompts/receiptAi/answer {answer, approach}: only the ask due now (409 ASK_NOT_DUE otherwise). */
+  private receiptAiAskAnswer(body: unknown) {
+    const a = this.receiptAi;
+    if (!a) return notFound();
+    const b = (body ?? {}) as { answer?: string; approach?: string };
+    if (b.answer !== 'later' && b.answer !== 'accept') return json({ error: { code: 'VALIDATION_FAILED', message: 'This ask does not take that answer' } }, 422);
+    if (!b.approach) return json({ error: { code: 'VALIDATION_FAILED', message: 'receiptAi needs the approach answered' } }, 422);
+    if (b.approach !== (a.on ? null : a.ask)) return json({ error: { code: 'ASK_NOT_DUE', message: 'That ask is not the one due now' } }, 409);
+    a.ask = null;
+    return json({ timesShown: 1, hiddenUntil: null, lastAnswer: b.answer, stoppedAt: null, due: true });
   }
 
   /** MUT-1011: PUT /v1/me/receipt-ai (and the first read the person asked for), POST …/offer-dismissed. */
@@ -1828,12 +1869,17 @@ export class FakeApi {
       const b = body as { on: boolean; readFirst?: string };
       if (b.on && !a.agreed) return json({ error: { code: 'AI_AGREEMENT_REQUIRED', message: 'Agree first' } }, 409);
       a.on = b.on;
+      // MUT-1647: a yes spends the ask; off keeps it quiet 30 days (the server's rule): nothing is due here after either.
+      a.ask = null;
       const target = b.on && b.readFirst ? (this.libraryReceipts ?? []).find((r) => r.id === b.readFirst) : undefined;
       if (target) {
         target.suggested = { ...((target.suggested as Record<string, unknown> | null) ?? { readerVersion: 'ocr-1' }), ...a.aiRead };
         if (a.cap) a.cap.used += 1;
       }
-    } else if (method === 'POST' && sub === 'offer-dismissed') a.offer = false;
+    } else if (method === 'POST' && sub === 'offer-dismissed') {
+      // MUT-1647: the old offer's Not now is later on the review ask while it is the one due.
+      if (a.ask === 'review') a.ask = null;
+    }
     else return notFound();
     return json(this.receiptAiState());
   }
@@ -2172,6 +2218,8 @@ export class FakeApi {
     }
     // MUT-1226: the moments arbiter (next, events).
     if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
+    // MUT-1647: the AI reading ask's answer route.
+    if (resource === 'me' && id === 'prompts' && method === 'POST' && sub === 'receiptAi') return this.receiptAiAskAnswer(e.body);
     // MUT-1432: the empty page's guide row: Hide is a stop on `emptyGuide.<page>`, Undo clears it.
     if (resource === 'me' && id === 'prompts' && method === 'GET' && !sub) {
       const prompts = Object.fromEntries([...this.emptyGuideStopped].map((page) => [`emptyGuide.${page}`, { timesShown: 1, hiddenUntil: null, lastAnswer: 'stop', stoppedAt: '2026-12-08T09:00:00.000Z', due: false }]));

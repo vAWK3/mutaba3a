@@ -46,6 +46,8 @@ export interface StubChequeRead {
   /** MUT-1827: the server's flag; absent, no printed line read (as the server decides). */
   notCheque?: boolean;
   match?: { customerId: string | null; receivableId: string | null };
+  /** MUT-1647: the AI fallback was not asked because the payer's reads ran out. */
+  aiSkipped?: 'limit' | null;
 }
 
 /** A cheque that arrived by email and waits To confirm (MUT-1483). */
@@ -252,6 +254,7 @@ export class ChequesStub {
       directionConfidence: 0.05,
       paymentAccountId: null,
       match: read.match ?? { customerId: null, receivableId: null },
+      aiSkipped: read.aiSkipped ?? null,
     });
   }
 

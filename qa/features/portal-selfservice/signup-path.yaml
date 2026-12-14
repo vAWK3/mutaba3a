@@ -211,3 +211,39 @@ features:
       - The server lists client and expense first, both open, and the card is not dismissed
       - The card is gone at once
       - The second session reads the card as dismissed, with every step still listed
+  - id: signup-ai-agree
+    title: The private path ends on the AI reading agreement while the start ask is due; Agree and turn on turns reading on and the camera opens (MUT-1647, approach a)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/pages/auth/SignupAiStep.tsx
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/pages/auth/signupPath.ts
+      - src/hosted/consent/useReceiptAiAsk.ts
+      - src/hosted/consent/ConsentAsk.tsx
+      - server/src/receipts/ai/opt-in.ts
+      - server/src/receipts/ai/view.ts
+      - server/src/prompts/receipt-ai-ask.ts
+      - server/src/prompts/policy.ts
+    steps:
+      - Open a fresh signup link, choose For my own expenses, set a password, skip the passkey
+      - Go through the three receipt screens and press Scan a receipt
+      - Press Agree and turn on
+    expect:
+      - The agreement «Read receipts with AI?» shows with its three points
+      - The camera opens; /v1/me says AI reading is on and no ask is due
+  - id: signup-ai-later
+    title: The business path ends on the AI reading agreement; Not now opens Home, reading stays off and the start ask is spent (MUT-1647, approach a)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/pages/auth/SignupAiStep.tsx
+      - src/hosted/pages/auth/SetupPage.tsx
+      - server/src/routes/prompts.ts
+      - qa/support/selfService.ts
+    steps:
+      - Open a fresh signup link, choose For a business, set a password, skip the passkey, fill the business screen
+      - Press Not now on the AI reading agreement
+    expect:
+      - The agreement is the last step
+      - Home opens; /v1/me says AI reading is off and no ask is due now (review comes 3 days later)
