@@ -5071,7 +5071,8 @@
         "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
         "RECEIPT": "קבלה",
         "CREDIT_NOTE": "חשבונית זיכוי",
-        "PAYMENT_REQUEST": "דרישת תשלום"
+        "PAYMENT_REQUEST": "דרישת תשלום",
+        "QUOTE": "הצעת מחיר"
       },
       "client": "לקוח",
       "clientPlaceholder": "חיפוש לפי שם או מספר",
@@ -5354,7 +5355,9 @@
           "writeOffUndone": "ביטול המחיקה {amount}",
           "writeOffUndoneByPayment": "ביטול המחיקה {amount} · בתשלום",
           "credited": "חשבונית זיכוי {number} · {amount}",
-          "cancelled": "בוטל"
+          "cancelled": "בוטל",
+          "converted": "הופק {document} על סך {amount}",
+          "fromQuote": "הופק על פי {document}"
         },
         "mark": {
           "original": "מקור",

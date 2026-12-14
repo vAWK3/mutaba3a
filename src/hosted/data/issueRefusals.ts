@@ -130,6 +130,17 @@ export const ISSUE_REFUSALS: Readonly<Record<string, RefusalEntry>> = {
   VAT_ID_INVALID: entry('VAT_ID', { actions: ['open_setup'] }),
   // Codes the form cannot cause (a stale client or a flag out of step): one line, and Ask for help
   FEATURE_OFF: NOT_ISSUED,
+  // MUT-1975: quotes and their conversion; the portal has no quote screens yet (QUOTES off). The quote slice gives each its own line.
+  VALID_UNTIL_INVALID: NOT_ISSUED,
+  NOT_A_QUOTE: NOT_ISSUED,
+  QUOTE_FULLY_CONVERTED: NOT_ISSUED,
+  QUOTE_CANCELLED: NOT_ISSUED,
+  QUOTE_TARGET_NOT_ALLOWED: NOT_ISSUED,
+  QUOTE_MISMATCH: NOT_ISSUED,
+  QUOTE_CHANGED: NOT_ISSUED,
+  SHARE_INVALID: NOT_ISSUED,
+  SHARE_EXCEEDS_REMAINING: NOT_ISSUED,
+  CONVERT_OUTCOME_REQUIRED: NOT_ISSUED,
   FIELD_NOT_ALLOWED_FOR_TYPE: NOT_ISSUED,
   PAID_PART_NOT_ALLOWED: NOT_ISSUED,
   PAYMENT_OR_PAYMENTS: NOT_ISSUED,

@@ -95,6 +95,11 @@ function textOf(t: Translate, e: IssuedDocumentEvent, currency: Currency, langua
       return k('credited', { number: String(e.number ?? ''), amount });
     case 'CANCELLED':
       return k('cancelled');
+    // MUT-1975: a quote's conversions and a document issued from a quote (the type names come from the type keys).
+    case 'CONVERTED':
+      return k('converted', { document: `${t(`hosted.issue.types.${e.docType ?? 'TAX_INVOICE'}`)} ${e.number ?? ''}`, amount });
+    case 'FROM_QUOTE':
+      return k('fromQuote', { document: `${t('hosted.issue.types.QUOTE')} ${e.number ?? ''}` });
   }
 }
 

@@ -5149,7 +5149,8 @@
         "TAX_INVOICE_RECEIPT": "فاتورة ضريبية وإيصال",
         "RECEIPT": "إيصال",
         "CREDIT_NOTE": "إشعار دائن",
-        "PAYMENT_REQUEST": "طلب دفع"
+        "PAYMENT_REQUEST": "طلب دفع",
+        "QUOTE": "عرض سعر"
       },
       "client": "الزبون",
       "clientPlaceholder": "ابحث بالاسم أو بالرقم",
@@ -5432,7 +5433,9 @@
           "writeOffUndone": "تراجع عن الشطب {amount}",
           "writeOffUndoneByPayment": "تراجع عن الشطب {amount} · بدفعة",
           "credited": "إشعار دائن {number} · {amount}",
-          "cancelled": "أُلغي"
+          "cancelled": "أُلغي",
+          "converted": "صدر {document} بمبلغ {amount}",
+          "fromQuote": "صدر حسب {document}"
         },
         "mark": {
           "original": "الأصل",

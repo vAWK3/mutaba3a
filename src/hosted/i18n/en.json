@@ -4850,7 +4850,8 @@
         "TAX_INVOICE_RECEIPT": "Tax invoice-receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
-        "PAYMENT_REQUEST": "Payment request"
+        "PAYMENT_REQUEST": "Payment request",
+        "QUOTE": "Quote"
       },
       "client": "Client",
       "clientPlaceholder": "Search by name or number",
@@ -5133,7 +5134,9 @@
           "writeOffUndone": "Write-off undone {amount}",
           "writeOffUndoneByPayment": "Write-off undone {amount} · by a payment",
           "credited": "Credit note {number} · {amount}",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "converted": "Issued {document} for {amount}",
+          "fromQuote": "Issued from {document}"
         },
         "mark": {
           "original": "Original",
