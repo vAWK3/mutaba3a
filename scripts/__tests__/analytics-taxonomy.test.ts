@@ -337,6 +337,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
   // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window).
   '2.160.0': 'b196ccca21849a039e72eac4aa30f843bfed9fd6d470607a4eb453a7a7b91743',
+  // MUT-1647 (portal slice): ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
+  '2.161.0': 'e1ffc65d8e8ee8f6d99135431ebc6b5a212106a30f263d6b8a7a53c798422426',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -792,6 +794,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       prompt_answered: ['portal', 'ios', 'android'],
       moment_shown: ['portal', 'ios', 'android'],
       moment_answered: ['portal', 'ios', 'android'],
+      // MUT-1647: the AI reading ask's answers (the phone sends it with its own slice).
+      ai_consent_answered: ['portal', 'ios', 'android'],
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
@@ -955,6 +959,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(Object.keys(properties).sort()).toEqual(['environment', 'plan', 'window']);
     expect(properties.window?.values).toEqual(['week', 'month']);
     for (const property of Object.values(properties)) expect(property.type).toBe('enum');
+  });
+
+  it('2.161.0: ai_consent_answered carries three enums and nothing else (MUT-1647)', () => {
+    const properties = contract.events?.ai_consent_answered?.properties ?? {};
+    expect(Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, (p as { values?: string[] }).values]))).toEqual({
+      answer: ['yes', 'later', 'no'],
+      at: ['onboarding', 'prompt', 'settings'],
+      approach: ['start', 'review', 'home', 'none'],
+    });
+    expect(contract.events?.ai_consent_answered?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

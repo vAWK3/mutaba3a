@@ -37,6 +37,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.10.0': 'a09ac9348d929e97dbd23c548edfdb3a07e179002f6e26f8b90eb93e91ca2777',
   // MUT-1995: + push.form101_sent (server push moment, accountant class). The phone's copy must be re-synced.
   '1.11.0': '991133b380e8c52ab6052b146164a719bd22252832cdbd2570ab98b32ed40b9e',
+  // MUT-1647: + ask.receipt_ai_start, ask.receipt_ai_review (inline, named by the review) and ask.receipt_ai_home, three moments on the one receiptAi prompt key. The phone's copy must be re-synced.
+  '1.12.0': '826c4c2892b0689f8e7a73965f42ec9b62118660d59440bb591ee8b574559895',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

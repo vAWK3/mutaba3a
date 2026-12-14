@@ -9672,7 +9672,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         * @description receiptAi (MUT-1647, since 1.440.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -9709,6 +9709,15 @@ export interface paths {
                 };
                 /** @description No such ask */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ASK_NOT_DUE: receiptAi only, the approach answered is not the one due now (nothing spent) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -53909,7 +53918,7 @@ export interface paths {
         get?: never;
         /**
          * Turn AI receipt reading on or off (MUT-1013)
-         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs a plan with AI reads (Starter, Solo, Business or Firm) on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Since 1.440.0-mut1647, `at` and `approach` go in the audit row; a yes whose `approach` is the ask due now (`receiptAi.ask`) records it answered, and off from Settings keeps the ask quiet 30 days. Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
          */
         put: {
             parameters: {
@@ -53998,7 +54007,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the review’s AI offer "Not now" (MUT-1013)
-         * @description Hides the offer on every device for the current consent version; a new consent version shows it again. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         * @description Since 1.440.0-mut1647 the offer is approach (b) of the AI reading ask: this records Not now on it while `review` is the ask due (one of the 3 asks a year), and changes nothing otherwise. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
          */
         post: {
             parameters: {
@@ -63847,7 +63856,15 @@ export interface components {
         ReceiptAi: {
             on: boolean;
             available: boolean;
+            /** @description The review may show its one-line offer. Since 1.440.0-mut1647 exactly when `ask` is `review` (the old offer is approach (b) of the ask); kept for older clients. */
             offer: boolean;
+            /**
+             * @description MUT-1647: the AI reading ask due now, one of three approaches on one counter (at most 3 asks in 12 months from the first): `start` (the last step of signup, or a one-time start screen), `review` (one line in the review of a receipt or cheque whose reader left a field empty), `home` (the agreement drawer on Home). Null while AI reading is on, not available, spent, or within 30 days of turning it off in Settings. Answer it with POST /v1/me/prompts/receiptAi/answer (later) or PUT /v1/me/receipt-ai (on, with `approach`). Additive since 1.440.0-mut1647.
+             * @enum {string|null}
+             */
+            ask: "start" | "review" | "home" | null;
+            /** @description MUT-1647: your own receipts of the last 30 days the reader left a date, total or vendor out of; counted only while `ask` is `home` (0 otherwise). Additive since 1.440.0-mut1647. */
+            missedCount: number;
             cap: {
                 used: number;
                 limit: number;
@@ -65556,6 +65573,11 @@ export interface components {
         AnswerPromptRequest: {
             /** @enum {string} */
             answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | "undo";
+            /**
+             * @description MUT-1647, receiptAi only (required there): which of the three AI reading asks was answered; it must be the one `GET /v1/me` `receiptAi.ask` says is due (409 ASK_NOT_DUE otherwise). Additive since 1.440.0-mut1647.
+             * @enum {string}
+             */
+            approach?: "start" | "review" | "home";
         };
         MomentsNextResponse: {
             moment: components["schemas"]["Moment"];
@@ -77629,6 +77651,16 @@ export interface components {
              * @description Your own To-review receipt to read first (the review offer); 404 otherwise.
              */
             readFirst?: string;
+            /**
+             * @description MUT-1647: where the person answered (the audit row’s metadata): the signup step, an ask, or the Settings switch. Default settings. Additive since 1.440.0-mut1647.
+             * @enum {string}
+             */
+            at?: "onboarding" | "prompt" | "settings";
+            /**
+             * @description MUT-1647: the ask the yes came from; when it is the one due, turning on records `accept` on it (one show). A stale one still turns on and spends nothing. Additive since 1.440.0-mut1647.
+             * @enum {string}
+             */
+            approach?: "start" | "review" | "home";
         };
         TaxAuthorityReminderSummary: {
             dryRun: boolean;
