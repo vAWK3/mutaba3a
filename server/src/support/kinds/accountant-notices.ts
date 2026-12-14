@@ -9,9 +9,12 @@ import type { AccountantMessageChannel } from '../../repositories/ports.js';
  *          wrote: never the text, a name or an amount (push/messages.ts `client_message`).
  *   EMAIL  when they have an address and the accountant-notices mail is on (MUT-615), else MAIL_OFF or NO_EMAIL. Push and
  *          mail both go: accountants work on the web first.
- *   Coalescing: per conversation and channel, at most one notice per 15 minutes. A channel with a notice still waiting
+ *   Coalescing: EMAIL only (mail stays batched): per conversation, at most one mail per 15 minutes. A mail still waiting
  *          (PENDING, e.g. held for the morning) or one sent in the last 15 minutes gets no row for this message.
+ *   MUT-1984 (ADR-559): PUSH is never throttled. Every message gets its push at once; quick follow-ups collapse on the
+ *          phone into one notification per conversation (the push's collapse key), not by withholding the push.
  *   Quiet hours (MUT-1405's rule, 21:00 to 08:30 Asia/Jerusalem): push and mail wait for `sendableAt`; the app row never.
+ *          `urgent` (Ask for help on a refused or held issue, MUT-1952): the push ignores quiet hours; the mail still waits.
  *   An inactive account gets the app row only.
  */
 export const CLIENT_NOTICE_WINDOW_MS = 15 * 60_000;
@@ -32,15 +35,15 @@ export interface NoticePlan {
   coalesced: NoticeChannel[];
 }
 
-export function clientNoticePlan(facts: AccountantFacts, now: Date, sendableAt: Date, covered: ReadonlySet<NoticeChannel>): NoticePlan {
+export function clientNoticePlan(facts: AccountantFacts, now: Date, sendableAt: Date, covered: ReadonlySet<NoticeChannel>, urgent = false): NoticePlan {
   const app: ChannelPlan = { channel: 'APP', status: 'SENT', reason: null, notBefore: null };
   if (!facts.active) return { rows: [app, skipped('PUSH', 'INACTIVE'), skipped('EMAIL', 'INACTIVE')], coalesced: [] };
   const wait = sendableAt.getTime() > now.getTime() ? sendableAt : null;
   const wanted: ChannelPlan[] = [
-    facts.hasPush ? pending('PUSH', wait) : skipped('PUSH', 'NO_DEVICE'),
+    facts.hasPush ? pending('PUSH', urgent ? null : wait) : skipped('PUSH', 'NO_DEVICE'),
     !facts.mailWanted ? skipped('EMAIL', 'MAIL_OFF') : !facts.hasEmail ? skipped('EMAIL', 'NO_EMAIL') : pending('EMAIL', wait),
   ];
-  const coalesced = wanted.filter((p) => p.status === 'PENDING' && covered.has(p.channel as NoticeChannel)).map((p) => p.channel as NoticeChannel);
+  const coalesced = wanted.filter((p) => p.channel === 'EMAIL' && p.status === 'PENDING' && covered.has('EMAIL')).map((p) => p.channel as NoticeChannel);
   return { rows: [app, ...wanted.filter((p) => !coalesced.includes(p.channel as NoticeChannel))], coalesced };
 }
 

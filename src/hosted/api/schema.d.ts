@@ -8173,7 +8173,7 @@ export interface paths {
         put?: never;
         /**
          * Write to the accountant in a conversation (MUT-1711)
-         * @description In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+         * @description In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
          */
         post: {
             parameters: {
@@ -8186,7 +8186,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ThreadMessageRequest"];
+                    "application/json": components["schemas"]["ClientThreadMessageRequest"];
                 };
             };
             responses: {
@@ -64338,6 +64338,16 @@ export interface components {
              * @description When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
              */
             deferredUntil: string | null;
+        };
+        ClientThreadMessageRequest: components["schemas"]["ThreadMessageRequest"] & {
+            help?: components["schemas"]["AskForHelp"];
+        };
+        /** @description Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours. */
+        AskForHelp: {
+            /** @description The refusal's error code (details.reason, else code), e.g. ALLOCATION_HELD. */
+            code: string;
+            /** @description The refused request's id (the X-Request-Id of the answer). */
+            requestId?: string;
         };
         ThreadMessageRequest: {
             body: string;

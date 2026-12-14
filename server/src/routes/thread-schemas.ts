@@ -81,6 +81,18 @@ export const AccountantBlockParamSchema = z.object({ accountantUserId: Uuid.open
 
 export const ThreadMessageRequestSchema = z.object({ body: z.string().trim().min(1).max(CONVERSATION_BODY_MAX) }).openapi('ThreadMessageRequest');
 
+/** MUT-1952 / MUT-1984 (ADR-559): a client's message that asks the accountant for help with a refused issue. */
+export const AskForHelpSchema = z
+  .object({
+    code: z.string().regex(/^[A-Z0-9_]{1,64}$/).openapi({ description: 'The refusal\'s error code (details.reason, else code), e.g. ALLOCATION_HELD.' }),
+    requestId: z.string().trim().min(1).max(64).optional().openapi({ description: 'The refused request\'s id (the X-Request-Id of the answer).' }),
+  })
+  .openapi('AskForHelp');
+
+export const ClientThreadMessageRequestSchema = ThreadMessageRequestSchema.extend({
+  help: AskForHelpSchema.optional().openapi({ description: 'Marks the message as an Ask for help on a refused or held issue: the accountant\'s push goes at once, even in quiet hours. Their mail still follows quiet hours.' }),
+}).openapi('ClientThreadMessageRequest');
+
 export const ThreadWriteResponseSchema = z
   .object({
     message: ThreadMessageSchema,

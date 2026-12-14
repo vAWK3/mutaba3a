@@ -1,3 +1,12 @@
+## 2026-12-14 - MUT-1984: a client's push to the accountant goes out at once, one collapsing notification per conversation (server; ADR-559)
+- Why: Basel (2026-12-14, MUT-1952 answer 8): an urgent case, such as a refused invoice, could wait 15 minutes for the accountant's push.
+- `clientNoticePlan`: PUSH is no longer coalesced (only EMAIL keeps the 15-minute window); an `urgent` message's push ignores quiet hours, its mail still waits; ordinary messages follow quiet hours as before.
+- Push: `PushRequest.collapseKey` / `PushDelivery.collapseKey`; FCM sets `android.collapse_key`, `android.notification.tag` and `apns-collapse-id`. The accountant's `accountant_thread_reply` push uses `thread:<conversation id>`.
+- `POST /v1/threads/{id}/messages` takes optional `help {code, requestId}` (an Ask for help on a refused or held issue; only the client's route): urgent as above, `deferredUntil` null, the audit `thread.message` carries `errorCode` and `refusedRequestId` (never the text).
+- API 1.431.0-mut1984; openapi.yaml and `src/hosted/api/schema.d.ts` regenerated.
+- Files: `server/src/support/kinds/accountant-notices.ts`, `server/src/support/threads.ts`, `server/src/routes/{threads,thread-schemas}.ts`, `server/src/accountant-messages/dispatch.ts`, `server/src/push/{ports,service,fcm-sender}.ts`, tests in `routes-accountant-threads-client.test.ts` and `push/__tests__/push.test.ts`.
+- Not changed: `period_ready` and the other EventPush kinds (quiet hours and the daily push budget stay); mail batching.
+
 ## 2026-12-14 - MUT-1970: one business identity across the suite (server; ADR-557, behind ONE_BUSINESS_IDENTITY)
 - Why: Basel (2026-12-14): an owner enters business details once, in any app, and every app shows the same details; partner apps read from MTB3A and write only through it; Malafat's brand overlay stops overriding the address and legal identity.
 - Scopes `business:read` / `business:write` (vocabulary + MALAFAT and MTHOOL optional sets; `partnerHoldsScope`).

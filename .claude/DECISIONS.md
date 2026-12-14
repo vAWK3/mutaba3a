@@ -10485,3 +10485,20 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 4. Walk-in sales without a customer belong to Sondok (POS, restaurants and the like), not to MTB3A's money-received flow.
 
 **Override log.** *What is overridden:* MUT-660 N1 ("money received with no client is due an invoice-receipt", issued with no question). *What replaces it:* points 1–3 above. *Why:* Basel, 2026-12-14: "we always want a customer first; in the Sondok POS (restaurants and such with walk-in customers) there wouldn't be such a thing." *Date:* 2026-12-14.
+
+## ADR-559: A client's push to the accountant goes at once, one collapsing notification per conversation; an Ask for help ignores quiet hours (MUT-1984, from MUT-1952; amends the MUT-1732 cadence in ADR-508), 2026-12-14
+
+**Status:** Accepted (Basel, 2026-12-14, MUT-1952 answer 8: "immediate, not throttled to 15 minutes, for anything from their clients").
+
+**Context.** MUT-1732 (ADR-508 amendment b) limited a client's message to one push and one mail per 15 minutes per conversation, and held both in quiet hours (21:00 to 08:30 Jerusalem). A client asking the accountant to act on a refused or held invoice could wait a quarter of an hour.
+
+**Decisions.**
+1. **Push is not throttled.** Every client message in a conversation writes its PUSH row and is delivered at once (`dispatchSoon` after the write); `coveredNotices` no longer withholds the push. The delivery rules that are not cadence stay: a live device, the accountant still on the accountant side, the push lease (at most once).
+2. **Collapse, not throttle.** The push carries a collapse key `thread:<conversation id>` (`PushRequest.collapseKey`, FCM `android.collapse_key` and `android.notification.tag`, APNs `apns-collapse-id`). Quick follow-ups in a conversation are one notification that updates in place on the phone, so a burst does not flood. The key is an id, never a name or text.
+3. **Mail stays batched** as ADR-508 amendment b: at most one mail per 15 minutes per conversation (`coveredNotices` still covers EMAIL).
+4. **Quiet hours.** Ordinary messages follow the accountant's quiet hours as before (push and mail wait for 08:30). An **Ask for help** (`help` on `POST /v1/threads/{id}/messages`, MUT-1952) is urgent: its push ignores quiet hours; its mail still waits. The write answers `deferredUntil: null` for it.
+5. **Other client to accountant pushes** (`period_ready`, MUT-617 `EventPush`) are not a 15-minute cadence and are left as they are (quiet hours and the daily push budget still apply); flagged for Basel if "anything" should include them.
+
+**Override log.** *What is overridden:* ADR-508 amendment (b) (MUT-1732), "at most once per 15 minutes per conversation and channel", for the push channel only. *What replaces it:* points 1, 2 and 4. *Why:* Basel, 2026-12-14. *Date:* 2026-12-14.
+
+**Consequences.** More pushes reach an accountant whose clients write in bursts; the collapse key keeps the phone to one line per conversation. **Reversible:** restore the `PUSH` check in `clientNoticePlan`. **Cost:** none.

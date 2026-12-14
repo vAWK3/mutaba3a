@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.430.0-mut1970
+  version: 1.431.0-mut1984
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4744,6 +4744,28 @@ components:
       required:
         - message
         - deferredUntil
+    ClientThreadMessageRequest:
+      allOf:
+        - $ref: "#/components/schemas/ThreadMessageRequest"
+        - type: object
+          properties:
+            help:
+              $ref: "#/components/schemas/AskForHelp"
+    AskForHelp:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_]{1,64}$
+          description: The refusal's error code (details.reason, else code), e.g. ALLOCATION_HELD.
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The refused request's id (the X-Request-Id of the answer).
+      required:
+        - code
+      description: "Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours."
     ThreadMessageRequest:
       type: object
       properties:
@@ -43995,7 +44017,7 @@ paths:
       tags:
         - Accountant threads
       summary: Write to the accountant in a conversation (MUT-1711)
-      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      description: "In the accountant's app at once; their push goes at once for every message (MUT-1984: no 15-minute cadence; quick follow-ups collapse into one notification per conversation on their phone), held only in quiet hours (`deferredUntil`), and their email at most once per 15 minutes per conversation (since 1.382.0-mut1732). `help` marks an Ask for help on a refused or held issue: the push ignores quiet hours (MUT-1952, ADR-559). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711."
       security:
         - session: []
         - deviceSession: []
@@ -44011,7 +44033,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ThreadMessageRequest"
+              $ref: "#/components/schemas/ClientThreadMessageRequest"
       responses:
         "201":
           description: Written
