@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.428.0-mut1963
+  version: 1.429.0-mut1953
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -30004,6 +30004,56 @@ components:
         - phone
         - whatsapp
         - message
+    OperatorAllocationOrphans:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAllocationOrphan"
+      required:
+        - items
+    OperatorAllocationOrphan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        requestKey:
+          type: string
+          description: The issue’s Idempotency-Key
+        invoiceId:
+          type: string
+          description: What the Tax Authority knows the invoice as
+        docType:
+          type: string
+        documentNumber:
+          type: integer
+          description: The document number the approval was asked for
+        number:
+          type: string
+          description: The granted allocation number
+        grantedAt:
+          type: string
+          format: date-time
+        cancellable:
+          type: boolean
+          enum:
+            - false
+          description: "The Tax Authority’s decision service answers an unapproved invoice only: an approved number is recorded, not cancelled"
+      required:
+        - id
+        - organizationId
+        - requestKey
+        - invoiceId
+        - docType
+        - documentNumber
+        - number
+        - grantedAt
+        - cancellable
     OperatorConsents:
       type: object
       properties:
@@ -69676,6 +69726,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorPilotEnding"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/allocation-orphans:
+    get:
+      tags:
+        - Operator
+      summary: Allocation numbers granted for an issue that never became a document (MUT-1953)
+      description: "Each number the Tax Authority granted whose issue request key no issued document carries, 15 minutes after the grant (a phone retries within that). Oldest first, at most 200. `cancellable` is false: the Tax Authority’s decision service answers an unapproved invoice only, so an approved number is recorded here for the accountant, not cancelled. Since 1.429.0-mut1953."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorAllocationOrphans"
         "401":
           description: Not signed in
           content:

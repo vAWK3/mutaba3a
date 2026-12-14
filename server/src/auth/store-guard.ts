@@ -724,6 +724,10 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'issuing' },
     // MUT-924 (ADR-552): a document's clearances, read like the document.
     clearances: { read: 'issuing' },
+    // MUT-1953 (ADR-556): the number granted for an issue request, kept before the issue's transaction.
+    allocationGrant: { read: 'issuing' },
+    saveAllocationGrant: { write: 'issuing' },
+    orphanedAllocationGrants: 'operator',
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',

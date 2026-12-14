@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { composeDocument, type ComposeInput } from '../../issuing/compose.js';
 import { documentsDue } from '../../issuing/documents-due.js';
+import { grantedAllocator } from '../../issuing/allocation-grant.js';
 import { buildStatement } from '../../statements/build.js';
 import { ledgerEntries } from '../../statements/lines.js';
 import { summarizePeriod } from '../../statements/period.js';
@@ -123,6 +124,84 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const doc = await w.issued(store, w.issue({ allocate: async () => ({ kind: 'allocated', number: '666666666', source: 'API' }) }), 3);
       expect(doc.number).toBe(1); // neither refusal took a number
       expect(await store.issuing.clearances(w.b.id, doc.id)).toEqual([]);
+    });
+
+    describe('MUT-1953 (ADR-556): a granted allocation number survives a failed issue', () => {
+      const ctx = (w: Awaited<ReturnType<typeof world>>, requestKey: string) => ({ organizationId: w.a.id, requestKey, invoiceId: 'f'.repeat(40), docType: 'TAX_INVOICE' });
+      const counting = (number = '555555555') => {
+        const calls: number[] = [];
+        return { calls, ask: async (n: number) => (calls.push(n), ({ kind: 'allocated', number, source: 'API' }) as const) };
+      };
+
+      it('AC1: a failure after the approval, then a retry, issues with the first number and asks the Tax Authority once', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const ta = counting();
+        // First try: the Tax Authority answers, then the issue fails (a database error, a timeout, a deploy).
+        const failing = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async (n) => {
+          const outcome = await ta.ask(n);
+          return outcome;
+        });
+        await expect(
+          store.issuing.issue(w.issue({ requestKey, allocate: async (n) => { await failing(n); throw new Error('connection lost'); } }), at(1)),
+        ).rejects.toThrow('connection lost');
+        expect(await store.issuing.allocationGrant(w.a.id, requestKey)).toMatchObject({ number: '555555555', documentNumber: 1, invoiceId: 'f'.repeat(40) });
+        // The retry, same key: the same grant is reused, no second call.
+        const retry = grantedAllocator(store.issuing, ctx(w, requestKey), at(2), ta.ask);
+        const doc = await w.issued(store, w.issue({ requestKey, allocate: retry }), 2);
+        expect(doc).toMatchObject({ number: 1, allocationNumber: '555555555', allocationSource: 'API' });
+        expect(ta.calls).toEqual([1]);
+        expect(await store.issuing.clearances(w.a.id, doc.id)).toMatchObject([{ reference: '555555555', source: 'API' }]);
+      });
+
+      it('a grant that has a document is not an orphan; one without is, only after the cut-off', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const keep = `key-${unique()}`;
+        const lost = `key-${unique()}`;
+        await w.issued(store, w.issue({ requestKey: keep, allocate: grantedAllocator(store.issuing, ctx(w, keep), at(1), counting('111111111').ask) }), 1);
+        await grantedAllocator(store.issuing, ctx(w, lost), at(2), counting('222222222').ask)(2);
+        const orphans = async (ms: number) => (await store.issuing.orphanedAllocationGrants(at(ms), 100)).filter((g) => g.organizationId === w.a.id);
+        expect(await orphans(1)).toEqual([]);
+        expect(await orphans(5)).toMatchObject([{ requestKey: lost, number: '222222222', documentNumber: 2 }]);
+        // The same key issued later: it stops being an orphan.
+        await w.issued(store, w.issue({ requestKey: lost, allocate: grantedAllocator(store.issuing, ctx(w, lost), at(6), counting().ask) }), 6);
+        expect(await orphans(9)).toEqual([]);
+      });
+
+      it('a retry that would take another document number is refused, not issued under a number the Tax Authority never saw', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const ta = counting();
+        await grantedAllocator(store.issuing, ctx(w, requestKey), at(1), ta.ask)(1);
+        await w.issued(store, w.issue(), 2); // another document takes number 1
+        const result = await store.issuing.issue(w.issue({ requestKey, allocate: grantedAllocator(store.issuing, ctx(w, requestKey), at(3), ta.ask) }), at(3));
+        expect(result).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'grant_number_moved', grantedFor: 1, next: 2 } });
+        expect(ta.calls).toEqual([1]);
+      });
+
+      it('keeps one grant per request key, the first, and never another profile’s', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const first = await store.issuing.saveAllocationGrant({ ...ctx(w, requestKey), documentNumber: 1, number: '123456789' }, at(1));
+        const second = await store.issuing.saveAllocationGrant({ ...ctx(w, requestKey), documentNumber: 1, number: '987654321' }, at(2));
+        expect(second).toMatchObject({ id: first.id, number: '123456789' });
+        expect(await store.issuing.allocationGrant(w.b.id, requestKey)).toBeNull();
+      });
+
+      it('does not keep a manual number, a held answer or a refusal', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const requestKey = `key-${unique()}`;
+        const held = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async () => ({ kind: 'held', message: null }));
+        expect(await held(1)).toEqual({ kind: 'held', message: null });
+        const manual = grantedAllocator(store.issuing, ctx(w, requestKey), at(1), async () => ({ kind: 'allocated', number: '123456789', source: 'MANUAL' }));
+        await manual(1);
+        expect(await store.issuing.allocationGrant(w.a.id, requestKey)).toBeNull();
+      });
     });
 
     it('issues a tax invoice: number 1, its lines, and an Owed posted under the document', async () => {

@@ -568,6 +568,8 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/provisioned-accounts',
   // MUT-1108: Operator › Pilot ending.
   'GET /v1/operator/pilot-ending',
+  // MUT-1953: Operator > Allocation orphans.
+  'GET /v1/operator/allocation-orphans',
   // MUT-735: Operator › Usage.
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',

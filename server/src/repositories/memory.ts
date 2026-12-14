@@ -89,6 +89,7 @@ import type {
   IssuedDocumentFilter,
   IssuedDocumentRecord,
   IssuedDocumentNoteRepository,
+  AllocationGrantRecord,
   IssuedDocumentClearanceRecord,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
@@ -683,6 +684,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
   /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
   private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
+  /** MUT-1953: granted allocation numbers by `organizationId:requestKey`. Outside the snapshot (a rollback never takes back a Tax Authority answer). */
+  private readonly allocationGrants = new Map<string, AllocationGrantRecord>();
   private readonly cancellationCounters = new Map<string, number>();
   private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
@@ -2498,6 +2501,22 @@ export class MemoryLedgerStore implements LedgerStore {
       return this.issueNow(input, at);
     },
     clearances: async (organizationId, documentId) => (this.issuedClearances.get(documentId) ?? []).filter((c) => c.organizationId === organizationId).map((c) => ({ ...c })),
+    allocationGrant: async (organizationId, requestKey) => {
+      const g = this.allocationGrants.get(`${organizationId}:${requestKey}`);
+      return g ? { ...g } : null;
+    },
+    saveAllocationGrant: async (grant, at) => {
+      const key = `${grant.organizationId}:${grant.requestKey}`;
+      const kept = this.allocationGrants.get(key) ?? { ...grant, id: randomUUID(), createdAt: at };
+      this.allocationGrants.set(key, kept);
+      return { ...kept };
+    },
+    orphanedAllocationGrants: async (before, limit) =>
+      [...this.allocationGrants.values()]
+        .filter((g) => g.createdAt < before && ![...this.issuedDocMap.values()].some((d) => d.organizationId === g.organizationId && d.requestKey === g.requestKey))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((g) => ({ ...g })),
     getById: async (organizationId, id) => {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;

@@ -8656,6 +8656,23 @@ export const OperatorPilotEndingRowSchema = z
   .openapi('OperatorPilotEndingRow');
 export const OperatorPilotEndingSchema = z.object({ items: z.array(OperatorPilotEndingRowSchema) }).openapi('OperatorPilotEnding');
 
+// ---- MUT-1953: Operator > Allocation orphans -----------------------------------------
+
+export const OperatorAllocationOrphanSchema = z
+  .object({
+    id: z.string().uuid(),
+    organizationId: z.string().uuid(),
+    requestKey: z.string().openapi({ description: 'The issue\u2019s Idempotency-Key' }),
+    invoiceId: z.string().openapi({ description: 'What the Tax Authority knows the invoice as' }),
+    docType: z.string(),
+    documentNumber: z.number().int().openapi({ description: 'The document number the approval was asked for' }),
+    number: z.string().openapi({ description: 'The granted allocation number' }),
+    grantedAt: z.string().datetime(),
+    cancellable: z.literal(false).openapi({ description: 'The Tax Authority\u2019s decision service answers an unapproved invoice only: an approved number is recorded, not cancelled' }),
+  })
+  .openapi('OperatorAllocationOrphan');
+export const OperatorAllocationOrphansSchema = z.object({ items: z.array(OperatorAllocationOrphanSchema) }).openapi('OperatorAllocationOrphans');
+
 export const OperatorUsageRoutesSchema = z
   .object({
     from: z.string(),

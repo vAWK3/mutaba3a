@@ -216,6 +216,35 @@ describe('allocation numbers (MUT-572)', () => {
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toHaveLength(1);
   });
 
+  it('MUT-1953 AC1: the issue fails after the Tax Authority granted a number; the same key again issues with that number and asks once', async () => {
+    const { h, client } = harness();
+    const w = await profile(h);
+    await connect(h, w.on);
+    const issuing = h.store.issuing;
+    const real = issuing.issue;
+    let failOnce = true;
+    // The transaction fails after the approval (a database error, a deploy mid-request): the allocate hook ran, the write did not.
+    issuing.issue = async (input, at) => {
+      if (failOnce && input.allocate) {
+        failOnce = false;
+        await input.allocate(1);
+        throw new Error('connection lost');
+      }
+      return real(input, at);
+    };
+    const key = idem();
+    const failed = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...key }));
+    expect(failed.status).toBe(500);
+    expect(client.approvals).toHaveLength(1);
+    const again = await h.app.request('/v1/issued-documents', json(invoice(w.business, '6000.00'), { ...w.on, ...key }));
+    expect(again.status, await again.clone().text()).toBe(201);
+    const doc = await read(again);
+    expect(doc).toMatchObject({ number: 1, allocationNumber: '000100001' });
+    expect(client.approvals).toHaveLength(1);
+    // A document now carries the key: nothing is left over for the operator.
+    expect(await h.store.issuing.orphanedAllocationGrants(new Date(Date.now() + 86_400_000 * 365), 10)).toEqual([]);
+  });
+
   it('AC2: a held number offers the choices; the choice is reported; "continue" issues without a number', async () => {
     const { h, client } = harness();
     const w = await profile(h);

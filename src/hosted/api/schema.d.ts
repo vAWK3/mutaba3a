@@ -44987,6 +44987,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/allocation-orphans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Allocation numbers granted for an issue that never became a document (MUT-1953)
+         * @description Each number the Tax Authority granted whose issue request key no issued document carries, 15 minutes after the grant (a phone retries within that). Oldest first, at most 200. `cancellable` is false: the Tax Authority’s decision service answers an unapproved invoice only, so an approved number is recorded here for the accountant, not cancelled. Since 1.429.0-mut1953.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorAllocationOrphans"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/consents": {
         parameters: {
             query?: never;
@@ -74163,6 +74220,31 @@ export interface components {
             whatsapp: string | null;
             /** @description The short message in the tester’s language */
             message: string;
+        };
+        OperatorAllocationOrphans: {
+            items: components["schemas"]["OperatorAllocationOrphan"][];
+        };
+        OperatorAllocationOrphan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** @description The issue’s Idempotency-Key */
+            requestKey: string;
+            /** @description What the Tax Authority knows the invoice as */
+            invoiceId: string;
+            docType: string;
+            /** @description The document number the approval was asked for */
+            documentNumber: number;
+            /** @description The granted allocation number */
+            number: string;
+            /** Format: date-time */
+            grantedAt: string;
+            /**
+             * @description The Tax Authority’s decision service answers an unapproved invoice only: an approved number is recorded, not cancelled
+             * @enum {boolean}
+             */
+            cancellable: false;
         };
         OperatorConsents: {
             minShown: number;
