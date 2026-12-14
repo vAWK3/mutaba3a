@@ -6675,3 +6675,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/components/__tests__/NextStepResult.test.tsx`: ISSUED, OFFER (Later, Issue through Issue all, Issue opening the issue flow, a refused Issue), WAITS (To issue, tax invoice first, Without document link, a refusal message), NEEDS_CUSTOMER (the seam), NONE, the one-button footer.
 - `RecordPaymentDrawer.nextStep.test.tsx`, `SettleClientDrawerApply.test.tsx`, `IncomeCaptureDrawer.test.tsx`, `RecordPaymentDrawer.bundleReceipt.test.tsx`, `DocumentsDue.test.tsx`: each money-in path ends in the card; a dollar owed gets the control; the setting travels as `offerAfterSaving`; the control left on sends no `issue`.
 - Release-QA: `portal.income-next-step.*` (8 scenarios, written, not run).
+
+## List search and filters, server (MUT-1988)
+- `server/src/repositories/__tests__/store-contract-list-search.ts` (Memory and Postgres): expense search over title, notes, vendor, supplier name key (tashkeel folded), Arabic, Hebrew, Arabic-Indic amounts, literal `%` and `_`; `paidWith`, supplier and amount-range filters combined; stable paging with totals equal to the pages; receivable search, posting-date window, gross range and the bounded count.
+- `store-contract-issued-states.ts`: the gross range in the list and in the counts.
+- `server/src/__tests__/routes-list-search-filters.test.ts`: every new param on the three routes and combined with the existing filters, the 422s, `count=only` equal to the pages, an accountant (receipted only) and a firm submitter (own rows) searching, `section_tools` in /v1/me.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.156.0 pinned; the three new phone events.
+- No release-qa flow: the phone scenarios (MUT-1989, MUT-1991) cover it.

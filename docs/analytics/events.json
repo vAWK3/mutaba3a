@@ -1,5 +1,5 @@
 {
-  "version": "2.155.0",
+  "version": "2.156.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1757,15 +1757,49 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block, phone only." }
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block, phone only. `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile." },
+        "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
     "quick_entry_completed": {
       "emitters": ["ios", "android"],
       "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. Never a name, an amount or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block." },
-        "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." }
+        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0)." },
+        "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." },
+        "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (contract 2.156.0): where the tile was tapped, as on `more_item_opened.entry_point`. Absent on older apps (read as `more`)." }
+      }
+    },
+    "section_add_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1988 (epic MUT-1986, contract 2.156.0): the + on the Expenses or Income page opened its Add sheet. Once per opening. Never a name, an amount or an id.",
+      "properties": {
+        "page": { "type": "enum", "values": ["expenses", "income"], "description": "Which page the + is on." },
+        "tiles": { "type": "integer", "description": "How many tiles the sheet shows." }
+      }
+    },
+    "list_filtered": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1988 (epic MUT-1986, contract 2.156.0): the search or filters of the phone's Expenses or Income page settled on a result: sent once per settled query, after its results land, never per keystroke. Which controls are on, never a value, a name, the query text or an amount.",
+      "properties": {
+        "page": { "type": "enum", "values": ["expenses", "income"], "description": "Which page." },
+        "segment": { "type": "enum", "values": ["income", "documents", "none"], "description": "The Income page's segment (`none` on Expenses)." },
+        "has_period": { "type": "boolean", "description": "A period is chosen." },
+        "has_paid_with": { "type": "boolean", "description": "A how-paid filter is on (Expenses)." },
+        "has_category": { "type": "boolean", "description": "A category is chosen (Expenses)." },
+        "has_supplier": { "type": "boolean", "description": "A supplier is chosen (Expenses)." },
+        "has_range": { "type": "boolean", "description": "An amount range is set." },
+        "has_payer": { "type": "boolean", "description": "A customer is chosen (Income)." },
+        "search": { "type": "boolean", "description": "A search term is entered." },
+        "from": { "type": "enum", "values": ["sheet", "search", "supplier_tap", "category_tap", "reset"], "description": "What changed the query: the filter sheet, the search field, a tap on a supplier row, a tap on a category row, or Reset." },
+        "results": { "type": "enum", "values": ["zero", "one_to_nine", "ten_plus"], "description": "How many rows came back, bucketed." }
+      }
+    },
+    "expenses_tab_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1988 (epic MUT-1986, contract 2.156.0): a tab of the phone's Expenses page was opened. Once per tap on a tab that was not already open.",
+      "properties": {
+        "tab": { "type": "enum", "values": ["expenses", "suppliers", "categories"], "description": "Which tab." }
       }
     },
     "setting_info_opened": {
@@ -2216,6 +2250,23 @@
             "client"
           ],
           "description": "The list: Income > Documents or a client's Documents tab."
+        },
+        "has_period": {
+          "type": "boolean",
+          "description": "MUT-1988 (contract 2.156.0), phone only: a period is chosen in the filter sheet."
+        },
+        "has_range": {
+          "type": "boolean",
+          "description": "MUT-1988 (contract 2.156.0), phone only: an amount range is set."
+        },
+        "has_payer": {
+          "type": "boolean",
+          "description": "MUT-1988 (contract 2.156.0), phone only: a customer is chosen."
+        },
+        "via": {
+          "type": "enum",
+          "values": ["sheet", "search", "reset"],
+          "description": "MUT-1988 (contract 2.156.0), phone only: what changed the query: the filter sheet, the search field, or Reset. Not `from`, which names the list."
         }
       }
     },

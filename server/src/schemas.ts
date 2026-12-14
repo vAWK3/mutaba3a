@@ -3817,6 +3817,20 @@ export const ProjectEntriesRemovedSchema = z
   .object({ removed: z.number().int().openapi({ description: 'Entries taken off the project; ids not on it are ignored.' }) })
   .openapi('ProjectEntriesRemoved');
 
+/** A repeated query parameter arrives as an array, a single one as a string: always an array here. */
+const repeatable = <T extends z.ZodTypeAny>(item: T) =>
+  z.preprocess((v) => (v === undefined || Array.isArray(v) ? v : [v]), z.array(item).optional());
+
+/** MUT-1988: `count=only` answers `{count}` (capped at 9999) instead of a page, for the phone filter sheet's live button. */
+const countOnlyQuery = z.enum(['only']).optional().openapi({ description: 'MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored.' });
+/** MUT-1988: the amount range of a list, in the request `currency` (422 AMOUNT_NEEDS_CURRENCY without it). */
+const amountRangeQuery = {
+  amountMin: AmountSchema.optional().openapi({ description: 'MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`).' }),
+  amountMax: AmountSchema.optional().openapi({ description: 'MUT-1988: amount at most this, in `currency`.' }),
+};
+/** MUT-1988: on a page schema: present only in the answer to `count=only` (with `items` empty and no `nextCursor`). */
+const countOnlyField = z.number().int().min(0).max(9999).optional().openapi({ description: 'MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988.' });
+
 const pageQuery = {
   limit: z.coerce.number().int().min(1).max(200).default(50).openapi({ description: 'Page size, 1–200.' }),
   cursor: z.string().optional().openapi({ description: 'Opaque `nextCursor` from the previous page.' }),
@@ -4599,7 +4613,7 @@ export const ReceivableSchema = z
   .openapi('Receivable');
 
 
-export const ReceivablePageSchema = z.object({ items: z.array(ReceivableSchema), nextCursor: z.string().nullable() }).openapi('ReceivablePage');
+export const ReceivablePageSchema = z.object({ items: z.array(ReceivableSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('ReceivablePage');
 
 export const ListReceivablesQuerySchema = z.object({
   ...pageQuery,
@@ -4613,6 +4627,11 @@ export const ListReceivablesQuerySchema = z.object({
     .openapi({ description: 'MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85.' }),
   dueBefore: IsoDateSchema.optional(),
   dueAfter: IsoDateSchema.optional(),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1988: search. Matches the title, the customer\'s name (case-insensitive, any script) or an amount equal to the gross (with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988.' }),
+  from: IsoDateSchema.optional().openapi({ description: 'MUT-1988: posted (`postingDate`) on or after. Since 1.434.0-mut1988.' }),
+  to: IsoDateSchema.optional().openapi({ description: 'MUT-1988: posted (`postingDate`) on or before. Since 1.434.0-mut1988.' }),
+  ...amountRangeQuery,
+  count: countOnlyQuery,
 });
 
 export const RetainerPreviewRequestSchema = z
@@ -6049,7 +6068,7 @@ export const FirstReceiptSchema = z
 
 /** MUT-1664: an expense as a list row: with the receipt it shows (the Expenses list and Needs receipt). */
 export const ExpenseRowSchema = ExpenseSchema.extend({ firstReceipt: FirstReceiptSchema.nullable().openapi({ description: 'MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664.' }) }).openapi('ExpenseRow');
-export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), nextCursor: z.string().nullable() }).openapi('ExpensePage');
+export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('ExpensePage');
 
 /** MUT-254: GET /v1/vendors, the vendor typeahead. */
 export const ListVendorsQuerySchema = z.object({
@@ -6278,6 +6297,12 @@ export const ListExpensesQuerySchema = z.object({
   groupMembership: z.enum(['member', 'excluded']).optional().openapi({ description: 'Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.' }),
   approval: ExpenseApprovalSchema.optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307.' }),
   receipt: z.enum(['with']).optional().openapi({ description: 'MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652.' }),
+
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988.' }),
+  paidWith: repeatable(PaidWithSchema).openapi({ description: 'MUT-1988: how it was paid; repeat the parameter for several (any of them). Since 1.434.0-mut1988.' }),
+  vendorId: uuid.optional().openapi({ description: 'MUT-1988: only this supplier\'s expenses. Since 1.434.0-mut1988.' }),
+  ...amountRangeQuery,
+  count: countOnlyQuery,
 });
 
 export const ExpenseIdParamSchema = z.object({ expenseId: uuid });
@@ -7014,10 +7039,6 @@ export const FileAsIncomeRequestSchema = z
   .openapi('FileAsIncomeRequest');
 
 // ---- MUT-270: the entries feed (session-only, no profile header) ------------
-
-/** A repeated query parameter arrives as an array, a single one as a string: always an array here. */
-const repeatable = <T extends z.ZodTypeAny>(item: T) =>
-  z.preprocess((v) => (v === undefined || Array.isArray(v) ? v : [v]), z.array(item).optional());
 
 export const ListEntriesQuerySchema = z.object({
   profileId: repeatable(z.string()).openapi({
@@ -8257,7 +8278,7 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
-export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocumentListItemSchema), nextCursor: z.string().nullable() }).openapi('IssuedDocumentPage');
+export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocumentListItemSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('IssuedDocumentPage');
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
   customerId: uuid.optional(),
@@ -8270,6 +8291,8 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1635: search. Matches the customer\'s name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635.' }),
+  ...amountRangeQuery,
+  count: countOnlyQuery,
   sort: z.enum(ISSUED_SORTS).default(DEFAULT_ISSUED_SORT).openapi({ description: 'MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635.' }),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().optional(),
@@ -8281,7 +8304,7 @@ export const IssuedDocumentViewLinkSchema = z
   .openapi('IssuedDocumentViewLink');
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
-export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true });
+export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true, count: true });
 export const IssuedDocumentCountsSchema = z
   .object({
     all: z.number().int(),

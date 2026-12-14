@@ -14,7 +14,8 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, CreditRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, CreditRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableFilter, ReceivableRecord } from '../repositories/ports.js';
+import { amountRangeOf, COUNT_ONLY_CAP, listSearchOf } from '../search/list-search.js';
 import { chequeFromBody, type ChequeBody } from '../cheques/service.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
@@ -25,8 +26,8 @@ import {
   CreditResponseSchema,
   CreditsResponseSchema,
   ListReceivablesQuerySchema,
-  ReceivableIdParamSchema,
   ReceivablePageSchema,
+  ReceivableIdParamSchema,
   ReceivableSchema,
   SettleReceivableRequestSchema,
   SettleReceivableResponseSchema,
@@ -445,19 +446,22 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, now);
       const posting = lazyPostingOf(c, store);
       await postDueItems(posting.store, organization, today, now, posting.actor);
-      const page = await store.receivables.list(
-        organization.id,
-        {
-          ...(q.customerId ? { customerId: q.customerId } : {}),
-          ...(q.projectId ? { projectId: q.projectId } : {}),
-          ...(q.currency ? { currency: q.currency } : {}),
-          ...(q.status ? { status: q.status } : {}),
-          ...(q.origin ? { origin: q.origin } : {}),
-          ...(q.dueBefore ? { dueBefore: q.dueBefore } : {}),
-          ...(q.dueAfter ? { dueAfter: q.dueAfter } : {}),
-        },
-        toPageRequest(q),
-      );
+      const filter: ReceivableFilter = {
+        ...(q.customerId ? { customerId: q.customerId } : {}),
+        ...(q.projectId ? { projectId: q.projectId } : {}),
+        ...(q.currency ? { currency: q.currency } : {}),
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.origin ? { origin: q.origin } : {}),
+        ...(q.dueBefore ? { dueBefore: q.dueBefore } : {}),
+        ...(q.dueAfter ? { dueAfter: q.dueAfter } : {}),
+        // MUT-1988: search, the posting-date window and the gross range.
+        ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
+        ...(q.from ? { postedFrom: q.from } : {}),
+        ...(q.to ? { postedTo: q.to } : {}),
+        ...(q.amountMin !== undefined || q.amountMax !== undefined ? { amountRange: amountRangeOf(q) } : {}),
+      };
+      if (q.count === 'only') return c.json({ items: [], nextCursor: null, count: await store.receivables.count(organization.id, filter, COUNT_ONLY_CAP) }, 200);
+      const page = await store.receivables.list(organization.id, filter, toPageRequest(q));
       // MUT-1777: "Added by ‹office›" on the Owed an accountant's office recorded or amended.
       const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
       return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);

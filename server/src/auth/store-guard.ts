@@ -424,6 +424,7 @@ export const STORE_ACCESS: StoreAccess = {
     getByIdIncludingDeleted: 'read',
     getByIds: 'read',
     list: 'read',
+    count: 'read',
     listEligible: 'read',
     statementSources: 'read',
     periodSources: 'read',

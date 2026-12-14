@@ -218,6 +218,22 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1 });
     });
 
+    it('keeps the documents whose gross is in an amount range, in the list and in the counts (MUT-1988)', async () => {
+      const store = await makeStore();
+      const { org } = await seedStatusFixtures(store);
+      const everything = (await store.issuing.list(org.id, {}, { limit: 100, cursor: null })).items;
+      const grosses = [...new Set(everything.map((d) => d.grossMinor))].sort((x, y) => (x < y ? -1 : 1));
+      expect(grosses.length).toBeGreaterThan(1);
+      const lo = grosses[0]!;
+      const hi = grosses[grosses.length - 1]!;
+      const mid = grosses[Math.floor(grosses.length / 2)]!;
+      for (const range of [{ minMinor: mid }, { maxMinor: mid }, { minMinor: lo, maxMinor: lo }, { minMinor: hi + 1n }]) {
+        const want = everything.filter((d) => (range.minMinor === undefined || d.grossMinor >= range.minMinor) && (range.maxMinor === undefined || d.grossMinor <= range.maxMinor));
+        expect((await all(store, org.id, { amountRange: range }, 50)).sort(), JSON.stringify(range, (_, v) => (typeof v === 'bigint' ? String(v) : v))).toEqual(want.map((d) => d.id).sort());
+        expect((await store.issuing.counts(org.id, { amountRange: range }, { today: '2026-12-10', withNotSent: true })).all).toBe(want.length);
+      }
+    });
+
     it('searches the customer name, the number (stored and as shown) and an amount (gross or outstanding), with the other filters (MUT-1635)', async () => {
       const store = await makeStore();
       const { org, docs } = await seedStatusFixtures(store);

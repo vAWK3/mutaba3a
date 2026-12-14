@@ -408,6 +408,7 @@ import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit, type DocumentEvent } from '../issuing/document-events.js';
 import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
+import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
@@ -2847,7 +2848,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private issuedFiltered(organizationId: string, filter: IssuedDocumentFilter): IssuedDocumentRecord[] {
     return [...this.issuedDocMap.values()]
       .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId) && (!filter.projectId || d.projectId === filter.projectId))
-      .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to));
+      .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to))
+      .filter((d) => !filter.amountRange || inAmountRange(d.grossMinor, filter.amountRange));
   }
 
   /**
@@ -5639,23 +5641,17 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter: ReceivableFilter, page) =>
       paginate(
-        [...this.recs.values()].filter(
-          (r) =>
-            r.organizationId === organizationId &&
-            !r.deletedAt &&
-            (!filter.customerId || r.customerId === filter.customerId) &&
-            (!filter.projectId || r.projectId === filter.projectId) &&
-            (!filter.currency || r.currency === filter.currency) &&
-            (!filter.status || r.status === filter.status) &&
-            (!filter.origin || r.origin === filter.origin) &&
-            (!filter.dueBefore || r.dueDate <= filter.dueBefore) &&
-            (!filter.dueAfter || r.dueDate >= filter.dueAfter) &&
-            (!filter.postedFrom || r.postingDate >= filter.postedFrom) &&
-            (!filter.postedTo || r.postingDate <= filter.postedTo) &&
-            (filter.amountMinor === undefined || r.grossMinor === filter.amountMinor),
-        ),
+        [...this.recs.values()].filter((r) => r.organizationId === organizationId && !r.deletedAt && this.receivableMatches(r, filter)),
         page,
       ),
+    count: async (organizationId, filter: ReceivableFilter, cap) => {
+      let n = 0;
+      for (const r of this.recs.values()) {
+        if (r.organizationId !== organizationId || r.deletedAt || !this.receivableMatches(r, filter)) continue;
+        if (++n >= cap) break;
+      }
+      return n;
+    },
     countOutstandingByProject: async (organizationId, projectId) =>
       [...this.recs.values()].filter((r) => r.organizationId === organizationId && r.projectId === projectId && r.status === 'OPEN' && !r.deletedAt && outstanding(r) > 0n).length,
     createAdjustment: async (input: CreateAdjustmentReceivableInput) => {
@@ -6537,7 +6533,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter: ExpenseFilter, page) => {
       const rows = [...this.exps.values()]
-        .filter((e) => e.organizationId === organizationId && !e.deletedAt && matchesExpense(e, filter) && this.inGroupFilter(e, filter.group) && this.inReceiptFilter(e, filter) && (!page.cursor || isBeforeExpenseCursor(e, page.cursor)))
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && matchesExpense(e, filter) && this.inExpenseSearch(e, filter) && this.inGroupFilter(e, filter.group) && this.inReceiptFilter(e, filter) && (!page.cursor || isBeforeExpenseCursor(e, page.cursor)))
         .sort(newestFirst)
         .slice(0, page.limit + 1);
       const items = rows.slice(0, page.limit).map((e) => ({ ...e }));
@@ -6635,7 +6631,7 @@ export class MemoryLedgerStore implements LedgerStore {
     totalsByCurrency: async (organizationId, filter: ExpenseFilter) => {
       const totals = new Map<string, ExpenseCurrencyTotal>();
       for (const e of this.exps.values()) {
-        if (e.organizationId !== organizationId || e.deletedAt || !matchesExpense(e, filter) || !this.inGroupFilter(e, filter.group) || !this.inReceiptFilter(e, filter)) continue;
+        if (e.organizationId !== organizationId || e.deletedAt || !matchesExpense(e, filter) || !this.inExpenseSearch(e, filter) || !this.inGroupFilter(e, filter.group) || !this.inReceiptFilter(e, filter)) continue;
         const t = totals.get(e.currency) ?? { currency: e.currency, totalMinor: 0n, count: 0 };
         totals.set(e.currency, { ...t, totalMinor: t.totalMinor + e.amountMinor, count: t.count + 1 });
       }
@@ -6644,7 +6640,7 @@ export class MemoryLedgerStore implements LedgerStore {
     countsByCategory: async (organizationId, filter: ExpenseFilter) => {
       const counts: Record<string, number> = {};
       for (const e of this.exps.values()) {
-        if (e.organizationId !== organizationId || e.deletedAt || e.categoryId === null || !matchesExpense(e, filter) || !this.inGroupFilter(e, filter.group) || !this.inReceiptFilter(e, filter)) continue;
+        if (e.organizationId !== organizationId || e.deletedAt || e.categoryId === null || !matchesExpense(e, filter) || !this.inExpenseSearch(e, filter) || !this.inGroupFilter(e, filter.group) || !this.inReceiptFilter(e, filter)) continue;
         counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
       }
       return counts;
@@ -9626,6 +9622,49 @@ export class MemoryLedgerStore implements LedgerStore {
     return false;
   }
 
+  /** ReceivableFilter (Prisma: `receivableWhere`), for a live row of the organization. */
+  private receivableMatches(r: ReceivableRecord, filter: ReceivableFilter): boolean {
+    return (
+      (!filter.customerId || r.customerId === filter.customerId) &&
+      (!filter.projectId || r.projectId === filter.projectId) &&
+      (!filter.currency || r.currency === filter.currency) &&
+      (!filter.status || r.status === filter.status) &&
+      (!filter.origin || r.origin === filter.origin) &&
+      (!filter.dueBefore || r.dueDate <= filter.dueBefore) &&
+      (!filter.dueAfter || r.dueDate >= filter.dueAfter) &&
+      (!filter.postedFrom || r.postingDate >= filter.postedFrom) &&
+      (!filter.postedTo || r.postingDate <= filter.postedTo) &&
+      (filter.amountMinor === undefined || r.grossMinor === filter.amountMinor) &&
+      (!filter.amountRange || inAmountRange(r.grossMinor, filter.amountRange)) &&
+      this.inReceivableSearch(r, filter.search)
+    );
+  }
+
+  /** MUT-1988: the title, the customer's name, or an amount equal to the gross (Prisma: `receivableSearchWhere`). */
+  private inReceivableSearch(r: ReceivableRecord, search: ListSearch | undefined): boolean {
+    if (!search) return true;
+    if (textMatches(r.title, search) || (search.amountMinor !== null && r.grossMinor === search.amountMinor)) return true;
+    const customer = this.custs.get(r.customerId);
+    return customer !== undefined && customer.organizationId === r.organizationId && textMatches(customer.name, search);
+  }
+
+  /**
+   * MUT-1988: ExpenseFilter `search` (Prisma: `expenseSearchWhere`): the title, notes, the vendor as typed, the linked
+   * supplier's canonical name, a supplier name key that contains the term's key, or an amount equal to the expense.
+   */
+  private inExpenseSearch(e: ExpenseRecord, filter: ExpenseFilter): boolean {
+    const search = filter.search;
+    if (!search) return true;
+    if (textMatches(e.title, search) || textMatches(e.notes, search) || textMatches(e.vendor, search)) return true;
+    if (search.amountMinor !== null && e.amountMinor === search.amountMinor) return true;
+    if (!e.vendorId) return false;
+    const vendor = this.vendorMap.get(e.vendorId);
+    if (vendor && textMatches(vendor.canonicalName, search)) return true;
+    if (!search.nameKey) return false;
+    for (const n of this.vendorNames.values()) if (n.vendorId === e.vendorId && n.nameKey.includes(search.nameKey)) return true;
+    return false;
+  }
+
   private inReceiptFilter(e: ExpenseRecord, filter: ExpenseFilter): boolean {
     return !filter.withReceipt || this.hasReadyReceipt(e.id);
   }
@@ -10025,6 +10064,9 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     (!f.categoryId || e.categoryId === f.categoryId) &&
     customerMatches &&
     (!f.projectId || e.projectId === f.projectId) &&
+    (!f.paidWith || (e.paidWith != null && f.paidWith.includes(e.paidWith))) &&
+    (!f.vendorId || e.vendorId === f.vendorId) &&
+    (!f.amountRange || inAmountRange(e.amountMinor, f.amountRange)) &&
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     (!f.createdByUserId || e.createdByUserId === f.createdByUserId) &&
     // MUT-307 (§5.2): a row without the column is APPROVED, as Postgres' default makes it.

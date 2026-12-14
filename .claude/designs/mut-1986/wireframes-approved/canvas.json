@@ -1,0 +1,85 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-14T10:00:00Z"
+ },
+ "title": "MTB3A phone: add, filter and section tabs",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Add_Expenses_A.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 896,
+   "title": "A · Expenses · round +",
+   "is_interactive": true
+  },
+  "Add_Expenses_B.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 896,
+   "title": "B · Expenses · Scan + plus",
+   "is_interactive": true
+  },
+  "Add_Income_B.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 896,
+   "title": "Income · Issue + plus",
+   "is_interactive": true
+  },
+  "Filter_Expenses.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 896,
+   "title": "Search and filter",
+   "is_interactive": true
+  },
+  "Tabs_Expenses.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 896,
+   "title": "Section tabs",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Add_Expenses_A.dc.html",
+  "Add_Expenses_B.dc.html",
+  "Add_Income_B.dc.html",
+  "Filter_Expenses.dc.html",
+  "Tabs_Expenses.dc.html"
+ ],
+ "notes": {
+  "n1": {
+   "x": 0,
+   "y": -200,
+   "text": "1 · Add where you are",
+   "kind": "title1",
+   "maxW": 1100
+  },
+  "n2": {
+   "x": 1170,
+   "y": -200,
+   "text": "2 · Find things",
+   "kind": "title1",
+   "maxW": 390
+  },
+  "n3": {
+   "x": 1640,
+   "y": -200,
+   "text": "3 · Siblings as tabs",
+   "kind": "title1",
+   "maxW": 390
+  }
+ },
+ "designSystems": []
+}
