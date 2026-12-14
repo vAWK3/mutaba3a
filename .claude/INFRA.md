@@ -196,6 +196,16 @@ Earlier revisions (`dd626ec`, `f1a558c`, `acb1144`, `4dd53b8`) are listed in
 production is `web@2.2.4` (`8cd8fea19`, 2026-10-11 06:03 UTC), which carries
 Money M8.
 
+## Local flags mirror production (MUT-1950, 2026-12-14)
+Local dev and QA start like production; code defaults apply only to work in progress.
+- **Generator:** `server/scripts/prod-flags-env.ts` (`npm --prefix server run flags`; `run dev` runs it first) reads `production.tfvars` (the real one when it exists, in this checkout or the main checkout; else `production.tfvars.example`; `PROD_TFVARS` names another), `variables.tf` defaults and the Terraform env mappings (`var.x ? { X = "true" } : {}`, `value = var.x ? "true" : "false"`, `tostring(var.x)`, plus the locals in `LOCAL_BACKED_MAPPINGS`), and writes the ignored `server/.env.prod-flags`. Only boolean flags are read; no secret is copied. Logic in `server/src/env/prod-flags.ts`.
+- **Layers** (`server/src/env/flag-layers.ts`, imported first by `src/index.ts`, never on production or staging), strongest first: the shell and `.env`; `.env.wip-flags` (an explicit, ignored WIP override); `.env.next-release-flags` (committed; only with `QA_NEXT_RELEASE=1`, set by the release-qa local setup); `.env.prod-flags`. A layer fills only what a stronger one left unset. The API logs one line at startup: `flags match production`, `flags match production plus the next release: ...` or `flags differ from production: NAME=value (production x; WIP file | .env or shell)`.
+- **Next release:** `.env.next-release-flags` lists flags the release turns on (seed: `ONE_BUSINESS_IDENTITY=true`). The release moves them into `production.tfvars` and empties the file (docs/operations/before-release.md).
+- **External services run on their local fakes, never just off** (`LOCAL_STAND_INS`): `MAILER=memory` (read at `/admin/v1/dev-outbox`) with its own `MAIL_DAILY_CAP`, `PORTAL_ORIGIN` (document links; without it Send answers 503), `OCR_URL` (local sidecar, in-process reads), `RECEIPT_AI_FAKE`, `ISSUING_SIGNER=dev`, `SMS_PROVIDER=memory`, a throwaway `OAUTH_DERIVE_KEY` and `INBOUND_HMAC_SECRET`; the attachment scanner stays the fake one (no `SCANNER_URL`). **No local fake exists for Stripe and the support AI drafts**: they stay off (the generated file says so). Telemetry is off whatever production says.
+- **Drift test:** `server/src/env/__tests__/prod-flags.test.ts` fails when a boolean variable in `variables.tf` has no mapping and is not listed in `NOT_API_FLAGS` with a reason, and when a table entry or a next-release line names nothing real.
+- **Portal:** `.env.prod-flags` also carries `VITE_BUSINESS_DETAILS`, `VITE_CHEQUES`, `VITE_TAX_DETAILS_REQUIRED`, `VITE_PAYMENT_LINES` (`PORTAL_BUILD_FLAGS`); `npm run dev:hosted` loads it. `deploy.sh` still takes the VITE_* defaults by hand: set them from the same file at release.
+- **Phone (Flutter QA and dev builds, `--dart-define`):** not edited here. Most flags come from the API (`/v1/me` features), so the API above covers them; the remaining defines (HEBREW_UI and the like) should be read from the generated file by the Makefile and `qa/qa.config.mjs` dartDefines, with `SENTRY_ENABLED=false` and `POSTHOG_ENABLED=false` kept.
+
 ## 3. Costs (estimate, hosted API only)
 
 | Item | Production |

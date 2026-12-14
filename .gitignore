@@ -72,6 +72,8 @@ web_modules/
 .env.*
 !.env.example
 !.env.prod.example
+# MUT-1950: .env.prod-flags and .env.wip-flags stay ignored (the .env.* rule); the next release's list is committed
+!.env.next-release-flags
 release.env
 deploy.env
 !deploy.env.example

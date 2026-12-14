@@ -24,6 +24,7 @@
  * and portal-live; 8090 to a developer's own sidecar.
  */
 import { execFileSync, spawn } from 'node:child_process';
+import { productionFlagsEnv } from './prod-flags.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,11 +154,14 @@ async function main() {
   const malafat = spawn('node', [path.join(ROOT, 'qa', 'stubs', 'malafat-oauth.mjs')], { stdio: 'inherit', env: { ...process.env, MALAFAT_STUB_PORT: String(MALAFAT_STUB_PORT) } });
 
   let stopping = false;
+  // MUT-1950: production's flags plus the next release's sit under the explicit values below (the API layers them).
+  const flagLayers = productionFlagsEnv();
   const api = spawn('npx', ['tsx', 'src/index.ts'], {
     cwd: path.join(ROOT, 'server'),
     stdio: 'inherit',
     env: {
       ...cleanEnv(process.env),
+      ...flagLayers,
       NODE_ENV: 'development',
       // ADR-236: a QA API never reports, whatever the shell exports
       SENTRY_ENABLED: 'false',

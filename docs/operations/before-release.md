@@ -146,7 +146,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The Tax Authority's registration number → `uniform_file_registration_number` (MUT-567, the MUT-569 item).
 - [ ] The signing certificate, three releases (the MUT-641 item).
 - [ ] Malafat's MAL-1539 and MAL-1541, then Stage 6.
-- [ ] MUT-1962 `one_business_identity` on **in the next release** (Basel, 2026-12-14): only after the MUT-1963 reconcile has run (dry run reviewed by Basel), with the portal (MUT-1948 + MUT-1964) in the same release and the phone (MUT-1965) in the next phone build (steps in the server section). Local QA for that release starts with it on.
+- [ ] MUT-1962 `one_business_identity` on **in the next release** (Basel, 2026-12-14): only after the MUT-1963 reconcile has run (dry run reviewed by Basel), with the portal (MUT-1948 + MUT-1964) in the same release and the phone (MUT-1965) in the next phone build (steps in the server section). Local QA for that release starts with it on (`server/.env.next-release-flags`, MUT-1950). **The release moves every line of that file into `production.tfvars` and empties the file.**
 - [ ] MUT-1853 `tax_details_required` on: only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (steps in the server section).
 - [ ] MUT-780's server push values (FCM_PROJECT_ID = mtb3a-barmajiyat, and the API's access to it): the exact steps come with MUT-780's merge.
 - [x] The AI fallback on invoices (MUT-507), decided: Basel, 2026-12-06: invoices reuse the receipts AI consent wording, with no new consent version and no new privacy text; the existing `receipt_ai` agreement and its `RECEIPT_AI_CONSENT_VERSION` opt-in cover the AI fallback on invoices.
