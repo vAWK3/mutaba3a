@@ -31,3 +31,45 @@ test('a USD item in To issue opens the Issue drawer in its currency', { tag: '@p
     await expect(drawer.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('4250.00');
   });
 });
+
+/** MUT-1855 (MUT-1853, A): Issue all for a business client without its number asks for it in the confirm. */
+test('Issue all for a business client without its number asks for it in the confirm', { tag: '@portal.documents-due.issue-all-missing-number' }, async ({ page, step }) => {
+  const E1 = 'e0000000-0000-4000-8000-000000000051';
+  const E2 = 'e0000000-0000-4000-8000-000000000052';
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    taxDetailsFeature: true,
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    clientKinds: ['BUSINESS'],
+    documentsDue: [
+      { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: E1, number: 'CHG-2026-0051' }, customerId: C1, amount: '1200.00', currency: 'ILS', date: '2026-12-11' },
+      { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: E2, number: 'CHG-2026-0052' }, customerId: C1, amount: '800.00', currency: 'ILS', date: '2026-12-12' },
+    ],
+  });
+  const group = page.getByTestId(`due-group-${C1}`);
+
+  await step('With tax details required on, open Documents › To issue for a business client with no number and two tax documents due', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    await expect(group).toContainText('Needs the number');
+  });
+
+  await step('Choose Issue all for the client', async () => {
+    await group.getByRole('button', { name: 'Issue all' }).click();
+    await expect(group.getByTestId('due-number')).toBeVisible();
+  });
+
+  await step('Choose Issue with the number field empty', async () => {
+    await group.getByRole('button', { name: 'Issue 2' }).click();
+    await expect(group.getByText('Enter the number.')).toBeVisible();
+    await expect(group.getByTestId(`due-row-${E1}`)).toBeVisible();
+  });
+
+  await step('Type a valid number and choose Issue', async () => {
+    await group.getByTestId('due-number').fill('514567890');
+    await group.getByRole('button', { name: 'Issue 2' }).click();
+    await expect(page.getByTestId(`due-row-${E1}`)).toHaveCount(0);
+    await expect(page.getByTestId(`due-row-${E2}`)).toHaveCount(0);
+  });
+});

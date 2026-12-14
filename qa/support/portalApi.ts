@@ -655,6 +655,10 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
   taxDetailsRequired?: boolean;
+  /** MUT-1855: `/v1/me` names `tax_details_required` (the portal's own switch, apart from the issuing setup's `taxDetailsRequired`). */
+  taxDetailsFeature?: boolean;
+  /** MUT-1855: the clients' kinds by position (default PERSON, as the fake's customers have no kind). */
+  clientKinds?: Array<'BUSINESS' | 'PERSON'>;
   /** MUT-1952: POST /v1/issued-documents answers this refusal (every issue is refused) and nothing is issued. */
   issueRefusal?: { status: number; code: string; details?: Json };
   /**
@@ -1234,6 +1238,7 @@ export class FakeApi {
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
   private readonly taxDetailsRequired: boolean;
+  private readonly taxDetailsFeature: boolean;
   private readonly issueRefusal: { status: number; code: string; details?: Json } | null;
   private readonly oneIdentity: boolean;
   private readonly addresses = new Map<string, { line1: string; city: string; postalCode: null; country: string }>();
@@ -1358,7 +1363,7 @@ export class FakeApi {
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
-    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), country: seed.clientCountries?.[i] ?? null }));
+    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
@@ -1418,6 +1423,7 @@ export class FakeApi {
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.taxDetailsRequired = seed.taxDetailsRequired === true;
+    this.taxDetailsFeature = seed.taxDetailsFeature === true;
     this.issueRefusal = seed.issueRefusal ?? null;
     this.oneIdentity = seed.oneBusinessIdentity === true && seed.identity !== undefined;
     for (const [id, a] of Object.entries(seed.addresses ?? {})) this.addresses.set(id, { ...a, postalCode: null, country: 'IL' });
@@ -1636,7 +1642,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.taxDetailsFeature ? ['tax_details_required'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)

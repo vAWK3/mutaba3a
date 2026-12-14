@@ -5532,6 +5532,7 @@
       "attach": "צירוף",
       "notForInvoice": "לא לחשבונית",
       "back": "חזרה לחשבונית",
+      "needsNumber": "חסר מספר",
       "issueAllConfirm": {
         "one": "להפיק {count} מסמך עבור {client}? ההפקה היא סופית.",
         "other": "להפיק {count} מסמכים עבור {client}? ההפקה היא סופית.",
