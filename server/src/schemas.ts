@@ -6070,6 +6070,22 @@ export const FirstReceiptSchema = z
 export const ExpenseRowSchema = ExpenseSchema.extend({ firstReceipt: FirstReceiptSchema.nullable().openapi({ description: 'MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664.' }) }).openapi('ExpenseRow');
 export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('ExpensePage');
 
+/** MUT-1990: GET /v1/suppliers, the Suppliers list of a profile. */
+export const SupplierSchema = z
+  .object({
+    vendorId: uuid,
+    name: z.string().openapi({ description: 'The supplier\'s own name (its first spelling).' }),
+    expenseCount: z.number().int().min(1).openapi({ description: 'Live expenses on it that the caller may see (a submitter\'s own, an accountant\'s with a receipt).' }),
+    lastOccurredOn: IsoDateSchema.openapi({ description: 'The date of its newest such expense.' }),
+  })
+  .openapi('Supplier');
+export const SupplierPageSchema = z.object({ items: z.array(SupplierSchema), nextCursor: z.string().nullable() }).openapi('SupplierPage');
+export const ListSuppliersQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200).optional().openapi({ description: 'Search the supplier\'s names and aliases: case, spacing, punctuation, Arabic letter forms, diacritics and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م) are ignored, as in the vendor typeahead. `%` and `_` are literal.' }),
+  limit: z.coerce.number().int().min(1).max(100).default(50).openapi({ description: 'Page size, 1–100.' }),
+  cursor: z.string().optional().openapi({ description: 'Opaque `nextCursor` from the previous page.' }),
+});
+
 /** MUT-254: GET /v1/vendors, the vendor typeahead. */
 export const ListVendorsQuerySchema = z.object({
   q: z.string().max(200).optional().openapi({ description: 'What was typed so far. Empty or absent: the most recently used vendors.' }),

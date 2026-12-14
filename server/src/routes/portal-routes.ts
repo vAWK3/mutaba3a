@@ -33,6 +33,7 @@ import { paymentAccountRoutes } from './payment-accounts.js';
 import { chequeIntakeRoutes } from './cheque-intake.js';
 import { chequeRoutes } from './cheques.js';
 import { vendorRoutes } from './vendors.js';
+import { supplierRoutes } from './suppliers.js';
 
 /**
  * Everything the hosted portal (`src/hosted/api/client.ts`) calls, as one
@@ -105,6 +106,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false }),
   (deps) => expenseCategoryRoutes(deps.store),
   (deps) => vendorRoutes(deps.store),
+  // MUT-1990: the Suppliers list (vendors with their expense counts).
+  (deps) => supplierRoutes(deps.store),
   // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment.
   (deps) => paymentAccountRoutes(deps.store),
   // MUT-1443 (ADR-493): cheques; CHEQUES off answers 404 (the dark-launch table on the server, the route's own check signed out).

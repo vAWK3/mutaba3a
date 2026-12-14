@@ -6096,6 +6096,31 @@ export interface ExpenseCurrencyTotal {
 }
 
 /** Expenses page newest first: (occurredOn, id) descending. */
+/** MUT-1990: one row of the Suppliers list. */
+export interface SupplierSummary {
+  vendorId: string;
+  name: string;
+  expenseCount: number;
+  lastOccurredOn: IsoDate;
+}
+
+export interface SupplierCursor {
+  lastOccurredOn: IsoDate;
+  vendorId: string;
+}
+
+export interface SupplierPageRequest {
+  limit: number;
+  cursor: SupplierCursor | null;
+  /** `vendorNameKey` of the search term; null = every supplier. */
+  nameKey: string | null;
+}
+
+export interface SupplierPage {
+  items: SupplierSummary[];
+  nextCursor: SupplierCursor | null;
+}
+
 export interface ExpenseCursor {
   occurredOn: IsoDate;
   id: string;
@@ -6162,6 +6187,13 @@ export interface ExpenseRepository {
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
+  /**
+   * MUT-1990: the profile's suppliers (vendors with at least one live expense), each with its expense count and last
+   * expense date, newest last date first (ties by vendor id), keyset-paged. `filter` carries only the role narrowing
+   * (`withReceipt` for an accountant, `createdByUserId` for a submitter), so the counts are of the rows the caller sees.
+   * `nameKey` keeps the suppliers with a name or alias whose `vendorNameKey` contains it.
+   */
+  supplierSummaries(organizationId: string, filter: ExpenseFilter, page: SupplierPageRequest): Promise<SupplierPage>;
   /**
    * MUT-1390 (profile suggestion): the distinct (profile, vendor name key) pairs among the expenses `userId` created in
    * `profileIds` on or after `since` whose vendor has one of `vendorKeys` among its names (vendors/keys.ts vendorNameKey).

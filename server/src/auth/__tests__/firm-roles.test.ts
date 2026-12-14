@@ -241,6 +241,8 @@ describe('ownRowsView (O7: the narrowing a SUBMITTER’s reads and writes get)',
   it('narrows expense list, totals and getById', () => {
     expect(view('expenses', 'list', ['org', { currency: 'ILS' }, { limit: 5, cursor: null }])).toEqual(['org', { currency: 'ILS', ...OWN }, { limit: 5, cursor: null }]);
     expect(view('expenses', 'totalsByCurrency', ['org', {}])).toEqual(['org', OWN]);
+    // MUT-1990: the Suppliers list counts a submitter's own rows only.
+    expect(view('expenses', 'supplierSummaries', ['org', {}, { limit: 5 }])).toEqual(['org', OWN, { limit: 5 }]);
     expect(view('expenses', 'getById', ['org', 'e1'])).toEqual(['org', 'e1', OWN]);
     expect(view('expenses', 'getById', ['org', 'e1', { withReceipt: true }])).toEqual(['org', 'e1', { withReceipt: true, ...OWN }]);
   });

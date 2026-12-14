@@ -145,4 +145,72 @@ export function describeListSearchContract(name: string, makeStore: () => Promis
       expect(await store.receivables.count(w.a.id, { currency: 'EUR' }, 9999)).toBe(0);
     });
   });
+
+  describe(`${name} LedgerStore supplier summaries contract (MUT-1990)`, () => {
+    it('lists live-expense suppliers with count and last date, newest first, paged without gaps or repeats, scoped to the profile and the caller', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const other = await world(store);
+      const { user: second } = await store.users.create({ email: `q-${unique()}@firm.ps`, displayName: 'Omar', passwordHash: 'x', locale: 'en', organizationId: w.a.id, personal: { name: 'P2', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      const make = async (n: string, org = w.a.id) => (await store.vendors.resolve({ organizationId: org, name: n }, at(0)))!;
+      const alpha = await make('Alpha Supplies');
+      const beta = await make('Beta Print');
+      const gamma = await make('Gamma Ltd');
+      const tie1 = await make('Tie One');
+      const tie2 = await make('Tie Two');
+      await make('Never Used');
+      const foreign = await make('Foreign Co', other.a.id);
+      await store.expenses.create(w.expense({ title: 'a1', vendorId: alpha.id, occurredOn: '2026-10-01' }), at(1));
+      await store.expenses.create(w.expense({ title: 'a2', vendorId: alpha.id, occurredOn: '2026-10-09' }), at(2));
+      await store.expenses.create(w.expense({ title: 'b1', vendorId: beta.id, occurredOn: '2026-10-05', createdByUserId: second.id }), at(3));
+      const deleted = await store.expenses.create(w.expense({ title: 'g1', vendorId: gamma.id, occurredOn: '2026-10-20' }), at(4));
+      await store.expenses.softDelete(w.a.id, deleted.id, at(5), 'unlink');
+      await store.expenses.create(w.expense({ title: 't1', vendorId: tie1.id, occurredOn: '2026-09-01' }), at(6));
+      await store.expenses.create(w.expense({ title: 't2', vendorId: tie2.id, occurredOn: '2026-09-01' }), at(7));
+      await store.expenses.create(w.expense({ title: 'typed only', vendor: 'Typed Only', vendorId: null, occurredOn: '2026-10-30' }), at(8));
+      await store.expenses.create(other.expense({ title: 'f1', vendorId: foreign.id, occurredOn: '2026-10-30' }), at(9));
+
+      const everything = await store.expenses.supplierSummaries(w.a.id, {}, { limit: 100, cursor: null, nameKey: null });
+      expect(everything.nextCursor).toBeNull();
+      expect(everything.items.map((s) => [s.name, s.expenseCount, s.lastOccurredOn])).toEqual([
+        ['Alpha Supplies', 2, '2026-10-09'],
+        ['Beta Print', 1, '2026-10-05'],
+        ...[tie1, tie2].sort((x, y) => (x.id < y.id ? 1 : -1)).map((v) => [v.canonicalName, 1, '2026-09-01']),
+      ]);
+
+      const seen: string[] = [];
+      let cursor = null as Awaited<ReturnType<typeof store.expenses.supplierSummaries>>['nextCursor'];
+      do {
+        const p = await store.expenses.supplierSummaries(w.a.id, {}, { limit: 1, cursor, nameKey: null });
+        seen.push(...p.items.map((s) => s.vendorId));
+        cursor = p.nextCursor;
+      } while (cursor);
+      expect(seen).toEqual(everything.items.map((s) => s.vendorId));
+
+      // A submitter counts only their own rows; an unknown supplier of theirs is absent.
+      const own = await store.expenses.supplierSummaries(w.a.id, { createdByUserId: second.id }, { limit: 100, cursor: null, nameKey: null });
+      expect(own.items.map((s) => [s.name, s.expenseCount])).toEqual([['Beta Print', 1]]);
+      expect((await store.expenses.supplierSummaries(w.a.id, { withReceipt: true }, { limit: 100, cursor: null, nameKey: null })).items).toEqual([]);
+    });
+
+    it('searches by name key: case, tashkeel, hamza forms and a legal suffix fold; punctuation never acts as a wildcard', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const make = async (n: string) => (await store.vendors.resolve({ organizationId: w.a.id, name: n }, at(0)))!;
+      for (const [i, n] of ['مكتبة الأمل', 'Carmel Print Ltd', 'שמש בע"מ', '100% Cotton', 'Snake_Case'].entries()) {
+        const v = await make(n);
+        await store.expenses.create(w.expense({ title: n, vendorId: v.id }), at(i + 1));
+      }
+      const names = async (q: string) => (await store.expenses.supplierSummaries(w.a.id, {}, { limit: 100, cursor: null, nameKey: listSearchOf(q)!.nameKey })).items.map((s) => s.name);
+      expect(await names('مَكْتَبَة')).toEqual(['مكتبة الأمل']);
+      expect(await names('الامل')).toEqual(['مكتبة الأمل']);
+      expect(await names('CARMEL print')).toEqual(['Carmel Print Ltd']);
+      expect(await names('carmel print ltd')).toEqual(['Carmel Print Ltd']);
+      expect(await names('שמש')).toEqual(['שמש בע"מ']);
+      // Punctuation is ignored by the name key, so `%` and `_` never act as wildcards: a punctuation-only term has no key.
+      expect(listSearchOf('%')!.nameKey).toBe('');
+      expect(await names('cotton')).toEqual(['100% Cotton']);
+      expect(await names('nothing')).toEqual([]);
+    });
+  });
 }

@@ -131,6 +131,8 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
   'GET /v1/vendors',
+  // MUT-1990: the Suppliers list, counts of the expenses the accountant may see.
+  'GET /v1/suppliers',
   // MUT-1472: "As last time" reads the client's expenses.
   'GET /v1/vendors/{vendorId}/last-payment',
 ].sort();
