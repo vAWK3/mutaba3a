@@ -7335,6 +7335,11 @@ export interface ExpenseReceiptRepository {
    */
   listAiBackfillCandidates(userId: string, since: Date): Promise<ExpenseReceiptRecord[]>;
   /**
+   * MUT-1647: what the reader suggested on the READY, live receipts this person uploaded on or after `since` (any
+   * profile, any filing state), newest first, at most `limit`: the Home ask counts those OCR left a gap in.
+   */
+  uploadedSuggestionsSince(userId: string, since: Date, limit: number): Promise<(ReceiptSuggestion | null)[]>;
+  /**
    * MUT-514 (the re-read command): READY, live, To-review, unapproved receipts not being read now (not PENDING) whose
    * suggestion a server reader stamped (`server-ocr-…`), any profile, oldest first. The caller picks the generations.
    */
@@ -9115,7 +9120,7 @@ export interface ReminderRepository {
   /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
   profilePromptsOf(organizationId: string): Promise<unknown>;
   /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
-  answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date }): Promise<PromptState | null>;
+  answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; /** MUT-1647: a windowed key's approach (spent once a window). */ approach?: string }): Promise<PromptState | null>;
   /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
   /** The person's stored reminder preferences JSON (`users.reminderPrefs`). */

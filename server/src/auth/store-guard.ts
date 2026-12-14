@@ -648,6 +648,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1013: the AI opt-in reads the person's receipts across their profiles on the unguarded store.
     getUploadedBy: 'operator',
     listAiBackfillCandidates: 'operator',
+    // MUT-1647: the Home ask's count of the person's own receipts with a gap (GET /v1/me, the person's session).
+    uploadedSuggestionsSince: 'sessionOnly',
     // MUT-1009: the AI read's phase of the read job, its sweep and the opt-in's requester, on the unguarded store.
     markAiPending: 'operator',
     claimAiRead: 'operator',

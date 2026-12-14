@@ -106,7 +106,7 @@ export function receiptAiAskClosed(stored: unknown, now: Date): boolean {
   return (POLICY.maxShows !== null && state.timesShown >= POLICY.maxShows) || (state.offAt !== null && !since(state.offAt, now, QUIET_AFTER_OFF_DAYS));
 }
 
-const MOMENT_IDS: Readonly<Record<ReceiptAiApproach, string>> = { start: 'ask.receipt_ai.start', review: 'ask.receipt_ai.review', home: 'ask.receipt_ai.home' };
+const MOMENT_IDS: Readonly<Record<ReceiptAiApproach, string>> = { start: 'ask.receipt_ai_start', review: 'ask.receipt_ai_review', home: 'ask.receipt_ai_home' };
 
 /** The moments catalog entry of an approach (three entries, one counter). */
 export const momentOfApproach = (approach: ReceiptAiApproach): string => MOMENT_IDS[approach];

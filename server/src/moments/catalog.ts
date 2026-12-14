@@ -125,7 +125,9 @@ export function momentsCatalogProblems(raw: unknown, consents: ConsentCatalog = 
     if (new Set(entry.surfaces).size !== entry.surfaces.length) problems.push(`${at}: surfaces repeat`);
     const { source } = entry;
     const sourceKey = source.kind === 'prompt' ? `prompt:${source.key}` : source.kind === 'consent' ? `consent:${source.consentId}` : `${source.kind}:${source.detector}`;
-    if (sources.has(sourceKey)) problems.push(`${at}: ${sourceKey} already belongs to another moment`);
+    // MUT-1647: a windowed prompt key (one counter, several approaches) may back one moment per approach.
+    const shared = source.kind === 'prompt' && promptPolicy(source.key)?.windowDays !== undefined;
+    if (sources.has(sourceKey) && !shared) problems.push(`${at}: ${sourceKey} already belongs to another moment`);
     sources.add(sourceKey);
     if (source.kind === 'prompt') {
       const policy = promptPolicy(source.key);

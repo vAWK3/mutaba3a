@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { MomentEventRecord, LedgerStore, SessionRecord } from '../repositories/ports.js';
 import type { MomentChannel, MomentEventKind } from './budget.js';
-import { momentForConsent, momentForPromptKey, type MomentEntry } from './catalog.js';
+import { momentEntry, momentForConsent, momentForPromptKey, type MomentEntry } from './catalog.js';
 
 /**
  * MUT-1224 (ADR-441): writing the moments ledger. Rows carry ids, the class, the channel and when; never content.
@@ -74,10 +74,10 @@ async function recordQuietly(store: Pick<LedgerStore, 'moments'>, rows: MomentEv
  */
 export async function recordLegacyPromptAnswer(
   store: Pick<LedgerStore, 'moments'>,
-  input: { userId: string; key: string; answer: string; channel: MomentChannel; at: Date; profileId?: string | null },
+  input: { userId: string; key: string; answer: string; channel: MomentChannel; at: Date; profileId?: string | null; /** MUT-1647: the moment, when one key backs several. */ momentId?: string },
   logger: Reporter | null = null,
 ): Promise<void> {
-  const entry = momentForPromptKey(input.key);
+  const entry = (input.momentId ? momentEntry(input.momentId) : null) ?? momentForPromptKey(input.key);
   if (!entry) return;
   const id = (kind: string) => serverEventId(`legacy-${kind}`, input.userId, input.key, input.profileId ?? '', String(input.at.getTime()));
   await recordQuietly(

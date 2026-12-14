@@ -200,6 +200,8 @@ export const ERROR_CODES = {
   TERMS_NOT_FINAL: 409,
   /** MUT-1253: turning AI receipt reading on needs a yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai) first. */
   AI_AGREEMENT_REQUIRED: 409,
+  /** MUT-1647: an answer to an AI reading ask that is not the one due now (a stale client); nothing was spent. */
+  ASK_NOT_DUE: 409,
   /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
   PRODUCT_NEWS_SENT: 409,
   /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */

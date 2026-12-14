@@ -56,13 +56,13 @@ describe('MUT-1013 GET /v1/me receiptAi', () => {
   it('a paid person: available, off, offered, their own cap', async () => {
     const h = harness({ receiptAi: true });
     const p = await signedIn(h, 'SOLO');
-    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2026-11-01', window: 'month' } });
+    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: false, ask: 'start', missedCount: 0, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2026-11-01', window: 'month' } });
   });
 
   it('with RECEIPT_AI off on the server: not available, no offer, no cap', async () => {
     const h = harness();
     const p = await signedIn(h, 'SOLO');
-    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: false, offer: false, cap: null });
+    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: false, offer: false, ask: null, missedCount: 0, cap: null });
   });
 });
 
@@ -75,7 +75,7 @@ describe('MUT-1013 PUT /v1/me/receipt-ai', () => {
     expect(await read(on)).toMatchObject({ on: true, available: true, offer: false });
     expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentAt: h.clock.now, consentVersion: RECEIPT_AI_CONSENT_VERSION });
     const audit = (await h.store.audit.list(p.organizationId, {}, { limit: 10, cursor: null })).items.filter((e) => e.action === 'user.receipt_ai_changed');
-    expect(audit.map((e) => e.metadata)).toEqual([{ on: true, consentVersion: RECEIPT_AI_CONSENT_VERSION }]);
+    expect(audit.map((e) => e.metadata)).toEqual([{ on: true, consentVersion: RECEIPT_AI_CONSENT_VERSION, at: 'settings' }]);
 
     expect(await read(await put(h, p.token, { on: false }))).toMatchObject({ on: false });
     expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentAt: null, consentVersion: null });
@@ -97,7 +97,7 @@ describe('MUT-1013 PUT /v1/me/receipt-ai', () => {
   it('MUT-1647 O1/O6: a Starter person turns AI on with the agreement; their cap is 3 a week, resetting on the next Sunday', async () => {
     const h = harness({ receiptAi: true, openSignup: true });
     const p = await signedIn(h, null);
-    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 3, level: 'ok', resetsOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), window: 'week' } });
+    expect((await me(h, p.token)).receiptAi).toEqual({ on: false, available: true, offer: false, ask: 'start', missedCount: 0, cap: { used: 0, limit: 3, level: 'ok', resetsOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), window: 'week' } });
     expect((await put(h, p.token, { on: true })).status).toBe(200);
     expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentVersion: RECEIPT_AI_CONSENT_VERSION });
     const cap = (await me(h, p.token)).receiptAi.cap;
@@ -143,24 +143,22 @@ describe('MUT-1013 PUT /v1/me/receipt-ai', () => {
   });
 });
 
-describe('MUT-1013 the review offer', () => {
-  it('"Not now" hides the offer for this consent version; the switch still turns it on', async () => {
+describe('MUT-1013 the review offer (MUT-1647: approach (b) of the ask)', () => {
+  it('"Not now" before review is due changes nothing; the switch still turns it on', async () => {
     const h = harness({ receiptAi: true });
     const p = await signedIn(h);
     const res = await dismiss(h, p.token);
     expect(res.status).toBe(200);
-    expect(await read(res)).toMatchObject({ on: false, offer: false, available: true });
-    expect((await me(h, p.token)).receiptAi.offer).toBe(false);
-    expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ offerDismissedVersion: RECEIPT_AI_CONSENT_VERSION });
+    expect(await read(res)).toMatchObject({ on: false, offer: false, available: true, ask: 'start' });
     expect(await read(await put(h, p.token, { on: true }))).toMatchObject({ on: true });
   });
 
-  it('a consent given under an older version reads as off, and an older "Not now" shows the offer again', async () => {
+  it('a consent given under an older version reads as off, and the ask is due again', async () => {
     const h = harness({ receiptAi: true });
     const p = await signedIn(h);
     await h.store.users.setReceiptAi(p.id, { version: '2026-01' }, h.clock.now, []);
     await h.store.users.dismissReceiptAiOffer(p.id, '2026-01', h.clock.now);
-    expect((await me(h, p.token)).receiptAi).toMatchObject({ on: false, offer: true });
+    expect((await me(h, p.token)).receiptAi).toMatchObject({ on: false, ask: 'start' });
   });
 
   it('Read from the offer: readFirst must be the person’s own To-review receipt (404 otherwise), and is asked for first', async () => {

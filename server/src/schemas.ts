@@ -2078,7 +2078,15 @@ export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
     available: z.boolean(),
-    offer: z.boolean(),
+    offer: z.boolean().openapi({ description: 'The review may show its one-line offer. Since 1.440.0-mut1647 exactly when `ask` is `review` (the old offer is approach (b) of the ask); kept for older clients.' }),
+    ask: z
+      .enum(['start', 'review', 'home'])
+      .nullable()
+      .openapi({
+        description:
+          'MUT-1647: the AI reading ask due now, one of three approaches on one counter (at most 3 asks in 12 months from the first): `start` (the last step of signup, or a one-time start screen), `review` (one line in the review of a receipt or cheque whose reader left a field empty), `home` (the agreement drawer on Home). Null while AI reading is on, not available, spent, or within 30 days of turning it off in Settings. Answer it with POST /v1/me/prompts/receiptAi/answer (later) or PUT /v1/me/receipt-ai (on, with `approach`). Additive since 1.440.0-mut1647.',
+      }),
+    missedCount: z.number().int().nonnegative().openapi({ description: 'MUT-1647: your own receipts of the last 30 days the reader left a date, total or vendor out of; counted only while `ask` is `home` (0 otherwise). Additive since 1.440.0-mut1647.' }),
     cap: z
       .object({
         used: z.number().int().nonnegative(),
@@ -2096,6 +2104,11 @@ export const SetReceiptAiRequestSchema = z
   .object({
     on: z.boolean(),
     readFirst: z.string().uuid().optional().openapi({ description: 'Your own To-review receipt to read first (the review offer); 404 otherwise.' }),
+    at: z.enum(['onboarding', 'prompt', 'settings']).optional().openapi({ description: 'MUT-1647: where the person answered (the audit row’s metadata): the signup step, an ask, or the Settings switch. Default settings. Additive since 1.440.0-mut1647.' }),
+    approach: z
+      .enum(['start', 'review', 'home'])
+      .optional()
+      .openapi({ description: 'MUT-1647: the ask the yes came from; when it is the one due, turning on records `accept` on it (one show). A stale one still turns on and spends nothing. Additive since 1.440.0-mut1647.' }),
   })
   .strict()
   .openapi('SetReceiptAiRequest');
@@ -9052,7 +9065,13 @@ export const NextPromptResponseSchema = z
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
-  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']) })
+  .object({
+    answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']),
+    approach: z
+      .enum(['start', 'review', 'home'])
+      .optional()
+      .openapi({ description: 'MUT-1647, receiptAi only (required there): which of the three AI reading asks was answered; it must be the one `GET /v1/me` `receiptAi.ask` says is due (409 ASK_NOT_DUE otherwise). Additive since 1.440.0-mut1647.' }),
+  })
   .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. undo (MUT-1432, emptyGuide.<page> only): clears that key\'s stop.' });
 
 const PeriodCountsSchema = z.object({

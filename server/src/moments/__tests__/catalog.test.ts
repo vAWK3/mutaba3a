@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalogFile from '../catalog.json' with { type: 'json' };
-import { CLIENT_DETECTORS, MOMENTS_CATALOG, momentForConsent, momentForPromptKey, momentsCatalogProblems, serverDecides } from '../catalog.js';
+import { CLIENT_DETECTORS, MOMENT_CLASSES, MOMENTS_CATALOG, momentForConsent, momentForPromptKey, momentsCatalogProblems, serverDecides } from '../catalog.js';
 import { FEATURE_CATALOG, featureKey } from '../../prompts/feature-catalog.js';
 
 /** MUT-1224 (ADR-441): the catalog's own rules and its cross-checks against ADR-383 and ADR-386. */
@@ -59,7 +59,21 @@ describe('moments catalog', () => {
 
   it('only feature tips, person consents, server detectors and the invite offer (MUT-609) are decided by the server alone', () => {
     const alone = MOMENTS_CATALOG.moments.filter(serverDecides).map((m) => m.id).sort();
-    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'consent.usage_analytics', 'push.accountant_accepted', 'push.accountant_message', 'push.daily_checkin', 'push.form101_sent', 'push.period_ready', 'push.receipts_asked', 'push.receipts_ready', 'tip.bank_texts', 'tip.claude', 'tip.co_owners', 'tip.invoicing', 'tip.malafat', 'tip.portal', 'tip.scan', 'tip.tax_authority', 'tip.widgets']);
+    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'ask.receipt_ai_home', 'ask.receipt_ai_start', 'consent.usage_analytics', 'push.accountant_accepted', 'push.accountant_message', 'push.daily_checkin', 'push.form101_sent', 'push.period_ready', 'push.receipts_asked', 'push.receipts_ready', 'tip.bank_texts', 'tip.claude', 'tip.co_owners', 'tip.invoicing', 'tip.malafat', 'tip.portal', 'tip.scan', 'tip.tax_authority', 'tip.widgets']);
+  });
+
+  it('P16 (MUT-1647): the AI reading ask is three moments on the one receiptAi key; the review one is inline and named by the review', () => {
+    const asks = MOMENTS_CATALOG.moments.filter((m) => m.source.kind === 'prompt' && m.source.key === 'receiptAi');
+    expect(asks.map((m) => [m.id, m.interrupting, serverDecides(m), m.goal])).toEqual([
+      ['ask.receipt_ai_start', true, true, 'receipt_ai_on'],
+      ['ask.receipt_ai_review', false, false, 'receipt_ai_on'],
+      ['ask.receipt_ai_home', true, true, 'receipt_ai_on'],
+    ]);
+  });
+
+  it('only a windowed prompt key may back more than one moment', () => {
+    const twice = { version: '9.9.9', classes: [...MOMENT_CLASSES], moments: [0, 1].map((i) => ({ id: `ask.rhythm_${i}`, class: 'service', surfaces: ['portal'], interrupting: true, source: { kind: 'prompt', key: 'rhythm', scope: 'profile' } })) };
+    expect(momentsCatalogProblems(twice).join('\n')).toMatch(/prompt:rhythm already belongs to another moment/);
   });
 
   it('uses every client detector it lists (no dead detector for the clients to implement)', () => {

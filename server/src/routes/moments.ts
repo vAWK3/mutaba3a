@@ -14,6 +14,7 @@ import { ownedProfileOf } from '../personal-profile.js';
 import { featurePromptsOpen, nextFeaturePrompt, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
 import { featureCountsOf } from '../prompts/feature-facts.js';
 import { PROMPT_ANSWERS, promptPolicy, takesAnswer, type PromptAnswer } from '../prompts/policy.js';
+import { approachOfMoment } from '../prompts/receipt-ai-ask.js';
 import { getStartedFactsOf } from '../get-started/facts.js';
 import { getStartedSteps } from '../get-started/steps.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
@@ -176,6 +177,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         agentAccessForAll,
         taxEnvironment,
         ownerInvites: c.get('ownerInvites'),
+        receiptAi: c.get('receiptAi'),
         now,
       });
       const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, multiplier: learned.multiplier, rhythm: learned.rhythm, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };
@@ -253,7 +255,9 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         const policy = promptPolicy(entry.source.key)!;
         const at = clampEventTime(new Date(event.at), now);
         if (entry.source.scope === 'user') {
-          await store.reminders.answerUserPrompt({ userId: user.id, key: entry.source.key, policy, answer: promptAnswer, at });
+          // MUT-1647: the AI reading ask's three moments share one key; the moment says which approach was answered.
+          const approach = approachOfMoment(entry.id);
+          await store.reminders.answerUserPrompt({ userId: user.id, key: entry.source.key, policy, answer: promptAnswer, at, ...(approach ? { approach } : {}) });
         } else {
           const organization = await ownedProfileOf(store, user.id, event.profileId!);
           await store.reminders.answerProfilePrompt({

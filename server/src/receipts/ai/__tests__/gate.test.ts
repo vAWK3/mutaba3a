@@ -111,25 +111,36 @@ describe('the AI-read limit and meter (AC4, AC5, AC6)', () => {
 });
 
 describe('/v1/me receiptAi (AC3)', () => {
-  const base = { flagOn: true, state: null, available: true, ownPlan: 'solo' as const, used: 0, limit: 100, month: '2026-12' };
+  const T = new Date('2026-12-14T08:00:00Z');
+  const base = { flagOn: true, state: null, available: true, ownPlan: 'solo' as const, used: 0, limit: 100, month: '2026-12', now: T };
+  /** MUT-1647: the ask's state after Not now on the start step 3 days ago: review is due. */
+  const reviewDue = { receiptAi: { timesShown: 1, windowStartedAt: '2026-12-11T08:00:00.000Z', lastShownAt: '2026-12-11T08:00:00.000Z', used: ['start'], lastAnswer: 'later', hiddenUntil: null, stoppedAt: null } };
 
-  it('offered while available, off, not dismissed and under the cap', () => {
-    expect(receiptAiView(base)).toEqual({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01', window: 'month' } });
+  it('MUT-1647: never asked: the start ask is due, no offer, and missedCount 0', () => {
+    expect(receiptAiView(base)).toEqual({ on: false, available: true, offer: false, ask: 'start', missedCount: 0, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01', window: 'month' } });
   });
 
-  it('no offer at the cap, once on, or once "Not now" under this version', () => {
-    expect(receiptAiView({ ...base, used: 100 }).offer).toBe(false);
-    expect(receiptAiView({ ...base, state: { ...ON, offerDismissedVersion: null, backfilledAt: null } })).toMatchObject({ on: true, offer: false });
-    expect(receiptAiView({ ...base, state: { consentAt: null, consentVersion: null, offerDismissedVersion: RECEIPT_AI_CONSENT_VERSION, backfilledAt: null } }).offer).toBe(false);
+  it('O10: the offer shows exactly when review is the ask due, and not at the cap or once on', () => {
+    expect(receiptAiView({ ...base, prompts: reviewDue })).toMatchObject({ ask: 'review', offer: true });
+    expect(receiptAiView({ ...base, prompts: reviewDue, used: 100 })).toMatchObject({ ask: null, offer: false });
+    expect(receiptAiView({ ...base, prompts: reviewDue, state: { ...ON, offerDismissedVersion: null, backfilledAt: null } })).toMatchObject({ on: true, ask: null, offer: false });
+  });
+
+  it('P11: an old "Not now" under this version is not read', () => {
+    expect(receiptAiView({ ...base, prompts: reviewDue, state: { consentAt: null, consentVersion: null, offerDismissedVersion: RECEIPT_AI_CONSENT_VERSION, backfilledAt: null } }).offer).toBe(true);
+  });
+
+  it('missedCount is said only with the home ask', () => {
+    expect(receiptAiView({ ...base, missedCount: 4 }).missedCount).toBe(0);
   });
 
   it('the flag off, or no paid profile: nothing to show', () => {
-    expect(receiptAiView({ ...base, flagOn: false })).toEqual({ on: false, available: false, offer: false, cap: null });
-    expect(receiptAiView({ ...base, available: false, ownPlan: null, limit: null })).toEqual({ on: false, available: false, offer: false, cap: null });
+    expect(receiptAiView({ ...base, flagOn: false })).toEqual({ on: false, available: false, offer: false, ask: null, missedCount: 0, cap: null });
+    expect(receiptAiView({ ...base, available: false, ownPlan: null, limit: null })).toEqual({ on: false, available: false, offer: false, ask: null, missedCount: 0, cap: null });
   });
 
   it('an accountant with no paid plan of their own, on a client’s paid books: available, no cap line', () => {
-    expect(receiptAiView({ ...base, ownPlan: null, limit: null })).toMatchObject({ available: true, offer: true, cap: null });
+    expect(receiptAiView({ ...base, ownPlan: null, limit: null, prompts: reviewDue })).toMatchObject({ available: true, offer: true, cap: null });
   });
 
   it('available needs a covering Starter, Solo, Business or Firm (MUT-1647)', () => {

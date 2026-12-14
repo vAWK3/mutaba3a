@@ -8,6 +8,8 @@ import { featurePromptsOpen, nextFeaturePrompt } from '../prompts/feature-catalo
 import { featureCountsOf, ladderOf } from '../prompts/feature-facts.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
 import { promptPolicy, promptView, resolvePrompt, takesAnswer, type PromptScope } from '../prompts/policy.js';
+import { momentOfApproach, RECEIPT_AI_ASK_KEY } from '../prompts/receipt-ai-ask.js';
+import { receiptAiAskFor } from '../receipts/ai/view.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { AnswerPromptRequestSchema, ErrorEnvelopeSchema, NextPromptQuerySchema, NextPromptResponseSchema, ProfilePromptKeyParamSchema, PromptKeyParamSchema, PromptStateSchema } from '../schemas.js';
 import { z } from '@hono/zod-openapi';
@@ -21,7 +23,7 @@ import { legacyPromptAllowed } from './moments.js';
  *
  *   GET  /v1/me/prompts                                 the person's asks (notifications, dailyCheckin, and any answered)
  *   GET  /v1/me/prompts/next?surface=…                  the one feature prompt to offer now, or null (MUT-611, ADR-384)
- *   POST /v1/me/prompts/{key}/answer                     notifications · dailyCheckin · backoff.<kind> · feature.<id>
+ *   POST /v1/me/prompts/{key}/answer                     notifications · dailyCheckin · backoff.<kind> · feature.<id> · receiptAi (MUT-1647: with `approach`)
  *   POST /v1/profiles/{profileId}/prompts/{key}/answer   rhythm · inviteAccountant (owners and co-owners)
  *
  * The profile's asks are read on GET /v1/profiles/{profileId}/period-status. An unknown key, or one of the other
@@ -138,27 +140,34 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       tags: ['Reminders'],
       summary: 'Answer one of your soft asks (MUT-603)',
       description:
-        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
+        'receiptAi (MUT-1647, since 1.440.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: PromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {
         200: { description: 'The ask now', content: { 'application/json': { schema: PromptStateSchema } } },
         401: errorResponse('No valid session'),
         404: errorResponse('No such ask'),
+        409: errorResponse('ASK_NOT_DUE: receiptAi only, the approach answered is not the one due now (nothing spent)'),
         422: errorResponse('VALIDATION_FAILED: this ask does not take that answer'),
       },
     }),
     async (c) => {
       const { user } = personSession(c);
       const { key } = c.req.valid('param');
-      const { answer } = c.req.valid('json');
+      const { answer, approach } = c.req.valid('json');
       const policy = policyFor(key, 'user');
       if (!takesAnswer(policy, answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
       const now = c.get('now')();
-      const state = await store.reminders.answerUserPrompt({ userId: user.id, key, policy, answer, at: now });
+      // MUT-1647: the AI reading ask takes later or accept for the approach due now; turn_off comes from the switch only.
+      if (key === RECEIPT_AI_ASK_KEY) {
+        if (answer !== 'later' && answer !== 'accept') throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
+        if (!approach) throw new ApiError('VALIDATION_FAILED', 'receiptAi needs the approach answered', { field: 'approach' });
+        if ((await receiptAiAskFor(store, user.id, now, c.get('receiptAi'))) !== approach) throw new ApiError('ASK_NOT_DUE', 'That ask is not the one due now', { approach });
+      }
+      const state = await store.reminders.answerUserPrompt({ userId: user.id, key, policy, answer, at: now, ...(key === RECEIPT_AI_ASK_KEY && approach ? { approach } : {}) });
       if (!state) throw new ApiError('NOT_FOUND', 'No such ask');
       // MUT-1224: an old app's answer is a show and an answer in the moments ledger, so it counts against the budget.
-      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now });
+      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now, ...(key === RECEIPT_AI_ASK_KEY && approach ? { momentId: momentOfApproach(approach) } : {}) });
       return c.json(promptView(state, policy, now), 200);
     },
   );
