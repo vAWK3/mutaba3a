@@ -6682,3 +6682,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/__tests__/routes-list-search-filters.test.ts`: every new param on the three routes and combined with the existing filters, the 422s, `count=only` equal to the pages, an accountant (receipted only) and a firm submitter (own rows) searching, `section_tools` in /v1/me.
 - `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.156.0 pinned; the three new phone events.
 - No release-qa flow: the phone scenarios (MUT-1989, MUT-1991) cover it.
+
+## Suppliers list, server (MUT-1990)
+- `store-contract-list-search.ts` (Memory and Postgres): count and last date per supplier, newest first with id tiebreak, paging without gaps, deleted and typed-only expenses excluded, another profile never leaks, a submitter's own rows, the accountant receipt filter, name-key search (Arabic, Hebrew, legal suffix).
+- `routes-suppliers.test.ts`: the route, `q`, cursors (own envelope), 422s, an accountant's counts.
+- Route matrices and `firm-roles.test.ts` list the new read.
+- No release-qa flow: `ios.expenses.tabs-suppliers` (MUT-1991).

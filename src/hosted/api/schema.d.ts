@@ -21576,6 +21576,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s suppliers with expense counts, newest expense first
+         * @description Suppliers with at least one live expense on this profile, each with its expense count and the date of its newest expense; newest first, ties by supplier id. Counts are of the expenses the caller may see: a submitter’s own, an accountant’s with a receipt. An expense that carries only a typed vendor and no linked supplier is not listed. Read-only. Since 1.435.0-mut1990.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search the supplier's names and aliases: case, spacing, punctuation, Arabic letter forms, diacritics and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م) are ignored, as in the vendor typeahead. `%` and `_` are literal. */
+                    q?: string;
+                    /** @description Page size, 1–100. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/payment-accounts": {
         parameters: {
             query?: never;
@@ -68953,6 +69035,20 @@ export interface components {
             amountMinor: string;
             currency: components["schemas"]["Currency"];
         } | null;
+        SupplierPage: {
+            items: components["schemas"]["Supplier"][];
+            nextCursor: string | null;
+        };
+        Supplier: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @description The supplier's own name (its first spelling). */
+            name: string;
+            /** @description Live expenses on it that the caller may see (a submitter's own, an accountant's with a receipt). */
+            expenseCount: number;
+            /** @description The date of its newest such expense. */
+            lastOccurredOn: string;
+        };
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];
         };

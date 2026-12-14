@@ -5402,6 +5402,25 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map((r) => ({ currency: r.currency, totalMinor: r._sum.amountMinor ?? 0n, count: r._count._all }));
     },
+    supplierSummaries: async (organizationId, filter, page) => {
+      const c = page.cursor;
+      // Live expenses grouped by vendor, from the [organizationId, vendorId] index; the keyset is on the grouped pair.
+      const rows = await this.prisma.$queryRaw<Array<{ vendorId: string; name: string; expenseCount: number; lastOccurredOn: string }>>`
+        SELECT e."vendorId"::text AS "vendorId", v."canonicalName" AS "name", count(*)::int AS "expenseCount", max(e."occurredOn") AS "lastOccurredOn"
+        FROM "expenses" e
+        JOIN "vendors" v ON v."id" = e."vendorId"
+        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."vendorId" IS NOT NULL
+          ${filter.createdByUserId ? Prisma.sql`AND e."createdByUserId" = ${filter.createdByUserId}::uuid` : Prisma.empty}
+          ${filter.withReceipt ? Prisma.sql`AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)` : Prisma.empty}
+          ${page.nameKey ? Prisma.sql`AND EXISTS (SELECT 1 FROM "vendor_names" n WHERE n."vendorId" = v."id" AND n."nameKey" LIKE ${`%${escapeLike(page.nameKey)}%`} ESCAPE '\\')` : Prisma.empty}
+        GROUP BY e."vendorId", v."canonicalName"
+        ${c ? Prisma.sql`HAVING (max(e."occurredOn"), e."vendorId") < (${c.lastOccurredOn}, ${c.vendorId}::uuid)` : Prisma.empty}
+        ORDER BY max(e."occurredOn") DESC, e."vendorId" DESC
+        LIMIT ${page.limit + 1}`;
+      const items = rows.slice(0, page.limit);
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { lastOccurredOn: last.lastOccurredOn, vendorId: last.vendorId } : null };
+    },
     countsByCategory: async (organizationId, filter) => {
       const rows = await this.prisma.expense.groupBy({
         by: ['categoryId'],

@@ -491,6 +491,8 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'expenses' },
     totalsByCurrency: { read: 'expenses' },
     countsByCategory: { read: 'expenses' },
+    // MUT-1990: the Suppliers list, narrowed like the totals (a submitter's own rows, an accountant's receipted ones).
+    supplierSummaries: { read: 'expenses' },
     // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
     vendorFilingsBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
@@ -1477,6 +1479,7 @@ export function accountantExpenseView(repo: string, method: string, args: readon
     case 'expenses.list':
     case 'expenses.totalsByCurrency':
     case 'expenses.countsByCategory':
+    case 'expenses.supplierSummaries':
       return withArg(1, { withReceipt: true });
     case 'expenses.getById':
       return [args[0], args[1], { ...(args[2] as object | undefined), withReceipt: true }];

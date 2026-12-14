@@ -288,6 +288,7 @@ import type {
   UpdatePaymentAccountPatch,
   ExpenseCursor,
   ExpenseFilter,
+  SupplierSummary,
   ExpenseReceiptRecord,
   ExpenseReceiptRepository,
   ReceiptReadStatus,
@@ -6636,6 +6637,28 @@ export class MemoryLedgerStore implements LedgerStore {
         totals.set(e.currency, { ...t, totalMinor: t.totalMinor + e.amountMinor, count: t.count + 1 });
       }
       return [...totals.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1));
+    },
+    supplierSummaries: async (organizationId, filter: ExpenseFilter, page) => {
+      const groups = new Map<string, { count: number; last: string }>();
+      for (const e of this.exps.values()) {
+        if (e.organizationId !== organizationId || e.deletedAt || !e.vendorId || !matchesExpense(e, filter) || !this.inReceiptFilter(e, filter)) continue;
+        const g = groups.get(e.vendorId);
+        groups.set(e.vendorId, { count: (g?.count ?? 0) + 1, last: g && g.last > e.occurredOn ? g.last : e.occurredOn });
+      }
+      const summaries: SupplierSummary[] = [];
+      for (const [vendorId, g] of groups) {
+        const vendor = this.vendorMap.get(vendorId);
+        if (!vendor) continue;
+        if (page.nameKey && ![...this.vendorNames.values()].some((n) => n.vendorId === vendorId && n.nameKey.includes(page.nameKey!))) continue;
+        summaries.push({ vendorId, name: vendor.canonicalName, expenseCount: g.count, lastOccurredOn: g.last });
+      }
+      // Newest last date first, ties by vendor id descending (Postgres compares the uuid text the same way).
+      summaries.sort((a, b) => (a.lastOccurredOn === b.lastOccurredOn ? (a.vendorId < b.vendorId ? 1 : -1) : a.lastOccurredOn < b.lastOccurredOn ? 1 : -1));
+      const c = page.cursor;
+      const after = c ? summaries.filter((s) => s.lastOccurredOn < c.lastOccurredOn || (s.lastOccurredOn === c.lastOccurredOn && s.vendorId < c.vendorId)) : summaries;
+      const items = after.slice(0, page.limit);
+      const last = items[items.length - 1];
+      return { items, nextCursor: after.length > page.limit && last ? { lastOccurredOn: last.lastOccurredOn, vendorId: last.vendorId } : null };
     },
     countsByCategory: async (organizationId, filter: ExpenseFilter) => {
       const counts: Record<string, number> = {};

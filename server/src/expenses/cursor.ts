@@ -1,6 +1,6 @@
 import { isIsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
-import type { ExpenseCursor } from '../repositories/ports.js';
+import type { ExpenseCursor, SupplierCursor } from '../repositories/ports.js';
 
 /**
  * Keyset cursor for the expense ledger, newest first by (occurredOn, id) —
@@ -27,4 +27,24 @@ export function decodeExpenseCursor(encoded: string): ExpenseCursor {
 
 function invalidCursor(): ApiError {
   return new ApiError('VALIDATION_FAILED', 'cursor is not a cursor this API issued', { field: 'cursor' });
+}
+
+/**
+ * MUT-1990: the Suppliers list's keyset, newest last expense date first then vendor id. Its own envelope keys (`l`, `v`),
+ * so an expenses cursor is refused here, not misread.
+ */
+export function encodeSupplierCursor(cursor: SupplierCursor): string {
+  return Buffer.from(JSON.stringify({ l: cursor.lastOccurredOn, v: cursor.vendorId }), 'utf8').toString('base64url');
+}
+
+export function decodeSupplierCursor(encoded: string): SupplierCursor {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    throw invalidCursor();
+  }
+  const { l, v } = (parsed && typeof parsed === 'object' ? parsed : {}) as { l?: unknown; v?: unknown };
+  if (typeof l !== 'string' || !isIsoDate(l) || typeof v !== 'string' || !UUID_RE.test(v)) throw invalidCursor();
+  return { lastOccurredOn: l, vendorId: v };
 }
