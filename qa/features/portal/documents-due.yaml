@@ -17,3 +17,16 @@ features:
     expect:
       - The row shows Issue and no reason line, and its amount reads in dollars
       - The drawer opens with the client and the 4,250.00 line, and its totals read Total (USD)
+  - id: issue-all-missing-number
+    title: Issue all for a business client without its number asks for it in the confirm
+    tier: secondary
+    tickets: [MUT-1855]
+    steps:
+      - With tax details required on, open Documents › To issue for a business client with no number and two tax documents due
+      - Choose Issue all for the client
+      - Choose Issue with the number field empty
+      - Type a valid number and choose Issue
+    expect:
+      - The group carries "Needs the number" and its confirm holds the number field
+      - The empty field is refused with "Enter the number." and nothing is issued
+      - The number is saved and both documents are issued

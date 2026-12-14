@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
-import { Select } from '../../../components/ui/Input';
+import { Input, Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { ApiError, type Currency, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
+import { ApiError, apiErrorReason, type Currency, type Customer, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
 import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../../components/AttachExternalInvoiceDrawer';
 import { WaysToAttach } from '../../components/documentFirst/WaysToAttach';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
@@ -15,6 +15,10 @@ import { useToast } from '../../components/Toast';
 import { useDocumentsDue, useIssueDue, useMarkNotForInvoice, type DueView } from '../../data/documentsDueQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory } from '../../data/queries';
+import { useUpdateCustomer } from '../../data/customerQueries';
+import { homeCountryOf, useIssuingRules } from '../../data/issuingRules';
+import { trackCustomerSaved } from '../../analytics/customerSaved';
+import { useMeOrNull } from '../../session/me';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { useCanIssue } from '../../data/issuingAccess';
@@ -59,6 +63,14 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
   const writable = useCanIssue(profile);
+  // MUT-1855 (MUT-1853, A): with tax details required, a business client without its number can't be issued a tax document.
+  const taxDetailsRequired = useMeOrNull()?.user.features.includes('tax_details_required') === true;
+  const home = homeCountryOf(useIssuingRules(profile.id, taxDetailsRequired).data);
+  const missingNumber = (g: Group): Customer | null => {
+    const c = taxDetailsRequired && g.customerId ? names.data?.get(g.customerId) : undefined;
+    if (!c || c.kind !== 'BUSINESS' || c.taxId || (c.country && c.country !== home)) return null;
+    return g.items.some((i) => i.issuable && (i.kind === 'TAX_INVOICE' || i.kind === 'TAX_INVOICE_RECEIPT')) ? c : null;
+  };
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
   const groups: Group[] = useMemo(() => {
@@ -220,6 +232,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
               <div className="hp-due-group-head">
                 {writable && <input type="checkbox" className="hp-due-check" checked={allOn} onChange={(e) => toggleGroup(g, e.target.checked)} aria-label={t('hosted.documentsDue.selectGroup', { client: nameOf(g.customerId) })} />}
                 <h3 dir="auto">{nameOf(g.customerId)}</h3>
+                {view === 'to-issue' && !elsewhere && missingNumber(g) && <Badge variant="neutral">{t('hosted.documentsDue.needsNumber')}</Badge>}
                 {writable && !elsewhere && view === 'to-issue' && issuable > 0 && groupConfirm !== gKey && (
                   <Button size="sm" onClick={() => setGroupConfirm(gKey)} data-testid={`due-issue-all-${gKey}`}>
                     {issuable < g.items.length ? `${t('hosted.documentsDue.issueAll')} · ${issuable}` : t('hosted.documentsDue.issueAll')}
@@ -227,11 +240,11 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                 )}
               </div>
               {groupConfirm === gKey && (
-                <InPlaceConfirm
-                  variant="primary"
+                <IssueAllConfirm
+                  profileId={profile.id}
+                  customer={missingNumber(g)}
                   message={tp('hosted.documentsDue.issueAllConfirm', issuable, { client: nameOf(g.customerId) })}
-                  cancelLabel={t('hosted.documentsDue.cancel')}
-                  confirmLabel={tp('hosted.documentsDue.issueN', issuable)}
+                  count={issuable}
                   busy={issueAll.isPending}
                   onCancel={() => setGroupConfirm(null)}
                   onConfirm={() => runIssueAll(g)}
@@ -345,4 +358,68 @@ function issueSummary(result: IssueDueResult, tp: ReturnType<typeof useTp>, clie
     if (refused) parts.push(tp('hosted.documentsDue.refusedN', refused));
   }
   return parts.join(' ');
+}
+
+/**
+ * MUT-1855 (MUT-1853 A): Issue all's in-place confirm. For a business client without its number it holds the number field;
+ * Issue saves the number first (PATCH with If-Match), then issues the group. Errors sit on the field.
+ */
+function IssueAllConfirm({ profileId, customer, message, count, busy, onCancel, onConfirm }: { profileId: string; customer: Customer | null; message: string; count: number; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  const update = useUpdateCustomer(profileId, customer?.id ?? '');
+  const [number, setNumber] = useState('');
+  const [empty, setEmpty] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (customer) void trackPortal('customer_tax_id_required_shown', { place: 'issue_all', reason: 'tax_document' });
+  }, [customer?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per confirm opened
+  const reason = update.error instanceof ApiError ? apiErrorReason(update.error) : undefined;
+  const conflict = update.error instanceof ApiError && update.error.status === 409;
+  const error = empty || reason === 'TAX_ID_REQUIRED' ? t('hosted.client.business.taxIdRequired') : reason === 'TAX_ID_INVALID' ? t('hosted.client.business.invalid') : undefined;
+  const confirm = () => {
+    if (!customer) return onConfirm();
+    if (!number.trim()) {
+      setEmpty(true);
+      return ref.current?.focus();
+    }
+    update.mutate(
+      { version: customer.version, body: { taxId: number.trim() } },
+      {
+        onSuccess: () => {
+          trackCustomerSaved({ kind: 'BUSINESS', created: false, hasContact: !!customer.contactName, hasEmail: !!customer.email, where: 'issue_all', numberAdded: true });
+          onConfirm();
+        },
+        onError: () => ref.current?.focus(),
+      },
+    );
+  };
+  return (
+    <InPlaceConfirm variant="primary" message={message} cancelLabel={t('hosted.documentsDue.cancel')} confirmLabel={tp('hosted.documentsDue.issueN', count)} busy={busy || update.isPending} onCancel={onCancel} onConfirm={confirm}>
+      {customer && (
+        <>
+          <Input
+            ref={ref}
+            label={t('hosted.client.business.taxId')}
+            id={`hp-due-number-${customer.id}`}
+            value={number}
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={20}
+            autoFocus
+            onChange={(e) => {
+              setNumber(e.target.value);
+              setEmpty(false);
+              update.reset();
+            }}
+            error={error}
+            data-testid="due-number"
+          />
+          {conflict && <p className="input-error-message" role="alert">{t('hosted.client.business.changedElsewhere')}</p>}
+          {update.isError && !conflict && !error && <p className="input-error-message" role="alert">{t('hosted.client.business.saveFailed')}</p>}
+        </>
+      )}
+    </InPlaceConfirm>
+  );
 }

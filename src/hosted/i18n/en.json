@@ -5306,6 +5306,7 @@
       "attach": "Attach",
       "notForInvoice": "Not for invoice",
       "back": "Back to invoice",
+      "needsNumber": "Needs the number",
       "issueAllConfirm": {
         "one": "Issue {count} document for {client}? Issuing is final.",
         "other": "Issue {count} documents for {client}? Issuing is final."
