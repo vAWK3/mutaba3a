@@ -79,6 +79,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/TakeCardPane.tsx': { auto: 1, ltr: 1 }, // the street and city, one shared input (D); the postal code (B)
   'src/hosted/pages/client-books/ClientBookBand.tsx': { auto: 3 }, // MUT-1728: the acting-for band's client and office names (D)
   'src/hosted/pages/client-books/ClientBookCustomers.tsx': { auto: 2, ltr: 1 }, // MUT-1777: the customer's name and email (D); the phone (B)
+  'src/hosted/pages/client-books/ClientHolds.tsx': { auto: 2, ltr: 1 }, // MUT-1952: the client's customer name and the Tax Authority's text (D); the total reads left to right
   'src/hosted/pages/client-books/ClientBookPage.tsx': { auto: 3 }, // owner and profile names (D); the month fields are DateField's (MUT-588)
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 4, ltr: 7 }, // owner and profile names (D); MUT-1552: the desk's manager name (D); MUT-762: the contact column's email and phones (B). MUT-1412: + the No., ID / Company no. and withholding cells (B). MUT-1730: + the fee amount cell (B)
   'src/hosted/pages/client-books/ClientContactDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-762: the client's and owner's names (D); email and phone (B)
@@ -118,6 +119,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 6, auto: 2 },
+  'src/hosted/components/issuing/IssueHelpPane.tsx': { auto: 3 }, // MUT-1952: the accountant's name and the person's own text (D)
+  'src/hosted/components/issuing/IssueRefusalBanner.tsx': { auto: 1, ltr: 1 }, // MUT-1952: the Tax Authority's own text (D); the request id is a Latin token
   'src/hosted/components/issuing/RateOverridePopover.tsx': { ltr: 1 }, // MUT-1868: the rate is typed digits
   'src/hosted/components/issuing/ShekelEquivalent.tsx': { auto: 1 }, // MUT-1868: the rate row mixes a word, digits and a date
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)

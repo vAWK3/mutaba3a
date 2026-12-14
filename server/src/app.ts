@@ -1257,7 +1257,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-1952 (ADR-560): the accountant decides on an issue the Tax Authority holds; the Tax Authority's token is read and refreshed beneath the guard.
-  app.route('/', clientAllocationHoldRoutes({ baseStore: deps.store, taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store: deps.store, alerts: securityAlerts } : null, accountantPlan, canUpgrade: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway) }));
+  const threadLimiters = { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) };
+  const dispatchThreadsSoon = (now: Date) =>
+    void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threads: accountantThreadsOn, threadEvents, now }).catch((err) =>
+      deps.logger.error({ err, event: 'accountant_message_dispatch_failed' }, 'accountant message dispatch failed'),
+    );
+  app.route(
+    '/',
+    clientAllocationHoldRoutes({
+      baseStore: deps.store,
+      taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store: deps.store, alerts: securityAlerts } : null,
+      accountantPlan,
+      canUpgrade: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway),
+      // The owner is told of the accountant's decision in their conversation, with a push, while the conversations are on.
+      ...(accountantThreadsOn ? { notify: { deps: { store, resolver: { store: deps.store, accountantPlan, pushEnabled: (deps.push ?? DISABLED_PUSH).enabled }, limiters: threadLimiters, events: threadEvents, logger: deps.logger }, dispatchSoon: dispatchThreadsSoon } } : {}),
+    }),
+  );
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
   app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
   // MUT-981 (epic MUT-977): sending and scheduling, the client's messages and mutes, the mail's mute doors and the minute job.
@@ -1285,13 +1300,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       baseStore: deps.store,
       accountantPlan,
       push: deps.push ?? DISABLED_PUSH,
-      limiters: { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) },
+      limiters: threadLimiters,
       events: threadEvents,
       logger: deps.logger,
-      dispatchSoon: (now) =>
-        void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threads: accountantThreadsOn, threadEvents, now }).catch((err) =>
-          deps.logger.error({ err, event: 'accountant_message_dispatch_failed' }, 'accountant message dispatch failed'),
-        ),
+      dispatchSoon: dispatchThreadsSoon,
     }),
   );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.

@@ -20,7 +20,9 @@ const enc = encodeURIComponent;
 export const conversationsApi = {
   list: (profileId: string, signal?: AbortSignal) => request<ConversationList>('GET', '/v1/threads', { query: { profileId, limit: 50 }, signal }),
   get: (id: string, signal?: AbortSignal) => request<Conversation>('GET', `/v1/threads/${enc(id)}`, { signal }),
-  write: (id: string, body: string, idempotencyKey: string) => request<WriteAnswer>('POST', `/v1/threads/${enc(id)}/messages`, { body: { body }, idempotencyKey }),
+  /** MUT-1952: `help` marks an Ask for help on a refused issue: the accountant's push is urgent (ADR-559). */
+  write: (id: string, body: string, idempotencyKey: string, help?: Schemas['AskForHelp']) =>
+    request<WriteAnswer>('POST', `/v1/threads/${enc(id)}/messages`, { body: { body, ...(help ? { help } : {}) }, idempotencyKey }),
   seen: (id: string) => request<void>('POST', `/v1/threads/${enc(id)}/seen`),
   /** MUT-1732: the client starts (or gets) the conversation with the accountant of this grant. */
   start: (profileId: string, grantId: string, idempotencyKey: string) => request<Conversation>('POST', '/v1/threads', { body: { profileId, grantId }, idempotencyKey }),

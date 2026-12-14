@@ -17,6 +17,11 @@ paths:
   - src/hosted/data/useTaxDetailsCard.ts
   - src/hosted/data/taxDetailsGap.ts
   - src/hosted/data/issueRefusals.ts
+  - src/hosted/data/issueHelp.ts
+  - src/hosted/data/allocationHolds.ts
+  - src/hosted/pages/client-books/ClientHolds.tsx
+  - src/hosted/support/contextPack.ts
+  - src/hosted/conversations/conversationsApi.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -126,5 +131,62 @@ features:
       - Choose Issue the tax invoice and the server refuses it (422)
       - Read the line
     expect:
-      - A line in the drawer says the document could not be issued, it is scrolled into view and holds focus (a screen reader reads it)
+      - A line in the drawer says the Tax Authority refused the allocation number, it is scrolled into view and holds focus (a screen reader reads it)
       - The client, the lines and the price are still in the drawer, and Issue the tax invoice can be pressed again
+  - id: refusal-held-choices
+    title: A held allocation number offers Cancel and a number by hand, never Issue without a number, and the Tax Authority's own text is collapsed
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Open To issue, choose Issue on an owed and issue it; the Tax Authority holds the number
+      - Open Show original error
+      - Choose Enter a number by hand
+      - Choose Cancel the invoice and confirm
+    expect:
+      - The line says the Tax Authority put the allocation number on hold and nothing was issued
+      - The banner offers Cancel the invoice and Enter a number by hand; Issue without a number is not offered
+      - The original error is collapsed until opened, then shows the Tax Authority's own text
+      - The manual number field shows; the cancel is sent once with the held key and CANCEL, after the confirm
+  - id: refusal-held-approved
+    title: After the accountant approves, one tap and one confirm send the issue again without a number
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Issue an owed; the number is held and the accountant had approved issuing without it
+      - Choose Issue without a number, then confirm
+    expect:
+      - The line says the accountant approved issuing the held invoice without a number
+      - The issue is sent again with a new key and withoutAllocation.heldKey
+  - id: ask-help-support
+    title: Ask for help with no accountant opens a support ticket with the error code and the request id, only on the tap
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Issue an owed while the Tax Authority is down (502)
+      - Choose Ask for help and read the message
+      - Choose Send
+    expect:
+      - The line says the Tax Authority is not answering and nothing was issued, with the reference shown
+      - The message holds the code and the reference and nothing is sent before Send
+      - One support ticket is sent with category tax_authority and the error code and request id in its context
+  - id: ask-help-accountant
+    title: Ask the accountant on a held number sends a help message with the code and the request id to the conversation
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Issue an owed; the number is held and the profile has an accountant
+      - Choose Ask the accountant and read the message
+      - Choose Send
+    expect:
+      - The pane says To your accountant, with an editable message holding the code, and nothing is sent before Send
+      - The conversation is started, then the message is sent with help {code, requestId}
+  - id: held-desk
+    title: The accountant's desk lists a client's held issues and sends the chosen decision after one confirm
+    tier: secondary
+    tickets: [MUT-1952]
+    steps:
+      - Open a client's book that has a held issue
+      - Choose Ask for a review and confirm
+    expect:
+      - The held invoice shows with its customer and the three choices, enabled for a writing grant
+      - The decision FURTHER_OBJECTION is sent once for the held key, after the confirm
