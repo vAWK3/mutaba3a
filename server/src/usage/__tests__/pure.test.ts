@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { limitsAt } from '../../billing/plan-limits.js';
-import { capOf, hardCapOf, levelOf, meterView, stockLimitOf, usageView } from '../caps.js';
+import { capOf, hardCapOf, levelOf, meterView, stockLimitOf, usageView, weekCapOf } from '../caps.js';
 import { assertDetail, DETAIL_VOCABULARY, doorOf, meterOf, USAGE_KINDS } from '../kinds.js';
 import { lastMonths, resetsOn, usageMonthOf } from '../month.js';
 import { BUCKET_UPPER_MS, bucketOf, p95Of } from '../route-buckets.js';
@@ -218,5 +218,30 @@ describe('retention (Basel 2026-11-25: events 13 months, counters 25, routes 90 
     const { pruneCutoffs } = await import('../retention.js');
     // 22:30 UTC on 30 Nov is 1 Dec in Jerusalem.
     expect(pruneCutoffs(new Date('2026-11-30T22:30:00Z'))).toEqual({ today: '2026-12-01', eventsMonth: '2025-12', countersMonth: '2024-12', routesDay: '2026-09-03' });
+  });
+});
+
+describe('MUT-1647: weekCapOf, the weekly hard cap beside the monthly one', () => {
+  it('is Starter 3 and each paid plan its own weekly value; Malafat reads Firm', () => {
+    expect(weekCapOf('starter', 'AI_READS')).toBe(3);
+    expect(weekCapOf('solo', 'AI_READS')).toBe(100);
+    expect(weekCapOf('malafat', 'AI_READS')).toBe(weekCapOf('firm', 'AI_READS'));
+    expect(weekCapOf('accountant', 'AI_READS')).toBe(2000);
+  });
+
+  it('is null with no plan row (none, legacy Freelancer) and for every meter without a weekly field', () => {
+    expect(weekCapOf('none', 'AI_READS')).toBeNull();
+    expect(weekCapOf('freelancer', 'AI_READS')).toBeNull();
+    for (const meter of ['DOCUMENTS', 'SCANS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES', 'DOC_SMS'] as const) expect(weekCapOf('starter', meter)).toBeNull();
+  });
+
+  it('follows the operator table', () => {
+    const table = limitsAt([], new Date('2026-12-14T00:00:00Z'));
+    expect(weekCapOf('starter', 'AI_READS', { ...table, starter: { ...table.starter, aiReadsPerWeek: 5 } })).toBe(5);
+  });
+
+  it('Starter reads: a monthly cap of 18 beside the weekly 3, and the gift never lifts AI reads', () => {
+    expect(hardCapOf('starter', 'AI_READS')).toBe(18);
+    expect(hardCapOf('starter', 'AI_READS', { paidHardCaps: true, giftMeter: 'SCANS', giftAvailable: true })).toBe(18);
   });
 });

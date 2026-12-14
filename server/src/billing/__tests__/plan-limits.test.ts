@@ -113,8 +113,46 @@ describe('validateTable', () => {
     expect(validateTable(tableWith({}))).toEqual([]);
   });
 
+  it('MUT-1647: Starter may read with AI (the starter-ai-reads rule is gone): 3 a week, 18 a month in the code table', () => {
+    expect(PLAN_LIMITS.starter.aiReadsPerWeek).toBe(3);
+    expect(PLAN_LIMITS.starter.aiReadsPerMonth).toBe(18);
+    for (const plan of ['solo', 'business', 'firm', 'accountant'] as const) expect(PLAN_LIMITS[plan].aiReadsPerWeek).toBe(PLAN_LIMITS[plan].aiReadsPerMonth);
+    expect(validateTable(tableWith({ starter: { aiReadsPerMonth: 30 } }))).not.toContainEqual(expect.objectContaining({ reason: 'starter-ai-reads' }));
+  });
+
+  it('MUT-1647: a week above its month is refused on any plan (ai-week-over-month)', () => {
+    expect(validateTable(tableWith({ solo: { aiReadsPerWeek: 101 } }))).toContainEqual({ plan: 'solo', field: 'aiReadsPerWeek', reason: 'ai-week-over-month' });
+    expect(validateTable(tableWith({ starter: { aiReadsPerWeek: 19 } }))).toContainEqual({ plan: 'starter', field: 'aiReadsPerWeek', reason: 'ai-week-over-month' });
+    expect(validateTable(tableWith({ starter: { aiReadsPerWeek: 18 } }))).not.toContainEqual(expect.objectContaining({ reason: 'ai-week-over-month' }));
+  });
+
+  it('MUT-1647: the weekly value is non-decreasing up the plans like every field', () => {
+    expect(validateTable(tableWith({ solo: { aiReadsPerWeek: 2 } }))).toContainEqual({ plan: 'solo', field: 'aiReadsPerWeek', reason: 'order' });
+  });
+
   it('keeps Starter partners at 0', () => {
     expect(validateTable(tableWith({ starter: { partners: 1 } }))).toContainEqual(expect.objectContaining({ plan: 'starter', field: 'partners', reason: 'starter-partners' }));
+  });
+});
+
+describe('MUT-1647: the weekly AI-read limit as plan data (MUT-949)', () => {
+  it('has no stored row: the code value 3 for Starter', () => {
+    expect(limitsAt([], NOW).starter.aiReadsPerWeek).toBe(3);
+  });
+
+  it('raising Starter 3 to 5 is effective now', () => {
+    const out = planLimitChange([], tableWith({ starter: { aiReadsPerWeek: 5 } }), NOW);
+    expect(out.changes).toEqual([{ plan: 'starter', field: 'aiReadsPerWeek', value: 5, previousValue: 3, effectiveFrom: NOW }]);
+  });
+
+  it('lowering Starter 3 to 2 waits for the 1st of next month (Asia/Jerusalem)', () => {
+    const out = planLimitChange([], tableWith({ starter: { aiReadsPerWeek: 2 } }), NOW);
+    expect(out.changes).toEqual([{ plan: 'starter', field: 'aiReadsPerWeek', value: 2, previousValue: 3, effectiveFrom: NEXT_MONTH }]);
+  });
+
+  it('lowering a month under its unchanged week is refused', () => {
+    expect(() => planLimitChange([], tableWith({ solo: { aiReadsPerMonth: 60 } }), NOW)).toThrow(PlanLimitsInvalid);
+    expect(() => planLimitChange([], tableWith({ solo: { aiReadsPerMonth: 60, aiReadsPerWeek: 60 } }), NOW)).not.toThrow();
   });
 });
 

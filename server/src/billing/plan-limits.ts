@@ -15,7 +15,7 @@ export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant
 /** MUT-959: the plans the website lists (GET /v1/plans): every limited plan but the Accountant plan, which is offered only to approved accountants. */
 export const PUBLIC_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
-export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees'] as const satisfies readonly LimitField[];
+export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees'] as const satisfies readonly LimitField[];
 
 /** A sanity ceiling on any one limit. */
 export const LIMIT_MAX = 1_000_000;
@@ -76,6 +76,7 @@ function build(valueOf: (plan: LimitedPlan, field: LimitField) => number): Limit
       documentsPerMonth: valueOf(plan, 'documentsPerMonth'),
       scansPerMonth: valueOf(plan, 'scansPerMonth'),
       aiReadsPerMonth: valueOf(plan, 'aiReadsPerMonth'),
+      aiReadsPerWeek: valueOf(plan, 'aiReadsPerWeek'),
       employees: valueOf(plan, 'employees'),
       members: valueOf(plan, 'members'),
       emailReceiptsPerMonth: valueOf(plan, 'emailReceiptsPerMonth'),
@@ -119,14 +120,15 @@ export function applyPatch(table: LimitsTable, patch: PlanLimitsPatch): LimitsTa
 export interface LimitProblem {
   plan: LimitedPlan;
   field: LimitField;
-  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads' | 'starter-email-receipts';
+  reason: 'range' | 'order' | 'starter-partners' | 'ai-week-over-month' | 'starter-email-receipts';
 }
 
-const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 0, documentSmsPerMonth: 0, members: 0, employees: 0 };
+const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, aiReadsPerWeek: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 0, documentSmsPerMonth: 0, members: 0, employees: 0 };
 
 /**
- * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no partners
- * and (MUT-1013, Basel 2026-12-02: paid plans only) no AI reads.
+ * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no
+ * partners, and on every plan a week's AI reads never above the month's (MUT-1647: Starter reads now, 3 a week; the
+ * MUT-1013 rule that kept Starter at 0 is gone).
  */
 export function validateTable(table: LimitsTable): LimitProblem[] {
   const problems: LimitProblem[] = [];
@@ -139,7 +141,9 @@ export function validateTable(table: LimitsTable): LimitProblem[] {
     });
   }
   if (table.starter.partners !== 0) problems.push({ plan: 'starter', field: 'partners', reason: 'starter-partners' });
-  if (table.starter.aiReadsPerMonth !== 0) problems.push({ plan: 'starter', field: 'aiReadsPerMonth', reason: 'starter-ai-reads' });
+  for (const plan of LIMITED_PLANS) {
+    if (table[plan].aiReadsPerWeek > table[plan].aiReadsPerMonth) problems.push({ plan, field: 'aiReadsPerWeek', reason: 'ai-week-over-month' });
+  }
   // MUT-1072 (Basel, 2026-12-02): Starter gets the settings row and See plans, never emailed receipts.
   if (table.starter.emailReceiptsPerMonth !== 0) problems.push({ plan: 'starter', field: 'emailReceiptsPerMonth', reason: 'starter-email-receipts' });
   return problems;
