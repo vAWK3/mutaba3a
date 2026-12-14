@@ -1,3 +1,5 @@
+// MUT-1950: first, so the local flag layers are in process.env before anything reads it (dev and local QA only).
+import { flagStartupLine } from './env/bootstrap.js';
 import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
@@ -81,6 +83,7 @@ import { pruneSecurity } from './security/attack-alerts.js';
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
 const logger = createLogger(config.LOG_LEVEL);
+if (flagStartupLine) logger.info(flagStartupLine);
 // MUT-148 (ADR-091): first, so a crash while wiring the rest is reported too.
 // ADR-236: only a production API reports (never the dev server or the local API release-QA drives), unless SENTRY_ENABLED says otherwise.
 const sentryEnabled = serverSentryEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(SENTRY_ENABLED_FLAG, config.SENTRY_ENABLED), dsn: config.SENTRY_DSN });

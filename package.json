@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
     "dev:web": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite --mode web",
-    "dev:hosted": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite --mode hosted",
+    "dev:hosted": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} node --env-file-if-exists=server/.env.prod-flags node_modules/vite/bin/vite.js --mode hosted",
     "build": "tsc -b && vite build",
     "build:web": "tsc -b && vite build --mode web && tsx scripts/prerender-web.mjs",
     "seo:report": "node scripts/search-console-report.mjs",
