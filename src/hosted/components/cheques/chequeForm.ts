@@ -360,3 +360,23 @@ export function billsForCheque(bills: readonly Bill[], payee: string, currency: 
     .filter((bill) => bill.currency === currency && bill.status === 'OPEN' && (name === '' || samePayee(name, bill.vendor)))
     .sort((a, b) => a.issueDate.localeCompare(b.issueDate) || a.dueDate.localeCompare(b.dueDate));
 }
+
+/** MUT-1647: a photo reading left a required field empty (the AI reading ask's review line shows on such a cheque). */
+export function chequeReadGap(draft: ChequeDraft): boolean {
+  return draft.source === 'scan' && !draft.failed && REQUIRED_CHEQUE_FIELDS.some((field) => !draft.read.includes(field) && draft[field] === '');
+}
+
+/**
+ * MUT-1647: the same photo read again (with AI reading now on) fills only what is still empty: whatever the person typed
+ * or changed meanwhile stays. A field it fills is marked read, and open while the reader is unsure of it.
+ */
+export function fillFromReread(current: ChequeDraft, fresh: ChequeDraft): ChequeDraft {
+  const next: ChequeDraft = { ...current, read: [...current.read], unsure: current.unsure.filter((field) => !(current[field] === '' && fresh[field] !== '')) };
+  for (const field of CHEQUE_FIELDS) {
+    if (current[field] !== '' || fresh[field] === '') continue;
+    next[field] = fresh[field];
+    if (!next.read.includes(field)) next.read.push(field);
+    if (fresh.unsure.includes(field)) next.unsure.push(field);
+  }
+  return next;
+}

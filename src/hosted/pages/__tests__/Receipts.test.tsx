@@ -841,7 +841,8 @@ describe('AI reading in the review (MUT-1011)', () => {
   const OFFER = 'Fill the gaps with AI';
   const ai = <T,>(value: T, confidence = 0.9) => ({ value, source: 'ai' as const, confidence });
   const ocr = <T,>(value: T, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
-  const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
+  /** MUT-1647: the review line is approach (b): shown while the ask due is `review`. */
+  const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, ask: 'review', missedCount: 0, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01', window: 'month' }, ...over });
   /** MUT-1253: the `receipt_ai` agreement, said yes to unless a test says otherwise. */
   const AGREED = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
   const aiMe =
@@ -870,7 +871,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     });
     const offer = await screen.findByRole('group', { name: OFFER });
     fireEvent.click(within(offer).getByRole('button', { name: 'Read' }));
-    await waitFor(() => expect(body).toEqual({ on: true, readFirst: R1 }));
+    await waitFor(() => expect(body).toEqual({ on: true, at: 'prompt', approach: 'review', readFirst: R1 }));
     await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
     expect(await screen.findByText('Reading the receipt…')).toBeInTheDocument();
     expect(api.count('PUT /v1/me/receipt-ai')).toBe(1);
@@ -899,7 +900,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     await waitFor(() =>
       expect(sent).toEqual([
         ['agreement', { version: 2, choice: 'yes', source: 'prompt', surface: 'portal' }],
-        ['ai', { on: true, readFirst: R1 }],
+        ['ai', { on: true, at: 'prompt', approach: 'review', readFirst: R1 }],
       ]),
     );
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull());
@@ -917,27 +918,54 @@ describe('AI reading in the review (MUT-1011)', () => {
     expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(0);
   });
 
-  it('Not now answers once and hides the offer', async () => {
+  it('MUT-1647: Not now spends the review ask once and hides the line', async () => {
+    let sent: unknown = null;
     const { api } = portal(`${BASE}/${R1}`, {
       receipts: [receipt(R1, { suggested: gap })],
-      routes: { 'GET /v1/me': aiMe(aiState()), 'POST /v1/me/receipt-ai/offer-dismissed': () => ok(aiState({ offer: false })) },
+      routes: {
+        'GET /v1/me': aiMe(aiState()),
+        'POST /v1/me/prompts/receiptAi/answer': ({ body }) => {
+          sent = body;
+          return ok({ timesShown: 2, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: true });
+        },
+      },
     });
     const offer = await screen.findByRole('group', { name: OFFER });
     fireEvent.click(within(offer).getByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
-    expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(1);
+    expect(sent).toEqual({ answer: 'later', approach: 'review' });
+    expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(0);
     expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
   });
 
   it.each([
-    ['the server says no offer (answered, on, at the cap)', aiState({ offer: false }), gap],
-    ['Starter: AI is not available', aiState({ available: false, offer: false }), gap],
+    ['PT8: the ask due is not review (start, home, or none: answered, on, at the cap)', aiState({ offer: false, ask: 'home' }), gap],
+    ['PT8: no ask due', aiState({ offer: false, ask: null }), gap],
+    ['AI is not available', aiState({ available: false, offer: false, ask: null }), gap],
     ['no receiptAi in /v1/me', null, gap],
     ['OCR read everything with a confident total', aiState(), { ...gap, vendorName: ocr('Cafe') }],
   ])('no offer when %s', async (_label, receiptAi, suggestion) => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: suggestion })], routes: { 'GET /v1/me': aiMe(receiptAi) } });
     await screen.findByLabelText(/Amount/);
     expect(screen.queryByRole('group', { name: OFFER })).toBeNull();
+  });
+
+  it('PT14 (MUT-1647): the reads ran out (aiSkipped limit) for a Starter owner: one quiet line with the reset weekday and See plans, no review ask', async () => {
+    const starterMe = () =>
+      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false, business: false, role: 'OWNER' })]), plan: { current: 'starter', businesses: null, soloTrialOffer: null }, consents: [AGREED], receiptAi: aiState({ on: true, ask: null, offer: false, cap: { used: 3, limit: 3, level: 'at_cap', resetsOn: '2026-12-20', window: 'week' } }) });
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: gap, aiSkipped: 'limit' })], routes: { 'GET /v1/me': starterMe } });
+    const line = await screen.findByTestId('receipt-ai-limit');
+    expect(line).toHaveTextContent(/This week's AI reads are used · Resets Sunday, December 20/);
+    expect(within(line).getByRole('button', { name: 'See plans' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: OFFER })).toBeNull();
+  });
+
+  it('PT15: the same line without See plans for someone who cannot upgrade', async () => {
+    const memberMe = () => ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false, business: false, role: 'SUBMITTER' })]), consents: [AGREED], receiptAi: aiState({ on: true, ask: null, offer: false }) });
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: gap, aiSkipped: 'limit' })], routes: { 'GET /v1/me': memberMe } });
+    const line = await screen.findByTestId('receipt-ai-limit');
+    expect(line).toHaveTextContent(/This month's AI reads are used · Resets/);
+    expect(within(line).queryByRole('button', { name: 'See plans' })).toBeNull();
   });
 
   it('no offer while the receipt is still being read', async () => {

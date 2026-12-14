@@ -11,13 +11,15 @@ import { ReceiptAiSwitchRow } from '../ReceiptAiSwitchRow';
 import he from '../../i18n/he.json';
 
 const api = vi.hoisted(() => ({ set: vi.fn(), answer: vi.fn() }));
+const analytics = vi.hoisted(() => ({ answered: vi.fn() }));
+vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackAiConsentAnswered: analytics.answered }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
   return { ...real, api: { ...real.api, setReceiptAi: api.set, answerConsent: api.answer } };
 });
 
 type ReceiptAi = NonNullable<Me['receiptAi']>;
-const state = (over: Partial<ReceiptAi> = {}): ReceiptAi => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
+const state = (over: Partial<ReceiptAi> = {}): ReceiptAi => ({ on: false, available: true, offer: true, ask: null, missedCount: 0, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01', window: 'month' }, ...over });
 
 /** The row reads the person from the cache, as the app does, so an answer written there re-renders it. */
 function Provided({ children }: { children: ReactNode }) {
@@ -49,6 +51,7 @@ beforeEach(() => {
   localStorage.clear();
   api.set.mockReset();
   api.answer.mockReset();
+  analytics.answered.mockReset();
 });
 
 /** MUT-1011: You › App's "Read receipts with AI" switch. */
@@ -61,7 +64,7 @@ describe('ReceiptAiSwitchRow', () => {
     await userEvent.click(toggle);
     expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
     expect(api.answer).not.toHaveBeenCalled();
-    expect(api.set).toHaveBeenCalledWith({ on: true });
+    expect(api.set).toHaveBeenCalledWith({ on: true, at: 'settings' });
     await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true'));
   });
 
@@ -71,7 +74,7 @@ describe('ReceiptAiSwitchRow', () => {
     const toggle = screen.getByRole('switch', { name: /Read receipts with AI/ });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(toggle);
-    expect(api.set).toHaveBeenCalledWith({ on: false });
+    expect(api.set).toHaveBeenCalledWith({ on: false, at: 'settings' });
     await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false'));
   });
 
@@ -111,7 +114,7 @@ describe('ReceiptAiSwitchRow', () => {
       expect(within(sheet).getByText(point)).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
     expect(api.answer).toHaveBeenCalledWith('receipt_ai', { version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
-    await waitFor(() => expect(api.set).toHaveBeenCalledWith({ on: true }));
+    await waitFor(() => expect(api.set).toHaveBeenCalledWith({ on: true, at: 'settings' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true'));
     expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
     expect(queryClient.getQueryData<Me>(ME_KEY)?.consents).toEqual([AGREED]);
@@ -132,7 +135,7 @@ describe('ReceiptAiSwitchRow', () => {
     wrap(state({ on: true, offer: false }), 'en', NEVER);
     await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
     expect(screen.queryByRole('complementary')).toBeNull();
-    expect(api.set).toHaveBeenCalledWith({ on: false });
+    expect(api.set).toHaveBeenCalledWith({ on: false, at: 'settings' });
   });
 
   it('MUT-1253: the server refusing for want of the agreement opens it again', async () => {
@@ -186,5 +189,22 @@ describe('ReceiptAiSwitchRow', () => {
     await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
     expect(await screen.findByRole('status')).toHaveTextContent("Couldn't save. Try again.");
     expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('PT12 (MUT-1647): a Starter person reads the week: «1 من 3 هذا الأسبوع», and at the limit the reset weekday', () => {
+    wrap(state({ on: true, offer: false, cap: { used: 1, limit: 3, level: 'ok', resetsOn: '2026-12-20', window: 'week' } }), 'ar');
+    expect(screen.getByText('1 من 3 هذا الأسبوع')).toBeInTheDocument();
+  });
+
+  it('PT12: at the weekly limit, the reset day is a weekday', () => {
+    wrap(state({ on: true, offer: false, cap: { used: 3, limit: 3, level: 'at_cap', resetsOn: '2026-12-20', window: 'week' } }));
+    expect(screen.getByText(/This week's AI reads are used · Resets Sunday/)).toBeInTheDocument();
+  });
+
+  it('PT13: off from the row says no from settings; on says yes', async () => {
+    api.set.mockResolvedValue(state({ on: false }));
+    wrap(state({ on: true, offer: false }));
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    await waitFor(() => expect(analytics.answered).toHaveBeenCalledWith('no', 'settings', 'none'));
   });
 });
