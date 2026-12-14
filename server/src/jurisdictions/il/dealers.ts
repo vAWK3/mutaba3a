@@ -12,7 +12,7 @@ import { dealerTypeOf } from '../../tax-identity/business-type.js';
 const EVERYTHING: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
 
 /**
- * MUT-1975 (ADR-567, Basel D-B7 2026-12-14): what a quote converts into. An exempt dealer issues no tax document, so its
+ * MUT-1975 (ADR-568, Basel D-B7 2026-12-14): what a quote converts into. An exempt dealer issues no tax document, so its
  * quote becomes a payment request or, paid on the spot, a receipt (N6: the recommended default, unconfirmed by Basel).
  */
 const REGISTERED_QUOTE_TARGETS: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];

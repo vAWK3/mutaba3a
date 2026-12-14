@@ -8110,7 +8110,7 @@ export interface IssuedDocumentRecord {
   requestKey: string;
   /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
   dueDate: IsoDate | null;
-  /** MUT-1975 (ADR-567): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
+  /** MUT-1975 (ADR-568): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
   validUntil?: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
   /**
@@ -8191,8 +8191,14 @@ export interface IssueDocumentInput {
   notes: string | null;
   /** 305 and 320: when the Owed falls due. */
   dueDate: IsoDate | null;
-  /** MUT-1975 (ADR-567): a quote's valid-until date (the route defaults it); absent or null on every other type. */
+  /** MUT-1975 (ADR-568): a quote's valid-until date (the route defaults it); absent or null on every other type. */
   validUntil?: IsoDate | null;
+  /**
+   * MUT-1975 (ADR-568): the quote this document converts, and the share it covers. The store locks the quote, re-derives
+   * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
+   * record after the document, in the same transaction. Absent: not a conversion.
+   */
+  fromQuote?: QuoteConversionInput | null;
   /** 330: the tax invoice or invoice-receipt it credits. */
   originalId: string | null;
   /**
@@ -8364,12 +8370,36 @@ export type IssueResult =
   | { kind: 'entry_not_found' }
   | { kind: 'entry_mismatch'; field: 'customer' | 'currency' | 'amount' }
   /** MUT-731 (ADR-284): the payer's plan has no documents left this month; nothing written, no number taken. */
-  | { kind: 'plan_limit'; used: number; cap: number };
+  | { kind: 'plan_limit'; used: number; cap: number }
+  /** MUT-1975: the quote is missing (or another profile's, or not a quote), cancelled, has nothing left, or moved since it was read (a FULL share). */
+  | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
+  /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
+  | { kind: 'quote_share_exceeds'; remainingMinor: bigint };
 
-/** MUT-1975 (ADR-567): what a quote's status is derived from (quote.ts `quoteFacts`). */
+/** MUT-1975 (ADR-568): what a quote's status is derived from (quote.ts `quoteFacts`). */
 export interface QuoteRows {
   cancellation: CancellationFacts | null;
   conversions: QuoteConversionView[];
+}
+
+/** MUT-1975: what the route hands the store for a conversion (the store re-derives the share under the quote's lock). */
+export interface QuoteConversionInput {
+  quoteId: string;
+  mode: QuoteShareMode;
+  percentBasisPoints: number | null;
+  /** AMOUNT only. */
+  amountMinor: bigint | null;
+  /** What the quote's live conversions covered when the route read it: a FULL share is refused (QUOTE_CHANGED) if it moved. */
+  expectedConvertedMinor: bigint;
+  amended: boolean;
+  outcome: QuoteOutcome;
+  note: string | null;
+}
+
+/** MUT-1975: a conversion as its issued document reads it: the record and the quote's number. */
+export interface FromQuoteView {
+  conversion: QuoteConversionRecord;
+  quoteNumber: number;
 }
 
 /** MUT-1975: how a conversion's share of the quote was chosen. */
@@ -8378,7 +8408,7 @@ export type QuoteShareMode = 'FULL' | 'PERCENT' | 'AMOUNT';
 export type QuoteOutcome = 'AS_QUOTED' | 'NEGOTIATED' | 'COUNTER_OFFER';
 
 /**
- * MUT-1975 (ADR-567): one conversion of a quote: insert-only (never changed or removed outside the profile purge), one
+ * MUT-1975 (ADR-568): one conversion of a quote: insert-only (never changed or removed outside the profile purge), one
  * per issued document, written in the issue's own transaction. It freezes the quote's totals, the share it covers and
  * what was issued, so the record reads the same whatever happens to either document later.
  */
@@ -8686,10 +8716,12 @@ export interface IssuingRepository {
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
   /**
-   * MUT-1975 (ADR-567): each quote's rows (its cancellation and its conversions, each with whether its share still
+   * MUT-1975 (ADR-568): each quote's rows (its cancellation and its conversions, each with whether its share still
    * stands), batched like `paymentRequestFacts`; `quoteFacts` (quote.ts) derives the status from them. Other ids are left out.
    */
   quoteRows(organizationId: string, documentIds: readonly string[]): Promise<Map<string, QuoteRows>>;
+  /** MUT-1975: for each document issued from a quote, its conversion and the quote's number. Other ids are left out. */
+  fromQuoteOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, FromQuoteView>>;
   /**
    * MUT-1641 (M3): the list's chip counts for `filter` (its `status` is ignored), numbers only. `notSent` narrows every
    * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.

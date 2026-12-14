@@ -153,7 +153,7 @@ export function issuedBoundsOf(range: PeriodRange): { from: string; to: string }
  */
 export async function collectIssued(store: LedgerStore, organizationId: string, range: PeriodRange, asOf: Date, lang: Lang): Promise<IssuedLine[]> {
   const { from, to } = issuedBoundsOf(range);
-  // MUT-1975 (ADR-567): a quote is no accounting document; the period pack holds none.
+  // MUT-1975 (ADR-568): a quote is no accounting document; the period pack holds none.
   const documents = (await store.issuing.inRange(organizationId, from, to)).filter((d) => d.issuedAt.getTime() <= asOf.getTime() && isStatutoryDocType(d.docType));
   return documents.map((document) => {
     const title = DOC_TYPE_TITLES[lang][document.docType];

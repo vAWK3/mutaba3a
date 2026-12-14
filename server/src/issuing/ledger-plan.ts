@@ -104,7 +104,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
     case 'RECEIPT':
       return { receivable: null, payments: received(input.appliesToDocumentId ? 'applies' : null), credit: null };
     case 'QUOTE':
-      // MUT-1975 (ADR-567): a quote is an offer: it posts no Owed and no Received. Its conversions post their own plans.
+      // MUT-1975 (ADR-568): a quote is an offer: it posts no Owed and no Received. Its conversions post their own plans.
       return { receivable: null, payments: [], credit: null };
     case 'CREDIT_NOTE':
       return {

@@ -12,7 +12,7 @@ export const IL_DOCUMENT_TYPES: JurisdictionPack['documentTypes'] = {
   CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
   RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false },
   PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-  // MUT-1975 (ADR-567): הצעת מחיר. The uniform file (1.31) has no type for it, so no code: never allocated, never in
+  // MUT-1975 (ADR-568): הצעת מחיר. The uniform file (1.31) has no type for it, so no code: never allocated, never in
   // VAT, PCN874, the uniform file or the journal. It shows VAT so the invoice it becomes matches.
   QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true },
 };

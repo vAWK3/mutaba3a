@@ -121,6 +121,12 @@ import type {
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   QuoteRows,
+  QuoteConversionInput,
+  QuoteConversionRecord,
+  QuoteConversionView,
+  QuoteOutcome,
+  QuoteShareMode,
+  FromQuoteView,
   AllocationGrantRecord,
   AllocationHoldRecord,
   IssuedDocumentClearanceRecord,
@@ -403,7 +409,7 @@ import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../i
 import type { ListSearch } from '../search/list-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
-import { quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
+import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2794,7 +2800,12 @@ export class PrismaLedgerStore implements LedgerStore {
           : [],
       ]);
       const deliveryOfCopy = new Map(deliveries.map((x) => [x.copyIndex, x]));
+      // MUT-1975: a quote's conversions; a converted document's quote.
+      const conversions = d.docType === 'QUOTE' ? ((await quoteRowsOf(this.prisma, organizationId, [d.id])).get(d.id)?.conversions ?? []) : [];
+      const from = d.docType === 'QUOTE' ? undefined : (await this.issuing.fromQuoteOf(organizationId, [d.id])).get(d.id);
       return documentEventsOf({
+        conversions: conversions.map((x) => ({ at: x.createdAt, createdByUserId: x.createdByUserId, docType: x.docType, number: x.number, coversMinor: x.coversMinor })),
+        fromQuote: from ? { at: from.conversion.createdAt, createdByUserId: from.conversion.createdByUserId, number: from.quoteNumber } : null,
         document: d,
         copies: copies.map((c) => {
           const delivery = deliveryOfCopy.get(c.copyIndex);
@@ -2808,6 +2819,16 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     quoteRows: async (organizationId, documentIds) => quoteRowsOf(this.prisma, organizationId, documentIds),
+    fromQuoteOf: async (organizationId, documentIds) => {
+      const out = new Map<string, FromQuoteView>();
+      if (documentIds.length === 0) return out;
+      const rows = await this.prisma.quoteConversion.findMany({ where: { organizationId, documentId: { in: [...documentIds] } } });
+      if (rows.length === 0) return out;
+      const quotes = await this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: rows.map((r) => r.quoteId) } }, select: { id: true, number: true } });
+      const numberOf = new Map(quotes.map((q) => [q.id, q.number]));
+      for (const r of rows) out.set(r.documentId, { conversion: toQuoteConversion(r), quoteNumber: numberOf.get(r.quoteId) ?? 0 });
+      return out;
+    },
     paymentRequestFacts: async (organizationId, documentIds) => {
       const out = new Map<string, PaymentRequestFacts>();
       if (documentIds.length === 0) return out;
@@ -9986,12 +10007,14 @@ async function withLines(db: Tx | PrismaClient, row: IssuedRow): Promise<IssuedD
 }
 
 /**
- * MUT-1975 (ADR-567): a quote's status on the `issued_document_states` view (alias `s`, documents `d`), as `quoteFacts`
+ * MUT-1975 (ADR-568): a quote's status on the `issued_document_states` view (alias `s`, documents `d`), as `quoteFacts`
  * (quote.ts) derives it; NULL on every other type. Expired compares the profile's today, as overdue does.
  */
 function quoteStatusSql(today: string): Prisma.Sql {
   return Prisma.sql`(CASE WHEN s."docType" <> 'QUOTE' THEN NULL
     WHEN s."quoteCancelled" THEN 'CANCELLED'
+    WHEN s."quoteConvertedMinor" >= d."grossMinor" THEN 'CONVERTED'
+    WHEN s."quoteConvertedMinor" > 0 THEN 'PARTLY_CONVERTED'
     WHEN s."validUntil" < ${today} THEN 'EXPIRED'
     ELSE 'OPEN' END)`;
 }
@@ -10000,17 +10023,40 @@ function quoteStatusSql(today: string): Prisma.Sql {
  * MUT-1975: each quote's cancellation and conversions, batched (one read per table). A share stands (N4) while its payment
  * request is not cancelled or its invoice not fully credited.
  */
-async function quoteRowsOf(db: Pick<PrismaClient, 'issuedDocument' | 'issuedDocumentCancellation'> | Tx, organizationId: string, documentIds: readonly string[]): Promise<Map<string, QuoteRows>> {
+async function quoteRowsOf(db: Pick<PrismaClient, 'issuedDocument' | 'issuedDocumentCancellation' | 'quoteConversion'> | Tx, organizationId: string, documentIds: readonly string[]): Promise<Map<string, QuoteRows>> {
   const out = new Map<string, QuoteRows>();
   if (documentIds.length === 0) return out;
   const quotes = await db.issuedDocument.findMany({ where: { organizationId, id: { in: [...documentIds] }, docType: 'QUOTE' }, select: { id: true } });
   if (quotes.length === 0) return out;
   const ids = quotes.map((q) => q.id);
-  const cancellations = await db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: ids } } });
+  const [cancellations, conversions] = await Promise.all([
+    db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: ids } } }),
+    db.quoteConversion.findMany({ where: { organizationId, quoteId: { in: ids } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+  ]);
+  // The documents the shares were issued as, their cancellations and their credit notes: one read each.
+  const targetIds = conversions.map((c) => c.documentId);
+  const [targets, targetCancellations, notes] = targetIds.length
+    ? await Promise.all([
+        db.issuedDocument.findMany({ where: { organizationId, id: { in: targetIds } }, select: { id: true, docType: true, number: true, grossMinor: true } }),
+        db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: targetIds } }, select: { documentId: true } }),
+        db.issuedDocument.findMany({ where: { organizationId, docType: 'CREDIT_NOTE', originalId: { in: targetIds } }, select: { originalId: true, grossMinor: true } }),
+      ])
+    : [[], [], []];
+  const targetById = new Map(targets.map((t) => [t.id, t]));
+  const cancelledTargets = new Set(targetCancellations.map((c) => c.documentId));
+  const credited = new Map<string, bigint>();
+  for (const n of notes) if (n.originalId) credited.set(n.originalId, (credited.get(n.originalId) ?? 0n) + n.grossMinor);
   const byDoc = new Map(cancellations.map((c) => [c.documentId, c]));
   for (const id of ids) {
     const c = byDoc.get(id);
-    out.set(id, { cancellation: c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null, conversions: [] });
+    const views = conversions.filter((x) => x.quoteId === id).flatMap((x): QuoteConversionView[] => {
+      const t = targetById.get(x.documentId);
+      if (!t) return [];
+      // N4: a payment request's share stands until it is cancelled; an invoice's until credit notes cover its gross.
+      const live = t.docType === 'PAYMENT_REQUEST' ? !cancelledTargets.has(t.id) : (credited.get(t.id) ?? 0n) < t.grossMinor;
+      return [{ ...toQuoteConversion(x), docType: t.docType, number: t.number, live }];
+    });
+    out.set(id, { cancellation: c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null, conversions: views });
   }
   return out;
 }
@@ -10345,6 +10391,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   }
   const from = await lockFromEntryTx(tx, input, expected);
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
+  // MUT-1975 (ADR-568): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
+  // share from the quote's live conversions now, so two racing conversions can't both take what remains.
+  const quoteCovers = input.fromQuote ? await lockQuoteShareTx(tx, organizationId, input.fromQuote) : null;
   // MUT-572 (ADR-264): every check has passed and the counter is locked; the Tax Authority is asked now, so a refusal
   // rolls the whole issue back and takes no number.
   let allocationNumber = input.allocationNumber;
@@ -10525,7 +10574,51 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     const cap = documentCapOf(input.usage, input);
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
+  // MUT-1975: the conversion record, after its document (a cap refusal above rolls both back).
+  if (input.fromQuote && quoteCovers !== null) await writeQuoteConversionTx(tx, input, documentId, quoteCovers, at);
   return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
+}
+
+/** MUT-1975: locks the quote row (FOR UPDATE: the triggers fire on UPDATE and DELETE only) and answers the share it covers now. */
+async function lockQuoteShareTx(tx: Tx, organizationId: string, from: QuoteConversionInput): Promise<bigint> {
+  const [quote] = await tx.$queryRaw<Array<{ id: string; grossMinor: bigint }>>`
+    SELECT "id", "grossMinor" FROM "issued_documents" WHERE "id" = ${from.quoteId}::uuid AND "organizationId" = ${organizationId}::uuid AND "docType" = 'QUOTE' FOR UPDATE`;
+  if (!quote) throw new IssueRefused({ kind: 'quote_refused', reason: 'QUOTE_NOT_FOUND' });
+  const rows = (await quoteRowsOf(tx, organizationId, [quote.id])).get(quote.id);
+  const convertedMinor = (rows?.conversions ?? []).reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n);
+  const share = lockedShareOf(from, { grossMinor: BigInt(quote.grossMinor), cancelled: !!rows?.cancellation, convertedMinor });
+  if ('coversMinor' in share) return share.coversMinor;
+  throw new IssueRefused(share.refused === 'SHARE_EXCEEDS_REMAINING' ? { kind: 'quote_share_exceeds', remainingMinor: share.remainingMinor } : { kind: 'quote_refused', reason: share.refused });
+}
+
+async function writeQuoteConversionTx(tx: Tx, input: IssueDocumentInput, documentId: string, coversMinor: bigint, at: Date): Promise<void> {
+  const from = input.fromQuote!;
+  const quote = await tx.issuedDocument.findUniqueOrThrow({ where: { id: from.quoteId }, select: { currency: true, netMinor: true, vatMinor: true, grossMinor: true } });
+  await tx.quoteConversion.create({
+    data: {
+      organizationId: input.organizationId,
+      quoteId: from.quoteId,
+      documentId,
+      currency: quote.currency,
+      quoteNetMinor: quote.netMinor,
+      quoteVatMinor: quote.vatMinor,
+      quoteGrossMinor: quote.grossMinor,
+      mode: from.mode,
+      percentBasisPoints: from.mode === 'PERCENT' ? from.percentBasisPoints : null,
+      coversMinor,
+      issuedGrossMinor: input.composed.grossMinor,
+      amended: from.amended,
+      outcome: from.amended ? from.outcome : 'AS_QUOTED',
+      note: from.note,
+      createdAt: at,
+      createdByUserId: input.createdByUserId,
+      requestKey: input.requestKey,
+    },
+  });
+}
+
+function toQuoteConversion(row: { mode: string; outcome: string } & Omit<QuoteConversionRecord, 'mode' | 'outcome'>): QuoteConversionRecord {
+  return { ...row, mode: row.mode as QuoteShareMode, outcome: row.outcome as QuoteOutcome };
 }
 
 /** MUT-924: a clearance row as the port's record. */

@@ -27,6 +27,8 @@ export interface PdfRenderOptions {
   cancelledAs?: number | null;
   /** MUT-1975: a quote's copy produced after its valid-until date (the profile's day) prints the expired mark. */
   expired?: boolean;
+  /** MUT-1975: a document issued from a quote prints which (QT-0007) and, for a percent share, the percent. */
+  fromQuote?: { number: string; percent: string | null } | null;
 }
 
 export interface LabelValue {
@@ -227,12 +229,14 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
-  // MUT-1975 (ADR-567): until when a quote stands.
+  // MUT-1975 (ADR-568): until when a quote stands.
   if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);
   if (matter) meta.push({ label: l.matter, value: matter });
+  // MUT-1975: «עפ״י הצעת מחיר QT-0007 · 50%»; never the outcome or the note (N7).
+  if (options.fromQuote) meta.push({ label: l.perQuote, value: options.fromQuote.percent ? `${options.fromQuote.number} · ${options.fromQuote.percent}%` : options.fromQuote.number });
   if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
   const typed = doc.lines.map((line) => roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, 1000n) - line.discountMinor);
@@ -254,7 +258,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
-  // MUT-1975 (ADR-567): a quote's notice; a copy after its valid-until date adds the expired mark. Never its conversions (N7).
+  // MUT-1975 (ADR-568): a quote's notice; a copy after its valid-until date adds the expired mark. Never its conversions (N7).
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
       ? [PAYMENT_REQUEST_NOTICE[language], ...cancelled].join(' · ')

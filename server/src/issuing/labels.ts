@@ -18,11 +18,21 @@ export const PAYMENT_REQUEST_NOTICE: Readonly<Record<DocumentLanguage, string>> 
   en: 'Payment request · not a tax invoice',
 };
 
-/** MUT-1975 (ADR-567): the framed notice under a quote's title. Arabic is a draft until the arabic-copy-pass. */
+/** MUT-1975 (ADR-568): the framed notice under a quote's title. Arabic is a draft until the arabic-copy-pass. */
 export const QUOTE_NOTICE: Readonly<Record<DocumentLanguage, string>> = {
   he: 'הצעת מחיר · אינה חשבונית מס',
   ar: 'عرض سعر · ليس فاتورة ضريبية',
   en: 'Quote · not a tax invoice',
+};
+
+/**
+ * MUT-1975 (N1, N2): the one line a share of a quote starts as, in the quote's language. It names the quote, never the
+ * document it becomes (the type's own name stays in DOC_TYPE_TITLES alone). Arabic is a draft until the arabic-copy-pass.
+ */
+export const QUOTE_SHARE_LINE: Readonly<Record<DocumentLanguage, { percent: (percent: string, quote: string) => string; amount: (quote: string) => string; remaining: (quote: string) => string }>> = {
+  he: { percent: (p, q) => `${p}% מהצעת מחיר ${q}`, amount: (q) => `חלק מהצעת מחיר ${q}`, remaining: (q) => `יתרת הצעת מחיר ${q}` },
+  ar: { percent: (p, q) => `${p}% من عرض السعر ${q}`, amount: (q) => `جزء من عرض السعر ${q}`, remaining: (q) => `رصيد عرض السعر ${q}` },
+  en: { percent: (p, q) => `${p}% of quote ${q}`, amount: (q) => `Part of quote ${q}`, remaining: (q) => `Remaining balance of quote ${q}` },
 };
 
 /** MUT-1975: added to a quote's notice on a copy produced after its valid-until date. */

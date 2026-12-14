@@ -240,7 +240,7 @@ export async function buildMe(
   oneBusinessIdentityOn = false,
   /** MUT-1988 (SECTION_TOOLS, ADR-562): `section_tools` in features. */
   sectionToolsOn = false,
-  /** MUT-1975 (QUOTES, ADR-567): `quotes` in features: the clients offer the quote and its convert. */
+  /** MUT-1975 (QUOTES, ADR-568): `quotes` in features: the clients offer the quote and its convert. */
   quotesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -377,7 +377,7 @@ export async function buildMe(
   // MUT-1853 (ADR-541): tax details required, for everyone at once (after the phone build that reads it is live).
   if (taxDetailsRequiredOn && !features.includes('tax_details_required')) features.push('tax_details_required');
   if (sectionToolsOn && !features.includes('section_tools')) features.push('section_tools');
-  // MUT-1975 (ADR-567): quotes, for everyone at once (after the phone build that knows them is in the stores).
+  // MUT-1975 (ADR-568): quotes, for everyone at once (after the phone build that knows them is in the stores).
   if (quotesOn && !features.includes('quotes')) features.push('quotes');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');

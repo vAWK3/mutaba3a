@@ -98,6 +98,8 @@ import type {
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   QuoteConversionRecord,
+  QuoteConversionInput,
+  FromQuoteView,
   QuoteConversionView,
   QuoteRows,
   CancelPaymentRequestResult,
@@ -413,7 +415,7 @@ import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit, type DocumentEvent } from '../issuing/document-events.js';
 import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
-import { quoteFacts } from '../issuing/quote.js';
+import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -692,7 +694,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billCounters = new Map<string, number>();
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
-  /** MUT-1975 (ADR-567): quote conversions, by the issued document's id (one each, insert-only). */
+  /** MUT-1975 (ADR-568): quote conversions, by the issued document's id (one each, insert-only). */
   private readonly quoteConversions = new Map<string, QuoteConversionRecord>();
   /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
   private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
@@ -2828,6 +2830,15 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return out;
     },
+    fromQuoteOf: async (organizationId, documentIds) => {
+      const out = new Map<string, FromQuoteView>();
+      for (const id of documentIds) {
+        const c = this.quoteConversions.get(id);
+        const quote = c ? this.issuedDocMap.get(c.quoteId) : undefined;
+        if (c && quote && c.organizationId === organizationId) out.set(id, { conversion: { ...c }, quoteNumber: quote.number });
+      }
+      return out;
+    },
     quoteRows: async (organizationId, documentIds) => {
       const out = new Map<string, QuoteRows>();
       for (const id of documentIds) {
@@ -2931,11 +2942,55 @@ export class MemoryLedgerStore implements LedgerStore {
       referring: d.docType === 'PAYMENT_REQUEST' ? docs.filter((x) => x.originalId === d.id && referringToRequest(x.docType)).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()) : [],
       creditNotes: docs.filter((x) => x.docType === 'CREDIT_NOTE' && x.originalId === d.id).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()),
       cancellation: cancellation ? { number: cancellation.number, cancelledAt: cancellation.cancelledAt, createdByUserId: cancellation.createdByUserId } : null,
+      conversions: d.docType === 'QUOTE' ? this.quoteRowsOf(d).conversions.map((x) => ({ at: x.createdAt, createdByUserId: x.createdByUserId, docType: x.docType, number: x.number, coversMinor: x.coversMinor })) : [],
+      fromQuote: (() => {
+        const x = this.quoteConversions.get(d.id);
+        const q = x ? this.issuedDocMap.get(x.quoteId) : undefined;
+        return x && q ? { at: x.createdAt, createdByUserId: x.createdByUserId, number: q.number } : null;
+      })(),
     });
   }
 
+  /** MUT-1975: the share a conversion covers, or why it can't be issued (the route's refusals, re-checked now). */
+  private quoteShareNow(organizationId: string, from: QuoteConversionInput): { coversMinor: bigint } | Extract<IssueResult, { kind: 'quote_refused' | 'quote_share_exceeds' }> {
+    const quote = this.issuedDocMap.get(from.quoteId);
+    if (!quote || quote.organizationId !== organizationId || quote.docType !== 'QUOTE') return { kind: 'quote_refused', reason: 'QUOTE_NOT_FOUND' };
+    const rows = this.quoteRowsOf(quote);
+    const convertedMinor = rows.conversions.reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n);
+    const share = lockedShareOf(from, { grossMinor: quote.grossMinor, cancelled: rows.cancellation !== null, convertedMinor });
+    if ('coversMinor' in share) return share;
+    return share.refused === 'SHARE_EXCEEDS_REMAINING' ? { kind: 'quote_share_exceeds', remainingMinor: share.remainingMinor } : { kind: 'quote_refused', reason: share.refused };
+  }
+
+  /** MUT-1975: the conversion record, written right after its document (insert-only). */
+  private writeQuoteConversion(input: IssueDocumentInput, documentId: string, coversMinor: bigint, at: Date): void {
+    const from = input.fromQuote!;
+    const quote = this.issuedDocMap.get(from.quoteId)!;
+    const record: QuoteConversionRecord = {
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      quoteId: quote.id,
+      documentId,
+      currency: quote.currency,
+      quoteNetMinor: quote.netMinor,
+      quoteVatMinor: quote.vatMinor,
+      quoteGrossMinor: quote.grossMinor,
+      mode: from.mode,
+      percentBasisPoints: from.mode === 'PERCENT' ? from.percentBasisPoints : null,
+      coversMinor,
+      issuedGrossMinor: input.composed.grossMinor,
+      amended: from.amended,
+      outcome: from.amended ? from.outcome : 'AS_QUOTED',
+      note: from.note,
+      createdAt: at,
+      createdByUserId: input.createdByUserId,
+      requestKey: input.requestKey,
+    };
+    this.quoteConversions.set(documentId, record);
+  }
+
   /**
-   * MUT-1975 (ADR-567): a quote's cancellation and conversions, oldest first. A share stands (N4) while its payment request
+   * MUT-1975 (ADR-568): a quote's cancellation and conversions, oldest first. A share stands (N4) while its payment request
    * is not cancelled, or its invoice is not fully covered by credit notes (a partial credit keeps the whole share).
    */
   private quoteRowsOf(quote: IssuedDocumentRecord): QuoteRows {
@@ -3169,6 +3224,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const refusal = this.bundleRefusal(input);
       if (refusal) return refusal;
     }
+    // MUT-1975 (ADR-568): a conversion's share, re-derived from the quote's live conversions now.
+    let quoteCovers: bigint | null = null;
+    if (input.fromQuote) {
+      const share = this.quoteShareNow(organizationId, input.fromQuote);
+      if ('kind' in share) return share;
+      quoteCovers = share.coversMinor;
+    }
     const capped = this.documentCapRefusal(input, at);
     if (capped) return capped;
     // Every check passed: from here on nothing refuses, so the number is never wasted.
@@ -3245,6 +3307,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const document = this.writeIssued(input, at, id, number, { receivableId, paymentId, creditId, refundId, lineLinks });
     // MUT-735 (ADR-281): metered after the document, with no await in between (the memory store's transaction).
     this.meterIssued(input, id, document, at);
+    if (input.fromQuote && quoteCovers !== null) this.writeQuoteConversion(input, id, quoteCovers, at);
     return { kind: 'issued', document, created: true };
   }
 

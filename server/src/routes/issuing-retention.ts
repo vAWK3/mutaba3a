@@ -21,7 +21,7 @@ import {
   RetainedIssuingQuerySchema,
 } from '../schemas.js';
 import { collectBytes } from '../http/collect-bytes.js';
-import { renderIssuedWithLogo, uniformFileOf, type IssuedPdf } from './issuing.js';
+import { fromQuoteMeta, renderIssuedWithLogo, uniformFileOf, type IssuedPdf } from './issuing.js';
 
 /**
  * MUT-644 (ADR-277, amended 2026-11-25): the operator's doors to closed profiles' issued documents, each kept 7 years
@@ -209,6 +209,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
     const facts = await store.issuing.paymentRequestFacts(organizationId, docs.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id));
     // MUT-1975: a quote's cancellation and its expired mark, as any later copy prints them.
     const quotes = await store.issuing.quoteRows(organizationId, docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id));
+    const fromQuotes = await store.issuing.fromQuoteOf(organizationId, docs.filter((d) => d.docType !== 'QUOTE').map((d) => d.id));
     const out: Array<[IssuedDocumentRecord, Uint8Array]> = [];
     for (const doc of docs) {
       const original = doc.originalId ? (byId.get(doc.originalId) ?? (await store.issuing.getById(organizationId, doc.originalId))) : null;
@@ -217,6 +218,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
         originalNumber: original ? documentNumberLabel(original.docType, original.number) : null,
         cancelledAs: facts.get(doc.id)?.cancellation?.number ?? quotes.get(doc.id)?.cancellation?.number ?? null,
         expired: doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(packFor(doc.jurisdiction).timezone, now)),
+        fromQuote: fromQuotes.has(doc.id) ? fromQuoteMeta(fromQuotes.get(doc.id)!) : null,
       });
       try {
         out.push([doc, await sign(doc, bytes, now)]);

@@ -18,9 +18,11 @@ import type { IssuedDocType } from './types.js';
  * | WRITTEN_OFF      | the Owed's `receivable.written_off` audit row (MUT-1598: the fact is a mutable column, the trail is insert-only) |
  * | WRITE_OFF_UNDONE | its `receivable.write_off_undone` audit row (source undo, or payment reopening it) |
  * | CREDITED         | a credit note on it                                                    |
- * | CANCELLED        | a payment request's cancellation record                                |
+ * | CANCELLED        | a payment request's (MUT-1975: or a quote's) cancellation record       |
+ * | CONVERTED        | MUT-1975: on a quote, one per conversion (the document issued, its share) |
+ * | FROM_QUOTE       | MUT-1975: on a document issued from a quote (the quote's number)         |
  */
-export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'CREDITED', 'CANCELLED'] as const;
+export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'CREDITED', 'CANCELLED', 'CONVERTED', 'FROM_QUOTE'] as const;
 export type DocumentEventKind = (typeof DOCUMENT_EVENT_KINDS)[number];
 
 export interface DocumentEvent {
@@ -77,6 +79,10 @@ export interface DocumentEventFacts {
   writeOffs?: readonly DocumentEventWriteOff[];
   creditNotes: ReadonlyArray<{ number: number; grossMinor: bigint; issuedAt: Date; createdByUserId: string }>;
   cancellation: { number: number; cancelledAt: Date; createdByUserId: string } | null;
+  /** MUT-1975: a quote's conversions: the document each issued and the share it covers. */
+  conversions?: ReadonlyArray<{ at: Date; createdByUserId: string; docType: IssuedDocType; number: number; coversMinor: bigint }>;
+  /** MUT-1975: the quote a document was issued from. */
+  fromQuote?: { at: Date; createdByUserId: string; number: number } | null;
 }
 
 const RANK = new Map<DocumentEventKind, number>(DOCUMENT_EVENT_KINDS.map((k, i) => [k, i]));
@@ -119,6 +125,8 @@ export function documentEventsOf(f: DocumentEventFacts): DocumentEvent[] {
       : { at: w.at, kind: 'WRITE_OFF_UNDONE', actorUserId: w.actorUserId, amountMinor: w.amountMinor, currency: d.currency, source: w.source ?? 'undo' }),
     ...f.creditNotes.map((n): DocumentEvent => ({ at: n.issuedAt, kind: 'CREDITED', actorUserId: n.createdByUserId, number: n.number, amountMinor: n.grossMinor, currency: d.currency })),
     ...(f.cancellation ? [{ at: f.cancellation.cancelledAt, kind: 'CANCELLED' as const, actorUserId: f.cancellation.createdByUserId, number: f.cancellation.number }] : []),
+    ...(f.conversions ?? []).map((x): DocumentEvent => ({ at: x.at, kind: 'CONVERTED', actorUserId: x.createdByUserId, number: x.number, docType: x.docType, amountMinor: x.coversMinor, currency: d.currency })),
+    ...(f.fromQuote ? [{ at: f.fromQuote.at, kind: 'FROM_QUOTE' as const, actorUserId: f.fromQuote.createdByUserId, number: f.fromQuote.number, docType: 'QUOTE' as const }] : []),
   ];
   // Stable: rows of one kind keep their read order (copies by index, allocations by time).
   return events.sort((a, b) => a.at.getTime() - b.at.getTime() || RANK.get(a.kind)! - RANK.get(b.kind)!);

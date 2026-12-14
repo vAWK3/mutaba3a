@@ -1249,7 +1249,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1975 (ADR-567): quotes; off = issuing or converting one is 422 FEATURE_OFF.
+        # MUT-1975 (ADR-568): quotes; off = issuing or converting one is 422 FEATURE_OFF.
         dynamic "env" {
           for_each = var.quotes ? { QUOTES = "true" } : {}
           content {

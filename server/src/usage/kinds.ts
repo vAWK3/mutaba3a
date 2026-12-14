@@ -101,7 +101,7 @@ export function assertDetail(kind: UsageKind, detail: string | null): void {
 /**
  * The counter a kind moves. Basel (2026-11-25, brief §11a): every issued document type counts toward `DOCUMENTS`;
  * MUT-731's cap check, not the meter, lets a receipt for a payment on an already-issued document through.
- * MUT-1975 (D-B3, ADR-567): a quote is recorded (detail QUOTE) and never metered, so it never counts toward any cap.
+ * MUT-1975 (D-B3, ADR-568): a quote is recorded (detail QUOTE) and never metered, so it never counts toward any cap.
  */
 export function meterOf(kind: UsageKind, detail: string | null = null): UsageMeter | null {
   if (kind === 'DOCUMENT_ISSUED') return detail === 'QUOTE' ? null : 'DOCUMENTS';

@@ -210,12 +210,12 @@ export interface DealerRule {
   readonly defaultType: IssuedDocType;
   /** What an entry that is already recorded may become: an Owed one, a Received one. */
   readonly entryTypes: { readonly owed: readonly IssuedDocType[]; readonly received: readonly IssuedDocType[] };
-  /** MUT-1975 (ADR-567): what a quote of this business type converts into, in the order offered. Empty when it issues no quote. */
+  /** MUT-1975 (ADR-568): what a quote of this business type converts into, in the order offered. Empty when it issues no quote. */
   readonly quoteTargets: readonly IssuedDocType[];
 }
 
 /**
- * MUT-1975 (ADR-567): the document types the pack's authority files (those with a code), in core order. The uniform
+ * MUT-1975 (ADR-568): the document types the pack's authority files (those with a code), in core order. The uniform
  * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code.
  */
 export function statutoryTypes(pack: Pick<JurisdictionPack, 'documentTypes'>): IssuedDocType[] {

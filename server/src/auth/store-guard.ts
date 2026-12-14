@@ -715,6 +715,7 @@ export const STORE_ACCESS: StoreAccess = {
     cancelPaymentRequest: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
+    fromQuoteOf: { read: 'issuing' },
     // MUT-1641: the list's chip counts and a document's log.
     counts: { read: 'issuing' },
     months: { read: 'issuing' },

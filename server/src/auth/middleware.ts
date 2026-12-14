@@ -195,7 +195,7 @@ export type AppEnv = {
     cheques: boolean;
     /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */
     supplierCredits: boolean;
-    /** MUT-1975 (app-shell.ts, from QUOTES, ADR-567): quotes; off, issuing or converting one is 422 FEATURE_OFF. */
+    /** MUT-1975 (app-shell.ts, from QUOTES, ADR-568): quotes; off, issuing or converting one is 422 FEATURE_OFF. */
     quotes: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;

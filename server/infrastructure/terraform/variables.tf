@@ -797,7 +797,7 @@ variable "supplier_credits" {
 }
 
 variable "quotes" {
-  description = "MUT-1975 (epic MUT-1588, ADR-567): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
+  description = "MUT-1975 (epic MUT-1588, ADR-568): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
   type        = bool
   default     = false
 }

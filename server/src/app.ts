@@ -674,7 +674,7 @@ export interface AppDependencies {
    * `/v1/supplier-credits*` answer 404 before authentication, /v1/me never names `supplier_credits`.
    */
   supplierCredits?: boolean;
-  /** MUT-1975 (QUOTES, ADR-567): quotes. Absent = off: issuing or converting one is 422 FEATURE_OFF, /v1/me never names `quotes`. */
+  /** MUT-1975 (QUOTES, ADR-568): quotes. Absent = off: issuing or converting one is 422 FEATURE_OFF, /v1/me never names `quotes`. */
   quotes?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
@@ -882,7 +882,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.439.0-mut1975';
+export const API_VERSION = '1.440.0-mut1975';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 

@@ -35,6 +35,7 @@ import { scanReporting } from './attachments/scan/flag.js';
 import { isAccentKey } from './issuing/types.js';
 import type {
   QuoteConversionView,
+  FromQuoteView,
   PaymentAccountRecord,
   PaymentAccountSummary,
   OwnerInviteRecord,
@@ -1076,10 +1077,10 @@ export function fxOfDocument(d: Pick<IssuedDocumentRecord, 'baseCurrency' | 'fxR
 }
 
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
-export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number, quote: QuoteFacts<QuoteConversionView> | null = null) {
+export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
   const currency = d.currency as Currency;
   return {
-    ...serializeIssuedDocument(d, facts, quote),
+    ...serializeIssuedDocument(d, facts, quote, fromQuote),
     settled: state.settledMinor === null ? null : formatMoney({ minor: state.settledMinor, currency }),
     settlement: state.settlement,
     outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
@@ -1142,7 +1143,13 @@ export function percentOfBasisPoints(bp: number | null): string | null {
   return String(bp / 100);
 }
 
-/** MUT-1975 (ADR-567): a quote's facts as the API answers them, in the quote's currency (ADR-004). */
+/** MUT-1975: the quote a document was converted from, and the share it covers, in the quote's currency. */
+export function serializeFromQuote(f: FromQuoteView) {
+  const c = f.conversion;
+  return { id: c.quoteId, number: f.quoteNumber, displayNumber: documentNumberLabel('QUOTE', f.quoteNumber), mode: c.mode, percent: percentOfBasisPoints(c.percentBasisPoints), covers: formatMoney({ minor: c.coversMinor, currency: c.currency as Currency }), outcome: c.outcome, note: c.note };
+}
+
+/** MUT-1975 (ADR-568): a quote's facts as the API answers them, in the quote's currency (ADR-004). */
 export function serializeQuoteFacts(f: QuoteFacts<QuoteConversionView>, currency: string) {
   const money = (minor: bigint) => formatMoney({ minor, currency: currency as Currency });
   return {
@@ -1172,7 +1179,7 @@ export function serializeQuoteFacts(f: QuoteFacts<QuoteConversionView>, currency
 }
 
 /** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). MUT-1975: a quote's too. */
-export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null, quote: QuoteFacts<QuoteConversionView> | null = null) {
+export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
   return {
     ...serializeComposedTotals(d),
     id: d.id,
@@ -1218,6 +1225,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
           }
         : null,
     quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
+    fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };
 }
 

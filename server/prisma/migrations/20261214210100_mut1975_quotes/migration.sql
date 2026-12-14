@@ -1,4 +1,4 @@
--- MUT-1975 (ADR-567): a quote's valid-until date, and its facts in the state view.
+-- MUT-1975 (ADR-568): a quote's valid-until date, and its facts in the state view.
 --
 -- 1. "validUntil": YYYY-MM-DD, set on a quote and only on a quote. A nullable column added with no default rewrites
 --    nothing and fires no row trigger (issuing_refuse_change fires on UPDATE and DELETE).
@@ -11,7 +11,7 @@
 -- Rollback: CREATE OR REPLACE the view from 20261210200000_mut1641_issued_document_states, then
 --   ALTER TABLE "issued_documents" DROP CONSTRAINT "issued_documents_valid_until_quote_only";
 --   ALTER TABLE "issued_documents" DROP COLUMN "validUntil";
--- (only before any quote is issued; the enum value stays, see 20261214200000_mut1975_doc_type).
+-- (only before any quote is issued; the enum value stays, see 20261214210000_mut1975_doc_type).
 
 ALTER TABLE "issued_documents" ADD COLUMN "validUntil" VARCHAR(10);
 ALTER TABLE "issued_documents" ADD CONSTRAINT "issued_documents_valid_until_quote_only"

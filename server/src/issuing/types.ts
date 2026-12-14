@@ -7,7 +7,7 @@ export const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_N
 export type IssuedDocType = (typeof ISSUED_DOC_TYPES)[number];
 
 /**
- * MUT-1975 (ADR-567): the types a tax authority files (a code in the pack). A quote has no code: it is never in the
+ * MUT-1975 (ADR-568): the types a tax authority files (a code in the pack). A quote has no code: it is never in the
  * uniform file, the journal, PCN874, a VAT period or the period pack. Statutory consumers iterate these only.
  */
 export type StatutoryDocType = Exclude<IssuedDocType, 'QUOTE'>;

@@ -66,7 +66,7 @@ export interface ApiShellDependencies {
   cheques?: boolean;
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
   supplierCredits?: boolean;
-  /** MUT-1975 (QUOTES, ADR-567): quotes; off, issuing or converting one is 422 FEATURE_OFF and the rules hide it. Absent = off. */
+  /** MUT-1975 (QUOTES, ADR-568): quotes; off, issuing or converting one is 422 FEATURE_OFF and the rules hide it. Absent = off. */
   quotes?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;

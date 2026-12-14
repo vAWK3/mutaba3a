@@ -6,7 +6,7 @@ import { fixture, norm, type Lang } from './gate-fixture.js';
 import { inspectPdf, pageText } from './pdf-inspection.js';
 
 /**
- * MUT-1975 (ADR-567): a quote's PDF in Hebrew, Arabic and English, in all three styles: its title and QT number, the
+ * MUT-1975 (ADR-568): a quote's PDF in Hebrew, Arabic and English, in all three styles: its title and QT number, the
  * framed "not a tax invoice" notice, the Valid until line, and the expired mark on a copy produced after that date.
  * It prints no allocation, payment or transfer rows, and never a conversion, outcome or note (N7).
  */
@@ -48,4 +48,14 @@ describe.each(['PROFESSIONAL', 'MODERN', 'MINIMAL'] as const)('a quote printed i
     expect(original).not.toContain(norm(WORDS[lang].expired.split(' ')[0]!));
     for (const word of words(WORDS[lang].expired)) expect(await text(options({ mark: 'COPY', expired: true }))).toContain(word);
   }, 30_000);
+});
+
+describe.each(['he', 'ar', 'en'] as const)('a document issued from a quote, in %s (MUT-1975)', (lang) => {
+  const PER: Record<Lang, string> = { he: 'עפ״י הצעת מחיר', ar: 'حسب عرض السعر', en: 'Per quote' };
+  it('prints «per quote QT-0007», with the percent of a percent share, and nothing of the outcome or note', () => {
+    const invoice = fixture(lang, 'PROFESSIONAL', 'BLACK');
+    expect(buildViewModel(invoice, INKS.BLACK, options({ fromQuote: { number: 'QT-0007', percent: '50' } })).meta).toContainEqual({ label: PER[lang], value: 'QT-0007 · 50%' });
+    expect(buildViewModel(invoice, INKS.BLACK, options({ fromQuote: { number: 'QT-0007', percent: null } })).meta).toContainEqual({ label: PER[lang], value: 'QT-0007' });
+    expect(buildViewModel(invoice, INKS.BLACK, options()).meta.map((m) => m.label)).not.toContain(PER[lang]);
+  });
 });

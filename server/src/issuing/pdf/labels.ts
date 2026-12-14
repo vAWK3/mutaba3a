@@ -20,6 +20,8 @@ export interface PdfLabels {
   due: string;
   /** MUT-1975: a quote's valid-until line. */
   validUntil: string;
+  /** MUT-1975: the quote a document was issued from. */
+  perQuote: string;
   allocation: string;
   /** MUT-725: the matter (project) the document is for. */
   matter: string;
@@ -94,6 +96,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'תאריך',
     due: 'לתשלום עד',
     validUntil: 'בתוקף עד',
+    perQuote: 'עפ״י הצעת מחיר',
     allocation: 'מספר הקצאה',
     matter: 'תיק',
     creditFor: 'זיכוי לחשבונית מס',
@@ -154,6 +157,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'التاريخ',
     due: 'تاريخ الاستحقاق',
     validUntil: 'ساري حتى',
+    perQuote: 'حسب عرض السعر',
     allocation: 'رقم التخصيص',
     matter: 'الملف',
     creditFor: 'إشعار دائن للفاتورة الضريبية',
@@ -214,6 +218,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'Date',
     due: 'Due date',
     validUntil: 'Valid until',
+    perQuote: 'Per quote',
     allocation: 'Allocation no.',
     matter: 'Matter',
     creditFor: 'Credit for tax invoice',
