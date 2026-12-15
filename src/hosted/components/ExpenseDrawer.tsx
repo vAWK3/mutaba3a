@@ -5,6 +5,10 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
+import { trackAllocationChecked, trackAllocationFilled } from '../analytics/allocationAnalytics';
+import { needsAllocationCheck, useCheckSavedExpense, useTaxAuthorityConnected } from '../data/allocationCheckQueries';
+import { clearExpensePrefill, peekExpensePrefill } from './expenseForm/expensePrefill';
+import { useFileReceiptOnExpense } from '../data/receiptQueries';
 import { expenseKey, useCreateExpense, useDeleteExpense, useExpense, useUpdateExpense } from '../data/expenseQueries';
 import { useToast } from './Toast';
 import { ErrorIcon } from '../../components/icons/generated';
@@ -136,13 +140,21 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   useEffect(() => {
     if (handed) clearHandOver();
   }, [handed]);
+  // MUT-574: the allocation check's Add as expense hands over what the Tax Authority reported (and the invoice uploaded).
+  const [prefill] = useState(() => (mode === 'create' ? peekExpensePrefill() : null));
+  useEffect(() => {
+    if (prefill) clearExpensePrefill();
+  }, [prefill]);
   const expenseForm = useHostedExpenseForm({
     profileId,
     timezone,
-    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}) } : undefined,
+    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}), ...(prefill ? prefill.values : {}) } : undefined,
     ...(handed ? { initialCheque: [handed.draft] } : {}),
   });
   const attachCheque = useAttachExpenseCheque(profileId);
+  const connected = useTaxAuthorityConnected(useOptionalProfile());
+  const checkSaved = useCheckSavedExpense(profileId);
+  const fileReceipt = useFileReceiptOnExpense(profileId);
   const chequeProfile = useOptionalProfile();
   const chequeAccountOf = useChequeAccount(chequeProfile ?? { id: profileId, role: null, owned: false });
   const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
@@ -214,6 +226,36 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     }
   };
 
+  /**
+   * MUT-574 (ADR-622): a saved expense with an allocation number on a connected profile and no kept answer is checked
+   * after the save, without holding the close. A failure shows nothing here: the list and the drawer say "Couldn't check"
+   * only when the server kept that answer.
+   */
+  const checkAfterSave = (saved: Expense, entry: 'more' | 'expense', trigger: 'typed' | 'scan') => {
+    if (!needsAllocationCheck(saved, connected)) return;
+    checkSaved
+      .mutateAsync({ expenseId: saved.id, entry })
+      .then((answer) => trackAllocationChecked(answer, { entry, trigger }))
+      .catch(() => undefined);
+  };
+
+  /** A new expense: from Add as expense it takes the uploaded invoice and counts the fill; then the check, as any save. */
+  const afterCreate = (created: Expense) => {
+    if (!prefill) {
+      checkAfterSave(created, 'expense', 'typed');
+      return;
+    }
+    trackAllocationFilled({ entry: prefill.entry, readDiffered: prefill.readDiffered });
+    if (prefill.receiptId) {
+      fileReceipt
+        .mutateAsync({ receiptId: prefill.receiptId, expenseId: created.id })
+        .catch(() => undefined)
+        .finally(() => checkAfterSave(created, prefill.entry, prefill.receiptId ? 'scan' : 'typed'));
+    } else {
+      checkAfterSave(created, prefill.entry, 'typed');
+    }
+  };
+
   const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {
     if (saving.current) return;
@@ -250,6 +292,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           ...(asked && !unpaid.on ? updatePaymentAccountId(existingExpense, values.paidWith ?? '', values.paymentAccountId ?? '') : {}),
         };
         const updated = await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
+        checkAfterSave(updated, 'expense', 'typed');
         if (unpaid.on) {
           if (!(await toBill(updated, values))) return;
           close();
@@ -259,6 +302,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         markSaved(existingExpense.id);
       } else {
         let body: CreateExpenseRequest = createExpenseBody(values, { firm });
+        // MUT-574: the supplier's registration number (from the Tax Authority's answer) lets the server match or make the vendor.
+        if (prefill?.registrationNo && body.vendor) body = { ...body, vendorDetails: { registrationNo: prefill.registrationNo } };
         // MUT-1424: an expense paid by cheque carries the cheque (its amount is the expense's), checked before anything is sent.
         if (chequesOn && !unpaid.on && values.paidWith === 'CHEQUE') {
           const checked = checkExpenseCheque(expenseForm.cheque.drafts, values.currency, values.amount, values.occurredAt);
@@ -272,6 +317,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           const created = await createMutation.mutateAsync({ body: { ...body, paidWith: undefined }, idempotencyKey: attempt.keyFor(body) });
           attempt.succeeded();
           void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
+          afterCreate(created);
           if (!(await toBill(created, values))) markSaved(created.id, true);
           close();
           return;
@@ -294,6 +340,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
         if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         if (body.cheque) trackChequesSaved(expenseForm.cheque.drafts, 'expense', values.occurredAt, 'expense');
+        afterCreate(created);
         if (queued.length > 0 && onCreated) {
           // MUT-491 (R3): the edit drawer opens on the new expense at once (no load), and its uploader sends the files.
           queryClient.setQueryData<ExpenseDetail>(expenseKey(profileId, created.id), { ...created, receipts: [] });
@@ -360,7 +407,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
-  const [typing, setTyping] = useState(startTyping || handed !== null);
+  const [typing, setTyping] = useState(startTyping || handed !== null || prefill !== null);
   const { scan, email } = waysBeyondTyping(ways);
   const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 
@@ -466,7 +513,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} keptCheck={mode === 'edit' ? (existingExpense?.allocationCheck ?? null) : null} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}

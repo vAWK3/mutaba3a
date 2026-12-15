@@ -247,6 +247,13 @@ export type ExternalInvoice = Schemas['ExternalInvoice'];
 export type ExternalInvoiceReading = Schemas['ExternalInvoiceReading'];
 export type ExternalEntryKind = Schemas['ExternalEntryKind'];
 export type TaxAuthorityStatus = Schemas['TaxAuthorityStatus'];
+/** MUT-574: the Tax Authority's answer for an allocation number (the More tool, the expense drawer, To review). */
+export type AllocationCheck = Schemas['AllocationCheck'];
+export type AllocationCheckRequest = Schemas['AllocationCheckRequest'];
+export type AllocationCheckExpenseRequest = Schemas['AllocationCheckExpenseRequest'];
+export type AllocationMismatchField = AllocationCheck['mismatches'][number]['field'];
+/** MUT-574 phase 2 (ADR-622): the last check an expense keeps. */
+export type ExpenseAllocationCheck = NonNullable<Schemas['Expense']['allocationCheck']>;
 /** MUT-1321: one send of a period's unified files to the Tax Authority. */
 export type UniformFileTransmission = Schemas['UniformFileTransmission'];
 export type CreateProjectRequest = Schemas['CreateProjectRequest'];
@@ -1313,6 +1320,11 @@ export const api = {
     (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
+  /** MUT-574: a draft check; keeps nothing. 409 TAX_AUTHORITY_NOT_CONNECTED, 422 ISSUER_DETAILS_REQUIRED / ALLOCATION_NUMBER_INVALID, 404 TAX_AUTHORITY_OFF. */
+  allocationCheck: (profileId: string, body: AllocationCheckRequest, signal?: AbortSignal) => request<AllocationCheck>('POST', '/v1/allocation-numbers/check', { profileId, body, signal }),
+  /** MUT-574 phase 2: the same check for a saved expense; the expense keeps the answer (`allocationCheck`). */
+  expenseAllocationCheck: (profileId: string, expenseId: string, body: AllocationCheckExpenseRequest = {}) =>
+    request<AllocationCheck>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/allocation-check`, { profileId, body }),
   taxAuthorityStatus: (profileId: string, signal?: AbortSignal) => request<TaxAuthorityStatus>('GET', '/v1/issuing/tax-authority', { profileId, signal }),
   /** The Tax Authority's sign-in address for this profile (state signed, 10 minutes). */
   taxAuthorityConnect: (profileId: string) => request<Schemas['TaxAuthorityConnect']>('POST', '/v1/issuing/tax-authority/connect', { profileId }),
@@ -1581,6 +1593,9 @@ export const api = {
   /** A4: the best-effort cleanup after a failed PUT or complete, so a PENDING row doesn't hold the pending cap. */
   deleteLibraryReceipt: (profileId: string, receiptId: string) =>
     request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
+  /** MUT-389: a To-review receipt onto an expense that already exists (nothing is approved, no field changes). */
+  fileReceipt: (profileId: string, receiptId: string, expenseId: string, idempotencyKey: string) =>
+    request<Schemas['FileReceiptResponse']>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/file`, { profileId, body: { expenseId }, idempotencyKey }),
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
   // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.

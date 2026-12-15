@@ -8040,11 +8040,39 @@
       },
       "item": "Invoice {number}"
     },
+    "allocationCheck": {
+      "title": "Check an allocation number",
+      "check": "Check",
+      "upload": "Upload the invoice",
+      "reading": "Reading…",
+      "noNumber": "No allocation number found",
+      "supplier": "Supplier",
+      "dealer": "Dealer or company number",
+      "date": "Date",
+      "amount": "Amount",
+      "vat": "VAT",
+      "add": "Add as expense",
+      "couldnt": "Couldn't check",
+      "unknown": "The Tax Authority doesn't know this number",
+      "reconnect": "Reconnect to the Tax Authority",
+      "mismatch": "Doesn't match: {field}",
+      "onScan": "{amount} on the scan",
+      "whichAmount": "Which amount?",
+      "fromScan": "From the scan: {amount}",
+      "fromTA": "From the Tax Authority: {amount}",
+      "fill": "Fill",
+      "reported": "Tax Authority: {value}",
+      "useIt": "Use it"
+    },
     "special": {
       "label": "Special features",
       "exchange": {
         "name": "Currency exchange",
         "sub": "Log a currency trade at the bank's rate"
+      },
+      "allocation": {
+        "name": "Allocation number",
+        "sub": "Check with the Tax Authority"
       },
       "groups": {
         "name": "Groups",

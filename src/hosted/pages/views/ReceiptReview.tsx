@@ -20,6 +20,7 @@ import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { applyExpenseApiError } from '../../components/expenseApiErrors';
 import { HostedExpenseFields, type HostedExpenseHintField, type VendorFilled } from '../../components/expenseForm/HostedExpenseFields';
 import { createExpenseBody, emptyExpenseValues, useHostedExpenseForm, type HostedExpenseForm, type HostedExpenseFormValues } from '../../components/expenseForm/useHostedExpenseForm';
+import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useExpense } from '../../data/expenseQueries';
 import { canAddClient } from '../../data/incomeAffordances';
@@ -219,6 +220,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
   const { writable } = useWriteGate();
   const queue = useReceipts(profile.id, 'to_review');
   const approve = useApproveReceipt(profile.id);
+  const checkAfterApprove = useCheckAfterApprove(profile);
   const undoPair = useUndoFinding(profile.id);
   // A2: one attempt per mounted receipt (the form is keyed on its id).
   const attempt = useAttemptKey();
@@ -314,6 +316,8 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
     try {
       const result = await approve.mutateAsync({ receiptId: receipt.id, body, idempotencyKey: attempt.keyFor({ receiptId: receipt.id, body }) });
       attempt.succeeded();
+      // MUT-574: an approved invoice with an allocation number is checked, after the fact; the answer never gates the approve.
+      if (result.expense.allocationNumber) checkAfterApprove(result.expense.id);
       // A14: the same opt-in count as the drawer's new expense, its currency and nothing else. MUT-1080 (contract 2.40.0):
       // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });

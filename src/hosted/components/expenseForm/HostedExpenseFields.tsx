@@ -12,11 +12,13 @@ import { useVendorChips } from '../../data/expenseQueries';
 import { decimalToMinorString } from '../../format/minor';
 import { modeOfRanking, trackSuggestionAccepted, trackSuggestionShown, type SuggestionMode } from '../../analytics/vendorSuggestions';
 import { VendorSuggestionChips } from './VendorSuggestionChips';
-import type { Currency, VendorSuggestion } from '../../api/client';
+import type { Currency, ExpenseAllocationCheck, VendorSuggestion } from '../../api/client';
 import { asPaidAnswer, effectiveDueOn, type PaidFormValue } from '../../data/paidHow';
 import { termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
 import { ExpenseAllocationNumberRow } from './ExpenseAllocationNumberRow';
+import { useAllocationFill } from './useAllocationFill';
+import { problemLine } from '../../lib/allocationProblem';
 import { PaidHowRow } from './PaidHowRow';
 import { ChequeBlock } from '../cheques/ChequeBlock';
 import type { ChequeDraft } from '../cheques/chequeForm';
@@ -75,6 +77,8 @@ export interface HostedExpenseFieldsProps {
    * edit leave it off, and nothing changes there.
    */
   vendorSuggestions?: boolean;
+  /** MUT-574: the saved expense's kept allocation check (an edit); only a problem shows, under the number. */
+  keptCheck?: ExpenseAllocationCheck | null;
 }
 
 /** The amount typed so far, as the API's minor units; undefined while empty or not a valid amount. */
@@ -98,11 +102,13 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
-  const { t } = useLanguage();
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null }: HostedExpenseFieldsProps) {
+  const { t, language } = useLanguage();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
   const termDays = termDaysOf(profile ?? {});
+  // MUT-574 phase 2: Fill beside the allocation number, and the "Doesn't match" lines under the fields that differ.
+  const allocationFill = useAllocationFill(form, profile, readOnly);
   // MUT-1473: the vendor picked from the saved ones; its last payment answers "As last time".
   const [pickedVendorId, setPickedVendorId] = useState<string | null>(null);
   const lastPayment = useVendorLastPayment(profileId, pickedVendorId).data;
@@ -222,7 +228,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}
-        unreadHints={unreadHints}
+        unreadHints={{ ...unreadHints, ...(allocationFill.lines.amount ? { amount: allocationFill.lines.amount } : {}), ...(allocationFill.lines.date ? { date: allocationFill.lines.date } : {}) }}
         categoryAddon={
           categoryOffer ? (
             <button
@@ -284,6 +290,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
                 {vendorHint}
               </p>
             )}
+            {allocationFill.lines.issuer && <p className="form-hint">{allocationFill.lines.issuer}</p>}
           </>
         }
         clientField={
@@ -395,10 +402,22 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
           disabled={readOnly}
         />
       )}
-      {firm && <ExpenseVatRow form={form} idPrefix={idPrefix} readOnly={readOnly} hint={vatHint} />}
+      {firm && <ExpenseVatRow
+          form={form}
+          idPrefix={idPrefix}
+          readOnly={readOnly}
+          hint={
+            vatHint || allocationFill.lines.vat ? (
+              <>
+                {vatHint}
+                {allocationFill.lines.vat}
+              </>
+            ) : undefined
+          }
+        />}
       {/* MUT-557: Israeli invoices carry it, so it shows on ILS (and whenever one is already there). */}
       {firm && (selectedCurrency === 'ILS' || Boolean(allocationNumber)) && (
-        <ExpenseAllocationNumberRow form={form} idPrefix={idPrefix} readOnly={readOnly} hint={allocationHint} needed={allocationNumberNeeded && !allocationNumber} />
+        <ExpenseAllocationNumberRow form={form} idPrefix={idPrefix} readOnly={readOnly} hint={allocationHint} needed={allocationNumberNeeded && !allocationNumber} fill={allocationFill} keptProblem={problemLine(t, keptCheck, language)} />
       )}
     </>
   );

@@ -25,8 +25,8 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const facts = useExpenseViewFacts();
   const local = useIsLocalMode();
   // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
-  // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`) opens there, not on To review.
-  const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense);
+  // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`, `?allocationCheck=`) opens there, not on To review.
+  const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense || search.allocationCheck);
   const view = expenseViewShown(search.view ?? (drawerLink ? 'receipts' : undefined), facts);
   useExpenseViewOpened(facts.ready ? view : null, local);
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars

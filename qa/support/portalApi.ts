@@ -332,6 +332,8 @@ export function expense(n: number, e: { amount: string; currency?: Currency; tit
     vat: null as StubExpenseVat | null,
     allocationNumber: null as string | null,
     allocationNumberMissing: false,
+    /** MUT-574 (ADR-622): the last Tax Authority check, kept by POST /v1/expenses/{id}/allocation-check. */
+    allocationCheck: null as { status: 'checked' | 'mismatch' | 'couldnt_check'; reason: string | null; fields: string[]; checkedAt: string } | null,
     version: 1,
     createdAt: STAMP,
     updatedAt: STAMP,
@@ -352,6 +354,13 @@ export function stampAllocationNumber(e: StubExpense): void {
   e.allocationNumberMissing = e.currency === 'ILS' && net >= threshold && !e.allocationNumber;
 }
 export type StubExpense = ReturnType<typeof expense>;
+
+/** MUT-574: the one invoice the fake Tax Authority knows (amounts in agorot). */
+const ALLOCATION_FIXTURE = { allocationNumber: '245024664', supplierTaxId: '516123452', supplierName: 'Acme Digital Ltd.', invoiceDate: '2026-09-02', amountMinor: '708000', netMinor: '600000', vatMinor: '108000' };
+interface AllocationCheckBody {
+  allocationNumber?: string;
+  expected?: { supplierTaxId?: string; occurredOn?: string; currency?: string; amountMinor?: string; netMinor?: string; vatMinor?: string };
+}
 
 /** MUT-302: an expense's VAT as the server answers it. */
 export interface StubExpenseVat { treatment: string; rateBasisPoints: number; net: string; vat: string; gross: string }
@@ -2323,6 +2332,7 @@ export class FakeApi {
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
+    if (resource === 'allocation-numbers' && id === 'check' && method === 'POST') return this.allocationCheckAnswer(e.headers['x-mutaba3a-profile'], (e.body ?? {}) as AllocationCheckBody);
     if (resource === 'business-lookup' && method === 'GET') {
       const found = this.registry.get(q('number') ?? '');
       return found ? json(found) : json({ error: { code: 'NOT_FOUND', message: 'Not in the registry', details: { reason: 'NOT_IN_REGISTRY' } } }, 404);
@@ -2577,8 +2587,24 @@ export class FakeApi {
       const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
       this.booksCheck?.noteUpload(b.batchId);
       const made = libraryReceipt(0, { id: this.nextId(0xb), filename: b.filename, mimeType: b.mimeType, sizeBytes: b.sizeBytes, status: 'PENDING_UPLOAD', receivedOn: this.today, completedAt: null });
+      // MUT-574: the stand-in reader. A file named like invoice-245024664.pdf is read with that allocation number, its total
+      // and its date; "-short" reads a lower total (the scan differs); a file with no nine digits in its name reads none.
+      const named = /(\d{9})/.exec(b.filename)?.[1];
+      if (named) {
+        const short = /-short/.test(b.filename);
+        made.suggested = { readerVersion: 'ocr-1', allocationNumber: { value: named, source: 'ocr', confidence: 0.9 }, totalMinor: { value: short ? '700000' : '708000', source: 'ocr', confidence: 0.9 }, currency: { value: 'ILS', source: 'ocr', confidence: 0.9 }, date: { value: '2026-09-02', source: 'ocr', confidence: 0.9 }, vendorName: { value: 'Acme Digital Ltd.', source: 'ocr', confidence: 0.9 }, registrationNo: { value: '516123452', source: 'ocr', confidence: 0.9 } };
+      }
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
+    }
+    if (e.method === 'POST' && sub === 'file' && id) {
+      // MUT-574: a To-review receipt onto an expense that exists (MUT-389).
+      const target = library.find((r) => r.id === id && mine(r));
+      const onto = this.expenses.find((x) => x.id === (e.body as { expenseId: string }).expenseId);
+      if (!target || !onto) return notFound();
+      target.filingStatus = 'FILED';
+      target.expenseId = onto.id;
+      return json({ expense: listed(onto), receipt: target });
     }
     if (e.method === 'POST' && sub === 'refile' && id) return this.refileAnswer(id, (e.body as { expenseId: string | null }).expenseId);
     const found = library.find((r) => r.id === id && mine(r));
@@ -3308,6 +3334,31 @@ export class FakeApi {
   /** MUT-1321: from now on the Tax Authority's stand-in answers Approved for this profile's sends (the next read). */
   approveSends(profileId: string): void {
     this.approvedSends.add(profileId);
+  }
+
+  /** MUT-574: the registration number of the vendor an expense names, when the fake knows it (the registry's names). */
+  private vendorRegistration(name: string | null): string | null {
+    return name && /acme/i.test(name) ? ALLOCATION_FIXTURE.supplierTaxId : null;
+  }
+
+  /**
+   * MUT-574: POST /v1/allocation-numbers/check. 245024664 is a known invoice (Acme Digital Ltd.), anything else is
+   * unknown to the Tax Authority; a profile that is not connected is refused with 409, nothing sent.
+   */
+  private allocationCheckAnswer(profileId: string | undefined, body: AllocationCheckBody) {
+    if (!this.taxAuthority) return json({ error: { code: 'NOT_FOUND', message: 'Not found', details: { reason: 'TAX_AUTHORITY_OFF' } } }, 404);
+    if (!profileId || !this.isConnected(profileId)) return json({ error: { code: 'CONFLICT', message: 'Connect this profile to the Tax Authority first', details: { reason: 'TAX_AUTHORITY_NOT_CONNECTED' } } }, 409);
+    const digits = String(body.allocationNumber ?? '').replace(/[\s-]/g, '').slice(-9);
+    if (!/^\d{9}$/.test(digits)) return json({ error: { code: 'VALIDATION_FAILED', message: 'nine digits', details: { reason: 'ALLOCATION_NUMBER_INVALID' } } }, 422);
+    if (digits !== ALLOCATION_FIXTURE.allocationNumber) return json({ status: 'couldnt_check', reason: 'unknown', mismatches: [], invoice: null });
+    const f = ALLOCATION_FIXTURE;
+    const x = body.expected ?? {};
+    const mismatches: { field: string; expected: string; reported: string }[] = [];
+    if (x.supplierTaxId && x.supplierTaxId !== f.supplierTaxId) mismatches.push({ field: 'issuer', expected: x.supplierTaxId, reported: f.supplierTaxId });
+    if (x.currency === 'ILS' && x.amountMinor && x.amountMinor !== f.amountMinor) mismatches.push({ field: 'amount', expected: x.amountMinor, reported: f.amountMinor });
+    if (x.currency === 'ILS' && x.vatMinor && x.vatMinor !== f.vatMinor) mismatches.push({ field: 'vat', expected: x.vatMinor, reported: f.vatMinor });
+    if (x.occurredOn && x.occurredOn !== f.invoiceDate) mismatches.push({ field: 'date', expected: x.occurredOn, reported: f.invoiceDate });
+    return json({ status: mismatches.length > 0 ? 'mismatch' : 'checked', reason: null, mismatches, invoice: { ...f, vendorId: null, invoiceType: 305, referenceNumber: null, currency: 'ILS' } });
   }
 
   /** MUT-571 + MUT-736: the Tax Authority step's routes. 404 where the Tax Authority isn't on here (no seed). */
@@ -4091,6 +4142,17 @@ export class FakeApi {
     }
     const found = this.expenses.find((x) => x.id === id && (!x.profileId || x.profileId === e.headers['x-mutaba3a-profile']));
     if (!found) return notFound();
+    if (sub === 'allocation-check' && e.method === 'POST') {
+      // MUT-574 phase 2: the same check from the expense's own supplier number, date, amount and VAT; the expense keeps the answer.
+      if (!found.allocationNumber) return json({ error: { code: 'VALIDATION_FAILED', message: 'No number', details: { reason: 'ALLOCATION_NUMBER_MISSING' } } }, 422);
+      const registered = this.vendorRegistration(found.vendor);
+      const expected: AllocationCheckBody['expected'] = { ...(registered ? { supplierTaxId: registered } : {}), occurredOn: found.occurredOn, currency: found.currency, ...(found.currency === 'ILS' ? { amountMinor: String(toMinor(found.amount)), ...(found.vat ? { netMinor: String(toMinor(found.vat.net)), vatMinor: String(toMinor(found.vat.vat)) } : {}) } : {}) };
+      const answered = this.allocationCheckAnswer(e.headers['x-mutaba3a-profile'], { allocationNumber: found.allocationNumber, expected });
+      if (answered.status !== 200) return answered;
+      const result = JSON.parse(answered.body) as { status: 'checked' | 'mismatch' | 'couldnt_check'; reason: string | null; mismatches: { field: string }[] };
+      found.allocationCheck = { status: result.status, reason: result.reason, fields: result.mismatches.map((m) => m.field), checkedAt: STAMP };
+      return answered;
+    }
     if (sub === 'make-bill' && e.method === 'POST') {
       if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
       const b = this.billsFake.makeBill(found, String((e.body as { dueDate: string }).dueDate));
@@ -4111,6 +4173,8 @@ export class FakeApi {
         Object.assign(found, e.body, { version: found.version + 1 });
         found.vat = splitExpenseVat(found.amount, found.currency as Currency, sentVat === undefined ? keptVat : sentVat);
         stampAllocationNumber(found);
+        // MUT-574: an edit of the number, supplier, date, amount or VAT clears the kept check.
+        if (['allocationNumber', 'vendor', 'occurredOn', 'amount', 'vat'].some((k) => k in (e.body as object))) found.allocationCheck = null;
         const patch = e.body as { vendor?: string | null; categoryId?: string | null };
         if (patch.vendor !== undefined || patch.categoryId !== undefined) found.vendorId = this.linkVendor(found.vendor, found.categoryId);
         return json(listed(found));

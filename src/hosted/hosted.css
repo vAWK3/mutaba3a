@@ -3865,3 +3865,18 @@ div.hp-msg-row-main { cursor: default; }
 .hp-f101-drop { display: grid; place-items: center; min-height: 88px; border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3); }
 .hp-f101-drop--on { border-color: var(--accent-text); background: var(--field-bg, transparent); }
 .hp-f101-outcome { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+
+/* MUT-574: Check an allocation number (the ✦ row's drawer) and the kept-check lines in the expense drawer */
+.hp-allocation-check { display: grid; gap: var(--space-4); }
+.hp-allocation-check-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-allocation-card { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-allocation-card-row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.hp-allocation-card-row dt { color: var(--muted); }
+.hp-allocation-card-row dd { margin: 0; text-align: end; }
+.hp-allocation-problem { display: grid; gap: var(--space-1); margin: 0; }
+.hp-allocation-problem p { margin: 0; }
+.hp-allocation-which { display: grid; gap: var(--space-2); }
+.hp-allocation-which .form-label { margin: 0; }
+.hp-allocation-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; }
+.hp-allocation-fill { display: flex; align-items: center; gap: var(--space-2); }
+.hp-allocation-fill .form-input { flex: 1; }

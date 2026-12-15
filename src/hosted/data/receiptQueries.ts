@@ -232,6 +232,8 @@ export interface PendingUpload {
 export interface UploadOutcome {
   file: File;
   error: unknown | null;
+  /** MUT-574: the receipt the library made, for a caller that goes on with it (the allocation check's Upload). */
+  receipt?: ExpenseReceipt;
 }
 
 export interface UploadResult {
@@ -262,8 +264,8 @@ export function useUploadReceipts(profileId: string) {
         continue;
       }
       try {
-        await uploadLibraryReceipt(profileId, file, key, batchId);
-        outcomes.push({ file, error: null });
+        const receipt = await uploadLibraryReceipt(profileId, file, key, batchId);
+        outcomes.push({ file, error: null, receipt });
         invalidateReceipts(queryClient, profileId);
         // MUT-731: a finished scan moves Starter's meter (Home's notice and Billing read it).
         void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
@@ -282,6 +284,15 @@ export function useUploadReceipts(profileId: string) {
   };
 
   return { upload, pending, uploading: pending.length > 0 };
+}
+
+/** MUT-574: the receipt the allocation check uploaded goes onto the expense Add as expense made. */
+export function useFileReceiptOnExpense(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ receiptId, expenseId }: { receiptId: string; expenseId: string }) => api.fileReceipt(profileId, receiptId, expenseId, crypto.randomUUID()),
+    onSuccess: (_done, { expenseId }) => refreshExpenseReceipts(queryClient, profileId, expenseId),
+  });
 }
 
 export function useApproveReceipt(profileId: string) {

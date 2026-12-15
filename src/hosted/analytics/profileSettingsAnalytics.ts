@@ -6,7 +6,7 @@ import { trackPortal } from './portalAnalytics';
  * name or id. Leaves through `trackPortal`, so it reaches PostHog only for an opted-in person.
  */
 export type ProfileSettingsEntry = 'chip' | 'gear' | 'deeplink';
-export type MoreItem = 'client_books' | 'reports' | 'exchange' | 'groups';
+export type MoreItem = 'client_books' | 'reports' | 'exchange' | 'groups' | 'allocation_check';
 
 export const trackProfileSettingsOpened = (section: ProfileSection, entry: ProfileSettingsEntry) => void trackPortal('profile_settings_opened', { section, entry });
 export const trackMoreItemOpened = (item: MoreItem) => void trackPortal('more_item_opened', { item });
