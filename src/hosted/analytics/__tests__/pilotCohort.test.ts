@@ -10,7 +10,7 @@ describe('pilotCohortOf', () => {
     expect(pilotCohortOf(null)).toBe('other');
   });
 
-  // MUT-1716 (contract 2.160.0): the operator's own accounts are a pilot granted with the slug `operator`, so they show apart from testers.
+  // MUT-1716 (contract 2.169.0): the operator's own accounts are a pilot granted with the slug `operator`, so they show apart from testers.
   it('maps the operator slug to operator, a value the shared pilot_cohort accepts', () => {
     expect(pilotCohortOf('operator')).toBe('operator');
     expect(isValidPropertyValue(ANALYTICS_CONTRACT.sharedProperties.pilot_cohort, 'operator')).toBe(true);

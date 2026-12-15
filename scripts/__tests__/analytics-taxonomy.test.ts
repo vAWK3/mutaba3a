@@ -354,7 +354,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1944 / MUT-2079 / MUT-213 (epic MUT-1372): quick_entry_completed gains the portal emitter; outbox_settled_by_lookup and session_cache_expired_offline (phone).
   '2.168.0': '89b044b2c9c065b7b87e2251ceadd98c8f3ce5b5f5c15883e3d0dcd08f922458',
   // MUT-1716 (epic MUT-1101): pilot_cohort and cohort gain operator (the operator's own accounts, shown apart from testers).
-  '2.169.0': 'bc077610c80ec446e5de2a1133ec38a5c53bf087919c427e72ff35732fa1bf9a',
+  '2.169.0': '7aaa791948109fc7474cc884b2404a540566cae361632c886100a2aa0feceafd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -24,7 +24,7 @@
     "pilot_cohort": {
       "type": "enum",
       "values": ["dec_2026", "operator", "other"],
-      "description": "MUT-1694 (contract 2.100.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug. MUT-1716 (2.160.0): `operator` marks the operator's own accounts (a pilot granted with the cohort slug `operator`), so they show apart from testers."
+      "description": "MUT-1694 (contract 2.100.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug. MUT-1716 (2.169.0): `operator` marks the operator's own accounts (a pilot granted with the cohort slug `operator`), so they show apart from testers."
     }
   },
   "events": {
