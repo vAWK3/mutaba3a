@@ -431,8 +431,12 @@ export type DocState = (typeof DOC_STATES)[number];
 export const DOC_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
 export type DocSort = (typeof DOC_SORTS)[number];
 export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
+/** MUT-2030 (layout C): Income's Documents segment on a business profile, `?state=`; no key is All. */
+export const INCOME_DOC_STATES = ['all', 'to-collect', 'collected'] as const;
+export type IncomeDocState = (typeof INCOME_DOC_STATES)[number];
 export interface DocumentsListSearch {
-  state?: DocState;
+  /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
+  state?: DocState | Exclude<IncomeDocState, 'all'>;
   notSent?: true;
   q?: string;
   sort?: Exclude<DocSort, 'date_desc'>;
@@ -444,7 +448,7 @@ export interface DocumentsListSearch {
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
-    state: oneOf(raw.state, DOC_STATES),
+    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),

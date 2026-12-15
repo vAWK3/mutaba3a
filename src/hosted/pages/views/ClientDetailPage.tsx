@@ -7,11 +7,13 @@ import type { Currency, CustomerSummary, Project, ProjectSummary } from '../../a
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
-import { splitIncomeDrawer, type ClientDetailSearch, type ClientTab, type DocumentsListSearch } from '../../data/filters';
+import { INCOME_DOC_STATES, splitIncomeDrawer, type ClientDetailSearch, type ClientTab, type DocumentsListSearch } from '../../data/filters';
 import { canAddClient, incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { ClientBusinessDetails } from '../../components/ClientBusinessDetails';
 import { IssuedDocumentsPage } from './IssuedDocuments';
+import { IncomeDocumentsList, type IncomeListSearch } from './IncomeDocumentsList';
+import { useIncomeViewFacts } from './incomeViews';
 import { useUnappliedReceived } from '../../data/incomeQueries';
 import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
@@ -41,6 +43,8 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const profile = useProfile();
   const { t } = useLanguage();
   const customer = useCustomer(profile.id, customerId);
+  // MUT-2030 (layout C): a business profile's client lists its income as documents with a state word.
+  const layoutC = useIncomeViewFacts().documents === true;
   const tab: ClientTab = search.tab ?? 'ledger';
   const summary = useCustomerSummary(profile.id, customerId);
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
@@ -141,7 +145,17 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           {tab === 'documents' && (
             <>
               {/* MUT-570 / MUT-664: what was issued to the client (with what is settled), then the client's files */}
-              {profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} search={search as DocumentsListSearch} setSearch={(next) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...next })} />}
+              {layoutC ? (
+                <IncomeDocumentsList
+                  profile={profile}
+                  customerId={client.id}
+                  state={(INCOME_DOC_STATES as readonly string[]).includes(search.state ?? '') ? (search.state as (typeof INCOME_DOC_STATES)[number]) : 'all'}
+                  search={search as IncomeListSearch}
+                  onChange={(patch) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...(search.state ? { state: search.state } : {}), ...(search.doc ? { doc: search.doc } : {}), ...patch } as ClientDetailSearch)}
+                />
+              ) : (
+                profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} search={search as DocumentsListSearch} setSearch={(next) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...next })} />
+              )}
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}

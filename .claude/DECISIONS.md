@@ -11502,10 +11502,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Deviations from the plan.** The column is nullable rather than `@default(true)`, so that it can mark the person's split for the VAT summary (with a default, an Owed typed VAT included could not be told from a payment request's Owed, which posts as ADJUSTMENT with VAT). The default is a profile column (Basel, 2026-12-15), not read back from the latest Owed; `lastOwedVatModes` was removed.
 
-**Consequences.** Payment-request Owed rows still count in output VAT as before (an existing gap, not changed here). If the VAT rate changes between the Owed's date and the document's date, the document follows its own date and takes the Owed over at its own figures. **Reversible:** stop sending the field; the column can stay.
-
----
-
+**Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).
 ## ADR-622: Layout C reads the issued documents that stand for an amount (`billing=true`) (MUT-2069, epic MUT-2025; builds on ADR-496, ADR-619, ADR-620), 2026-12-15
 
 **Status:** Active. Additive API (1.444.0-mut2069); clients use it behind `business_terms`.
@@ -11519,3 +11516,6 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Consequences.** One correlated EXISTS per list row under `billing`, and three or four reads per page for `paidBy`. A bill paid in two payments posts two expenses, so it lists twice under `receipt=with` (once per payment). **Reversible:** drop the param; nothing is stored.
 **Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).
+
+## MUT-2030 build decisions (epic MUT-2025, no new ADR)
+- Bare `/owed` on layout C opens To collect (it was Owed), `?view=received` Collected, `?view=documents` All. Bucket rows show on All only: their money has no document, so it is in no document segment. Layout C needs the profile to issue here (`setup` loaded, not issuing elsewhere); until the setup read answers, a business profile's Owed/Received shows the skeleton.

@@ -69,3 +69,29 @@ describe('next steps', () => {
     expect(nextStepForReceived({ canIssue: true, receiptDue: false })).toBeNull();
   });
 });
+
+/** MUT-2030 (layout C): a business profile's Income is Documents (and Invoices), Owed and Received open Documents. */
+describe('layout C', () => {
+  it('has Documents and Invoices only, and keeps today\'s chips with the flag off or while issuing elsewhere', () => {
+    expect(keys({ documents: true, issuing: true })).toEqual(['documents']);
+    expect(keys({ documents: true, issuing: true, invoices: { toReview: 0 } })).toEqual(['documents', 'invoices']);
+    expect(keys({ documents: false, issuing: true })).toEqual(['owed', 'received', 'toIssue', 'documents']);
+  });
+
+  it('reads Owed as To collect, Received as Collected and a bare Documents as All', async () => {
+    const { incomeDocumentState, incomeViewForDocuments } = await import('../incomeViews');
+    expect(incomeDocumentState('owed', undefined)).toBe('to-collect');
+    expect(incomeDocumentState('received', undefined)).toBe('collected');
+    expect(incomeDocumentState('documents', undefined)).toBe('all');
+    expect(incomeDocumentState('documents', 'collected')).toBe('collected');
+    expect(incomeViewForDocuments('owed', { documents: true })).toBe('documents');
+    expect(incomeViewForDocuments('owed', { documents: false })).toBe('owed');
+    expect(incomeViewForDocuments('to-issue', { documents: true })).toBe('to-issue');
+  });
+
+  it('keeps the segment in a Documents address and drops it elsewhere', () => {
+    expect(parseIncomePage({ view: 'documents', state: 'to-collect' })).toEqual({ view: 'documents', state: 'to-collect' });
+    expect(parseIncomePage({ view: 'documents', state: 'unpaid' })).toEqual({ view: 'documents', state: 'unpaid' });
+    expect(parseIncomePage({ view: 'received', state: 'collected' })).toEqual({ view: 'received' });
+  });
+});

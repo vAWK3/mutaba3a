@@ -110,6 +110,22 @@
       "customer": "Customer",
       "chip": "Written off"
     },
+    "incomeDocuments": {
+      "label": "Income documents",
+      "table": "Documents",
+      "filter": {
+        "label": "Documents shown",
+        "all": "All"
+      },
+      "columns": {
+        "state": "State"
+      },
+      "left": "{amount} left · of {gross}",
+      "empty": {
+        "toCollect": "Nothing to collect",
+        "all": "No income yet"
+      }
+    },
     "expenseDocuments": {
       "label": "Expense documents",
       "filter": {

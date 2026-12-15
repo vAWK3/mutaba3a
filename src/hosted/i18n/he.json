@@ -112,6 +112,22 @@
       "customer": "לקוח",
       "chip": "נמחק"
     },
+    "incomeDocuments": {
+      "label": "מסמכי הכנסה",
+      "table": "מסמכים",
+      "filter": {
+        "label": "המסמכים המוצגים",
+        "all": "הכל"
+      },
+      "columns": {
+        "state": "מצב"
+      },
+      "left": "נותרו {amount} · מתוך {gross}",
+      "empty": {
+        "toCollect": "אין מה לגבות",
+        "all": "אין הכנסות עדיין"
+      }
+    },
     "expenseDocuments": {
       "label": "מסמכי הוצאות",
       "filter": {

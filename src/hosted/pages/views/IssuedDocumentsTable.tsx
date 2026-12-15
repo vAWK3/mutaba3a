@@ -23,7 +23,7 @@ import { SortDownIcon, SortUpIcon } from '../../../components/icons/generated';
 import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { getLocale } from '../../../lib/i18n/core';
-import { DEFAULT_DOC_SORT, DOC_SORTS, type DocSort, type DocumentsListSearch } from '../../data/filters';
+import { DEFAULT_DOC_SORT, DOC_SORTS, DOC_STATES, type DocSort, type DocumentsListSearch } from '../../data/filters';
 import { countFiltersOf, listQueryOf, menuMonths } from '../../data/issuedListQuery';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -56,6 +56,8 @@ export interface IssuedDocumentsTableProps {
   renderDocument?: ((documentId: string) => React.ReactNode) | undefined;
 }
 
+/** The older table's chip; layout C's segment values (to-collect, collected) are not chips. */
+const chipOf = (state: DocumentsListSearch['state']) => (state && (DOC_STATES as readonly string[]).includes(state) ? (state as (typeof DOC_STATES)[number]) : undefined);
 const customerName = (doc: IssuedDocumentListItem) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 const FILTER_EVENT_DEBOUNCE_MS = 800;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -140,7 +142,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const loadedIds = useMemo(() => rows.map((row) => row.id), [rows]);
   const selection = useReceiptSelection(JSON.stringify(query), loadedIds);
   const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
-  const matching = counts.data?.[search.state ?? 'all'] ?? null;
+  const matching = counts.data?.[chipOf(search.state) ?? 'all'] ?? null;
   const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
   const allLoadedPicked = loadedIds.length > 0 && loadedIds.every((id) => selection.isSelected(id));
   const selectAllCount = !skipped && allLoadedPicked && list.hasNextPage && matching !== null && matching > loadedIds.length ? matching : null;
@@ -225,7 +227,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
       )}
       <IssuedDocumentChips
         counts={counts.data}
-        state={search.state}
+        state={chipOf(search.state)}
         notSent={search.notSent === true}
         showNotSent={canSend}
         disabled={!online}

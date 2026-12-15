@@ -406,7 +406,7 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   // recs: an adjustment with a title and its author, then voided
   const adjustment = await store.receivables.createAdjustment({
     organizationId: org, customerId: ids.customer, projectId: null, currency: 'ILS', netMinor: 3_000n, vatMinor: 0n, grossMinor: 3_000n, vatTreatment: 'OUT_OF_SCOPE',
-    vatRateBasisPoints: 0, title: 'Court fee', dueDate: '2026-10-20', postingDate: '2026-10-01', postedAt: AT, createdByUserId: userId, requestId: 'req-adjustment',
+    vatRateBasisPoints: 0, title: 'Court fee', dueDate: '2026-10-20', postingDate: '2026-10-01', postedAt: AT, createdByUserId: userId, requestId: 'req-adjustment', pricesIncludeVat: true,
   }, AT);
   await store.receivables.softDeleteAdjustment(org, adjustment.id, LATER);
 
