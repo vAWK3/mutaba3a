@@ -2,7 +2,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import type { DocumentRow } from '../expenses/expenseDocumentRows';
+import { documentTitle, type DocumentRow } from '../expenses/expenseDocumentRows';
 import './expenseDocuments.css';
 
 /**
@@ -11,17 +11,16 @@ import './expenseDocuments.css';
  * is a quiet word, or the Overdue chip when overdue, never both. Deductible VAT is the figure or a dash, and the column is
  * absent for an exempt dealer. Amounts sit in `<bdi>` (DecimalAmount) so they read the same in right-to-left.
  */
+/** The sentence's two amounts are placed by the dictionary's own word order, then drawn as amounts. */
+const AMOUNT_MARK = '‹amount›';
+const GROSS_MARK = '‹gross›';
+const SPLIT = /(‹amount›|‹gross›)/;
 const STATE_KEY = { TO_PAY: 'UNPAID', PARTLY_PAID: 'PARTIAL', PAID: 'SETTLED' } as const;
 
 export interface ExpenseDocumentRowProps {
   row: DocumentRow;
   showVat: boolean;
   onOpen: (row: DocumentRow) => void;
-}
-
-export function documentTitle(row: Pick<DocumentRow, 'kind' | 'number'>, t: (key: string) => string): string {
-  const name = row.kind ? t(`hosted.receipts.kind.${row.kind}`) : t('hosted.expenseDocuments.kindUnknown');
-  return row.number ? `${name} ${row.number}` : name;
 }
 
 export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowProps) {
@@ -39,9 +38,9 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
   const amount =
     row.left !== null ? (
       <span className="hp-xdoc-left">
-        {t('hosted.expenseDocuments.left', { amount: '\u0000', gross: '\u0001' })
-          .split(/(\u0000|\u0001)/)
-          .map((part, i) => (part === '\u0000' ? <DecimalAmount key={i} value={row.left!} currency={row.currency} /> : part === '\u0001' ? <DecimalAmount key={i} value={row.amount} currency={row.currency} /> : part))}
+        {t('hosted.expenseDocuments.left', { amount: AMOUNT_MARK, gross: GROSS_MARK })
+          .split(SPLIT)
+          .map((part, i) => (part === AMOUNT_MARK ? <DecimalAmount key={i} value={row.left!} currency={row.currency} /> : part === GROSS_MARK ? <DecimalAmount key={i} value={row.amount} currency={row.currency} /> : part))}
       </span>
     ) : (
       <DecimalAmount value={row.amount} currency={row.currency} />

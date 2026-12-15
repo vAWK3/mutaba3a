@@ -18,7 +18,6 @@ const paidExpense = (id: string, over: Record<string, unknown> = {}) => ({
 const toPayBill = (id: string, over: Record<string, unknown> = {}) =>
   bill({ id, vendor: `Supplier ${id.slice(0, 2)}`, backing: { state: 'TO_PAY', documents: [doc('TAX_INVOICE')], vatDeductible: true } as never, ...over } as never);
 const B1 = 'e1111111-1111-4111-8111-111111111111';
-const B2 = 'e2222222-2222-4222-8222-222222222222';
 const X1 = 'a1111111-1111-4111-8111-111111111111';
 const X2 = 'a2222222-2222-4222-8222-222222222222';
 

@@ -118,3 +118,9 @@ export function needsBucketCurrencies(items: ReadonlyArray<Pick<ExpenseListItem,
     .sort((a, b) => (b[1].minor > a[1].minor ? 1 : b[1].minor < a[1].minor ? -1 : 0))
     .map(([currency, { minor, count }]) => ({ currency, totalMinor: String(minor), total: minorStringToDecimal(String(minor), currency), count, categories: [] }));
 }
+
+/** The row's first column: the document's kind name and its number when read; Document when the kind is unknown. */
+export function documentTitle(row: Pick<DocumentRow, 'kind' | 'number'>, t: (key: string) => string): string {
+  const name = row.kind ? t(`hosted.receipts.kind.${row.kind}`) : t('hosted.expenseDocuments.kindUnknown');
+  return row.number ? `${name} ${row.number}` : name;
+}
