@@ -1,5 +1,5 @@
 {
-  "version": "2.160.0",
+  "version": "2.161.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1758,7 +1758,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block, phone only. `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block, phone only. `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
@@ -1766,7 +1766,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. Never a name, an amount or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0)." },
+        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0; `allocation_check` since MUT-1939, contract 2.161.0, the allocation number tile)." },
         "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (contract 2.156.0): where the tile was tapped, as on `more_item_opened.entry_point`. Absent on older apps (read as `more`)." }
       }
