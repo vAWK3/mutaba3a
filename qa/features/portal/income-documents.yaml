@@ -86,4 +86,4 @@ features:
     steps:
       - Open To issue with one Owed waiting for its tax invoice
     expect:
-      - The row's line ends with To collect (Collected for a Received)
+      - The row's line ends with To collect (Collected for a Received); a partly collected Owed reads «Partly collected · {amount} left · of {gross}»

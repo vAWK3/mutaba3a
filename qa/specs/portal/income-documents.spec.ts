@@ -102,9 +102,12 @@ test('An Owed drawer says its document and where the money stands', { tag: '@por
 
 test('A To issue row says where its money stands beside the document to issue', { tag: '@portal.income-documents.to-issue-state' }, async ({ page, step }) => {
   const ENTRY = 'a0000000-0000-4000-8000-0000000000a1';
-  const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }] });
+  const PARTLY = 'a0000000-0000-4000-8000-0000000000a2';
+  const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }, { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: PARTLY, number: 'CHG-2026-0044' }, customerId: C1, amount: '400.00', date: '2026-12-10', backing: { state: 'PARTLY_COLLECTED', remaining: '150.00', gross: '400.00' } }] });
   await step('Open To issue with one Owed waiting for its tax invoice', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/to-issue`, 'en');
     await expect(page.getByTestId(`due-state-${ENTRY}`)).toHaveText('· To collect');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('Partly collected');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('left');
   });
 });

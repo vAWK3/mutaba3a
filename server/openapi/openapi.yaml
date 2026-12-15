@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.443.0-mut2069
+  version: 1.445.0-mut2077
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20881,6 +20881,33 @@ components:
             - heldKey
             - status
           description: "MUT-2004 (ADR-560): the Tax Authority is holding this item’s allocation number (the newest open hold of its entry). HELD and REVIEW_REQUESTED wait for the accountant, and Issue all skips the item (answers held with this key); CONTINUE_APPROVED: send it in Issue all with `heldKey`. Null otherwise, and in the not-for-invoice view. Since 1.438.0-mut2004."
+        backing:
+          type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - TO_COLLECT
+                - PARTLY_COLLECTED
+                - COLLECTED
+                - CREDITED
+                - WRITTEN_OFF
+                - REVERSED
+            remaining:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: "An Owed: what is still to collect (gross − paid − credited − written off); null for a Received."
+            gross:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: "An Owed: its gross, for «{remaining} left · of {gross}»; null for a Received."
+          required:
+            - state
+            - remaining
+            - gross
+          description: "MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077."
       required:
         - kind
         - entry

@@ -1,4 +1,4 @@
-import type { Payment, Receivable } from '../api/client';
+import type { DueItem, Payment, Receivable } from '../api/client';
 
 /**
  * MUT-2077 (epic MUT-2025, layout C): the two facts of an Owed or a Received on one line, «Tax invoice 141 · To collect»:
@@ -32,4 +32,26 @@ export function backingLine(backing: Receivable['backing'] | Payment['backing'],
   const second = word ? t(`hosted.issue.state.${word}`) : null;
   const facts = [first, second].filter((fact): fact is string => fact !== null);
   return facts.length ? facts.join(' · ') : null;
+}
+
+/**
+ * MUT-2077: the second fact of a To issue row, from the item's own `backing` (the server's documents-due read): the
+ * state word, and on a partly collected Owed «Partly collected · {amount} left · of {gross}» (the approved pattern).
+ * An older server sends no backing: the old wording (an Owed To collect, a Received Collected) stays. Null when the
+ * state has no word of its own.
+ */
+type DueBacking = NonNullable<DueItem['backing']>;
+const ISOLATE = (text: string) => `\u2066${text}\u2069`;
+
+export function dueStateLine(
+  item: Pick<DueItem, 'entry' | 'backing' | 'currency'>,
+  t: (key: string, vars?: Record<string, string>) => string,
+  money: (value: string) => string,
+): string | null {
+  const backing: Pick<DueBacking, 'state'> & Partial<DueBacking> = item.backing ?? { state: item.entry.kind === 'owed' ? 'TO_COLLECT' : 'COLLECTED' };
+  const word = STATE_WORD[backing.state];
+  if (!word) return null;
+  const state = t(`hosted.issue.state.${word}`);
+  if (backing.state !== 'PARTLY_COLLECTED' || !backing.remaining || !backing.gross) return state;
+  return `${state} · ${t('hosted.incomeDocuments.left', { amount: ISOLATE(money(backing.remaining)), gross: ISOLATE(money(backing.gross)) })}`;
 }

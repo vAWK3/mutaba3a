@@ -366,6 +366,14 @@ describe('Documents › To issue on layout C (MUT-2077)', () => {
     expect(screen.getByTestId(`due-state-${E2}`)).toHaveTextContent('Collected');
   });
 
+  it('a partly collected Owed says what is left of its gross; an older server without backing keeps the old words', async () => {
+    const partly = item(E1, { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: E1, number: 'CHG-2026-0001' }, amount: '3400.00', backing: { state: 'PARTLY_COLLECTED', remaining: '2400.00', gross: '3400.00' } });
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(termsMe), 'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [{ customerId: C1, items: [partly, item(E2)] }], counts: { total: 2, byKind: {} } }) });
+    const line = await screen.findByTestId(`due-state-${E1}`);
+    expect(line).toHaveTextContent(/Partly collected · .*2,400\.00.* left · of .*3,400\.00/);
+    expect(screen.getByTestId(`due-state-${E2}`)).toHaveTextContent('Collected');
+  });
+
   it('adds nothing on a profile without the business words', async () => {
     portal(TO_ISSUE);
     await screen.findByTestId(`due-row-${E1}`);
