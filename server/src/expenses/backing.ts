@@ -64,13 +64,19 @@ export interface BillBacking {
   vatDeductible: boolean;
 }
 
-export function expenseBackingOf(expense: { receiptWaived?: boolean | null; approval?: string | null }, receipts: readonly BackingReceipt[]): ExpenseBacking {
+/**
+ * `billReceipts` (MUT-2069): the documents on the bill this expense paid (a bill payment's posted expense). They show
+ * with the expense and make its VAT deductible, so a paid bill reads once, as Paid, with its tax invoice. Proof and
+ * Needs receipt stay on the expense's own receipts, as Needs receipt's one rule body reads them (ADR-570).
+ */
+export function expenseBackingOf(expense: { receiptWaived?: boolean | null; approval?: string | null }, receipts: readonly BackingReceipt[], billReceipts: readonly BackingReceipt[] = []): ExpenseBacking {
   const proof = receipts.some((r) => isProofKind(r.kind));
+  const all = [...receipts, ...billReceipts.filter((b) => !receipts.some((r) => r.id === b.id))];
   return {
     state: 'PAID',
-    documents: receipts.map(documentOf),
+    documents: all.map(documentOf),
     proof,
-    vatDeductible: receipts.some((r) => isTaxInvoiceKind(r.kind)),
+    vatDeductible: all.some((r) => isTaxInvoiceKind(r.kind)),
     awaiting: proof ? null : expense.receiptWaived ? 'WITHOUT_RECEIPT' : expense.approval === 'REJECTED' ? null : 'NEEDS_RECEIPT',
   };
 }

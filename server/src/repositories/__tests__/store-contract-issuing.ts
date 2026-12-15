@@ -1203,5 +1203,65 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       (read.customer as { name: string }).name = 'changed';
       expect(await store.issuing.getById(w.a.id, doc.id)).toEqual(doc);
     });
+
+    describe('MUT-2069 (layout C): billing keeps the documents that stand for an amount; paidByOf names what paid each', () => {
+      async function billingWorld(store: LedgerStore) {
+        const w = await world(store);
+        const invoice = await w.issued(store, w.issue(), 1);
+        const onInvoice = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 500, appliesToDocumentId: invoice.id }), 2);
+        const credit = await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', amount: 100, originalId: invoice.id }), 3);
+        const pr = await w.issued(store, request(w), 4);
+        const settles = await w.issued(store, settle(w, pr.id, 1_000), 5);
+        const dropped = await w.issued(store, request(w), 6);
+        await store.issuing.cancelPaymentRequest(w.a.id, dropped.id, { reason: null, requestKey: `k-${unique()}`, userId: w.user.id }, at(7));
+        const own = await w.issued(store, w.issue({ docType: 'TAX_INVOICE_RECEIPT', amount: 200 }), 8);
+        // A receipt on money allocated to a tax-invoiced Owed, with no reference to the invoice (MUT-660's linked receipt).
+        const linkedOwed = await recorded(store, w, 1_416, 236);
+        const linked = await w.issued(store, w.issue({ fromEntry: { kind: 'receivable', id: linkedOwed.id } }), 9);
+        const money = await captured(store, w, 500);
+        await store.payments.allocate(w.a.id, money.id, [{ receivableId: linkedOwed.id, amountMinor: shekels(500) }], at(10));
+        const onMoney = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 500, fromEntry: { kind: 'payment', id: money.id } }), 11);
+        // A lump sum over two tax-invoiced Owed, documented by one receipt.
+        const [first, second] = [await recorded(store, w, 1_416, 236), await recorded(store, w, 1_416, 236)];
+        const firstInvoice = await w.issued(store, w.issue({ fromEntry: { kind: 'receivable', id: first!.id } }), 12);
+        const secondInvoice = await w.issued(store, w.issue({ fromEntry: { kind: 'receivable', id: second!.id } }), 13);
+        const { payment: lump } = await store.payments.create(
+          { organizationId: w.a.id, customerId: w.customer.id, projectId: null, currency: 'ILS', amountMinor: shekels(1_000), receivedOn: '2026-11-21', method: 'BANK', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: w.user.id, origin: 'CAPTURE', captureSource: null, allocations: [{ receivableId: first!.id, amountMinor: shekels(400) }, { receivableId: second!.id, amountMinor: shekels(600) }] },
+          at(14),
+        );
+        const onLump = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_000, fromEntry: { kind: 'payment', id: lump.id } }), 15);
+        return { w, invoice, onInvoice, credit, pr, settles, dropped, own, linked, onMoney, firstInvoice, secondInvoice, onLump };
+      }
+      const sorted = (docs: ReadonlyArray<{ id: string }>) => docs.map((d) => d.id).sort();
+
+      it('lists bills not cancelled and money documents issued against no bill, and counts the same set', async () => {
+        const store = await makeStore();
+        const f = await billingWorld(store);
+        const expected = sorted([f.invoice, f.pr, f.own, f.linked, f.firstInvoice, f.secondInvoice]);
+        expect(sorted((await store.issuing.list(f.w.a.id, { billing: true }, { limit: 100, cursor: null })).items)).toEqual(expected);
+        expect((await store.issuing.counts(f.w.a.id, { billing: true }, { today: '2026-11-22', withNotSent: false })).all).toBe(expected.length);
+        expect((await store.issuing.list(f.w.a.id, {}, { limit: 100, cursor: null })).items).toHaveLength(12);
+        // State filters narrow the same set: the request covered by its 320 and the 320 of its own are paid.
+        const paid = await store.issuing.list(f.w.a.id, { billing: true, status: { state: 'paid', today: '2026-11-22' } }, { limit: 100, cursor: null });
+        expect(sorted(paid.items)).toEqual(sorted([f.pr, f.own]));
+        // Another profile sees none of it.
+        expect((await store.issuing.list(f.w.b.id, { billing: true }, { limit: 100, cursor: null })).items).toEqual([]);
+      });
+
+      it('paidByOf: receipts on a bill or its Owed, oldest first; a lump sum in each bill it pays; [] for the rest', async () => {
+        const store = await makeStore();
+        const f = await billingWorld(store);
+        const page = (await store.issuing.list(f.w.a.id, { billing: true }, { limit: 100, cursor: null })).items;
+        const paidBy = await store.issuing.paidByOf(f.w.a.id, page);
+        const of = (doc: { id: string }) => paidBy.get(doc.id)!.map((p) => `${p.docType} ${p.number}`);
+        expect(of(f.invoice)).toEqual([`RECEIPT ${f.onInvoice.number}`]);
+        expect(of(f.pr)).toEqual([`TAX_INVOICE_RECEIPT ${f.settles.number}`]);
+        expect(of(f.linked)).toEqual([`RECEIPT ${f.onMoney.number}`]);
+        expect(of(f.firstInvoice)).toEqual([`RECEIPT ${f.onLump.number}`]);
+        expect(of(f.secondInvoice)).toEqual([`RECEIPT ${f.onLump.number}`]);
+        expect(of(f.own)).toEqual([]);
+        expect(await store.issuing.paidByOf(f.w.a.id, [])).toEqual(new Map());
+      });
+    });
   });
 }

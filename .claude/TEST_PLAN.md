@@ -6712,3 +6712,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Owed VAT included / Plus VAT, server (MUT-2028)
 - **MUT-2028 (ADR-571).** `income/__tests__/owed-vat.test.ts`: no choice / no rate = today's Owed; included ₪1,180 → 1,000 + 180; plus $4,250 → 4,250 + 765; rounding; the $4,250 plus-VAT Owed composes a $5,015 invoice; ₪1,180 included → VAT 180; partly credited pro rata; every gross 0.01–50.00 lands exactly both ways; the rate per dealer type and date (exempt, personal, none); the D2 default. `routes-owed-vat-mode.test.ts`: plus VAT stored and issued at 1,180, /v1/me remembers the last choice, included, no choice, exempt never asked, personal unchanged, 422 on Received, Owed VAT not output VAT until its tax invoice. `store-contract-capture.ts`: the column and `lastOwedVatModes` (memory + Postgres); `store-contract-mut483.ts`: creditsIn carries the mark. Release-QA: `portal.income.owed-plus-vat`, `owed-vat-included`, `owed-exempt-no-vat` belong to the portal half.
 
+## Layout C lists, server (MUT-2069)
+- `issuing/__tests__/billing-documents.test.ts`: the rule per type and case (cancelled 300, 320/400 on a bill, paying a billed Owed, credit note, quote), lump-sum share, `paidBy` order.
+- `routes-issued-billing.test.ts`: AC1 set and unchanged list without the param, AC2 `paidBy` with display numbers, AC3 state filters and counts over the set, AC4 settlement agrees with the Owed's backing, 422 on `billing=false`.
+- `store-contract-issuing.ts` (memory and Postgres): the billing set, counts, state filter, another profile, `paidByOf` incl. a linked receipt and a lump sum over two invoices.
+- `store-contract-bills.ts` + `routes-bills-business.test.ts`: a paid bill's expense under `withDocument` / `receipt=with` with the bill's tax invoice, Needs receipt unchanged.
+

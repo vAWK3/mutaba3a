@@ -1,3 +1,4 @@
+import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
@@ -6058,6 +6059,11 @@ export interface ExpenseFilter {
    * (store-guard.ts `accountantExpenseView`): an expense with no receipt is not a book entry they can use.
    */
   withReceipt?: boolean;
+  /**
+   * MUT-2069 (layout C, `receipt=with`): `withReceipt`, or a READY live receipt on the bill this expense paid (a bill
+   * payment's posted expense), so a paid bill lists once, as Paid, with its supplier document.
+   */
+  withDocument?: boolean;
   /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
   createdByUserId?: string;
   /**
@@ -7389,6 +7395,11 @@ export interface ExpenseReceiptRepository {
    */
   kindsOf(organizationId: string, owners: { expenseIds: readonly string[]; billIds: readonly string[] }): Promise<ReceiptKindRow[]>;
   /**
+   * MUT-2069: the READY live receipts filed to the bills these expenses paid (through their bill allocations), one row
+   * per expense and receipt, oldest upload first. A bill payment's expense reads its bill's supplier documents.
+   */
+  billKindsOfExpenses(organizationId: string, expenseIds: readonly string[]): Promise<Array<{ expenseId: string; id: string; kind: ReceiptDocumentKind | null }>>;
+  /**
    * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
    */
@@ -8429,6 +8440,8 @@ export interface IssuedDocumentFilter {
   sort?: IssuedSort;
   /** MUT-1988: the gross in `currency`'s minor units. */
   amountRange?: AmountRange;
+  /** MUT-2069 (layout C): only the documents that each stand for one amount (`standsForAmount`, issuing/billing-documents.ts). */
+  billing?: boolean;
 }
 
 export interface IssuedNumberGap {
@@ -8579,6 +8592,12 @@ export interface IssuingRepository {
    */
   linkedDocuments(organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
+  /**
+   * MUT-2069: for a page of the `billing` list, the money documents (320, 400) that paid each bill (305, 300): those
+   * referring to it and those whose money pays its Owed (`paidByOf`), oldest first, in a fixed number of reads. Every
+   * listed id is in the answer; anything but a bill has [].
+   */
+  paidByOf(organizationId: string, documents: ReadonlyArray<Pick<IssuedDocumentRecord, 'id' | 'docType' | 'receivableId'>>): Promise<Map<string, PaidByRef[]>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
   /**
