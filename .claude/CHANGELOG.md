@@ -11,6 +11,15 @@
 - `npm run decisions:index` (`scripts/decisions-index{,-core}.ts`, test `scripts/__tests__/decisions-index.test.ts`) writes the Decision Index from each ADR's heading and Status line; `-- --check` fails on a stale index, a duplicate number or a missing Status.
 - Files: `.claude/DECISIONS.md`, `.claude/SYSTEM_OVERVIEW.md`, `.claude/INFRA.md`, `.claude/PATTERNS.md`, `.claude/TEST_PLAN.md`, `package.json`, `scripts/decisions-index.ts`, `scripts/decisions-index-core.ts`, `scripts/__tests__/decisions-index.test.ts`.
 
+
+## 2026-12-15 - MUT-1939 (contract): item allocation_check on more_item_opened and quick_entry_completed (epic MUT-566, analytics 2.161.0)
+- Why: the phone's allocation number tile (8th Add tile, mutaba3a-flutter branch feature/mut-1939-allocation-check-tile, off until the Connect step and MUT-574's check screen exist) counts through these two events; the contract merges before the phone branch. Stacked on feature/mut-1969-client-picker-full-form (2.160.0).
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+## 2026-12-15 - MUT-1969 (portal): a client picker's Add «name» opens the full Add client form (epic MUT-566, analytics 2.160.0)
+- Why: the income, expense and cheque drawers' pickers (and the receipt review) created a client by name only, so it had no type, number or contact and got no allocation number later. Follows MUT-1951/1967.
+- `ClientPicker`: Add «name» no longer creates; it keeps the text unpicked and opens `AddClientDrawer` (stacked over the host, whose draft stays under it, as the Help drawer does), prefilled by `issueClientInitial` (a 9-digit text fills the number and starts on Business). Saving selects the new client in the picker; closing leaves the name typed, nothing picked. `onCreateDeferred` (invoice approval) is unchanged. Deviation from the ticket's wording: a stacked drawer, not a second view of each host drawer, because the same picker also sits on the receipt review page and in the next-step card.
+- `AddClientDrawer` gains `fromPicker`; `ClientSaveTracking.where` gains `picker`; `customer_saved.where = picker` with `number_added` (analytics 2.160.0, hash pinned).
+- Files: `src/hosted/components/{ClientPicker,AddClientDrawer,AddClientView}.tsx`, `src/hosted/analytics/customerSaved.ts`, `docs/analytics/events.json`, tests `ClientPicker.test.tsx`, `analytics-taxonomy.test.ts`.
 ## 2026-12-14 - MUT-1279 (plan): general ledger design brief, ADR-564 and ADR-565 (epic MUT-1277)
 - Why: Basel asked for the ledger to be planned now, because the partner posting contract (MUT-1290) must be settled before Sondok and HR fix their event shapes. Docs only; no code, no migration, no contract change.
 - `.claude/designs/general-ledger.md`: decisions G1-G5, P1-P8; technical design T1-T20 (module `server/src/general-ledger/`, `gl_*` tables, desired-state posting per source record in the source's transaction, DB-enforced balance and immutability, gap-free numbers, mappings as data, flag `GENERAL_LEDGER`); posting-rule table for every money model; partner posting contract; QA scenarios; ten questions for the pilot accountant; three product questions for Basel.

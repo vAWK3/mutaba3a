@@ -68,18 +68,24 @@ features:
       - POST /v1/income gets method CARD and the chosen account
       - The payment is listed as Card
   - id: add-client
-    title: Add income for a client that isn't there yet, with Add client in the picker; a Malafat-fed profile never offers it
+    title: Add income for a client that isn't there yet, with Add client in the picker opening the full Add client form; a Malafat-fed profile never offers it
     tier: secondary
+    tickets: [MUT-1969]
     paths:
       - src/hosted/data/customerQueries.ts
+      - src/hosted/components/ClientPicker.tsx
+      - src/hosted/components/AddClientDrawer.tsx
+      - src/hosted/components/AddClientView.tsx
       - src/hosted/components/ExpenseDrawer.tsx
       - src/hosted/pages/views/ExpensesList.tsx
     steps:
       - On your own profile's Owed list, choose + Add income, Owed, and type a client name nobody has ("Ramallah Bakery")
-      - Choose "Add client: Ramallah Bakery", type 900, and save
+      - Choose "Add client: Ramallah Bakery"
+      - In the Add a client form, check the name and choose Add; then type 900 and save the income
       - On a Malafat-fed profile, record an expense and type the same name in Client
     expect:
-      - The client is created on the server with that name and picked in the drawer; the income goes to the server for that client
+      - The full Add a client form opens over the drawer with the name filled, and no client is created until it is saved
+      - The client is created with its type and picked in the drawer; the drawer's other fields are kept; the income goes to the server for that client
       - The entry is listed under Ramallah Bakery
       - On the Malafat-fed profile the client list offers no Add client row
   - id: add-matter

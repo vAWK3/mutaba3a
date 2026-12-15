@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/EntityTypeahead';
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory } from '../data/queries';
-import { useCreateCustomer } from '../data/customerQueries';
-import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
-import { useToast } from './Toast';
+import { NAME_MAX_LENGTH } from './addPickerErrors';
+import { AddClientDrawer } from './AddClientDrawer';
 import type { Customer } from '../api/client';
 
 /**
@@ -15,9 +14,9 @@ import type { Customer } from '../api/client';
  *
  * MUT-286: where the person may add clients (`canCreate`, from
  * `canAddClient(profile)`: a profile they own, which every profile signed out
- * is), a typed name no client has gets an "Add client: «name»" row, and picking
- * it creates the client there and then, as the local app's ClientTypeahead
- * does. Elsewhere (a Malafat-fed profile, a firm) the row never appears:
+ * is), a typed name no client has gets an "Add client: «name»" row. MUT-1969: picking it opens the full Add client form
+ * (AddClientDrawer, over the host, whose draft stays under it) instead of creating the client by name only; saving
+ * selects the new client here. Elsewhere (a Malafat-fed profile, a firm) the row never appears:
  * Malafat or the firm owns the client list.
  */
 export interface ClientPickerProps {
@@ -48,9 +47,8 @@ const NEW_OPTION_ID = 'new';
 export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '' }: ClientPickerProps) {
   const canCreate = canCreateProp || onCreateDeferred !== undefined;
   const t = useT();
-  const toast = useToast();
   const { data: customers } = useCustomerDirectory(profileId);
-  const createCustomer = useCreateCustomer(profileId);
+  const [adding, setAdding] = useState<string | null>(null);
   const [inputValue, setInputValue] = useState(initialText);
   const prevValue = useRef(value);
 
@@ -92,29 +90,29 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       onCreateDeferred(option.label);
       return true;
     }
+    // The typed text stays in the box, unpicked, until the form saves a client.
+    setInputValue(option.label);
+    prevValue.current = '';
+    onChange('');
     onCreatingChange?.(true);
-    try {
-      const created = await createCustomer.mutateAsync(option.label);
-      onCreatingChange?.(false);
-      setInputValue(created.name);
-      // The directory hasn't refetched yet; the sync effect mustn't clear the name it can't find.
-      prevValue.current = created.id;
-      onChange(created.id);
-      return true;
-    } catch (error) {
-      // No `finally` (the React Compiler skips a component that has one): each path reports the end itself
-      onCreatingChange?.(false);
-      // Keep the name in the box, unpicked, and drop any client picked before it: the form must not save under an
-      // earlier client while the box shows this name. The sync effect mustn't then clear the box (prevValue).
-      setInputValue(option.label);
-      prevValue.current = '';
-      onChange('');
-      toast(t(addFailureKey(error, 'clients')));
-      return false;
-    }
+    setAdding(option.label);
+    return true;
+  }
+
+  function closeAdd() {
+    setAdding(null);
+    onCreatingChange?.(false);
+  }
+
+  function added(created: Customer) {
+    setInputValue(created.name);
+    // The directory hasn't refetched yet; the sync effect mustn't clear the name it can't find.
+    prevValue.current = created.id;
+    onChange(created.id);
   }
 
   return (
+    <>
     <EntityTypeahead<Customer>
       options={options}
       inputValue={inputValue}
@@ -135,5 +133,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       flashSignal={flashSignal}
       maxLength={NAME_MAX_LENGTH}
     />
+    {adding !== null && <AddClientDrawer profileId={profileId} onClose={closeAdd} fromPicker={{ typed: adding, onSaved: added }} />}
+    </>
   );
 }
