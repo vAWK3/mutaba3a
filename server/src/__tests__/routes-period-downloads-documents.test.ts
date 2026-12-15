@@ -94,7 +94,7 @@ describe('MUT-1170: the documents zip', () => {
     expect(await textOf(await produce(h, w, receipt.id))).toContain('מקור');
 
     const index = indexOf(files);
-    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Vendor or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Row id']);
+    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Supplier or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Row id']);
     expect(index.slice(1).map((l) => [l[0], l[1], l[3], l[7], l[8], l[9]])).toEqual([
       ['receipt', 'receipts/E0001-1.png', '2026-11-03', 'ok', '', a.id],
       ['issued', 'issued/Transaction-invoice-PR-0001.pdf', '2026-11-05', 'ok', 'copy', request.id],
@@ -211,7 +211,7 @@ describe('MUT-1170: the documents zip', () => {
     expect(Object.keys(files).sort()).toEqual(['index.csv', 'issued/Tax-invoice-1.pdf']);
     const receipts = await documents(h, acc, w.profileId, { ...NOV, type: 'receipts' });
     expect(Object.keys(receipts)).toEqual(['index.csv']);
-    expect(indexOf(receipts)[0]).toEqual(['File', 'Ref', 'Date', 'Vendor', 'Currency', 'Amount', 'Status', 'Row id']);
+    expect(indexOf(receipts)[0]).toEqual(['File', 'Ref', 'Date', 'Supplier', 'Currency', 'Amount', 'Status', 'Row id']);
   });
 
   it('a share link can’t mint a documents ticket (its visitor doesn’t see issued documents)', async () => {
