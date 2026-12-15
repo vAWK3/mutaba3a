@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import { todayInZone } from '../../../format/dates';
 
 vi.mock('../../../components/PdfPages', () => ({ PdfPages: () => <div data-testid="pdf-pages" /> }));
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
@@ -70,7 +71,8 @@ describe('Income on layout C (MUT-2030)', () => {
   });
 
   it('shows the Overdue chip instead of the word, and Due on the due date, never both', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    // the page's today is the profile's (Asia/Jerusalem), not UTC: the two differ around midnight
+    const today = todayInZone(BUSINESS.timezone);
     setup(['business_terms'], () => ok({ items: [doc(1, { overdue: true, dueDate: '2020-01-01' }), doc(2, { dueDate: today })], nextCursor: null }));
     const rows = await screen.findAllByTestId('income-document-row');
     expect(within(rows[0]!).getByTestId('income-document-overdue')).toHaveTextContent('Overdue');
