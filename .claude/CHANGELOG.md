@@ -1,3 +1,7 @@
+## 2026-12-15 - MUT-1945: allocation-check icon in the set
+- Why: Claude Design delivered the allocation number check icon (Basel picked A); the phone's More tile (MUT-1939) needs it, and the set stays byte-identical across both repos
+- `assets/icons/source/allocation-check.svg` (byte for byte), `npm run icons:generate` (100 icons), inventory row. No portal row uses it: the portal's ✦ menu has no allocation entry.
+- Files: `assets/icons/source/allocation-check.svg`, `src/components/icons/generated/{AllocationCheckIcon.tsx,index.ts}`, `.claude/designs/mut-335-icon-inventory.md`.
 ## 2026-12-14 - MUT-1279 (plan): general ledger design brief, ADR-564 and ADR-565 (epic MUT-1277)
 - Why: Basel asked for the ledger to be planned now, because the partner posting contract (MUT-1290) must be settled before Sondok and HR fix their event shapes. Docs only; no code, no migration, no contract change.
 - `.claude/designs/general-ledger.md`: decisions G1-G5, P1-P8; technical design T1-T20 (module `server/src/general-ledger/`, `gl_*` tables, desired-state posting per source record in the source's transaction, DB-enforced balance and immutability, gap-free numbers, mappings as data, flag `GENERAL_LEDGER`); posting-rule table for every money model; partner posting contract; QA scenarios; ten questions for the pilot accountant; three product questions for Basel.
