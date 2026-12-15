@@ -154,7 +154,7 @@ describe('LedgerCard: documents issued from a quote', () => {
     const tag = await screen.findByTestId('ledger-from-quote');
     expect(tag).toHaveTextContent('From quote QT-0007 · 50%');
     expect(tag).toHaveAttribute('href', `/p/${P}/documents/issued/q7`);
-    expect(screen.getByRole('link', { name: 'Payment request PR-0013' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Transaction invoice PR-0013' })).toBeInTheDocument();
   });
 });
 

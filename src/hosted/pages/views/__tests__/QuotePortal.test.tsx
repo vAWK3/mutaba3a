@@ -159,7 +159,7 @@ describe('Convert (MUT-1975)', () => {
     const drawer = await openConvert(user);
     expect(drawer.getByTestId('issue-quote-source')).toHaveTextContent('From quote QT-0007 · Remaining ₪12,390.00');
     const types = within(drawer.getByRole('radiogroup', { name: 'Document type' })).getAllByRole('radio').map((r) => r.textContent);
-    expect(types).toEqual(['Tax invoice', 'Payment request', 'Tax invoice-receipt']);
+    expect(types).toEqual(['Tax invoice', 'Transaction invoice', 'Tax invoice/receipt']);
     await waitFor(() => expect(drawer.getByLabelText('Price')).toHaveValue('4000.00'));
     expect(starts[0]!.get('mode')).toBe('FULL');
     expect(drawer.getByTestId('issue-quote-remaining-after')).toHaveTextContent('Remaining after ₪0.00');

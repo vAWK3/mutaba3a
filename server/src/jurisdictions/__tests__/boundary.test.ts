@@ -36,6 +36,7 @@ export const DEFAULT_PACK_USERS: Readonly<Record<string, string>> = {
   'client-records/customer-link.ts': 'the tax ID of the customer an office bills a client as (MUT-1726): customers carry no country yet, as on routes/customers.ts',
   'routes/issuing.ts': 'the setup read before any issuer exists, and the uniform-file route\'s documented media type',
   'routes/issuing-retention.ts': 'archive file names: a document row carries no jurisdiction until MUT-742',
+  'business-identity/read.ts': 'the one business identity a partner reads (MUT-1970): a profile with no issuer details carries no country yet; the issuer\'s country is read first',
   'accountants/grants.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
   'client-records/service.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
   'routes/client-records.ts': 'the numbering defaults shown beside the accountant\'s own ranges: the accountant carries no country (MUT-1407)',
