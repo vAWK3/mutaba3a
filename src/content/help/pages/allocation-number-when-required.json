@@ -78,9 +78,9 @@
       "kind": "list",
       "items": [
         {
-          "ar": "نوع المستند: فاتورة ضريبية أو فاتورة ضريبية وإيصال. الإيصال وطلب الدفع وإشعار الدائن لا تطلب رقمًا.",
-          "en": "The document type: a tax invoice or a tax invoice-receipt. A receipt, a payment request and a credit note don't request a number.",
-          "he": "סוג המסמך: חשבונית מס או חשבונית מס קבלה. קבלה, דרישת תשלום וחשבונית זיכוי אינן מבקשות מספר."
+          "ar": "نوع المستند: فاتورة ضريبية أو فاتورة ضريبية/إيصال. الإيصال وفاتورة الصفقة والإشعار الدائن لا تطلب رقمًا.",
+          "en": "The document type: a tax invoice or a tax invoice/receipt. A receipt, a transaction invoice and a credit note don't request a number.",
+          "he": "סוג המסמך: חשבונית מס או חשבונית מס/קבלה. קבלה, חשבונית עסקה וחשבונית מס זיכוי אינן מבקשות מספר."
         },
         {
           "ar": "الزبون: يجب أن يكون له رقم مشتغل أو رقم شركة مسجَّل في «متابعة».",

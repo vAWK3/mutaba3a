@@ -80,7 +80,7 @@ describe('MUT-1170: the documents zip', () => {
 
     const receiptsOnly = await documents(h, w.owner, w.profileId, { ...NOV, type: 'receipts' });
     const files = await documents(h, w.owner, w.profileId);
-    expect(Object.keys(files).sort()).toEqual(['index.csv', 'issued/Payment-request-PR-0001.pdf', 'issued/Receipt-1.pdf', 'issued/Tax-invoice-2.pdf', 'receipts/E0001-1.png'].sort());
+    expect(Object.keys(files).sort()).toEqual(['index.csv', 'issued/Transaction-invoice-PR-0001.pdf', 'issued/Receipt-1.pdf', 'issued/Tax-invoice-2.pdf', 'receipts/E0001-1.png'].sort());
     expect(files['receipts/E0001-1.png']).toEqual(receiptsOnly['receipts/E0001-1.png']);
     // The kept original, byte for byte: never rendered again.
     expect(Buffer.compare(Buffer.from(files['issued/Tax-invoice-2.pdf']!), Buffer.from(original))).toBe(0);
@@ -94,14 +94,14 @@ describe('MUT-1170: the documents zip', () => {
     expect(await textOf(await produce(h, w, receipt.id))).toContain('מקור');
 
     const index = indexOf(files);
-    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Vendor or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Row id']);
+    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Supplier or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Row id']);
     expect(index.slice(1).map((l) => [l[0], l[1], l[3], l[7], l[8], l[9]])).toEqual([
       ['receipt', 'receipts/E0001-1.png', '2026-11-03', 'ok', '', a.id],
-      ['issued', 'issued/Payment-request-PR-0001.pdf', '2026-11-05', 'ok', 'copy', request.id],
+      ['issued', 'issued/Transaction-invoice-PR-0001.pdf', '2026-11-05', 'ok', 'copy', request.id],
       ['issued', 'issued/Tax-invoice-2.pdf', '2026-11-05', 'ok', 'original', invoice.id],
       ['issued', 'issued/Receipt-1.pdf', '2026-11-06', 'ok', 'copy', receipt.id],
     ]);
-    expect(index[2]!.slice(2, 7)).toEqual(['Payment request PR-0001', '2026-11-05', 'Acme Digital Ltd.', 'ILS', '1180.00']);
+    expect(index[2]!.slice(2, 7)).toEqual(['Transaction invoice PR-0001', '2026-11-05', 'Acme Digital Ltd.', 'ILS', '1180.00']);
   });
 
   it('names the issued files and the index in the download’s language', async () => {
@@ -211,7 +211,7 @@ describe('MUT-1170: the documents zip', () => {
     expect(Object.keys(files).sort()).toEqual(['index.csv', 'issued/Tax-invoice-1.pdf']);
     const receipts = await documents(h, acc, w.profileId, { ...NOV, type: 'receipts' });
     expect(Object.keys(receipts)).toEqual(['index.csv']);
-    expect(indexOf(receipts)[0]).toEqual(['File', 'Ref', 'Date', 'Vendor', 'Currency', 'Amount', 'Status', 'Row id']);
+    expect(indexOf(receipts)[0]).toEqual(['File', 'Ref', 'Date', 'Supplier', 'Currency', 'Amount', 'Status', 'Row id']);
   });
 
   it('a share link can’t mint a documents ticket (its visitor doesn’t see issued documents)', async () => {

@@ -505,14 +505,14 @@ describe('RedateDrawer — corrections, review fixes (MUT-453 qa-reconcile)', ()
     expect(first!.headers.get('idempotency-key')).not.toBe(second!.headers.get('idempotency-key'));
   });
 
-  it('Cancel that left something owed (it grew meanwhile) says what is still owed, not "cancelled"', async () => {
+  it('Cancel that left something owed (it grew meanwhile) says what is left, not "cancelled"', async () => {
     stub({ post: () => json({ receivable: owed({ outstanding: '200.00', credited: '500.00', status: 'DUE' }), credit: {} }, 201) });
     const { user, onClose } = renderDrawer('owed');
     await user.click(await screen.findByRole('button', { name: 'Cancel amount owed' }));
     await user.type(screen.getByLabelText('Reason'), 'Client dropped the job');
     await user.click(screen.getByRole('button', { name: 'Cancel amount owed' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(await screen.findByText(/200\.00.* is still owed/)).toBeInTheDocument();
+    expect(await screen.findByText(/200\.00.* is left/)).toBeInTheDocument();
     expect(screen.queryByText('Amount owed cancelled')).toBeNull();
   });
 

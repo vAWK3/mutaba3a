@@ -191,7 +191,7 @@ describe('the not-for-invoice mark on a Paid row (MUT-660, wireframe screen 3)',
   it('a marked row shows the No document chip and Needs a document (MUT-1652, MUT-1650 D14)', async () => {
     portal(`/p/${ORG_A}/payments`, { 'GET /v1/payments': () => ok(page([paid(true)])), 'GET /v1/issuing/external-invoices': () => ok({ items: [] }) });
     expect(await screen.findByTestId(`nfi-back-${PAY}`)).toHaveTextContent('Needs a document');
-    expect(screen.getByTestId(`no-document-${PAY}`)).toHaveTextContent('No document');
+    expect(screen.getByTestId(`no-document-${PAY}`)).toHaveTextContent('Without document');
   });
 });
 
@@ -208,7 +208,7 @@ describe('a client’s documents preference (MUT-660, AC1, wireframe screen 4)',
     const select = within(field).getByRole('combobox', { name: 'Documents' });
     expect(select).toHaveValue('DEFAULT');
     expect(within(field).getByRole('option', { name: 'Profile default (On payment)' })).toBeInTheDocument();
-    expect(field).toHaveTextContent('a tax invoice-receipt for each payment, partial ones included.');
+    expect(field).toHaveTextContent('a tax invoice/receipt for each payment, partial ones included.');
     await user.selectOptions(select, 'TAX_INVOICE_FIRST');
     await waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
     const patch = api.calls.find((c) => c.method === 'PATCH');

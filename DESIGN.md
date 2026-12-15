@@ -47,6 +47,8 @@ One colour, one meaning:
 - Peach is the phone's Malafat role and has no role on the web, so the portal doesn't use it as a UI colour. An illustration may use the brand palette as art: the welcome's nuqta (and its bullets) are peach, as on the phone (MUT-513). A group member's "kept" pill (`.hp-kept`) is the neutral badge pair (`--badge-neutral-bg` / `--badge-neutral-text`): it states a fact about the row and isn't a warning.
 - Lavender means Personal on the phone, so a shared profile is never marked with a lavender pill. On Reports the shared cue is plain caption text (`.hp-glance-shared`: `--text-label`, `--muted`), as on the phone.
 
+A state chip shows only a problem state (Overdue, Without receipt, To review); a healthy row carries its state as plain words. A row names its document as secondary text, in the glossary's official name (`docs/i18n/glossary.md`: Transaction invoice, Tax invoice, Tax invoice/receipt, Credit note), and accountant-register words (Receivables, Payables, Debit, Credit) appear only on accountant surfaces: the desk, the ledger, accountant PDFs.
+
 Status chips use `Badge` (`src/components/ui/Badge.tsx`, `.badge-paid` / `-unpaid` / `-overdue` / `-neutral` / `-success` / `-warning` / `-error` / `-info` / `-accent`), or a portal chip class that pairs one ground with its own ink (`.hp-receipt-chip-*`, `.hp-group-chip-*`).
 
 ## Type

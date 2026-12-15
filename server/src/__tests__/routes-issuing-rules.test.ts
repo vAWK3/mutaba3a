@@ -21,7 +21,7 @@ describe('GET /v1/issuing/rules (MUT-743)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, max-age=300');
     const body = await read(res);
-    expect(body).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.2.0' });
+    expect(body).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.3.0' });
     expect(body.rules.currency).toEqual({ base: 'ILS', issuing: ['ILS'], foreign: [], rateSource: null });
     expect(body.rules.dealerTypes.map((d: { value: string }) => d.value)).toEqual(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']);
     expect(body.rules.clearance).toEqual({ kind: 'IL_ALLOCATION' });

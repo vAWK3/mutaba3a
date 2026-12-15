@@ -74,7 +74,7 @@ features:
       - Type "yel" in Vendor and pick Yellow Cab, choose a category
       - Approve and file
     expect:
-      - Amount 84.20, currency ILS, date 2026-10-24 and vendor Shufersal are filled, each marked "From the receipt"
+      - Amount 84.20, currency ILS, date 2026-10-24 and vendor Shufersal are filled, each marked "From the document"
       - The vendor field suggests the profile's saved vendor Yellow Cab, and picking it prefills its last category
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
@@ -100,7 +100,7 @@ features:
     steps:
       - Open a filed receipt by its link
     expect:
-      - The page says "Filed receipt" and shows the expense's vendor, amount and date
+      - The page says "Filed document" and shows the expense's vendor, amount and date
       - Open expense goes to the expense's drawer; there is no Approve
   - id: unavailable
     title: With the receipts library off, there is no Receipts tab, and its link says it isn't available (MUT-260 D4)
@@ -111,7 +111,7 @@ features:
       - Open /expenses/receipts directly
     expect:
       - The Expenses tabs are Expenses and Groups only
-      - The page says "Receipts aren't available here"
+      - The page says "Documents aren't available here"
   - id: move
     title: Move a To-review receipt to another profile from its card's ⋯ menu (MUT-503)
     tier: secondary
@@ -212,7 +212,7 @@ features:
       - On a firm profile, open a To-review receipt the reader read at 117.00 with a 17 % rate
       - Choose a category and Approve and file
     expect:
-      - The VAT row reads "VAT 17%" with 17.00, marked "From the receipt"
+      - The VAT row reads "VAT 17%" with 17.00, marked "From the document"
       - POST /v1/receipts/{id}/approve gets vat with STANDARD_RATED and 1700 basis points
   - id: vendor-defaults
     title: On a firm, a receipt that read a known vendor opens in its currency and VAT (MUT-303)
@@ -256,7 +256,7 @@ features:
       - Pick a currency and press Approve and file
     expect:
       - The amount's note reads "The receipt says GBP 0.18. Pick its currency."
-      - Approve is refused with "Pick the currency of this receipt"; nothing is sent
+      - Approve is refused with "Pick the currency of this document"; nothing is sent
       - After the pick, POST /v1/receipts/{id}/approve carries the chosen currency
   - id: ai-opt-in-fills
     title: A paid person whose receipt OCR left half empty presses Read in the review, and the vendor, amount, currency and category fill, marked to check (MUT-1011)
@@ -273,7 +273,7 @@ features:
       - Check the filled fields, then Approve and file
     expect:
       - PUT /v1/me/receipt-ai carries on:true and the receipt's id as readFirst
-      - Vendor, amount and currency fill and say "From the receipt — check it"; the category is picked; the offer is gone
+      - Vendor, amount and currency fill and say "From the document — check it"; the category is picked; the offer is gone
       - Approve sends the vendor, amount and category the person saw
   - id: ai-switch
     title: Not now hides the offer for good, and You › App has the "Read receipts with AI" switch with the month's count (MUT-1011)

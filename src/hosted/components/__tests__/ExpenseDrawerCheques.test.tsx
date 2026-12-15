@@ -76,7 +76,7 @@ describe('A new expense opened by the own-cheque card', () => {
     handOverCheque({ kind: 'expense', currency: 'ILS', draft: issuedDraftOf(own) });
     const user = mount({});
     expect(await screen.findByTestId('cheque-line-0')).toBeInTheDocument();
-    expect((screen.getByLabelText('Vendor') as HTMLInputElement).value).toBe('Ramallah Print House');
+    expect((screen.getByLabelText('Supplier') as HTMLInputElement).value).toBe('Ramallah Print House');
     expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('4680.00');
     expect(screen.getByRole('button', { name: 'Cheque' })).toHaveAttribute('aria-pressed', 'true');
     await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
@@ -112,7 +112,7 @@ describe('Add cheque details on an older CHEQUE expense', () => {
   it('is not offered once the expense has its cheque', async () => {
     expense = { ...EXPENSE, cheque: { id: 'ch1', number: '4812' } };
     mount({ mode: 'edit', expenseId: 'e1' });
-    await screen.findByLabelText('Vendor');
+    await screen.findByLabelText('Supplier');
     expect(screen.queryByTestId('cheque-add-details')).toBeNull();
   });
 });

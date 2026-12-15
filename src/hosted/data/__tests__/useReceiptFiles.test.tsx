@@ -60,7 +60,7 @@ describe('useReceiptFiles (MUT-657)', () => {
     const { onLanded } = mount();
     await act(() => send([png()]));
     expect(api.count('POST /v1/receipts/uploads')).toBe(1);
-    expect(await screen.findByText('1 receipt added to To review')).toBeInTheDocument();
+    expect(await screen.findByText('1 document added to To review')).toBeInTheDocument();
     expect(onLanded).toHaveBeenCalledWith(1);
   });
 
@@ -68,7 +68,7 @@ describe('useReceiptFiles (MUT-657)', () => {
     const api = stubApi(landing);
     const { onLanded } = mount();
     await act(() => send([new File(['x'], 'notes.txt', { type: 'text/plain' })]));
-    expect(await screen.findByText('notes.txt: receipts must be a PDF, JPEG or PNG file.')).toBeInTheDocument();
+    expect(await screen.findByText('notes.txt: documents must be a PDF, JPEG or PNG file.')).toBeInTheDocument();
     const big = png('big.png');
     Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
     await act(() => send([big]));

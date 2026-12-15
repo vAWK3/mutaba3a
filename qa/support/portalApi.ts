@@ -577,7 +577,7 @@ export interface FakeApiSeed {
   clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
-  /** MUT-1957: Owed entries (ids) that have an open payment request: payment request first then issues the invoice-receipt that names it. */
+  /** MUT-1957: Owed entries (ids) that have an open transaction invoice: transaction invoice first then issues the tax invoice/receipt that names it. */
   openRequests?: string[];
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
@@ -1291,6 +1291,8 @@ export class FakeApi {
   private readonly approvedSends = new Set<string>();
   /** MUT-660: what is due, and what was marked not for invoice. */
   private readonly due: { items: DueSeed[]; marked: DueSeed[] };
+  /** MUT-864: the entry ids whose allocation number the Tax Authority is holding (set when Issue all answers held). */
+  private readonly heldEntries = new Set<string>();
   private readonly invoiceSplit: FakeApiSeed['invoiceSplit'] | null;
 
   /** MUT-783: the owner's VAT period; "Done" moves it to CLIENT_DONE. */
@@ -1493,7 +1495,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -1515,7 +1517,10 @@ export class FakeApi {
         const d = this.due.items.find((x) => same(x, r));
         const waits = (why: string, reason: string) => ({ state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why, reason, canSkip: null });
         if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null, ...(d ? { next: waits('NOT_ISSUABLE', d.reason ?? 'NOT_ISSUABLE') } : {}) };
-        if (d.held) return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, next: waits('HELD', 'ALLOCATION_HELD') };
+        if (d.held) {
+          this.heldEntries.add(d.entry.id);
+          return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, heldKey: `hold-${d.entry.id}`, next: waits('HELD', 'ALLOCATION_HELD') };
+        }
         this.due.items = this.due.items.filter((x) => x !== d);
         const document = { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount };
         // MUT-1957: each item carries its own next step, as the server answers it
@@ -2942,6 +2947,15 @@ export class FakeApi {
       }
       if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
+      // MUT-864: the owner's one choice on a held number: Cancel the invoice. The item is an ordinary row again.
+      if (id === 'allocation-decisions' && method === 'POST') {
+        const heldKey = String((body as { heldKey?: unknown }).heldKey ?? '');
+        const entryId = heldKey.replace(/^hold-/, '');
+        this.heldEntries.delete(entryId);
+        const seed = this.due.items.find((d) => d.entry.id === entryId);
+        if (seed) seed.held = false;
+        return { status: 204, body: '' };
+      }
       if (id === 'rules' && method === 'GET') return this.foreign ? json(this.foreignRules()) : notFound();
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
@@ -3006,7 +3020,7 @@ export class FakeApi {
   private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
-    // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
+    // MUT-662: a transaction invoice carries its derived status and its PR-0007 number, as the server's serializer does.
     // MUT-1605 / MUT-1641: every issued document carries its state (settlement, outstanding, due date, delivery),
     // as the server's serializer does; a seed that sets any of them keeps its own value.
     const stateOf = (d: Record<string, Json>): Record<string, Json> => {
@@ -3137,7 +3151,7 @@ export class FakeApi {
       const docId = uid(0xd0, state.docs.length + 1);
       const gross = toMinor(totals.gross);
       let receivableId: string | null = null;
-      // MUT-643: an invoice-receipt posts its own Owed too, paid in full on issue.
+      // MUT-643: an tax invoice/receipt posts its own Owed too, paid in full on issue.
       if (docType === 'TAX_INVOICE' || docType === 'PAYMENT_REQUEST' || docType === 'TAX_INVOICE_RECEIPT') {
         receivableId = uid(0xe0, state.docs.length + 1);
         state.owed.set(receivableId, { gross, outstanding: docType === 'TAX_INVOICE_RECEIPT' ? 0 : gross, credited: 0, customerId: (body.customerId as string) ?? null, docId, postingDate: String(body.documentDate) });
@@ -3763,7 +3777,7 @@ export class FakeApi {
       const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
       if (sub === 'settle-and-issue') {
         const preference = this.preferenceOf(found.customerId);
-        // MUT-1957: the rule's default (no `issue` sent) issues, except payment request first with no request, which offers.
+        // MUT-1957: the rule's default (no `issue` sent) issues, except transaction invoice first with no request, which offers.
         const issues = body.issue === true || (body.issue === undefined && (preference !== 'PAYMENT_REQUEST_FIRST' || this.openRequests.has(found.id)));
         const issue = !issues ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
         const next = this.nextAfter(found.customerId, { issued: issues ? (issue.document as Json) : null, notAsked: body.issue === false, offerAfterSaving });
