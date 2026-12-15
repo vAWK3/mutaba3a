@@ -71,9 +71,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     },
     "steps": [
       {
-        "ar": "نوع المستند: فاتورة ضريبية أو فاتورة ضريبية وإيصال. الإيصال وطلب الدفع وإشعار الدائن لا تطلب رقمًا.",
-        "en": "The document type: a tax invoice or a tax invoice-receipt. A receipt, a payment request and a credit note don't request a number.",
-        "he": "סוג המסמך: חשבונית מס או חשבונית מס קבלה. קבלה, דרישת תשלום וחשבונית זיכוי אינן מבקשות מספר."
+        "ar": "نوع المستند: فاتورة ضريبية أو فاتورة ضريبية/إيصال. الإيصال وفاتورة الصفقة والإشعار الدائن لا تطلب رقمًا.",
+        "en": "The document type: a tax invoice or a tax invoice/receipt. A receipt, a transaction invoice and a credit note don't request a number.",
+        "he": "סוג המסמך: חשבונית מס או חשבונית מס/קבלה. קבלה, חשבונית עסקה וחשבונית מס זיכוי אינן מבקשות מספר."
       },
       {
         "ar": "الزبون: يجب أن يكون له رقم مشتغل أو رقم شركة مسجَّل في «متابعة».",
@@ -95,14 +95,14 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       "he"
     ],
     "title": {
-      "ar": "ما هو إشعار الدائن ومتى أصدره؟",
+      "ar": "ما هو الإشعار الدائن ومتى أصدره؟",
       "en": "What is a credit note and when do I issue one?",
-      "he": "מהי חשבונית זיכוי ומתי מוציאים אותה?"
+      "he": "מהי חשבונית מס זיכוי ומתי מוציאים אותה?"
     },
     "lead": {
-      "ar": "إشعار الدائن، ويُعرف أيضًا بإشعار الائتمان، مستند تصحّح به فاتورة ضريبية صدرت أو تلغيها.",
+      "ar": "الإشعار الدائن، ويُعرف أيضًا بإشعار الائتمان، مستند تصحّح به فاتورة ضريبية صدرت أو تلغيها.",
       "en": "A credit note is a document you use to correct or cancel a tax invoice you issued.",
-      "he": "חשבונית זיכוי היא מסמך שבאמצעותו מתקנים או מבטלים חשבונית מס שהופקה."
+      "he": "חשבונית מס זיכוי היא מסמך שבאמצעותו מתקנים או מבטלים חשבונית מס שהופקה."
     },
     "steps": [
       {
@@ -111,9 +111,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "סך חשבוניות הזיכוי על מסמך אינו עולה על סכומו."
       },
       {
-        "ar": "لا يؤرَّخ إشعار الدائن قبل تاريخ فاتورته.",
+        "ar": "لا يؤرَّخ الإشعار الدائن قبل تاريخ فاتورته.",
         "en": "A credit note can't be dated before its tax invoice.",
-        "he": "אי אפשר לתארך חשבונית זיכוי לפני החשבונית שלה."
+        "he": "אי אפשר לתארך חשבונית מס זיכוי לפני החשבונית שלה."
       },
       {
         "ar": "إن كان الزبون قد دفع جزءًا، تختار هل أُعيد له المال أم بقي رصيدًا له.",
@@ -121,9 +121,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "אם הלקוח כבר שילם חלק, בוחרים אם הכסף הוחזר או נשאר כזיכוי שלו."
       },
       {
-        "ar": "لا يطلب إشعار الدائن رقم تخصيص.",
+        "ar": "لا يطلب الإشعار الدائن رقم تخصيص.",
         "en": "A credit note requests no allocation number.",
-        "he": "חשבונית זיכוי אינה מבקשת מספר הקצאה."
+        "he": "חשבונית מס זיכוי אינה מבקשת מספר הקצאה."
       },
       {
         "ar": "لا يُرد مبلغ قبل تاريخ الإشعار الذي يخصه.",
@@ -131,9 +131,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "אי אפשר לתארך החזר לפני חשבונית הזיכוי שלו."
       },
       {
-        "ar": "إن كان عن دفعة صدر عنها إيصال، فأصدر إشعار الدائن قبل إلغاء الدفعة.",
+        "ar": "إن كان عن دفعة صدر عنها إيصال، فأصدر الإشعار الدائن قبل إلغاء الدفعة.",
         "en": "If a payment already has a receipt, issue the credit note before reversing the payment.",
-        "he": "אם לתשלום כבר הוצאה קבלה, מוציאים חשבונית זיכוי לפני ביטול התשלום."
+        "he": "אם לתשלום כבר הוצאה קבלה, מוציאים חשבונית מס זיכוי לפני ביטול התשלום."
       }
     ]
   },
@@ -177,7 +177,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       },
       {
         "ar": "«آخر الرسائل» تعرض ما أضافته كل رسالة: للمراجعة، أو موجود مسبقًا، أو بالانتظار، أو لا إيصال فيها.",
-        "en": "Recent emails shows what each email added: To review, Already here, Held, or No receipt in it.",
+        "en": "Recent emails shows what each email added: To review, Already here, Held, or It has no receipt.",
         "he": "«מיילים אחרונים» מציג מה כל מייל הוסיף: לבדיקה, כבר קיימת, ממתין, או לא נמצאה קבלה."
       },
       {
@@ -257,25 +257,25 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       "he"
     ],
     "title": {
-      "ar": "ما هو طلب الدفع، وهل هو فاتورة؟",
-      "en": "What is a payment request, and is it an invoice?",
-      "he": "מהי דרישת תשלום, והאם היא חשבונית?"
+      "ar": "ما هي فاتورة الصفقة، وهل هي فاتورة ضريبية؟",
+      "en": "What is a transaction invoice, and is it a tax invoice?",
+      "he": "מהי חשבונית עסקה, והאם היא חשבונית מס?"
     },
     "lead": {
-      "ar": "طلب الدفع مستند تطلب به من الزبون أن يدفع مبلغًا، وهو ليس فاتورة ضريبية ولا يُغني عنها.",
-      "en": "A payment request is a document that asks the client to pay an amount. It is not a tax invoice and doesn't replace one.",
-      "he": "דרישת תשלום היא מסמך שמבקש מהלקוח לשלם סכום. היא אינה חשבונית מס ואינה מחליפה אותה."
+      "ar": "فاتورة الصفقة مستند تطلب به من الزبون أن يدفع مبلغًا، وهي ليست فاتورة ضريبية ولا تُغني عنها.",
+      "en": "A transaction invoice is a document that asks the client to pay an amount. It is not a tax invoice and doesn't replace one.",
+      "he": "חשבונית עסקה היא מסמך שמבקש מהלקוח לשלם סכום. היא אינה חשבונית מס ואינה מחליפה אותה."
     },
     "steps": [
       {
-        "ar": "لا يخصم المشتري ضريبة المدخلات بطلب دفع، فلا يغني عن الفاتورة الضريبية.",
-        "en": "A buyer can't deduct input VAT on a payment request, so it doesn't replace the tax invoice.",
-        "he": "קונה אינו מנכה מס תשומות על סמך דרישת תשלום, ולכן היא אינה מחליפה את חשבונית המס."
+        "ar": "لا يخصم المشتري ضريبة المدخلات بفاتورة صفقة، فلا تغني عن الفاتورة الضريبية.",
+        "en": "A buyer can't deduct input VAT on a transaction invoice, so it doesn't replace the tax invoice.",
+        "he": "קונה אינו מנכה מס תשומות על סמך חשבונית עסקה, ולכן היא אינה מחליפה את חשבונית המס."
       },
       {
-        "ar": "يمكنك إلغاء طلب الدفع ما لم يكن مرتبطًا بفاتورة ضريبية وإيصال. فإن كان مرتبطًا، فأصدر إشعار دائن عن المستند الأخير أولًا.",
-        "en": "You can cancel a payment request unless a tax invoice-receipt refers to it. If one does, cancel that document with a credit note first.",
-        "he": "ביטול של דרישת תשלום אפשרי כל עוד אין חשבונית מס קבלה שמפנה אליה. אם יש, מבטלים קודם את חשבונית המס קבלה בחשבונית זיכוי."
+        "ar": "يمكنك إلغاء فاتورة الصفقة ما لم تكن مرتبطة بفاتورة ضريبية/إيصال. فإن كانت مرتبطة، فأصدر إشعار دائن عن المستند الأخير أولًا.",
+        "en": "You can cancel a transaction invoice unless a tax invoice/receipt refers to it. If one does, cancel that document with a credit note first.",
+        "he": "ביטול של חשבונית עסקה אפשרי כל עוד אין חשבונית מס/קבלה שמפנה אליה. אם יש, מבטלים קודם את חשבונית מס/קבלה בחשבונית מס זיכוי."
       }
     ]
   },
@@ -315,7 +315,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       {
         "ar": "إن كانت للدفعة إيصال، فلا يمكن إلغاؤها قبل إصدار إشعار دائن.",
         "en": "If a payment has a receipt, it can't be reversed before you issue a credit note.",
-        "he": "אם לתשלום יש קבלה, ביטול התשלום אפשרי רק אחרי שמוציאים חשבונית זיכוי."
+        "he": "אם לתשלום יש קבלה, ביטול התשלום אפשרי רק אחרי שמוציאים חשבונית מס זיכוי."
       },
       {
         "ar": "«الإيصال» يعني أيضًا صورة الإيصال التي تحفظها مع المصروف. هذه الصفحة عن المستند الذي تصدره.",
@@ -325,7 +325,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     ]
   },
   {
-    "slug": "tax-invoice-receipt",
+    "slug": "tax-tax invoice/receipt",
     "languages": [
       "ar",
       "en",
@@ -333,13 +333,13 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     ],
     "title": {
       "ar": "ما هي الفاتورة الضريبية والإيصال؟",
-      "en": "What is a tax invoice-receipt?",
-      "he": "מהי חשבונית מס קבלה?"
+      "en": "What is a tax invoice/receipt?",
+      "he": "מהי חשבונית מס/קבלה?"
     },
     "lead": {
       "ar": "الفاتورة الضريبية والإيصال مستند واحد يجمع الفاتورة الضريبية وإثبات الدفع، وتصدره حين يدفع الزبون ولا توجد فاتورة.",
-      "en": "A tax invoice-receipt is one document that is both the tax invoice and the proof of payment, issued when the client pays and no invoice exists.",
-      "he": "חשבונית מס קבלה היא מסמך אחד שהוא גם חשבונית מס וגם אישור תשלום, ומוציאים אותה כשהלקוח משלם ואין חשבונית."
+      "en": "A tax invoice/receipt is one document that is both the tax invoice and the proof of payment, issued when the client pays and no invoice exists.",
+      "he": "חשבונית מס/קבלה היא מסמך אחד שהוא גם חשבונית מס וגם אישור תשלום, ומוציאים אותה כשהלקוח משלם ואין חשבונית."
     },
     "steps": [
       {
@@ -348,9 +348,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "כשהלקוח משלם על דבר שטרם הופקה עבורו חשבונית."
       },
       {
-        "ar": "بعد طلب دفع: يصدر «متابعة» فاتورة ضريبية وإيصالًا عن كل دفعة.",
-        "en": "After a payment request: MTB3A issues a tax invoice-receipt for each payment.",
-        "he": "אחרי דרישת תשלום: MTB3A מפיקה חשבונית מס קבלה לכל תשלום."
+        "ar": "بعد فاتورة صفقة: يصدر «متابعة» فاتورة ضريبية/إيصال عن كل دفعة.",
+        "en": "After a transaction invoice: MTB3A issues a tax invoice/receipt for each payment.",
+        "he": "אחרי חשבונית עסקה: MTB3A מפיקה חשבונית מס/קבלה לכל תשלום."
       }
     ]
   },
@@ -380,7 +380,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       {
         "ar": "لا يمكن تعديل المستند بعد إصداره. تُصحَّح الفاتورة الضريبية بإشعار دائن.",
         "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
-        "he": "אי אפשר לערוך מסמך שהופק. חשבונית מס מתקנים בחשבונית זיכוי."
+        "he": "אי אפשר לערוך מסמך שהופק. חשבונית מס מתקנים בחשבונית מס זיכוי."
       },
       {
         "ar": "قد تحتاج الفاتورة إلى رقم تخصيص. راجع «متى يلزم رقم التخصيص؟».",
@@ -401,12 +401,12 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     },
     "lead": {
       "ar": "لتثبت ضريبة القيمة المضافة على مصروف تحتاج إلى المستند الصادر من المورّد، وفي بعض الحالات إلى رقم تخصيص عليه.",
-      "en": "To support the VAT on an expense you need the document the vendor issued, and in some cases an allocation number on it."
+      "en": "To support the VAT on an expense you need the document the supplier issued, and in some cases an allocation number on it."
     },
     "steps": [
       {
         "ar": "الفاتورة الضريبية أو الإيصال الذي سلّمه لك المورّد، كاملًا وواضحًا.",
-        "en": "The tax invoice or receipt the vendor gave you, complete and legible."
+        "en": "The tax invoice or receipt the supplier gave you, complete and legible."
       },
       {
         "ar": "رقم التخصيص على الفاتورة حين تتطلبه سلطة الضرائب. دونه قد لا تستطيع استرداد الضريبة.",
@@ -422,7 +422,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       },
       {
         "ar": "إن ظهرت علامة «لا يوجد رقم تخصيص» فالمصروف يحتاج إلى رقم: اطلبه من المورّد وأضِفه.",
-        "en": "If the No allocation number tag shows, the expense needs one: ask the vendor for it and add it."
+        "en": "If the No allocation number tag shows, the expense needs one: ask the supplier for it and add it."
       },
       {
         "ar": "نسبة الضريبة على المصروف: النسبة العادية، أو نسبة صفرية، أو معفاة، أو خارج نطاق الضريبة، أو بلا ضريبة.",
@@ -495,9 +495,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       "he"
     ],
     "title": {
-      "ar": "أي مستند أصدر: فاتورة ضريبية أم إيصال أم فاتورة ضريبية وإيصال؟",
-      "en": "Which document do I issue: tax invoice, receipt or invoice-receipt?",
-      "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס קבלה?"
+      "ar": "أي مستند أصدر: فاتورة ضريبية أم إيصال أم فاتورة ضريبية/إيصال؟",
+      "en": "Which document do I issue: tax invoice, receipt or tax invoice/receipt?",
+      "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס/קבלה?"
     },
     "lead": {
       "ar": "يعتمد المستند على ما حدث: طلب مبلغ، أو استلام دفعة، أو تصحيح فاتورة صدرت.",
@@ -506,9 +506,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     },
     "steps": [
       {
-        "ar": "طلبتَ مبلغًا من الزبون ولم يدفع بعد: فاتورة ضريبية، أو طلب دفع إن كنت تفضّل أن تصدر الفاتورة عند الدفع.",
-        "en": "You asked the client for an amount and they haven't paid: a tax invoice, or a payment request if you prefer to issue the invoice when they pay.",
-        "he": "ביקשתם סכום מהלקוח והוא טרם שילם: חשבונית מס, או דרישת תשלום אם מעדיפים להוציא את החשבונית בעת התשלום."
+        "ar": "طلبتَ مبلغًا من الزبون ولم يدفع بعد: فاتورة ضريبية، أو فاتورة صفقة إن كنت تفضّل أن تصدر الفاتورة عند الدفع.",
+        "en": "You asked the client for an amount and they haven't paid: a tax invoice, or a transaction invoice if you prefer to issue the invoice when they pay.",
+        "he": "ביקשתם סכום מהלקוח והוא טרם שילם: חשבונית מס, או חשבונית עסקה אם מעדיפים להוציא את החשבונית בעת התשלום."
       },
       {
         "ar": "دفع الزبون مبلغًا عن فاتورة ضريبية صدرت: إيصال.",
@@ -516,14 +516,14 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "הלקוח שילם בגין חשבונית מס שהופקה: קבלה."
       },
       {
-        "ar": "دفع الزبون ولم تصدر فاتورة بعد: فاتورة ضريبية وإيصال في مستند واحد.",
-        "en": "The client paid and no invoice exists yet: a tax invoice-receipt, one document for both.",
-        "he": "הלקוח שילם ועדיין לא הופקה חשבונית: חשבונית מס קבלה, מסמך אחד לשניהם."
+        "ar": "دفع الزبون ولم تصدر فاتورة بعد: فاتورة ضريبية/إيصال في مستند واحد.",
+        "en": "The client paid and no invoice exists yet: a tax invoice/receipt, one document for both.",
+        "he": "הלקוח שילם ועדיין לא הופקה חשבונית: חשבונית מס/קבלה, מסמך אחד לשניהם."
       },
       {
         "ar": "فاتورة ضريبية صدرت وتحتاج إلى تصحيح أو إلغاء: إشعار دائن.",
         "en": "A tax invoice you issued needs correcting or cancelling: a credit note.",
-        "he": "חשבונית מס שהופקה דורשת תיקון או ביטול: חשבונית זיכוי."
+        "he": "חשבונית מס שהופקה דורשת תיקון או ביטול: חשבונית מס זיכוי."
       },
       {
         "ar": "أنهيت عملًا وسيدفع الزبون آخر الشهر: أصدر فاتورة ضريبية الآن، ثم إيصالًا عند وصول الدفع.",
@@ -531,9 +531,9 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
         "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ואחר כך קבלה כשהתשלום מגיע."
       },
       {
-        "ar": "دفع الزبون نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
-        "en": "The client paid in cash or by transfer at handover: issue one tax invoice-receipt.",
-        "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס קבלה אחת."
+        "ar": "دفع الزبون نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية/إيصال في مستند واحد.",
+        "en": "The client paid in cash or by transfer at handover: issue one tax invoice/receipt.",
+        "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס/קבלה אחת."
       }
     ]
   }

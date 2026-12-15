@@ -93,12 +93,12 @@ describe('Record payment ends in the next step (MUT-1957)', () => {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
-  it('OFFER (payment request first, no request): the card offers the document; Issue issues it for this payment and shows it', async () => {
+  it('OFFER (transaction invoice first, no request): the card offers the document; Issue issues it for this payment and shows it', async () => {
     const calls = stub(owed(), { issue: { status: 'not_requested', reason: null, document: null }, next: step({ state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null, skipCustomer: false }] }) }, 'PAYMENT_REQUEST_FIRST');
     const { user } = open();
     await screen.findByTestId('settle-issue');
     await user.click(screen.getByRole('button', { name: 'Record payment' }));
-    await user.click(await screen.findByRole('button', { name: 'Issue a tax invoice-receipt' }));
+    await user.click(await screen.findByRole('button', { name: 'Issue a tax invoice/receipt' }));
     expect(await screen.findByText('Document 70045 issued.')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/v1/documents-due/issue')?.body).toMatchObject({ customerId: CUSTOMERS[0].id, items: [{ kind: 'received', id: PAY }] });
     expect(trackPortal).toHaveBeenCalledWith('money_next_step_shown', expect.objectContaining({ path: 'settle', state: 'offer', currency: 'USD', preference: 'payment_request_first' }));

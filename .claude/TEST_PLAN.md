@@ -6704,3 +6704,4 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Decision Index generator (ADR cleanup, 2026-12-15)
 - `scripts/__tests__/decisions-index.test.ts`: number, title, status and date from each heading; a status written after a date on the same line; amendment headings skipped; duplicate numbers and missing Status lines named; pipes escaped; only the marked block replaced; a file without markers refused. No release-qa flow: no user-visible surface.
+- **MUT-2035 (ADR-567): business state words.** `BusinessTerms.test.tsx` (business + flag, personal, no flag, ar/he words); `glossary-lint.test.mjs` (overlay holds no replaced word and only dictionary keys); `routes-list-search-filters.test.ts` (`business_terms` in features); qa `portal.business-terms.business-words` (written, not run: sprint mode). Phone: `test/presentation/l10n/business_terms_test.dart`, `test/l10n/glossary_test.dart`.

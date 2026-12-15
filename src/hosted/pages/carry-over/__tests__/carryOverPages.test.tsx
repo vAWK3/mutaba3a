@@ -96,7 +96,7 @@ describe('the new address: /carry-over/receive', () => {
     expect(await screen.findByRole('heading', { name: 'Your records from the old address' })).toBeInTheDocument();
     expect(backend.readRecordsFile).toHaveBeenCalledWith(blob, expect.objectContaining({ labels: { noClient: 'No client', defaultBusiness: 'My business' } }));
     expect(screen.getByTestId('carry-over-counts')).toHaveTextContent('Clients3');
-    expect(screen.getByTestId('carry-over-totals')).toHaveTextContent('Still owed');
+    expect(screen.getByTestId('carry-over-totals')).toHaveTextContent('Remaining');
     expect(screen.getByTestId('carry-over-not-carried')).toHaveTextContent('Records the rules refused (\u2066DATE_INVALID\u2069)');
     expect(screen.queryByTestId('carry-over-existing')).toBeNull();
 

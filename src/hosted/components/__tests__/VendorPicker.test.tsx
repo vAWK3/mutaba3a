@@ -22,7 +22,7 @@ function renderPicker() {
     const [value, setValue] = useState('');
     return (
       <form onSubmit={(e) => e.preventDefault()}>
-        <VendorPicker profileId="org-1" value={value} onChange={(next) => { setValue(next); onChange(next); }} onPick={onPick} placeholder="Vendor" />
+        <VendorPicker profileId="org-1" value={value} onChange={(next) => { setValue(next); onChange(next); }} onPick={onPick} placeholder="Supplier" />
       </form>
     );
   }
@@ -49,7 +49,7 @@ describe('VendorPicker', () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok([recent])));
     const user = userEvent.setup();
     const { onChange, onPick } = renderPicker();
-    await user.click(await screen.findByPlaceholderText('Vendor'));
+    await user.click(await screen.findByPlaceholderText('Supplier'));
     await user.click(await screen.findByText('Yellow Cab'));
     expect(onChange).toHaveBeenLastCalledWith('Yellow Cab');
     expect(onPick).toHaveBeenCalledWith(recent, { rank: 1, typed: false });
@@ -61,9 +61,9 @@ describe('VendorPicker', () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok([vendor({})])));
     const user = userEvent.setup();
     const { onChange, onPick } = renderPicker();
-    const input = await screen.findByPlaceholderText('Vendor');
+    const input = await screen.findByPlaceholderText('Supplier');
     await user.type(input, 'Super');
-    expect(await screen.findByText(/New vendor/)).toBeTruthy();
+    expect(await screen.findByText(/New supplier/)).toBeTruthy();
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenLastCalledWith('Super');
     expect(onPick).not.toHaveBeenCalled();
@@ -75,10 +75,10 @@ describe('VendorPicker', () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok([deal])));
     const user = userEvent.setup();
     const { onPick } = renderPicker();
-    await user.type(await screen.findByPlaceholderText('Vendor'), 'super deal ltd');
-    // Once the answer for what is typed arrives, the server's exact match drops the New vendor row.
+    await user.type(await screen.findByPlaceholderText('Supplier'), 'super deal ltd');
+    // Once the answer for what is typed arrives, the server's exact match drops the New supplier row.
     await waitFor(() => expect(queries()).toContain('super deal ltd'));
-    await waitFor(() => expect(screen.queryByText(/New vendor/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/New supplier/)).toBeNull());
     await screen.findByRole('option', { name: 'Super Deal' });
     await user.keyboard('{Enter}');
     expect(onPick).toHaveBeenCalledWith(deal, { rank: 1, typed: true });
@@ -88,7 +88,7 @@ describe('VendorPicker', () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok([vendor({ id: 'v3', name: 'مخبز الأقصى', matchedName: 'Al Aqsa Bakery' })])));
     const user = userEvent.setup();
     renderPicker();
-    await user.type(await screen.findByPlaceholderText('Vendor'), 'مخبز');
+    await user.type(await screen.findByPlaceholderText('Supplier'), 'مخبز');
     await waitFor(() => expect(queries()).toContain('مخبز'));
     expect(await screen.findByText('Matched “Al Aqsa Bakery”')).toBeTruthy();
   });

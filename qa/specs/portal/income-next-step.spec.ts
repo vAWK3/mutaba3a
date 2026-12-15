@@ -22,7 +22,7 @@ test('Settling an owed of an On payment client with the control on issues its do
     await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
     await expect(drawer).toBeVisible();
   });
-  await step('Leave "Issue a tax invoice-receipt for this payment" on and record the payment', async () => {
+  await step('Leave "Issue a tax invoice/receipt for this payment" on and record the payment', async () => {
     await expect(drawer.getByTestId('settle-issue')).toBeChecked();
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer.getByTestId('next-step')).toHaveAttribute('data-state', 'issued');
@@ -35,12 +35,12 @@ test('Settling an owed of an On payment client with the control on issues its do
   });
 });
 
-test('Settling an owed that has a payment request issues the invoice-receipt in the same step', { tag: '@portal.income-next-step.prf-open-request' }, async ({ page, step }) => {
+test('Settling an owed that has a transaction invoice issues the tax invoice/receipt in the same step', { tag: '@portal.income-next-step.prf-open-request' }, async ({ page, step }) => {
   const owed = OWED(1, '3400.00');
   const fake = api('PAYMENT_REQUEST_FIRST', { receivables: [owed], openRequests: [owed.id] });
   const drawer = page.getByRole('dialog', { name: /Record payment/ });
 
-  await step('Open Owed and choose Record payment for the owed that has a payment request, of a Payment request first client', async () => {
+  await step('Open Owed and choose Record payment for the owed that has a transaction invoice, of a Transaction invoice first client', async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
     await page.getByRole('button', { name: /^Record payment for Client 1/ }).click();
     await expect(drawer).toBeVisible();
@@ -53,7 +53,7 @@ test('Settling an owed that has a payment request issues the invoice-receipt in 
   });
 });
 
-test('Settling a dollar owed with no payment request offers the document; Later leaves it in To issue, Issue issues it', { tag: '@portal.income-next-step.prf-no-request-settle' }, async ({ page, step }) => {
+test('Settling a dollar owed with no transaction invoice offers the document; Later leaves it in To issue, Issue issues it', { tag: '@portal.income-next-step.prf-no-request-settle' }, async ({ page, step }) => {
   const fake = api('PAYMENT_REQUEST_FIRST', { receivables: [OWED(1, '2000.00', 'USD'), OWED(2, '2000.00', 'USD')] });
   const drawer = page.getByRole('dialog', { name: /Record payment/ });
   const record = async (index: number) => {
@@ -63,10 +63,10 @@ test('Settling a dollar owed with no payment request offers the document; Later 
     await expect(drawer.getByTestId('next-step')).toHaveAttribute('data-state', 'offer');
   };
 
-  await step('Record the 2,000 USD payment for a Payment request first client with no request', async () => {
+  await step('Record the 2,000 USD payment for a Transaction invoice first client with no request', async () => {
     await fake.open(page, `/p/${OFFICE_A}/receivables`);
     await record(0);
-    await expect(drawer.getByRole('button', { name: 'Issue a tax invoice-receipt' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Issue a tax invoice/receipt' })).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Later' })).toBeVisible();
     expect(settleBodies(fake)[0]).not.toHaveProperty('issue');
   });
@@ -76,9 +76,9 @@ test('Settling a dollar owed with no payment request offers the document; Later 
     await drawer.getByTestId('next-step-done').click();
     await expect(drawer).toHaveCount(0);
   });
-  await step('Record the second 2,000 USD payment and choose "Issue a tax invoice-receipt" on the card', async () => {
+  await step('Record the second 2,000 USD payment and choose "Issue a tax invoice/receipt" on the card', async () => {
     await record(0);
-    await drawer.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
+    await drawer.getByRole('button', { name: 'Issue a tax invoice/receipt' }).click();
     await expect(drawer).toContainText('Document');
     await expect(drawer.getByTestId('next-step')).toHaveAttribute('data-state', 'issued');
   });
@@ -104,8 +104,8 @@ test('Recording 2,000 USD received for the same client offers the same document,
     await expect(income.getByRole('button', { name: 'Later' })).toBeVisible();
     expect(fake.last('POST', /^\/v1\/income$/)?.body).toHaveProperty('offerAfterSaving');
   });
-  await step('Choose "Issue a tax invoice-receipt" on the card', async () => {
-    await income.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
+  await step('Choose "Issue a tax invoice/receipt" on the card', async () => {
+    await income.getByRole('button', { name: 'Issue a tax invoice/receipt' }).click();
     await expect(issue).toBeVisible();
     await expect(issue.getByText('Total (USD)')).toBeVisible();
   });

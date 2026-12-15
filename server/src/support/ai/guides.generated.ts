@@ -625,7 +625,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "note": {
       "ar": "لا يمكن تعديل المستند بعد إصداره، وتُصحَّح الفاتورة الضريبية بإشعار دائن.",
       "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
-      "he": "מסמך שהופק אי אפשר לערוך. חשבונית מס מתוקנת בחשבונית זיכוי."
+      "he": "מסמך שהופק אי אפשר לערוך. חשבונית מס מתוקנת בחשבונית מס זיכוי."
     },
     "ifStuck": {
       "ar": "إن طُلب رقم تخصيص فراجع «الربط بسلطة الضرائب». وإن تعذّر الإصدار فأكمِل إعداد الفوترة.",
@@ -698,7 +698,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "ifStuck": {
       "ar": "إن سجّلت دفعة بالخطأ فافتحها واضغط «عكس الدفعة» واكتب السبب. الدفعة التي صدر لها إيصال لا تُعكس: أصدِر إشعارًا دائنًا أولًا.",
       "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first.",
-      "he": "אם רשמתם תשלום בטעות, פתחו אותו, לחצו «היפוך תשלום» וכתבו את הסיבה. תשלום שיש לו קבלה אי אפשר להפוך: הפיקו קודם חשבונית זיכוי."
+      "he": "אם רשמתם תשלום בטעות, פתחו אותו, לחצו «היפוך תשלום» וכתבו את הסיבה. תשלום שיש לו קבלה אי אפשר להפוך: הפיקו קודם חשבונית מס זיכוי."
     }
   },
   {
@@ -756,8 +756,8 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     },
     "ifStuck": {
       "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
-      "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added.",
-      "he": "אם שורה מציגה «ממתין לאישור», אמתו קודם את הכתובת, ואז שלחו שוב מ-Gmail. אם מופיע «הגעתם למכסת החודש», ההודעה ממתינה עד התאריך המוצג. «אין קבלה בה» פירושו שלא נוסף דבר."
+      "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. It has no receipt means nothing was added.",
+      "he": "אם שורה מציגה «ממתין לאישור», אמתו קודם את הכתובת, ואז שלחו שוב מ-Gmail. אם מופיע «הגעתם למכסת החודש», ההודעה ממתינה עד התאריך המוצג. «אין בה קבלה» פירושו שלא נוסף דבר."
     }
   },
   {
@@ -777,7 +777,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     },
     "lead": {
       "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
-      "en": "Record what you owe a vendor, then record each payment and its receipt.",
+      "en": "Record what you owe a supplier, then record each payment and its receipt.",
       "he": "רשמו מה שאתם חייבים לספק, ואז רשמו כל תשלום והקבלה שלו."
     },
     "hero": "guide-bill-hero",
@@ -794,7 +794,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       {
         "text": {
           "ar": "املأ «المورّد» و«المبلغ» و«تاريخ الاستحقاق»، ثم اضغط «حفظ الفاتورة».",
-          "en": "Fill in Vendor, Amount and Due date, then press Save bill.",
+          "en": "Fill in Supplier, Amount and Due date, then press Save bill.",
           "he": "מלאו «ספק», «סכום» ו«לתשלום עד», ואז לחצו «שמירת חשבון»."
         },
         "scene": "guide-bill-2"
@@ -914,7 +914,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     },
     "lead": {
       "ar": "صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.",
-      "en": "Photograph a receipt and MTB3A reads the vendor, total, currency and date."
+      "en": "Photograph a receipt and MTB3A reads the supplier, total, currency and date."
     },
     "hero": "guide-scan-hero",
     "steps": [

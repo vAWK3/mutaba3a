@@ -106,7 +106,7 @@ test('search by number or client, sort by date or amount, and narrow to a month'
     await expect(rows(page)).toHaveCount(2);
     await search.fill('1004');
     await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('Tax invoice-receipt 1004');
+    await expect(rows(page).first()).toContainText('Tax invoice/receipt 1004');
   });
 
   await step('Search for words that match nothing, then Clear filters', async () => {

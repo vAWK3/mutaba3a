@@ -62,7 +62,7 @@ describe('the card ⋯ menu (MUT-503 DR5)', () => {
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Move to profile…']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Move to profile…' }));
     expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review&move=${R1}`);
-    expect(await screen.findByRole('dialog', { name: 'Move receipt' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Move document' })).toBeInTheDocument();
   });
 
   it('arrow keys move between items and Escape returns focus to ⋯', async () => {
@@ -103,14 +103,14 @@ describe('the card ⋯ menu (MUT-503 DR5)', () => {
     portal(`${gallery}?move=${R1}`, { profiles: [personal()] });
     await screen.findAllByRole('listitem');
     expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Move receipt' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move document' })).toBeNull();
   });
 });
 
 describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
   it('lists the other profiles; the primary names the one chosen; moving sends it with an Idempotency-Key', async () => {
     const { user, api } = portal(`${gallery}?move=${R1}`, { routes: { [`POST /v1/receipts/${R1}/move`]: () => ok({ receipt: { ...receipt(R1), organizationId: ORG_A }, fromProfileId: ORG_B }) } });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     const group = within(dialog).getByRole('radiogroup', { name: 'The profile to move it to' });
     expect(within(group).getAllByRole('radio').map((r) => r.querySelector('.hp-profile-row-name')?.textContent)).toEqual(['Noor Design Studio', 'Cedar Consulting']);
     const submit = within(dialog).getByRole('button', { name: 'Move' });
@@ -127,11 +127,11 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
 
   it('after the move: the drawer closes, the toast names the profile with Open, and both profiles\' receipts refresh (DR4)', async () => {
     const { user, api, router } = portal(`${gallery}?move=${R1}`, { routes: { [`POST /v1/receipts/${R1}/move`]: () => ok({ receipt: { ...receipt(R1), organizationId: ORG_A }, fromProfileId: ORG_B }), [`GET /v1/receipts/${R1}`]: () => ok(receipt(R1)) } });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     await user.click(within(dialog).getByRole('radio', { name: /Noor Design Studio/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
     expect(await screen.findByText('Moved to Noor Design Studio')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move receipt' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move document' })).toBeNull());
     expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review`);
     await waitFor(() => expect(api.calls.filter((c) => c.method === 'GET' && c.url.pathname === '/v1/receipts/counts' && c.headers.get('X-Mutaba3a-Profile') === ORG_B).length).toBeGreaterThan(1));
     await user.click(screen.getByRole('button', { name: 'Open' }));
@@ -149,7 +149,7 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
         'GET /v1/receipts': () => ok({ items: moved ? [item(R2, 'TO_REVIEW', 'pending')] : [item(R1), item(R2, 'TO_REVIEW', 'pending')], nextCursor: null }),
       },
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     await user.click(within(dialog).getByRole('radio', { name: /Noor Design Studio/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
     const next = (await screen.findAllByRole('listitem')).find((li) => li.getAttribute('data-receipt-id') === R2)!;
@@ -158,7 +158,7 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
 
   it('a read-only or locked profile is listed but can\'t be chosen, with its reason (AC2)', async () => {
     const { user } = portal(`${gallery}?move=${R1}`, { standing: 'open', profiles: [personal(open), studio(readOnly), cedar(locked)] });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     const studioRow = within(dialog).getByRole('radio', { name: /Noor Design Studio/ });
     expect(studioRow).toHaveAttribute('aria-disabled', 'true');
     expect(studioRow).toHaveTextContent("Read-only until it's paid");
@@ -173,17 +173,17 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
 
   it('a refusal shows in the drawer and the receipt stays (402 lapsed meanwhile)', async () => {
     const { user } = portal(`${gallery}?move=${R1}`, { routes: { [`POST /v1/receipts/${R1}/move`]: () => fail(402, 'SUBSCRIPTION_LAPSED', { profileId: ORG_A, state: 'READ_ONLY' }) } });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     await user.click(within(dialog).getByRole('radio', { name: /Noor Design Studio/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Noor Design Studio can't take receipts right now: it's read-only until it's paid. The receipt stays here.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Noor Design Studio can't take documents right now: it's read-only until it's paid. The document stays here.");
   });
 
   it('D8: a retry answered 409 in progress, with the receipt already on the other profile, is a success', async () => {
     const { user } = portal(`${gallery}?move=${R1}`, {
       routes: { [`POST /v1/receipts/${R1}/move`]: () => fail(409, 'OPERATION_IN_PROGRESS'), [`GET /v1/receipts/${R1}`]: (req) => ok({ ...receipt(R1), organizationId: req.headers.get('X-Mutaba3a-Profile') }) },
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     await user.click(within(dialog).getByRole('radio', { name: /Noor Design Studio/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
     expect(await screen.findByText('Moved to Noor Design Studio')).toBeInTheDocument();
@@ -192,16 +192,16 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
   it('a Filed receipt named in ?move opens nothing (AC3)', async () => {
     portal(`${gallery}?status=filed&move=${FILED}`, { items: [item(FILED, 'FILED')] });
     await screen.findAllByRole('listitem');
-    expect(screen.queryByRole('dialog', { name: 'Move receipt' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move document' })).toBeNull();
   });
 });
 
 describe('the review page (MUT-503 DR1)', () => {
-  it('has Move to profile… beside the title; after the move it goes on to the next receipt to review', async () => {
+  it('has Move to profile… beside the title; after the move it goes on to the next document to review', async () => {
     const { user, router } = portal(`${gallery}/${R1}`, { routes: { [`POST /v1/receipts/${R1}/move`]: () => ok({ receipt: { ...receipt(R1), organizationId: ORG_A }, fromProfileId: ORG_B }) } });
     await user.click(await screen.findByRole('button', { name: 'Move to profile…' }));
     expect(locationOf(router)).toBe(`${gallery}/${R1}?move=true`);
-    const dialog = await screen.findByRole('dialog', { name: 'Move receipt' });
+    const dialog = await screen.findByRole('dialog', { name: 'Move document' });
     await user.click(within(dialog).getByRole('radio', { name: /Noor Design Studio/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
     expect(await screen.findByText('Moved to Noor Design Studio')).toBeInTheDocument();
@@ -210,7 +210,7 @@ describe('the review page (MUT-503 DR1)', () => {
 
   it('a Filed receipt\'s page has no Move (AC3)', async () => {
     portal(`${gallery}/${FILED}`, { items: [item(FILED, 'FILED')] });
-    expect(await screen.findByRole('heading', { name: 'Filed receipt' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Filed document' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move to profile…' })).toBeNull();
   });
 });
