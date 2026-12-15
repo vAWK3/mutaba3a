@@ -56,8 +56,8 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
   });
 
   await step('The Add lane: drop zone, Add receipt and Add income', async () => {
-    await expect(addLane(page).getByText('Drop receipts here')).toBeVisible();
-    await expect(addLane(page).getByRole('button', { name: 'Add receipt' })).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
     await expect(addLane(page).getByRole('button', { name: 'Add income' })).toBeVisible();
     // A desktop has a fine pointer: no camera button
     await expect(addLane(page).getByRole('button', { name: 'Take a photo' })).toBeHidden();
@@ -66,10 +66,10 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
   await step('At a phone’s width the drop zone gives way to the buttons', async () => {
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(addLane(page).getByText('Drop receipts here')).toBeHidden();
-    await expect(addLane(page).getByRole('button', { name: 'Add receipt' })).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeHidden();
+    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
     if (desktop) await page.setViewportSize(desktop);
-    await expect(addLane(page).getByText('Drop receipts here')).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
   });
 
   await step('The Waiting lane: receipts to review as cards, overdue clients by name, most late first', async () => {
@@ -150,7 +150,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
       data.items.add(new File(['%PDF-1.4'], 'hotel.pdf', { type: 'application/pdf' }));
       return data;
     });
-    const zone = addLane(page).getByText('Drop receipts here');
+    const zone = addLane(page).getByText('Drop documents here');
     await zone.dispatchEvent('dragover', { dataTransfer: files });
     await zone.dispatchEvent('drop', { dataTransfer: files });
     await expect(toReview(page).getByText('3 receipts to review')).toBeAttached();
@@ -194,7 +194,7 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
-    await expect(page.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Documents & to-dos' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   await step('Open the monthly summary mail’s link: In & out, with the ways on', async () => {
@@ -261,7 +261,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
-    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' }).click(); // it opens on To review while receipts wait
+    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Documents' }).click(); // it opens on To review while receipts wait
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });

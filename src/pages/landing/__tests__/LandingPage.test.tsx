@@ -606,7 +606,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
     expect(part('faq')).toHaveTextContent('Yes, Starter: one business');
     fireEvent.click(screen.getByRole('button', { name: 'Can I issue invoices and receipts?' }));
-    expect(part('faq')).toHaveTextContent('tax invoice-receipts, credit notes and payment requests');
+    expect(part('faq')).toHaveTextContent('tax invoice/receipt documents, credit notes and transaction invoices');
   });
 
   it('names no price, checkout or trial', async () => {

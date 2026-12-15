@@ -522,6 +522,12 @@ const envSchema = z.object({
    */
   SECTION_TOOLS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): business profiles read the amount state as To collect / Collected / To pay / Paid
+   * (glossary S6, S8). On, /v1/me names `business_terms` and the portal and the phone switch together. Off (the default):
+   * every profile keeps today's words. Personal profiles keep them either way (MUT-2031).
+   */
+  BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the

@@ -437,6 +437,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-564 | MTB3A keeps a stored double-entry general ledger as each business profile's books of record, on an accrual basis; every money write posts in its own transaction by desired state per source record (MUT-1277, MUT-1279; overrides ADR-099 ID9 and d11; amends ADR-422 d2), 2026-12-14 | Accepted for the product decisions (Basel, 2026-12-05, 2026-12-10, 2026-12-12); technical decisions by the epic-ops planner (RULES §3). Account codes, form 611… | 2026-12-14 |
 | ADR-565 | Partner apps post business events, never journal lines, through `/partner/v1/{provider}/profiles/{profileId}/ledger/events` with `ledger:post` and a required Idempotency-Key; status changes go out on the `partner_events` pull feed (MUT-1290, epic MUT-1277; fits ADR-557 and ADR-518; extends MUT-1689), 2026-12-14 | Proposed (epic-ops planner; not built). Decided (Basel, 2026-12-15): a partner app's service token may post for any profile connected to it (d1); an unmapped r… | 2026-12-14 |
 | ADR-566 | A held allocation number knows its entry (MUT-2004; amends ADR-560 d2), 2026-12-14 | Accepted (planner, MUT-2004 plan; Basel asked for MUT-566's tech debt 2026-12-14). | 2026-12-14 |
+| ADR-567 | One glossary for the product's words; documents carry the Tax Authority's names; business profiles read To collect / Collected / To pay (MUT-2026, epic MUT-2025; overrides ADR-379 decision 3, amends ADR-426 and ADR-271's name for code 300, reverses MUT-683's no-slash rule), 2026-12-15 | Accepted (Basel, 2026-12-15, glossary approved; MUT-2026, epic MUT-2025). Overrides ADR-379 decision 3 for business profiles (see Decisions). | 2026-12-15 |
 | ADR-600 | Starter gets 3 AI reads a week; the AI-reading nudge has no permanent never-ask, at most 3 asks per person per year (MUT-1647; amends ADR-371 plan gate and ADR-386 d5 for this nudge only), 2026-12-15 | Accepted (Basel, 2026-12-14, MUT-1647 planning answers; written into the log 2026-12-15). Ask design approved 2026-12-14 (wireframe option A + C). | 2026-12-15 |
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
@@ -11232,6 +11233,25 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Held answers carry `heldKey` (Issue all, settle batch and payment apply `issues[]`).
 
 **Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
+
+## ADR-567: One glossary for the product's words; documents carry the Tax Authority's names; business profiles read To collect / Collected / To pay (MUT-2026, epic MUT-2025; overrides ADR-379 decision 3, amends ADR-426 and ADR-271's name for code 300, reverses MUT-683's no-slash rule), 2026-12-15
+
+**Status:** Accepted (Basel, 2026-12-15, glossary approved; MUT-2026, epic MUT-2025). Overrides ADR-379 decision 3 for business profiles (see Decisions).
+
+**Context.** The same thing was named several ways across the portal, phone, website, help and PDFs (five Arabic spellings of Received; Owed, Outstanding, Unpaid, Due; three names for the pro-forma). Basel approved the glossary on 2026-12-15.
+
+**Decisions.**
+1. `docs/i18n/glossary.md` and `glossary.json` are the one source of words (ar, en, he): the chosen wording, its register (common or accountant), the official source or "market word", what it replaces and what to avoid. `scripts/i18n/glossary-lint.mjs` reads it; a surface moves to fail mode when its sweep is done (`FAIL_SURFACES`).
+2. Documents carry the Tax Authority's names: code 300 is **Transaction invoice** (חשבונית עסקה, فاتورة صفقة; ADR-271 called it a payment request, now only the internal name `PAYMENT_REQUEST`); 320 is **Tax invoice/receipt** (חשבונית מס/קבלה, فاتورة ضريبية/إيصال), a slash allowed only inside an official document name (this replaces MUT-683's rule that ruled the slash out); 330 is **Credit note** (חשבונית מס זיכוי, إشعار دائن in full).
+3. Business profiles read the amount state as **To collect / Collected / Partly collected** and **To pay / Paid / Partly paid**, following the document; Owed, Received, Settled, Outstanding, Unpaid and Money in as states are retired there (this overrides ADR-379 decision 3, "Owed and Client everywhere", and the state words of ADR-426). Personal profiles keep today's words (MUT-2031). The state words ship with the `business_terms` flag together with MUT-2030's layout.
+4. The second VAT mode of an Owed is **Before VAT** (לפני מע״מ, قبل الضريبة).
+5. Formal accounting terms live on accountant surfaces only.
+6. Issued documents are immutable: the printed titles move with IL pack 1.3.0 (MUT-2037); a document issued under an older pack keeps its printed names.
+
+**Consequences.** Sweeps per surface: MUT-2035 portal, 2036 phone, 2037 server, 2038 website and help, 2039 Confluence and store drafts. Replaced ADRs keep their text as history.
+
+**Amendment 2026-12-15 (MUT-2035, Basel):** the `business_terms` flag is the one switch for the state words in the portal and the phone (`BUSINESS_TERMS`, default off, `/v1/me` names it); it goes ON in the next release together with MUT-2030's screens, because pilot users and the accountant found the old wording confusing. Words live in an overlay per profile kind (PATTERNS: a context's words as an overlay); the shared rows (Remaining, Document for a scan of unknown kind) change in the base dictionaries for everyone.
+
 
 ---
 

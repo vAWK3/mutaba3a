@@ -138,6 +138,8 @@ describe('the Bills list (S1)', () => {
   });
 });
 
+const billSupplier = () => document.getElementById('hosted-bill-vendor') as HTMLElement;
+
 describe('New bill (S2)', () => {
   it('opens from Add bill with the due date 30 days after the bill date (D5), saves, and opens the new bill', async () => {
     const created = bill({ id: B3, vendor: 'Nablus Print House', amount: '2400.00', outstanding: '2400.00', vat: null, title: null, reference: null });
@@ -152,7 +154,7 @@ describe('New bill (S2)', () => {
     expect(screen.getByLabelText(/^Bill date/)).toHaveValue(typedDay(TODAY));
     expect(screen.getByLabelText(/^Due date/)).toHaveValue(typedDay(day(30)));
 
-    await user.type(screen.getByLabelText(/^Vendor(?!['’])/), 'Nablus Print House');
+    await user.type(billSupplier(), 'Nablus Print House');
     await user.type(screen.getByLabelText(/^Amount\b/), '2400');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
 
@@ -176,7 +178,7 @@ describe('New bill (S2)', () => {
   it('refuses a due date before the bill date at the field, without asking the server', async () => {
     const { user, api } = portal(`${BILLS}?newBill=1`);
     await screen.findByText('New bill', { selector: '.drawer-title' });
-    await user.type(screen.getByLabelText(/^Vendor(?!['’])/), 'Vendor');
+    await user.type(billSupplier(), 'Supplier');
     await user.type(screen.getByLabelText(/^Amount\b/), '10');
     const due = screen.getByLabelText(/^Due date/);
     await user.clear(due);
@@ -190,7 +192,7 @@ describe('New bill (S2)', () => {
     const { user, api } = portal(`${BILLS}?newBill=1`);
     await screen.findByText('New bill', { selector: '.drawer-title' });
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
-    expect(await screen.findByText('Enter the vendor')).toBeInTheDocument();
+    expect(await screen.findByText('Enter the supplier')).toBeInTheDocument();
     expect(screen.getByText('Enter the amount')).toBeInTheDocument();
     expect(api.count('POST /v1/bills')).toBe(0);
   });
@@ -417,7 +419,7 @@ describe('Edit (S5)', () => {
     expect(within(pane).getByText("Paid in part, so the amount and bill date can't change.")).toBeInTheDocument();
     expect(within(pane).getByLabelText(/^Amount\b/)).toBeDisabled();
     expect(within(pane).getByLabelText(/^Bill date/)).toBeDisabled();
-    expect(within(pane).getByLabelText(/^Vendor(?!['’])/)).toBeDisabled();
+    expect(within(pane).getByLabelText(/^Supplier(?!['’])/)).toBeDisabled();
     expect(within(pane).getByLabelText(/^Due date/)).toBeEnabled();
 
     const title = within(pane).getByLabelText(/^Title/);

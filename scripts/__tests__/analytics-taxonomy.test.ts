@@ -337,6 +337,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
   // MUT-1969 (epic MUT-566): customer_saved.where gains picker (the full Add client form opened from a client picker).
   '2.160.0': '3b6b950afbed89ded76c553de0d589bcf2dd46cda5180a9ce686ec166a50cf9a',
+  // MUT-1939 (epic MUT-566): more_item_opened and quick_entry_completed gain item allocation_check (the phone's allocation number tile).
+  '2.161.0': 'd1091caa377f2b69f8b568d8fba5517d420cd947eeb91cfbe7992e8affa8af7a',
+  // MUT-864 (epic MUT-566): issue_held_panel_opened, Issue all's held-items panel.
+  '2.162.0': 'ecedd847e3e66e38b07584660674efd8ee06c5d8e0ae2feb9c1d640eca0ba579',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -686,6 +690,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issue_help_sent: ['portal', 'ios', 'android'],
       issue_help_not_sent: ['portal', 'ios', 'android'],
       issue_allocation_decision: ['portal', 'ios', 'android'],
+      issue_held_panel_opened: ['portal'],
       invoicing_identity_shown: ['portal', 'ios', 'android'],
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],

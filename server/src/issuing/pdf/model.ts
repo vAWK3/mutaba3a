@@ -2,8 +2,8 @@ import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
-import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
-import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
+import { CANCELLED_MARK, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
+import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
 
@@ -251,7 +251,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
-      ? [PAYMENT_REQUEST_NOTICE[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
+      ? [(packBefore(doc.jurisdictionPackVersion, TITLES_RENAMED_IN_PACK) ? LEGACY_PAYMENT_REQUEST_NOTICE : PAYMENT_REQUEST_NOTICE)[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
       : null;
   const payment = paymentRows(doc, l, money);
   return {
@@ -260,8 +260,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     labels: l,
     ink,
     accent: accentOf(issuer['accent'], doc.ink, doc.style),
-    title: DOC_TYPE_TITLES[language][doc.docType],
-    legalTitle: language === 'he' ? null : DOC_TYPE_TITLES.he[doc.docType],
+    title: docTypeTitle(language, doc.docType, doc.jurisdictionPackVersion),
+    legalTitle: language === 'he' ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),
     notice,
     mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,
