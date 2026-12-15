@@ -136,6 +136,13 @@ export function LedgerCard({ profileId, customerId, currencies, currency, period
                         <td>{rowAction(openLine(line), movement(t, line, language))}</td>
                         <td>
                           <span className="hp-ledger-tags">
+                            {line.documents.flatMap((d) => (d.fromQuote ? [d.fromQuote] : [])).map((q) => (
+                              // MUT-1975 (N2): an advance or the remainder names its quote, so the card reads quote → advances → remainder.
+                              <Link key={`quote-${q.id}`} className="hp-chip hp-chip-quote" to={`/p/${profileId}/documents/issued/${q.id}`} data-testid="ledger-from-quote">
+                                {t('hosted.issue.quote.fromQuote', { number: q.number })}
+                                {q.percent ? ` · ${q.percent}%` : ''}
+                              </Link>
+                            ))}
                             {line.documents.map((d) =>
                               d.id ? (
                                 <Link key={`${d.docType}-${d.number}`} className="hp-chip" to={`/p/${profileId}/documents/issued/${d.id}`}>
