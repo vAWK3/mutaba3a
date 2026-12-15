@@ -158,3 +158,46 @@ Phone: the same five in the Flutter repo's QA, with the scan auto-fill as a sixt
 ## Out of scope
 
 Storing the check result, list chips, reverse lookups (`/confirmationNumber` is in the client, unused by a route), production switch-on (MUT-638), the phone UI (mutaba3a-flutter).
+
+## Build 2026-12-15 (Basel's picks: phase 1 = C, scan first; phase 2 now, result stored)
+
+**Stored result (ADR-622).** `POST /v1/expenses/{id}/allocation-check` keeps the outcome on the expense (`allocationCheck`: status, reason, fields, checkedAt; never the number, a VAT number or an amount), without a version change. An edit of the number, supplier, date, amount or VAT clears it, and so does a move. The draft route still keeps nothing. Clients check a saved expense after: Add as expense, a drawer/sheet save with a number and no kept check, an approve in To review and in receipt review. One migration, `20261215200000_mut574_expense_allocation_check` (additive). API 1.439.0-mut574.
+
+**Entry points.** Portal: ✦ Special features, row `allocation` after Currency exchange, business profiles, not submitters; connected opens the check drawer (`?allocationCheck=1` on Expenses), not connected opens `/p/$id/you/invoicing?step=taxAuthority`. Phone: the 8th More Add tile and the Expenses + sheet tile; connected opens the check screen, not connected opens the portal's Tax Authority step in the browser (the phone has no Connect step of its own: the smallest Connect is the portal page).
+
+**Phase 1, C.** Portal: the drawer opens on the field, Check, and Upload the invoice beside it (PDF or photo, uploaded to the receipts library; the reader's allocation number fills the field and the check runs with the scan's amount and date as `expected`). Phone: opens on the scanner; Type the number under it. The answer is a compact card (Supplier, Dealer or company number, Date, Amount · VAT) with Add as expense. A scanned amount that differs shows next to the reported one with "Doesn't match: amount"; Add as expense then asks which to keep (the scan's by default). With a scanned file, the new expense gets it as its document.
+
+**Phase 2.** The allocation-number field in the expense drawer/sheet: Fill sets the empty fields from the Tax Authority's answer; typed fields are compared, a differing one shows "Doesn't match: {field}" with the reported value and Use it. On the phone a scan that read the number fills the empty fields on its own. To review and receipt approve check after approving. Only problems show ("Doesn't match: {field}", "Couldn't check"); a mismatch never blocks saving or approving. Lists (Expenses, Recent) and the accountant's view show the kept problem line.
+
+### Copy (draft; glossary MUT-2026 terms; Arabic through `arabic-copy-pass`, Review Desk)
+
+| key | en | ar | he |
+|---|---|---|---|
+| name (tile, ✦ row) | Allocation number | رقم التخصيص | מספר הקצאה |
+| ✦ row sub | Check with the Tax Authority | التحقق لدى سلطة الضرائب | בדיקה מול רשות המסים |
+| title | Check an allocation number | التحقق من رقم التخصيص | בדיקת מספר הקצאה |
+| check | Check | تحقق | בדיקה |
+| upload | Upload the invoice | رفع الفاتورة | העלאת החשבונית |
+| scan | Scan | مسح | סריקה |
+| type | Type the number | كتابة الرقم | הקלדת המספר |
+| reading | Reading… | جارٍ القراءة… | בקריאה… |
+| noNumber | No allocation number found | لا يوجد رقم تخصيص | לא נמצא מספר הקצאה |
+| supplier | Supplier | المورّد | ספק |
+| dealer | Dealer or company number | رقم المشتغل أو رقم الشركة | מספר עוסק או ח.פ. |
+| date | Date | التاريخ | תאריך |
+| amount | Amount | المبلغ | סכום |
+| vat | VAT | الضريبة | מע״מ |
+| add | Add as expense | إضافة كمصروف | הוספה כהוצאה |
+| couldnt | Couldn't check | تعذّر التحقق | לא ניתן היה לבדוק |
+| unknown | The Tax Authority doesn't know this number | الرقم غير معروف لدى سلطة الضرائب | רשות המסים לא מכירה את המספר |
+| reconnect | Reconnect to the Tax Authority | إعادة الربط بسلطة الضرائب | חיבור מחדש לרשות המסים |
+| mismatch | Doesn't match: {field} | لا يطابق: {field} | לא תואם: {field} |
+| onScan | {amount} on the scan | {amount} حسب المسح | {amount} בסריקה |
+| whichAmount | Which amount? | أي مبلغ؟ | איזה סכום? |
+| fromScan | From the scan: {amount} | من المسح: {amount} | מהסריקה: {amount} |
+| fromTA | From the Tax Authority: {amount} | من سلطة الضرائب: {amount} | מרשות המסים: {amount} |
+| fill | Fill | تعبئة | מילוי |
+| reported | Tax Authority: {value} | سلطة الضرائب: {value} | רשות המסים: {value} |
+| useIt | Use it | استخدامه | שימוש בערך |
+
+Field names in "Doesn't match": issuer → Supplier, amount → Amount, vat → VAT, date → Date (the rows above). No "checked" chip anywhere.
