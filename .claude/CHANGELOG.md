@@ -1,3 +1,10 @@
+## 2026-12-15 - MUT-2069 (server): layout C lists: billing=true, paidBy, paid bills once, analytics 2.163.0 (ADR-619, epic MUT-2025)
+- Why: layout C's rows are documents that stand for an amount; the clients compose nothing (plan `.claude/designs/mut-2025/mut-2030-plan.md`).
+- `GET /v1/issued-documents?billing=true` (+ counts): only 305s, live 300s, and 320/400s issued against no bill; `paidBy` on each item. Pure rule `server/src/issuing/billing-documents.ts`; memory store + Postgres `billingWhere`; `issuing.paidByOf`.
+- `GET /v1/expenses?receipt=with` keeps a bill payment's expense whose bill has a READY document; its `backing` reads the bill's documents (`expenseReceipts.billKindsOfExpenses`, `ExpenseFilter.withDocument`).
+- Analytics contract 2.163.0: `money_list_viewed`, `money_bucket_opened`, `bill_suggestion_acted`; `income_view_opened` documents on the phone. API 1.443.0-mut2069.
+- Files: `server/src/issuing/billing-documents.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{issuing,expenses}.ts`, `expenses/{backing,backing-load}.ts`, `schemas.ts`, `app.ts`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`, tests.
+
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
 - Status lines and inline notes on ~300 ADRs (old text kept; each note names the ADR or ruling that replaced it), "pending Basel" and stale "renumber at merge" notes closed by his rulings D1-D19 (2026-12-15).

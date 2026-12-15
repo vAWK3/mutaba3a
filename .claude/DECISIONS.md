@@ -11478,3 +11478,18 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Deviation.** `/v1/expenses/vat-period` returns only the period (no VAT figure), so the split is on `/v1/summaries/vat` and its rows, not on that route.
 
 **Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).
+
+---
+
+## ADR-619 (renumber at merge): Layout C reads the issued documents that stand for an amount (`billing=true`) (MUT-2069, epic MUT-2025; builds on ADR-496, ADR-569, ADR-570), 2026-12-15
+
+**Status:** Active. Additive API (1.443.0-mut2069); clients use it behind `business_terms`.
+
+**Context.** Basel picked layout C (2026-12-15): Income and Expenses on a business profile list documents, each with its state. The server already derives each document's state from the Owed it stands on (ADR-496), the same money MUT-2027's `backing.state` reads.
+
+**Decision.**
+1. `GET /v1/issued-documents?billing=true` (and its counts, months and `count=only`) keeps only the documents that each stand for one amount: a 305 tax invoice; a 300 transaction invoice not cancelled by its own record; a 320 or 400 that neither refers to a 305/300 (`originalId`) nor pays, through a live allocation of its payment or a later payment line's, an Owed a live 305/300 bills (a lump sum's per-entry document only for its own share). Credit notes and quotes never. One pure rule, `server/src/issuing/billing-documents.ts`, roles from `rolesOf` (no second type list); Postgres mirrors it as `billingWhere` on the list query, not in the view, so MUT-1975's view replacement does not clash.
+2. With `billing=true` every item carries `paidBy` (receipts and tax invoice/receipts referring to it or paying its Owed, oldest first, title only). A lump sum over several bills is in each one's `paidBy` and is never a row.
+3. Expenses: `receipt=with` also keeps a bill payment's expense whose bill has a READY document (`ExpenseFilter.withDocument`), and that expense's `backing.documents` and `vatDeductible` read the bill's documents. Proof and Needs receipt stay on the expense's own receipts (ADR-570's one rule body).
+
+**Consequences.** One correlated EXISTS per list row under `billing`, and three or four reads per page for `paidBy`. A bill paid in two payments posts two expenses, so it lists twice under `receipt=with` (once per payment). **Reversible:** drop the param; nothing is stored.

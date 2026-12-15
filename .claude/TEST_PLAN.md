@@ -6709,3 +6709,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Expense backing and deductible VAT, server (MUT-2029)
 - **MUT-2029 (ADR-570).** `expenses/__tests__/backing.test.ts`: each kind's proof and deductibility, no receipt / waived / rejected, a tax invoice alone, several kinds, bills TO_PAY/PARTLY_PAID/PAID with credits, the To review suggestion (business only). `summaries/__tests__/vat-summary.test.ts`: the split adds up to input, unrecorded and sales never count. `routes-bills-business.test.ts`: expense backing and Needs receipt agree, bill states, VAT summary split and rows, To-review `suggest`, personal profile has no backing. `store-contract-document-first.ts`: a tax invoice alone stays on Needs receipt; `kindsOf` (memory + Postgres). Release-QA: none here (MUT-2030 records `portal.expenses.backing-*`).
 
+## Layout C lists, server (MUT-2069)
+- `issuing/__tests__/billing-documents.test.ts`: the rule per type and case (cancelled 300, 320/400 on a bill, paying a billed Owed, credit note, quote), lump-sum share, `paidBy` order.
+- `routes-issued-billing.test.ts`: AC1 set and unchanged list without the param, AC2 `paidBy` with display numbers, AC3 state filters and counts over the set, AC4 settlement agrees with the Owed's backing, 422 on `billing=false`.
+- `store-contract-issuing.ts` (memory and Postgres): the billing set, counts, state filter, another profile, `paidByOf` incl. a linked receipt and a lump sum over two invoices.
+- `store-contract-bills.ts` + `routes-bills-business.test.ts`: a paid bill's expense under `withDocument` / `receipt=with` with the bill's tax invoice, Needs receipt unchanged.
+
