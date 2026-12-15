@@ -1,0 +1,86 @@
+import { Badge } from '../../../components/ui/Badge';
+import { useLanguage } from '../../../lib/i18n/core';
+import { stateLabel } from '../../components/stateLabel';
+import { DecimalAmount } from '../../format/DecimalAmount';
+import { formatDay } from '../../format/dates';
+import type { IncomeDocumentRow as Row } from './incomeDocumentRows';
+import './incomeDocuments.css';
+
+/**
+ * MUT-2030 (layout C): one document of Income's list. Desktop is a grid: Document (the receipts that paid it beside its
+ * title) · Client · Date · State · Amount; a narrow window folds it into two lines. The state is a quiet word, or the Overdue
+ * or Due chip, never both. Amounts sit in `<bdi>` (DecimalAmount) so they read the same in right-to-left.
+ */
+const AMOUNT_MARK = '‹amount›';
+const GROSS_MARK = '‹gross›';
+const SPLIT = /(‹amount›|‹gross›)/;
+
+export interface IncomeDocumentRowProps {
+  row: Row;
+  showClient: boolean;
+  onOpen: (row: Row) => void;
+}
+
+export function IncomeDocumentRow({ row, showClient, onOpen }: IncomeDocumentRowProps) {
+  const { t, language } = useLanguage();
+  const name = (docType: string, number: string) => `${t(`hosted.issue.types.${docType}`)} ${number}`;
+  const state =
+    row.chip?.kind === 'overdue' ? (
+      <Badge variant="overdue" size="sm" data-testid="income-document-overdue">
+        {stateLabel(t, language, { key: 'OVERDUE', tone: 'overdue', days: row.chip.days })}
+      </Badge>
+    ) : row.chip?.kind === 'due' ? (
+      <Badge variant="overdue" size="sm" data-testid="income-document-due">
+        {t('hosted.status.item.DUE')}
+      </Badge>
+    ) : (
+      <span className="hp-idoc-state" data-testid="income-document-state" data-state={row.word}>
+        {t(`hosted.issue.state.${row.word}`)}
+      </span>
+    );
+  const amount =
+    row.left !== null ? (
+      <span className="hp-idoc-left">
+        {t('hosted.incomeDocuments.left', { amount: AMOUNT_MARK, gross: GROSS_MARK })
+          .split(SPLIT)
+          .map((part, i) => (part === AMOUNT_MARK ? <DecimalAmount key={i} value={row.left!} currency={row.currency} /> : part === GROSS_MARK ? <DecimalAmount key={i} value={row.amount} currency={row.currency} /> : part))}
+      </span>
+    ) : (
+      <DecimalAmount value={row.amount} currency={row.currency} />
+    );
+  return (
+    <li className="hp-idoc-item">
+      <button type="button" className="hp-idoc-row press" onClick={() => onOpen(row)} data-testid="income-document-row" data-doc-id={row.id}>
+        <span className="hp-idoc-doc">
+          <span>{name(row.docType, row.number)}</span>
+          {row.paidBy.length > 0 && (
+            <span className="hp-idoc-paidby" data-testid="income-document-paidby">
+              {row.paidBy.map((p) => name(p.docType, p.number)).join(' · ')}
+            </span>
+          )}
+        </span>
+        {showClient && (
+          <span className="hp-idoc-client">
+            <bdi dir="auto">{row.client}</bdi>
+          </span>
+        )}
+        <span className="hp-idoc-date">{formatDay(row.date, language)}</span>
+        <span className="hp-idoc-statecell">{state}</span>
+        <span className="hp-idoc-amount">{amount}</span>
+      </button>
+    </li>
+  );
+}
+
+export function IncomeDocumentsHead({ showClient }: { showClient: boolean }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hp-idoc-head" aria-hidden="true">
+      <span>{t('hosted.issue.colDocument')}</span>
+      {showClient && <span>{t('hosted.issue.colClient')}</span>}
+      <span>{t('hosted.issue.colDate')}</span>
+      <span>{t('hosted.incomeDocuments.columns.state')}</span>
+      <span>{t('hosted.issue.colAmount')}</span>
+    </div>
+  );
+}

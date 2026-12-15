@@ -11523,3 +11523,6 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. Expenses: `receipt=with` also keeps a bill payment's expense whose bill has a READY document (`ExpenseFilter.withDocument`), and that expense's `backing.documents` and `vatDeductible` read the bill's documents. Proof and Needs receipt stay on the expense's own receipts (ADR-570's one rule body).
 
 **Consequences.** One correlated EXISTS per list row under `billing`, and three or four reads per page for `paidBy`. A bill paid in two payments posts two expenses, so it lists twice under `receipt=with` (once per payment). **Reversible:** drop the param; nothing is stored.
+
+## MUT-2030 build decisions (epic MUT-2025, no new ADR)
+- Bare `/owed` on layout C opens To collect (it was Owed), `?view=received` Collected, `?view=documents` All. Bucket rows show on All only: their money has no document, so it is in no document segment. Layout C needs the profile to issue here (`setup` loaded, not issuing elsewhere); until the setup read answers, a business profile's Owed/Received shows the skeleton.

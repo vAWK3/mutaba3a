@@ -198,6 +198,8 @@ export interface IssuedDocumentsQuery {
   to?: string;
   state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
   notSent?: 'true';
+  /** MUT-2069 (layout C): only the documents that each stand for one amount, with `paidBy`. */
+  billing?: 'true';
   q?: string;
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
   cursor?: string | null;

@@ -1,0 +1,40 @@
+/* MUT-2030 (layout C): Income's Documents list. Tokens only; logical properties, so right-to-left mirrors. */
+.hp-idoc-list { list-style: none; margin: 0; padding: 0; }
+.hp-idoc-head,
+.hp-idoc-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1.6fr) minmax(8rem, 1.3fr) 7rem 9rem 9rem;
+  gap: var(--space-3);
+  align-items: center;
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3);
+}
+.hp-idoc-list--no-client .hp-idoc-head,
+.hp-idoc-list--no-client .hp-idoc-row { grid-template-columns: minmax(9rem, 1.6fr) 7rem 9rem 9rem; }
+.hp-idoc-head { color: var(--text-muted); font-size: var(--text-xs, 0.75rem); border-block-end: 1px solid var(--border); }
+.hp-idoc-item { border-block-end: 1px solid var(--border); }
+.hp-idoc-row { width: 100%; background: none; border: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; }
+.hp-idoc-row:hover { background: var(--surface-hover); }
+.hp-idoc-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.hp-idoc-doc { display: flex; flex-direction: column; min-inline-size: 0; }
+.hp-idoc-paidby { color: var(--text-muted); font-size: var(--text-sm, 0.875rem); }
+.hp-idoc-state { color: var(--text-muted); }
+.hp-idoc-amount { text-align: end; font-variant-numeric: tabular-nums; }
+.hp-idoc-left { display: inline-flex; flex-wrap: wrap; gap: 0.25em; justify-content: flex-end; }
+.hp-idoc-head span:last-child { text-align: end; }
+.hp-idoc-section { margin-block-start: var(--space-4); }
+
+@media (max-width: 720px) {
+  .hp-idoc-head { display: none; }
+  .hp-idoc-row,
+  .hp-idoc-list--no-client .hp-idoc-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'doc amount' 'client state';
+    row-gap: var(--space-1);
+  }
+  .hp-idoc-doc { grid-area: doc; font-weight: 600; }
+  .hp-idoc-amount { grid-area: amount; }
+  .hp-idoc-client { grid-area: client; }
+  .hp-idoc-statecell { grid-area: state; text-align: end; }
+  .hp-idoc-date { display: none; }
+}

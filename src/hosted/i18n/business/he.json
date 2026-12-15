@@ -7,6 +7,7 @@
     },
     "status": {
       "item": {
+        "DUE": "לתשלום היום",
         "PARTIALLY_PAID": "התקבל חלקית",
         "PAID": "התקבל"
       },

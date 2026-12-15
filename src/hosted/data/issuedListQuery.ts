@@ -1,5 +1,5 @@
 import type { IssuedDocumentsQuery } from '../api/client';
-import { monthBounds, type DocumentsListSearch } from './filters';
+import { DOC_STATES, monthBounds, type DocumentsListSearch } from './filters';
 
 /** MUT-1594: the list query the filters name: the chip, Not sent (only while sending exists), search, sort and the month. */
 export function listQueryOf(search: DocumentsListSearch, canSend: boolean, customerId: string | undefined, base: IssuedDocumentsQuery = {}): Omit<IssuedDocumentsQuery, 'cursor'> {
@@ -7,7 +7,7 @@ export function listQueryOf(search: DocumentsListSearch, canSend: boolean, custo
     ...(customerId ? { customerId } : {}),
     ...base,
     ...(search.month ? monthBounds(search.month) : {}),
-    ...(search.state ? { state: search.state } : {}),
+    ...(search.state && (DOC_STATES as readonly string[]).includes(search.state) ? { state: search.state as (typeof DOC_STATES)[number] } : {}),
     ...(canSend && search.notSent ? { notSent: 'true' as const } : {}),
     ...(search.q ? { q: search.q } : {}),
     ...(search.sort ? { sort: search.sort } : {}),

@@ -6718,3 +6718,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `store-contract-issuing.ts` (memory and Postgres): the billing set, counts, state filter, another profile, `paidByOf` incl. a linked receipt and a lump sum over two invoices.
 - `store-contract-bills.ts` + `routes-bills-business.test.ts`: a paid bill's expense under `withDocument` / `receipt=with` with the bill's tax invoice, Needs receipt unchanged.
 
+
+## MUT-2030 (portal Income and client page, layout C)
+- `incomeDocumentRows.test.ts`: state word per settlement, Overdue/Due chips, left of a partly collected, receipts in the row, segment to server state, bucket rule.
+- `incomeViews.test.ts`: layout C chips, legacy Owed/Received to Documents, segment kept in the address.
+- `IncomeDocuments.test.tsx`: To collect / Collected / All from old links, `billing=true` sent, chips instead of words, left line, segment in URL + `money_list_viewed`, buckets on All only + `money_bucket_opened`, empty words, client page, flag off unchanged.
+- QA: `qa/specs/portal/income-documents.spec.ts` (5 features), written, not run (sprint mode).

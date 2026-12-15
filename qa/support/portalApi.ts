@@ -3019,8 +3019,9 @@ export class FakeApi {
           && (!q('to') || String(d.documentDate) <= q('to')!)
           && (!text || `${d.displayNumber} ${customer}`.toLowerCase().includes(text))
           && (q('notSent') !== 'true' || (d.delivery as { state: string }).state === 'NOT_SENT')
-          && (!withState || this.issuedStateMatches(d, q('state')));
-      });
+          && (!withState || this.issuedStateMatches(d, q('state')))
+          && (q('billing') !== 'true' || this.standsForAmount(d));
+      }).map((d) => (q('billing') === 'true' ? { ...d, paidBy: state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).map((x) => ({ id: x.id, docType: x.docType, number: x.number, displayNumber: String(x.number) })) } : d));
     };
     const sorted = (rows: Record<string, Json>[], sort: string | null | undefined) => {
       const key = (d: Record<string, Json>) => (sort?.startsWith('amount') ? toMinor(String(d.gross)) : String(d.documentDate));
@@ -3211,6 +3212,14 @@ export class FakeApi {
   }
 
   /** MUT-1594: a list state chip's rule (unpaid = open or partly paid; overdue is a subset of unpaid). */
+  /** MUT-2030 (MUT-2069's `billing=true`): the documents that stand for one amount; receipts and credit notes issued against another document do not. */
+  private standsForAmount(d: Record<string, Json>): boolean {
+    if (d.docType === 'CREDIT_NOTE') return false;
+    if (d.docType === 'PAYMENT_REQUEST') return !d.cancellation;
+    if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') return !d.originalId;
+    return true;
+  }
+
   private issuedStateMatches(d: Record<string, Json>, state: string | null | undefined): boolean {
     if (!state) return true;
     if (state === 'unpaid') return d.settlement === 'OPEN' || d.settlement === 'PARTLY_PAID';

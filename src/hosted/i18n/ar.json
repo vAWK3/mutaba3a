@@ -118,6 +118,22 @@
       "customer": "الزبون",
       "chip": "مشطوب"
     },
+    "incomeDocuments": {
+      "label": "مستندات الدخل",
+      "table": "المستندات",
+      "filter": {
+        "label": "المستندات المعروضة",
+        "all": "الكل"
+      },
+      "columns": {
+        "state": "الحالة"
+      },
+      "left": "باقي {amount} · من {gross}",
+      "empty": {
+        "toCollect": "لا شيء للتحصيل",
+        "all": "لا يوجد دخل بعد"
+      }
+    },
     "expenseDocuments": {
       "label": "مستندات المصاريف",
       "filter": {

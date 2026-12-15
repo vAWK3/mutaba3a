@@ -5,9 +5,10 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
-import { splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
+import { INCOME_DOC_STATES, splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useCanIssue } from '../../data/issuingAccess';
+import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
@@ -19,7 +20,8 @@ import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentsPage } from '../views/IssuedDocuments';
 import { PaymentsList } from '../views/PaymentsList';
 import { ReceivablesList } from '../views/ReceivablesList';
-import { incomeViewAvailable, useIncomeViewFacts } from '../views/incomeViews';
+import { incomeDocumentState, incomeViewAvailable, incomeViewForDocuments, useIncomeViewFacts } from '../views/incomeViews';
+import { IncomeDocumentsList, type IncomeListSearch } from '../views/IncomeDocumentsList';
 import { PageHeader } from '../views/shared';
 import { ReviewLine } from '../review/ReviewLine';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
@@ -41,7 +43,11 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const navigate = useNavigate();
   const facts = useIncomeViewFacts();
   const requested: IncomeView = search.view ?? 'owed';
-  const view = incomeViewAvailable(requested, facts);
+  // MUT-2030 (layout C): on a business profile Owed and Received are Documents on To collect / Collected.
+  const view = incomeViewAvailable(incomeViewForDocuments(requested, facts), facts);
+  const layoutC = facts.documents === true;
+  const businessTerms = useBusinessTerms(profile);
+  const docState = incomeDocumentState(requested, (INCOME_DOC_STATES as readonly string[]).includes(search.state ?? '') ? (search.state as (typeof INCOME_DOC_STATES)[number]) : undefined);
   const { filters: listSearch, drawer } = splitIncomeDrawer(search);
   const { view: _view, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view; the shell's keys travel with `setSearch` itself.
@@ -56,7 +62,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const local = useIsLocalMode();
   useIncomeViewOpened(view, local);
 
-  const openAdd = () => go({ ...filters, newIncome: view === 'received' && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
+  const openAdd = () => go({ ...filters, newIncome: (view === 'received' || (layoutC && view === 'documents' && docState === 'collected')) && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); an empty state reuses it without.
   const addButton = (header: boolean) =>
     kinds.length > 0 ? (
@@ -65,7 +71,8 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
       </Button>
     ) : undefined;
 
-  const waitsForSetup = requested === 'to-issue' && !facts.ready;
+  // Layout C turns on once the setup read says issuing is here, so a business profile waits for it before drawing Owed or Received.
+  const waitsForSetup = (requested === 'to-issue' || (businessTerms && (requested === 'owed' || requested === 'received'))) && !facts.ready;
   return (
     <>
       <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
@@ -78,7 +85,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
           {addButton(true)}
         </span>
       </PageHeader>
-      <IncomeViewSwitch active={view} />
+      <IncomeViewSwitch active={layoutC && view === 'to-issue' ? 'documents' : view} />
       <ReviewLine profileId={profile.id} />
       {waitsForSetup ? (
         <Skeleton />
@@ -112,6 +119,18 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         />
       ) : view === 'to-issue' ? (
         <DocumentsDuePage profile={profile} />
+      ) : layoutC ? (
+        <IncomeDocumentsList
+          profile={profile}
+          state={docState}
+          search={filters as IncomeListSearch}
+          onChange={(patch) => {
+            const kept: IncomeListSearch = { ...(docState !== 'all' ? { state: docState } : {}), ...(filters.doc ? { doc: filters.doc } : {}), ...(filters.withoutDocument ? { withoutDocument: true as const } : {}) };
+            const merged = Object.fromEntries(Object.entries({ ...kept, ...patch }).filter(([, v]) => v !== undefined));
+            go(merged as IncomePageSearch);
+          }}
+          onOpenToIssue={() => setSearch({ view: 'to-issue' } as IncomePageSearch)}
+        />
       ) : facts.issuing ? (
         <>
           <IssuedDocumentsPage profile={profile} search={filters as DocumentsListSearch} setSearch={(next) => go({ ...(filters.withoutDocument ? { withoutDocument: true as const } : {}), ...next } as IncomePageSearch)} />
