@@ -2,7 +2,7 @@ import type { AllocationCheck } from '../api/client';
 import { trackPortal } from './portalAnalytics';
 
 /**
- * MUT-574 (contract 2.161.0): `allocation_number_checked` once per answer, `allocation_number_filled` once per use of
+ * MUT-574 (contract 2.163.0): `allocation_number_checked` once per answer, `allocation_number_filled` once per use of
  * what the Tax Authority reported. Never the number, a VAT number, a name or an amount (`mismatch_gross` is the sum
  * with VAT: `amount` is a banned token). Leaves through `trackPortal`, so only an opted-in person is counted.
  */

@@ -341,6 +341,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.161.0': 'd1091caa377f2b69f8b568d8fba5517d420cd947eeb91cfbe7992e8affa8af7a',
   // MUT-864 (epic MUT-566): issue_held_panel_opened, Issue all's held-items panel.
   '2.162.0': 'ecedd847e3e66e38b07584660674efd8ee06c5d8e0ae2feb9c1d640eca0ba579',
+  '2.163.0': 'f29cda333cda4035714a65700f2b34caeb38036da78afe79efcbf3e16e20ea00',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
