@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-1944 / MUT-2079 / MUT-213 (epic MUT-1372): quick_entry_completed gains the portal emitter; outbox_settled_by_lookup and session_cache_expired_offline (phone).
+  '2.162.0': 'b00f17fdc4a671615380699d6b7e40c3eab4d6dc671d73ac6f713859842de260',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -814,7 +816,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
       more_item_opened: ['portal', 'ios', 'android'],
-      quick_entry_completed: ['ios', 'android'],
+      quick_entry_completed: ['portal', 'ios', 'android'],
+      outbox_settled_by_lookup: ['ios', 'android'],
+      session_cache_expired_offline: ['ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

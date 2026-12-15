@@ -1,3 +1,10 @@
+## 2026-12-15 - MUT-1944, MUT-2079, MUT-213: analytics contract 2.162.0 (epic MUT-1372, MUT-1928)
+- Why: the events ship before the builds that send them (Basel: never skip analytics events). Contract only; no behaviour change.
+- `quick_entry_completed` gains the `portal` emitter (the portal's ✦ corner tiles, MUT-1935); `more_item_opened.item` description notes the Add values come from the portal too (it already lists `portal`).
+- New phone events: `outbox_settled_by_lookup {outcome: saved | not_saved | rejected | pending}` (MUT-2079) and `session_cache_expired_offline {age_days}` (MUT-213).
+- Version jumps 2.159.0 to 2.162.0 because 2.160.0 (MUT-1647) and 2.161.0 (MUT-1939 and MUT-1647) are on unmerged branches; whichever merges after this one re-bumps. `PINNED_VERSIONS` row added. The phone's vendored copy (`test/fixtures/analytics/events.json`, its README hash, the version constant) is updated by the phone tickets.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
 - Status lines and inline notes on ~300 ADRs (old text kept; each note names the ADR or ruling that replaced it), "pending Basel" and stale "renumber at merge" notes closed by his rulings D1-D19 (2026-12-15).
