@@ -33,6 +33,7 @@
     "i18n:glossary": "node scripts/i18n/glossary-lint.mjs",
     "i18n:glossary:test": "node --test scripts/i18n/glossary-lint.test.mjs",
     "release:notes": "tsx scripts/check-release-notes.ts",
+    "decisions:index": "tsx scripts/decisions-index.ts",
     "release:oauth-client": "tsx scripts/check-oauth-client.ts",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "icons:check": "tsx scripts/validate-icon-set.ts",

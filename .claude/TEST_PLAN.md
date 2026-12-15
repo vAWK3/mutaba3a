@@ -6704,3 +6704,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - 2026-12-15 MUT-2001: `store-contract-accountant-requests.ts` (memory; Postgres via test:db), `routes-accountant-requests.test.ts` (404 off, approval, same 202, accept per profile, decline cool-off, cancel/resend, desk invites, keyset, Add client option A, block).
 - 2026-12-15 MUT-2002: `invitesRules.test.ts`, `acceptRequestRules.test.ts`, `DeskInvites.test.tsx` (tab, count, filters, row actions, send drawer, 429, gate, `?invite=`), `AcceptRequest.test.tsx` (Home card, drawer, owned profiles, shared and full, accept, decline, analytics, root link), `filters.test.ts` (invites and request keys). Release-QA specs written, not run: `portal.client-books.request-existing-client`, `.invites-list`, `portal.home.accept-request`.
 
+
+## Decision Index generator (ADR cleanup, 2026-12-15)
+- `scripts/__tests__/decisions-index.test.ts`: number, title, status and date from each heading; a status written after a date on the same line; amendment headings skipped; duplicate numbers and missing Status lines named; pipes escaped; only the marked block replaced; a file without markers refused. No release-qa flow: no user-visible surface.
