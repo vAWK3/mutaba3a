@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
+import { RequestsStub } from '../../support/requestsStub';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
 
 /**
@@ -362,5 +363,38 @@ test('Tips Off: no tip shows, and an ask that is not a tip (the usage consent) s
     await page.waitForTimeout(SETTLE_MS);
     await expect(page.getByRole('region', { name: TIP })).toHaveCount(0);
     expect(api.momentEvents.filter((e) => e.momentId === 'tip.scan')).toEqual([]);
+  });
+});
+
+/**
+ * MUT-2002 (MUT-1425 R2, wireframe B): an accountant's connection request, from the client's side, over
+ * qa/support/requestsStub.ts. One card at the top of Home; View opens the accept drawer over Home.
+ */
+test("A client sees an accountant's request at the top of Home and accepts it for the profile they tick", { tag: '@portal.home.accept-request' }, async ({ page, step }) => {
+  const requests = new RequestsStub({
+    received: [{ id: '99999999-9999-4999-8999-999999999999', accountant: { name: 'Nassar Accounting', email: 'rana@nassar.ps' }, note: 'Hello, this is our office.', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString() }],
+  });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 0, categories: [], extraFeatures: ['accountant_requests'], requests });
+
+  await step('Open Home with a connection request waiting: one card at the top names who asks', async () => {
+    await api.open(page, HOME);
+    const card = page.getByTestId('accountant-request-card');
+    await expect(card).toContainText('Nassar Accounting');
+    await expect(card).toContainText('rana@nassar.ps');
+    await expect(card).toContainText('Ends');
+  });
+
+  await step("Press View: the drawer opens over Home with the note and the person's profile", async () => {
+    await page.getByTestId('accountant-request-card').getByRole('button', { name: 'View' }).click();
+    const dialog = page.getByRole('dialog', { name: /Connection request from/ });
+    await expect(dialog).toContainText('Hello, this is our office.');
+    await expect(dialog.getByRole('checkbox', { name: /Nour Studio/ })).toBeChecked();
+  });
+
+  await step('Press Accept: the request is accepted for that profile, a toast says so and the card is gone', async () => {
+    await page.getByRole('dialog', { name: /Connection request from/ }).getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText(/is shared with/)).toBeVisible();
+    await expect(page.getByTestId('accountant-request-card')).toHaveCount(0);
+    expect(requests.accepted).toEqual([{ id: '99999999-9999-4999-8999-999999999999', profileIds: [OFFICE_A] }]);
   });
 });

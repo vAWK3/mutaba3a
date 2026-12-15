@@ -4154,6 +4154,71 @@
       },
       "whatIs": "ما هي متابعة؟"
     },
+    "invites": {
+      "tab": "الدعوات",
+      "send": "دعوة عميل",
+      "filters": {
+        "all": "الكل",
+        "in": "تنتظرك",
+        "out": "أرسلتها"
+      },
+      "cols": {
+        "client": "العميل",
+        "date": "التاريخ",
+        "status": "الحالة"
+      },
+      "dir": {
+        "in": "دعاك {date}",
+        "out": "تم الإرسال {date}"
+      },
+      "state": {
+        "pending": "بانتظار القبول",
+        "ends": "ينتهي {date}",
+        "accepted": "مقبول {date}",
+        "declined": "مرفوض",
+        "expired": "منتهي",
+        "coolOff": "إعادة الإرسال بعد {date}"
+      },
+      "actions": {
+        "accept": "قبول",
+        "decline": "رفض",
+        "cancel": "إلغاء الدعوة",
+        "again": "إعادة الإرسال",
+        "aria": "{action}: {name}"
+      },
+      "empty": "لا دعوات",
+      "cancelled": "تم إلغاء الدعوة",
+      "offline": "أنت غير متصل",
+      "form": {
+        "note": "رسالة (اختياري)",
+        "submit": "إرسال",
+        "sending": "جارٍ الإرسال…",
+        "own": "هذا بريدك أنت.",
+        "pending": "لديك دعوة لهذا البريد بانتظار القبول"
+      },
+      "sentTo": "تم الإرسال إلى {email}",
+      "errors": {
+        "limitedUntil": "بلغت حد الدعوات. حاول بعد {date}."
+      },
+      "request": {
+        "title": "طلب ربط من {name}",
+        "profiles": "الملفات",
+        "shared": "مشارك",
+        "full": "ممتلئ",
+        "view": "عرض",
+        "sharedWith": "تشارك «{profile}» مع {name}",
+        "sharedWithMany": {
+          "zero": "تشارك {count} ملف مع {name}",
+          "one": "تشارك ملف واحد مع {name}",
+          "two": "تشارك ملفان مع {name}",
+          "few": "تشارك {count} ملفات مع {name}",
+          "many": "تشارك {count} ملفًا مع {name}",
+          "other": "تشارك {count} ملف مع {name}"
+        },
+        "declined": "رُفض الطلب",
+        "gone": "انتهى الطلب"
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "فواتير معلّقة",

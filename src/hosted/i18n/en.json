@@ -3898,6 +3898,67 @@
       },
       "whatIs": "What is MTB3A?"
     },
+    "invites": {
+      "tab": "Invites",
+      "send": "Invite a client",
+      "filters": {
+        "all": "All",
+        "in": "For you",
+        "out": "Sent"
+      },
+      "cols": {
+        "client": "Client",
+        "date": "Date",
+        "status": "Status"
+      },
+      "dir": {
+        "in": "Invited you {date}",
+        "out": "Sent {date}"
+      },
+      "state": {
+        "pending": "Pending",
+        "ends": "Ends {date}",
+        "accepted": "Accepted {date}",
+        "declined": "Declined",
+        "expired": "Expired",
+        "coolOff": "Send again after {date}"
+      },
+      "actions": {
+        "accept": "Accept",
+        "decline": "Decline",
+        "cancel": "Cancel invite",
+        "again": "Send again",
+        "aria": "{action}: {name}"
+      },
+      "empty": "No invites",
+      "cancelled": "Invite cancelled",
+      "offline": "You're offline",
+      "form": {
+        "note": "Message (optional)",
+        "submit": "Send",
+        "sending": "Sending…",
+        "own": "That's your own address.",
+        "pending": "You have a pending invite for this address"
+      },
+      "sentTo": "Sent to {email}",
+      "errors": {
+        "limitedUntil": "Invite limit reached. Try again after {date}."
+      },
+      "request": {
+        "title": "Connection request from {name}",
+        "profiles": "Profiles",
+        "shared": "Shared",
+        "full": "Full",
+        "view": "View",
+        "sharedWith": "{profile} is shared with {name}",
+        "sharedWithMany": {
+          "one": "{count} profile shared with {name}",
+          "other": "{count} profiles shared with {name}"
+        },
+        "declined": "Request declined",
+        "gone": "This request has ended"
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "Held invoices",

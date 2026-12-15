@@ -3,6 +3,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
 import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 import { OfficeWritesStub } from '../../support/officeWritesStub';
+import { RequestsStub, inviteRow } from '../../support/requestsStub';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -786,5 +787,89 @@ test("An accountant downloads a client's detailed VAT report for its ended VAT p
     await page.getByRole('button', { name: 'Download' }).click();
     await expect(page.getByRole('button', { name: 'Excel report' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Detailed VAT report (PCN874)' })).toHaveCount(0);
+  });
+});
+
+/**
+ * MUT-2002 (MUT-1425 R2, wireframe B): the Invites tab and Invite a client over MUT-2001's routes
+ * (qa/support/requestsStub.ts). The approval gate and the limits' rules are server tests.
+ */
+const requestsDesk = (stub: RequestsStub) => new ClientBooksApi({ clients: [], customers: [], features: ['accountant_requests'], requests: stub });
+
+test('An approved accountant invites any address, sees where it went, and takes a typo back', { tag: '@portal.client-books.request-existing-client' }, async ({ page, step }) => {
+  const stub = new RequestsStub();
+  const api = requestsDesk(stub);
+
+  await step('Open Client books: Invite a client sits beside Add client', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('button', { name: 'Add client' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Invite a client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await expect(dialog.getByLabel('Email')).toBeVisible();
+    await expect(dialog.getByLabel('Message (optional)')).toBeVisible();
+  });
+
+  await step('Type an address and a note and press Send: the pane says where it went', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await dialog.getByLabel('Email').fill('amal@example.ps');
+    await dialog.getByLabel('Message (optional)').fill('Hello Amal');
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(dialog.getByRole('heading', { name: /Sent to/ })).toContainText('amal@example.ps');
+    expect(stub.sent).toEqual([{ email: 'amal@example.ps', note: 'Hello Amal' }]);
+  });
+
+  await step('Press Cancel invite on the pane: the invite is cancelled and the drawer closes', async () => {
+    await page.getByRole('dialog', { name: 'Invite a client' }).getByRole('button', { name: 'Cancel invite' }).click();
+    await expect(page.getByRole('dialog', { name: 'Invite a client' })).toHaveCount(0);
+    expect(stub.invites[0]!.status).toBe('cancelled');
+  });
+
+  await step('Send again while the limit is reached: a banner names when to try again and the address stays', async () => {
+    stub.limitAfter = 1;
+    await page.getByRole('button', { name: 'Invite a client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await dialog.getByLabel('Email').fill('sami@example.ps');
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Try again after');
+    await expect(dialog.getByLabel('Email')).toHaveValue('sami@example.ps');
+  });
+});
+
+test('The Invites tab shows both directions, filters them, and answers or cancels from the row', { tag: '@portal.client-books.invites-list' }, async ({ page, step }) => {
+  const waiting = inviteRow({ direction: 'incoming', name: 'Noa Levi', email: 'noa@studio.il', profileNames: ['Noa Studio'] }, 2);
+  const sent = inviteRow({ name: 'hiba@example.ps', email: 'hiba@example.ps' }, 1);
+  const expired = inviteRow({ name: 'sami@example.ps', email: 'sami@example.ps', status: 'expired' }, 20);
+  const stub = new RequestsStub({ invites: [waiting, sent, expired] });
+  const api = requestsDesk(stub);
+  const table = () => page.getByRole('table', { name: 'Invites' });
+  const rowOf = (text: string) => table().getByRole('row').filter({ hasText: text });
+
+  await step('Open Client books › Invites: the tab counts what waits and one table lists both directions, the invite to answer first', async () => {
+    await api.open(page, '/client-books?view=invites');
+    await expect(page.getByRole('tab', { name: /Invites/ })).toContainText('Invites · 2');
+    await expect(table().getByRole('row').nth(1)).toContainText('Noa Levi');
+    await expect(table()).toContainText('hiba@example.ps');
+  });
+
+  await step('Choose For you, then All', async () => {
+    await page.getByRole('button', { name: /For you/ }).click();
+    await expect(table().getByRole('row')).toHaveCount(2);
+    await page.getByRole('button', { name: /^All/ }).click();
+    await expect(table().getByRole('row')).toHaveCount(4);
+  });
+
+  await step('Press Accept on the invite that waits: its row reads Accepted', async () => {
+    await rowOf('Noa Levi').getByRole('button', { name: /Accept/ }).click();
+    await expect(rowOf('Noa Levi')).toContainText('Accepted');
+  });
+
+  await step('Press Cancel invite on the request that was sent: it leaves the list', async () => {
+    await rowOf('hiba@example.ps').getByRole('button', { name: /Cancel invite/ }).click();
+    await expect(rowOf('hiba@example.ps')).toHaveCount(0);
+  });
+
+  await step('Press Send again on the expired one: it reads Pending', async () => {
+    await rowOf('sami@example.ps').getByRole('button', { name: /Send again/ }).click();
+    await expect(rowOf('sami@example.ps')).toContainText('Pending');
   });
 });

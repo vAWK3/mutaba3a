@@ -151,6 +151,11 @@ export type ClientRowWithPlan = { needsPlan?: boolean };
 export type AccountantGrant = Schemas['AccountantGrant'];
 export type AccountantGrantList = Schemas['AccountantGrantList'];
 export type InviteAccountantRequest = Schemas['InviteAccountantRequest'];
+/** MUT-2002 (MUT-1425, ADR-567): the desk's Invites list (both directions) and the requests a client receives. */
+export type AccountantInviteRow = Schemas['AccountantInviteRow'];
+export type AccountantInviteList = Schemas['AccountantInviteList'];
+export type ReceivedAccountantRequest = Schemas['ReceivedAccountantRequest'];
+export type AcceptedAccountantRequest = Schemas['AcceptedAccountantRequest'];
 /** MUT-561 (MUT-560's routes): the owner's share links on one profile. */
 export type ShareLink = Schemas['ShareLink'];
 export type ShareLinkList = Schemas['ShareLinkList'];
@@ -1945,6 +1950,21 @@ export const api = {
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),
+  // MUT-2002 (MUT-1425, ADR-567): the accountant asks any address to share; the desk's one list of both directions; the
+  // client's answer. No profile header: they act on the person. 404 while ACCOUNTANT_REQUESTS is off.
+  sendAccountantRequest: (body: Schemas['AccountantRequestSend'], idempotencyKey: string) =>
+    request<Schemas['AccountantRequestSent']>('POST', '/v1/clients/requests', { body, idempotencyKey }),
+  accountantInvites: (cursor?: string, signal?: AbortSignal) =>
+    request<AccountantInviteList>('GET', '/v1/clients/requests', { query: { limit: 100, ...(cursor ? { cursor } : {}) }, signal }),
+  cancelAccountantRequest: (id: string) => request<AccountantInviteRow>('POST', `/v1/clients/requests/${encodeURIComponent(id)}/cancel`),
+  resendAccountantRequest: (id: string) => request<AccountantInviteRow>('POST', `/v1/clients/requests/${encodeURIComponent(id)}/resend`),
+  /** An owner's invite to the accountant's verified address, answered from the desk (the token-less accept). */
+  answerOwnerInvite: (grantId: string, answer: 'accept' | 'decline') =>
+    request<AccountantClient | void>('POST', `/v1/clients/invites/${encodeURIComponent(grantId)}/${answer}`),
+  receivedAccountantRequests: (signal?: AbortSignal) => request<{ items: ReceivedAccountantRequest[] }>('GET', '/v1/me/accountant-requests', { signal }),
+  acceptAccountantRequest: (id: string, profileIds: string[]) =>
+    request<AcceptedAccountantRequest>('POST', `/v1/me/accountant-requests/${encodeURIComponent(id)}/accept`, { body: { profileIds } }),
+  declineAccountantRequest: (id: string) => request<void>('POST', `/v1/me/accountant-requests/${encodeURIComponent(id)}/decline`),
   /** Stripe Checkout for the customer's plan, paid by the accountant in the room. Returns where to send the browser. */
   customerCheckout: (userId: string, body: Schemas['ActivationCheckoutRequest']) =>
     request<BillingRedirect>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/checkout-session`, { body }),

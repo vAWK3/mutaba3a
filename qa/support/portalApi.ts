@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import { IdentityStub, type StubIdentity } from './identityStub';
 import { ChequesStub, type ChequesSeed } from './chequesStub';
+import type { RequestsStub } from './requestsStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -549,6 +550,8 @@ export interface FakeApiSeed {
   cheques?: ChequesSeed;
   /** MUT-1662: WRITE_OFF is off (`/v1/me` features leaves out `write_off`). Default on, as the server. */
   writeOffOff?: boolean;
+  /** MUT-2002: the accountant-request routes a client answers (qa/support/requestsStub.ts); pair with `extraFeatures: ['accountant_requests']`. */
+  requests?: RequestsStub;
   /** Further `/v1/me` features this world names (`accountant_threads`, ...), for a flag a spec needs and no seed field covers. */
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
@@ -1297,6 +1300,7 @@ export class FakeApi {
   private readonly businessDetails: boolean;
   private readonly writeOffOff: boolean;
   private readonly extraFeatures: string[];
+  private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
@@ -1327,6 +1331,7 @@ export class FakeApi {
     this.businessDetails = seed.businessDetails === true;
     this.writeOffOff = seed.writeOffOff === true;
     this.extraFeatures = seed.extraFeatures ?? [];
+    this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
@@ -2161,6 +2166,8 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-2002: the client's side of an accountant's connection request; 404 without a stub (ACCOUNTANT_REQUESTS off)
+    if (resource === 'me' && id === 'accountant-requests') return this.requests?.answer(method, path, e.body) ?? notFound();
     if (resource === 'me' && id === 'books-check-window' && method === 'PATCH' && this.booksCheck) return this.booksCheck.setWindow(e.body);
     if (resource === 'support' && id === 'threads') return this.supportAnswer(method, sub, subId, e.body);
     // MUT-676: the Get started steps and the person's Hide.

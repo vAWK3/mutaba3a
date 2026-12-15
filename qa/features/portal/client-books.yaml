@@ -410,3 +410,45 @@ features:
       - A banner at the top of the drawer asks to set a VAT rate first, and the drawer stays open
       - The charge goes to the server and the form clears
       - The table reads right to left with no horizontal overflow
+  - id: request-existing-client
+    title: An approved accountant invites any address from Invite a client, sees where it went, and can take a typo back (MUT-2002, MUT-1425 R2)
+    tier: secondary
+    tickets: [MUT-2002]
+    # Server: MUT-2001 (POST /v1/clients/requests, ACCOUNTANT_REQUESTS), proven by server/src/__tests__ for its routes. The same
+    # answer whether or not the address has an account is a server rule; the portal only shows it.
+    paths:
+      - src/hosted/pages/client-books/SendInviteDrawer.tsx
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+      - src/hosted/pages/client-books/invitesRules.ts
+      - src/hosted/data/accountantRequestQueries.ts
+    steps:
+      - As an approved accountant, open Client books and press Invite a client
+      - Type an address and a note and press Send
+      - Press Cancel invite on the sent pane
+      - Press Invite a client again and send to an address while the limit is reached
+    expect:
+      - The drawer asks for the address and a message, and the desk has Invite a client beside Add client
+      - The pane says Sent to the address, and the request carries the address and the note
+      - The invite is cancelled and the drawer closes
+      - A banner names the moment to try again, and what was typed stays
+  - id: invites-list
+    title: The Invites tab shows both directions in one table, filters them, and answers or cancels from the row (MUT-2002, MUT-1425 R2)
+    tier: secondary
+    tickets: [MUT-2002]
+    paths:
+      - src/hosted/pages/client-books/InvitesTab.tsx
+      - src/hosted/pages/client-books/invitesRules.ts
+      - src/hosted/data/accountantRequestQueries.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - As an approved accountant with an invite waiting, a request sent and an expired one, open Client books › Invites
+      - Choose the For you filter, then All
+      - Press Accept on the invite that waits for the accountant
+      - Press Cancel invite on the request that was sent
+      - Press Send again on the expired one
+    expect:
+      - The tab is named Invites with the count of what waits, and one table lists both directions with the invite to answer first
+      - Only the invite that waits for the accountant shows under For you
+      - The invite is accepted and its row reads Accepted
+      - The request is cancelled and leaves the list
+      - The expired request is sent again and reads Pending
