@@ -1,3 +1,9 @@
+## 2026-12-15 - MUT-1716: the contract's pilot cohort gains `operator` (analytics 2.160.0, epic MUT-1101)
+- Why: Basel's own accounts mixed with testers on the pilot dashboard. The cohort is the operator-set pilot slug (`pilotCohortOf`), so the fix is a new closed-list value, no server or schema change: grant his accounts a pilot with the slug `operator` in the console. Deviation from the plan: it named a server resolver and an `ANALYTICS_OPERATOR_USER_IDS` list; the server never sets the cohort (the clients read it from `GET /v1/billing` `pilot.cohort`), so neither exists.
+- `docs/analytics/events.json` 2.160.0: `pilot_cohort` and the eleven `cohort` enums list `dec_2026`, `operator`, `other`. Taxonomy test pins the new hash and list; `pilotCohortOf('operator')` test.
+- Phone follow-up (not in this branch): Flutter `billing.dart pilotCohortValue`, `analytics_contract.dart pilotCohorts` and the eight `cohort` enums, and the fixture copy; the phone sends `other` for `operator` until then.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `src/hosted/analytics/__tests__/pilotCohort.test.ts`, `docs/operations/before-release.md`.
+
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
 - Status lines and inline notes on ~300 ADRs (old text kept; each note names the ADR or ruling that replaced it), "pending Basel" and stale "renumber at merge" notes closed by his rulings D1-D19 (2026-12-15).

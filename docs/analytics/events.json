@@ -1,5 +1,5 @@
 {
-  "version": "2.159.0",
+  "version": "2.160.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -23,8 +23,8 @@
     },
     "pilot_cohort": {
       "type": "enum",
-      "values": ["dec_2026", "other"],
-      "description": "MUT-1694 (contract 2.100.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug."
+      "values": ["dec_2026", "operator", "other"],
+      "description": "MUT-1694 (contract 2.100.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug. MUT-1716 (2.160.0): `operator` marks the operator's own accounts (a pilot granted with the cohort slug `operator`), so they show apart from testers."
     }
   },
   "events": {
@@ -1019,21 +1019,21 @@
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. Billing was opened with the Pilot panel. Once per opening.",
       "properties": {
         "days_left": { "type": "integer", "description": "Whole days until `pilot.endsAt`, rounded down." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_plans_viewed": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. The panel's plans (Expected prices and limits) came into view. Once per opening.",
       "properties": {
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_contact_tapped": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. The panel's Write to us link was pressed.",
       "properties": {
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_first_scan_saved": {
@@ -1041,7 +1041,7 @@
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A scan was saved while `pilot.firstScanAt` was null: the tester's first scan. Once per account (the next billing read has the date).",
       "properties": {
         "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the scan." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_first_invoice_issued": {
@@ -1049,7 +1049,7 @@
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A document (any type) was issued while `pilot.firstInvoiceAt` was null: the tester's first invoice. Once per account.",
       "properties": {
         "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the issue." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_usage_near_cap": {
@@ -1057,7 +1057,7 @@
       "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A usage line in the panel reached 90% of its Business limit (it turns butter; nothing is refused). Once per opening per line.",
       "properties": {
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "coverage_ending_viewed": {
@@ -1072,7 +1072,7 @@
       "description": "MUT-1109 (epic MUT-1101, ADR-388): the portal opened from a pilot-end mail or the operator's WhatsApp link (`?pilot_mail=<stage>`). The server sends no events (ADR-090), so mails sent are counted from the notices the job writes, shown in Operator › Pilot ending. Once per page view. `cohort` is the operator-set slug, never personal.",
       "properties": {
         "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_recap_viewed": {
@@ -1081,7 +1081,7 @@
       "properties": {
         "place": { "type": "enum", "values": ["banner", "panel", "phone", "sheet"], "description": "Where: the Home line, the Billing panel, the phone, or the recap sheet (the notice.pilot_recap moment, MUT-1696)." },
         "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_checkout_started": {
@@ -1092,7 +1092,7 @@
         "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
         "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
         "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_converted": {
@@ -1103,14 +1103,14 @@
         "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
         "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
         "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_dropped_to_starter": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1109: the first client open after the pilot's grace ended without a paid plan. Once per account across devices (the server keeps the first-seen instant). Carries only the cohort.",
       "properties": {
-        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+        "cohort": { "type": "enum", "values": ["dec_2026", "operator", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "guide_opened": {
