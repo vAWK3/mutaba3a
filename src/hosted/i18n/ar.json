@@ -6175,7 +6175,7 @@
       "required": "مطلوب",
       "invalidEmail": "تحقق من البريد",
       "addDrawer": {
-        "requestSent": "أُرسل الطلب",
+        "requestSent": "تم إرسال الطلب",
         "title": "إضافة عميل",
         "name": "اسم العميل",
         "business": "اسم النشاط",

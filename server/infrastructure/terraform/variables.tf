@@ -886,6 +886,12 @@ variable "accountant_requests" {
   default     = false
 }
 
+variable "accountant_request_note_to_thread" {
+  description = "MUT-2001 (Basel, 2026-12-15, option A): when a client accepts an accountant's request, the accountant's note becomes the first message of each shared profile's conversation (needs conversations on). false sets ACCOUNTANT_REQUEST_NOTE_TO_THREAD=false. Default true, matching the API."
+  type        = bool
+  default     = true
+}
+
 variable "client_fees" {
   description = "MUT-1727 (epic MUT-1368, ADR-512): sets CLIENT_FEES=true: an accountant office sets each client's fee (monthly, every two months or yearly) and one-off charges, posted as owed income on the office's books, never a document. Needs accountant_office and the MUT-1727 migration applied. false (default) = every client-fee route answers 404. Turn on only on Basel's command."
   type        = bool

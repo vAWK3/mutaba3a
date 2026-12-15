@@ -1,3 +1,6 @@
+## 2026-12-15 - MUT-2001 polish (Basel's answers, epic board)
+- Note to conversation: option A. `ACCOUNTANT_REQUEST_NOTE_TO_THREAD` and `ACCOUNTANT_REQUESTS` are on in `server/.env.example` and `server/.env.next-release-flags`; Terraform gains `accountant_request_note_to_thread` (default true); before-release.md lists both for production.tfvars, deploy order API, web, phone.
+- Copy to the approved glossary: Arabic «تم إرسال الطلب» (the verbs أُرسل/أُلغيت are replaced words), Hebrew mail subject «במתאבעה».
 ## 2026-12-15 - MUT-2001 (MUT-1425 R1, server): accountant client requests (ADR-567, API 1.439.0-mut2001, analytics 2.160.0)
 - Why: the accountant invites any client, including one who already has an account; invites from both sides show on the desk (Basel: layout B; Add client option A). Server half; the desk and the client's card are MUT-2002 (portal) and MUT-2003 (phone).
 - Migration `20261215090000_mut2001_accountant_requests` (additive): table `accountant_client_requests`, `accountant_grants.origin`, grant status `DECLINED`. Flag `ACCOUNTANT_REQUESTS` (Terraform `accountant_requests`, default off) and `ACCOUNTANT_REQUEST_NOTE_TO_THREAD` (default true).
