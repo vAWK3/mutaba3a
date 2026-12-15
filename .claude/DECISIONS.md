@@ -11549,3 +11549,20 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Exports that follow the Tax Authority spec (PCN874, the uniform file) read issued documents by their own rules and are unchanged.
 
 **Consequences.** The sales figure drops by the VAT of Owed billed only with a transaction invoice, and moves to the tax invoice's month for an Owed posted earlier. `issuing.linkedDocuments` rows carry `documentDate`. **Reversible:** the figure is derived; nothing is stored.
+
+
+---
+
+## ADR-625: Output VAT also counts issued tax documents with no Owed behind them (MUT-1278, epic MUT-1372; builds on ADR-621, ADR-270), 2026-12-15
+
+**Status:** Active. Extends ADR-621.
+
+**Context.** MUT-660 N1 (ADR-270) lets money received with no client take a tax invoice/receipt that is linked and posts nothing. ADR-621 reads output VAT from Owed, so that document's VAT was in no row. Basel's 2026-12-15 rule: output VAT counts on the tax invoice's date. The planner chose this fix over waiting for MUT-1177's walk-in client; the two do not conflict (once a walk-in Owed exists, the document has an Owed and is read through it).
+
+**Decision.**
+1. A 305 or 320 issued in the period with no Owed of its own (`receivableId`, `shareReceivableId` null) and whose Received pays no Owed (no live allocation) adds an output row `kind: document`: the document's own net, VAT and gross in its currency, on its document date, titled as printed.
+2. Every other 305/320 is counted through its Owed (ADR-621), so none counts twice.
+3. A credit note cannot be issued against such a document today (it has no Owed to credit), so nothing nets against it.
+
+**Consequences.** `VatSummaryRow.kind` gains `document` (API 1.447.0-mut1278, additive). Output VAT for a period equals the VAT of every 305/320 issued in it less its credit notes, as the uniform file's C100 records carry it (test). **Reversible:** derived; nothing stored.
+

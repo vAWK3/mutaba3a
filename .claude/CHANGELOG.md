@@ -50,6 +50,14 @@
 - Files: `server/src/issuing/billing-documents.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{issuing,expenses}.ts`, `expenses/{backing,backing-load}.ts`, `schemas.ts`, `app.ts`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`, tests.
 ## 2026-12-15 - MUT-2071 (desk): Receivables follow the books; transaction-invoice money apart (ADR-623, epic MUT-2025)
 ## 2026-12-15 - MUT-2076 (server): output VAT counts from the tax event, never from a transaction invoice (ADR-624, epic MUT-2025)
+## 2026-12-15 - MUT-1278 (server): a tax document with no Owed behind it counts in output VAT (ADR-625, epic MUT-1372)
+- Why: money received with no client takes a linked tax invoice/receipt that posts no Owed (MUT-660 N1), so its VAT was in no row of the VAT summary or the desk band.
+- `summaries/output-vat.ts`: `hasNoOwed`, `outputVatRowOfDocument` (row `kind: 'document'`, the document's own figures on its date, titled as printed); `summaries/vat-load.ts` reads the period's 305/320 with no Owed of their own and whose Received pays none. A 320's Received now also brings the Owed it pays into the candidates (as a receipt's did). No store change.
+- API 1.447.0-mut1278: `VatSummaryRow.kind` gains `document` (additive); portal schema regenerated (the row shows its title and does not open).
+- Tests: `summaries/__tests__/output-vat.test.ts`, `__tests__/routes-output-vat.test.ts` (walk-in 320 counted once; a 320 with an Owed counted once; a credit note is refused on it; output VAT equals the uniform file's C100 305/320 less 330 VAT). QA: `@portal.vat.walk-in-sale`.
+- Files: `server/src/summaries/{output-vat,vat-load,vat-summary}.ts`, `server/src/routes/vat-summary.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `qa/features/portal/vat.yaml`, `qa/specs/portal/vat.spec.ts`.
+
+## 2026-12-15 - MUT-2076 (server): output VAT counts from the tax event, never from a transaction invoice (ADR-621, epic MUT-2025)
 - Why: Basel's ruling (2026-12-15): output VAT only from the tax invoice, or from the receipt when payment comes first. The VAT summary and the desk band counted a transaction invoice's Owed.
 - `summaries/output-vat.ts` (pure) + `summaries/vat-load.ts` (the one loader, so the VAT summary, its rows and the books band agree); `VatSources.outputRows`; `issuing.linkedDocuments` rows carry `documentDate` (memory + Postgres). An Owed with no document keeps its posting date.
 - Tests: `summaries/__tests__/output-vat.test.ts`, `__tests__/routes-output-vat.test.ts`; the two stale assertions in `routes-vat-summary.test.ts` now carry the MUT-2029 fields. OpenAPI descriptions only.

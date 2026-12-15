@@ -22,7 +22,8 @@ import type { IsoDate } from '../dates.js';
  */
 
 export type VatSide = 'output' | 'input' | 'unrecorded';
-export type VatRowKind = 'receivable' | 'credit' | 'bill' | 'expense';
+/** MUT-1278: `document`, an issued 305/320 that no Owed stands behind (`output-vat.ts`). */
+export type VatRowKind = 'receivable' | 'credit' | 'bill' | 'expense' | 'document';
 
 export interface VatRow {
   kind: VatRowKind;

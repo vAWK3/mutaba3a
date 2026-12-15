@@ -39570,7 +39570,7 @@ export interface paths {
         };
         /**
          * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
-         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         * @description Invoice basis (D9). On sales (MUT-2076): the VAT of an Owed counts on its tax event, the date of the tax invoice (or of a receipt, when the payment came first), never from a transaction invoice; an Owed with no document counts on its posting date; a tax invoice or tax invoice/receipt that no Owed stands behind (MUT-1278, money received with no client) counts on its own date; less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
          */
         get: {
             parameters: {
@@ -39623,7 +39623,7 @@ export interface paths {
         };
         /**
          * The rows behind one side of the VAT summary, in one currency (MUT-313)
-         * @description Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         * @description Newest first, keyset-paged. `side` output lists the tax events of the Owed (a part-paid Owed may have two), the tax documents no Owed stands behind (`kind` document, MUT-1278) and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
          */
         get: {
             parameters: {
@@ -74605,10 +74605,10 @@ export interface components {
         };
         VatSummaryRow: {
             /**
-             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.
+             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199. `document` (MUT-1278): a tax invoice or tax invoice/receipt that no Owed stands behind (money received with no client), on its document date with its own figures; `id` is the issued document's and `title` its printed name and number. Additive since 1.447.0-mut1278.
              * @enum {string}
              */
-            kind: "receivable" | "credit" | "bill" | "expense";
+            kind: "receivable" | "credit" | "bill" | "expense" | "document";
             /** Format: uuid */
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

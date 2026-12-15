@@ -3,7 +3,7 @@ import { isTaxInvoiceKind } from '../expenses/backing.js';
 import { amountBackingOfReceivable, type IncomeBackingFacts } from '../income/amount-backing.js';
 import { listAll } from '../repositories/list-all.js';
 import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, ReceivableRecord } from '../repositories/ports.js';
-import { outputVatRowsOf, type OutputFacts } from './output-vat.js';
+import { hasNoOwed, outputVatRowOfDocument, outputVatRowsOf, paymentIdsOf, type OutputFacts } from './output-vat.js';
 import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
 
 /**
@@ -28,9 +28,10 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   const taxInvoiceIds = new Set(kinds.filter((k) => isTaxInvoiceKind(k.kind)).flatMap((k) => [k.expenseId, k.billId].filter((id): id is string => id !== null)));
 
   // MUT-2076: the Owed whose tax event may fall in the period: posted in it, or a tax document or receipt dated in it.
-  const receiptPayments = [...new Set(taxDocuments.filter((d) => d.docType === 'RECEIPT').flatMap((d) => [...(d.paymentId ? [d.paymentId] : []), ...d.paymentLines.flatMap((l) => (l.paymentId ? [l.paymentId] : []))]))];
-  const receiptAllocations = receiptPayments.length ? await store.payments.listAllocationsFor(organizationId, receiptPayments) : [];
-  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...receiptAllocations.filter((a) => !a.releasedAt).map((a) => a.receivableId)].filter((id): id is string => id !== null))];
+  // MUT-1278: a tax invoice/receipt's Received too, so a 320 whose money pays an Owed is read through that Owed, and one whose money pays none is read on its own.
+  const receiptPayments = [...new Set(taxDocuments.filter((d) => d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT').flatMap(paymentIdsOf))];
+  const receiptAllocations = (receiptPayments.length ? await store.payments.listAllocationsFor(organizationId, receiptPayments) : []).filter((a) => !a.releasedAt);
+  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...receiptAllocations.map((a) => a.receivableId)].filter((id): id is string => id !== null))];
   const owed = [...posted];
   const have = new Set(owed.map((r) => r.id));
   // The Owed of a period's credit notes too: a credit takes off only VAT that was counted.
@@ -48,6 +49,9 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
       if (r.postingDate >= from && r.postingDate <= to) ungoverned.push(r);
     } else outputRows.push(...(eventsOf.get(r.id) ?? []).filter((e) => e.date >= from && e.date <= to));
   }
+  // MUT-1278: a 305/320 that no Owed stands behind (a no-client Received's 320) counts from the document itself, on its date.
+  const allocatedPayments = new Set(receiptAllocations.map((a) => a.paymentId));
+  outputRows.push(...taxDocuments.filter((d) => hasNoOwed(d, allocatedPayments)).map(outputVatRowOfDocument));
   // A credit note takes off VAT that was counted: one on an Owed whose tax event had not happened by then takes off nothing.
   const countedCredits = credits.filter((c) => !facts.has(c.receivable.id) || (eventsOf.get(c.receivable.id) ?? []).some((e) => e.date <= c.credit.effectiveDate));
 
