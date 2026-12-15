@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.448.0-mut2001
+  version: 1.449.0-mut1999
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5170,6 +5170,62 @@ components:
         - expiresAt
         - filename
         - mimeType
+    FileSourcePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileSourceItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    FileSourceItem:
+      type: object
+      properties:
+        sourceId:
+          type: string
+          description: Opaque; send it to POST …/files/from-source.
+        kind:
+          $ref: "#/components/schemas/FileSourceKind"
+        title:
+          type: string
+          description: The vendor or the document's title; the file name when it has neither.
+        date:
+          type: string
+          description: The document's own day (YYYY-MM-DD).
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+      required:
+        - sourceId
+        - kind
+        - title
+        - date
+        - mimeType
+        - sizeBytes
+    FileSourceKind:
+      type: string
+      enum:
+        - receipt
+        - bill
+        - invoice
+        - credit_note
+        - document
+    ThreadFileFromSourceRequest:
+      type: object
+      properties:
+        sourceId:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - sourceId
+      additionalProperties: false
     AccountantBlock:
       type: object
       properties:
@@ -45677,6 +45733,123 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/file-sources:
+    get:
+      tags:
+        - Accountant threads
+      summary: Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+      description: "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            $ref: "#/components/schemas/FileSourceKind"
+          required: false
+          name: kind
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileSourcePage"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/files/from-source:
+    post:
+      tags:
+        - Accountant threads
+      summary: A document already in MTB3A as a file ready to send (MUT-1999)
+      description: Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadFileFromSourceRequest"
+      responses:
+        "201":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFile"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/me/accountant-message-blocks/{accountantUserId}:
     post:
       tags:
@@ -46160,6 +46333,147 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: ATTACHMENT_NOT_READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/file-sources:
+    get:
+      tags:
+        - Accountant threads
+      summary: Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+      description: "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            $ref: "#/components/schemas/FileSourceKind"
+          required: false
+          name: kind
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileSourcePage"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: THREAD_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/files/from-source:
+    post:
+      tags:
+        - Accountant threads
+      summary: A document already in MTB3A as a file ready to send (MUT-1999)
+      description: Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadFileFromSourceRequest"
+      responses:
+        "201":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadFile"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: THREAD_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
           content:
             application/json:
               schema:

@@ -7420,7 +7420,31 @@
       "notReachingChip": "לא מגיעות",
       "broadcast": "נשלחה לכמה לקוחות",
       "gone": "כבר אין לך גישה ל«{name}»",
-      "open": "שיחה"
+      "open": "שיחה",
+      "files": {
+        "add": "הוספה",
+        "fromComputer": "קובץ מהמחשב",
+        "fromDocuments": "מסמך במתאבעה",
+        "addMessage": "הוספת הודעה",
+        "back": "חזרה",
+        "documents": "מסמכים",
+        "documentsEmpty": "אין מסמכים",
+        "more": "עוד",
+        "remove": "הסרה",
+        "tooMany": "עד 5 קבצים בכל פעם.",
+        "previewFailed": "לא ניתן לטעון את הקובץ.",
+        "kind": {
+          "receipt": "קבלה",
+          "bill": "חשבונית ספק",
+          "invoice": "חשבונית מס",
+          "credit_note": "חשבונית מס זיכוי",
+          "document": "מסמך"
+        },
+        "size": {
+          "mb": "{value} מ״ב",
+          "kb": "{value} ק״ב"
+        }
+      }
     },
     "msg": {
       "title": "הודעות",

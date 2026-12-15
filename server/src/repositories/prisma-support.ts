@@ -429,7 +429,12 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       await markReadTx(db(), threadId, userId, at);
     },
 
-    startThreadFile: async ({ at, ...input }) => toFile(await db().supportMessageFile.create({ data: { ...input, createdAt: at } })),
+    startThreadFile: async ({ at, copied, ...input }) =>
+      toFile(
+        await db().supportMessageFile.create({
+          data: { ...input, createdAt: at, ...(copied ? { status: 'READY', scanStatus: 'CLEAN', objectGeneration: copied.generation, scannedAt: copied.scannedAt ?? at, scanEngine: copied.scanEngine, completedAt: at } : {}) },
+        }),
+      ),
 
     getThreadFile: async (id) => {
       const row = await db().supportMessageFile.findUnique({ where: { id } });

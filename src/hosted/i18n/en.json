@@ -7667,7 +7667,31 @@
       "notReachingChip": "Not reaching",
       "broadcast": "Sent to several clients",
       "gone": "You can no longer open {name}",
-      "open": "Conversation"
+      "open": "Conversation",
+      "files": {
+        "add": "Add",
+        "fromComputer": "File from this computer",
+        "fromDocuments": "Document in MTB3A",
+        "addMessage": "Add a message",
+        "back": "Back",
+        "documents": "Documents",
+        "documentsEmpty": "No documents yet",
+        "more": "Show more",
+        "remove": "Remove",
+        "tooMany": "Only 5 files at a time.",
+        "previewFailed": "Couldn't load the file.",
+        "kind": {
+          "receipt": "Receipt",
+          "bill": "Supplier bill",
+          "invoice": "Tax invoice",
+          "credit_note": "Credit note",
+          "document": "Document"
+        },
+        "size": {
+          "mb": "{value} MB",
+          "kb": "{value} KB"
+        }
+      }
     },
     "msg": {
       "title": "Messages",

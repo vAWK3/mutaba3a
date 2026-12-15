@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 /**
- * MUT-2002 (MUT-1425 R2, ADR-567): an in-memory stand-in for MUT-2001's accountant-request routes, mounted on
+ * MUT-2002 (MUT-1425 R2, ADR-626): an in-memory stand-in for MUT-2001's accountant-request routes, mounted on
  * `ClientBooksApi` (`requests: new RequestsStub()` and `features: ['accountant_requests']`). The signed-in person is both
  * the accountant (the Invites list, the send) and the client (requests addressed to them, the accept). The server's own
  * rules (limits, cool-off, notices) are server tests; a send answers `limitAfter` sends with 429.

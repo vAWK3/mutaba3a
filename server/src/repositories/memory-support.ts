@@ -394,8 +394,10 @@ export class MemorySupport implements SupportRepository {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   /** MUT-1711: a profile's conversations go with it (ON DELETE CASCADE in Postgres). */
-  startThreadFile: SupportRepository['startThreadFile'] = async ({ at, ...input }) => {
-    const row: SupportMessageFileRecord = { ...input, messageId: null, status: 'PENDING_UPLOAD', scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, createdAt: at, completedAt: null };
+  startThreadFile: SupportRepository['startThreadFile'] = async ({ at, copied, ...input }) => {
+    const row: SupportMessageFileRecord = copied
+      ? { ...input, messageId: null, status: 'READY', scanStatus: 'CLEAN', objectGeneration: copied.generation, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: copied.scannedAt ?? at, scanEngine: copied.scanEngine, createdAt: at, completedAt: at }
+      : { ...input, messageId: null, status: 'PENDING_UPLOAD', scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, createdAt: at, completedAt: null };
     this.#files.set(row.id, row);
     return { ...row };
   };

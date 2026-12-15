@@ -6,7 +6,7 @@ import { CLIENT_BOOKS_KEY } from './clientBooksQueries';
 import { accountantsKey } from './sharingQueries';
 
 /**
- * MUT-2002 (MUT-1425 R2, ADR-567): the portal's side of accountant client requests. The accountant's one list of both
+ * MUT-2002 (MUT-1425 R2, ADR-626): the portal's side of accountant client requests. The accountant's one list of both
  * directions (the desk's Invites tab), the send, and a client's answer to a request addressed to them. Everything
  * shows only while `/v1/me` names the `accountant_requests` feature; the server answers 404 on every route without it.
  */

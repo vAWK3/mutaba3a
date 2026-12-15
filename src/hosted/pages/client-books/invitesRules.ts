@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
 const REQUEST_TTL_DAYS = 14;
 /** "Send again" on a pending request waits this long (the deck's F5). */
 const RESEND_AFTER_DAYS = 3;
-/** After a decline the address cannot be asked again for this long (ADR-567 d3). */
+/** After a decline the address cannot be asked again for this long (ADR-626 d3). */
 const COOL_OFF_DAYS = 7;
 export const NOTE_MAX = 500;
 

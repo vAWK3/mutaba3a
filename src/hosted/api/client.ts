@@ -151,7 +151,7 @@ export type ClientRowWithPlan = { needsPlan?: boolean };
 export type AccountantGrant = Schemas['AccountantGrant'];
 export type AccountantGrantList = Schemas['AccountantGrantList'];
 export type InviteAccountantRequest = Schemas['InviteAccountantRequest'];
-/** MUT-2002 (MUT-1425, ADR-567): the desk's Invites list (both directions) and the requests a client receives. */
+/** MUT-2002 (MUT-1425, ADR-626): the desk's Invites list (both directions) and the requests a client receives. */
 export type AccountantInviteRow = Schemas['AccountantInviteRow'];
 export type AccountantInviteList = Schemas['AccountantInviteList'];
 export type ReceivedAccountantRequest = Schemas['ReceivedAccountantRequest'];
@@ -1950,7 +1950,7 @@ export const api = {
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),
-  // MUT-2002 (MUT-1425, ADR-567): the accountant asks any address to share; the desk's one list of both directions; the
+  // MUT-2002 (MUT-1425, ADR-626): the accountant asks any address to share; the desk's one list of both directions; the
   // client's answer. No profile header: they act on the person. 404 while ACCOUNTANT_REQUESTS is off.
   sendAccountantRequest: (body: Schemas['AccountantRequestSend'], idempotencyKey: string) =>
     request<Schemas['AccountantRequestSent']>('POST', '/v1/clients/requests', { body, idempotencyKey }),

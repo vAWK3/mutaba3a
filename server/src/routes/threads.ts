@@ -7,20 +7,25 @@ import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
+import type { FileSourceRegistry } from '../support/file-sources.js';
 import type { PushService } from '../push/service.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
+import type { RateLimiter } from '../rate-limit.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { clientSideOf } from '../support/kinds/accountant.js';
 import type { ThreadLimiters } from '../support/kinds/accountant-rules.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import type { ThreadAccess } from '../support/kinds/policy.js';
 import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } from '../support/records.js';
-import { completeThreadFile, downloadThreadFile, startThreadFile, threadFileView, type ThreadFileDeps, type ThreadFileView } from '../support/thread-files.js';
+import { attachFromSource, completeThreadFile, downloadThreadFile, FILE_SOURCE_PAGE_DEFAULT, listThreadFileSources, startThreadFile, threadFileView, type ThreadFileDeps, type ThreadFileView } from '../support/thread-files.js';
 import { clientOpensThread, conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, startableOf, writeInThread } from '../support/threads.js';
 import { PERSON } from './security.js';
 import {
   AccountantBlockParamSchema,
   ClientThreadFileParamSchema,
+  FileSourcePageSchema,
+  FileSourceQuerySchema,
+  ThreadFileFromSourceRequestSchema,
   ThreadFileDownloadQuerySchema,
   ThreadFileDownloadSchema,
   ThreadFileParamSchema,
@@ -54,6 +59,8 @@ import {
  *   POST /v1/threads/{id}/files                 MUT-1714: start a file upload (pdf, jpeg, png, 10 MB): a signed PUT URL
  *   POST /v1/threads/{id}/files/{fileId}/complete   verify the upload (READY); then send it with `fileId` on a message
  *   GET  /v1/threads/{id}/files/{fileId}/download   a signed URL, only once the scan says clean
+ *   GET  /v1/threads/{id}/file-sources          MUT-1999: documents already in MTB3A the person can send (scan-clean)
+ *   POST /v1/threads/{id}/files/from-source     MUT-1999: one of them as a READY thread file, to send as `fileId`
  *   POST|DELETE /v1/me/accountant-message-blocks/{accountantUserId}   block / unblock one accountant (Idempotency-Key)
  * The accountant (under /v1/clients, ADR-343; an ACTIVE grant and the book readable, else 404):
  *   GET  /v1/clients/threads                    the inbox over every client: unread first, then latest
@@ -74,6 +81,8 @@ export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
   'POST /v1/threads/:id/files',
   'POST /v1/threads/:id/files/:fileId/complete',
   'GET /v1/threads/:id/files/:fileId/download',
+  'GET /v1/threads/:id/file-sources',
+  'POST /v1/threads/:id/files/from-source',
   'POST /v1/me/accountant-message-blocks/:accountantUserId',
   'DELETE /v1/me/accountant-message-blocks/:accountantUserId',
   'GET /v1/clients/threads',
@@ -84,6 +93,8 @@ export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
   'POST /v1/clients/:profileId/threads/:id/files',
   'POST /v1/clients/:profileId/threads/:id/files/:fileId/complete',
   'GET /v1/clients/:profileId/threads/:id/files/:fileId/download',
+  'GET /v1/clients/:profileId/threads/:id/file-sources',
+  'POST /v1/clients/:profileId/threads/:id/files/from-source',
 ]);
 
 /** Every endpoint here (the dark-launch switch answers 404 for each while ACCOUNTANT_THREADS is off). */
@@ -106,6 +117,9 @@ export interface ThreadRouteOptions {
   urlTtlSeconds: number;
   /** MUT-56: false while ATTACHMENT_SCAN is off. */
   scanning: boolean;
+  /** MUT-1999: the documents a message can carry besides an upload (the providers of `file-sources`). */
+  sources: FileSourceRegistry;
+  sourceLimiter: RateLimiter;
 }
 
 const LIST_DEFAULT = 20;
@@ -145,7 +159,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const app = new OpenAPIHono<AppEnv>();
   const resolver: ResolverDeps = { store: baseStore, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), pushEnabled: options.push.enabled };
-  const deps: ThreadFileDeps = { store, resolver, limiters: options.limiters, events: options.events, logger: options.logger, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds, scanning: options.scanning };
+  const deps: ThreadFileDeps = { store, resolver, limiters: options.limiters, events: options.events, logger: options.logger, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds, scanning: options.scanning, sources: options.sources, sourceLimiter: options.sourceLimiter };
 
   const messageView = (m: SupportMessageRecord, userId: string, file: ThreadFileView | null) => ({
     id: m.id,
@@ -410,6 +424,56 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/threads/{id}/file-sources',
+      tags: ['Accountant threads'],
+      summary: 'Documents already in MTB3A that can be sent in this conversation (MUT-1999)',
+      description:
+        "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999.",
+      security: PERSON,
+      request: { params: ThreadIdParamSchema, query: FileSourceQuerySchema },
+      responses: {
+        200: { description: 'A page', content: { 'application/json': { schema: FileSourcePageSchema } } },
+        409: errorResponse('THREAD_ENDED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+      },
+    }),
+    async (c) => {
+      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const { kind, cursor, limit } = c.req.valid('query');
+      return c.json(await listThreadFileSources(deps, thread, access, { userId: c.get('identity').user.id, kind, cursor, limit: limit ?? FILE_SOURCE_PAGE_DEFAULT }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/threads/{id}/files/from-source',
+      tags: ['Accountant threads'],
+      summary: 'A document already in MTB3A as a file ready to send (MUT-1999)',
+      description:
+        'Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.',
+      security: PERSON,
+      request: { params: ThreadIdParamSchema, body: jsonBody(ThreadFileFromSourceRequestSchema) },
+      responses: {
+        201: { description: 'READY', content: { 'application/json': { schema: ThreadFileSchema } } },
+        409: errorResponse('THREAD_ENDED'),
+        429: errorResponse('RATE_LIMITED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const file = await attachFromSource(deps, thread, access, { userId: c.get('identity').user.id, sourceId: c.req.valid('json').sourceId, now: c.get('now')(), requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
+      return c.json(threadFileView(file, options.scanning), 201);
+    },
+  );
+
   for (const method of ['post', 'delete'] as const) {
     const blocked = method === 'post';
     app.openapi(
@@ -649,6 +713,60 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread } = await accountantThread(c, profileId, id);
       const out = await downloadThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, disposition: c.req.valid('query').disposition, now: c.get('now')() });
       return c.json({ url: out.url, expiresAt: out.expiresAt, filename: out.file.filename, mimeType: out.file.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/clients/{profileId}/threads/{id}/file-sources',
+      tags: ['Accountant threads'],
+      summary: 'Documents already in MTB3A that can be sent in this conversation (MUT-1999)',
+      description:
+        "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999.",
+      security: PERSON,
+      request: { params: ClientThreadMessageParamSchema, query: FileSourceQuerySchema },
+      responses: {
+        200: { description: 'A page', content: { 'application/json': { schema: FileSourcePageSchema } } },
+        403: errorResponse('THREAD_BLOCKED'),
+        409: errorResponse('THREAD_ENDED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+      },
+    }),
+    async (c) => {
+      const { profileId, id } = c.req.valid('param');
+      const { thread, access } = await accountantThread(c, profileId, id);
+      const { kind, cursor, limit } = c.req.valid('query');
+      return c.json(await listThreadFileSources(deps, thread, access, { userId: c.get('identity').user.id, kind, cursor, limit: limit ?? FILE_SOURCE_PAGE_DEFAULT }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/clients/{profileId}/threads/{id}/files/from-source',
+      tags: ['Accountant threads'],
+      summary: 'A document already in MTB3A as a file ready to send (MUT-1999)',
+      description:
+        'Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.',
+      security: PERSON,
+      request: { params: ClientThreadMessageParamSchema, body: jsonBody(ThreadFileFromSourceRequestSchema) },
+      responses: {
+        201: { description: 'READY', content: { 'application/json': { schema: ThreadFileSchema } } },
+        403: errorResponse('THREAD_BLOCKED'),
+        409: errorResponse('THREAD_ENDED'),
+        429: errorResponse('RATE_LIMITED'),
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      const { profileId, id } = c.req.valid('param');
+      const { thread, access } = await accountantThread(c, profileId, id);
+      const file = await attachFromSource(deps, thread, access, { userId: c.get('identity').user.id, sourceId: c.req.valid('json').sourceId, now: c.get('now')(), requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
+      return c.json(threadFileView(file, options.scanning), 201);
     },
   );
 

@@ -3709,6 +3709,48 @@ div.hp-msg-row-main { cursor: default; }
 .hp-conv-more { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; }
 .hp-conv-controls .hp-you-group, .hp-conv-controls > div { justify-self: stretch; }
 
+/* MUT-1999 (layout B): the plus, its menu, the document picker, the preview step and the file row in a bubble. Logical properties throughout (right to left). */
+.hp-support-composer-row { display: flex; align-items: center; gap: var(--space-2); }
+.hp-support-composer-row > :last-child { margin-inline-start: auto; }
+.hp-attach { position: relative; }
+.hp-attach-button { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); cursor: pointer; }
+.hp-attach-button:focus-visible, .hp-attach-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-attach-menu { position: absolute; inset-block-end: calc(100% + var(--space-1)); inset-inline-start: 0; z-index: 5; display: grid; min-inline-size: 15rem; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-md, 0 8px 24px rgb(0 0 0 / 12%)); }
+.hp-attach-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding-inline: var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-attach-row:hover { background: var(--surface-hover); }
+.hp-conv-step { display: grid; gap: var(--space-3); }
+.hp-conv-step-head { display: flex; align-items: center; gap: var(--space-2); }
+.hp-conv-step-head h3 { margin: 0; font-size: var(--text-body); }
+.hp-conv-step-title { display: grid; min-inline-size: 0; }
+.hp-conv-step-title bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-conv-big { display: grid; place-items: center; min-block-size: 320px; max-block-size: 60vh; background: var(--surface-2); border-radius: var(--radius-lg); overflow: hidden; }
+.hp-conv-big img { max-inline-size: 100%; max-block-size: 60vh; object-fit: contain; }
+.hp-conv-big .hp-receipt-pdf { inline-size: 100%; block-size: 60vh; border: 0; }
+.hp-conv-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-conv-strip-item { display: inline-flex; align-items: center; max-inline-size: 100%; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); }
+.hp-conv-strip-item--on { border-color: var(--accent); }
+.hp-conv-strip-pick, .hp-conv-strip-remove { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-block-size: 36px; }
+.hp-conv-strip-pick { padding-inline: var(--space-3) var(--space-1); max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-conv-strip-remove { display: inline-grid; place-items: center; inline-size: 36px; }
+.hp-conv-progress { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-doc-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.hp-conv-doc { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 56px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-conv-doc:hover:not(:disabled) { background: var(--surface-hover); }
+.hp-conv-doc-text { display: grid; min-inline-size: 0; }
+.hp-conv-doc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-conv-doc-meta { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-file { display: grid; gap: var(--space-1); margin-block-start: var(--space-1); }
+.hp-conv-file-picture { display: block; padding: 0; border: 0; border-radius: var(--radius-md); background: none; overflow: hidden; cursor: pointer; }
+.hp-conv-file-picture img { display: block; max-inline-size: 100%; max-block-size: 180px; object-fit: cover; }
+.hp-conv-file-row { display: flex; align-items: center; gap: var(--space-1); }
+.hp-conv-file-open { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; flex: 1; padding: var(--space-2); border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; }
+button.hp-conv-file-open { cursor: pointer; }
+.hp-conv-file-text { display: grid; min-inline-size: 0; }
+.hp-conv-file-text bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-conv-file-meta, .hp-conv-file-state { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-file-state { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-conv-file-state--blocked { color: var(--error); }
+
 /* MUT-727 (epic MUT-713, ux F1/F4): a Malafat firm's invoicing, read-only: missing items first, then the two groups Malafat has; the issue drawer's banner. */
 .hp-mf { display: grid; gap: var(--space-4); }
 .hp-mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ErrorIcon, OfflineIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
@@ -17,9 +17,13 @@ export interface ReplyComposerProps {
   send: (body: string, idempotencyKey: string) => Promise<void>;
   describe?: (error: unknown) => string | null;
   maxLength?: number;
+  /** MUT-1999: a control at the start of the button row (the conversation's plus). Absent: the row is Reply alone, as before. */
+  attach?: ReactNode;
+  /** MUT-1999: a line above the field (a file that was refused). */
+  notice?: ReactNode;
 }
 
-export function ReplyComposer({ label, placeholder, send, describe, maxLength = SUPPORT_BODY_MAX }: ReplyComposerProps) {
+export function ReplyComposer({ label, placeholder, send, describe, maxLength = SUPPORT_BODY_MAX, attach, notice }: ReplyComposerProps) {
   const t = useT();
   const fieldId = useId();
   const [body, setBody] = useState('');
@@ -45,6 +49,7 @@ export function ReplyComposer({ label, placeholder, send, describe, maxLength = 
 
   return (
     <div className="hp-support-composer">
+      {notice}
       {failure && (
         <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
           {failure.kind === 'offline' ? <OfflineIcon className="hp-banner-icon" /> : <ErrorIcon className="hp-banner-icon" />}
@@ -67,7 +72,8 @@ export function ReplyComposer({ label, placeholder, send, describe, maxLength = 
           key.current = null;
         }}
       />
-      <div className="drawer-footer-right">
+      <div className={attach ? 'hp-support-composer-row' : 'drawer-footer-right'}>
+        {attach}
         <Button variant="primary" onClick={() => void submit()} disabled={!body.trim() || sending} isLoading={sending} keepLabelWhileLoading>
           {failure ? t('hosted.support.err.retry') : t('hosted.support.ask.send')}
         </Button>
