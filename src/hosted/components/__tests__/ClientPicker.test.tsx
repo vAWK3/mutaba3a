@@ -12,14 +12,20 @@ function ok(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-function renderPicker(value = '', canCreate = false) {
+function renderPicker(value = '', canCreate = false, onHostSubmit?: () => void) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onChange = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>
         <ToastProvider>
-          <ClientPicker profileId="org-1" value={value} onChange={onChange} placeholder="Search client..." canCreate={canCreate} />
+          {onHostSubmit ? (
+            <form onSubmit={(event) => { event.preventDefault(); onHostSubmit(); }}>
+              <ClientPicker profileId="org-1" value={value} onChange={onChange} placeholder="Search client..." canCreate={canCreate} />
+            </form>
+          ) : (
+            <ClientPicker profileId="org-1" value={value} onChange={onChange} placeholder="Search client..." canCreate={canCreate} />
+          )}
         </ToastProvider>
       </HostedLanguageProvider>
     </QueryClientProvider>,
@@ -102,9 +108,9 @@ describe('ClientPicker', () => {
   describe('Add «name» opens the full Add client form (MUT-1969, was MUT-286)', () => {
     const saved = () => new Response(JSON.stringify({ id: 'c9', version: 1, name: 'Ramallah Bakery', kind: 'BUSINESS', taxId: '515234565', country: null, contactName: null, email: null, phone: null, address: null }), { status: 201, headers: { 'Content-Type': 'application/json' } });
 
-    async function typeNew(name: string, value = '') {
+    async function typeNew(name: string, value = '', onHostSubmit?: () => void) {
       const user = userEvent.setup();
-      const rendered = renderPicker(value, true);
+      const rendered = renderPicker(value, true, onHostSubmit);
       const input = await screen.findByPlaceholderText('Search client...');
       await user.click(input);
       await user.type(input, name);
@@ -136,6 +142,15 @@ describe('ClientPicker', () => {
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add a client' })).toBeNull());
       expect(input).toHaveValue('Ramallah Bakery');
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['p', 'org-1', 'directory', 'customers'] });
+    });
+
+    it('saving the form never submits the host drawer\'s form the picker sits in', async () => {
+      routeFetch(saved);
+      const hostSubmit = vi.fn();
+      const { user, onChange } = await typeNew('Ramallah Bakery', '', hostSubmit);
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(onChange).toHaveBeenCalledWith('c9'));
+      expect(hostSubmit).not.toHaveBeenCalled();
     });
 
     it('closing the form leaves the name typed and nothing picked', async () => {
