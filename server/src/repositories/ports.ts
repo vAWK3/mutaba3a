@@ -1,3 +1,4 @@
+import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import type { RankRow } from '../vendors/ranking.js';
@@ -8417,6 +8418,8 @@ export interface IssuedDocumentFilter {
   sort?: IssuedSort;
   /** MUT-1988: the gross in `currency`'s minor units. */
   amountRange?: AmountRange;
+  /** MUT-2069 (layout C): only the documents that each stand for one amount (`standsForAmount`, issuing/billing-documents.ts). */
+  billing?: boolean;
 }
 
 export interface IssuedNumberGap {
@@ -8567,6 +8570,12 @@ export interface IssuingRepository {
    */
   linkedDocuments(organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
+  /**
+   * MUT-2069: for a page of the `billing` list, the money documents (320, 400) that paid each bill (305, 300): those
+   * referring to it and those whose money pays its Owed (`paidByOf`), oldest first, in a fixed number of reads. Every
+   * listed id is in the answer; anything but a bill has [].
+   */
+  paidByOf(organizationId: string, documents: ReadonlyArray<Pick<IssuedDocumentRecord, 'id' | 'docType' | 'receivableId'>>): Promise<Map<string, PaidByRef[]>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
   /**

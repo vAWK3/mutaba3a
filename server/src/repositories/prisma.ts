@@ -394,6 +394,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
+import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
@@ -2499,6 +2500,25 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
     list: (organizationId, filter, page) => this.issuedList(organizationId, filter, page),
+    paidByOf: async (organizationId, documents) => {
+      const bills = documents.filter((d) => (BILL_DOC_TYPES as readonly string[]).includes(d.docType));
+      const owedIds = [...new Set(bills.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
+      const allocations = owedIds.length ? await this.prisma.paymentAllocation.findMany({ where: { organizationId, receivableId: { in: owedIds }, releasedAt: null }, select: { paymentId: true, receivableId: true } }) : [];
+      const paymentIds = [...new Set(allocations.map((a) => a.paymentId))];
+      const viaLines = paymentIds.length ? await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: paymentIds } }, select: { documentId: true } }) : [];
+      const or = [
+        ...(bills.length ? [{ originalId: { in: bills.map((d) => d.id) } }] : []),
+        ...(paymentIds.length ? [{ paymentId: { in: paymentIds } }] : []),
+        ...(viaLines.length ? [{ id: { in: [...new Set(viaLines.map((l) => l.documentId))] } }] : []),
+      ];
+      const rows = or.length ? await this.prisma.issuedDocument.findMany({ where: { organizationId, docType: { in: [...MONEY_DOC_TYPES] }, OR: or }, select: { id: true, docType: true, number: true, documentDate: true, issuedAt: true, originalId: true, shareReceivableId: true, paymentId: true } }) : [];
+      const lines = rows.length ? await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: { in: rows.map((d) => d.id) }, paymentId: { not: null } }, select: { documentId: true, paymentId: true } }) : [];
+      const candidates: MoneyDocument[] = rows.map((d) => ({ ...d, paymentIds: [...new Set([...(d.paymentId ? [d.paymentId] : []), ...lines.flatMap((l) => (l.documentId === d.id && l.paymentId ? [l.paymentId] : []))])] }));
+      // Only the allocations to the listed bills' Owed matter here, so the payments' other Owed are left out.
+      const owedOfPayment = new Map<string, string[]>();
+      for (const a of allocations) owedOfPayment.set(a.paymentId, [...(owedOfPayment.get(a.paymentId) ?? []), a.receivableId]);
+      return new Map(documents.map((d) => [d.id, paidByOf(d, candidates, owedOfPayment)]));
+    },
     recordCopy: (organizationId, documentId, copy, at) =>
       this.prisma.$transaction(async (tx) => {
         // A row lock, not an UPDATE: the immutability trigger never fires, and concurrent copies queue here.
@@ -10003,7 +10023,31 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
     ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}
     ${filter.amountRange?.minMinor !== undefined ? Prisma.sql`AND d."grossMinor" >= ${filter.amountRange.minMinor}::bigint` : Prisma.empty}
     ${filter.amountRange?.maxMinor !== undefined ? Prisma.sql`AND d."grossMinor" <= ${filter.amountRange.maxMinor}::bigint` : Prisma.empty}
-    ${issuedSearchWhere(filter.q)}`;
+    ${issuedSearchWhere(filter.q)}
+    ${filter.billing ? billingWhere() : Prisma.empty}`;
+}
+
+/**
+ * MUT-2069: `standsForAmount` (issuing/billing-documents.ts) on the view's document (`d`): a bill not cancelled by its own
+ * record; a money document that neither refers to a bill nor pays, through a live allocation of its payment or a later
+ * payment line's (a lump sum's per-entry document only for its share), an Owed a live bill bills. The store contract
+ * holds it to the memory store's.
+ */
+function billingWhere(): Prisma.Sql {
+  const bills = [...BILL_DOC_TYPES];
+  const notCancelled = (alias: string) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "issued_document_cancellations" x WHERE x."documentId" = ${Prisma.raw(alias)}."id")`;
+  return Prisma.sql`AND (
+    (d."docType"::text = ANY(${bills}::text[]) AND ${notCancelled('d')})
+    OR (d."docType"::text = ANY(${[...MONEY_DOC_TYPES]}::text[])
+      AND NOT EXISTS (SELECT 1 FROM "issued_documents" o WHERE o."id" = d."originalId" AND o."organizationId" = d."organizationId" AND o."docType"::text = ANY(${bills}::text[]))
+      AND NOT EXISTS (
+        SELECT 1 FROM "payment_allocations" a
+        JOIN "issued_documents" b ON b."organizationId" = a."organizationId" AND b."receivableId" = a."receivableId" AND b."docType"::text = ANY(${bills}::text[])
+        WHERE a."organizationId" = d."organizationId" AND a."releasedAt" IS NULL
+          AND (a."paymentId" = d."paymentId" OR a."paymentId" IN (SELECT l."paymentId" FROM "issued_document_payment_lines" l WHERE l."documentId" = d."id" AND l."paymentId" IS NOT NULL))
+          AND (d."shareReceivableId" IS NULL OR a."receivableId" = d."shareReceivableId")
+          AND ${notCancelled('b')}))
+  )`;
 }
 
 /**

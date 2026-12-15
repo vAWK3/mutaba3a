@@ -402,6 +402,7 @@ import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
+import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -2592,6 +2593,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
       return d ? { id: d.id, docType: d.docType, number: d.number } : null;
     },
+    paidByOf: async (organizationId, documents) => {
+      const candidates = this.moneyDocumentsOf(organizationId);
+      const owedOfPayment = this.liveOwedOfPayment(organizationId);
+      return new Map(documents.map((d) => [d.id, paidByOf(d, candidates, owedOfPayment)]));
+    },
     list: async (organizationId, filter, page) => {
       const { status } = filter;
       const sort = filter.sort ?? DEFAULT_ISSUED_SORT;
@@ -2866,10 +2872,48 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-1641: the documents the list's non-status filters keep. */
   private issuedFiltered(organizationId: string, filter: IssuedDocumentFilter): IssuedDocumentRecord[] {
+    const billing = filter.billing ? this.billingIds(organizationId) : null;
     return [...this.issuedDocMap.values()]
       .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId) && (!filter.projectId || d.projectId === filter.projectId))
       .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to))
-      .filter((d) => !filter.amountRange || inAmountRange(d.grossMinor, filter.amountRange));
+      .filter((d) => !filter.amountRange || inAmountRange(d.grossMinor, filter.amountRange))
+      .filter((d) => !billing || billing.has(d.id));
+  }
+
+  /** MUT-2069: the ids of the profile's documents that stand for an amount (`standsForAmount`; Postgres: `billingWhere`). */
+  private billingIds(organizationId: string): Set<string> {
+    const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
+    const typeOf = new Map(docs.map((d) => [d.id, d.docType]));
+    const liveBill = (d: IssuedDocumentRecord) => BILL_DOC_TYPES.includes(d.docType) && !this.issuedCancellations.has(d.id);
+    const billedOwed = new Set(docs.flatMap((d) => (liveBill(d) && d.receivableId ? [d.receivableId] : [])));
+    const money = new Map(this.moneyDocumentsOf(organizationId).map((m) => [m.id, m]));
+    const owedOfPayment = this.liveOwedOfPayment(organizationId);
+    return new Set(
+      docs
+        .filter((d) => {
+          const m = money.get(d.id);
+          return standsForAmount(d.docType, {
+            cancelled: this.issuedCancellations.has(d.id),
+            originalType: d.originalId ? (typeOf.get(d.originalId) ?? null) : null,
+            paysBilledOwed: !!m && owedPaidBy(m, owedOfPayment).some((id) => billedOwed.has(id)),
+          });
+        })
+        .map((d) => d.id),
+    );
+  }
+
+  /** MUT-2069: the profile's 320s and 400s with their payments (the document's and its later lines'). */
+  private moneyDocumentsOf(organizationId: string): MoneyDocument[] {
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === organizationId && MONEY_DOC_TYPES.includes(d.docType))
+      .map((d) => ({ id: d.id, docType: d.docType, number: d.number, documentDate: d.documentDate, issuedAt: d.issuedAt, originalId: d.originalId, shareReceivableId: d.shareReceivableId, paymentIds: [...new Set([...(d.paymentId ? [d.paymentId] : []), ...(d.paymentLines ?? []).flatMap((l) => (l.paymentId ? [l.paymentId] : []))])] }));
+  }
+
+  /** MUT-2069: each payment's Owed through its live allocations. */
+  private liveOwedOfPayment(organizationId: string): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const a of this.allocs.values()) if (a.organizationId === organizationId && !a.releasedAt) out.set(a.paymentId, [...(out.get(a.paymentId) ?? []), a.receivableId]);
+    return out;
   }
 
   /**

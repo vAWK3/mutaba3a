@@ -753,6 +753,7 @@ export const STORE_ACCESS: StoreAccess = {
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
     linkedDocuments: 'read',
+    paidByOf: { read: 'issuing' },
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
     inRangePage: { read: 'issuing' },
