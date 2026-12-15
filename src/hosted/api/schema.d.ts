@@ -66782,6 +66782,7 @@ export interface components {
              * @example CHG-2026-0042
              */
             number: string;
+            backing?: components["schemas"]["IncomeBacking"];
             /**
              * Format: uuid
              * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
@@ -66799,6 +66800,31 @@ export interface components {
          * @enum {string}
          */
         MadeIn: "MALAFAT" | "MTB3A";
+        /** @description MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027. */
+        IncomeBacking: {
+            /**
+             * @description From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.
+             * @enum {string}
+             */
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "CREDITED" | "WRITTEN_OFF" | "REVERSED";
+            /** @description An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received. */
+            overdue: boolean;
+            /** @description The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out. */
+            documents: {
+                /** Format: uuid */
+                id: string;
+                /** @description IssuedDocType. A type with no role (a quote) never appears. */
+                docType: string;
+                number: number;
+                /** @description BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note. */
+                roles: ("BILLS" | "PROVES_PAYMENT" | "CREDITS")[];
+            }[];
+            /**
+             * @description What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.
+             * @enum {string|null}
+             */
+            awaiting: "TO_ISSUE" | "WITHOUT_DOCUMENT" | "ISSUED_ELSEWHERE" | null;
+        };
         CorrectAgreementRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
@@ -67444,6 +67470,7 @@ export interface components {
             /** Format: uuid */
             replacesPaymentId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "owed";
@@ -67455,6 +67482,7 @@ export interface components {
             /** Format: uuid */
             createdByUserId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "conversion";
@@ -68428,6 +68456,7 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            backing?: components["schemas"]["IncomeBacking"];
         };
         /** @enum {string} */
         PaymentOrigin: "integration" | "capture" | "issued_document";

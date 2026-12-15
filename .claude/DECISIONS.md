@@ -11234,6 +11234,24 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
 
+---
+
+## ADR-619: Income backing is derived (MUT-2027, epic MUT-2025), 2026-12-14
+
+**Context.** On a business profile an amount's state (Owed, Received) was a word MTB3A chose, not the document behind it. Epic MUT-2025 makes every business amount document-backed. The ticket first asked for a reversible backfill of a stored state.
+
+**Decision.**
+1. The backing is derived on every read, never stored (ADR-496's rule): no column, no backfill, nothing to drift. The backfill's dry run becomes a read-only report (`npm --prefix server run report:income-backing -- --org <uuid>`).
+2. One pure module, `server/src/income/amount-backing.ts` (`amountBackingOfReceivable`, `amountBackingOfPayment`), fed by one loader (`amount-backing-load.ts`, a fixed number of reads per page: allocations both ways, `issuing.linkedDocuments`, payment-request cancellations, invoices attached from elsewhere, and To issue only when a row needs it).
+3. State from the money: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED (credits cover the gross), WRITTEN_OFF (ADR-537), and REVERSED for a reversed Received. `overdue` is `dayBucketOf`'s rule in the profile timezone.
+4. Roles from the ledger-plan table: 305 and 300 BILLS (the 300 with no tax event), 320 BILLS + PROVES_PAYMENT, 400 PROVES_PAYMENT, 330 CREDITS. Any other type (MUT-1975's quote) has no role and never backs an amount. A cancelled payment request backs nothing.
+5. `awaiting` only when nothing bills an Owed or proves a Received: WITHOUT_DOCUMENT (not for invoice), ISSUED_ELSEWHERE (attached from elsewhere, or the profile issues elsewhere, ADR-457), TO_ISSUE (on ADR-270's To issue list), else null.
+6. Wire: `backing` on `/v1/receivables` (list, single), `/v1/payments` (list, single) and the Owed/Received rows of `/v1/entries` and `/v1/profile-entries`. Absent on personal profiles and for a Malafat API key (issued documents are session-only). Additive.
+
+**Deviations from the plan.** `documents[].roles` is a list (a 320 both bills and proves payment); the plan's single `role` could not say that. `/v1/summaries/customers/{id}` has no per-amount rows (only per-currency buckets), so it carries no backing; the client page reads its amounts from `/v1/receivables?customerId=` and `/v1/payments?customerId=`, which do. REVERSED added for a reversed Received.
+
+**Consequences.** One or two extra batched reads per income list page on business profiles (indexed: `issued_documents (organizationId, receivableId|paymentId)`, `originalId`); the To issue list (`dueInputs`) is read only when a row has no backing document. **Reversible:** drop the field (clients treat it as optional).
+
 ## ADR-567: One glossary for the product's words; documents carry the Tax Authority's names; business profiles read To collect / Collected / To pay (MUT-2026, epic MUT-2025; overrides ADR-379 decision 3, amends ADR-426 and ADR-271's name for code 300, reverses MUT-683's no-slash rule), 2026-12-15
 
 **Status:** Accepted (Basel, 2026-12-15, glossary approved; MUT-2026, epic MUT-2025). Overrides ADR-379 decision 3 for business profiles (see Decisions).

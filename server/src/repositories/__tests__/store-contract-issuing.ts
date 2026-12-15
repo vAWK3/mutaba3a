@@ -397,6 +397,29 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.payments.getById(w.a.id, receipt.paymentId!)).toMatchObject({ allocatedMinor: shekels(500) });
     });
 
+    it('MUT-2027: linkedDocuments finds the documents on an Owed and a payment, a later payment line, and one hop by originalId', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 500, appliesToDocumentId: invoice.id }), 2);
+      const note = await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', amount: 100, originalId: invoice.id, titlePrefix: 'חשבונית זיכוי' }), 3);
+      const base = { reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, receivedOn: '2026-11-22' };
+      const lines = [{ ...base, method: 'CASH' as const, amountMinor: shekels(590) }, { ...base, method: 'BANK' as const, amountMinor: shekels(590) }];
+      const split = await w.issued(store, w.issue({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: 'CASH', reference: null, receivedOn: '2026-11-22' }, paymentLines: lines }), 4);
+      const byOwed = await store.issuing.linkedDocuments(w.a.id, { receivableIds: [invoice.receivableId!], paymentIds: [], documentIds: [] });
+      // The invoice on the Owed, then one hop: the credit note on it (and the receipt when it names the invoice).
+      expect(byOwed.map((d) => d.id)).toEqual(expect.arrayContaining([invoice.id, note.id]));
+      expect(byOwed.find((d) => d.id === note.id)).toMatchObject({ docType: 'CREDIT_NOTE', originalId: invoice.id, paymentLineIds: [] });
+      const byPayment = await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [receipt.paymentId!], documentIds: [] });
+      expect(byPayment.map((d) => d.id)).toContain(receipt.id);
+      const later = split.paymentLines[1]!.paymentId!;
+      const byLine = await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [later], documentIds: [] });
+      expect(byLine.find((d) => d.id === split.id)).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', paymentId: split.paymentId, paymentLineIds: [later] });
+      expect(await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [], documentIds: [invoice.id] })).toEqual(expect.arrayContaining([expect.objectContaining({ id: invoice.id, receivableId: invoice.receivableId, number: invoice.number })]));
+      expect(await store.issuing.linkedDocuments(w.b.id, { receivableIds: [invoice.receivableId!], paymentIds: [receipt.paymentId!], documentIds: [invoice.id] })).toEqual([]);
+      expect(await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [], documentIds: [] })).toEqual([]);
+    });
+
     it('a credit note credits its tax invoice up to what is still owed (AC3, R-D2)', async () => {
       const store = await makeStore();
       const w = await world(store);

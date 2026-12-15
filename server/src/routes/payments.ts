@@ -1,4 +1,5 @@
 import { chequeFromBody, chequeOf } from '../cheques/service.js';
+import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -354,7 +355,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const items = [];
       // MUT-1777: "Added by ‹office›" on the payments an accountant's office recorded or amended.
       const writers = await officeWritersOf(store, organization.id, 'payment', page.items.map((p) => p.id));
-      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...officeWriterField(writers, p.id) });
+      // MUT-2027: each row's backing document and state (business profiles only).
+      const backing = await incomeBackingFor(store, organization, today, { payments: page.items }, principalOf(c));
+      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...backing.payment(p), ...officeWriterField(writers, p.id) });
       return c.json({ items, nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
@@ -375,7 +378,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, c.get('now')());
       const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
       const writers = await officeWritersOf(store, organization.id, 'payment', [payment.id]);
-      return c.json({ ...(await viewOf(organization.id, payment, today)), ...officeWriterField(writers, payment.id) }, 200);
+      const backing = await incomeBackingFor(store, organization, today, { payments: [payment] }, principalOf(c));
+      return c.json({ ...(await viewOf(organization.id, payment, today)), ...backing.payment(payment), ...officeWriterField(writers, payment.id) }, 200);
     },
   );
 

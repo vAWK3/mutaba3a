@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
@@ -4569,6 +4570,28 @@ export const ContingencyOutcomePreviewSchema = z
 export const MadeInSchema = z.enum(['MALAFAT', 'MTB3A']).openapi('MadeIn', { description: 'Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964.' });
 export type MadeIn = z.infer<typeof MadeInSchema>;
 
+/**
+ * MUT-2027 (epic MUT-2025): an income amount's backing on a business profile, derived on every read and never stored.
+ * Absent on a personal profile. Identifiers only; the words a person reads are the clients' (glossary, MUT-2026).
+ */
+export const IncomeBackingSchema = z
+  .object({
+    state: z.enum(INCOME_BACKING_STATES).openapi({ description: 'From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.' }),
+    overdue: z.boolean().openapi({ description: 'An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received.' }),
+    documents: z
+      .array(
+        z.object({
+          id: uuid,
+          docType: z.string().openapi({ description: 'IssuedDocType. A type with no role (a quote) never appears.' }),
+          number: z.number().int(),
+          roles: z.array(z.enum(BACKING_ROLES)).min(1).openapi({ description: 'BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note.' }),
+        }),
+      )
+      .openapi({ description: 'The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out.' }),
+    awaiting: z.enum(INCOME_AWAITING).nullable().openapi({ description: 'What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.' }),
+  })
+  .openapi('IncomeBacking', { description: 'MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027.' });
+
 export const ReceivableSchema = z
   .object({
     id: uuid,
@@ -4607,6 +4630,7 @@ export const ReceivableSchema = z
     /** MUT-373: who captured an Owed entry; only they may re-date it (PATCH /v1/income/{id}). Null for other origins. */
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
+    backing: IncomeBackingSchema.optional(),
     bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
@@ -5235,6 +5259,7 @@ export const PaymentSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
     cheque: chequeOutput,
+    backing: IncomeBackingSchema.optional(),
   })
   .openapi('Payment');
 
@@ -7116,12 +7141,14 @@ export const EntrySchema = z
       /** The payment Malafat reversed and replaced with this one, or null. The replaced one reads `reversed`. */
       replacesPaymentId: uuid.nullable(),
       income: IncomeResponseSchema,
+      backing: IncomeBackingSchema.optional(),
     }),
     z.object({
       kind: z.literal('owed'),
       ...entryEnvelope,
       createdByUserId: uuid.nullable(),
       income: IncomeResponseSchema,
+      backing: IncomeBackingSchema.optional(),
     }),
     z.object({
       kind: z.literal('conversion'),

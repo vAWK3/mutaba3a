@@ -47,7 +47,7 @@ export function profileEntriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         ...(q.kinds !== undefined && { kinds: [...new Set(q.kinds)].map(rowKindOf) }),
         ...(q.occurredFrom !== undefined && { occurredFrom: q.occurredFrom }),
         ...(q.occurredBefore !== undefined && { occurredBefore: q.occurredBefore }),
-      });
+      }, c.get('now')());
       return c.json(page, 200);
     },
   );

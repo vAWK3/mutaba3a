@@ -1,3 +1,9 @@
+## 2026-12-14 - MUT-2027 (server): business income rows carry their backing document and a derived state (ADR-619, epic MUT-2025)
+- Why: on a business profile every amount should say which document stands behind it and what that makes it (epic MUT-2025). Server only; the words a person reads wait for the glossary (MUT-2026) and the screens for MUT-2030/2034. API 1.439.0-mut2027 (renumber at merge), additive, no migration, no flag.
+- `server/src/income/amount-backing.ts` (pure) + `amount-backing-load.ts` (batched loader); `issuing.linkedDocuments` (memory + Postgres, store guard `read`); `backing` on `/v1/receivables`, `/v1/receivables/{id}`, `/v1/payments`, `/v1/payments/{id}`, `/v1/entries` and `/v1/profile-entries` Owed/Received rows; `IncomeBacking` schema; read-only `npm run report:income-backing -- --org <uuid>`.
+- Personal profiles and Malafat keys: unchanged (no `backing` key).
+- Files: `server/src/income/{amount-backing,amount-backing-load}.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{receivables,payments,entries,profile-entries}.ts`, `entries/feed-page.ts`, `schemas.ts`, `scripts/report-income-backing.ts`, `app.ts`, `package.json`, openapi, `src/hosted/api/schema.d.ts`, tests.
+
 ## 2026-12-15 - MUT-1945: allocation-check icon in the set
 - Why: Claude Design delivered the allocation number check icon (Basel picked A); the phone's More tile (MUT-1939) needs it, and the set stays byte-identical across both repos
 - `assets/icons/source/allocation-check.svg` (byte for byte), `npm run icons:generate` (100 icons), inventory row. No portal row uses it: the portal's ✦ menu has no allocation entry.
