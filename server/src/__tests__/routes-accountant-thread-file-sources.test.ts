@@ -1,6 +1,5 @@
 import pino from 'pino';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetThreadCatchUpForTests } from '../accountant-messages/dispatch.js';
+import { describe, expect, it } from 'vitest';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 import { receiptStorageKey } from '../attachments/rules.js';
 import { EICAR, FakeScanner } from '../attachments/scan/scanner-client.js';
@@ -31,7 +30,7 @@ async function desk(): Promise<Desk> {
   const store = new MemoryLedgerStore();
   const storage = new MemoryAttachmentStorage();
   const scanner = new FakeScanner();
-  const h = accountantHarness({ store, logger: pino({ level: 'silent' }), accountantMessages: true, accountantThreads: true, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner, attachmentScan: true });
+  const h = accountantHarness({ store, logger: pino({ level: 'silent' }), accountantMessages: true, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner, attachmentScan: true });
   const accountant = await person(h, { displayName: 'Hadi Khatib' });
   const owner = await person(h, { displayName: 'Nour' });
   const stranger = await person(h, { displayName: 'Layla' });
@@ -59,7 +58,6 @@ async function receipt(d: Desk, org: string, over: { filename?: string; bytes?: 
   return created.id;
 }
 
-beforeEach(() => resetThreadCatchUpForTests());
 
 describe('listing the documents already in MTB3A', () => {
   it.each(['client', 'accountant'] as const)('the %s sees the thread’s profile’s clean receipts, newest first, with title, date, type and size', async (side) => {
@@ -210,7 +208,7 @@ describe('sending a document already in MTB3A', () => {
 
   it('answers 503 without a bucket', async () => {
     const store = new MemoryLedgerStore();
-    const h = accountantHarness({ store, accountantMessages: true, accountantThreads: true });
+    const h = accountantHarness({ store, accountantMessages: true });
     const owner = await person(h, { displayName: 'Nour' });
     const accountant = await person(h, { displayName: 'Hadi' });
     const book = await businessOf(h, owner);

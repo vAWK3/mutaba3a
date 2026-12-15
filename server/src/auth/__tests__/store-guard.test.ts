@@ -121,6 +121,8 @@ describe('STORE_ACCESS', () => {
       'accountantMessages.finishDelivery',
       'accountantMessages.materialize',
       'accountantMessages.prune',
+      // MUT-2001: an account's erasure anonymises the requests addressed to it (operator, from the purge job).
+      'accountantRequests.anonymiseForTarget',
       'apiKeys.create',
       'bankStatementReads.claim',
       'bankStatementReads.finish',
