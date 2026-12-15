@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
+import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
 import type { Context } from 'hono';
 import { actorOf, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { boundedDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -464,7 +465,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const page = await store.receivables.list(organization.id, filter, toPageRequest(q));
       // MUT-1777: "Added by ‹office›" on the Owed an accountant's office recorded or amended.
       const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
-      return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      // MUT-2027: each row's backing document and state (business profiles only).
+      const backing = await incomeBackingFor(store, organization, today, { receivables: page.items }, principalOf(c));
+      return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...backing.receivable(r), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -533,7 +536,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const writers = await officeWritersOf(store, organization.id, 'receivable', [receivable.id]);
       // MUT-1662: Won't be paid names the tax invoice the write-off leaves standing, before it is confirmed.
       const taxInvoice = await store.issuing.invoiceDocumentOn(organization.id, receivable.id);
-      return c.json({ ...serializeReceivable(receivable, today), taxInvoiceNumber: taxInvoice?.number ?? null, ...officeWriterField(writers, receivable.id) }, 200);
+      const backing = await incomeBackingFor(store, organization, today, { receivables: [receivable] }, principalOf(c));
+      return c.json({ ...serializeReceivable(receivable, today), taxInvoiceNumber: taxInvoice?.number ?? null, ...backing.receivable(receivable), ...officeWriterField(writers, receivable.id) }, 200);
     },
   );
 

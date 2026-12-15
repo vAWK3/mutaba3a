@@ -1,5 +1,5 @@
 {
-  "version": "2.159.0",
+  "version": "2.163.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -621,7 +621,31 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1413 (epic MUT-1404, contract 2.48.0): a person landed on one of Income's views on the portal. MUT-1388: on the phone, the person opened a view of Recent's Income segment (Owed, Settled or All). Once per view change; never an amount, a client or a document.",
       "properties": {
-        "view": { "type": "enum", "values": ["owed", "invoices", "received", "to_issue", "documents", "settled", "all"], "description": "The view Income opened on. Portal: owed, invoices, received, to_issue, documents. Phone: owed, settled, all." }
+        "view": { "type": "enum", "values": ["owed", "invoices", "received", "to_issue", "documents", "settled", "all"], "description": "The view Income opened on. Portal: owed, invoices, received, to_issue, documents. Phone: owed, settled, all; MUT-2034 (contract 2.163.0): documents too, the document-first list (layout C) on a business profile." }
+      }
+    },
+    "money_list_viewed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2069 (epic MUT-2025, layout C, contract 2.163.0): on a business profile, the person opened the document-first list of Income or Expenses, or changed its segment. Once per page open and once per segment change. Never an amount, a name or a count.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses"], "description": "Which page's list." },
+        "state": { "type": "enum", "values": ["all", "to_collect", "collected", "to_pay", "paid"], "description": "The segment shown: all, or To collect / Collected on Income, To pay / Paid on Expenses." }
+      }
+    },
+    "money_bucket_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2069 (epic MUT-2025, layout C, contract 2.163.0): the person opened one of the bucket rows under a business profile's document-first list. Never an amount, a name or a count.",
+      "properties": {
+        "bucket": { "type": "enum", "values": ["to_issue", "without_document", "needs_receipt", "without_receipt"], "description": "The bucket: To issue and Without document on Income, Needs receipt and Without receipt on Expenses." },
+        "page": { "type": "enum", "values": ["income", "expenses"], "description": "The page the bucket row is on." }
+      }
+    },
+    "bill_suggestion_acted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2069 (epic MUT-2025, contract 2.163.0): on a business profile, a supplier document with no proof of payment was offered as To pay, and the person took the offer or kept it an expense. Once per decision. Never an amount, a name or a count.",
+      "properties": {
+        "action": { "type": "enum", "values": ["to_pay", "keep_expense"], "description": "to_pay: saved as a bill to pay. keep_expense: kept as a paid expense." },
+        "from": { "type": "enum", "values": ["review", "needs_receipt"], "description": "Where the offer was: the receipt review, or a Needs receipt row." }
       }
     },
     "nav_bar_opened": {

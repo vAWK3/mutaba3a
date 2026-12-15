@@ -84,7 +84,7 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         ...(q.occurredFrom !== undefined && { occurredFrom: q.occurredFrom }),
         ...(q.occurredBefore !== undefined && { occurredBefore: q.occurredBefore }),
         ...(q.loggedSince !== undefined && { loggedSince: new Date(q.loggedSince) }),
-      });
+      }, c.get('now')());
       return c.json(page, 200);
     },
   );

@@ -2574,6 +2574,18 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
       return d ? { id: d.id, docType: d.docType, number: d.number } : null;
     },
+    linkedDocuments: async (organizationId, links) => {
+      const receivables = new Set(links.receivableIds);
+      const payments = new Set(links.paymentIds);
+      const named = new Set(links.documentIds);
+      const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
+      const linesOf = (d: (typeof docs)[number]) => (d.paymentLines ?? []).map((l) => l.paymentId).filter((id): id is string => !!id && id !== d.paymentId);
+      const first = docs.filter((d) => named.has(d.id) || (d.receivableId !== null && receivables.has(d.receivableId)) || (d.paymentId !== null && payments.has(d.paymentId)) || linesOf(d).some((id) => payments.has(id)));
+      const ids = new Set(first.map((d) => d.id));
+      const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
+      const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d) }));
+    },
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && x.receivableId === receivableId && x.docType !== 'CREDIT_NOTE' && x.docType !== 'PAYMENT_REQUEST')

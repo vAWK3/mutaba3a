@@ -26456,6 +26456,8 @@ export interface paths {
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069. */
+                    billing?: "true";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
                     /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
@@ -26654,6 +26656,8 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069. */
+                    billing?: "true";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
                     /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
@@ -66782,6 +66786,7 @@ export interface components {
              * @example CHG-2026-0042
              */
             number: string;
+            backing?: components["schemas"]["IncomeBacking"];
             /**
              * Format: uuid
              * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
@@ -66799,6 +66804,31 @@ export interface components {
          * @enum {string}
          */
         MadeIn: "MALAFAT" | "MTB3A";
+        /** @description MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027. */
+        IncomeBacking: {
+            /**
+             * @description From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.
+             * @enum {string}
+             */
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "CREDITED" | "WRITTEN_OFF" | "REVERSED";
+            /** @description An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received. */
+            overdue: boolean;
+            /** @description The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out. */
+            documents: {
+                /** Format: uuid */
+                id: string;
+                /** @description IssuedDocType. A type with no role (a quote) never appears. */
+                docType: string;
+                number: number;
+                /** @description BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note. */
+                roles: ("BILLS" | "PROVES_PAYMENT" | "CREDITS")[];
+            }[];
+            /**
+             * @description What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.
+             * @enum {string|null}
+             */
+            awaiting: "TO_ISSUE" | "WITHOUT_DOCUMENT" | "ISSUED_ELSEWHERE" | null;
+        };
         CorrectAgreementRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
@@ -67469,6 +67499,7 @@ export interface components {
             /** Format: uuid */
             replacesPaymentId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "owed";
@@ -67480,6 +67511,7 @@ export interface components {
             /** Format: uuid */
             createdByUserId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "conversion";
@@ -68453,6 +68485,7 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            backing?: components["schemas"]["IncomeBacking"];
         };
         /** @enum {string} */
         PaymentOrigin: "integration" | "capture" | "issued_document";
@@ -71288,7 +71321,17 @@ export interface components {
             count?: number;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & Record<string, never>;
+        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
+            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.443.0-mut2069. */
+            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
+        };
+        IssuedDocumentPaidBy: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+        };
         /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641. */
         IssuedDocumentCounts: {
             all: number;

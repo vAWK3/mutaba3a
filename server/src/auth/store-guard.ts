@@ -752,6 +752,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
+    linkedDocuments: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
     inRangePage: { read: 'issuing' },

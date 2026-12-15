@@ -8559,6 +8559,13 @@ export interface IssuingRepository {
    * Owed's correction by role is refused for: an invoiced record changes only through a partner's credit note.
    */
   invoiceDocumentOn(organizationId: string, receivableId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
+  /**
+   * MUT-2027: the documents linked to these entries, for their income backing, in two reads: those on the Owed
+   * (`receivableId`), on the payments (`paymentId`, or a later payment line, MUT-1481) or named by id (an Owed's
+   * `originId`); then one hop by `originalId` either way (credit notes and receipts on them, the 305 or request they
+   * refer to). Every type and every cancellation as stored: the backing decides what counts.
+   */
+  linkedDocuments(organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
@@ -8710,6 +8717,25 @@ export type NotForInvoiceResult =
   | { kind: 'has_tax_document'; item: NotForInvoiceItem }
   | { kind: 'stale'; item: NotForInvoiceItem; version: number }
   | { kind: 'not_found'; item: NotForInvoiceItem };
+
+/** MUT-2027: `linkedDocuments`' question. Empty lists ask nothing of the database. */
+export interface LinkedDocumentsQuery {
+  receivableIds: readonly string[];
+  paymentIds: readonly string[];
+  documentIds: readonly string[];
+}
+
+/** MUT-2027: an issued document's links, never its lines (`LinkedDocument` without the cancellation the loader adds). */
+export interface LinkedDocumentRow {
+  id: string;
+  docType: IssuedDocType;
+  number: number;
+  receivableId: string | null;
+  paymentId: string | null;
+  shareReceivableId: string | null;
+  originalId: string | null;
+  paymentLineIds: string[];
+}
 
 export interface IncomeContextRecord {
   defaultPreference: DocumentsPreference;

@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
@@ -4570,6 +4571,28 @@ export const ContingencyOutcomePreviewSchema = z
 export const MadeInSchema = z.enum(['MALAFAT', 'MTB3A']).openapi('MadeIn', { description: 'Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964.' });
 export type MadeIn = z.infer<typeof MadeInSchema>;
 
+/**
+ * MUT-2027 (epic MUT-2025): an income amount's backing on a business profile, derived on every read and never stored.
+ * Absent on a personal profile. Identifiers only; the words a person reads are the clients' (glossary, MUT-2026).
+ */
+export const IncomeBackingSchema = z
+  .object({
+    state: z.enum(INCOME_BACKING_STATES).openapi({ description: 'From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.' }),
+    overdue: z.boolean().openapi({ description: 'An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received.' }),
+    documents: z
+      .array(
+        z.object({
+          id: uuid,
+          docType: z.string().openapi({ description: 'IssuedDocType. A type with no role (a quote) never appears.' }),
+          number: z.number().int(),
+          roles: z.array(z.enum(BACKING_ROLES)).min(1).openapi({ description: 'BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note.' }),
+        }),
+      )
+      .openapi({ description: 'The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out.' }),
+    awaiting: z.enum(INCOME_AWAITING).nullable().openapi({ description: 'What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.' }),
+  })
+  .openapi('IncomeBacking', { description: 'MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027.' });
+
 export const ReceivableSchema = z
   .object({
     id: uuid,
@@ -4608,6 +4631,7 @@ export const ReceivableSchema = z
     /** MUT-373: who captured an Owed entry; only they may re-date it (PATCH /v1/income/{id}). Null for other origins. */
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
+    backing: IncomeBackingSchema.optional(),
     bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
@@ -5236,6 +5260,7 @@ export const PaymentSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
     cheque: chequeOutput,
+    backing: IncomeBackingSchema.optional(),
   })
   .openapi('Payment');
 
@@ -7146,12 +7171,14 @@ export const EntrySchema = z
       /** The payment Malafat reversed and replaced with this one, or null. The replaced one reads `reversed`. */
       replacesPaymentId: uuid.nullable(),
       income: IncomeResponseSchema,
+      backing: IncomeBackingSchema.optional(),
     }),
     z.object({
       kind: z.literal('owed'),
       ...entryEnvelope,
       createdByUserId: uuid.nullable(),
       income: IncomeResponseSchema,
+      backing: IncomeBackingSchema.optional(),
     }),
     z.object({
       kind: z.literal('conversion'),
@@ -8328,7 +8355,16 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
-export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
+/** MUT-2069: a document that paid a listed one (`billing=true`): a receipt or tax invoice/receipt, by title only, never an amount. */
+export const IssuedDocumentPaidBySchema = z
+  .object({ id: uuid, docType: IssuedDocTypeSchema, number: z.number().int(), displayNumber: z.string() })
+  .openapi('IssuedDocumentPaidBy');
+export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({
+  paidBy: z
+    .array(IssuedDocumentPaidBySchema)
+    .optional()
+    .openapi({ description: 'MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one\'s list. Absent without `billing`. Since 1.443.0-mut2069.' }),
+}).openapi('IssuedDocumentListItem');
 export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocumentListItemSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('IssuedDocumentPage');
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
@@ -8341,6 +8377,13 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
+  billing: z
+    .enum(['true'])
+    .optional()
+    .openapi({
+      description:
+        'MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document\'s `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069.',
+    }),
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1635: search. Matches the customer\'s name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635.' }),
   ...amountRangeQuery,
   count: countOnlyQuery,
