@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { OverflowIcon } from '../../components/icons/generated';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
@@ -13,7 +13,10 @@ import { useMessageMutes, useSetMessageMute } from '../data/accountantMessageQue
 import { ME_KEY } from '../session/me';
 import { DESK_ZONE } from '../support/when';
 import { ReplyComposer } from '../support/ReplyComposer';
-import { conversationsApi, type Conversation, type ConversationMessage } from './conversationsApi';
+import { CHECKING_POLL_MS, CHECKING_POLL_WINDOW_MS, hasChecking } from './conversationFiles';
+import { conversationsApi, type Conversation, type ConversationMessage, type ThreadRef } from './conversationsApi';
+import { MessageFile } from './ThreadFileView';
+import { useAttachFlow, useSendErrorText } from './useAttachFlow';
 import {
   CONVERSATIONS_KEY,
   CONVERSATION_POLL_MS,
@@ -45,10 +48,12 @@ export interface ConversationDrawerProps {
 }
 
 function useConversation(source: ConversationSource) {
-  return useQuery({
+  const [openedAt] = useState(() => Date.now());
+  return useQuery<Conversation>({
     queryKey: source.side === 'client' ? conversationKey(source.id) : accountantConversationKey(source.profileId),
     retry: false,
-    refetchInterval: CONVERSATION_POLL_MS,
+    // While a file is being checked the open conversation asks again sooner, for a minute (MUT-1999); then the shipped minute.
+    refetchInterval: (q) => (hasChecking(q.state.data?.messages ?? []) && Date.now() - openedAt < CHECKING_POLL_WINDOW_MS ? CHECKING_POLL_MS : CONVERSATION_POLL_MS),
     refetchOnWindowFocus: true,
     queryFn: async ({ signal }): Promise<Conversation> => {
       if (source.side === 'client') return conversationsApi.get(source.id, signal);
@@ -92,11 +97,33 @@ export function ConversationDrawer({ source, onClose, onNotFound }: Conversation
     void mark.then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ME_KEY }), queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }), queryClient.invalidateQueries({ queryKey: INBOX_KEY })])).catch(() => undefined);
   }, [conversation, source, queryClient]);
 
+  const key = source.side === 'client' ? conversationKey(source.id) : accountantConversationKey(source.profileId);
+  const thread: ThreadRef | null = !conversation ? null : source.side === 'client' ? { side: 'client', threadId: conversation.id } : { side: 'accountant', profileId: source.profileId, threadId: conversation.id };
+  const [blockedNow, setBlockedNow] = useState(false);
+  const describe = useSendErrorText({ conversationKey: key, onBlocked: () => setBlockedNow(true) });
+  const canWrite = !!conversation && composerOpen(source, conversation, blockedNow);
+  const attach = useAttachFlow({
+    thread,
+    conversationKey: key,
+    describe,
+    canWrite,
+    onSent: (messageId, deferredUntil) => {
+      if (deferredUntil) quietByMessage.set(messageId, deferredUntil);
+    },
+  });
+
   if (missing) return null;
   return (
-    <Drawer title={title} onClose={onClose} closeLabel={t('common.close')} footer={conversation && <Footer source={source} conversation={conversation} />}>
+    <Drawer title={title} onClose={onClose} closeLabel={t('common.close')} footer={conversation && (attach.footer ?? <Footer source={source} conversation={conversation} blockedNow={blockedNow} describe={describe} attach={attach.attach} notice={attach.notice} />)}>
       <QueryView queries={[query]} data={conversation}>
-        {(loaded) => <Body conversation={loaded} side={source.side} />}
+        {(loaded) => (
+          <>
+            <div hidden={attach.step !== 'none'}>
+              <Body conversation={loaded} side={source.side} thread={thread} />
+            </div>
+            {attach.body}
+          </>
+        )}
       </QueryView>
     </Drawer>
   );
@@ -109,7 +136,7 @@ function clockOf(iso: string, language: Parameters<typeof getLocale>[0]): string
   return new Intl.DateTimeFormat(getLocale(language), { hour: '2-digit', minute: '2-digit', timeZone: DESK_ZONE, ...CLOCK_24H }).format(new Date(iso));
 }
 
-function Body({ conversation, side }: { conversation: Conversation; side: 'client' | 'accountant' }) {
+function Body({ conversation, side, thread }: { conversation: Conversation; side: 'client' | 'accountant'; thread: ThreadRef | null }) {
   const t = useT();
   const [first] = useState(() => new Set(conversation.messages.map((message) => message.id)));
   return (
@@ -118,13 +145,13 @@ function Body({ conversation, side }: { conversation: Conversation; side: 'clien
       {conversation.state === 'ended' && <p className="hp-support-system" data-testid="conversation-ended">{t('hosted.conv.ended')}</p>}
       {conversation.messages.length === 0 && side === 'client' && <p className="hp-support-system">{t('hosted.msg.client.empty')}</p>}
       {conversation.messages.map((message) => (
-        <Bubble key={message.id} message={message} fresh={!first.has(message.id)} />
+        <Bubble key={message.id} message={message} fresh={!first.has(message.id)} thread={thread} />
       ))}
     </div>
   );
 }
 
-function Bubble({ message, fresh }: { message: ConversationMessage; fresh: boolean }) {
+function Bubble({ message, fresh, thread }: { message: ConversationMessage; fresh: boolean; thread: ThreadRef | null }) {
   const t = useT();
   const { language } = useLanguage();
   const quiet = quietByMessage.get(message.id);
@@ -135,7 +162,8 @@ function Bubble({ message, fresh }: { message: ConversationMessage; fresh: boole
     <>
       <div className={classes} data-testid="conversation-bubble">
         <span className={message.mine ? 'hp-support-bubble-by sr-only' : 'hp-support-bubble-by'}>{message.mine ? t('hosted.support.thread.you') : (message.authorName ?? t('hosted.msg.client.title'))}</span>
-        <span dir="auto">{message.body}</span>
+        {message.body !== '' && <span dir="auto">{message.body}</span>}
+        {message.file && thread && <MessageFile thread={thread} file={message.file} />}
         {message.broadcast && <span className="hp-support-bubble-by" data-testid="conversation-broadcast">{t('hosted.conv.broadcast')}</span>}
       </div>
       {waiting && quiet && (
@@ -186,12 +214,16 @@ function ClientControls({ conversation }: { conversation: Conversation }) {
   );
 }
 
-function Footer({ source, conversation }: { source: ConversationSource; conversation: Conversation }) {
+/** Whether the composer shows at all: not for an ended conversation, a blocked one or a client the accountant does not reach. */
+function composerOpen(source: ConversationSource, conversation: Conversation, blockedNow: boolean): boolean {
+  if (source.side === 'client') return conversation.state !== 'ended' && !(conversation.youBlocked && conversation.accountantUserId);
+  return !(conversation.blocked || blockedNow);
+}
+
+function Footer({ source, conversation, blockedNow, describe, attach, notice }: { source: ConversationSource; conversation: Conversation; blockedNow: boolean; describe: (error: unknown) => string | null; attach: ReactNode; notice: string | null }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const { language } = useLanguage();
   const block = useBlockAccountant();
-  const [blockedNow, setBlockedNow] = useState(false);
   const key = source.side === 'client' ? conversationKey(source.id) : accountantConversationKey(source.profileId);
 
   if (source.side === 'client') {
@@ -221,26 +253,17 @@ function Footer({ source, conversation }: { source: ConversationSource; conversa
     <ReplyComposer
       label={t('hosted.support.thread.reply')}
       placeholder={t('hosted.conv.write')}
+      attach={attach}
+      notice={notice ? <p className="hp-banner hp-banner-error" role="alert" data-testid="attach-notice">{notice}</p> : null}
       send={async (body, idempotencyKey) => {
         const answer = source.side === 'client' ? await conversationsApi.write(source.id, body, idempotencyKey) : await conversationsApi.writeAsAccountant(source.profileId, conversation.id, body, idempotencyKey);
-        trackConversation('accountant_thread_message_sent', { side: source.side, deferred: answer.deferredUntil !== null });
+        trackConversation('accountant_thread_message_sent', { side: source.side, deferred: answer.deferredUntil !== null, has_file: false });
         if (answer.deferredUntil) quietByMessage.set(answer.message.id, answer.deferredUntil);
         queryClient.setQueryData<Conversation>(key, (old) => (old ? { ...old, messages: [...old.messages, answer.message], lastMessageAt: answer.message.createdAt } : old));
         void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
         void queryClient.invalidateQueries({ queryKey: INBOX_KEY });
       }}
-      describe={(error) => {
-        if (error instanceof ApiError && error.code === 'THREAD_BLOCKED') {
-          setBlockedNow(true);
-          return t('hosted.conv.notReaching');
-        }
-        if (error instanceof ApiError && error.status === 429) {
-          const at = new Date(Date.now() + (error.retryAfterSeconds ?? 3600) * 1000).toISOString();
-          return t('hosted.support.err.rate', { time: clockOf(at, language) });
-        }
-        if (error instanceof ApiError && error.code === 'THREAD_ENDED') void queryClient.invalidateQueries({ queryKey: key });
-        return null;
-      }}
+      describe={describe}
     />
   );
 }
