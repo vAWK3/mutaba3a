@@ -24,7 +24,7 @@ describe('BillChip', () => {
   it.each([
     ['en', 'Bill'],
     ['ar', 'فاتورة صفقة'],
-    ['he', 'חשבון עסקה'],
+    ['he', 'חשבונית עסקה'],
   ] as const)('reads the MUT-1421 label in %s', (language, label) => {
     renderChip(language, 'BILL');
     expect(screen.getByTestId('expense-bill-chip')).toHaveTextContent(label);

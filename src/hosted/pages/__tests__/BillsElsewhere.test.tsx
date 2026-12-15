@@ -80,7 +80,7 @@ describe('Review receipt › Bill (S7, D1)', () => {
     await user.click(within(question).getByRole('button', { name: 'Not paid yet' }));
     expect(locationOf(router)).toContain('as=bill');
     // The receipt's reading fills the bill: vendor, amount, currency, and its date as the bill date.
-    expect(screen.getByLabelText(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
+    expect(screen.getByLabelText(/^Supplier(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
     expect(screen.getByLabelText(/^Amount\b/)).toHaveValue('1170.00');
     expect(screen.getByLabelText(/^Bill date/)).toHaveValue(typedDay(day(-28)));
     expect(screen.getByLabelText(/^Due date/)).toHaveValue(typedDay(day(2)));

@@ -213,7 +213,7 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(amount).toHaveAttribute('data-suggested', 'true');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Shufersal');
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
     // Low confidence still fills; only the hint says so
     expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the receipt — check it');
@@ -520,7 +520,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
   it('shows Reading… and polls while pending; the suggestion fills the untouched fields, with hints only on those', async () => {
     const { api, user, state } = reading(receipt(R1, { reading: 'pending' }));
     expect(await screen.findByText(READING)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Vendor'), 'Corner shop');
+    await user.type(screen.getByLabelText('Supplier'), 'Corner shop');
     await tick(3000);
     expect(api.count(ONE)).toBe(2);
     expect(screen.getByText(READING)).toBeInTheDocument();
@@ -532,7 +532,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person: kept, and no hint
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Corner shop');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Corner shop');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
     expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the receipt');
@@ -589,7 +589,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
   it('a field typed then cleared is not refilled', async () => {
     const { user, state } = reading(receipt(R1, { reading: 'pending' }));
     await screen.findByText(READING);
-    const vendor = screen.getByLabelText('Vendor');
+    const vendor = screen.getByLabelText('Supplier');
     await user.type(vendor, 'Shu');
     await user.clear(vendor);
     const amount = screen.getByLabelText(/Amount/);
@@ -599,7 +599,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
     await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026'));
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
     expect(screen.getByLabelText(/Amount/)).toHaveValue('');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
     expect(document.querySelector('[data-hint-for="amount"]')).toBeNull();
@@ -626,7 +626,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     await tick(3000);
     await waitFor(() => expect(screen.queryByText(READING)).toBeNull());
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('USD');
     expect(document.querySelector('[data-hint-for="date"]')).toBeNull();
     expect(sent).toMatchObject({ amount: '10', currency: 'USD', categoryId: GROCERIES });
@@ -654,10 +654,10 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
     await waitFor(() => expect(screen.queryByText(READING)).toBeNull());
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
 
     release(fail(500, 'INTERNAL'));
-    await waitFor(() => expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal'));
+    await waitFor(() => expect(screen.getByLabelText('Supplier')).toHaveValue('Shufersal'));
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person before Approve: kept.
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
@@ -763,7 +763,7 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     });
     await screen.findByLabelText(/Amount/);
     await waitFor(() => expect((screen.getByLabelText(/Category/) as HTMLSelectElement).value).toBe(GROCERIES));
-    expect(screen.getByText('Last used for this vendor')).toBeInTheDocument();
+    expect(screen.getByText('Last used for this supplier')).toBeInTheDocument();
     expect(document.querySelector('.hp-autofill-scope')).toHaveAttribute('data-autofill', 'category');
   });
 
@@ -776,7 +776,7 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     await screen.findByLabelText(/Amount/);
     await waitFor(() => expect((screen.getByLabelText(/Category/) as HTMLSelectElement).value).toBe(GROCERIES));
     await user.selectOptions(screen.getByLabelText(/Category/), '');
-    expect(screen.queryByText('Last used for this vendor')).toBeNull();
+    expect(screen.queryByText('Last used for this supplier')).toBeNull();
     expect(document.querySelector('.hp-autofill-scope')).not.toHaveAttribute('data-autofill');
   });
 
@@ -951,14 +951,14 @@ describe('AI reading in the review (MUT-1011)', () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: aiRead })] });
     const amount = await screen.findByLabelText(/Amount/);
     expect(amount).toHaveValue('84.20');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Cafe Yafa');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Cafe Yafa');
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt — check it');
     expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the receipt — check it');
     expect(screen.getByLabelText(/Category/)).toHaveValue(GROCERIES);
     expect(document.querySelector('[data-hint-for="category"]')).toHaveTextContent(/^From the receipt$/);
     expect(document.querySelector('[data-autofill="category"]')).not.toBeNull();
-    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: 'My cafe' } });
-    expect(screen.getByLabelText('Vendor')).toHaveValue('My cafe');
+    fireEvent.change(screen.getByLabelText('Supplier'), { target: { value: 'My cafe' } });
+    expect(screen.getByLabelText('Supplier')).toHaveValue('My cafe');
   });
 
   it('a late AI total replaces the unsure OCR one while untouched, and says to check it; a touched amount is kept', async () => {

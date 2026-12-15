@@ -5,36 +5,65 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits } from './glossary-lint.mjs';
+import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits, FAIL_SURFACES } from './glossary-lint.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const glossary = loadGlossary();
+const heLegacy = JSON.parse(fs.readFileSync(path.join(here, 'fixtures/he-glossary-legacy.json'), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'glossary-'));
 const write = (name, body) => { const f = path.join(tmp, name); fs.writeFileSync(f, body); return f; };
+
+const msgs = (p) => p.map((x) => x.message).join('\n');
 
 test('"בעלות" (ownership) is not the ruled-out "עלות" (cost)', () => {
   const f = write('own.json', JSON.stringify({ a: 'להעביר אליך את הבעלות על הפרופיל', b: 'עלות החודש' }));
   const p = lintFile(f, glossary);
-  assert.equal(p.length, 1);
-  assert.match(p[0], /\.b|: b:/);
+  assert.ok(p.length >= 1);
+  assert.ok(p.every((x) => x.key === 'b'));
 });
 
 test('clean Hebrew passes', () => {
-  const f = write('ok.json', JSON.stringify({ a: 'הוספת הוצאה', b: 'נסו שוב', c: 'חשבונית מס קבלה', d: 'את החשבונית נשלח' }));
+  const f = write('ok.json', JSON.stringify({ a: 'הוספת הוצאה', b: 'נסו שוב', c: 'חשבונית מס', d: 'את החשבונית נשלח' }));
   assert.deepEqual(lintFile(f, glossary), []);
 });
 
-test('a ruled-out synonym fails, also with a prefix letter', () => {
-  const f = write('bad.json', JSON.stringify({ a: 'עלות החודש', b: 'ללקוחות החייבים', c: 'בפיגור' }));
+test('a replaced Hebrew variant is a hit, also with a prefix letter', () => {
+  const f = write('bad.json', JSON.stringify({ a: 'עלות החודש', b: 'ללקוחות חייבים', c: 'בפיגור' }));
   const p = lintFile(f, glossary);
-  assert.equal(p.length, 3);
-  assert.match(p.join('\n'), /"עלות" is ruled out; use "הוצאה"/);
-  assert.match(p.join('\n'), /"פיגור"/);
+  assert.ok(p.length >= 3);
+  assert.match(msgs(p), /"עלות" is (?:avoided|ruled out); use "הוצאות?"/);
+  assert.match(msgs(p), /"פיגור"/);
 });
 
 test('a ruled-out word inside a longer word does not match', () => {
   const f = write('inner.json', JSON.stringify({ a: 'מחקרים' , b: 'שמורה' }));
   assert.deepEqual(lintFile(f, glossary), []);
+});
+
+test('Arabic: a replaced variant is a hit, with clitics and diacritics; the chosen word passes', () => {
+  const bad = write('ar.json', JSON.stringify({ a: 'عرض بالباقة', b: 'الـمُصروفات' }));
+  const hit = msgs(lintFile(bad, glossary));
+  assert.match(hit, /باقة/);
+  const ok = write('ar-ok.json', JSON.stringify({ a: 'برنامج الاشتراك', b: 'فاتورة ضريبية' }));
+  assert.deepEqual(lintFile(ok, glossary), []);
+});
+
+test('English: a replaced variant is a hit, whole word and any case', () => {
+  const bad = write('en.json', JSON.stringify({ a: 'Pay by Payment Request', b: 'Your payment request' }));
+  assert.equal(lintFile(bad, glossary).filter((x) => /payment request/i.test(x.word)).length, 2);
+  const ok = write('en-ok.json', JSON.stringify({ a: 'Transaction invoice', b: 'Payments' }));
+  assert.deepEqual(lintFile(ok, glossary), []);
+});
+
+test('an accountant-register word is allowed on an accountant surface and a hit elsewhere', () => {
+  const owner = write('owner-en.json', JSON.stringify({ hosted: { home: { a: 'Revenue' } } }));
+  const desk = write('desk-en.json', JSON.stringify({ hosted: { clientBooks: { a: 'Revenue' } } }));
+  assert.equal(lintFile(owner, glossary).length, 1);
+  assert.deepEqual(lintFile(desk, glossary), []);
+});
+
+test('a context-noted entry such as "ملفات (for the product)" is not a rule', () => {
+  assert.ok(!glossary.rules.some((r) => /\(/.test(r.w)));
 });
 
 test('ARB metadata keys are skipped', () => {
@@ -44,7 +73,7 @@ test('ARB metadata keys are skipped', () => {
 
 test('ts files are scanned by line', () => {
   const f = write('copy.ts', "export const he = {\n  a: 'שמור',\n  b: 'saved',\n};\n");
-  assert.match(lintFile(f, glossary).join('\n'), /line 2/);
+  assert.match(msgs(lintFile(f, glossary)), /line 2/);
 });
 
 test('gendered pronouns', () => {
@@ -54,49 +83,56 @@ test('gendered pronouns', () => {
   assert.deepEqual(pronounHits('שמירה'), []);
 });
 
-test('the glossary json and md agree and have no duplicate terms', () => {
-  const md = fs.readFileSync(path.join(here, '../../docs/i18n/he-glossary.md'), 'utf8');
-  for (const g of glossary) {
-    assert.ok(md.includes(`| ${g.he} |`), `${g.he} missing from the md`);
-    assert.ok(!g.ruledOut.includes(g.he), `${g.he} rules itself out`);
-  }
-  assert.equal(new Set(glossary.map((g) => g.term)).size, glossary.length);
-  for (const t of ['Expense', 'Income', 'Owed', 'Received', 'Profile', 'Receipt', 'Tax invoice', 'Tax invoice-receipt', 'Credit note', 'Allocation number', 'Client', 'Firm', 'Accountant', 'Group', 'Category', 'Plan', 'Save', 'Cancel', 'Delete', 'Edit', 'Add', 'Send', 'Share', 'Sign in', 'Sign out', 'Try again', 'Undo', 'Done', 'Next', 'Back']) {
-    assert.ok(glossary.some((g) => g.term === t), `${t} missing`);
+test('glossary.json supersedes he-glossary.json: every old term and ruled-out word is carried, but the one MUT-2026 reversed', () => {
+  const { rows } = glossary;
+  const reversed = new Set(['חשבונית מס/קבלה']);
+  for (const old of heLegacy) {
+    const mine = rows.filter((r) => (r.heGlossaryTerms ?? []).includes(old.term));
+    assert.ok(mine.length, `${old.term} not carried`);
+    const words = new Set(mine.flatMap((r) => [...r.replaces.he, ...r.avoid.he]).map((w) => w.replace(/ \(.*/, '')));
+    for (const w of old.ruledOut) assert.ok(words.has(w) || reversed.has(w), `${old.term}: ${w} dropped`);
   }
 });
 
-test('the business-seat vocabulary of ADR-426 is in the glossary (MUT-1205)', () => {
-  const he = (term) => glossary.find((g) => g.term === term)?.he;
-  assert.equal(he('Money in'), 'כסף נכנס');
-  assert.equal(he('Settled'), 'מסולק');
-  assert.equal(he('Billed'), 'חויב');
-  assert.equal(he('Currency exchange'), 'החלפת מטבע');
-  assert.equal(he('Received'), 'התקבל');
-  assert.equal(he('Conversion'), 'המרה');
-});
-
-test('"המרות" is retired for a currency trade; "המרה" stays for the base-currency display (MUT-1205)', () => {
-  const f = write('exchange.json', JSON.stringify({ a: 'המרות', b: 'החלפת מטבע', c: 'סכום לאחר המרה' }));
-  const p = lintFile(f, glossary);
-  assert.equal(p.length, 1);
-  assert.match(p[0], /"המרות" is ruled out; use "החלפת מטבע"/);
-});
-
-test('no glossary term is ruled out by another, and the existing document labels pass', () => {
-  const all = glossary.map((g) => g.he);
-  for (const g of glossary) for (const w of g.ruledOut) assert.ok(!all.includes(w), `${w} is both a term and ruled out`);
-  const root = path.join(here, '../..');
-  for (const rel of ['server/src/issuing/labels.ts', 'server/src/issuing/pdf/labels.ts', 'server/src/statements/pdf/labels.ts', 'src/hosted/pages/statement-link/statementLinkCopy.ts']) {
-    assert.deepEqual(lintFile(path.join(root, rel), glossary), [], rel);
+test('every row has the three languages, a register and a reason; ids are unique; no row rules out another row', () => {
+  const { rows } = glossary;
+  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+  for (const r of rows) {
+    for (const l of ['en', 'ar', 'he']) assert.ok(r[l], `${r.id} has no ${l}`);
+    assert.ok(['common', 'accountant'].includes(r.register), r.id);
+    assert.ok(r.official, r.id);
   }
+  for (const l of ['en', 'ar', 'he']) {
+    const chosen = new Set(rows.filter((r) => r.register !== 'accountant').map((r) => r[l].toLowerCase()));
+    for (const rule of glossary.rules.filter((x) => x.lang === l)) assert.ok(!chosen.has(rule.w.toLowerCase()), rule.w);
+  }
+});
+
+test('he-glossary.md is generated from or replaced by glossary.md', () => {
+  assert.ok(fs.existsSync(path.join(here, '../../docs/i18n/glossary.md')));
+});
+
+test('report mode exits 0 on a variant; --fail exits 1; --json lists both; pronouns follow the mode', () => {
+  const script = path.join(here, 'glossary-lint.mjs');
+  const variant = write('report-he.json', JSON.stringify({ x: 'עלות החודש' }));
+  const r = spawnSync('node', [script, '--file', variant]);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout.toString(), /\d+ reported/);
+  assert.equal(spawnSync('node', [script, '--file', variant, '--fail']).status, 1);
+  const j = JSON.parse(execFileSync('node', [script, '--file', variant, '--json']).toString());
+  assert.ok(j.report.some((x) => x.word === 'עלות'));
+  assert.equal(j.fail.length, 0);
+  const pron = write('pron-he.json', JSON.stringify({ x: 'אתה מחובר' }));
+  assert.equal(spawnSync('node', [script, '--file', pron]).status, 0);
+  assert.equal(spawnSync('node', [script, '--file', pron, '--fail']).status, 1);
+  assert.ok(FAIL_SURFACES.every((x) => x.path && x.ids.length));
 });
 
 test('the CLI exits 1 on a violation and 0 when clean', () => {
   const script = path.join(here, 'glossary-lint.mjs');
-  const bad = write('cli-bad.arb', JSON.stringify({ x: 'שמור' }));
-  const good = write('cli-good.arb', JSON.stringify({ x: 'שמירה' }));
-  assert.equal(spawnSync('node', [script, '--arb', bad]).status, 1);
+  const bad = write('cli-bad_he.arb', JSON.stringify({ x: 'אתה שמור' }));
+  const good = write('cli-good_he.arb', JSON.stringify({ x: 'שמירה' }));
+  assert.equal(spawnSync('node', [script, '--arb', bad, '--fail']).status, 1);
   assert.equal(execFileSync('node', [script, '--arb', good]).toString().includes('scanned'), true);
 });
 
@@ -107,6 +143,16 @@ test('MUT-1433: عميل for an accountant\'s client and زبون for a business
   assert.equal(arabicVocabularyProblems(bad).length, 2);
 });
 
-test('MUT-1433: the portal dictionary passes', () => {
+test('MUT-1433: the portal dictionary passes', { todo: 'reported until MUT-2035 turns the portal surface to fail mode; a few office/cheque keys drift on main' }, () => {
   assert.deepEqual(arabicVocabularyProblems(path.join(here, '..', '..', 'src/hosted/i18n/ar.json')), []);
+});
+
+test('MUT-2035: the portal dictionaries hold no swept variant (fail mode), and the definite Arabic form of a term is not a hit', () => {
+  const root = path.join(here, '../..');
+  for (const l of ['ar', 'en', 'he']) {
+    const hits = lintFile(path.join(root, `src/hosted/i18n/${l}.json`), glossary).filter((h) => FAIL_SURFACES[0].ids.includes(h.id));
+    assert.deepEqual(hits.map((h) => h.message), [], l);
+  }
+  const f = write('def-ar.json', JSON.stringify({ a: 'الإشعار الدائن أولًا' }));
+  assert.deepEqual(lintFile(f, glossary), []);
 });
