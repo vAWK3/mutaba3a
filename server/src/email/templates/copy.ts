@@ -771,7 +771,7 @@ const accountantRequest: Copy<'accountant-request'> = {
     action: { label: newAccount ? 'Create your account to answer' : 'Open the request', href: link },
   }),
   he: ({ officeName, link, expiresOn, newAccount }) => ({
-    subject: `בקשת חיבור מ-${officeName} ב-MTB3A`,
+    subject: `בקשת חיבור מ-${officeName} במתאבעה`,
     preheader: `ניתן לענות עד ${mailDay(expiresOn, 'he')}`,
     headline: `בקשת חיבור מ-${officeName}`,
     intro: [[`ניתן לענות עד ${mailDay(expiresOn, 'he')}.`]],
