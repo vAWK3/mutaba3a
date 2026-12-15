@@ -240,6 +240,8 @@ export async function buildMe(
   oneBusinessIdentityOn = false,
   /** MUT-1988 (SECTION_TOOLS, ADR-562): `section_tools` in features. */
   sectionToolsOn = false,
+  /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in features. */
+  businessTermsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -375,6 +377,7 @@ export async function buildMe(
   // MUT-1853 (ADR-541): tax details required, for everyone at once (after the phone build that reads it is live).
   if (taxDetailsRequiredOn && !features.includes('tax_details_required')) features.push('tax_details_required');
   if (sectionToolsOn && !features.includes('section_tools')) features.push('section_tools');
+  if (businessTermsOn && !features.includes('business_terms')) features.push('business_terms');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
@@ -462,7 +465,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 export const buildMeFor = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'));
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
 function agentAccessView(on: boolean): { on: boolean } | null {

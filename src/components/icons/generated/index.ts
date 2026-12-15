@@ -1,6 +1,7 @@
 export { AccountantIcon } from './AccountantIcon';
 export { AddIcon } from './AddIcon';
 export { AllocationBadgeIcon } from './AllocationBadgeIcon';
+export { AllocationCheckIcon } from './AllocationCheckIcon';
 export { AttachIcon } from './AttachIcon';
 export { BackIcon } from './BackIcon';
 export { BackspaceIcon } from './BackspaceIcon';

@@ -175,6 +175,9 @@ ESLint enforces it (MUT-47, ADR-071).
 
 ---
 
+### Words (MUT-2025, ADR-567)
+Every word a person reads comes from `docs/i18n/glossary.md` / `glossary.json` (ar, en, he). Documents use the Tax Authority's names (Transaction invoice, Tax invoice, Tax invoice/receipt, Credit note; IL pack 1.3.0 prints them, older documents keep theirs). Business profiles read To collect / Collected / To pay; personal profiles keep Owed / Received. `npm run i18n:glossary` (part of `npm run lint`) reports every replaced variant and fails on the swept terms per surface.
+
 ## 4. Feature Map
 
 ### Implemented (v0.0.48)
@@ -424,7 +427,7 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   the OPENFRMT zip for a date range (`GET /v1/issuing/uniform-file`; INI.TXT, BKMVDATA, a printable report). Documents
   only (C100/D110/D120), ISO-8859-8 with Arabic in Hebrew letters; the simulator fixture is in
   `docs/operations/tax-authority/uniform-file/`.
-- MUT-1323 (ADR-542, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
+- MUT-1323 (ADR-618, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
   period download `type=vat-detailed` (the months of one VAT period). Israeli licensed dealers and companies issuing in
   MTB3A; owners (Sharing › Download a period), bookkeepers and accountants (a client book's Download). Built by the pack
   (`jurisdictions/il/pcn874/`, spec and fixture in `docs/operations/tax-authority/pcn874/`); `vatDetailed` on period status
@@ -767,7 +770,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).
-- **Income backing (MUT-2027, ADR-569):** on a business profile each Owed and Received row carries `backing` (its documents with roles BILLS / PROVES_PAYMENT / CREDITS, a state from its money, `overdue`, and what it awaits), derived on read by `server/src/income/amount-backing.ts`; absent on personal profiles and for Malafat keys. `npm --prefix server run report:income-backing -- --org <uuid>` counts it, read-only.
+- **Income backing (MUT-2027, ADR-619):** on a business profile each Owed and Received row carries `backing` (its documents with roles BILLS / PROVES_PAYMENT / CREDITS, a state from its money, `overdue`, and what it awaits), derived on read by `server/src/income/amount-backing.ts`; absent on personal profiles and for Malafat keys. `npm --prefix server run report:income-backing -- --org <uuid>` counts it, read-only.
 - **Not for invoice** is a mark on an Owed or a Received (bulk or If-Match on one), refused while a tax document is linked. It takes the entry out of documents due and out of Invoice income; the income stays in All income and every export.
 - **Take over or link**: a document takes over an untouched recorded Owed or an unallocated captured Received; anything else is issued linked only (`fromEntryMode`).
 - **Books split** on invoicing profiles only: Reports (`invoiceSplit`), the monthly summary, share links, the Excel `invoice_status` column.
@@ -828,7 +831,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-1962 — One business identity (2026-12-13, ADR-554, MUT-1949, epic MUT-566), dark behind `ONE_BUSINESS_IDENTITY`
 - Business details (`profile_tax_identities`) own the legal name, type and printed number; the profile owns its address (`PATCH /v1/profiles` `address`). `issuer_details.legalName/dealerType/vatId/address/city` are a copy every owner write sets in the same transaction (`business-identity/compose.ts`, `applyIssuerCopy`). `PUT /v1/issuer` writes an old client's values through to the owners. The setup read carries `identity` for the Invoicing step's done rows. A change to what prints needs the second step once invoicing is set up. Daily drift count `POST /jobs/v1/business-identity/drift`. Screens: MUT-1964 (portal), MUT-1965 (phone). MUT-1963: `POST /jobs/v1/business-identity/reconcile` settles profiles set up before (dry run by default; Basel's D4 rule; never touches issued documents).
 
-## MUT-1853 — Tax details required (2026-12-12, ADR-541, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
+## MUT-1853 — Tax details required (2026-12-12, ADR-617, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
 - A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
 
 ## MUT-1657 — One settings page per profile (2026-12-10, ADR-499, epic MUT-1404)

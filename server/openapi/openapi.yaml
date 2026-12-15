@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.441.0-mut2027
+  version: 1.439.0-mut2027
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8747,7 +8747,7 @@ components:
         - overdue
         - documents
         - awaiting
-      description: "MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027."
+      description: "MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027."
     CorrectAgreementRequest:
       type: object
       properties:

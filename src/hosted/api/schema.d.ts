@@ -66800,7 +66800,7 @@ export interface components {
          * @enum {string}
          */
         MadeIn: "MALAFAT" | "MTB3A";
-        /** @description MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027. */
+        /** @description MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027. */
         IncomeBacking: {
             /**
              * @description From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.

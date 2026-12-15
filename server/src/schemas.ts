@@ -4590,7 +4590,7 @@ export const IncomeBackingSchema = z
       .openapi({ description: 'The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out.' }),
     awaiting: z.enum(INCOME_AWAITING).nullable().openapi({ description: 'What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.' }),
   })
-  .openapi('IncomeBacking', { description: 'MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027.' });
+  .openapi('IncomeBacking', { description: 'MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027.' });
 
 export const ReceivableSchema = z
   .object({

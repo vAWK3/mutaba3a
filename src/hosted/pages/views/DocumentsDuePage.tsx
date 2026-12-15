@@ -10,9 +10,12 @@ import { WaysToAttach } from '../../components/documentFirst/WaysToAttach';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { issueStartForDue } from './issueStartForDue';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
+import { HeldItemsPanel } from '../../components/HeldItemsPanel';
+import { PendingIcon } from '../../../components/icons/generated';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { useDocumentsDue, useIssueDue, useMarkNotForInvoice, type DueView } from '../../data/documentsDueQueries';
+import { refreshAfterDue, useDocumentsDue, useIssueDue, useMarkNotForInvoice, type DueView } from '../../data/documentsDueQueries';
+import { useQueryClient } from '@tanstack/react-query';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory } from '../../data/queries';
 import { useUpdateCustomer } from '../../data/customerQueries';
@@ -40,6 +43,8 @@ export const OLDER_THAN_MONTHS = [0, 1, 3, 6, 12] as const;
 type Group = { customerId: string | null; items: DueItem[] };
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
 const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind, id: item.entry.id });
+/** MUT-2004: an item the Tax Authority holds waits for the accountant; Issue all skips it (MUT-864: the held panel walks it). */
+const isHeld = (item: DueItem) => !!item.hold;
 
 /** MUT-1413: Income's To issue view; the header and the view chips are Income's. */
 export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
@@ -53,6 +58,9 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const [groupConfirm, setGroupConfirm] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [attach, setAttach] = useState<ExternalEntry | null>(null);
+  // MUT-864 (Basel's pick C): the held panel, open on one client's held items at `at`.
+  const [heldPanel, setHeldPanel] = useState<{ gid: string; at: number } | null>(null);
+  const queryClient = useQueryClient();
   // MUT-1652 (MUT-1650 D9, amends ADR-457): while the profile issues its invoices in another system this view is To attach:
   // the same list, each item an invoice made there still to attach (`action: ATTACH`). No issuing, so no setup is read.
   const elsewhere = issuesElsewhere(profile);
@@ -132,7 +140,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   };
 
   const runIssueAll = (g: Group) => {
-    const items = g.items.filter((i) => i.issuable).map(refOf);
+    const items = g.items.filter((i) => i.issuable && !isHeld(i)).map(refOf);
     issueAll.mutate(
       { customerId: g.customerId, items },
       {
@@ -144,6 +152,12 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           // Only a refusal is red; one that waits in To issue is a next step (Basel 2026-12-14).
           const refused = result.results.some((r) => r.status === 'refused');
           toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: refused ? 'error' : 'info' });
+          // MUT-864: what the Tax Authority held opens the panel, one by one.
+          const held = result.results.filter((r) => r.status === 'held').length;
+          if (held) {
+            setHeldPanel({ gid: g.customerId ?? 'none', at: 0 });
+            void trackPortal('issue_held_panel_opened', { via: 'issue_all', count: held });
+          }
         },
         onError: (error) => {
           setGroupConfirm(null);
@@ -156,6 +170,25 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   };
 
   const openIssue = (item: DueItem) => setDrawer(issueStartForDue(item, t));
+
+  const heldOf = (g: Group) => g.items.filter(isHeld);
+  const openHeld = (g: Group, at: number, via: 'chip' | 'row') => {
+    setHeldPanel({ gid: g.customerId ?? 'none', at });
+    void trackPortal('issue_held_panel_opened', { via, count: heldOf(g).length });
+  };
+  // The accountant approved: send the item again with its hold's key (MUT-2004); the answer is the toast.
+  const issueApproved = (g: Group, item: DueItem): Promise<boolean> =>
+    issueAll
+      .mutateAsync({ customerId: g.customerId, items: [{ ...refOf(item), heldKey: item.hold!.heldKey }] })
+      .then((result) => {
+        toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: result.issued > 0 ? 'info' : 'error' });
+        return result.issued > 0;
+      })
+      .catch((error: unknown) => {
+        if (isTwoFactorRefusal(error)) toast(t('hosted.twoFactor.issuing.title'), { action: { label: t('hosted.twoFactor.issuing.setUp'), onAction: accountDrawers.openTwoFactor } });
+        else toast(t('hosted.documentsDue.issueFailed'));
+        return false;
+      });
 
   const openAttach = (item: DueItem) =>
     setAttach({ kind: item.entry.kind === 'owed' ? 'OWED' : 'RECEIVED', id: item.entry.id, client: nameOf(item.customerId), amount: item.amount, currency: item.currency as Currency });
@@ -227,7 +260,8 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
       ) : (
         groups.map((g) => {
           const gKey = g.customerId ?? 'none';
-          const issuable = g.items.filter((i) => i.issuable).length;
+          const issuable = g.items.filter((i) => i.issuable && !isHeld(i)).length;
+          const held = heldOf(g);
           const allOn = g.items.every((i) => selected.has(keyOf(i.entry)));
           return (
             <section key={gKey} className="hp-due-group" aria-label={nameOf(g.customerId)} data-testid={`due-group-${gKey}`}>
@@ -235,6 +269,12 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                 {writable && <input type="checkbox" className="hp-due-check" checked={allOn} onChange={(e) => toggleGroup(g, e.target.checked)} aria-label={t('hosted.documentsDue.selectGroup', { client: nameOf(g.customerId) })} />}
                 <h3 dir="auto">{nameOf(g.customerId)}</h3>
                 {view === 'to-issue' && !elsewhere && missingNumber(g) && <Badge variant="neutral">{t('hosted.documentsDue.needsNumber')}</Badge>}
+                {view === 'to-issue' && held.length > 0 && (
+                  <button type="button" className="hp-held-chip press" onClick={() => openHeld(g, 0, 'chip')} data-testid={`due-held-chip-${gKey}`}>
+                    <PendingIcon className="hp-held-chip-icon" />
+                    {t('hosted.documentsDue.held.chip', { count: held.length })}
+                  </button>
+                )}
                 {writable && !elsewhere && view === 'to-issue' && issuable > 0 && groupConfirm !== gKey && (
                   <Button size="sm" onClick={() => setGroupConfirm(gKey)} data-testid={`due-issue-all-${gKey}`}>
                     {issuable < g.items.length ? `${t('hosted.documentsDue.issueAll')} · ${issuable}` : t('hosted.documentsDue.issueAll')}
@@ -279,6 +319,11 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                               {t('hosted.documentsDue.notForInvoice')}
                             </button>
                           </>
+                        ) : item.hold ? (
+                          <button type="button" className="hp-link-button hp-held-row press" onClick={() => openHeld(g, Math.max(0, heldOf(g).indexOf(item)), 'row')} data-testid={`due-held-${item.entry.id}`}>
+                            <PendingIcon className="hp-held-chip-icon" />
+                            {t('hosted.documentsDue.held.title')}
+                          </button>
                         ) : item.issuable ? (
                           <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-issue-${item.entry.id}`}>
                             {t('hosted.documentsDue.issue')}
@@ -342,6 +387,28 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           }}
         />
       )}
+      {heldPanel &&
+        (() => {
+          const g = groups.find((x) => (x.customerId ?? 'none') === heldPanel.gid);
+          const items = g ? heldOf(g) : [];
+          if (!g || items.length === 0) return null;
+          return (
+            <HeldItemsPanel
+              profileId={profile.id}
+              items={items}
+              clientName={nameOf(g.customerId)}
+              at={heldPanel.at}
+              onAt={(at) => setHeldPanel({ ...heldPanel, at })}
+              onClose={() => setHeldPanel(null)}
+              onManual={(item) => {
+                setHeldPanel(null);
+                openIssue(item);
+              }}
+              onIssueWithout={(item) => issueApproved(g, item)}
+              onCancelled={() => refreshAfterDue(queryClient, profile.id)}
+            />
+          );
+        })()}
       {attach && <AttachExternalInvoiceDrawer profile={profile} entry={attach} existing={[]} onClose={() => setAttach(null)} />}
     </section>
   );

@@ -1233,6 +1233,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2035 (ADR-567): business profiles' state words; off = every profile keeps today's words.
+        dynamic "env" {
+          for_each = var.business_terms ? { BUSINESS_TERMS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1988 (ADR-562): the phone's section tools; off = nothing changes. On with the phone build that has them.
         dynamic "env" {
           for_each = var.section_tools ? { SECTION_TOOLS = "true" } : {}

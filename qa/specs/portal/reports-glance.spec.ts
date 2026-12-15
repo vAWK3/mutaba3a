@@ -54,7 +54,7 @@ test('A business and a personal profile read as two rows, then kept and owed', {
     await expect(rows(page).nth(0)).toHaveAccessibleName('Nal Software, net +₪9,040');
     await expect(rows(page).nth(1)).toHaveAccessibleName('Personal, spent ₪6,350');
     await expect(page.getByRole('region', { name: 'Kept' }).locator('.sr-only')).toHaveText('₪2,690');
-    await expect(page.getByText('Still owed to you')).toBeVisible();
+    await expect(page.getByText('Owed to you')).toBeVisible();
     await expect(page.getByText('2 overdue')).toBeVisible();
     // D4: this month is the server's pick, asked with no dates
     expect(api.last('GET', /^\/v1\/summaries\/verdict$/)?.query.toString()).toBe('');

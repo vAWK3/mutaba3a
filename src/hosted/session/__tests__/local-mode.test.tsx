@@ -653,7 +653,7 @@ describe('Your data (D2)', () => {
 
     expect(backend.readRecordsFile).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ labels: { noClient: 'No client', defaultBusiness: 'My business' }, locale: 'en' }));
     expect(within(confirm).getByTestId('carry-over-counts')).toHaveTextContent('Clients3');
-    expect(within(confirm).getByTestId('carry-over-not-carried')).toHaveTextContent('Your saved vendor list');
+    expect(within(confirm).getByTestId('carry-over-not-carried')).toHaveTextContent('Your saved supplier list');
   });
 
   it('says a file from an account is an export, and from when (MUT-325)', async () => {

@@ -94,12 +94,12 @@ describe('ReceiptSelectionBar', () => {
 
   it('closed, it is hidden from the page and from the keyboard', () => {
     inLanguage('en', <ReceiptSelectionBar {...barProps({ open: false })} />);
-    expect(screen.queryByRole('region', { name: 'Selected receipts' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Selected documents' })).toBeNull();
   });
 
   it('Arabic: the plural forms and the words', () => {
     inLanguage('ar', <ReceiptSelectionBar {...barProps({ count: 2 })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('إيصالان محدّدان');
+    expect(screen.getByRole('status')).toHaveTextContent('مستندان محدّدان');
     expect(screen.getByRole('button', { name: 'تحميل (zip)' })).toBeInTheDocument();
   });
 });
@@ -115,14 +115,14 @@ describe('ReceiptsTable selection', () => {
     inLanguage('en', <ReceiptsTable profileId="p" items={rows} sort={undefined} onSort={vi.fn()} onOpen={vi.fn()} pathOf={(i) => `/r/${i.id}`} select={select} />);
     expect(screen.getByRole('checkbox', { name: 'Select one.jpg' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Select two.jpg' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Select the receipts shown' })).toHaveAttribute('aria-checked', 'mixed');
+    expect(screen.getByRole('checkbox', { name: 'Select the documents shown' })).toHaveAttribute('aria-checked', 'mixed');
     const user = userEvent.setup();
     await user.click(screen.getByRole('checkbox', { name: 'Select two.jpg' }));
     expect(select.onPick).toHaveBeenCalledWith('b', false);
     await user.keyboard('{Shift>}');
     await user.click(screen.getByRole('checkbox', { name: 'Select two.jpg' }));
     expect(select.onPick).toHaveBeenLastCalledWith('b', true);
-    await user.click(screen.getByRole('checkbox', { name: 'Select the receipts shown' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select the documents shown' }));
     expect(select.onPickLoaded).toHaveBeenCalled();
   });
 

@@ -12,6 +12,7 @@ import { HostedShell } from '../shell/HostedShell';
 import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
+import { BusinessTermsOverlay } from '../i18n/BusinessTerms';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
@@ -249,21 +250,23 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   if (showsBlocked) return null;
   return (
     <ProfileProvider profile={profile}>
-      <HostedShell profile={profile}>
-        <LostAccessBanner />
-        {/* Keyed so a switch remounts the views: no state or figure carries across profiles. */}
-        <Fragment key={profile.id}>
-          {locked ? (
-            <LockedScreen profile={profile} />
-          ) : (
-            // MUT-648: the save toast's Issue offer outlives the page that saved (IssueOfferProvider).
-            <IssueOfferProvider profile={profile}>
-              <LapseBanner profile={profile} />
-              <Outlet />
-            </IssueOfferProvider>
-          )}
-        </Fragment>
-      </HostedShell>
+      <BusinessTermsOverlay profile={profile}>
+        <HostedShell profile={profile}>
+          <LostAccessBanner />
+          {/* Keyed so a switch remounts the views: no state or figure carries across profiles. */}
+          <Fragment key={profile.id}>
+            {locked ? (
+              <LockedScreen profile={profile} />
+            ) : (
+              // MUT-648: the save toast's Issue offer outlives the page that saved (IssueOfferProvider).
+              <IssueOfferProvider profile={profile}>
+                <LapseBanner profile={profile} />
+                <Outlet />
+              </IssueOfferProvider>
+            )}
+          </Fragment>
+        </HostedShell>
+      </BusinessTermsOverlay>
     </ProfileProvider>
   );
 }
