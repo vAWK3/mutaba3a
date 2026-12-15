@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { expenseBackingFor } from '../expenses/backing-load.js';
 import { chequeFromBody, chequeOf, type ChequeBody } from '../cheques/service.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -212,8 +213,8 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         },
         { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null },
       );
-      const receiptIds = await store.bills.receiptIdsOf(organization.id, page.items.map((b) => b.id));
-      return c.json({ items: page.items.map((b) => serializeBill(b, today, receiptIds.get(b.id) ?? [])), nextCursor: page.nextCursor ? encodeBillCursor(page.nextCursor) : null }, 200);
+      const [receiptIds, backing] = await Promise.all([store.bills.receiptIdsOf(organization.id, page.items.map((b) => b.id)), expenseBackingFor(store, organization, { bills: page.items })]);
+      return c.json({ items: page.items.map((b) => ({ ...serializeBill(b, today, receiptIds.get(b.id) ?? []), ...backing.bill(b) })), nextCursor: page.nextCursor ? encodeBillCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -263,7 +264,8 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
       const [receipts, allocations] = await Promise.all([store.bills.receipts(organization.id, bill.id), store.bills.allocationsOfBill(organization.id, bill.id)]);
-      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}) }, 200);
+      const backing = await expenseBackingFor(store, organization, { bills: [bill] });
+      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), ...backing.bill(bill), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}) }, 200);
     },
   );
 

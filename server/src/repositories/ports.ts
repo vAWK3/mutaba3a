@@ -7061,6 +7061,14 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
 export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 
+/** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
+export interface ReceiptKindRow {
+  id: string;
+  expenseId: string | null;
+  billId: string | null;
+  kind: ReceiptDocumentKind | null;
+}
+
 /** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill or a credit note (MUT-1799). */
 export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
   if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
@@ -7363,6 +7371,11 @@ export interface ExpenseReceiptRepository {
    * Expenses with none are absent. `kind` is null for a receipt not read.
    */
   firstReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<Map<string, { id: string; kind: ReceiptDocumentKind | null }>>;
+  /**
+   * MUT-2029: the READY, live receipts filed to these expenses and bills, with their kind (null = not read), in one read,
+   * oldest upload first. Each row names its expense or its bill.
+   */
+  kindsOf(organizationId: string, owners: { expenseIds: readonly string[]; billIds: readonly string[] }): Promise<ReceiptKindRow[]>;
   /**
    * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.

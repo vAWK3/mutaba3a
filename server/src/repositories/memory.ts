@@ -1,4 +1,5 @@
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
+import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -7563,6 +7564,14 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort(compareByCreatedAtThenId)
         .map((r): PeriodReceiptRecord => ({ id: r.id, expenseId: r.expenseId, mimeType: r.mimeType, sizeBytes: r.sizeBytes, storageKey: r.storageKey, createdAt: r.createdAt, ...(r.scanStatus !== undefined ? { scanStatus: r.scanStatus } : {}), ...(r.objectGeneration !== undefined ? { objectGeneration: r.objectGeneration } : {}) }));
     },
+    kindsOf: async (organizationId, owners) => {
+      const expenses = new Set(owners.expenseIds);
+      const bills = new Set(owners.billIds);
+      return [...this.expReceipts.values()]
+        .filter((r) => r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt && ((r.expenseId !== null && expenses.has(r.expenseId)) || (!!r.billId && bills.has(r.billId))))
+        .sort(compareByCreatedAtThenId)
+        .map((r) => ({ id: r.id, expenseId: r.expenseId, billId: r.billId ?? null, kind: r.documentKind ?? null }));
+    },
     firstReadyByExpenseIds: async (organizationId, expenseIds) => {
       const wanted = new Set(expenseIds);
       return pickFirstReceipts(
@@ -9657,7 +9666,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** ExpenseFilter `withReceipt` (Prisma: `receipts: { some: READY_RECEIPT }`): a READY receipt on the expense, not deleted. */
   /** MUT-1421: Needs receipt's own question: a ready receipt that is proof of payment. A BILL (חשבון עסקה) never is. */
   private hasProofReceipt(expenseId: string): boolean {
-    for (const r of this.expReceipts.values()) if (r.expenseId === expenseId && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt && r.documentKind !== 'BILL' && r.documentKind !== 'CREDIT_NOTE') return true;
+    for (const r of this.expReceipts.values()) if (r.expenseId === expenseId && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt && isProofKind(r.documentKind)) return true;
     return false;
   }
 
