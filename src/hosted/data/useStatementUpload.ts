@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useNavigate } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import { useToast } from '../components/Toast';
@@ -53,6 +54,7 @@ export function useStatementUpload(profileId: string) {
     for (const file of accepted) {
       try {
         const read = await upload.mutateAsync(file);
+        markQuickEntrySaved();
         first ??= read.id;
       } catch (error) {
         const limit = planLimitOf(error);

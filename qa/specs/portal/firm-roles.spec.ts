@@ -26,7 +26,10 @@ test("A firm submitter's portal is their Expenses", { tag: '@portal.firm-roles.s
     await expect(pill.getByRole('link')).toHaveText(['Expenses']);
     // MUT-1661: Reports is the More menu's first row for every role; a submitter gets nothing else
     await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem')).toHaveText(['Reports']);
+    await expect(page.getByRole('menu', { name: 'Special features' }).locator('.hp-special-row')).toHaveText(['Reports']);
+    // MUT-1935: of the Add tiles a submitter has Expense (and Cheque out where cheques are on), never Issue a document
+    await expect(page.locator('.hp-special-tile', { hasText: 'Expense' })).toBeVisible();
+    await expect(page.locator('.hp-special-tile', { hasText: 'Issue a document' })).toHaveCount(0);
   });
 });
 

@@ -357,6 +357,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.169.0': '7aaa791948109fc7474cc884b2404a540566cae361632c886100a2aa0feceafd',
   // MUT-1575 (epic MUT-989, ADR-628): payroll_payslip_read, payroll_salary_expense_confirmed and the payslip-filed events.
   '2.170.0': '8b4ee2a30dba029112ba3b4f86a3268be9c56f05b4661e7dc3395a0a08c21a43',
+  // MUT-1935 (epic MUT-1928): more_item_opened.item describes the portal's allocation_check tile.
+  '2.171.0': '38edf75711001358c2bd664b8772d899c444034f1327308d5e71f052a006b46a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

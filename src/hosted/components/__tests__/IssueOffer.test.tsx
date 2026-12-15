@@ -6,7 +6,7 @@ import type { IssueStart } from '../IssueDocumentDrawer';
 import { IssueOfferProvider, useOfferIssue } from '../IssueOffer';
 
 const navigate = vi.hoisted(() => vi.fn());
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, useSearch: () => ({}) }));
 vi.mock('../IssueDocumentDrawer', () => ({
   IssueDocumentDrawer: ({ start, onClose, onIssued }: { start: IssueStart; onClose: () => void; onIssued: (doc: { id: string }) => void }) => (
     <div role="dialog" aria-label="Issue a document" data-doc-type={start.docType}>

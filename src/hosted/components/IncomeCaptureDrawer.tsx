@@ -1,4 +1,5 @@
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
+import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -260,6 +261,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         });
         if (held.outcome === 'undone') return;
         attempt.succeeded();
+        markQuickEntrySaved();
         trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
         // MUT-1825: one receipt for the n cheques (MUT-1481's `fromEntry {kind: 'bundle'}`), offered with the toast like any document.
         const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
@@ -308,6 +310,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       if (held.outcome === 'undone') return;
       const saved = held.value;
       attempt.succeeded();
+      markQuickEntrySaved();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
       if (single) trackChequesSaved(drafts, 'income', values.occurredOn);
       void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(body.pricesIncludeVat !== undefined ? { vat_mode: body.pricesIncludeVat ? 'included' : 'plus_vat' } : {}), ...(values.kind === 'received' ? { method: values.method.toLowerCase(), ...nextStateOf(saved.next) } : {}) });

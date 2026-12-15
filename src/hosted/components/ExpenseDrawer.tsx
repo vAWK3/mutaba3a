@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useQueryClient } from '@tanstack/react-query';
 import { CaptureSourceBadge } from './CaptureSourceBadge';
 import { Badge } from '../../components/ui/Badge';
@@ -348,6 +349,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         if (held.outcome === 'undone') return;
         const created = held.value;
         attempt.succeeded();
+        markQuickEntrySaved();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
         void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
         if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
