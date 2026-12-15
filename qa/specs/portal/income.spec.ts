@@ -685,11 +685,21 @@ test('Add income for a client that isn\'t there yet, with Add client in the pick
     await expect(drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ })).toBeVisible();
   });
 
-  await step('Choose Add client: Ramallah Bakery, type 900, and save', async () => {
+  await step('Choose Add client: Ramallah Bakery: the full Add client form opens with the name, and nothing is created yet', async () => {
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    const form = page.getByRole('dialog', { name: 'Add a client' });
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel('Name')).toHaveValue('Ramallah Bakery');
+    expect(api.last('POST', /^\/v1\/customers$/)).toBeUndefined();
+  });
+
+  await step('Save the form: the client is created with its type, picked in the drawer with the draft kept; type 900 and save', async () => {
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add a client' })).toHaveCount(0);
     await expect(drawer.getByLabel('Client')).toHaveValue('Ramallah Bakery');
+    await expect(drawer.getByRole('radio', { name: 'Owed' })).toBeChecked();
     const created = api.last('POST', /^\/v1\/customers$/);
-    expect(created?.body).toEqual({ name: 'Ramallah Bakery' });
+    expect(created?.body).toMatchObject({ name: 'Ramallah Bakery', kind: 'PERSON' });
     expect(created?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
     expect(created?.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
     await drawer.getByLabel('Amount').fill('900');

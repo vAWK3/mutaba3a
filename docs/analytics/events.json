@@ -1,5 +1,5 @@
 {
-  "version": "2.159.0",
+  "version": "2.160.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1852,7 +1852,7 @@
         "has_contact": { "type": "boolean", "description": "Whether a business has a contact person." },
         "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." },
         "number_added": { "type": "boolean", "description": "MUT-1853 (contract 2.140.0): this save gave the customer a number it did not have. Absent from older senders." },
-        "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only)." },
+        "where": { "type": "enum", "values": ["issue_panel", "add_client", "details", "edit_sheet", "issue_all", "picker"], "description": "MUT-1853: where it was saved: issue_panel = the issue flow's inline client panel; add_client = the Add client drawer; details = the client's Details card; edit_sheet = the phone's edit sheet; issue_all = the number field of an Issue all confirm (portal only); picker = MUT-1969 (contract 2.160.0): the full Add client form opened from a client picker in the income, expense or cheque drawer or sheet." },
         "foreign": { "type": "boolean", "description": "MUT-1866 (contract 2.139.0): the client is abroad (a country other than the profile's). Never the country." },
         "opened_from": { "type": "enum", "values": ["new", "fix", "allocation_line"], "description": "MUT-1951 (contract 2.152.0): with where = issue_panel, what opened the issue flow's client form: new = adding a client, fix = a business client missing its number on a tax document, allocation_line = the no-allocation line's Add number. Absent elsewhere and from older senders." }
       }
