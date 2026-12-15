@@ -197,13 +197,16 @@ export interface IssuedDocumentsQuery {
   from?: string;
   to?: string;
   state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
+  /** MUT-1975: with docType QUOTE, only quotes in this state. */
+  quoteState?: 'open' | 'partly' | 'converted' | 'expired' | 'cancelled';
   notSent?: 'true';
   q?: string;
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
   cursor?: string | null;
 }
 const countsQuery = (query: IssuedDocumentsQuery) => {
-  const { state, sort, cursor, ...rest } = query;
+  const { state, sort, cursor, quoteState, ...rest } = query;
+  void quoteState;
   void state;
   void sort;
   void cursor;
@@ -1368,6 +1371,9 @@ export const api = {
   /** Undo of a delete: the note returns as it was. */
   restoreDocumentNote: (profileId: string, documentId: string, noteId: string) =>
     request<IssuedDocumentNote>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes/${encodeURIComponent(noteId)}/restore`, { profileId }),
+  /** MUT-1975 (ADR-568): what converting a quote into `docType` would cover and the lines it starts with; writes nothing. */
+  convertStart: (profileId: string, quoteId: string, query: { docType: IssuedDocType; mode: 'FULL' | 'PERCENT' | 'AMOUNT'; percent?: string; amount?: string }, signal?: AbortSignal) =>
+    request<Schemas['QuoteConvertStartAnswer']>('GET', `/v1/issued-documents/${encodeURIComponent(quoteId)}/convert-start`, { profileId, query, signal }),
   /** The totals a document would have; nothing is written and no number is taken. */
   previewDocument: (profileId: string, body: IssueDocumentRequest, signal?: AbortSignal) =>
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),

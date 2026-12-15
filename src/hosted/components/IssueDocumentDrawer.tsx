@@ -5,10 +5,10 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { BackIcon, ErrorIcon, InfoIcon, OfflineIcon, PendingIcon } from '../../components/icons/generated';
+import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SwapHorizontalIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
-import { ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
+import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
 import { approvedHoldFor, useCancelHold, useOwnHolds } from '../data/allocationHolds';
 import { accountantOptions, helpTargets } from '../data/issueHelp';
 import { useConversationsOn, useProfileConversations } from '../conversations/useConversations';
@@ -17,7 +17,7 @@ import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBan
 import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
-import { issuedKey, openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
+import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
@@ -47,7 +47,8 @@ import { profilePagePath } from '../shell/youRoutes';
 import { firstFix, isManagedInMalafat } from '../data/malafatFirm';
 import { useProjectDirectory } from '../data/queries';
 import { allocationDigits } from './expenseForm/useHostedExpenseForm';
-import { minorDigitsToDecimal } from '../lib/receiptSuggestion';
+import { isoExponent, minorDigitsToDecimal } from '../lib/receiptSuggestion';
+import { QUOTE_NOTE_MAX, QUOTE_VALID_DAYS, addDays, conversionProps, quoteIssuable, quoteTargetsOf, quotesOn, shareOf, startLinesOf, validDaysBucket, validUntilError, type QuoteOutcome, type QuoteSource, type ShareInput } from '../data/quotes';
 import { ManualAllocationPanel } from './ManualAllocationPanel';
 import { Drawer } from './Drawer';
 import { Skeleton } from './QueryView';
@@ -94,6 +95,13 @@ export interface IssueStart {
   currency?: string;
   /** MUT-1868: a credit note: the number of the tax invoice whose rate it keeps. */
   originalNumber?: string;
+  /**
+   * MUT-1975 (ADR-568): convert this quote. The client and the currency are the quote's (locked); the type is one of the
+   * rules' `quoteTargets`; the lines start from `convert-start` for the share chosen, and stay editable.
+   */
+  quote?: QuoteSource;
+  /** MUT-1975: a quote's valid-until as days after its date (a similar quote keeps the original's). */
+  validDays?: number;
 }
 
 /** MUT-1967: the drawer's second view: what opened it, the client it updates (null creates one), and the new client's start. */
@@ -129,8 +137,11 @@ export function IssueDocumentDrawer(props: { profile: HostedProfile; start?: Iss
   const { t } = useLanguage();
   const setup = useIssuingSetup(props.profile.id);
   const issuer = useIssuer(props.profile.id);
+  // MUT-1975: a conversion's first type is the rules' first quote target, so it waits for the rules too.
+  const rules = useIssuingRules(props.profile.id);
+  const waitsForRules = !!props.start?.quote && rules.data === undefined && !rules.error;
   // Review fix: the form starts from the issuer (dealer type, VAT pricing, language), so it waits for it.
-  if (!setup.data || issuer.data === undefined) {
+  if (!setup.data || issuer.data === undefined || waitsForRules) {
     return (
       <Drawer title={t('hosted.issue.title')} onClose={props.onClose} closeLabel={t('common.close')}>
         <Skeleton />
@@ -157,6 +168,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
   const currency = (start.currency ?? 'ILS') as Currency;
   const foreign = currency !== 'ILS';
+  // MUT-1975 (ADR-568): converting a quote: its targets come from the rules for this business type, never a list of ours.
+  const quote = start.quote ?? null;
+  const targets = quote ? quoteTargetsOf(rules.data, issuer.data?.dealerType) : [];
+  const exponent = isoExponent(currency) ?? 2;
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
   // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
@@ -175,7 +190,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     if (matterId && matters.data?.get(matterId)?.customerId !== id) setMatterId('');
   };
   useMalafatReturn(profile.id, managed);
-  const [docType, setDocType] = useState<IssuedDocType>(start.docType ?? (exempt ? 'RECEIPT' : 'TAX_INVOICE'));
+  const [docType, setDocType] = useState<IssuedDocType>(start.docType ?? (quote && targets[0] ? targets[0] : exempt ? 'RECEIPT' : 'TAX_INVOICE'));
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
@@ -187,6 +202,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [receivedOn, setReceivedOn] = useState(today);
   const [notes, setNotes] = useState('');
   const [tried, setTried] = useState(false);
+  // MUT-1975: the share converted, why the lines differ (when they do), and a quote's valid-until (+30 days until typed).
+  const [shareInput, setShareInput] = useState<ShareInput>({ mode: 'FULL', percent: '', amount: '' });
+  const [outcome, setOutcome] = useState<QuoteOutcome | null>(null);
+  const [outcomeNote, setOutcomeNote] = useState('');
+  const [validOverride, setValidOverride] = useState<string | null>(null);
+  // The lines the conversion started with (what "changed" is measured against), the start they came from, and its document discount.
+  const [startLines, setStartLines] = useState<Line[] | null>(null);
+  const [appliedStart, setAppliedStart] = useState<string | null>(null);
+  const [docDiscount, setDocDiscount] = useState<string | null>(null);
+  const [quoteReloaded, setQuoteReloaded] = useState(false);
   // MUT-711: the allocation number requested by hand, when MTB3A can't request it.
   const [allocationInput, setAllocationInput] = useState('');
   // MUT-1952: «Enter a number by hand» on an allocation refusal: the manual panel shows although MTB3A could request the number.
@@ -208,6 +233,24 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-660 (N1): money received with no client takes its invoice-receipt with no client (linked to the entry).
   const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
   const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
+
+  // MUT-1975: a quote stands until its valid-until; a conversion starts from the server's lines for the type and share.
+  const isQuote = docType === 'QUOTE';
+  const validUntil = validOverride ?? addDays(documentDate, start.validDays ?? QUOTE_VALID_DAYS);
+  const validInvalid = isQuote && validUntilError(documentDate, validUntil);
+  const share = quote ? shareOf(shareInput, exponent) : null;
+  const convertStart = useConvertStart(profile.id, quote?.id ?? null, docType, share);
+  const startKey = convertStart.data ? `${docType}|${JSON.stringify(share)}|${convertStart.dataUpdatedAt}` : null;
+  if (quote && convertStart.data && startKey !== appliedStart) {
+    const next = startLinesOf(convertStart.data.start);
+    setAppliedStart(startKey);
+    setStartLines(next);
+    setLines(next);
+    setOpenLine(null);
+    setVatIncluded(convertStart.data.start.pricesIncludeVat);
+    setDocDiscount(/[1-9]/.test(convertStart.data.start.discount) ? convertStart.data.start.discount : null);
+  }
+  const startReady = !quote || (share !== null && startKey !== null && startKey === appliedStart && !convertStart.isFetching);
 
   // MUT-1868 (ux E4-E6, F4): the client's country, the VAT treatment and the person's own rate.
   const home = homeCountryOf(rules.data);
@@ -253,7 +296,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
   const linesValid = lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
-    linesValid && (!needsCustomer || customerId) && !asksCountry
+    linesValid && (!needsCustomer || customerId) && !asksCountry && startReady && !validInvalid
       ? {
           docType,
           documentDate,
@@ -270,6 +313,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           // A Received this document takes over already says how the money came in.
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
+          ...(isQuote ? { validUntil } : {}),
+          // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
+          ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
+          ...(quote && docDiscount ? { discount: docDiscount } : {}),
           pricesIncludeVat,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
           lines: lines.map((l) => ({
@@ -322,7 +369,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     setIssuedFor(serialized);
     issue.reset();
   }
-  const refusal = issue.error ?? preview.error;
+  // MUT-1975: the convert start's refusals (fully converted, cancelled, the share) count as the draft's own.
+  const refusal = issue.error ?? preview.error ?? (quote ? convertStart.error : null);
+  const previewQuote = quote ? (preview.data?.fromQuote ?? null) : null;
+  // A share, valid-until or outcome refusal marks its field; QUOTE_CHANGED has reloaded the lines and says so above them.
+  const fieldCode = refusal instanceof ApiError && [...FIELD_CODES, 'QUOTE_CHANGED'].includes(issueRefusalCodeOf(refusal) as never) ? issueRefusalCodeOf(refusal) : null;
+  const outcomeAsked = quote !== null && (previewQuote?.amended === true || fieldCode === 'CONVERT_OUTCOME_REQUIRED');
+  const withOutcome = (b: IssueDocumentRequest): IssueDocumentRequest =>
+    b.fromQuote && outcomeAsked && outcome ? { ...b, fromQuote: { ...b.fromQuote, outcome, ...(outcomeNote.trim() ? { note: outcomeNote.trim() } : {}) } } : b;
   // MUT-731 (wireframe 2): Starter's 3 documents a month. Known before the person types (the month's usage), so the
   // drawer opens with the notice in the banner slot, its fields dimmed, and Upgrade to Solo in Issue's place; the
   // server's PLAN_LIMIT shows the same notice if it races. A receipt paying an issued document is never refused.
@@ -332,7 +386,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // server's first refusal carries it too. Continue records it and sends the held invoice again.
   const paid = usePlanUsage();
   const paidUsage = paid.usage && paid.usage.plan !== 'starter' ? paid.usage : null;
-  const knownGift = start.appliesToDocumentId && docType === 'RECEIPT' ? null : giftBeforeTyping(paidUsage, 'documents');
+  // MUT-1975 (D-B3): a quote is never capped, so it never meets the gift either.
+  const knownGift = (start.appliesToDocumentId && docType === 'RECEIPT') || isQuote ? null : giftBeforeTyping(paidUsage, 'documents');
   const planLimit = planLimitOf(issue.error) ?? knownLimit ?? knownGift;
   const acceptGift = useAcceptGift(profile.id);
   const held = useRef<IssueDocumentRequest | null>(null);
@@ -467,8 +522,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       if (!body) return;
     }
     if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || (needsMatter && !matterId)) return;
+    // MUT-1975: lines that differ from the conversion's start say why (Negotiated or Counter-offer) before Issue.
+    if (outcomeAsked && !outcome) return;
     if (taxFixer && !(await taxCard.save())) return;
-    let chosen = withPaidPart(body);
+    let chosen = withOutcome(withPaidPart(body));
     const writesAccount = lineShown && ((transferChoice.kind === 'other' && transferChoice.printNext) || (transferChoice.kind === 'added' && transferChoice.saveNext));
     if (writesAccount) {
       try {
@@ -486,6 +543,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const send = (sent: IssueDocumentRequest, via?: 'continue') => {
     held.current = sent;
     setIssuedFor(serialized);
+    setQuoteReloaded(false);
     issue.mutate(
       { body: sent, key: attempt.keyFor(sent) },
       {
@@ -498,6 +556,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
             // MUT-1868 (contract 2.138.0/2.139.0): only where foreign currencies are on; never the currency, the rate or an amount.
             ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
+            // MUT-1975 (contract 2.161.0): buckets and codes only, never the note, a number or an amount.
+            ...(doc.docType === 'QUOTE' && doc.validUntil ? { valid_days: validDaysBucket(doc.documentDate, doc.validUntil) } : {}),
+            ...(quote && sent.fromQuote
+              ? conversionProps(quote, sent.fromQuote.share.mode, previewQuote ?? { covers: '0', remainingAfter: '1', amended: doc.fromQuote ? doc.fromQuote.outcome !== 'AS_QUOTED' : false, deltaPercent: '0' }, doc.fromQuote && doc.fromQuote.outcome !== 'AS_QUOTED' ? doc.fromQuote.outcome : (sent.fromQuote.outcome as QuoteOutcome | undefined) ?? null, doc.documentDate)
+              : {}),
           });
           if (sent.manualAllocation) {
             allocationStep.current.issued = true;
@@ -521,6 +584,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
           if (error instanceof ApiError && apiErrorReason(error) === 'CUSTOMER_TAX_ID_REQUIRED' && customer) openFix(customer, 'fix');
+          // MUT-1975: another conversion landed first: the start is read again and the lines follow it.
+          if (error instanceof ApiError && apiErrorReason(error) === 'QUOTE_CHANGED') {
+            setQuoteReloaded(true);
+            void convertStart.refetch();
+          }
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
             setAllocationInput('');
@@ -558,7 +626,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
   // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
   const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
-  const allowedTypes = entryTypes ?? (exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId));
+  // MUT-1975: Quote is one more type while /v1/me names quotes and this business type issues them; a conversion offers its targets only.
+  const quoteType: IssuedDocType[] = quotesOn(me?.user.features) && quoteIssuable(rules.data, issuer.data?.dealerType) && !start.originalId && !start.appliesToDocumentId ? ['QUOTE'] : [];
+  const allowedTypes = quote ? targets : (entryTypes ?? [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]);
   // The entry fixes the client and the amount: those stay as they are (the server refuses a mismatch).
   const linked = !!start.fromEntry;
   const blocked = setup.data ? !setup.data.canIssue : false;
@@ -573,7 +643,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     (!!planLimit && !!planLimitOf(refusal)) ||
     (incompleteOnMalafat && missingInMalafat) ||
     (taxIdentityRefusal(refusal) && taxCardOn) ||
-    fxUnavailable;
+    fxUnavailable ||
+    fieldCode !== null;
   const refusalError = refusal instanceof ApiError ? refusal : null;
   const entry = refusalError ? issueRefusalEntry(refusalError) : ISSUE_REFUSALS.UNKNOWN!;
   const refusalCode = refusalError ? issueRefusalCodeOf(refusalError) : 'UNKNOWN';
@@ -599,7 +670,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     void trackPortal('issue_refusal_action', { code: issueRefusalCode(refusalCode), group: issueRefusalGroup(entry.group), action });
   const issueWithoutNumber = () => {
     if (!body || !approved) return;
-    send({ ...withPaidPart(body), withoutAllocation: { heldKey: approved.heldKey } }, 'continue');
+    send({ ...withOutcome(withPaidPart(body)), withoutAllocation: { heldKey: approved.heldKey } }, 'continue');
   };
   const cancelInvoice = () => {
     if (!holdKey) return;
@@ -688,8 +759,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           <div className="hp-issue-footer">
             <p className="hp-issue-final">{t('hosted.issue.final')}</p>
             {/* Refused, the footer's own Upgrade to Solo button is the one offer; the line doesn't repeat it as a link. */}
-            {starter.usage && <DocumentsLeftLine meter={starter.usage.documents} canUpgrade={starter.canUpgrade && !planLimit} />}
-            {paidUsage && !planLimit && <PaidDocumentsLine usage={paidUsage} canUpgrade={paid.canUpgrade} />}
+            {/* MUT-1975 (D-B3): a quote never counts toward the documents meter, so no meter line by its Issue. */}
+            {starter.usage && !isQuote && <DocumentsLeftLine meter={starter.usage.documents} canUpgrade={starter.canUpgrade && !planLimit} />}
+            {paidUsage && !planLimit && !isQuote && <PaidDocumentsLine usage={paidUsage} canUpgrade={paid.canUpgrade} />}
             {planLimit?.gift ? (
               // MUT-733 (wireframe A): Continue in Issue's place records the gift, then sends the held invoice again.
               <div className="drawer-footer-right">
@@ -847,17 +919,36 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               />
             )
           )}
+          {quote && (
+            <p className="hp-issue-quote-source" data-testid="issue-quote-source">
+              <SwapHorizontalIcon className="hp-banner-icon" />
+              <span>
+                {t('hosted.issue.quote.fromQuote', { number: quote.displayNumber })} · {t('hosted.issue.quote.remaining', { amount: formatDecimal(quote.remaining, currency, language) })}
+              </span>
+            </p>
+          )}
+          {quoteReloaded && (
+            <p className="hp-issue-allocation-skipped" role="status" data-testid="issue-quote-reloaded">
+              <InfoIcon className="hp-banner-icon" />
+              <span>{t('hosted.issue.refusals.QUOTE_CHANGED')}</span>
+            </p>
+          )}
           {needsCustomer && (
             <div className="hp-issue-field">
               <label htmlFor={`${formId}-client`} className="hp-issue-label">
                 {t('hosted.issue.client')}
+                {quote && (
+                  <span className="hp-issue-lock" aria-hidden="true">
+                    <LockIcon size={14} />
+                  </span>
+                )}
               </label>
               <ClientPicker
                 id={`${formId}-client`}
                 profileId={profile.id}
                 value={customerId}
                 onChange={needsMatter ? pickClient : setCustomerId}
-                disabled={linked}
+                disabled={linked || quote !== null}
                 placeholder={t('hosted.issue.clientPlaceholder')}
                 {...(canAdd ? { onCreateDeferred: openNewClient } : {})}
               />
@@ -903,7 +994,24 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 {t('hosted.issue.paymentRequestNote')}
               </p>
             )}
+            {isQuote && (
+              <p className="hp-muted" data-testid="issue-quote-note">
+                {t('hosted.issue.quote.notTax')}
+              </p>
+            )}
           </div>
+
+          {quote && (
+            <QuoteShareField
+              id={`${formId}-share`}
+              value={shareInput}
+              onChange={setShareInput}
+              currency={currency}
+              invalid={(tried || shareInput.percent.trim() !== '' || shareInput.amount.trim() !== '') && share === null}
+              refusal={fieldCode === 'SHARE_INVALID' || fieldCode === 'SHARE_EXCEEDS_REMAINING' ? (refusal as ApiError) : null}
+              remainingAfter={previewQuote?.remainingAfter ?? convertStart.data?.remainingAfter ?? null}
+            />
+          )}
 
           <section className="hp-issue-lines" aria-labelledby={`${formId}-lines`}>
             <div className="hp-issue-lines-head">
@@ -950,6 +1058,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                   </span>
                 </div>
                 <div className="hp-issue-line-actions">
+                  {startLines && lineChanged(line, startLines[i]) && (
+                    <span className="hp-issue-line-edited" role="img" aria-label={t('hosted.issue.quote.edited')} data-testid={`issue-line-edited-${i}`}>
+                      <EditIcon />
+                    </span>
+                  )}
                   <Button type="button" variant="ghost" size="sm" aria-expanded={openLine === i} onClick={() => setOpenLine(openLine === i ? null : i)}>
                     {t('hosted.issue.lineOptions')}
                   </Button>
@@ -1004,6 +1117,18 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 min={documentDate}
                 {...(asLast ? { hint: t('hosted.paymentAccounts.asLast') } : {})}
                 onChange={(e) => setDueOverride(e.target.value)}
+              />
+            )}
+            {isQuote && (
+              <Input
+                label={t('hosted.issue.quote.validUntil')}
+                id={`${formId}-valid-until`}
+                type="date"
+                value={validUntil}
+                min={documentDate}
+                onChange={(e) => setValidOverride(e.target.value)}
+                error={validInvalid || fieldCode === 'VALID_UNTIL_INVALID' ? t('hosted.issue.refusals.VALID_UNTIL_INVALID') : undefined}
+                data-testid="issue-valid-until"
               />
             )}
           </div>
@@ -1074,6 +1199,30 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           )}
 
+          {outcomeAsked && (
+            <section className="hp-issue-payment hp-issue-why" aria-labelledby={`${formId}-why`} data-testid="issue-quote-why">
+              <h3 id={`${formId}-why`}>
+                {t('hosted.issue.quote.why')}
+                {previewQuote && previewQuote.deltaPercent !== '0.0' && (
+                  <>
+                    {' · '}
+                    <bdi dir="ltr" className="hp-muted" data-testid="issue-quote-delta">
+                      {deltaLabel(previewQuote.deltaPercent)}
+                    </bdi>
+                  </>
+                )}
+              </h3>
+              <SegmentedControl
+                ariaLabel={t('hosted.issue.quote.why')}
+                value={outcome ?? ''}
+                options={(['NEGOTIATED', 'COUNTER_OFFER'] as const).map((value) => ({ value, label: t(`hosted.issue.quote.outcome.${value}`) }))}
+                onChange={(value) => setOutcome(value as QuoteOutcome)}
+              />
+              {tried && !outcome && <p className="input-error-message">{t('hosted.issue.refusals.CONVERT_OUTCOME_REQUIRED')}</p>}
+              <Input label={t('hosted.issue.quote.note')} id={`${formId}-outcome-note`} value={outcomeNote} dir="auto" maxLength={QUOTE_NOTE_MAX} onChange={(e) => setOutcomeNote(e.target.value)} />
+            </section>
+          )}
+
           <dl className="hp-issue-totals" data-testid="issue-totals" aria-live="polite">
             <div>
               <dt>{t('hosted.issue.net')}</dt>
@@ -1117,6 +1266,56 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   );
 }
 
+/** MUT-1975: a line differs from the one the conversion started with (the server decides "amended"; this only marks the line). */
+function lineChanged(line: Line, from: Line | undefined): boolean {
+  if (!from) return true;
+  const same = (a: string, b: string) => a.trim() === b.trim();
+  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice) !== money(from.unitPrice) || (money(line.discount || '0') ?? line.discount) !== (money(from.discount || '0') ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false);
+}
+
+/** The preview's one-decimal change as a signed whole percent ("−3%"), the minus a real minus sign. */
+function deltaLabel(deltaPercent: string): string {
+  const negative = deltaPercent.startsWith('-');
+  const digits = deltaPercent.replace('-', '');
+  const whole = digits.endsWith('.0') ? digits.slice(0, -2) : digits;
+  return `${negative ? '\u2212' : '+'}${whole}%`;
+}
+
+/**
+ * MUT-1975 (wireframe A, step 4): How much of the quote this document covers: All, a percent or an amount (one field),
+ * and what would remain after it. A share refusal shows under the field, never in the banner.
+ */
+function QuoteShareField({ id, value, onChange, currency, invalid, refusal, remainingAfter }: { id: string; value: ShareInput; onChange: (next: ShareInput) => void; currency: Currency; invalid: boolean; refusal: ApiError | null; remainingAfter: string | null }) {
+  const { t, language } = useLanguage();
+  const remaining = refusal ? (refusal.details as { remaining?: unknown } | null)?.remaining : undefined;
+  const error = refusal
+    ? issueRefusalCodeOf(refusal) === 'SHARE_EXCEEDS_REMAINING'
+      ? t('hosted.issue.refusals.SHARE_EXCEEDS_REMAINING', { amount: typeof remaining === 'string' ? formatDecimal(remaining, currency, language) : '' })
+      : t('hosted.issue.refusals.SHARE_INVALID')
+    : invalid
+      ? t('hosted.issue.refusals.SHARE_INVALID')
+      : undefined;
+  const field = value.mode === 'PERCENT' ? 'percent' : 'amount';
+  return (
+    <div className="hp-issue-field" data-testid="issue-quote-share">
+      <span id={`${id}-label`} className="hp-issue-label">
+        {t('hosted.issue.quote.howMuch')}
+      </span>
+      <SegmentedControl labelledBy={`${id}-label`} value={value.mode} options={(['FULL', 'PERCENT', 'AMOUNT'] as const).map((mode) => ({ value: mode, label: t(`hosted.issue.quote.share.${mode}`) }))} onChange={(mode) => onChange({ ...value, mode })} />
+      {value.mode === 'FULL' ? (
+        error && <p className="input-error-message">{error}</p>
+      ) : (
+        <Input label={t(`hosted.issue.quote.share.${value.mode}`)} id={`${id}-${field}`} value={value[field]} dir="ltr" inputMode="decimal" onChange={(e) => onChange({ ...value, [field]: e.target.value })} error={error} data-testid="issue-quote-share-value" />
+      )}
+      {remainingAfter !== null && (
+        <p className="hp-muted" data-testid="issue-quote-remaining-after">
+          {t('hosted.issue.quote.remainingAfter', { amount: formatDecimal(remainingAfter, currency, language) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The transfer a similar document starts with (MUT-1584 passes it): the printed account, none, another account with its details typed again, or details alone. */
 function startChoiceOf(start: IssueDocumentRequest['transfer'], accounts: readonly import('../api/client').PaymentAccount[], printed: import('../api/client').PaymentAccount | null, holder: string): TransferChoice {
   if (start === undefined) return { kind: 'printed' };
@@ -1128,14 +1327,6 @@ function startChoiceOf(start: IssueDocumentRequest['transfer'], accounts: readon
   if (account && details) return { kind: 'other', accountId: account.id, form: form(account.bankCode ?? OTHER_BANK, account.bankName ?? ''), printNext: false };
   if (details) return { kind: 'added', form: form(details.bankCode ?? (details.bankName ? OTHER_BANK : ''), details.bankName ?? ''), saveNext: false };
   return { kind: 'printed' };
-}
-
-function addDays(isoDate: string, days: number): string {
-  // Not an amount: a calendar date's parts, already YYYY-MM-DD.
-  // eslint-disable-next-line no-restricted-syntax
-  const [y, m, d] = isoDate.split('-').map((part) => Number.parseInt(part, 10));
-  const date = new Date(Date.UTC(y!, m! - 1, d! + days));
-  return date.toISOString().slice(0, 10);
 }
 
 /** The server's refusals the person can act on, in words; anything else is the general failure. */
