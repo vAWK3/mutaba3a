@@ -11,6 +11,7 @@ import { writeRefusal } from '../auth/writability.js';
 import { incomeCaptureRulesFor, incomeMoneyDate, owedDueDate, owedVatFields, resolveIncomeLinks } from '../income/compose.js';
 import type { IsoDate } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
+import { nextStepFor } from '../issuing/next-step-store.js';
 import type { InboxEntryRecord, LedgerStore, PaymentMethod, UpdateInboxEntryPatch } from '../repositories/ports.js';
 import {
   CreateInboxEntryRequestSchema,
@@ -258,8 +259,10 @@ export function inboxRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         ...(entry.captureSource ? { captureSource: entry.captureSource } : {}),
       };
       if (filed.result.kind === 'received') {
-        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: filed.result.payment.id, metadata, requestId: c.get('requestId') });
-        return c.json(serializeIncomeEntry({ kind: 'received', payment: filed.result.payment }), 201);
+        // MUT-1957 (ADR-558 point 5): every money-in answer carries `next`, and its audit row keeps what the person was told, as POST /v1/income does.
+        const next = await nextStepFor(store, c, { paymentId: filed.result.payment.id, customerId: links.customerId, attempt: { status: 'none' } });
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: filed.result.payment.id, metadata: { ...metadata, nextState: next.state }, requestId: c.get('requestId') });
+        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: filed.result.payment }), next }, 201);
       }
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.owed', entityType: 'receivable', entityId: filed.result.receivable.id, metadata, requestId: c.get('requestId') });
       return c.json(serializeIncomeEntry({ kind: 'owed', receivable: filed.result.receivable }), 201);

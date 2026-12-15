@@ -5445,11 +5445,11 @@
       "help": {
         "toAccountant": "إلى المحاسب",
         "toNamed": "إلى {name}",
-        "toSupport": "إلى دعم MTB3A",
+        "toSupport": "إلى فريق دعم متابعة",
         "attach": "أرفق المسودة",
         "sent": "أُرسلت.",
         "ended": "انتهى وصول المحاسب.",
-        "askSupportInstead": "اسأل دعم MTB3A",
+        "askSupportInstead": "اسأل فريق دعم متابعة",
         "head": "لم أستطع إصدار {docType} للزبون {customer} بمبلغ {amount}.",
         "headNoCustomer": "لم أستطع إصدار {docType} بمبلغ {amount}.",
         "code": "الرمز: {code}",

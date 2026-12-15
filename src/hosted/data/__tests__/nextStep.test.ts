@@ -41,9 +41,12 @@ describe('the WAITS lines', () => {
     expect(waitsReasonKey(waits('WITHOUT_DOCUMENT', 'NO_DOCUMENT'), has)).toBeNull();
     // a code the map has its own message for
     expect(waitsReasonKey(waits('TO_ISSUE', 'FAILED', 'ALLOCATION_NUMBER_REQUIRED'), has)).toBe('hosted.issue.refusals.ALLOCATION_NUMBER_REQUIRED');
-    // a code that is still the general failure falls to the existing held / failed lines (no copy invented)
-    expect(waitsReasonKey(waits('TO_ISSUE', 'HELD', 'ALLOCATION_HELD'), has)).toBe('hosted.settle.issue.held');
-    expect(waitsReasonKey(waits('TO_ISSUE', 'FAILED', 'TAX_AUTHORITY_UNAVAILABLE'), has)).toBe('hosted.settle.issue.failed');
+    // MUT-1952 gave the held and Tax Authority codes their own messages
+    expect(waitsReasonKey(waits('TO_ISSUE', 'HELD', 'ALLOCATION_HELD'), has)).toBe('hosted.issue.refusals.ALLOCATION_HELD');
+    expect(waitsReasonKey(waits('TO_ISSUE', 'FAILED', 'TAX_AUTHORITY_UNAVAILABLE'), has)).toBe('hosted.issue.refusals.TAX_AUTHORITY_UNAVAILABLE');
+    // no code, or a code that keeps the general line (a drawer prompt), falls to the existing held / failed lines (no copy invented)
+    expect(waitsReasonKey(waits('TO_ISSUE', 'HELD', null), has)).toBe('hosted.settle.issue.held');
+    expect(waitsReasonKey(waits('TO_ISSUE', 'FAILED', 'PLAN_LIMIT'), has)).toBe('hosted.settle.issue.failed');
     expect(waitsReasonKey(waits('TO_ISSUE', 'SETUP_INCOMPLETE', 'ISSUING_SETUP_INCOMPLETE'), has)).toBe('hosted.issue.refusals.ISSUING_SETUP_INCOMPLETE');
   });
 
