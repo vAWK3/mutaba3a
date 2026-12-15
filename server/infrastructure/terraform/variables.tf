@@ -838,6 +838,16 @@ variable "support_ai_drafts" {
   default     = false
 }
 
+variable "support_ai_drafts_privacy_basis" {
+  description = "MUT-1512: why support messages may go to the model: policy (the published privacy policy covers support messages and Anthropic) or consent (drafts only for requesters who agreed to AI processing). Required when support_ai_drafts is true; the API refuses to start without it."
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "policy", "consent"], var.support_ai_drafts_privacy_basis)
+    error_message = "support_ai_drafts_privacy_basis must be empty, policy or consent."
+  }
+}
+
 variable "support_ai_model" {
   description = "MUT-1244: the model that writes support drafts (SUPPORT_AI_MODEL)."
   type        = string

@@ -1060,11 +1060,19 @@ describe('loadConfig — support AI drafts (MUT-1244, ADR-471)', () => {
     expect(config.SUPPORT_AI_MODEL).toBe('claude-sonnet-5-5');
   });
 
+  it('MUT-1512: on is refused until a privacy basis (policy or consent) is named', () => {
+    const on = { ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' };
+    expect(() => loadConfig(on)).toThrow(/SUPPORT_AI_DRAFTS_PRIVACY_BASIS/);
+    expect(() => loadConfig({ ...on, SUPPORT_AI_DRAFTS_PRIVACY_BASIS: 'yes' })).toThrow(ConfigError);
+    expect(loadConfig({ ...on, SUPPORT_AI_DRAFTS_PRIVACY_BASIS: 'consent' }).SUPPORT_AI_DRAFTS_PRIVACY_BASIS).toBe('consent');
+    expect(loadConfig(base).SUPPORT_AI_DRAFTS_PRIVACY_BASIS).toBe('');
+  });
+
   it('on needs the provider’s key or project, independent of RECEIPT_AI', () => {
     expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true' })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY: SUPPORT_AI_DRAFTS_ENABLED/);
-    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' }).SUPPORT_AI_DRAFTS_ENABLED).toBe(true);
-    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex' })).toThrow(/VERTEX_PROJECT: SUPPORT_AI_DRAFTS_ENABLED/);
-    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', SUPPORT_AI_DRAFTS_PRIVACY_BASIS: 'policy', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' }).SUPPORT_AI_DRAFTS_ENABLED).toBe(true);
+    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', SUPPORT_AI_DRAFTS_PRIVACY_BASIS: 'policy', RECEIPT_AI_PROVIDER: 'vertex' })).toThrow(/VERTEX_PROJECT: SUPPORT_AI_DRAFTS_ENABLED/);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', SUPPORT_AI_DRAFTS_PRIVACY_BASIS: 'consent', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
   });
 });
 

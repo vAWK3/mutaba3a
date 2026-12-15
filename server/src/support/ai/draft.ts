@@ -85,9 +85,21 @@ const ToolInputSchema = z.object({ refused: z.string(), text: z.string(), source
 
 const escapeTags = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 
+/**
+ * MUT-1512: what the person pasted is masked before the model sees it: email addresses, IBANs and any run of eight or
+ * more digits (spaces, dashes and dots between digits count: card, account and phone numbers). The draft never needs
+ * them; the guides answer from the question's words.
+ */
+export function maskSensitive(text: string): string {
+  return text
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{3,5}){3,8}(?:[ -]?[A-Z0-9]{1,3})?\b/gi, '[iban]')
+    .replace(/\d(?:[ .-]?\d){7,}/g, (run) => (/^\d{4}-\d{2}-\d{2}$/.test(run) ? run : '[number]'));
+}
+
 /** The thread as the model reads it: person and staff turns, oldest first, notes left out, the newest kept under the cap. */
 export function threadText(messages: DraftRequest['messages']): string {
-  const turns = messages.filter((m) => m.kind !== 'note' && m.authorKind !== 'system').map((m) => `${m.authorKind === 'person' ? 'Person' : 'Support'}: ${escapeTags(m.body.trim())}`);
+  const turns = messages.filter((m) => m.kind !== 'note' && m.authorKind !== 'system').map((m) => `${m.authorKind === 'person' ? 'Person' : 'Support'}: ${escapeTags(maskSensitive(m.body.trim()))}`);
   const out: string[] = [];
   let size = 0;
   for (const turn of [...turns].reverse()) {
