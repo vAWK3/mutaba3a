@@ -10611,3 +10611,18 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Held answers carry `heldKey` (Issue all, settle batch and payment apply `issues[]`).
 
 **Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
+
+## ADR-567 (renumber at merge): One glossary for the product's words; documents carry the Tax Authority's names; business profiles read To collect / Collected / To pay (MUT-2026, epic MUT-2025; overrides ADR-379 decision 3, amends ADR-426 and ADR-271's name for code 300, reverses MUT-683's no-slash rule), 2026-12-15
+
+**Context.** The same thing was named several ways across the portal, phone, website, help and PDFs (five Arabic spellings of Received; Owed, Outstanding, Unpaid, Due; three names for the pro-forma). Basel approved the glossary on 2026-12-15.
+
+**Decisions.**
+1. `docs/i18n/glossary.md` and `glossary.json` are the one source of words (ar, en, he): the chosen wording, its register (common or accountant), the official source or "market word", what it replaces and what to avoid. `scripts/i18n/glossary-lint.mjs` reads it; a surface moves to fail mode when its sweep is done (`FAIL_SURFACES`).
+2. Documents carry the Tax Authority's names: code 300 is **Transaction invoice** (חשבונית עסקה, فاتورة صفقة; ADR-271 called it a payment request, now only the internal name `PAYMENT_REQUEST`); 320 is **Tax invoice/receipt** (חשבונית מס/קבלה, فاتورة ضريبية/إيصال), a slash allowed only inside an official document name (this replaces MUT-683's rule that ruled the slash out); 330 is **Credit note** (חשבונית מס זיכוי, إشعار دائن in full).
+3. Business profiles read the amount state as **To collect / Collected / Partly collected** and **To pay / Paid / Partly paid**, following the document; Owed, Received, Settled, Outstanding, Unpaid and Money in as states are retired there (this overrides ADR-379 decision 3, "Owed and Client everywhere", and the state words of ADR-426). Personal profiles keep today's words (MUT-2031). The state words ship with the `business_terms` flag together with MUT-2030's layout.
+4. The second VAT mode of an Owed is **Before VAT** (לפני מע״מ, قبل الضريبة).
+5. Formal accounting terms live on accountant surfaces only.
+6. Issued documents are immutable: the printed titles move with IL pack 1.3.0 (MUT-2037); a document issued under an older pack keeps its printed names.
+
+**Consequences.** Sweeps per surface: MUT-2035 portal, 2036 phone, 2037 server, 2038 website and help, 2039 Confluence and store drafts. Replaced ADRs keep their text as history.
+
