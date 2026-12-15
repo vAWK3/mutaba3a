@@ -212,7 +212,7 @@
       },
       "invoices": {
         "q": "Can I issue invoices and receipts?",
-        "a": "Yes, on every plan: tax invoices, receipts, tax invoice-receipts, credit notes and payment requests, as PDFs in Arabic, Hebrew or English, with your business's logo."
+        "a": "Yes, on every plan: tax invoices, receipts, tax invoice/receipt documents, credit notes and transaction invoices, as PDFs in Arabic, Hebrew or English, with your business's logo."
       },
       "receipts": {
         "q": "Can it read my receipts?",
@@ -315,7 +315,7 @@
       },
       "issuedDocuments": {
         "title": "Tax documents and the Israel Tax Authority",
-        "body": "If issuing is turned on for your business profile, you can issue Israeli tax documents with MTB3A: tax invoices, tax invoice-receipts, receipts and credit notes, and payment requests, which are not tax documents. A document holds your business details (name, VAT or company number, address and logo), your client's (name and, where you give them, VAT or company number and address), and its lines, amounts and VAT. When you type a client's company or nonprofit number, we can look it up in Israel's public registries on data.gov.il to fill in the name and address; only the number is sent. To get an allocation number for an invoice that needs one, you connect your profile to the Israel Tax Authority with your own sign-in there. Each time you issue such an invoice, we send the Tax Authority the details its system asks for, among them your and your client's VAT numbers and the document's number, date and amounts, and we keep the number it returns on the document. The keys for that connection are encrypted before we store them. Each document's PDF is signed electronically, so it can be shown not to have changed. Issued documents can't be edited or deleted: a mistake is corrected with a credit note or a new document, as the bookkeeping rules require. How long we keep them is described under \"How long we keep information\". We may have to hand documents we keep to the Tax Authority, or another authority, when the law gives it the power to ask."
+        "body": "If issuing is turned on for your business profile, you can issue Israeli tax documents with MTB3A: tax invoices, tax invoice/receipt documents, receipts and credit notes, and transaction invoices, which are not tax documents. A document holds your business details (name, VAT or company number, address and logo), your client's (name and, where you give them, VAT or company number and address), and its lines, amounts and VAT. When you type a client's company or nonprofit number, we can look it up in Israel's public registries on data.gov.il to fill in the name and address; only the number is sent. To get an allocation number for an invoice that needs one, you connect your profile to the Israel Tax Authority with your own sign-in there. Each time you issue such an invoice, we send the Tax Authority the details its system asks for, among them your and your client's VAT numbers and the document's number, date and amounts, and we keep the number it returns on the document. The keys for that connection are encrypted before we store them. Each document's PDF is signed electronically, so it can be shown not to have changed. Issued documents can't be edited or deleted: a mistake is corrected with a credit note or a new document, as the bookkeeping rules require. How long we keep them is described under \"How long we keep information\". We may have to hand documents we keep to the Tax Authority, or another authority, when the law gives it the power to ask."
       },
       "connectedApps": {
         "title": "Malafat and apps you connect",
@@ -481,7 +481,7 @@
       "receipt": {
         "title": "Review receipt",
         "chip": "Read from the photo",
-        "vendor": "Vendor",
+        "vendor": "Supplier",
         "date": "Date",
         "amount": "Amount",
         "currency": "Currency",

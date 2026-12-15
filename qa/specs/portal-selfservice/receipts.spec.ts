@@ -33,7 +33,7 @@ test('I upload a receipt photo and the server reads it; the review page fills in
   const me = await person(page, { agentAccess: false });
   // The live API gates writes on billing (ADR-181). MUT-659: reading needs no grant, so none is given.
   await grantCoverage(me.id);
-  const grid = page.getByRole('list', { name: 'Receipts' });
+  const grid = page.getByRole('list', { name: 'Documents' });
   const card = grid.getByRole('link', { name: `Open ${FILE_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
@@ -49,8 +49,8 @@ test('I upload a receipt photo and the server reads it; the review page fills in
   });
   await step('Open the receipt while the server reads it', async () => {
     await card.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'Reading the receipt…' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Reading the document…' })).toBeVisible();
     await expect(page.getByLabel('Amount')).toBeEditable();
   });
   await step('The amount and date fill in from the receipt', async () => {
@@ -59,7 +59,7 @@ test('I upload a receipt photo and the server reads it; the review page fills in
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('25/06/2026');
     await expect(page.getByLabel('Amount')).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('data-suggested', 'true');
-    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+    await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
 });
 
@@ -72,7 +72,7 @@ test('A receipt photographed on its side is turned and read; the review page fil
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
-  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${SIDEWAYS_NAME}` });
+  const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${SIDEWAYS_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
     await page.goto(`/p/${me.profileId}/expenses/receipts`);
@@ -84,7 +84,7 @@ test('A receipt photographed on its side is turned and read; the review page fil
   });
   await step('Open the receipt and wait for the reading to finish', async () => {
     await card.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
   });
   await step('The amount and date fill in from the receipt, as for the upright photo', async () => {
     await expect(page.getByLabel('Amount')).toHaveValue('52.470', { timeout: READ_TIMEOUT_MS });
@@ -92,7 +92,7 @@ test('A receipt photographed on its side is turned and read; the review page fil
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('25/06/2026');
     await expect(page.getByLabel('Amount')).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('data-suggested', 'true');
-    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+    await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
 });
 
@@ -105,7 +105,7 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
-  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${VENDOR_PDF_NAME}` });
+  const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${VENDOR_PDF_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
     await page.goto(`/p/${me.profileId}/expenses/receipts`);
@@ -117,7 +117,7 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
   });
   await step('Open the receipt and wait for the reading to finish', async () => {
     await card.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
     await expect(page.getByLabel('Amount')).toHaveValue('200.00', { timeout: READ_TIMEOUT_MS });
   });
   await step('The amount, date and vendor are filled in from the receipt', async () => {
@@ -128,7 +128,7 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
     for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     // The vendor picker's mark sits on its wrapper.
     await expect(page.locator('[data-suggested="true"]').filter({ has: vendor })).toHaveCount(1);
-    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+    await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
 });
 
@@ -147,7 +147,7 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
-  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${QR_RECEIPT_NAME}` });
+  const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${QR_RECEIPT_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
     await page.goto(`/p/${me.profileId}/expenses/receipts`);
@@ -159,7 +159,7 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
   });
   await step('Open the receipt and wait for the reading to finish', async () => {
     await card.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
     await expect(page.getByLabel('Amount')).toHaveValue('115.000', { timeout: READ_TIMEOUT_MS });
   });
   await step('The amount, currency, date and vendor come from the QR, not from the printed lines', async () => {
@@ -169,7 +169,7 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
     await expect(vendor).toHaveValue('Al Noor Pharmacy');
     for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByLabel('Amount')).not.toHaveValue('22.40');
-    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+    await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
 });
 
@@ -242,10 +242,10 @@ async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; 
 async function uploadAndOpen(page: Page, profileId: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<string> {
   await page.goto(`/p/${profileId}/expenses/receipts`);
   await page.getByTestId('receipts-upload-input').setInputFiles(file);
-  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${file.name}` });
+  const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${file.name}` });
   await expect(card).toBeVisible();
   await card.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
   return new URL(page.url()).pathname.split('/').at(-1)!;
 }
 
@@ -263,13 +263,13 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
   });
   let receiptId = '';
 
-  await step('Upload a faded slip in Expenses › Receipts and open it: "Reading the receipt…"', async () => {
+  await step('Upload a faded slip in Expenses › Receipts and open it: "Reading the document…"', async () => {
     receiptId = await uploadAndOpen(page, me.profileId, { name: FADED_SLIP_NAME, mimeType: 'image/png', buffer: fs.readFileSync(FADED_SLIP) });
-    await expect(page.getByRole('status').filter({ hasText: 'Reading the receipt…' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Reading the document…' })).toBeVisible();
   });
   await step('Wait while it reads: the vendor fills in as AI Test Vendor', async () => {
     await expect(page.getByLabel('Vendor', { exact: true })).toHaveValue(FAKE_AI_VENDOR, { timeout: AI_READ_TIMEOUT_MS });
-    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+    await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
   await step('GET /v1/receipts/{id} answered reading "pending", then "done"; the vendor and date are the AI\'s', async () => {
     expect(readings).toContain('pending');
@@ -281,10 +281,10 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     expect(receipt.receivedOn, 'the upload day').toBe(today);
   });
-  await step('The vendor and the date (the upload day) each say "From the receipt — check it"', async () => {
+  await step('The vendor and the date (the upload day) each say "From the document — check it"', async () => {
     const receipt = await receiptOf(page, me.profileId, receiptId);
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(receipt.receivedOn.split('-').reverse().join('/'));
-    for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
+    for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the document — check it');
   });
   await step('Under You › App, one of this month\'s AI reads is used', async () => {
     // The read is counted when the AI reads (server/src/receipts/ai/meter.ts). The portal keeps /v1/me for a minute

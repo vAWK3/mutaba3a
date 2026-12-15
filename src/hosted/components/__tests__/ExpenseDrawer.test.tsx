@@ -90,9 +90,9 @@ describe('ExpenseDrawer vendor field (MUT-254)', () => {
     const user = userEvent.setup();
     renderDrawer();
     const category = (await screen.findByDisplayValue('Choose a category')) as HTMLSelectElement;
-    await user.click(screen.getByLabelText('Vendor'));
+    await user.click(screen.getByLabelText('Supplier'));
     await user.click(await screen.findByRole('option', { name: 'Yellow Cab' }));
-    expect((screen.getByLabelText('Vendor') as HTMLInputElement).value).toBe('Yellow Cab');
+    expect((screen.getByLabelText('Supplier') as HTMLInputElement).value).toBe('Yellow Cab');
     await waitFor(() => expect(category.value).toBe('cat-2'));
   });
 
@@ -101,9 +101,9 @@ describe('ExpenseDrawer vendor field (MUT-254)', () => {
     renderDrawer();
     const category = (await screen.findByDisplayValue('Choose a category')) as HTMLSelectElement;
     await user.selectOptions(category, 'cat-1');
-    await user.click(screen.getByLabelText('Vendor'));
+    await user.click(screen.getByLabelText('Supplier'));
     await user.click(await screen.findByRole('option', { name: 'Yellow Cab' }));
-    expect((screen.getByLabelText('Vendor') as HTMLInputElement).value).toBe('Yellow Cab');
+    expect((screen.getByLabelText('Supplier') as HTMLInputElement).value).toBe('Yellow Cab');
     expect(category.value).toBe('cat-1');
   });
 });
@@ -114,7 +114,7 @@ describe('ExpenseDrawer (hosted)', () => {
     await screen.findByText('Record expense');
     await screen.findByLabelText(/^Category/);
     expect(unnamedControls()).toEqual([]);
-    for (const name of [/^Amount/, /^Currency/, /^Date/, /^Title/, 'Vendor', 'Client', 'Matter', /^Category/, /^Notes/]) expect(screen.getByLabelText(name)).toBeInTheDocument();
+    for (const name of [/^Amount/, /^Currency/, /^Date/, /^Title/, 'Supplier', 'Client', 'Matter', /^Category/, /^Notes/]) expect(screen.getByLabelText(name)).toBeInTheDocument();
   });
 
   it('MUT-1419: on a wide screen a new expense opens on the ways, and startTyping opens the form at once', async () => {
@@ -1288,7 +1288,7 @@ describe('ExpenseDrawer vendor defaults: currency and VAT (MUT-303)', () => {
     });
   });
   const pickBezeq = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByLabelText('Vendor'));
+    await user.click(screen.getByLabelText('Supplier'));
     await user.click(await screen.findByRole('option', { name: 'Bezeq' }));
   };
   const currency = () => screen.getByLabelText(/^Currency/) as HTMLSelectElement;
@@ -1343,8 +1343,8 @@ describe('ExpenseDrawer vendor defaults: currency and VAT (MUT-303)', () => {
     await screen.findByDisplayValue('Choose a category');
     await pickBezeq(user);
     await waitFor(() => expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('VAT 16%'));
-    await user.clear(screen.getByLabelText('Vendor'));
-    await user.click(screen.getByLabelText('Vendor'));
+    await user.clear(screen.getByLabelText('Supplier'));
+    await user.click(screen.getByLabelText('Supplier'));
     await user.click(await screen.findByRole('option', { name: 'Bank Fees' }));
     await waitFor(() => expect(screen.getByTestId('expense-vat-summary')).not.toHaveTextContent('VAT 16%'));
   });
@@ -1354,7 +1354,7 @@ describe('ExpenseDrawer vendor defaults: currency and VAT (MUT-303)', () => {
     const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1', firm: true });
     await screen.findByDisplayValue('Printer');
     await pickBezeq(user);
-    expect((screen.getByLabelText('Vendor') as HTMLInputElement).value).toBe('Bezeq');
+    expect((screen.getByLabelText('Supplier') as HTMLInputElement).value).toBe('Bezeq');
     expect(currency().value).toBe('ILS');
     expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('No VAT recorded');
     await user.click(screen.getByRole('button', { name: 'Save' }));

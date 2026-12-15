@@ -11,7 +11,7 @@ import { CLIENT_NAME, COPIES_ADDRESS, COPIES_NEW_ADDRESS, INVOICES, IncomeInvoic
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') });
 const drawer = (page: Page, name = 'Invoice issued elsewhere') => page.getByRole('dialog', { name });
 const approveBodies = (api: IncomeInvoicesApi) => api.calls('POST', /\/income-invoices\/approve$/).map((c) => c.body as { items?: Record<string, unknown>[]; dailyTotals?: { ids: string[] }[] });
-const openInvoice = async (page: Page, number: string) => page.getByRole('button', { name: new RegExp(`^(Tax invoice|Invoice-receipt|Receipt|Document) ${number}`) }).click();
+const openInvoice = async (page: Page, number: string) => page.getByRole('button', { name: new RegExp(`^(Tax invoice|Tax invoice\/receipt|Receipt|Document) ${number}`) }).click();
 
 test('Drop a tax invoice, watch it read, open it beside the original and approve it as Owed', { tag: '@portal.invoices.upload-approve-owed' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ seed: 'empty' });
@@ -46,10 +46,10 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
   });
 });
 
-test('An invoice-receipt is approved as Received and listed in Registered', { tag: '@portal.invoices.approve-invoice-receipt' }, async ({ page, step }) => {
+test('An tax invoice/receipt is approved as Received and listed in Registered', { tag: '@portal.invoices.approve-invoice-receipt' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
 
-  await step('Open the invoice-receipt 3382: Received is chosen from its type', async () => {
+  await step('Open the tax invoice/receipt 3382: Received is chosen from its type', async () => {
     await api.open(page);
     await openInvoice(page, '3382');
     await expect(drawer(page).getByRole('tab', { name: 'Received' })).toHaveAttribute('aria-selected', 'true');

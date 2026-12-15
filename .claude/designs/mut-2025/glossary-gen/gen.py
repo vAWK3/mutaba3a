@@ -44,7 +44,14 @@ for t in TERMS:
         o['heGlossaryTerms'] = L(t)
     if t['note']:
         o['note'] = t['note']
+    if t.get('arSource'):
+        o['arSource'] = t['arSource']
+    if t.get('officialDocumentName'):
+        o['officialDocumentName'] = True
     js.append(o)
+# slash rule (Basel 2026-12-14): a slash only inside a term marked officialDocumentName
+bad = [(t['id'], k) for t in TERMS for k in ('en', 'ar', 'he') if re.search(r'\S/\S', t[k]) and not t.get('officialDocumentName')]
+assert not bad, bad
 json.dump(js, open(OUT + '/docs/i18n/glossary.json', 'w'), ensure_ascii=False, indent=2)
 open(OUT + '/docs/i18n/glossary.json', 'a').write('\n')
 
@@ -62,15 +69,21 @@ def off(o):
     o = re.sub(r'(https?://\S+)', r'<\1>', o)
     return cell(o)
 
+def arsrc(t):
+    a = t.get('arSource')
+    if not a:
+        return '-'
+    return a['tier'] + (' ⚠ needs a gov.il browser check' if a['needsBrowserCheck'] else '')
+
 rows = []
 for sec in SECTIONS:
     ts = [t for t in TERMS if t['section'] == sec]
     rows.append(f'\n### {sec} ({len(ts)})\n')
-    rows.append('| id | en | ar | he | register | official source | replaces (ships today) | avoid | note |')
-    rows.append('|---|---|---|---|---|---|---|---|---|')
+    rows.append('| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |')
+    rows.append('|---|---|---|---|---|---|---|---|---|---|')
     for t in ts:
         idc = t['id'] + (' (P)' if t['shared'] else '')
-        rows.append(f"| {idc} | {cell(t['en'])} | {cell(t['ar'])} | {cell(t['he'])} | {t['register']} | {off(t['official'])} | {lst(t['replaces'])} | {lst(t['avoid'])} | {cell(t['note'])} |")
+        rows.append(f"| {idc} | {cell(t['en'])} | {cell(t['ar'])} | {cell(t['he'])} | {t['register']} | {arsrc(t)} | {off(t['official'])} | {lst(t['replaces'])} | {lst(t['avoid'])} | {cell(t['note'])} |")
 table = '\n'.join(rows)
 counts = '\n'.join(f'| {s} | {sum(1 for t in TERMS if t["section"] == s)} |' for s in SECTIONS)
 md = open(sys.argv[3]).read().replace('{{TABLE}}', table).replace('{{COUNTS}}', counts).replace('{{TOTAL}}', str(len(TERMS)))

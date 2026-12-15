@@ -41,7 +41,7 @@ describe('DocumentsPreferenceAsk (MUT-661)', () => {
   it('asks with four choices and saves the pick on the client with the version just read, then hands the answer on', async () => {
     const { calls, onClose, onAnswered, user } = setup('en');
     expect(screen.getByText(/How do you issue documents to/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Tax invoice first|Payment request first|On payment|No document/ })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /Tax invoice first|Transaction invoice first|On payment|No document/ })).toHaveLength(4);
     await user.click(screen.getByTestId('ask-TAX_INVOICE_FIRST'));
     await waitFor(() => expect(onAnswered).toHaveBeenCalledWith('TAX_INVOICE_FIRST'));
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/v1/customers/c1', body: { documentsPreference: 'TAX_INVOICE_FIRST' }, ifMatch: '3' });

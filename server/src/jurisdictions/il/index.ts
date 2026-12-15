@@ -28,10 +28,10 @@ const IL_CASH_LIMITS = {
   verified: false,
 } as const;
 
-/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core; 1.1.0 (MUT-667) adds foreign currencies; 1.2.0 (MUT-1866) zero-rated export. */
+/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core; 1.1.0 (MUT-667) adds foreign currencies; 1.2.0 (MUT-1866) zero-rated export; 1.3.0 (MUT-2037) the Tax Authority's own document names on the printed titles. */
 export const IL_PACK: JurisdictionPack = {
   country: 'IL',
-  version: '1.2.0',
+  version: '1.3.0',
   timezone: 'Asia/Jerusalem',
   // MUT-667 (ADR-544, 1.1.0): USD, EUR and JOD too (the supported currencies the Bank of Israel publishes a representative
   // rate for), behind `issuing_foreign_currency`. The Gulf five are not recordable (ADR-166) and have no such rate.

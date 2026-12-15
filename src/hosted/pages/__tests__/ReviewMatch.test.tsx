@@ -258,7 +258,7 @@ describe('the library chip', () => {
       receipts: [base(rid(1)), base(rid(2)), base(rid(3)), base(rid(4))],
       checks: { [rid(1)]: [matchCheck([1])], [rid(2)]: [copy], [rid(3)]: [{ ...copy, role: 'original' }], [rid(4)]: [{ rule: 'R3', findingId: FINDING }] },
     });
-    const grid = await screen.findByRole('list', { name: 'Receipts' });
+    const grid = await screen.findByRole('list', { name: 'Documents' });
     await waitFor(() => expect(within(grid).getAllByRole('listitem')).toHaveLength(4));
     const flagOf = (n: number) => grid.querySelector(`[data-receipt-id="${rid(n)}"] [data-books-check-flag]`)?.textContent ?? null;
     expect(flagOf(1)).toBe('Exact match');
@@ -269,7 +269,7 @@ describe('the library chip', () => {
 
   it('a free or trial plan\'s card shows the kind words', async () => {
     portal(BASE, { receipts: [base(rid(1))], checks: { [rid(1)]: [{ rule: 'R2' }] } });
-    const grid = await screen.findByRole('list', { name: 'Receipts' });
+    const grid = await screen.findByRole('list', { name: 'Documents' });
     await waitFor(() => expect(grid.querySelector('[data-books-check-flag]')?.textContent).toBe('Another document for this payment'));
   });
 });

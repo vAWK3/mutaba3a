@@ -70,10 +70,10 @@ describe('the result card by state (MUT-1957)', () => {
 
   it('OFFER: the document button with the approved label and Later; Later leaves it in To issue and says so', async () => {
     const user = open(OFFER);
-    expect(screen.getByRole('button', { name: 'Issue a tax invoice-receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue a tax invoice/receipt' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.getByRole('link', { name: 'Waits in To issue' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Issue a tax invoice-receipt' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Issue a tax invoice/receipt' })).not.toBeInTheDocument();
     expect(acted()[0]).toEqual({ action: 'later', path: 'settle', preference: 'payment_request_first' });
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -88,7 +88,7 @@ describe('the result card by state (MUT-1957)', () => {
       }),
     );
     const user = open(OFFER, { payment: { id: PAYMENT, customerId: 'c1111111-1111-4111-8111-111111111111' } });
-    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice-receipt' }));
+    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice/receipt' }));
     expect(await screen.findByText('Document 70045 issued.')).toBeInTheDocument();
     expect(calls[0]).toMatchObject({ customerId: 'c1111111-1111-4111-8111-111111111111', items: [{ kind: 'received', id: PAYMENT }] });
     expect(acted()[0]).toMatchObject({ action: 'issue', path: 'settle', doc_type: 'tax_invoice_receipt' });
@@ -96,7 +96,7 @@ describe('the result card by state (MUT-1957)', () => {
 
   it('OFFER on a Received or a bundle: Issue opens the issue flow and closes the drawer', async () => {
     const user = open(OFFER, { openIssue });
-    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice-receipt' }));
+    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice/receipt' }));
     expect(openIssue).toHaveBeenCalledWith(OFFER.offers[0]);
     expect(onDone).toHaveBeenCalledOnce();
   });
@@ -104,9 +104,9 @@ describe('the result card by state (MUT-1957)', () => {
   it('OFFER: a refused Issue shows the failure toast and keeps the offer', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: { code: 'INTERNAL', message: 'x', requestId: 'r' } }, 500)));
     const user = open(OFFER, { payment: { id: PAYMENT, customerId: null } });
-    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice-receipt' }));
+    await user.click(screen.getByRole('button', { name: 'Issue a tax invoice/receipt' }));
     expect(await screen.findByText(/Nothing was issued/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Issue a tax invoice-receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue a tax invoice/receipt' })).toBeInTheDocument();
   });
 
   it('WAITS in To issue (Later, offer off): the place is the link, no second line', () => {
