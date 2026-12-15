@@ -69,7 +69,7 @@ describe('the Invites tab', () => {
     expect(names[1]).toContain('hiba@example.ps');
     expect(table).toHaveTextContent('Amal Haddad');
     expect(rowOf(table, 'Noa Levi')).toHaveTextContent('Invited you');
-    expect(rowOf(table, 'hiba@example.ps')).toHaveTextContent('Waiting for reply · Ends');
+    expect(rowOf(table, 'hiba@example.ps')).toHaveTextContent('Pending · Ends');
   });
 
   it('shows a chip only for a declined or expired request; the rest are plain words', async () => {
@@ -81,13 +81,13 @@ describe('the Invites tab', () => {
     expect(rowOf(table, 'Amal Haddad').querySelector('.badge, [class*="badge"]')).toBeNull();
   });
 
-  it('filters All · Waiting for you · Sent, with counts', async () => {
+  it('filters All · For you · Sent, with counts', async () => {
     const { user } = desk();
     const table = await screen.findByRole('table', { name: 'Invites' });
     const chips = screen.getByRole('group', { name: 'Show' });
     expect(within(chips).getByRole('button', { name: /All/ })).toHaveTextContent('5');
-    expect(within(chips).getByRole('button', { name: /Waiting for you/ })).toHaveTextContent('1');
-    await user.click(within(chips).getByRole('button', { name: /Waiting for you/ }));
+    expect(within(chips).getByRole('button', { name: /For you/ })).toHaveTextContent('1');
+    await user.click(within(chips).getByRole('button', { name: /For you/ }));
     expect(within(table).getAllByRole('row')).toHaveLength(2);
     expect(table).toHaveTextContent('Noa Levi');
     await user.click(within(chips).getByRole('button', { name: /Sent/ }));
@@ -256,7 +256,7 @@ describe('Invite a client', () => {
     const { user } = desk();
     const dialog = await open(user);
     await user.type(within(dialog).getByLabelText('Email'), 'hiba@example.ps');
-    expect(within(dialog).getByText('You have an invite waiting for this address')).toBeInTheDocument();
+    expect(within(dialog).getByText('You have an invite pending for this address')).toBeInTheDocument();
   });
 
   it('does not open for an accountant the operator has not approved', async () => {

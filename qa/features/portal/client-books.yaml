@@ -414,13 +414,13 @@ features:
       - src/hosted/data/filters.ts
     steps:
       - As an approved accountant with an invite waiting, a request sent and an expired one, open Client books › Invites
-      - Choose the Waiting for you filter, then All
+      - Choose the For you filter, then All
       - Press Accept on the invite that waits for the accountant
       - Press Cancel invite on the request that was sent
       - Press Send again on the expired one
     expect:
       - The tab is named Invites with the count of what waits, and one table lists both directions with the invite to answer first
-      - Only the invite that waits for the accountant shows under Waiting for you
+      - Only the invite that waits for the accountant shows under For you
       - The invite is accepted and its row reads Accepted
       - The request is cancelled and leaves the list
-      - The expired request is sent again and reads Waiting for reply
+      - The expired request is sent again and reads Pending

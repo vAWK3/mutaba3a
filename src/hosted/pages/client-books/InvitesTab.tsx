@@ -18,7 +18,7 @@ import { actionOf, filterInvites, INVITE_FILTERS, inviteCounts, retryAfterOf, sh
  * MUT-2002 (MUT-1425 R2, wireframe B): the desk's «الدعوات» tab. One table of both directions: who, which way and when, the
  * state in words (a chip only for declined and expired), and the row's one action: Accept and Decline on an invite
  * waiting for the accountant, Cancel invite (and Send again after three days) on one the accountant sent, Send again on
- * an expired one. Filters All · Waiting for you · Sent. `openId` is the mail link's row (`?invite=<id>`), shown open.
+ * an expired one. Filters All · For you · Sent. `openId` is the mail link's row (`?invite=<id>`), shown open.
  */
 export function InvitesTab({ approved, openId, onSend }: { approved: boolean; openId?: string; onSend: () => void }) {
   const { t, language } = useLanguage();

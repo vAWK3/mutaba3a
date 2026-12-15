@@ -3856,7 +3856,7 @@
       "send": "Invite a client",
       "filters": {
         "all": "All",
-        "in": "Waiting for you",
+        "in": "For you",
         "out": "Sent"
       },
       "cols": {
@@ -3869,7 +3869,7 @@
         "out": "Sent {date}"
       },
       "state": {
-        "pending": "Waiting for reply",
+        "pending": "Pending",
         "ends": "Ends {date}",
         "accepted": "Accepted {date}",
         "declined": "Declined",
@@ -3891,7 +3891,7 @@
         "submit": "Send",
         "sending": "Sending…",
         "own": "That's your own address.",
-        "pending": "You have an invite waiting for this address"
+        "pending": "You have a pending invite for this address"
       },
       "sentTo": "Sent to {email}",
       "errors": {

@@ -4122,14 +4122,14 @@
       },
       "dir": {
         "in": "دعاك {date}",
-        "out": "أُرسلت {date}"
+        "out": "تم الإرسال {date}"
       },
       "state": {
-        "pending": "بانتظار الرد",
+        "pending": "بانتظار القبول",
         "ends": "ينتهي {date}",
-        "accepted": "قُبلت {date}",
-        "declined": "رُفضت",
-        "expired": "انتهت",
+        "accepted": "مقبول {date}",
+        "declined": "مرفوض",
+        "expired": "منتهي",
         "coolOff": "إعادة الإرسال بعد {date}"
       },
       "actions": {
@@ -4140,16 +4140,16 @@
         "aria": "{action}: {name}"
       },
       "empty": "لا دعوات",
-      "cancelled": "أُلغيت الدعوة",
+      "cancelled": "تم إلغاء الدعوة",
       "offline": "أنت غير متصل",
       "form": {
         "note": "رسالة (اختياري)",
         "submit": "إرسال",
         "sending": "جارٍ الإرسال…",
         "own": "هذا بريدك أنت.",
-        "pending": "لديك دعوة لهذا البريد بانتظار الرد"
+        "pending": "لديك دعوة لهذا البريد بانتظار القبول"
       },
-      "sentTo": "أُرسلت إلى {email}",
+      "sentTo": "تم الإرسال إلى {email}",
       "errors": {
         "limitedUntil": "بلغت حد الدعوات. حاول بعد {date}."
       },
@@ -6240,7 +6240,7 @@
       "required": "مطلوب",
       "invalidEmail": "تحقق من البريد",
       "addDrawer": {
-        "requestSent": "أُرسل الطلب",
+        "requestSent": "تم إرسال الطلب",
         "title": "إضافة عميل",
         "name": "اسم العميل",
         "business": "اسم النشاط",

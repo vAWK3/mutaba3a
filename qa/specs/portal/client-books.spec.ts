@@ -797,8 +797,8 @@ test('The Invites tab shows both directions, filters them, and answers or cancel
     await expect(table()).toContainText('hiba@example.ps');
   });
 
-  await step('Choose Waiting for you, then All', async () => {
-    await page.getByRole('button', { name: /Waiting for you/ }).click();
+  await step('Choose For you, then All', async () => {
+    await page.getByRole('button', { name: /For you/ }).click();
     await expect(table().getByRole('row')).toHaveCount(2);
     await page.getByRole('button', { name: /^All/ }).click();
     await expect(table().getByRole('row')).toHaveCount(4);
@@ -814,8 +814,8 @@ test('The Invites tab shows both directions, filters them, and answers or cancel
     await expect(rowOf('hiba@example.ps')).toHaveCount(0);
   });
 
-  await step('Press Send again on the expired one: it reads Waiting for reply', async () => {
+  await step('Press Send again on the expired one: it reads Pending', async () => {
     await rowOf('sami@example.ps').getByRole('button', { name: /Send again/ }).click();
-    await expect(rowOf('sami@example.ps')).toContainText('Waiting for reply');
+    await expect(rowOf('sami@example.ps')).toContainText('Pending');
   });
 });

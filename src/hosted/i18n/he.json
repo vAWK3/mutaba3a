@@ -3954,14 +3954,14 @@
         "status": "סטטוס"
       },
       "dir": {
-        "in": "הזמין/ה אותך {date}",
-        "out": "נשלחה {date}"
+        "in": "הוזמנת {date}",
+        "out": "נשלח {date}"
       },
       "state": {
-        "pending": "ממתינה לתשובה",
+        "pending": "ממתין לאישור",
         "ends": "בתוקף עד {date}",
-        "accepted": "אושרה {date}",
-        "declined": "נדחתה",
+        "accepted": "אושר {date}",
+        "declined": "נדחה",
         "expired": "פג תוקף",
         "coolOff": "שליחה חוזרת אחרי {date}"
       },
