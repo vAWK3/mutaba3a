@@ -1,3 +1,9 @@
+## 2026-12-15 - MUT-1975 (finish): Arabic quote filter chips, phone Quotes chip and discount, copy on the Review Desk
+- Why: close out MUT-1975 for QA (epic-ops builder, Build · MUT-1588).
+- Portal: the Arabic quote-state filter chips are masculine singular (ساري، حُوِّل جزئيًا، حُوِّل، منتهي، ملغى), glossary rule 7 (MUT-2026 draft).
+- Phone (mutaba3a-flutter `feature/mut-1975-quote-phone`): the Quotes chip on the documents list (docType=QUOTE, `counts.quotes`), a conversion carries the quote's whole-document discount; tests split so each pumps once.
+- Copy: the quote strings in ar/en/he are on the Review Desk (`state/review/mut-1975-quote-copy.md`); convert words wait on MUT-2026 question 2 ("Issue from quote") and the From quote line on the MUT-2032 sweep.
+- Files: `src/hosted/i18n/ar.json`.
 ## 2026-12-15 - MUT-1975 (portal): quotes in the issue drawer, the documents list, the quote's page and Convert (option A)
 - Why: the portal slice of Basel's top priority (brief `.claude/designs/mut-1975-quote.md`, wireframe option A approved 2026-12-14). Behind `/v1/me` `quotes` (QUOTES, off); no server change.
 - Issue: Quote is one more type in `IssueDocumentDrawer` while /v1/me names quotes and the business type's rules issue it; Valid until (+30, the 365-day rule) in the due date's place; «Not a tax document.»; no meter line, no cap notice or gift (a quote is never capped, `documentRefusedNow`).

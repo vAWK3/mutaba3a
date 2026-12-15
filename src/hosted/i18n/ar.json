@@ -5060,11 +5060,11 @@
       "list": {
         "quoteChip": {
           "group": "تصفية عروض الأسعار",
-          "open": "سارية",
-          "partly": "حُوِّلت جزئيًا",
-          "converted": "حُوِّلت",
-          "expired": "منتهية",
-          "cancelled": "ملغاة"
+          "open": "ساري",
+          "partly": "حُوِّل جزئيًا",
+          "converted": "حُوِّل",
+          "expired": "منتهي",
+          "cancelled": "ملغى"
         },
         "chip": {
           "quotes": "عروض الأسعار",
