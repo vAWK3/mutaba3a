@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Drawer } from '../../components/Drawer';
 import { rememberDocumentsList } from '../../data/documentsListMemory';
@@ -17,6 +16,7 @@ import { useReceiptSelection } from '../../data/receiptSelection';
 import { createAttemptKey } from '../../data/attemptKey';
 import { profileKey } from '../../session/me';
 import { stateLabel } from '../../components/stateLabel';
+import { StateChip } from '../../components/StateChip';
 import { Scene } from '../../components/Scene';
 import { Skeleton } from '../../components/QueryView';
 import { SortDownIcon, SortUpIcon } from '../../../components/icons/generated';
@@ -24,7 +24,9 @@ import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { getLocale } from '../../../lib/i18n/core';
 import { DEFAULT_DOC_SORT, DOC_SORTS, type DocSort, type DocumentsListSearch } from '../../data/filters';
-import { countFiltersOf, listQueryOf, menuMonths } from '../../data/issuedListQuery';
+import { countQueryOf, listQueryOf, menuMonths } from '../../data/issuedListQuery';
+import { quotesOn } from '../../data/quotes';
+import { useMeOrNull } from '../../session/me';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -82,7 +84,9 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
   const query = listQueryOf(search, canSend, customerId, base);
   const list = useIssuedDocumentList(profile.id, query);
-  const counts = useIssuedDocumentCounts(profile.id, countFiltersOf(query));
+  const counts = useIssuedDocumentCounts(profile.id, countQueryOf(search, canSend, customerId, base));
+  // MUT-1975: the Quotes chip, while /v1/me names quotes (or a link already asks for quotes).
+  const quotesShown = quotesOn(useMeOrNull()?.user.features) || search.quotes === true;
   const listRows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
   // MUT-1595: "Show them": the documents a bulk send skipped, each with its reason, in place of the list until cleared.
   const [skipped, setSkipped] = useState<Array<{ id: string; reason: string }> | null>(null);
@@ -125,7 +129,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   // The deep-link page's back link returns to this list with its filters.
   const rememberKey = JSON.stringify({ ...search, doc: undefined });
   useEffect(() => rememberDocumentsList(profile.id, JSON.parse(rememberKey) as Record<string, unknown>), [profile.id, rememberKey]);
-  const narrowed = Boolean(search.state || search.notSent || search.q || search.month);
+  const narrowed = Boolean(search.state || search.quotes || search.notSent || search.q || search.month);
 
   // MUT-1594 AC7: which controls are on (never a term or a month), once the person stops changing them; never on first load.
   const filteredKey = JSON.stringify({ state: search.state ?? 'all', not_sent: search.notSent === true, search: Boolean(search.q), sort: search.sort ?? DEFAULT_DOC_SORT, month: Boolean(search.month), from: customerId ? 'client' : 'income' });
@@ -140,7 +144,8 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const loadedIds = useMemo(() => rows.map((row) => row.id), [rows]);
   const selection = useReceiptSelection(JSON.stringify(query), loadedIds);
   const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
-  const matching = counts.data?.[search.state ?? 'all'] ?? null;
+  const quoteCounts = counts.data?.quotes;
+  const matching = search.quotes ? (quoteCounts ? (search.quoteState ? quoteCounts[search.quoteState] : Object.values(quoteCounts).reduce((a, b) => a + b, 0)) : null) : (counts.data?.[search.state ?? 'all'] ?? null);
   const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
   const allLoadedPicked = loadedIds.length > 0 && loadedIds.every((id) => selection.isSelected(id));
   const selectAllCount = !skipped && allLoadedPicked && list.hasNextPage && matching !== null && matching > loadedIds.length ? matching : null;
@@ -229,8 +234,9 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         notSent={search.notSent === true}
         showNotSent={canSend}
         disabled={!online}
-        onState={(state) => change({ state })}
+        onState={(state) => change({ state, quotes: undefined, quoteState: undefined })}
         onNotSent={(on) => change({ notSent: on ? true : undefined })}
+        quotes={quotesShown ? { on: search.quotes === true, state: search.quoteState, counts: quoteCounts, onToggle: (on) => change({ quotes: on ? true : undefined, quoteState: undefined, state: undefined }), onState: (quoteState) => change({ quoteState }) } : undefined}
       />
       {list.isError ? (
         <div role="alert" data-testid="issued-error">
@@ -257,7 +263,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
       ) : rows.length === 0 ? (
         <div data-testid="issued-no-match">
           <p className="hp-muted">{t('hosted.issue.list.noMatch.title')}</p>
-          <Button variant="secondary" size="sm" onClick={() => change({ state: undefined, notSent: undefined, q: undefined, month: undefined })}>
+          <Button variant="secondary" size="sm" onClick={() => change({ state: undefined, quotes: undefined, quoteState: undefined, notSent: undefined, q: undefined, month: undefined })}>
             {t('hosted.issue.list.noMatch.action')}
           </Button>
         </div>
@@ -325,9 +331,9 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                     {!customerId && <td dir="auto">{customerName(doc)}</td>}
                     <td>{formatDay(doc.documentDate, language)}</td>
                     <td>
-                      <Badge variant={status.chip.tone} size="sm" data-testid="issued-status">
+                      <StateChip tone={status.chip.tone} testId="issued-status">
                         {stateLabel(t, language, status.chip)}
-                      </Badge>
+                      </StateChip>
                     </td>
                     {canSend && (
                       <td className="hp-issued-row-delivery" data-testid="issued-delivery">

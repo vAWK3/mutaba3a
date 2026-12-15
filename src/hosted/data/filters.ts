@@ -421,8 +421,15 @@ export type DocState = (typeof DOC_STATES)[number];
 export const DOC_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
 export type DocSort = (typeof DOC_SORTS)[number];
 export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
+/** MUT-1975: a quote's states, as the list's `quoteState` names them. */
+export const QUOTE_STATES = ['open', 'partly', 'converted', 'expired', 'cancelled'] as const;
+export type QuoteState = (typeof QUOTE_STATES)[number];
+
 export interface DocumentsListSearch {
   state?: DocState;
+  /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
+  quotes?: true;
+  quoteState?: QuoteState;
   notSent?: true;
   q?: string;
   sort?: Exclude<DocSort, 'date_desc'>;
@@ -435,6 +442,8 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
     state: oneOf(raw.state, DOC_STATES),
+    quotes: flag(raw.quotes),
+    quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),
