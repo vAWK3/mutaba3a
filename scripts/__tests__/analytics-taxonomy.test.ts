@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-1969 (epic MUT-566): customer_saved.where gains picker (the full Add client form opened from a client picker).
+  '2.160.0': '3b6b950afbed89ded76c553de0d589bcf2dd46cda5180a9ce686ec166a50cf9a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
