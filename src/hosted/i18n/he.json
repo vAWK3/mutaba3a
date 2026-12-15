@@ -112,6 +112,31 @@
       "customer": "לקוח",
       "chip": "נמחק"
     },
+    "expenseDocuments": {
+      "label": "מסמכי הוצאות",
+      "filter": {
+        "label": "המסמכים המוצגים",
+        "all": "הכל"
+      },
+      "columns": {
+        "document": "מסמך",
+        "supplier": "ספק",
+        "date": "תאריך",
+        "due": "לתשלום עד",
+        "state": "מצב",
+        "deductibleVat": "מע״מ לקיזוז",
+        "amount": "סכום"
+      },
+      "kindUnknown": "מסמך",
+      "left": "נותרו {amount} · מתוך {gross}",
+      "toPay": "לתשלום",
+      "overdue": "באיחור",
+      "empty": {
+        "toPay": "אין מה לשלם",
+        "all": "אין הוצאות עדיין"
+      },
+      "table": "מסמכי ספקים"
+    },
     "documentFirst": {
       "withoutReceipt": "ללא קבלה",
       "withoutDocument": "ללא מסמך",
@@ -1046,6 +1071,7 @@
       },
       "views": {
         "label": "תצוגות הוצאות",
+        "documents": "מסמכים",
         "review": "לבדיקה",
         "bills": "חשבונות",
         "receipts": "מסמכים",

@@ -27,7 +27,7 @@ const STALE_MS = 30_000;
  * `documentsOnly` (MUT-1652, MUT-1650 D1): a business profile's Expenses list shows only expenses with their receipt or
  * bill (`receipt=with`); the rest live in Needs receipt or the Without receipt row.
  */
-export function useExpenses(profileId: string, filters: ExpenseFilters, documentsOnly = false) {
+export function useExpenses(profileId: string, filters: ExpenseFilters, documentsOnly = false, enabled = true) {
   // Keyed on exactly these five fields, not the caller's `filters` object as a
   // whole: ExpensesList passes its full ExpensesPageSearch (list filters *and*
   // the drawer's ?expense=/?newExpense= state), and keying on that would make
@@ -47,6 +47,8 @@ export function useExpenses(profileId: string, filters: ExpenseFilters, document
   const { anchor, ...listFilters } = key;
   return useCursorList<ExpenseListItem>(profileKey(profileId, 'expenses', key), (cursor) =>
     api.expenses(profileId, { limit: PAGE_LIMIT, ...listFilters, ...(cursor ? { cursor } : { anchor }) }),
+    undefined,
+    enabled,
   );
 }
 

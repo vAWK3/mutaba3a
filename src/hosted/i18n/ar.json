@@ -118,6 +118,31 @@
       "customer": "الزبون",
       "chip": "مشطوب"
     },
+    "expenseDocuments": {
+      "label": "مستندات المصاريف",
+      "filter": {
+        "label": "المستندات المعروضة",
+        "all": "الكل"
+      },
+      "columns": {
+        "document": "المستند",
+        "supplier": "المورّد",
+        "date": "التاريخ",
+        "due": "الاستحقاق",
+        "state": "الحالة",
+        "deductibleVat": "ضريبة قابلة للخصم",
+        "amount": "المبلغ"
+      },
+      "kindUnknown": "مستند",
+      "left": "باقي {amount} · من {gross}",
+      "toPay": "للدفع",
+      "overdue": "متأخر",
+      "empty": {
+        "toPay": "لا شيء للدفع",
+        "all": "لا مصاريف بعد"
+      },
+      "table": "مستندات الموردين"
+    },
     "documentFirst": {
       "withoutReceipt": "بلا إيصال",
       "withoutDocument": "بلا مستند",
@@ -1076,6 +1101,7 @@
       },
       "views": {
         "label": "عروض المصاريف",
+        "documents": "مستندات",
         "review": "للمراجعة",
         "bills": "فواتير",
         "receipts": "مستندات",

@@ -32,10 +32,12 @@ export interface BillListFilters {
 }
 
 /** The Bills list. useCursorList always asks, so only a page that shows bills mounts it (BillsPage gates). */
-export function useBills(profileId: string, filters: BillListFilters) {
+export function useBills(profileId: string, filters: BillListFilters, enabled = true) {
   const key = { status: filters.status, currency: filters.currency, vendorId: filters.vendorId, from: filters.from, to: filters.to };
   return useCursorList<Bill>(billsKey(profileId, 'list', key), (cursor) =>
     api.bills(profileId, { limit: PAGE_LIMIT, ...billListQuery(filters.status), ...(filters.currency ? { currency: filters.currency } : {}), ...(filters.vendorId ? { vendorId: filters.vendorId } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), ...(cursor ? { cursor } : {}) }),
+    undefined,
+    enabled,
   );
 }
 

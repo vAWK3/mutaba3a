@@ -173,11 +173,15 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs', 'clear'] as const;
+export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 
-export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid' } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+/** MUT-2070 (layout C): Documents' segment, `?state=`; no key is All. */
+export const EXPENSE_DOC_STATES = ['all', 'to-pay', 'paid'] as const;
+export type ExpenseDocState = (typeof EXPENSE_DOC_STATES)[number];
+
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
 export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
   const view = oneOf(raw.view, EXPENSE_VIEWS);
   const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
@@ -188,8 +192,11 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
         ? parseReceiptsPage(raw)
         : view === 'needs'
           ? parseSupplierDate(raw)
-          : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw) };
-  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, ...own }) as ExpensesViewSearch;
+          : view === 'documents'
+            ? { ...parseExpensesPage(raw), ...pickBillDrawer(parseBillsPage(raw)) }
+            : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw), ...(view === undefined ? pickBillDrawer(parseBillsPage(raw)) : {}) };
+  const state = view === 'documents' || view === undefined || view === 'bills' || view === 'receipts' ? oneOf(raw.state, EXPENSE_DOC_STATES) : undefined;
+  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
 }
 
 export interface ConversionFilters {
@@ -348,6 +355,8 @@ export interface BillsPageSearch extends SupplierDateFilters {
   billPane?: BillPane;
   newBill?: true;
 }
+/** MUT-2070: the bill drawer's own keys, for a list that opens bills without being the Bills list. */
+export const pickBillDrawer = ({ bill, billPane, newBill }: BillsPageSearch): Pick<BillsPageSearch, 'bill' | 'billPane' | 'newBill'> => compact({ bill, billPane, newBill });
 export const parseBillsPage = (raw: Raw): BillsPageSearch =>
   compact({
     status: oneOf(raw.status, BILL_FILTERS),
