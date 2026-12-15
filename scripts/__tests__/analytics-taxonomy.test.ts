@@ -353,6 +353,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.167.0': 'f3a0bf52cd3cd2f252e2ec882896d2814ffa216aa86ed9fea46d5691f01312ce',
   // MUT-1944 / MUT-2079 / MUT-213 (epic MUT-1372): quick_entry_completed gains the portal emitter; outbox_settled_by_lookup and session_cache_expired_offline (phone).
   '2.168.0': '89b044b2c9c065b7b87e2251ceadd98c8f3ce5b5f5c15883e3d0dcd08f922458',
+  // MUT-1716 (epic MUT-1101): pilot_cohort and cohort gain operator (the operator's own accounts, shown apart from testers).
+  '2.169.0': 'bc077610c80ec446e5de2a1133ec38a5c53bf087919c427e72ff35732fa1bf9a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -895,7 +897,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
     // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
-    const COHORT = ['dec_2026', 'other'];
+    const COHORT = ['dec_2026', 'operator', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
     expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
@@ -906,7 +908,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
-    const cohorts = ['dec_2026', 'other'];
+    const cohorts = ['dec_2026', 'operator', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
     expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
@@ -1047,7 +1049,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
 describe('MUT-1694: the pilot cohort on every event', () => {
   it('is a shared property with the same closed list as the pilot events', () => {
     const shared = (contract.sharedProperties ?? {}) as Record<string, Property>;
-    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'other'] });
+    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'operator', 'other'] });
     expect(contract.events?.pilot_recap_viewed?.properties?.cohort?.values).toEqual(shared.pilot_cohort.values);
   });
 });
