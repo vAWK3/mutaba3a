@@ -11490,24 +11490,6 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 ## ADR-620: Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14
 
 **Status:** Accepted (built; merged without QA on Basel's word 2026-12-15).
-
-**Context.** A business expense was paid money with receipts attached. Nothing said which receipts proved the payment, or whether its VAT could be deducted. The VAT summary counted every `vatMinor` as input VAT. Needs receipt (SQL) and Books check (R12) each kept their own list of proof kinds.
-
-**Decision.**
-1. One pure module, `server/src/expenses/backing.ts`, defines two rules once:
-   - **proof of payment**: `NON_PROOF_KINDS` (BILL, CREDIT_NOTE, and TAX_INVOICE while `TAX_INVOICE_PROVES_PAYMENT` is false). Needs receipt's SQL (`NO_PROOF_RECEIPT`), the memory store and the backing all read it.
-   - **deductible VAT**: a READY live receipt of kind TAX_INVOICE or TAX_INVOICE_RECEIPT. Nothing else counts, an unread receipt included.
-2. Expenses (business) carry `backing: { state: PAID, documents, proof, vatDeductible, awaiting: NEEDS_RECEIPT | WITHOUT_RECEIPT | null }` on `/v1/expenses`, `/v1/expenses/{id}`, Needs receipt and the entries feeds. Bills carry `backing: { state: TO_PAY | PARTLY_PAID | PAID, documents, vatDeductible }`, from `billPaymentState`. Derived on read and never stored. Absent on personal profiles.
-3. The VAT summary splits input VAT into `inputVatWithTaxInvoice` and `inputVatWithoutTaxInvoice`. The two add up to `inputVat` and nothing is dropped, because which VAT is claimed is the accountant's call. Rows carry `taxInvoice`.
-4. To review: a business scan read as BILL, or as TAX_INVOICE without proof, returns `suggest: 'BILL'` (offer To pay). The person chooses. Personal profiles never get it.
-
-**Pending Basel (built with the recommendation, one seam each).** D3 (offer To pay for a supplier document with no payment: A, yes) is `reviewSuggestionOf`. "Is a supplier tax invoice proof of payment?" (recommended no) is `TAX_INVOICE_PROVES_PAYMENT`. While it is false, an expense whose only document is a tax invoice stays on Needs receipt. Books check R12 already read it that way, so this aligns the two on TAX_INVOICE.
-
-**Not unified.** Books check still treats OTHER and unread receipts as no proof, where Needs receipt counts them: tech debt MUT-2040.
-
-**Deviation.** `/v1/expenses/vat-period` returns only the period (no VAT figure), so the split is on `/v1/summaries/vat` and its rows, not on that route.
-
-**Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).
 ## ADR-621: An Owed may carry the person's VAT split, and the document issued from it follows (MUT-2028, epic MUT-2025; amends ADR-270's "Owed is gross"), 2026-12-14
 
 **Context.** Every Owed was stored OUT_OF_SCOPE, net = gross = typed, and issuing from it sent the amount VAT included. An Owed of $4,250 meant before VAT therefore issued a $4,250 invoice (release QA, portal.issuing.foreign-currency-invoice). Basel, 2026-12-14: an owed amount can be registered with or without VAT.
@@ -11522,3 +11504,18 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Deviations from the plan.** The column is nullable rather than `@default(true)`, so that it can mark the person's split for the VAT summary (with a default, an Owed typed VAT included could not be told from a payment request's Owed, which posts as ADJUSTMENT with VAT). The default is a profile column (Basel, 2026-12-15), not read back from the latest Owed; `lastOwedVatModes` was removed.
 
 **Consequences.** Payment-request Owed rows still count in output VAT as before (an existing gap, not changed here). If the VAT rate changes between the Owed's date and the document's date, the document follows its own date and takes the Owed over at its own figures. **Reversible:** stop sending the field; the column can stay.
+
+---
+
+## ADR-622: Layout C reads the issued documents that stand for an amount (`billing=true`) (MUT-2069, epic MUT-2025; builds on ADR-496, ADR-619, ADR-620), 2026-12-15
+
+**Status:** Active. Additive API (1.444.0-mut2069); clients use it behind `business_terms`.
+
+**Context.** Basel picked layout C (2026-12-15): Income and Expenses on a business profile list documents, each with its state. The server already derives each document's state from the Owed it stands on (ADR-496), the same money MUT-2027's `backing.state` reads.
+
+**Decision.**
+1. `GET /v1/issued-documents?billing=true` (and its counts, months and `count=only`) keeps only the documents that each stand for one amount: a 305 tax invoice; a 300 transaction invoice not cancelled by its own record; a 320 or 400 that neither refers to a 305/300 (`originalId`) nor pays, through a live allocation of its payment or a later payment line's, an Owed a live 305/300 bills (a lump sum's per-entry document only for its own share). Credit notes and quotes never. One pure rule, `server/src/issuing/billing-documents.ts`, roles from `rolesOf` (no second type list); Postgres mirrors it as `billingWhere` on the list query, not in the view, so MUT-1975's view replacement does not clash.
+2. With `billing=true` every item carries `paidBy` (receipts and tax invoice/receipts referring to it or paying its Owed, oldest first, title only). A lump sum over several bills is in each one's `paidBy` and is never a row.
+3. Expenses: `receipt=with` also keeps a bill payment's expense whose bill has a READY document (`ExpenseFilter.withDocument`), and that expense's `backing.documents` and `vatDeductible` read the bill's documents. Proof and Needs receipt stay on the expense's own receipts (ADR-620's one rule body).
+
+**Consequences.** One correlated EXISTS per list row under `billing`, and three or four reads per page for `paidBy`. A bill paid in two payments posts two expenses, so it lists twice under `receipt=with` (once per payment). **Reversible:** drop the param; nothing is stored.

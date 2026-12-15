@@ -343,6 +343,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.162.0': 'ecedd847e3e66e38b07584660674efd8ee06c5d8e0ae2feb9c1d640eca0ba579',
   // MUT-2028 (epic MUT-2025): income_recorded gains vat_mode (included | plus_vat) on an Owed where the VAT choice was shown.
   '2.163.0': '3edd0682722afc9276b33868aaac65c6edaa6bf11a92ab66ac41fe677153558c',
+  // MUT-2069 (epic MUT-2025, layout C): money_list_viewed, money_bucket_opened, bill_suggestion_acted; income_view_opened documents on the phone.
+  '2.164.0': 'b371b584a2562784a2353b6c47e24f1f3e145fab9c4a2ec7be2ba30aed315c7a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -181,8 +181,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.linked === 'none' ? { unlinked: true } : {}),
         // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
         ...(q.approval ? { approval: q.approval } : {}),
-        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
-        ...(q.receipt === 'with' ? { withReceipt: true } : {}),
+        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them; MUT-2069: or on the bill they paid.
+        ...(q.receipt === 'with' ? { withDocument: true } : {}),
         // MUT-1988: search and filters over the full history.
         ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
         ...(q.paidWith?.length ? { paidWith: q.paidWith } : {}),

@@ -271,6 +271,25 @@ export function describeLedgerStoreBillContract(name: string, makeStore: () => P
       expect(await store.expenseReceipts.getById(p.organizationId, receipt.id)).toMatchObject({ filingStatus: 'TO_REVIEW', billId: null, expenseId: null });
     });
 
+    it('MUT-2069: a bill payment\'s expense reads its bill\'s READY receipts (billKindsOfExpenses) and lists under withDocument', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const receipt = await store.expenseReceipts.create({ organizationId: p.organizationId, expenseId: null, filename: 'ti.pdf', mimeType: 'application/pdf', sizeBytes: 1000, receivedOn: '2026-11-01', uploadedByUserId: p.userId, requestId: null }, at(1));
+      await store.expenseReceipts.complete(p.organizationId, receipt.id, at(1));
+      const bill = await created(store, billInput(p, { receiptId: receipt.id }));
+      const bare = await created(store, billInput(p));
+      const result = await store.bills.recordPayment(payInput(p, { amountMinor: 234000n, allocations: [{ billId: bill.id, amountMinor: 117000n }, { billId: bare.id, amountMinor: 117000n }] }), at(2), noAudit);
+      if (result.kind !== 'recorded') throw new Error(result.kind);
+      const expenseOf = (billId: string) => result.view.allocations.find((a) => a.billId === billId)!.expenseId!;
+      const [documented, undocumented] = [expenseOf(bill.id), expenseOf(bare.id)];
+      expect(await store.expenseReceipts.billKindsOfExpenses(p.organizationId, [documented, undocumented])).toEqual([{ expenseId: documented, id: receipt.id, kind: null }]);
+      expect(await store.expenseReceipts.billKindsOfExpenses(p.organizationId, [])).toEqual([]);
+      const listed = await store.expenses.list(p.organizationId, { withDocument: true }, { limit: 50, cursor: null });
+      expect(listed.items.map((e) => e.id)).toEqual([documented]);
+      expect((await store.expenses.list(p.organizationId, { withReceipt: true }, { limit: 50, cursor: null })).items).toEqual([]);
+      expect((await store.expenses.totalsByCurrency(p.organizationId, { withDocument: true })).reduce((n, t) => n + t.count, 0)).toBe(1);
+    });
+
     it('a vendor with a bill is never removed as unused', async () => {
       const store = await makeStore();
       const p = await profile(store);

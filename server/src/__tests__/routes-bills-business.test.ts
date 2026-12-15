@@ -362,3 +362,29 @@ describe('MUT-2029: expense and bill backing on a business profile', () => {
     for (const path of ['/v1/expenses', `/v1/expenses/${id}`, `/v1/entries?profileId=${personal}`]) expect(JSON.stringify(await read(await app.request(path, { headers: on(personal) }))), path).not.toContain('"backing"');
   });
 });
+
+describe('MUT-2069: a paid bill lists once under receipt=with, as Paid, with its tax invoice', () => {
+  type ReceiptRow = { documentKind?: string | null };
+  const receiptsOf = (store: MemoryLedgerStore) => (store as unknown as { expReceipts: Map<string, ReceiptRow> }).expReceipts;
+
+  it('its bill payment expense reads the bill’s documents and deductible VAT; Needs receipt still asks for proof (ADR-620)', async () => {
+    const { app, store, as, addBill, pay, needs, libraryReceipt, directExpense } = await setup();
+    const scan = await libraryReceipt();
+    (receiptsOf(store).get(scan) as ReceiptRow).documentKind = 'TAX_INVOICE';
+    const bill = (await addBill({ receiptId: scan })).body;
+    const bare = await directExpense('Coffee');
+    const rows = async () => (await read(await app.request('/v1/expenses?receipt=with', { headers: as }))).items as Loose[];
+    // To pay: no expense yet, so nothing under receipt=with.
+    expect(await rows()).toEqual([]);
+    const paid = await pay(bill.id, '585.00');
+    const expenseId = paid.body.allocations[0].postedExpenseId as string;
+    const listed = await rows();
+    expect(listed.map((e) => e.id)).toEqual([expenseId]);
+    expect(listed[0].backing).toEqual({ state: 'PAID', documents: [{ receiptId: scan, kind: 'TAX_INVOICE' }], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' });
+    expect((await read(await app.request(`/v1/bills/${bill.id}`, { headers: as }))).backing.state).toBe('PAID');
+    expect(await needs()).toContain(expenseId);
+    expect(await read(await app.request('/v1/expenses?receipt=with&count=only', { headers: as }))).toMatchObject({ count: 1 });
+    // Without the filter every expense still lists.
+    expect((await read(await app.request('/v1/expenses', { headers: as }))).items.map((e: Loose) => e.id).sort()).toEqual([expenseId, bare].sort());
+  });
+});
