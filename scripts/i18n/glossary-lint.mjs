@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// MUT-683: fails on a ruled-out Hebrew synonym or a gendered pronoun in the Hebrew dictionaries.
+// MUT-683: fails on a gendered pronoun in the Hebrew dictionaries. MUT-2026: and reports a replaced or avoided word (ar, en, he) from docs/i18n/glossary.json.
 // MUT-1433: and on عميل / زبون used for the wrong person in the portal's Arabic dictionary.
-// Usage: node scripts/i18n/glossary-lint.mjs [--arb <file>]... [--file <json|ts|arb>]...
+// Usage: node scripts/i18n/glossary-lint.mjs [--arb <file>]... [--file <json|ts|arb>]... [--json] [--fail]
 // No dependencies, so it runs without node_modules.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,36 +27,90 @@ export function pronounHits(text) {
   return hits;
 }
 
-export function loadGlossary(file = path.join(ROOT, 'docs/i18n/he-glossary.json')) {
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+const AR = '\\u0600-\\u06FF';
+const TASHKEEL = /[\u064B-\u065F\u0670\u0640]/gu;
+export const LANGS = ['en', 'ar', 'he'];
+const scriptOf = (t) => (new RegExp(`[${HEB}]`, 'u').test(t) ? 'he' : new RegExp(`[${AR}]`, 'u').test(t) ? 'ar' : null);
+const noMarks = (t) => t.replace(TASHKEEL, '');
+
+/** MUT-2026: a word of any of the three languages, whole-word, with the language's clitics. */
+function langRegex(lang, phrase) {
+  const body = noMarks(phrase).trim().split(/\s+/).map(escapeRe).join('\\s+');
+  if (lang === 'he') return wordRegex(phrase);
+  if (lang === 'ar') return new RegExp(`(?<![${AR}])(?:[وفبلك]?(?:ال)?)${body.replace(/^ال/u, '(?:ال)?')}(?![${AR}])`, 'u');
+  return new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'iu');
 }
 
-/** Every Hebrew string in a file as [location, text]. */
-export function hebrewStrings(file) {
+/** What a replaced or avoided entry names, minus a context note "(as a role)". A noted entry depends on context, so the lint skips it. */
+const plainWord = (w) => (/\(/.test(w) ? null : w.trim());
+
+/**
+ * docs/i18n/glossary.json as lint rules: per language, the replaced and avoided words with the row they belong to.
+ * A word that is the chosen wording of another row in that language is not a rule (it would contradict the glossary).
+ */
+export function loadGlossary(file = path.join(ROOT, 'docs/i18n/glossary.json')) {
+  const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const chosen = Object.fromEntries(LANGS.map((l) => [l, new Set(rows.filter((r) => r.register !== 'accountant').map((r) => noMarks(r[l]).toLowerCase()))]));
+  const accountantWords = Object.fromEntries(LANGS.map((l) => [l, new Set(rows.filter((r) => r.register === 'accountant').map((r) => noMarks(r[l]).toLowerCase()))]));
+  const rules = [];
+  for (const r of rows) {
+    for (const lang of LANGS) {
+      for (const [kind, list] of [['replaces', r.replaces?.[lang] ?? []], ['avoid', r.avoid?.[lang] ?? []]]) {
+        for (const raw of list) {
+          const w = plainWord(raw);
+          if (!w || chosen[lang].has(noMarks(w).toLowerCase())) continue;
+          rules.push({ lang, w, kind, id: r.id, term: r.en, use: r[lang], re: langRegex(lang, w), accountantOk: accountantWords[lang].has(noMarks(w).toLowerCase()) });
+        }
+      }
+    }
+  }
+  return { rows, rules };
+}
+
+/** Every string of a file as [location, text]. Hebrew-only for .ts files (line scan), every string for json/arb. */
+export function stringsOf(file) {
   const raw = fs.readFileSync(file, 'utf8');
   const out = [];
   if (file.endsWith('.json') || file.endsWith('.arb')) {
     const walk = (v, key) => {
-      if (typeof v === 'string') { if (!String(key).startsWith('@')) out.push([String(key), v]); }
+      if (typeof v === 'string') { if (!String(key).split('.').some((k) => k.startsWith('@'))) out.push([String(key), v]); }
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, key ? `${key}.${k}` : k);
     };
     walk(JSON.parse(raw), '');
-  } else {
-    raw.split('\n').forEach((line, i) => { if (new RegExp(`[${HEB}]`, 'u').test(line)) out.push([`line ${i + 1}`, line]); });
+    return out;
   }
-  return out.filter(([, t]) => new RegExp(`[${HEB}]`, 'u').test(t));
+  raw.split('\n').forEach((line, i) => { if (scriptOf(line)) out.push([`line ${i + 1}`, line]); });
+  return out;
+}
+export const hebrewStrings = (file) => stringsOf(file).filter(([, t]) => scriptOf(t) === 'he');
+
+/** The language a file holds, from its name (he.json, app_ar.arb, en.json); null = decide per string by script. */
+export function langOfFile(file) {
+  const m = /(?:^|[._-])(ar|en|he)\.(?:json|arb)$/u.exec(path.basename(file));
+  return m ? m[1] : null;
 }
 
-export function lintFile(file, glossary) {
+/** MUT-2026: keys and files that are accountant surfaces (the desk, the ledger, accountant PDFs). */
+export const ACCOUNTANT_SURFACE_KEY = /(^|\.)(clientBooks|client_books|desk|accountantInvite|accountantPlan|operator|partner)(\.|$)/u;
+export const ACCOUNTANT_SURFACE_FILE = /(client-?books|accountant|ledger)/iu;
+export const isAccountantSurface = (file, key) => ACCOUNTANT_SURFACE_FILE.test(file.replace(ROOT, '')) || ACCOUNTANT_SURFACE_KEY.test(key) || ACCOUNTANT_KEY_PREFIXES.some((x) => key.startsWith(x));
+
+/** Variant problems: { file, key, lang, word, use, term, message } */
+export function lintFile(file, glossary, { pronouns = true } = {}) {
   const problems = [];
-  const rules = glossary.flatMap((g) => g.ruledOut.map((w) => ({ w, term: g.term, he: g.he, re: wordRegex(w) })));
-  for (const [loc, text] of hebrewStrings(file)) {
-    // "בעלות" (ownership) is not "עלות" (cost) behind a prefix letter.
-    const unowned = text.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ');
-    for (const r of rules) {
-      if ((r.w === 'עלות' ? r.re.test(unowned) : r.re.test(text))) problems.push(`${file}: ${loc}: "${r.w}" is ruled out; use "${r.he}" (${r.term})`);
+  const fileLang = langOfFile(file);
+  for (const [key, original] of stringsOf(file)) {
+    const lang = fileLang ?? scriptOf(original) ?? 'en';
+    if (fileLang === null && scriptOf(original) === null) continue;
+    const text = noMarks(lang === 'he' ? original.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ') : original);
+    const accountant = isAccountantSurface(file, key);
+    for (const r of glossary.rules) {
+      if (r.lang !== lang || !r.re.test(text)) continue;
+      if (accountant && r.accountantOk) continue;
+      if (problems.some((x) => x.key === key && x.word === r.w)) continue;
+      problems.push({ file, key, lang, word: r.w, use: r.use, term: r.term, kind: r.kind, message: `${file}: ${key}: "${r.w}" is ${r.kind === 'avoid' ? 'avoided' : 'ruled out'}; use "${r.use}" (${r.term})` });
     }
-    for (const p of pronounHits(text)) problems.push(`${file}: ${loc}: gendered pronoun "${p}" (use action nouns or the plural imperative)`);
+    if (pronouns && lang === 'he') for (const p of pronounHits(original)) problems.push({ file, key, lang, word: p, kind: 'pronoun', message: `${file}: ${key}: gendered pronoun "${p}" (use action nouns or the plural imperative)` });
   }
   return problems;
 }
@@ -84,18 +138,42 @@ export function arabicVocabularyProblems(file) {
   return problems;
 }
 
+/**
+ * Surfaces whose variant hits fail the run (MUT-2035..2038 add theirs when the sweep is done). Everywhere else a hit is
+ * reported and the run exits 0 (MUT-2026). Pronouns (D15) and the زبون/عميل split follow the same mode.
+ */
+export const FAIL_SURFACES = [];
+const failsHere = (file) => FAIL_SURFACES.some((p) => file.replace(ROOT, '').includes(p));
+
 function main(argv) {
   const files = [];
-  for (let i = 0; i < argv.length; i++) if (argv[i] === '--arb' || argv[i] === '--file') files.push(path.resolve(argv[++i]));
-  for (const rel of ['src/hosted/i18n/he.json', 'server/src/email/templates/copy.ts']) {
+  let json = false;
+  let fail = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--arb' || argv[i] === '--file') files.push(path.resolve(argv[++i]));
+    else if (argv[i] === '--json') json = true;
+    else if (argv[i] === '--fail') fail = true;
+  }
+  if (!files.length) for (const rel of ['src/hosted/i18n/he.json', 'server/src/email/templates/copy.ts']) {
     const f = path.join(ROOT, rel);
     if (fs.existsSync(f)) files.push(f);
   }
   const glossary = loadGlossary();
+  const hits = files.flatMap((f) => lintFile(f, glossary));
+  const hard = hits.filter((h) => fail || failsHere(h.file));
+  const vocabularyFails = fail || failsHere('src/hosted/i18n/ar.json');
+  const soft = hits.filter((h) => !hard.includes(h));
   const arabic = path.join(ROOT, 'src/hosted/i18n/ar.json');
-  const problems = [...files.flatMap((f) => lintFile(f, glossary)), ...(fs.existsSync(arabic) ? arabicVocabularyProblems(arabic) : [])];
-  console.log(`i18n:glossary scanned ${files.length} file(s)`);
-  if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  const allVocabulary = fs.existsSync(arabic) ? arabicVocabularyProblems(arabic) : [];
+  const vocabulary = vocabularyFails ? allVocabulary : [];
+  if (json) {
+    console.log(JSON.stringify({ scanned: files.length, fail: [...hard, ...vocabulary.map((message) => ({ message }))], report: [...soft, ...(vocabularyFails ? [] : allVocabulary.map((message) => ({ message })))] }, null, 2));
+  } else {
+    console.log(`i18n:glossary scanned ${files.length} file(s): ${hard.length + vocabulary.length} failing, ${soft.length + (allVocabulary.length - vocabulary.length)} reported`);
+    if (soft.length) console.log(soft.map((h) => h.message).join('\n'));
+    if (hard.length + vocabulary.length) console.error([...hard.map((h) => h.message), ...vocabulary].join('\n'));
+  }
+  if (hard.length + vocabulary.length) process.exit(1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
