@@ -538,9 +538,10 @@ export function serializeCredit(c: CreditRecord, currency: string) {
   return { id: c.id, receivableId: c.receivableId, amount: amt(c.amountMinor, currency), net: amt(c.netMinor, currency), vat: amt(c.vatMinor, currency), reason: c.reason, reasonCode: c.reasonCode as CreditReasonCode | null, effectiveDate: c.effectiveDate, createdAt: c.createdAt.toISOString() };
 }
 
-export function serializeOperation(r: IdempotencyRecord) {
+/** MUT-201: `key` is the caller's own key; a session's claim is stored under a hashed one (`sessionClaimKey`). */
+export function serializeOperation(r: Omit<IdempotencyRecord, 'organizationId'>, key: string = r.key) {
   return {
-    key: r.key,
+    key,
     operation: r.operation,
     status: r.status === 'COMPLETED' ? ('COMPLETED' as const) : ('PENDING' as const),
     responseStatus: r.responseStatus,

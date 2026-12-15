@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.438.0-mut2004
+  version: 1.439.0-mut201
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -48355,9 +48355,11 @@ paths:
       tags:
         - Payments
       summary: The stored outcome of an idempotent write
-      description: COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed by this organization or was released after a server error — retrying with the same key is safe.
+      description: "COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed or was released after a server error — retrying with the same key is safe. An API key (payments:read) looks up its organization's keys. A session or device session (MUT-201) looks up only its own person's keys: those it sent on profiles it is a member of today or that are shared with it as an accountant, and its person-level writes (inbox, profiles); it needs no X-Mutaba3a-Profile (when sent, only that profile and the person-level writes are searched). Another person's or another profile's key answers the same 404, never 403."
       security:
         - apiKey: []
+        - session: []
+        - deviceSession: []
       parameters:
         - schema:
             type: string
