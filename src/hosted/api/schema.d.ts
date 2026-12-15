@@ -8717,6 +8717,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/threads/{id}/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+         * @description The thread's profile's stored receipts, bills, invoices and credit notes that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["FileSourceKind"];
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FileSourcePage"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/files/from-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A document already in MTB3A as a file ready to send (MUT-1999)
+         * @description Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.439.0-mut1999.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileFromSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description READY */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/accountant-message-blocks/{accountantUserId}": {
         parameters: {
             query?: never;
@@ -9403,6 +9565,188 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+         * @description The thread's profile's stored receipts, bills, invoices and credit notes that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["FileSourceKind"];
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FileSourcePage"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/files/from-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A document already in MTB3A as a file ready to send (MUT-1999)
+         * @description Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.439.0-mut1999.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileFromSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description READY */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -65393,6 +65737,26 @@ export interface components {
             expiresAt: string;
             filename: string;
             mimeType: components["schemas"]["AttachmentMimeType"];
+        };
+        FileSourcePage: {
+            items: components["schemas"]["FileSourceItem"][];
+            nextCursor: string | null;
+        };
+        FileSourceItem: {
+            /** @description Opaque; send it to POST …/files/from-source. */
+            sourceId: string;
+            kind: components["schemas"]["FileSourceKind"];
+            /** @description The vendor or the document's title; the file name when it has neither. */
+            title: string;
+            /** @description The document's own day (YYYY-MM-DD). */
+            date: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+        };
+        /** @enum {string} */
+        FileSourceKind: "receipt" | "bill" | "invoice" | "credit_note";
+        ThreadFileFromSourceRequest: {
+            sourceId: string;
         };
         AccountantBlock: {
             /** Format: uuid */

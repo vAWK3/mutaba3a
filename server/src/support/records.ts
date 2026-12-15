@@ -126,6 +126,11 @@ export interface NewSupportMessageFile {
   sizeBytes: number;
   storageKey: string;
   at: Date;
+  /**
+   * MUT-1999: set when the object was copied from a stored file the scan already found clean (a document already in
+   * MTB3A): the row starts READY and CLEAN with the source's verdict, so no scan runs again. Absent: PENDING_UPLOAD.
+   */
+  copied?: { generation: string | null; scannedAt: Date | null; scanEngine: string | null };
 }
 
 /** MUT-1714: the file named on a message is not one this person uploaded to this thread and left unsent (the write is rolled back). */

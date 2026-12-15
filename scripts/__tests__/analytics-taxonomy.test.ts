@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-1999 (MUT-1427 S4b): accountant_thread_message_sent gains source (upload | document).
+  '2.160.0': 'c4c0fa67df4c04ff421646956288468a7cc4bcb8e02a16d99f0115434e18e8b9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

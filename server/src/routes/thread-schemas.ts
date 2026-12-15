@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { CONVERSATION_BODY_MAX } from '../support/threads.js';
+import { FILE_SOURCE_KINDS } from '../support/file-sources.js';
 import { AttachmentDownloadSchema, AttachmentMimeTypeSchema, ReceiptDownloadQuerySchema, SignedUploadSchema } from '../schemas.js';
 
 /** MUT-1711 (MUT-1427 S1, ADR-508): the request and response shapes of accountant-client conversations. Since 1.381.0-mut1711. */
@@ -142,3 +143,27 @@ export const ClientThreadFileParamSchema = z.object({
 });
 export const ThreadFileDownloadQuerySchema = ReceiptDownloadQuerySchema.pick({ disposition: true });
 export const ThreadFileDownloadSchema = AttachmentDownloadSchema;
+
+/** MUT-1999 (S4b): a document already in MTB3A that can be sent in a conversation instead of an upload. */
+export const FileSourceKindSchema = z.enum(FILE_SOURCE_KINDS).openapi('FileSourceKind');
+
+export const FileSourceItemSchema = z
+  .object({
+    sourceId: z.string().openapi({ description: 'Opaque; send it to POST …/files/from-source.' }),
+    kind: FileSourceKindSchema,
+    title: z.string().openapi({ description: "The vendor or the document's title; the file name when it has neither." }),
+    date: z.string().openapi({ description: "The document's own day (YYYY-MM-DD)." }),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int(),
+  })
+  .openapi('FileSourceItem');
+
+export const FileSourcePageSchema = z.object({ items: z.array(FileSourceItemSchema), nextCursor: z.string().nullable() }).openapi('FileSourcePage');
+
+export const FileSourceQuerySchema = z.object({
+  kind: FileSourceKindSchema.optional().openapi({ param: { name: 'kind', in: 'query' } }),
+  cursor: z.string().optional().openapi({ param: { name: 'cursor', in: 'query' } }),
+  limit: z.coerce.number().int().min(1).max(50).optional().openapi({ param: { name: 'limit', in: 'query' } }),
+});
+
+export const ThreadFileFromSourceRequestSchema = z.object({ sourceId: z.string().min(1).max(100) }).strict().openapi('ThreadFileFromSourceRequest');

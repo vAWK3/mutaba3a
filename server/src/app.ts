@@ -106,6 +106,8 @@ import { loggedMcpTelemetry } from './mcp/telemetry.js';
 import { NOOP_REPORTER, type ErrorReporter } from './observability/reporter.js';
 import { SENTRY_INGEST_ORIGIN } from './observability/sentry-ingest.js';
 import { limiterFor, type RateLimiter } from './rate-limit.js';
+import { FileSourceRegistry, MTB3A_SOURCE, mtb3aDocumentsSource } from './support/file-sources.js';
+import { THREAD_FILE_SOURCE_PER_MINUTE } from './support/thread-files.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
@@ -880,7 +882,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.438.0-mut2004';
+export const API_VERSION = '1.439.0-mut1999';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1309,6 +1311,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       storage: deps.attachments ?? null,
       urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
       scanning: scanOn,
+      sources: new FileSourceRegistry([mtb3aDocumentsSource(deps.store)], MTB3A_SOURCE),
+      sourceLimiter: limiterFor('threadFileSource', THREAD_FILE_SOURCE_PER_MINUTE),
     }),
   );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
