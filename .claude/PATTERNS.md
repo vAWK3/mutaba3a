@@ -12,6 +12,8 @@
 > **2026-12-05 (MUT-1226), Moment gate:** an ask that competes for attention never decides alone: it renders `null` unless `useMomentGate(id)` says it is the chosen moment (always true with `features.moments` off), reports `useMomentRendered`, and answers through `answerMoment`. A client names what it cannot draw with `exclude` on `next`; it never filters the server's choice after the fact.
 > **2026-12-05 (MUT-628), Held create:** a create that must be undoable is not sent until the person confirms. A module-level store (`SaveMoment/saveMomentStore.ts`) owns the one open moment so it outlives the drawer; the drawer stays open underneath (Undo = nothing sent, form intact; refusal = inline error). `pagehide` sends it by `fetch` keepalive with the same Idempotency-Key.
 
+> **2026-12-15 (MUT-1975), A drawer that starts from a server read and stays editable:** the convert drawer asks `GET …/convert-start` per type and share (`staleTime: Infinity`, no refetch on focus), copies its lines into the form once per answer (keyed by the answer's `dataUpdatedAt`, set during render with a guard), and sends no preview until they are in. The server, not the client, decides "amended" (the preview's `fromQuote.amended`); the client only marks changed lines. A 409 that means "the start moved" refetches it, which replaces the lines, and one status line says so. Fields the answer refuses (`FIELD_CODES`) show under their field, never in the banner. Analytics values come from pure bucket functions, never the typed amount or note.
+
 ## Pattern Index
 
 | Category | Patterns |

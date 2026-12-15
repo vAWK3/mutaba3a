@@ -45,6 +45,9 @@
 ## IssuedStatusLine, IssuedDocumentLayout (MUT-1589)
 `src/hosted/components/IssuedStatusLine.tsx`: the state chip plus Still owed and Due, `role="status"`, from `statusOf` (`pages/views/issuedStatus.ts`, pure, with `deliveryOf` for the Delivery fact). `pages/views/IssuedDocumentLayout.tsx`: rail and main, rail first in the DOM, PDF first from 760 px. Behind `document_actions` in `/v1/me` features. Tests: `issuedStatus.test.ts`, `IssuedDocumentPage.test.tsx`.
 
+## StateChip, QuoteBlock (MUT-1975)
+`src/hosted/components/StateChip.tsx`: an issued document's state as a `Badge` in its tone, or plain muted words for tone `plain` (an open quote's «Until …»: status only when it needs attention). Used by `IssuedStatusLine`, `IssuedActionBar` and the documents table. `src/hosted/pages/views/issued/QuoteBlock.tsx`: `QuoteConversions` (a `RowGroup` of `RowButton`s, one per conversion; a returned share struck through with Returned), `QuoteCancelPanel` (in place under the title, the payment request's cancel mutation and route), `QuoteCancelledLine`, `FromQuoteFact` (a converted document's link to its quote). Pure rules in `src/hosted/data/quotes.ts`. The issue drawer's `QuoteShareField` (How much) and the outcome choice stay inside `IssueDocumentDrawer.tsx` (not reusable). Tests: `QuotePortal.test.tsx`, `quotes.test.ts`.
+
 ## PdfPages (MUT-1610)
 `src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
 MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, while the next PDF loads), `thumbnail` (aria-hidden, no focus or click) and `fetchPdf(signal)` (aborted when the query is cancelled).
