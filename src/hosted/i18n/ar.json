@@ -4271,7 +4271,7 @@
         "position": "{index} من {count}",
         "previous": "السابق",
         "next": "التالي",
-        "failed": "تعذّر فتح الملف."
+        "failed": "تعذّر فتح المستند."
       },
       "needsPlanTitle": "«{profile}» يحتاج برنامج المحاسب",
       "subscribeAria": "اشترك في برنامج المحاسب لتقرأ «{profile}»",
@@ -8120,16 +8120,16 @@
       "open": "المحادثة",
       "files": {
         "add": "إضافة",
-        "fromComputer": "ملف من الجهاز",
-        "fromDocuments": "مستند في MTB3A",
-        "addMessage": "أضف رسالة",
+        "fromComputer": "مستند من الجهاز",
+        "fromDocuments": "مستند في متابعة",
+        "addMessage": "إضافة رسالة",
         "back": "رجوع",
         "documents": "المستندات",
         "documentsEmpty": "لا توجد مستندات",
         "more": "عرض المزيد",
         "remove": "إزالة",
-        "tooMany": "خمسة ملفات فقط في المرة.",
-        "previewFailed": "تعذّر فتح الملف.",
+        "tooMany": "خمسة مستندات فقط في المرة.",
+        "previewFailed": "تعذّر فتح المستند.",
         "kind": {
           "receipt": "إيصال",
           "bill": "فاتورة مورّد",
@@ -9044,7 +9044,7 @@
       }
     },
     "pdfPages": {
-      "failed": "تعذّر فتح الملف.",
+      "failed": "تعذّر فتح المستند.",
       "retry": "إعادة المحاولة"
     },
     "help": {

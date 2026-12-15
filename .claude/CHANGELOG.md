@@ -1,3 +1,5 @@
+## 2026-12-15 - MUT-1999 polish (glossary G9, G22)
+- A file in a conversation is a «مستند» in Arabic (ملف = profile): «مستند من الجهاز», «خمسة مستندات فقط في المرة.», «تعذّر فتح المستند.»; «إضافة رسالة» (verbal noun); the brand reads «متابعة» in Arabic and «מתאבעה» in Hebrew on the new "document in MTB3A" row. No download wording remains (تنزيل if it returns). `src/hosted/i18n/{ar,he}.json`.
 ## 2026-12-14 - MUT-1279 (plan): general ledger design brief, ADR-564 and ADR-565 (epic MUT-1277)
 - Why: Basel asked for the ledger to be planned now, because the partner posting contract (MUT-1290) must be settled before Sondok and HR fix their event shapes. Docs only; no code, no migration, no contract change.
 - `.claude/designs/general-ledger.md`: decisions G1-G5, P1-P8; technical design T1-T20 (module `server/src/general-ledger/`, `gl_*` tables, desired-state posting per source record in the source's transaction, DB-enforced balance and immutability, gap-free numbers, mappings as data, flag `GENERAL_LEDGER`); posting-rule table for every money model; partner posting contract; QA scenarios; ten questions for the pilot accountant; three product questions for Basel.
