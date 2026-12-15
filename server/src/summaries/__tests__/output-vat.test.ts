@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReceivableRecord } from '../../repositories/ports.js';
-import { outputVatRowsOf, type OutputDocument, type OutputFacts } from '../output-vat.js';
+import { hasNoOwed, outputVatRowOfDocument, outputVatRowsOf, type OutputDocument, type OutputFacts, type UnbackedDocument } from '../output-vat.js';
 import { vatBlocks, vatRowsOf } from '../vat-summary.js';
 
 /** MUT-2076 (Basel 2026-12-15): output VAT counts from the tax invoice, or from the receipt when payment comes first; never from a transaction invoice. */
@@ -64,3 +64,28 @@ describe('outputVatRowsOf', () => {
     expect(output(outputVatRowsOf({ ...owed, vatMinor: 100n, grossMinor: 300n }, facts([a, b], { p1: 100n, p2: 200n })))).toBe(100n);
   });
 });
+
+/** MUT-1278: a 305/320 that no Owed stands behind counts from the document itself. */
+describe('hasNoOwed / outputVatRowOfDocument', () => {
+  const walkIn: UnbackedDocument = { id: 'd1', docType: 'TAX_INVOICE_RECEIPT', number: 12, documentDate: '2026-11-06', currency: 'ILS', netMinor: 50000n, vatMinor: 9000n, grossMinor: 59000n, language: 'en', jurisdictionPackVersion: '1.3.0', customerId: null, projectId: null, receivableId: null, shareReceivableId: null, paymentId: 'p1', paymentLines: [] };
+
+  it('a 320 whose Received pays no Owed has none; one with an Owed of its own, a shared one or a Received that pays one has', () => {
+    expect(hasNoOwed(walkIn, new Set())).toBe(true);
+    expect(hasNoOwed({ ...walkIn, receivableId: 'r1' }, new Set())).toBe(false);
+    expect(hasNoOwed({ ...walkIn, shareReceivableId: 'r1' }, new Set())).toBe(false);
+    expect(hasNoOwed(walkIn, new Set(['p1']))).toBe(false);
+    expect(hasNoOwed({ ...walkIn, paymentId: null, paymentLines: [{ paymentId: 'p2' } as UnbackedDocument['paymentLines'][number]] }, new Set(['p2']))).toBe(false);
+  });
+
+  it('only tax invoices and tax invoice/receipts: a receipt or a transaction invoice carries no output VAT of its own', () => {
+    expect(hasNoOwed({ ...walkIn, docType: 'RECEIPT' }, new Set())).toBe(false);
+    expect(hasNoOwed({ ...walkIn, docType: 'PAYMENT_REQUEST' }, new Set())).toBe(false);
+    expect(hasNoOwed({ ...walkIn, docType: 'TAX_INVOICE', paymentId: null }, new Set())).toBe(true);
+  });
+
+  it('its row carries the document\'s own figures on its date, titled as printed', () => {
+    expect(outputVatRowOfDocument(walkIn)).toEqual({ kind: 'document', id: 'd1', side: 'output', date: '2026-11-06', currency: 'ILS', netMinor: 50000n, vatMinor: 9000n, grossMinor: 59000n, title: 'Tax invoice/receipt 12', vendor: null, customerId: null, projectId: null, taxInvoice: false });
+    expect(output([outputVatRowOfDocument(walkIn)])).toBe(9000n);
+  });
+});
+

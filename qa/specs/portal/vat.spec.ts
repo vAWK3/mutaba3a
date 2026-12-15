@@ -54,3 +54,36 @@ test('The VAT summary shows sales, purchases and the difference per currency, wi
     await expectNoHorizontalOverflow(page, 'Firm VAT, Arabic, 375');
   });
 });
+
+/** MUT-1278: a walk-in sale's 320 has no Owed, so the server lists it as a `document` row (its printed name and number). */
+const WALK_IN = {
+  summary: { currencies: [{ currency: 'ILS', outputVat: '260.00', inputVat: '0.00', difference: '260.00', unrecordedCount: 0 }] },
+  rows: {
+    'ILS:output': [
+      row({ kind: 'document', id: '55555555-5555-4555-8555-555555555555', date: '2026-10-14', net: '500.00', vat: '90.00', gross: '590.00', title: 'Tax invoice/receipt 12', vendor: null }),
+      row({ kind: 'receivable', id: '44444444-4444-4444-8444-444444444444', net: '1000.00', vat: '170.00', gross: '1170.00', title: 'Retainer', vendor: null }),
+    ],
+    'ILS:input': [],
+    'ILS:unrecorded': [],
+  },
+};
+
+test('A tax invoice/receipt issued for money received with no client counts in output VAT, on its own row', { tag: '@portal.vat.walk-in-sale' }, async ({ page, step }) => {
+  const api = new ApprovalApi({ viewer: 'BOOKKEEPER', vat: WALK_IN });
+
+  await step('Issue a tax invoice/receipt on a Received with no client, then open Firm › VAT for its month', async () => {
+    await api.open(page, `/p/${FIRM}/firm/vat`);
+    await expect(page.getByRole('region', { name: 'ILS' })).toContainText('260.00');
+  });
+
+  await step('Open the rows behind sales', async () => {
+    await page.getByRole('radio', { name: 'Sales' }).click();
+    const table = page.getByRole('table', { name: 'Rows' });
+    const walkIn = table.getByRole('row').filter({ hasText: 'Tax invoice/receipt 12' });
+    await expect(walkIn).toContainText('500.00');
+    await expect(walkIn).toContainText('90.00');
+    const url = page.url();
+    await walkIn.click();
+    expect(page.url()).toBe(url);
+  });
+});

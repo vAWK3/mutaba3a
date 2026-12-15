@@ -1,5 +1,6 @@
 import type { IsoDate } from '../dates.js';
-import type { ReceivableRecord } from '../repositories/ports.js';
+import { docTypeTitle, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
+import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import type { VatRow } from './vat-summary.js';
 
 /**
@@ -58,4 +59,31 @@ export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): 
   }
   if (taxDate !== null) rows.push(row(taxDate, r.grossMinor - covered, vat - share(covered)));
   return rows;
+}
+
+export type UnbackedDocument = Pick<IssuedDocumentRecord, 'id' | 'docType' | 'number' | 'documentDate' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'language' | 'jurisdictionPackVersion' | 'customerId' | 'projectId' | 'receivableId' | 'shareReceivableId' | 'paymentId' | 'paymentLines'>;
+
+/** The Received a document was issued with (its payment and its payment lines'). */
+export function paymentIdsOf(d: Pick<IssuedDocumentRecord, 'paymentId' | 'paymentLines'>): string[] {
+  return [...new Set([...(d.paymentId ? [d.paymentId] : []), ...d.paymentLines.flatMap((l) => (l.paymentId ? [l.paymentId] : []))])];
+}
+
+/**
+ * MUT-1278: a tax invoice or tax invoice/receipt that no Owed stands behind: no Owed of its own or shared, and none of
+ * its Received pays an Owed (`allocatedPayments`: the payments with a live allocation). Money received with no client
+ * takes such a 320 (MUT-660 N1: linked, nothing posted). Every other 305/320 is counted through its Owed
+ * (`outputVatRowsOf`), so this never counts one twice.
+ */
+export function hasNoOwed(d: UnbackedDocument, allocatedPayments: ReadonlySet<string>): boolean {
+  if (d.docType !== 'TAX_INVOICE' && d.docType !== 'TAX_INVOICE_RECEIPT') return false;
+  if (d.receivableId !== null || d.shareReceivableId !== null) return false;
+  return !paymentIdsOf(d).some((id) => allocatedPayments.has(id));
+}
+
+/** MUT-1278: such a document's output VAT: the document's own net, VAT and gross, on its date. Its title is how it was printed ("Tax invoice/receipt 12"). */
+export function outputVatRowOfDocument(d: UnbackedDocument): VatRow {
+  const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(d.language) ? (d.language as DocumentLanguage) : 'ar';
+  return {
+    kind: 'document', id: d.id, side: 'output', date: d.documentDate, currency: d.currency, netMinor: d.netMinor, vatMinor: d.vatMinor, grossMinor: d.grossMinor, title: `${docTypeTitle(language, d.docType, d.jurisdictionPackVersion)} ${d.number}`, vendor: null, customerId: d.customerId, projectId: d.projectId, taxInvoice: false,
+  };
 }
