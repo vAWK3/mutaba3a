@@ -33,7 +33,7 @@ test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot 
     await expect(welcome).toBeVisible();
     await expect(page).toHaveURL(/pilotWelcome=true/);
     await expect(welcome.getByText(`Business, free until ${longDay(grant.expiresAt)}`)).toBeVisible();
-    await expect(welcome.getByRole('listitem')).toHaveText(['Scan a receipt', 'Issue an invoice', 'Tell us what is unclear']);
+    await expect(welcome.getByRole('listitem')).toHaveText(['Scan a document', 'Issue an invoice', 'Tell us what is unclear']);
     await expect(welcome.getByRole('checkbox', { name: 'You may watch and record my sessions in this pilot' })).not.toBeChecked();
   });
 

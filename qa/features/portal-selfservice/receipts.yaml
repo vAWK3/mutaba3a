@@ -28,8 +28,8 @@ features:
       - Wait for the reading to finish
     expect:
       - The new To-review card says "Reading…"
-      - The review page says "Reading the receipt…" and the expense form already works
-      - The amount fills in as 52.470 JOD and the date as 2026-06-25, each marked "From the receipt", and "Reading the receipt…" goes away
+      - The review page says "Reading the document…" and the expense form already works
+      - The amount fills in as 52.470 JOD and the date as 2026-06-25, each marked "From the document", and "Reading the document…" goes away
   - id: sideways-photo
     title: A receipt photographed on its side is turned and read; the review page fills in the amount and date
     tier: secondary
@@ -43,7 +43,7 @@ features:
       - Upload the bookshop receipt photo turned 90° (lying on its side)
       - Open the new receipt and wait for the reading to finish
     expect:
-      - The amount fills in as 52.470 JOD and the date as 2026-06-25, each marked "From the receipt", as for the upright photo
+      - The amount fills in as 52.470 JOD and the date as 2026-06-25, each marked "From the document", as for the upright photo
   # MUT-590 (ADR-252): an invoice a vendor's software made is read from its own text layer, placed on the page, so a
   # label and the amount printed apart from it on one line meet on one row. Synthetic fixture: no real invoice.
   - id: vendor-pdf
@@ -60,7 +60,7 @@ features:
       - Upload a design studio's invoice PDF (its "Total due" and the amount printed far apart on one line)
       - Open the new receipt and wait for the reading to finish
     expect:
-      - The amount fills in as 200.00 USD, the date as 2026-11-09 and the vendor as Studio Shubak Ltd, each marked "From the receipt"
+      - The amount fills in as 200.00 USD, the date as 2026-11-09 and the vendor as Studio Shubak Ltd, each marked "From the document"
   # MUT-490 (ADR-353): an e-invoice's QR (Saudi ZATCA, Jordan's JoFotara: a base64 TLV) is read by the sidecar's zxing-cpp and
   # parsed by the API; its exact fields win over the printed text's. Synthetic fixture: no real invoice. The payload has no
   # currency, so the total is read only when it prints three decimals (JOD); a two-decimal SAR total is left out (MUT-278).
@@ -78,7 +78,7 @@ features:
       - Upload a pharmacy receipt photo whose printed lines say TOTAL 22.40 and DATE 05/11/2026 and whose QR says Al Noor Pharmacy, 115.000, 2026-11-20
       - Open the new receipt and wait for the reading to finish
     expect:
-      - The amount fills in as 115.000 JOD (not the printed 22.40) and the date as 2026-11-20, each marked "From the receipt"
+      - The amount fills in as 115.000 JOD (not the printed 22.40) and the date as 2026-11-20, each marked "From the document"
       - The vendor fills in as Al Noor Pharmacy
   - id: ai-fills-missing
     # MUT-1009: was portal.receipts.ai-fills-missing (manual). selfservice-live.mjs runs the API with RECEIPT_AI and
@@ -99,7 +99,7 @@ features:
       - Wait while it reads, then open it in the review
     expect:
       - The receipt shows Reading… until the AI read ends (GET /v1/receipts/{id} answers reading "pending", then "done")
-      - Vendor reads "AI Test Vendor" and the date is the upload day, each with the "From the receipt — check it" hint
+      - Vendor reads "AI Test Vendor" and the date is the upload day, each with the "From the document — check it" hint
       - Under You, the AI reads used this month went up by one
   - id: ai-suggests-category
     # MUT-1010: was portal.receipts.ai-suggests-category (manual). Same env as ai-fills-missing.

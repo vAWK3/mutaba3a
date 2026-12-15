@@ -214,7 +214,7 @@ test('On Starter the strip is gone and Settings says "On paid plans" with See pl
 
   await step('Receipts shows no strip', async () => {
     await api.open(page, RECEIPTS);
-    await expect(page.getByRole('list', { name: 'Receipts' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Documents' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
   });
 
@@ -233,7 +233,7 @@ test('Where the feature is off the strip and the row are not there', { tag: '@po
   const api = new ReceiptEmailApi({ off: true });
   await step('Neither Receipts nor Settings › Ways to log shows receipts by email', async () => {
     await api.open(page, RECEIPTS);
-    await expect(page.getByRole('list', { name: 'Receipts' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Documents' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
     await api.open(page, `/p/${PROFILE}/settings/ways`);
     await expect(page.locator('nav.hp-settings-list a[href*="/settings/ways"]')).toHaveAttribute('aria-current', 'page');

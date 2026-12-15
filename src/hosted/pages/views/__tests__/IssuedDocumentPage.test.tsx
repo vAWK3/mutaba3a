@@ -44,7 +44,7 @@ describe('IssuedDocumentPage with document_actions on', () => {
     portal(['document_actions']);
     const line = await screen.findByTestId('issued-status-line');
     expect(line).toHaveTextContent('Overdue · 19 days');
-    expect(line).toHaveTextContent('Still owed $1,250.00');
+    expect(line).toHaveTextContent('Remaining $1,250.00');
     expect(line).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('issued-delivery')).toHaveTextContent('Shared');
     const pdf = screen.getByTestId('pdf-pages');

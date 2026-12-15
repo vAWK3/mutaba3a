@@ -68,7 +68,7 @@ describe('selection zip by ids (MUT-1336, AC1, AC4)', () => {
     const text = decode(files['index.csv']!);
     expect(text.charCodeAt(0)).toBe(0xfeff);
     expect(indexOf(files)).toEqual([
-      ['Invoice date', 'Upload date', 'Vendor', 'Amount', 'Currency', 'Status', 'Source', 'File name', 'File', 'File status'],
+      ['Invoice date', 'Upload date', 'Supplier', 'Amount', 'Currency', 'Status', 'Source', 'File name', 'File', 'File status'],
       ['2026-09-14', '2026-11-06', 'مقهى الأمل', '', '', 'To review', 'Upload', 'IMG_0001.png', 'receipts/2026-09-14-مقهى-الأمل-1.png', 'ok'],
       ['2026-10-02', '2026-11-06', '', '', '', 'To review', 'Upload', 'Invoice:12*3.pdf', 'receipts/2026-10-02-Invoice-12-3-1.pdf', 'ok'],
     ]);

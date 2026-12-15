@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2025 Business Terms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&family=Noto+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* MColors (mutaba3a_theme.dart) as tokens */
+:root{
+  --bg:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --accent-text:#5E439E; --on-primary:#FDF8F0; --focus:#866EC5;
+  --lavender:#E0D7FF; --lavender-ink:#4D387E; --mint:#BAEBD4; --mint-ink:#00513E;
+  --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --overlay:rgba(34,27,45,.32); --shadow:0 12px 40px rgba(57,47,75,.16);
+  --chrome:#ECE7F2; --page:#E9E4EE;
+  --font:"Noto Sans Arabic","Noto Sans Hebrew","Noto Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --accent-text:#C8B7FF; --on-primary:#2B1F3F; --focus:#B39EF2;
+    --lavender:#453A64; --lavender-ink:#DBCEFF; --mint:#134E39; --mint-ink:#A5E9CA;
+    --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+    --overlay:rgba(0,0,0,.5); --shadow:0 12px 40px rgba(0,0,0,.5); --chrome:#2A2337; --page:#16111E;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --accent-text:#C8B7FF; --on-primary:#2B1F3F; --focus:#B39EF2;
+  --lavender:#453A64; --lavender-ink:#DBCEFF; --mint:#134E39; --mint-ink:#A5E9CA;
+  --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --overlay:rgba(0,0,0,.5); --shadow:0 12px 40px rgba(0,0,0,.5); --chrome:#2A2337; --page:#16111E;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:500}
+/* wireframe tool bar (not product) */
+.tools{position:sticky;top:0;z-index:50;background:var(--chrome);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;direction:ltr;font-family:"Noto Sans",system-ui,sans-serif;font-size:13px}
+.tools .grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.tools .lbl{color:var(--ink2);margin-inline-end:4px}
+.tools button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;min-height:32px}
+.tools button[aria-pressed="true"]{background:var(--lavender);color:var(--lavender-ink);border-color:transparent;font-weight:600}
+.thesis{direction:ltr;font-family:"Noto Sans",system-ui,sans-serif;font-size:13px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;gap:24px;flex-wrap:wrap}
+.thesis b{color:var(--accent-text)}
+.thesis span{max-width:520px}
+.stage-wrap{overflow-x:auto;padding:20px 16px 40px}
+.stage{display:flex;gap:28px;align-items:flex-start;width:max-content}
+.frame-cap{direction:ltr;font-family:"Noto Sans",system-ui,sans-serif;font-size:12px;color:var(--ink2);margin:0 0 6px}
+/* desktop frame */
+.desk{width:1280px;height:840px;background:var(--bg);border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.desk .scroll{position:absolute;inset:0;overflow:auto;padding:84px 40px 40px}
+.chrome{position:absolute;top:14px;inset-inline:24px;display:flex;align-items:center;gap:10px;z-index:5}
+.glass{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;height:44px;display:flex;align-items:center;padding:0 6px}
+.chip-prof{padding:0 14px;gap:8px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#D16B7A;display:inline-block}
+.pill button{border:0;background:transparent;border-radius:999px;height:34px;padding:0 16px}
+.pill button[aria-current="page"]{background:var(--bg);font-weight:700}
+.spacer{flex:1}
+.iconbox{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--ink2);color:var(--ink2);border-radius:8px;font-size:10px;line-height:1.1;padding:2px 4px;min-width:28px;min-height:22px;text-align:center;font-family:"Noto Sans",system-ui,sans-serif;direction:ltr}
+.special{width:44px;height:44px;border-radius:50%;background:var(--butter);color:var(--butter-ink);display:flex;align-items:center;justify-content:center;font-size:9px;border:0}
+.you{width:44px;height:44px;border-radius:50%;background:var(--lavender);color:var(--lavender-ink);display:flex;align-items:center;justify-content:center;font-size:11px;border:0}
+.page-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.page-head h1{font-size:20px;margin:0;font-weight:700}
+.btn{border:0;background:var(--accent-text);color:var(--on-primary);border-radius:12px;min-height:44px;padding:0 18px;font-weight:600}
+.btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--rose);color:var(--rose-ink)}
+.link{border:0;background:none;color:var(--accent-text);padding:0 4px;min-height:44px;font-weight:500}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:40px;padding:0 16px;display:inline-flex;align-items:center;gap:8px}
+.tabs button[aria-selected="true"]{background:var(--lavender);color:var(--lavender-ink);border-color:transparent;font-weight:600}
+.count{font-size:11px;font-weight:500;background:var(--primary);color:var(--on-primary);border-radius:999px;padding:0 7px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono)}
+.seg{display:inline-flex;background:var(--field);border-radius:12px;padding:3px;gap:2px;margin-bottom:14px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:36px;padding:0 14px}
+.seg button[aria-selected="true"]{background:var(--surface);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:18px;margin-bottom:16px;overflow:hidden}
+.ghead{display:flex;align-items:baseline;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--field) 55%,var(--surface))}
+.ghead h2{font-size:16px;margin:0;font-weight:700}
+.ghead .meta{color:var(--ink2);font-size:13px}
+.ghead .sums{margin-inline-start:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:14px}
+.ghead .sums small{color:var(--ink2);font-size:12px;font-family:var(--font)}
+.thead,.row{display:grid;align-items:center;gap:14px;padding:0 18px}
+.thead{color:var(--ink2);font-size:13px;min-height:38px;border-bottom:1px solid var(--line)}
+.row{min-height:60px;border:0;border-bottom:1px solid var(--line);background:transparent;width:100%;text-align:start}
+.row:last-child{border-bottom:0}
+.row:hover{background:color-mix(in srgb,var(--field) 60%,transparent)}
+.row.flash{background:var(--lavender)}
+.cell-main{display:flex;flex-direction:column;min-width:0}
+.cell-main b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--ink2);font-size:13px}
+.amt{text-align:end;display:flex;flex-direction:column;align-items:flex-end}
+.amt .sub{font-family:var(--font)}
+.muted{color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;font-size:12px;padding:1px 9px;font-weight:500;white-space:nowrap}
+.chip.over{background:var(--rose);color:var(--rose-ink)}
+.chip.need{background:var(--butter);color:var(--butter-ink)}
+.chip.neutral{background:var(--field);color:var(--ink2)}
+.chip.ok{background:var(--mint);color:var(--mint-ink)}
+.docname{font-weight:500}
+.cols-a{grid-template-columns:minmax(0,1.6fr) 150px 170px}
+.cols-b{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) 150px 170px}
+.cols-c{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 130px 150px 170px}
+.cols-be{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) 140px 150px 170px}
+.cols-ce{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 120px 140px 140px 170px}
+.cols-ae{grid-template-columns:minmax(0,1.6fr) 140px 150px 170px}
+.bucket{display:flex;align-items:center;gap:14px;padding:12px 18px;min-height:60px;width:100%;border:1px solid var(--line);border-radius:18px;background:var(--surface);margin-bottom:12px;text-align:start}
+.bucket .thumb{width:40px;height:40px;border:1.5px dashed var(--ink2);border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--ink2)}
+.bucket .sums{margin-inline-start:auto;display:flex;flex-direction:column;align-items:flex-end}
+.chev{color:var(--ink2)}
+[dir="rtl"] .chev{transform:scaleX(-1);display:inline-block}
+.band{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.stat .k{color:var(--ink2);font-size:13px}
+.stat .v{font-size:20px;display:flex;flex-direction:column}
+.client-head{display:flex;gap:16px;align-items:center;margin-bottom:16px}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--field);display:flex;align-items:center;justify-content:center;font-weight:700}
+.empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:60px 20px;text-align:center}
+.scene{width:160px;height:128px;border:1.5px dashed var(--ink2);border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--ink2);font-size:11px;padding:8px;direction:ltr;font-family:"Noto Sans",system-ui,sans-serif}
+.banner{border-radius:14px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lavender);color:var(--lavender-ink)}
+.skel{height:56px;border-radius:12px;background:linear-gradient(90deg,var(--field),var(--surface),var(--field));margin-bottom:8px}
+/* drawer */
+.ov{position:absolute;inset:0;background:var(--overlay);z-index:20}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:din .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes din{from{transform:translateX(var(--dx,40px));opacity:.4}to{transform:none;opacity:1}}
+[dir="rtl"] .drawer{--dx:-40px}
+.dhead{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.dhead h3{margin:0;font-size:16px;font-weight:700;flex:1}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--field)}
+.dbody{flex:1;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.dfoot{border-top:1px solid var(--line);background:var(--bg);padding:14px 20px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.fg{display:flex;flex-direction:column;gap:6px}
+.fl{font-size:13px;color:var(--ink2)}
+.input{min-height:44px;border:1px solid color-mix(in srgb,var(--line) 60%,var(--ink2));border-radius:12px;background:var(--field);padding:0 12px;font:inherit;color:inherit}
+.input.big{font-family:var(--mono);font-size:24px;min-height:56px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--primary)}
+.vatline{font-size:14px;color:var(--ink2)}
+.hero{font-size:32px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.factline{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:10px 0;font-size:15px}
+.toast{position:absolute;bottom:18px;inset-inline-start:18px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:12px;z-index:30;box-shadow:var(--shadow);font-size:14px}
+.toast button{border:0;background:none;color:var(--lavender);font-weight:700;min-height:36px}
+.note{font-size:12px;color:var(--ink2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;direction:ltr;font-family:"Noto Sans",system-ui,sans-serif}
+/* phone frame */
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #1c1726;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.phone .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;direction:ltr}
+.phone .ptop{display:flex;align-items:center;gap:8px;padding:4px 16px 8px}
+.phone .ptop h1{font-size:22px;margin:0;flex:1;font-weight:700}
+.phone .pchip{height:36px;padding:0 10px;font-size:13px}
+.phone .pscroll{position:absolute;top:96px;bottom:84px;inset-inline:0;overflow:auto;padding:0 14px 20px}
+.phone .tabs{flex-wrap:nowrap;overflow-x:auto;margin-bottom:12px}
+.phone .tabs button{min-height:36px;padding:0 12px;white-space:nowrap;font-size:14px}
+.phone .group{border-radius:16px}
+.phone .ghead{padding:10px 14px}
+.phone .ghead h2{font-size:15px}
+.prow{display:flex;gap:10px;align-items:center;padding:10px 14px;min-height:62px;border:0;border-bottom:1px solid var(--line);background:transparent;width:100%;text-align:start}
+.prow:last-child{border-bottom:0}
+.prow .cell-main{flex:1}
+.pbar{position:absolute;bottom:0;inset-inline:0;height:84px;background:color-mix(in srgb,var(--surface) 90%,transparent);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-start;padding-top:8px}
+.pbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:56px;min-height:44px}
+.pbar button[aria-current="page"]{color:var(--accent-text);font-weight:700}
+.pbar .kp{width:52px;height:52px;border-radius:50%;background:var(--accent-text);color:var(--on-primary);display:flex;align-items:center;justify-content:center;margin-top:-6px}
+.sheet{position:absolute;inset-inline:0;bottom:0;max-height:88%;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;display:flex;flex-direction:column;animation:sup .24s cubic-bezier(.2,.9,.3,1);box-shadow:var(--shadow)}
+@keyframes sup{from{transform:translateY(60px);opacity:.5}to{transform:none;opacity:1}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+.sheet .dhead{padding:10px 16px}
+.sheet .dbody{padding:12px 16px}
+.sheet .dfoot{padding:12px 16px 26px;background:var(--surface)}
+.sheet .dfoot .btn{flex:1}
+.phone .toast{bottom:96px;inset-inline:14px}
+.offline{font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.pband{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.pband .stat{padding:10px 12px;border-radius:14px}
+.pband .stat .v{font-size:16px}
+@media (prefers-reduced-motion: reduce){.drawer,.sheet{animation:fade .15s}@keyframes fade{from{opacity:0}to{opacity:1}}}
+</style>
+</head>
+<body>
+<div class="tools" id="tools"></div>
+<div class="thesis" id="thesis"></div>
+<div class="stage-wrap"><div class="stage">
+  <div><p class="frame-cap">Portal · desktop 1280 px</p><div class="desk" id="desk"></div></div>
+  <div><p class="frame-cap">Phone · iPhone 16 (390 × 844)</p><div class="phone" id="phone"></div></div>
+</div></div>
+<script>
+(function () {
+  'use strict';
+  var TODAY = '2026-12-14';
+  var L = { ar: 0, en: 1, he: 2 };
+
+  // ---------- copy deck (ar | en | he) ----------
+  var S = {
+    home: ['الرئيسية', 'Home', 'בית'], income: ['الدخل', 'Income', 'הכנסות'], expenses: ['المصاريف', 'Expenses', 'הוצאות'],
+    customers: ['الزبائن', 'Customers', 'לקוחות'], more: ['المزيد', 'More', 'עוד'], keypad: ['تسجيل', 'Log', 'רישום'],
+    clientBooks: ['دفاتر العملاء', 'Client books', 'תיקי לקוחות'], messages: ['الرسائل', 'Messages', 'הודעות'], myBooks: ['دفاتري', 'My books', 'התיק שלי'],
+    toCollect: ['للتحصيل', 'To collect', 'לגבייה'], partly: ['محصَّل جزئيًا', 'Partly collected', 'התקבל חלקית'], collected: ['محصَّل', 'Collected', 'התקבל'],
+    overdue: ['متأخر', 'Overdue', 'באיחור'], toPay: ['للدفع', 'To pay', 'לתשלום'], partlyPaid: ['مدفوع جزئيًا', 'Partly paid', 'שולם חלקית'], paid: ['مدفوع', 'Paid', 'שולם'],
+    all: ['الكل', 'All', 'הכל'], documents: ['المستندات', 'Documents', 'מסמכים'], quotes: ['عروض الأسعار', 'Quotes', 'הצעות מחיר'],
+    TAX_INVOICE: ['فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'], TRANSACTION_INVOICE: ['فاتورة صفقة', 'Transaction invoice', 'חשבונית עסקה'],
+    TAX_INVOICE_RECEIPT: ['فاتورة ضريبية/إيصال', 'Tax invoice/receipt', 'חשבונית מס/קבלה'], RECEIPT: ['إيصال', 'Receipt', 'קבלה'],
+    CREDIT_NOTE: ['إشعار دائن', 'Credit note', 'חשבונית מס זיכוי'], CARD_SLIP: ['قسيمة بطاقة', 'Card slip', 'שובר אשראי'], QUOTE: ['عرض سعر', 'Quote', 'הצעת מחיר'],
+    toIssue: ['للإصدار', 'To issue', 'להפקה'], without: ['بلا مستند', 'Without document', 'ללא מסמך'],
+    needsReceipt: ['ينقصها إيصال', 'Needs receipt', 'חסרה קבלה'], withoutReceipt: ['بلا إيصال', 'Without receipt', 'ללא קבלה'],
+    dedVat: ['ضريبة قابلة للخصم', 'Deductible VAT', 'מע״מ לקיזוז'],
+    qOpen: ['ساري', 'Open', 'בתוקף'], qExpired: ['منتهي', 'Expired', 'פג תוקף'], qPart: ['حُوِّل 50%', 'Converted 50%', 'הומרו 50%'], qConv: ['حُوِّل', 'Converted', 'הומרה'],
+    validUntil: ['ساري حتى', 'Valid until', 'בתוקף עד'], left: ['باقي', 'Left', 'נותרו'], of: ['من', 'of', 'מתוך'],
+    dueShort: ['حتى', 'Due', 'עד'], dueDate: ['تاريخ الاستحقاق', 'Due date', 'לתשלום עד'], date: ['التاريخ', 'Date', 'תאריך'],
+    customer: ['الزبون', 'Customer', 'לקוח'], supplier: ['المورد', 'Supplier', 'ספק'], whatFor: ['مقابل', 'What for', 'עבור'],
+    document: ['المستند', 'Document', 'מסמך'], amount: ['المبلغ', 'Amount', 'סכום'], state: ['الحالة', 'State', 'מצב'],
+    addIncome: ['+ دخل', '+ Income', '+ הכנסה'], addExpense: ['+ مصروف', '+ Expense', '+ הוצאה'],
+    newIncome: ['دخل جديد', 'New income', 'הכנסה חדשה'], vatIncluded: ['شامل الضريبة', 'VAT included', 'כולל מע״מ'],
+    vat: ['الضريبة', 'VAT', 'מע״מ'], total: ['المجموع', 'Total', 'סה״כ'], save: ['حفظ', 'Save', 'שמירה'], cancel: ['إلغاء', 'Cancel', 'ביטול'],
+    saved: ['حُفظ', 'Saved', 'נשמר'], undo: ['تراجع', 'Undo', 'ביטול'],
+    issueTI: ['إصدار فاتورة ضريبية', 'Issue tax invoice', 'הפקת חשבונית מס'], issueTrI: ['إصدار فاتورة صفقة', 'Issue transaction invoice', 'הפקת חשבונית עסקה'],
+    issueTIR: ['إصدار فاتورة ضريبية/إيصال', 'Issue tax invoice/receipt', 'הפקת חשבונית מס/קבלה'], issueReceipt: ['إصدار إيصال', 'Issue receipt', 'הפקת קבלה'],
+    recordPayment: ['تسجيل دفعة', 'Record payment', 'רישום תשלום'], attachReceipt: ['إرفاق إيصال', 'Attach receipt', 'צירוף קבלה'], noReceipt: ['بلا إيصال', 'No receipt', 'ללא קבלה'],
+    amountIn: ['المبلغ الذي وصل', 'Amount received', 'הסכום שהתקבל'], amountOut: ['المبلغ المدفوع', 'Amount paid', 'הסכום ששולם'],
+    issued: ['صدرت', 'Issued', 'הופקה'], paymentSaved: ['سُجّلت الدفعة', 'Payment recorded', 'התשלום נרשם'],
+    emptyIncome: ['لا دخل بعد', 'No income yet', 'אין הכנסות עדיין'], emptyCollect: ['لا شيء للتحصيل', 'Nothing to collect', 'אין מה לגבות'],
+    emptyPay: ['لا شيء للدفع', 'Nothing to pay', 'אין מה לשלם'], emptyExp: ['لا مصاريف بعد', 'No expenses yet', 'אין הוצאות עדיין'],
+    unreachable: ['تعذّر الاتصال', 'Couldn’t connect', 'אין חיבור'], retry: ['إعادة المحاولة', 'Retry', 'נסו שוב'],
+    offline: ['غير متصل', 'Offline', 'לא מחובר'],
+    receivables: ['ذمم مدينة', 'Receivables', 'חייבים'], payables: ['ذمم دائنة', 'Payables', 'זכאים'],
+    outputVat: ['ضريبة الصفقات', 'Output VAT', 'מע״מ עסקאות'], inputVat: ['ضريبة المدخلات', 'Input VAT', 'מע״מ תשומות'],
+    vatTab: ['الضريبة', 'VAT', 'מע״מ'], readOnly: ['للقراءة فقط', 'Read only', 'לקריאה בלבד'],
+    from: ['من', 'From', 'מתוך'], personalNote: ['', '', ''],
+    full: ['كامل المبلغ', 'Full amount', 'הסכום המלא'], seeDoc: ['فتح المستند', 'Open document', 'פתיחת המסמך'],
+    rest: ['الباقي', 'The rest', 'היתרה'], count: ['', '', '']
+  };
+  // formal register (accountant surfaces only, S9)
+  var FORMAL = { toCollect: 'receivables', toPay: 'payables', dedVat: 'inputVat' };
+
+  var MONTHS = {
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    he: ['בינו׳', 'בפבר׳', 'במרץ', 'באפר׳', 'במאי', 'ביוני', 'ביולי', 'באוג׳', 'בספט׳', 'באוק׳', 'בנוב׳', 'בדצמ׳']
+  };
+
+  var N = function (ar, en, he) { return [ar, en, he]; };
+  var C = {
+    galil: N('شركة الجليل للبناء', 'Galil Building Co.', 'חברת הגליל לבנייה'),
+    shukri: N('مطعم أبو شكري', 'Abu Shukri Restaurant', 'מסעדת אבו שוקרי'),
+    ntech: N('ناصرة تك', 'Nazareth Tech', 'נצרת טק'),
+    yad: N('جمعية يدًا بيد', 'Hand in Hand Association', 'עמותת יד ביד'),
+    cafe: N('مقهى ميناء حيفا', 'Haifa Port Café', 'קפה נמל חיפה'),
+    karmel: N('مخبز الكرمل', 'Karmel Bakery', 'מאפיית הכרמל'),
+    mira: N('ميرا حدّاد', 'Mira Haddad', 'מירה חדאד'),
+    stall: N('سوق الأحد', 'Sunday market', 'שוק יום א׳'),
+    bezeq: N('بيزك', 'Bezeq', 'בזק'), print: N('مطبعة الناصرة', 'Nazareth Print House', 'דפוס נצרת'),
+    office: N('مكتب مشترك حيفا', 'Haifa Shared Office', 'משרד משותף חיפה'), adobe: N('Adobe', 'Adobe', 'Adobe'),
+    depot: N('أوفيس ديبو', 'Office Depot', 'אופיס דיפו'), partner: N('بارتنر', 'Partner', 'פרטנר'),
+    delek: N('محطة دلك', 'Delek fuel', 'דלק'), taxi: N('تاكسي الناصرة', 'Nazareth Taxi', 'מוניות נצרת'),
+    photo: N('سامي للتصوير', 'Sami Photo', 'סאמי צילום')
+  };
+  var W = {
+    web: N('تصميم الموقع من جديد', 'Website redesign', 'עיצוב מחדש לאתר'), menu: N('تصميم قائمة الطعام', 'Menu design', 'עיצוב תפריט'),
+    app: N('واجهة التطبيق · كانون الأول', 'App UI · December', 'ממשק האפליקציה · דצמבר'), report: N('التقرير السنوي', 'Annual report', 'דוח שנתי'),
+    logo: N('شعار', 'Logo', 'לוגו'), pack: N('تغليف', 'Packaging', 'אריזות'), cards: N('بطاقات دعوة', 'Invitation cards', 'הזמנות'),
+    stall: N('بيع مباشر', 'Stall sales', 'מכירה בדוכן'), net: N('إنترنت كانون الأول', 'Internet, December', 'אינטרנט דצמבר'),
+    broch: N('كتيّبات', 'Brochures', 'חוברות'), rent: N('إيجار كانون الثاني', 'Rent, January', 'שכירות ינואר'),
+    cc: N('Creative Cloud', 'Creative Cloud', 'Creative Cloud'), paper: N('ورق وحبر', 'Paper and ink', 'נייר ודיו'),
+    mobile: N('خط الهاتف', 'Phone line', 'קו טלפון'), fuel: N('وقود', 'Fuel', 'דלק'), ride: N('مشوار لزبون', 'Ride to a customer', 'נסיעה ללקוח'),
+    shoot: N('تصوير منتجات', 'Product shoot', 'צילום מוצרים'), newJob: N('لافتة المحل', 'Shop sign', 'שלט לחנות')
+  };
+
+  function seed() {
+    return {
+      incomes: [
+        { id: 'i1', c: 'galil', w: 'web', cur: 'ILS', gross: 11800, paid: 0, doc: 'TAX_INVOICE', no: '0141', date: '2026-12-01', due: '2026-12-31' },
+        { id: 'i2', c: 'shukri', w: 'menu', cur: 'ILS', gross: 2950, paid: 0, doc: 'TAX_INVOICE', no: '0137', date: '2026-11-02', due: '2026-11-30' },
+        { id: 'i3', c: 'ntech', w: 'app', cur: 'USD', gross: 3200, paid: 0, doc: 'TRANSACTION_INVOICE', no: '0031', date: '2026-12-05', due: '2027-01-05' },
+        { id: 'i4', c: 'yad', w: 'report', cur: 'ILS', gross: 5900, paid: 2000, doc: 'TAX_INVOICE', no: '0139', rno: '0091', date: '2026-11-20', due: '2026-12-20' },
+        { id: 'i5', c: 'cafe', w: 'logo', cur: 'ILS', gross: 1770, paid: 0, doc: null, date: '2026-12-09', due: '2026-12-28' },
+        { id: 'i6', c: 'karmel', w: 'pack', cur: 'USD', gross: 850, paid: 0, doc: null, date: '2026-11-25', due: '2026-12-10' },
+        { id: 'i7', c: 'galil', w: 'web', cur: 'ILS', gross: 4720, paid: 4720, doc: 'TAX_INVOICE_RECEIPT', no: '0140', date: '2026-12-03' },
+        { id: 'i8', c: 'shukri', w: 'menu', cur: 'ILS', gross: 3540, paid: 3540, doc: 'TAX_INVOICE', no: '0128', rno: '0087', date: '2026-10-20', due: '2026-11-15' },
+        { id: 'i9', c: 'ntech', w: 'app', cur: 'USD', gross: 3200, paid: 3200, doc: 'TAX_INVOICE', no: '0130', rno: '0089', date: '2026-11-05', due: '2026-12-01' },
+        { id: 'i10', c: 'mira', w: 'cards', cur: 'ILS', gross: 600, paid: 600, doc: null, date: '2026-12-12' },
+        { id: 'i11', c: 'stall', w: 'stall', cur: 'ILS', gross: 350, paid: 350, doc: null, nfi: true, date: '2026-12-06' }
+      ],
+      credits: [{ id: 'k1', c: 'shukri', cur: 'ILS', gross: -590, doc: 'CREDIT_NOTE', no: '0012', date: '2026-12-02' }],
+      quotes: [
+        { id: 'q7', c: 'galil', cur: 'ILS', gross: 23600, no: 'QT-0007', date: '2026-12-11', until: '2027-01-10', st: 'qOpen' },
+        { id: 'q6', c: 'ntech', cur: 'USD', gross: 6400, no: 'QT-0006', date: '2026-11-28', until: '2026-12-28', st: 'qPart' },
+        { id: 'q5', c: 'cafe', cur: 'ILS', gross: 2360, no: 'QT-0005', date: '2026-10-30', until: '2026-11-29', st: 'qExpired' }
+      ],
+      expenses: [
+        { id: 'e1', c: 'bezeq', w: 'net', cur: 'ILS', gross: 295, vat: 45, paid: 0, doc: 'TAX_INVOICE', date: '2026-12-02', due: '2026-12-20' },
+        { id: 'e2', c: 'print', w: 'broch', cur: 'ILS', gross: 4130, vat: 630, paid: 2000, doc: 'TAX_INVOICE', date: '2026-11-18', due: '2026-12-10' },
+        { id: 'e3', c: 'office', w: 'rent', cur: 'ILS', gross: 3500, vat: 0, paid: 0, doc: 'TRANSACTION_INVOICE', date: '2026-12-10', due: '2027-01-01' },
+        { id: 'e4', c: 'adobe', w: 'cc', cur: 'USD', gross: 59.99, vat: 0, paid: 59.99, doc: 'RECEIPT', date: '2026-12-08' },
+        { id: 'e5', c: 'depot', w: 'paper', cur: 'ILS', gross: 472, vat: 72, paid: 472, doc: 'TAX_INVOICE_RECEIPT', date: '2026-12-04' },
+        { id: 'e6', c: 'partner', w: 'mobile', cur: 'ILS', gross: 149, vat: 22.73, paid: 149, doc: 'TAX_INVOICE', proof: 'CARD_SLIP', date: '2026-12-01' },
+        { id: 'e7', c: 'photo', w: 'shoot', cur: 'ILS', gross: 1200, vat: 0, paid: 1200, doc: 'RECEIPT', date: '2026-11-29' },
+        { id: 'e8', c: 'delek', w: 'fuel', cur: 'ILS', gross: 320, vat: 48.81, paid: 320, doc: null, date: '2026-12-11' },
+        { id: 'e9', c: 'taxi', w: 'ride', cur: 'ILS', gross: 85, vat: 0, paid: 85, doc: null, waived: true, date: '2026-12-07' }
+      ],
+      next: { TAX_INVOICE: 148, RECEIPT: 93, TAX_INVOICE_RECEIPT: 150, TRANSACTION_INVOICE: 32 }
+    };
+  }
+
+  var st = {
+    alt: 'A', lang: 'ar', theme: null, dealer: 'licensed', screen: 'income', pstate: 'normal',
+    view: { income: null, expenses: null, client: null, desk: 'recv' }, docFilter: 'all', stateFilter: 'all',
+    drawer: null, toast: null, flash: null, data: seed()
+  };
+
+  // ---------- helpers ----------
+  function li() { return L[st.lang]; }
+  function t(k, formal) { var key = formal && FORMAL[k] ? FORMAL[k] : k; var v = S[key]; return v ? v[li()] : k; }
+  function nm(arr) { return arr[li()]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var SYM = { ILS: '₪', USD: '$' };
+  function money(n, cur) {
+    var neg = n < 0, a = Math.abs(n), frac = Math.round(a * 100) % 100 !== 0;
+    var s = a.toLocaleString('en-US', { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 });
+    return '<bdi class="num">' + (neg ? '−' : '') + SYM[cur] + s + '</bdi>';
+  }
+  function day(iso) { if (!iso) return ''; var p = iso.split('-'); var d = +p[2], m = +p[1] - 1; return st.lang === 'en' ? d + ' ' + MONTHS.en[m] : st.lang === 'he' ? d + ' ' + MONTHS.he[m] : d + ' ' + MONTHS.ar[m]; }
+  function exempt() { return st.dealer === 'exempt'; }
+  function mapDoc(d) { if (!exempt() || !d) return d; return d === 'TAX_INVOICE' ? 'TRANSACTION_INVOICE' : d === 'TAX_INVOICE_RECEIPT' ? 'RECEIPT' : d; }
+  function sumBy(items, f) { var o = {}; items.forEach(function (i) { var v = f(i); if (v) o[i.cur] = (o[i.cur] || 0) + v; }); return o; }
+  function stacked(o, label) {
+    var ks = Object.keys(o); if (!ks.length) return '';
+    return ks.sort().map(function (k) { return '<span>' + (label ? '<small>' + esc(label) + ' </small>' : '') + money(o[k], k) + '</span>'; }).join('');
+  }
+
+  // income derivations (mirror of amountStateOf, MUT-2027)
+  function inc() { return st.data.incomes.map(function (i) { var o = Object.assign({}, i); o.doc = mapDoc(i.doc); return o; }); }
+  function iState(i) { return i.paid >= i.gross ? 'collected' : i.paid > 0 ? 'partly' : 'toCollect'; }
+  function iLeft(i) { return i.gross - i.paid; }
+  function iOver(i) { return iState(i) !== 'collected' && i.due && i.due < TODAY; }
+  function iPlace(i) { return i.doc ? i.doc : i.nfi ? 'without' : 'toIssue'; }
+  function docTxt(i) {
+    if (!i.doc) return '<span class="' + (i.nfi ? 'muted' : 'docname') + '">' + esc(t(i.nfi ? 'without' : 'toIssue')) + '</span>';
+    var s = '<span class="docname">' + esc(t(i.doc)) + ' <bdi class="num">' + i.no + '</bdi></span>';
+    if (i.rno) s += ' <span class="muted">· ' + esc(t('RECEIPT')) + ' <bdi class="num">' + i.rno + '</bdi></span>';
+    return s;
+  }
+  // expenses
+  function exp() { return st.data.expenses.map(function (e) { var o = Object.assign({}, e); o.doc = mapDoc(e.doc); return o; }); }
+  function eState(e) { return e.paid >= e.gross ? 'paid' : e.paid > 0 ? 'partlyPaid' : 'toPay'; }
+  function eOver(e) { return eState(e) !== 'paid' && e.due && e.due < TODAY; }
+  function eDed(e) { return !exempt() && (e.doc === 'TAX_INVOICE' || e.doc === 'TAX_INVOICE_RECEIPT') ? e.vat : 0; }
+  function eNeeds(e) { return eState(e) === 'paid' && !e.doc && !e.waived; }
+  function eTxt(e) {
+    if (!e.doc) return '<span class="muted">' + esc(t(e.waived ? 'withoutReceipt' : 'needsReceipt')) + '</span>';
+    return '<span class="docname">' + esc(t(e.doc)) + '</span>' + (e.proof ? ' <span class="muted">· ' + esc(t(e.proof)) + '</span>' : '');
+  }
+
+  function chipOver() { return '<span class="chip over">' + esc(t('overdue')) + '</span>'; }
+
+  // ---------- row builders ----------
+  function stateWordIncome(i, formal) {
+    var s = iState(i);
+    if (s === 'partly') return t('partly');
+    return s === 'collected' ? t('collected') : t('toCollect', formal);
+  }
+  function amountCellIncome(i, showState) {
+    var s = iState(i);
+    var top = money(s === 'collected' ? i.gross : iLeft(i), i.cur);
+    var sub = '';
+    if (s === 'partly') sub = '<span class="sub">' + esc(t('partly')) + ' · ' + esc(t('of')) + ' ' + money(i.gross, i.cur) + '</span>';
+    else if (showState && s === 'collected') sub = '<span class="sub">' + esc(t('collected')) + '</span>';
+    return '<div class="amt">' + top + sub + '</div>';
+  }
+  function dueCell(i) {
+    var s = iState(i);
+    if (s === 'collected') return '<span class="muted">' + day(i.date) + '</span>';
+    return '<span>' + (i.due ? day(i.due) : '') + '</span>' + (iOver(i) ? ' ' + chipOver() : '');
+  }
+
+  function incomeRow(i, dev, alt, opts) {
+    opts = opts || {};
+    var flash = st.flash === i.id ? ' flash' : '';
+    var who = esc(nm(C[i.c])), what = i.w ? esc(nm(W[i.w])) : '';
+    if (dev === 'd') {
+      if (alt === 'A') return '<button class="row cols-a' + flash + '" data-act="openInc" data-id="' + i.id + '"><div class="cell-main"><b>' + who + '</b><span class="sub">' + what + '</span></div><div>' + dueCell(i) + '</div>' + amountCellIncome(i, false) + '</button>';
+      if (alt === 'B') return '<button class="row cols-b' + flash + '" data-act="openInc" data-id="' + i.id + '"><div class="cell-main"><b>' + who + '</b></div><div class="cell-main"><span>' + what + '</span></div><div>' + docTxt(i) + '</div><div>' + dueCell(i) + '</div>' + amountCellIncome(i, opts.showState) + '</button>';
+      return '<button class="row cols-c' + flash + '" data-act="openInc" data-id="' + i.id + '"><div class="cell-main">' + docTxt(i) + '</div><div class="cell-main"><b>' + who + '</b><span class="sub">' + what + '</span></div><div class="muted">' + day(i.date) + '</div><div>' + (iOver(i) ? chipOver() : '<span class="muted">' + esc(stateWordIncome(i, opts.formal)) + '</span>') + '</div>' + amountCellIncome(i, false) + '</button>';
+    }
+    var sec;
+    if (alt === 'A') sec = what + (iState(i) !== 'collected' && i.due ? ' · ' + esc(t('dueShort')) + ' ' + day(i.due) : ' · ' + day(i.date));
+    else if (alt === 'B') sec = docTxt(i) + (iState(i) !== 'collected' && i.due ? ' · ' + day(i.due) : '');
+    else sec = who + ' · ' + day(i.date);
+    var main = alt === 'C' ? docTxt(i) : '<b>' + who + '</b>';
+    var right = amountCellIncome(i, alt === 'B' && opts.showState);
+    var chip = iOver(i) ? ' ' + chipOver() : (alt === 'C' ? ' <span class="sub">' + esc(stateWordIncome(i, opts.formal)) + '</span>' : '');
+    return '<button class="prow' + flash + '" data-act="openInc" data-id="' + i.id + '"><div class="cell-main">' + main + '<span class="sub">' + sec + chip + '</span></div>' + right + '</button>';
+  }
+
+  function expRow(e, dev, alt, opts) {
+    opts = opts || {};
+    var flash = st.flash === e.id ? ' flash' : '';
+    var who = esc(nm(C[e.c])), what = esc(nm(W[e.w]));
+    var s = eState(e);
+    var amt = '<div class="amt">' + money(s === 'paid' ? e.gross : e.gross - e.paid, e.cur) + (s === 'partlyPaid' ? '<span class="sub">' + esc(t('partlyPaid')) + ' · ' + esc(t('of')) + ' ' + money(e.gross, e.cur) + '</span>' : (opts.showState && s === 'paid' ? '<span class="sub">' + esc(t('paid')) + '</span>' : '')) + '</div>';
+    var ded = eDed(e) ? money(eDed(e), e.cur) : '<span class="muted">—</span>';
+    var when = s === 'paid' ? '<span class="muted">' + day(e.date) + '</span>' : '<span>' + day(e.due) + '</span>' + (eOver(e) ? ' ' + chipOver() : '');
+    var needChip = eNeeds(e) && opts.chipNeeds ? ' <span class="chip need">' + esc(t('needsReceipt')) + '</span>' : '';
+    if (dev === 'd') {
+      if (alt === 'A') return '<button class="row cols-ae' + flash + '" data-act="openExp" data-id="' + e.id + '"><div class="cell-main"><b>' + who + '</b><span class="sub">' + what + '</span></div><div>' + when + '</div><div>' + (exempt() ? '' : ded) + '</div>' + amt + '</button>';
+      if (alt === 'B') return '<button class="row cols-be' + flash + '" data-act="openExp" data-id="' + e.id + '"><div class="cell-main"><b>' + who + '</b></div><div>' + what + '</div><div>' + eTxt(e) + needChip + '</div><div>' + when + '</div><div>' + (exempt() ? '' : ded) + '</div>' + amt + '</button>';
+      return '<button class="row cols-ce' + flash + '" data-act="openExp" data-id="' + e.id + '"><div class="cell-main">' + eTxt(e) + '</div><div class="cell-main"><b>' + who + '</b><span class="sub">' + what + '</span></div><div class="muted">' + day(e.date) + '</div><div>' + (eOver(e) ? chipOver() : '<span class="muted">' + esc(t(s === 'toPay' ? 'toPay' : s, opts.formal)) + '</span>') + '</div><div>' + (exempt() ? '' : ded) + '</div>' + amt + '</button>';
+    }
+    var sec = alt === 'A' ? what : alt === 'B' ? eTxt(e) : who;
+    if (s !== 'paid') sec += ' · ' + esc(t('dueShort')) + ' ' + day(e.due);
+    if (eDed(e) && alt !== 'A') sec += ' · ' + esc(t('dedVat', opts.formal)) + ' ' + money(eDed(e), e.cur);
+    var main = alt === 'C' ? eTxt(e) : '<b>' + who + '</b>';
+    var chip = eOver(e) ? ' ' + chipOver() : needChip;
+    return '<button class="prow' + flash + '" data-act="openExp" data-id="' + e.id + '"><div class="cell-main">' + main + '<span class="sub">' + sec + chip + '</span></div>' + amt + '</button>';
+  }
+
+  function thead(cls, cols) { return '<div class="thead ' + cls + '">' + cols.map(function (c, ix) { return '<div' + (ix === cols.length - 1 ? ' style="text-align:end"' : '') + '>' + esc(c) + '</div>'; }).join('') + '</div>'; }
+
+  function section(title, meta, sums, rowsHtml, dev, head) {
+    return '<section class="group"><div class="ghead"><h2>' + esc(title) + '</h2><span class="meta">' + meta + '</span><div class="sums">' + sums + '</div></div>' + (dev === 'd' && head ? head : '') + rowsHtml + '</section>';
+  }
+  function bucket(title, items, act, valFn, dev) {
+    if (!items.length) return '';
+    return '<button class="bucket" data-act="' + act + '"><span class="thumb">[D? icon]</span><div class="cell-main"><b>' + esc(title) + '</b><span class="sub"><bdi class="num">' + items.length + '</bdi></span></div><div class="sums">' + stacked(sumBy(items, valFn)) + '</div><span class="chev">›</span></button>';
+  }
+
+  function tabs(list, cur, act, dev) {
+    return '<div class="tabs" role="tablist">' + list.map(function (x) {
+      return '<button role="tab" aria-selected="' + (x[0] === cur) + '" data-act="' + act + '" data-v="' + x[0] + '">' + esc(x[1]) + (x[2] ? ' <span class="count">' + x[2] + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function seg(list, cur, act) {
+    return '<div class="seg" role="tablist">' + list.map(function (x) { return '<button role="tab" aria-selected="' + (x[0] === cur) + '" data-act="' + act + '" data-v="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+
+  function emptyState(kind, dev) {
+    var title = kind === 'income' ? t('emptyIncome') : kind === 'collect' ? t('emptyCollect') : kind === 'pay' ? t('emptyPay') : t('emptyExp');
+    var act = kind === 'income' || kind === 'collect' ? '<button class="btn" data-act="capture">' + esc(t('addIncome')) + '</button>' : '';
+    return '<div class="empty"><div class="scene">[D? still: ' + (kind === 'pay' || kind === 'exp' ? 'expenses' : 'income') + '-empty scene]</div><b>' + esc(title) + '</b>' + act + '</div>';
+  }
+  function guard(dev, kind) {
+    if (st.pstate === 'error') return '<div class="banner err" role="alert"><span class="iconbox">[alert]</span><span style="flex:1">' + esc(t('unreachable')) + '</span><button class="btn sec" data-act="retry">' + esc(t('retry')) + '</button></div>';
+    if (st.pstate === 'loading') return '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+    if (st.pstate === 'empty') return emptyState(kind, dev);
+    return null;
+  }
+
+  // ---------- income bodies per alternative ----------
+  function incomeTabsFor(alt) {
+    var items = inc(), nCollect = items.filter(function (i) { return iState(i) !== 'collected'; }).length;
+    if (alt === 'A') return [['collect', t('toCollect'), nCollect], ['collected', t('collected')], ['documents', t('documents')]];
+    if (alt === 'B') return [['collect', t('toCollect'), nCollect], ['collected', t('collected')], ['all', t('all')], ['documents', t('documents')]];
+    return [['documents', t('documents')], ['quotes', t('quotes')]];
+  }
+  function defaultView(screen) {
+    if (screen === 'income' || screen === 'client') return st.alt === 'C' ? 'documents' : 'collect';
+    if (screen === 'expenses') return st.alt === 'C' ? 'documents' : 'toPay';
+    return 'recv';
+  }
+
+  function incomeBody(dev, opts) {
+    opts = opts || {};
+    var alt = st.alt, view = opts.forceView || st.view[opts.screen] || defaultView(opts.screen);
+    var items = inc().filter(function (i) { return !opts.client || i.c === opts.client; });
+    var out = '';
+    if (!opts.noTabs) out += tabs(opts.client && alt !== 'C' ? incomeTabsFor(alt).filter(function (x) { return x[0] !== 'documents'; }).concat([['documents', t('documents')]]) : incomeTabsFor(alt), view, 'view', dev);
+    var g = guard(dev, view === 'collect' ? 'collect' : 'income'); if (g) return out + g;
+    if (view === 'documents' && alt !== 'C') return out + documentsBody(dev, items, opts);
+    if (view === 'quotes') return out + quotesBody(dev, opts);
+
+    if (alt === 'A') {
+      var want = view === 'collect' ? function (i) { return iState(i) !== 'collected'; } : function (i) { return iState(i) === 'collected'; };
+      var pool = items.filter(want);
+      if (!pool.length) return out + emptyState(view === 'collect' ? 'collect' : 'income', dev);
+      var order = view === 'collect' ? ['TAX_INVOICE', 'TRANSACTION_INVOICE', 'toIssue'] : ['TAX_INVOICE_RECEIPT', 'TAX_INVOICE', 'TRANSACTION_INVOICE', 'RECEIPT', 'toIssue'];
+      var head = thead('cols-a', [t('customer'), view === 'collect' ? t('dueDate') : t('date'), view === 'collect' ? t('left') : t('amount')]);
+      order.forEach(function (k) {
+        var rows = pool.filter(function (i) { return iPlace(i) === k; });
+        if (!rows.length) return;
+        var sums = stacked(sumBy(rows, function (i) { return view === 'collect' ? iLeft(i) : i.gross; }));
+        out += section(t(k), '<bdi class="num">' + rows.length + '</bdi>', sums, rows.map(function (i) { return incomeRow(i, dev, 'A', opts); }).join(''), dev, head);
+      });
+      if (view === 'collected') out += bucket(t('without'), items.filter(function (i) { return i.nfi; }), 'bucketWithout', function (i) { return i.gross; }, dev);
+      return out;
+    }
+    if (alt === 'B') {
+      var pool2 = items.filter(function (i) { return view === 'all' ? true : view === 'collect' ? iState(i) !== 'collected' : iState(i) === 'collected'; });
+      if (!pool2.length) return out + emptyState(view === 'collect' ? 'collect' : 'income', dev);
+      pool2.sort(function (a, b) { return (a.due || a.date) < (b.due || b.date) ? -1 : 1; });
+      var headB = thead('cols-b', [t('customer'), t('whatFor'), t('document'), view === 'collected' ? t('date') : t('dueDate'), view === 'collect' ? t('left') : t('amount')]);
+      var totals = '<div class="sums">' + stacked(sumBy(pool2, function (i) { return view === 'collect' ? iLeft(i) : view === 'collected' ? i.gross : 0; })) + '</div>';
+      return out + '<section class="group">' + (view !== 'all' ? '<div class="ghead"><h2>' + esc(view === 'collect' ? t('toCollect') : t('collected')) + '</h2><span class="meta"><bdi class="num">' + pool2.length + '</bdi></span>' + totals + '</div>' : '') + (dev === 'd' ? headB : '') + pool2.map(function (i) { return incomeRow(i, dev, 'B', { showState: view === 'all', formal: opts.formal }); }).join('') + '</section>';
+    }
+    // C: document-first
+    var sf = st.stateFilter;
+    var docs = items.filter(function (i) { return i.doc; }).filter(function (i) { return sf === 'all' ? true : sf === 'collect' ? iState(i) !== 'collected' : iState(i) === 'collected'; });
+    out += seg([['all', t('all')], ['collect', t('toCollect', opts.formal)], ['collected', t('collected')]], sf, 'stateFilter');
+    if (!docs.length) out += emptyState('collect', dev);
+    else {
+      docs.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      var headC = thead('cols-c', [t('document'), t('customer'), t('date'), t('state'), t('amount')]);
+      out += '<section class="group">' + (dev === 'd' ? headC : '') + docs.map(function (i) { return incomeRow(i, dev, 'C', opts); }).join('') + '</section>';
+    }
+    var toIssue = items.filter(function (i) { return !i.doc && !i.nfi && (sf === 'all' || (sf === 'collect' ? iState(i) !== 'collected' : iState(i) === 'collected')); });
+    out += bucket(t('toIssue'), toIssue, 'bucketToIssue', function (i) { return i.gross; }, dev);
+    if (sf !== 'collect') out += bucket(t('without'), items.filter(function (i) { return i.nfi; }), 'bucketWithout', function (i) { return i.gross; }, dev);
+    return out;
+  }
+
+  function documentsBody(dev, items, opts) {
+    var f = st.docFilter;
+    var out = seg([['all', t('all')], ['quotes', t('quotes')]], f, 'docFilter');
+    if (f === 'quotes') return out + quotesBody(dev, opts);
+    var docs = items.filter(function (i) { return i.doc; }).concat(exempt() ? [] : st.data.credits.filter(function (k) { return !opts.client || k.c === opts.client; }));
+    docs.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var head = thead('cols-c', [t('document'), t('customer'), t('date'), t('state'), t('amount')]);
+    return out + '<section class="group">' + (dev === 'd' ? head : '') + docs.map(function (i) {
+      if (i.doc === 'CREDIT_NOTE') {
+        var who = esc(nm(C[i.c]));
+        var d = '<span class="docname">' + esc(t('CREDIT_NOTE')) + ' <bdi class="num">' + i.no + '</bdi></span>';
+        return dev === 'd' ? '<div class="row cols-c"><div>' + d + '</div><div class="cell-main"><b>' + who + '</b></div><div class="muted">' + day(i.date) + '</div><div></div><div class="amt">' + money(i.gross, i.cur) + '</div></div>'
+          : '<div class="prow"><div class="cell-main">' + d + '<span class="sub">' + who + ' · ' + day(i.date) + '</span></div><div class="amt">' + money(i.gross, i.cur) + '</div></div>';
+      }
+      return incomeRow(i, dev, 'C', opts);
+    }).join('') + '</section>';
+  }
+  function quotesBody(dev, opts) {
+    var qs = st.data.quotes.filter(function (q) { return !opts.client || q.c === opts.client; });
+    var head = thead('cols-c', [t('QUOTE'), t('customer'), t('validUntil'), '', t('amount')]);
+    return '<section class="group">' + (dev === 'd' ? head : '') + qs.map(function (q) {
+      var who = esc(nm(C[q.c]));
+      var stx = q.st === 'qExpired' ? '<span class="chip neutral">' + esc(t('qExpired')) + '</span>' : q.st === 'qOpen' ? '' : '<span class="muted">' + esc(t(q.st)) + '</span>';
+      var d = '<span class="docname">' + esc(t('QUOTE')) + ' <bdi class="num">' + q.no + '</bdi></span>';
+      return dev === 'd' ? '<div class="row cols-c"><div>' + d + '</div><div class="cell-main"><b>' + who + '</b></div><div class="muted">' + day(q.until) + '</div><div>' + stx + '</div><div class="amt">' + money(q.gross, q.cur) + '</div></div>'
+        : '<div class="prow"><div class="cell-main">' + d + '<span class="sub">' + who + ' · ' + esc(t('validUntil')) + ' ' + day(q.until) + ' ' + stx + '</span></div><div class="amt">' + money(q.gross, q.cur) + '</div></div>';
+    }).join('') + '</section>';
+  }
+
+  // ---------- expenses ----------
+  function expensesBody(dev, opts) {
+    opts = opts || {};
+    var alt = st.alt, view = opts.forceView || st.view[opts.screen] || defaultView(opts.screen);
+    var items = exp(), out = '';
+    var nPay = items.filter(function (e) { return eState(e) !== 'paid'; }).length, nNeed = items.filter(eNeeds).length;
+    var tl = alt === 'A' ? [['toPay', t('toPay', opts.formal), nPay], ['paid', t('paid')], ['needs', t('needsReceipt'), nNeed]]
+      : alt === 'B' ? [['toPay', t('toPay', opts.formal), nPay], ['paid', t('paid')], ['all', t('all')], ['needs', t('needsReceipt'), nNeed]]
+      : [['documents', t('documents')]];
+    if (!opts.noTabs) out += tabs(tl, view, 'view', dev);
+    var g = guard(dev, view === 'toPay' ? 'pay' : 'exp'); if (g) return out + g;
+    var dedHead = exempt() ? '' : t('dedVat', opts.formal);
+    if (alt === 'A') {
+      if (view === 'needs') return out + needsList(dev, items);
+      var pool = items.filter(function (e) { return view === 'toPay' ? eState(e) !== 'paid' : eState(e) === 'paid' && e.doc; });
+      if (!pool.length) return out + emptyState(view === 'toPay' ? 'pay' : 'exp', dev);
+      var head = thead('cols-ae', [t('supplier'), view === 'toPay' ? t('dueDate') : t('date'), dedHead, view === 'toPay' ? t('left') : t('amount')]);
+      ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'TRANSACTION_INVOICE', 'RECEIPT'].forEach(function (k) {
+        var rows = pool.filter(function (e) { return e.doc === k; });
+        if (!rows.length) return;
+        var sums = stacked(sumBy(rows, function (e) { return view === 'toPay' ? e.gross - e.paid : e.gross; }));
+        var ded = sumBy(rows, eDed);
+        var meta = '<bdi class="num">' + rows.length + '</bdi>' + (Object.keys(ded).length ? ' · ' + esc(t('dedVat', opts.formal)) + ' ' + stacked(ded) : '');
+        out += section(t(k), meta, sums, rows.map(function (e) { return expRow(e, dev, 'A', opts); }).join(''), dev, head);
+      });
+      if (view === 'paid') out += bucket(t('withoutReceipt'), items.filter(function (e) { return e.waived; }), 'bucketNoReceipt', function (e) { return e.gross; }, dev);
+      return out;
+    }
+    if (alt === 'B') {
+      if (view === 'needs') return out + needsList(dev, items);
+      var pool2 = items.filter(function (e) { return view === 'all' ? !e.waived : view === 'toPay' ? eState(e) !== 'paid' : eState(e) === 'paid' && !e.waived; });
+      if (!pool2.length) return out + emptyState(view === 'toPay' ? 'pay' : 'exp', dev);
+      var headB = thead('cols-be', [t('supplier'), t('whatFor'), t('document'), view === 'paid' ? t('date') : t('dueDate'), dedHead, view === 'toPay' ? t('left') : t('amount')]);
+      return out + '<section class="group">' + (dev === 'd' ? headB : '') + pool2.map(function (e) { return expRow(e, dev, 'B', { showState: view === 'all', chipNeeds: true, formal: opts.formal }); }).join('') + '</section>' + (view !== 'toPay' ? bucket(t('withoutReceipt'), items.filter(function (e) { return e.waived; }), 'bucketNoReceipt', function (e) { return e.gross; }, dev) : '');
+    }
+    var sf = st.stateFilter === 'collect' ? 'toPay' : st.stateFilter === 'collected' ? 'paid' : st.stateFilter;
+    out += seg([['all', t('all')], ['collect', t('toPay', opts.formal)], ['collected', t('paid')]], st.stateFilter, 'stateFilter');
+    var docs = items.filter(function (e) { return e.doc && (sf === 'all' || (sf === 'toPay' ? eState(e) !== 'paid' : eState(e) === 'paid')); });
+    var headC = thead('cols-ce', [t('document'), t('supplier'), t('date'), t('state'), dedHead, t('amount')]);
+    out += docs.length ? '<section class="group">' + (dev === 'd' ? headC : '') + docs.map(function (e) { return expRow(e, dev, 'C', opts); }).join('') + '</section>' : emptyState('pay', dev);
+    if (sf !== 'toPay') {
+      out += bucket(t('needsReceipt'), items.filter(eNeeds), 'bucketNeeds', function (e) { return e.gross; }, dev);
+      out += bucket(t('withoutReceipt'), items.filter(function (e) { return e.waived; }), 'bucketNoReceipt', function (e) { return e.gross; }, dev);
+    }
+    return out;
+  }
+  function needsList(dev, items) {
+    var rows = items.filter(eNeeds);
+    if (!rows.length) return emptyState('exp', dev);
+    return '<section class="group">' + rows.map(function (e) {
+      var who = esc(nm(C[e.c]));
+      var acts = '<button class="link" data-act="attach" data-id="' + e.id + '">' + esc(t('attachReceipt')) + '</button><button class="link" data-act="waive" data-id="' + e.id + '">' + esc(t('noReceipt')) + '</button>';
+      return '<div class="' + (dev === 'd' ? 'row cols-a' : 'prow') + '" style="' + (dev === 'p' ? 'flex-wrap:wrap' : '') + '"><div class="cell-main"><b>' + who + '</b><span class="sub">' + esc(nm(W[e.w])) + ' · ' + day(e.date) + '</span></div><div>' + acts + '</div><div class="amt">' + money(e.gross, e.cur) + '</div></div>';
+    }).join('') + '</section>';
+  }
+
+  // ---------- accountant desk ----------
+  function deskBody(dev) {
+    var items = inc(), ex = exp(), out = '';
+    var recv = sumBy(items, function (i) { return iLeft(i) > 0 ? iLeft(i) : 0; });
+    var pay = sumBy(ex, function (e) { return e.gross - e.paid; });
+    var outV = exempt() ? {} : sumBy(items, function (i) { return (i.doc === 'TAX_INVOICE' || i.doc === 'TAX_INVOICE_RECEIPT') ? Math.round(i.gross * 18 / 118 * 100) / 100 : 0; });
+    var inV = sumBy(ex, eDed);
+    var stats = [[t('receivables'), recv], [t('payables'), pay]].concat(exempt() ? [] : [[t('outputVat'), outV], [t('inputVat'), inV]]);
+    out += '<div class="' + (dev === 'd' ? 'band' : 'pband') + '">' + stats.map(function (s) { return '<div class="stat"><div class="k">' + esc(s[0]) + '</div><div class="v">' + (stacked(s[1]) || money(0, 'ILS')) + '</div></div>'; }).join('') + '</div>';
+    var v = st.view.desk;
+    out += tabs([['recv', t('receivables')], ['pay', t('payables')]].concat(exempt() ? [] : [['vat', t('vatTab')]]), v, 'view', dev);
+    if (st.pstate === 'error' || st.pstate === 'loading') return out + guard(dev, 'income');
+    if (v === 'recv') return out + incomeBody(dev, { screen: 'desk', noTabs: true, formal: true, forceView: st.alt === 'C' ? 'documents' : 'collect' }).replace(/data-act="openInc"/g, 'data-act="openIncRO"');
+    if (v === 'pay') return out + expensesBody(dev, { screen: 'desk', noTabs: true, formal: true, forceView: st.alt === 'C' ? 'documents' : 'toPay' }).replace(/data-act="openExp"/g, 'data-act="openExpRO"');
+    // VAT: per document kind, per currency
+    var rows = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'].map(function (k) { return [t(k), sumBy(items.filter(function (i) { return i.doc === k; }), function (i) { return Math.round(i.gross * 18 / 118 * 100) / 100; }), {}]; })
+      .concat(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'].map(function (k) { return [t(k) + ' (' + t('supplier') + ')', {}, sumBy(ex.filter(function (e) { return e.doc === k; }), eDed)]; }));
+    return out + '<section class="group">' + (dev === 'd' ? thead('cols-a', [t('document'), t('outputVat'), t('inputVat')]) : '') + rows.map(function (r) {
+      return dev === 'd' ? '<div class="row cols-a"><div>' + esc(r[0]) + '</div><div>' + (stacked(r[1]) || '—') + '</div><div class="amt">' + (stacked(r[2]) || '—') + '</div></div>'
+        : '<div class="prow"><div class="cell-main"><b>' + esc(r[0]) + '</b><span class="sub">' + esc(t('outputVat')) + ' ' + (stacked(r[1]) || '—') + ' · ' + esc(t('inputVat')) + ' ' + (stacked(r[2]) || '—') + '</span></div></div>';
+    }).join('') + '</section>';
+  }
+
+  // ---------- client page ----------
+  function clientBody(dev) {
+    var id = 'shukri', items = inc().filter(function (i) { return i.c === id; });
+    var left = sumBy(items, function (i) { return iLeft(i) > 0 ? iLeft(i) : 0; });
+    var over = items.some(iOver);
+    var head = '<div class="client-head"><div class="avatar">' + esc(nm(C[id]).charAt(0)) + '</div><div class="cell-main"><b style="font-size:20px">' + esc(nm(C[id])) + '</b><span class="sub">' + esc(t('toCollect')) + ' ' + stacked(left) + (over ? ' ' + chipOver() : '') + '</span></div></div>';
+    return head + incomeBody(dev, { screen: 'client', client: id });
+  }
+
+  // ---------- drawers / sheets ----------
+  function drawerHtml(dev) {
+    var d = st.drawer; if (!d) return '';
+    var title = '', body = '', foot = '';
+    if (d.type === 'capture') {
+      var amt = parseFloat(d.amount) || 0, plus = !d.included && !exempt();
+      var vatAmt = Math.round(amt * 0.18 * 100) / 100;
+      title = t('newIncome');
+      body += seg([['toCollect', t('toCollect')], ['collected', t('collected')]], d.kind, 'capKind');
+      body += '<div class="fg"><label class="fl" for="amt-' + dev + '">' + esc(t('amount')) + '</label><input id="amt-' + dev + '" class="input big" inputmode="decimal" dir="ltr" value="' + esc(d.amount) + '" data-in="amount"></div>';
+      if (!exempt()) {
+        body += '<label class="check"><input type="checkbox" data-in="included"' + (d.included ? ' checked' : '') + '><span>' + esc(t('vatIncluded')) + '</span></label>';
+        if (plus && amt) body += '<div class="vatline">+ ' + esc(t('vat')) + ' 18% ' + money(vatAmt, 'ILS') + ' · ' + esc(t('total')) + ' ' + money(amt + vatAmt, 'ILS') + '</div>';
+        else if (amt) body += '<div class="vatline">' + esc(t('vat')) + ' ' + money(Math.round(amt * 18 / 118 * 100) / 100, 'ILS') + '</div>';
+      }
+      body += '<div class="fg"><span class="fl">' + esc(t('customer')) + '</span><div class="input" style="display:flex;align-items:center">' + esc(nm(C.galil)) + '</div></div>';
+      body += '<div class="fg"><span class="fl">' + esc(t('whatFor')) + '</span><div class="input" style="display:flex;align-items:center">' + esc(nm(W.newJob)) + '</div></div>';
+      if (d.kind === 'toCollect') body += '<div class="fg"><span class="fl">' + esc(t('dueDate')) + '</span><div class="input" style="display:flex;align-items:center">' + day('2027-01-15') + '</div></div>';
+      foot = '<button class="btn sec" data-act="close">' + esc(t('cancel')) + '</button><button class="btn" data-act="saveCapture">' + esc(t('save')) + '</button>';
+    } else if (d.type === 'inc' || d.type === 'incRO') {
+      var i = inc().filter(function (x) { return x.id === d.id; })[0]; if (!i) return '';
+      var s = iState(i), formal = d.type === 'incRO';
+      title = nm(C[i.c]);
+      if (d.pane === 'pay') {
+        body += '<div class="fg"><label class="fl" for="pay-' + dev + '">' + esc(t('amountIn')) + '</label><input id="pay-' + dev + '" class="input big" dir="ltr" value="' + esc(d.payAmount) + '" data-in="payAmount"></div>';
+        body += '<div class="facts"><button class="link" data-act="payFull">' + esc(t('full')) + ' ' + money(iLeft(i), i.cur) + '</button></div>';
+        foot = '<button class="btn sec" data-act="paneBack">' + esc(t('cancel')) + '</button><button class="btn" data-act="savePay">' + esc(t('save')) + '</button>';
+      } else {
+        body += '<div><div class="hero num">' + money(s === 'collected' ? i.gross : iLeft(i), i.cur) + '</div>' + (s === 'partly' ? '<div class="sub">' + esc(t('of')) + ' ' + money(i.gross, i.cur) + '</div>' : '') + '</div>';
+        body += '<div class="facts">' + docTxt(i) + ' <span class="muted">·</span> <span>' + esc(stateWordIncome(i, formal)) + '</span>' + (iOver(i) ? ' ' + chipOver() : '') + '</div>';
+        if (i.w) body += '<div class="factline"><span class="muted">' + esc(t('whatFor')) + '</span><span>' + esc(nm(W[i.w])) + '</span></div>';
+        body += '<div class="factline"><span class="muted">' + esc(t('date')) + '</span><span>' + day(i.date) + '</span></div>';
+        if (i.due && s !== 'collected') body += '<div class="factline"><span class="muted">' + esc(t('dueDate')) + '</span><span>' + day(i.due) + '</span></div>';
+        if (i.paid > 0 && s !== 'collected') body += '<div class="factline"><span class="muted">' + esc(t('collected')) + '</span><span>' + money(i.paid, i.cur) + '</span></div>';
+        if (formal) { body += '<div class="chip neutral" style="align-self:flex-start">' + esc(t('readOnly')) + '</div>'; }
+        else {
+          var acts = [];
+          if (!i.doc && !i.nfi && s !== 'collected') acts.push(['issue', exempt() ? t('issueTrI') : t('issueTI')]);
+          if (!i.doc && !i.nfi && s === 'collected') acts.push(['issue', exempt() ? t('issueReceipt') : t('issueTIR')]);
+          if (s !== 'collected') acts.push(['pay', t('recordPayment')]);
+          if (i.doc) acts.push(['doc', t('seeDoc')]);
+          foot = acts.map(function (a, ix) { return '<button class="btn' + (ix === 0 ? '' : ' sec') + '" data-act="' + (a[0] === 'issue' ? 'issue' : a[0] === 'pay' ? 'paneP' : 'noop') + '" data-id="' + i.id + '">' + esc(a[1]) + '</button>'; }).join('');
+        }
+      }
+    } else if (d.type === 'exp' || d.type === 'expRO') {
+      var e = exp().filter(function (x) { return x.id === d.id; })[0]; if (!e) return '';
+      var es = eState(e), fm = d.type === 'expRO';
+      title = nm(C[e.c]);
+      if (d.pane === 'pay') {
+        body += '<div class="fg"><label class="fl" for="epay-' + dev + '">' + esc(t('amountOut')) + '</label><input id="epay-' + dev + '" class="input big" dir="ltr" value="' + esc(d.payAmount) + '" data-in="payAmount"></div>';
+        foot = '<button class="btn sec" data-act="paneBack">' + esc(t('cancel')) + '</button><button class="btn" data-act="saveExpPay">' + esc(t('save')) + '</button>';
+      } else {
+        body += '<div class="hero num">' + money(es === 'paid' ? e.gross : e.gross - e.paid, e.cur) + '</div>';
+        body += '<div class="facts">' + eTxt(e) + ' <span class="muted">·</span> <span>' + esc(t(es, fm)) + '</span>' + (eOver(e) ? ' ' + chipOver() : '') + '</div>';
+        body += '<div class="factline"><span class="muted">' + esc(t('whatFor')) + '</span><span>' + esc(nm(W[e.w])) + '</span></div>';
+        if (eDed(e)) body += '<div class="factline"><span class="muted">' + esc(t('dedVat', fm)) + '</span><span>' + money(eDed(e), e.cur) + '</span></div>';
+        if (es !== 'paid') body += '<div class="factline"><span class="muted">' + esc(t('dueDate')) + '</span><span>' + day(e.due) + '</span></div>';
+        if (!fm && es !== 'paid') foot = '<button class="btn" data-act="paneP" data-id="' + e.id + '">' + esc(t('recordPayment')) + '</button>';
+        if (!fm && eNeeds(e)) foot = '<button class="btn" data-act="attach" data-id="' + e.id + '">' + esc(t('attachReceipt')) + '</button><button class="btn sec" data-act="waive" data-id="' + e.id + '">' + esc(t('noReceipt')) + '</button>';
+      }
+    } else if (d.type === 'bucket') {
+      title = t(d.which);
+      var list = d.which === 'toIssue' ? inc().filter(function (i) { return !i.doc && !i.nfi; }) : d.which === 'without' ? inc().filter(function (i) { return i.nfi; }) : exp().filter(d.which === 'needsReceipt' ? eNeeds : function (e) { return e.waived; });
+      body += '<section class="group">' + list.map(function (x) { return x.gross !== undefined && x.vat === undefined ? incomeRow(x, 'p', 'A', {}) : expRow(x, 'p', 'A', {}); }).join('') + '</section>';
+    }
+    var shell = dev === 'd'
+      ? '<div class="ov" data-act="close"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="dhead"><h3>' + esc(title) + '</h3><button class="x" data-act="close" aria-label="close">✕</button></div><div class="dbody">' + body + '</div>' + (foot ? '<div class="dfoot">' + foot + '</div>' : '') + '</div>'
+      : '<div class="ov" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="grab"></div><div class="dhead"><h3>' + esc(title) + '</h3><button class="x" data-act="close" aria-label="close">✕</button></div><div class="dbody">' + body + '</div>' + (foot ? '<div class="dfoot">' + foot + '</div>' : '') + '</div>';
+    return shell;
+  }
+  function toastHtml() {
+    if (!st.toast) return '';
+    return '<div class="toast" role="status"><span class="iconbox" style="border-color:currentColor;color:inherit">[saved]</span><span>' + esc(st.toast.msg) + '</span>' + (st.toast.act ? '<button data-act="' + st.toast.act + '" data-id="' + (st.toast.id || '') + '">' + esc(st.toast.label) + '</button>' : '') + '</div>';
+  }
+
+  // ---------- frames ----------
+  function personalBanner() {
+    return st.dealer === 'personal' ? '<div class="note">Personal profile: screens and words stay as today (MUT-2031). Switch the profile kind to see the business terms.</div>' : '';
+  }
+  function screenTitle() {
+    return st.screen === 'income' ? t('income') : st.screen === 'expenses' ? t('expenses') : st.screen === 'client' ? nm(C.shukri) : t('clientBooks');
+  }
+  function bodyFor(dev) {
+    if (st.dealer === 'personal') return personalBanner();
+    if (st.screen === 'income') return incomeBody(dev, { screen: 'income' });
+    if (st.screen === 'expenses') return expensesBody(dev, { screen: 'expenses' });
+    if (st.screen === 'client') return clientBody(dev);
+    return '<div class="sub" style="margin-bottom:10px">' + esc(nm(N('استوديو رنا للتصميم', 'Rana Studio', 'סטודיו ראנה'))) + ' · ' + esc(t('readOnly')) + '</div>' + deskBody(dev);
+  }
+  function renderDesk() {
+    var desk = st.screen === 'desk';
+    var pill = desk ? [['desk', t('clientBooks')], ['x', t('messages')], ['y', t('myBooks')]] : [['home', t('home')], ['income', t('income')], ['expenses', t('expenses')], ['client', t('customers')]];
+    var cur = desk ? 'desk' : st.screen;
+    var chrome = '<div class="chrome"><button class="special" aria-label="More">[✦ icon]</button>' +
+      (desk ? '' : '<div class="glass chip-prof"><span class="dot"></span>' + esc(nm(N('استوديو رنا', 'Rana Studio', 'סטודיו ראנה'))) + ' ▾</div>') +
+      '<nav class="glass pill">' + pill.map(function (p) { return '<button data-act="nav" data-v="' + p[0] + '"' + (p[0] === cur ? ' aria-current="page"' : '') + '>' + esc(p[1]) + '</button>'; }).join('') + '</nav><span class="spacer"></span><button class="you" aria-label="You">[you]</button></div>';
+    var action = st.screen === 'income' ? '<button class="btn" data-act="capture">' + esc(t('addIncome')) + '</button>' : st.screen === 'expenses' ? '<button class="btn" data-act="noop">' + esc(t('addExpense')) + '</button>' : '';
+    var off = st.pstate === 'offline' ? '<div class="banner err" role="alert"><span class="iconbox">[alert]</span>' + esc(t('unreachable')) + '<span class="spacer"></span><button class="btn sec" data-act="retry">' + esc(t('retry')) + '</button></div>' : '';
+    document.getElementById('desk').innerHTML = chrome + '<div class="scroll"><div class="page-head"><h1>' + esc(screenTitle()) + '</h1><span class="spacer"></span>' + action + '</div>' + off + bodyFor('d') + '</div>' + drawerHtml('d') + toastHtml();
+  }
+  function renderPhone() {
+    var desk = st.screen === 'desk';
+    var bar = [['income', t('income')], ['expenses', t('expenses')], ['kp', t('keypad')], ['client', t('customers')], ['more', t('more')]];
+    var off = st.pstate === 'offline' ? '<div class="offline"><span class="iconbox">[offline]</span>' + esc(t('offline')) + '</div>' : '';
+    var top = '<div class="ptop">' + (desk ? '<span class="chev">‹</span>' : '') + '<h1>' + esc(desk ? t('clientBooks') : screenTitle()) + '</h1>' + (desk ? '' : '<div class="glass pchip chip-prof"><span class="dot"></span>' + esc(nm(N('استوديو رنا', 'Rana Studio', 'סטודיו ראנה'))) + ' ▾</div>') + '</div>';
+    var body = st.pstate === 'offline' ? (function () { var keep = st.pstate; st.pstate = 'normal'; var b = bodyFor('p'); st.pstate = keep; return b; })() : bodyFor('p');
+    document.getElementById('phone').innerHTML = '<div class="status"><span>09:41</span><span>[5G] [batt]</span></div>' + top + '<div class="pscroll">' + off + body + '</div>' +
+      '<nav class="pbar">' + bar.map(function (b) {
+        if (b[0] === 'kp') return '<button data-act="capture" aria-label="' + esc(b[1]) + '"><span class="kp"><span class="iconbox" style="border-color:currentColor;color:inherit">keypad</span></span></button>';
+        var curP = (desk && b[0] === 'more') || b[0] === st.screen;
+        return '<button data-act="nav" data-v="' + (b[0] === 'more' ? 'desk' : b[0]) + '"' + (curP ? ' aria-current="page"' : '') + '><span class="iconbox">' + b[0] + '</span>' + esc(b[1]) + '</button>';
+      }).join('') + '</nav>' + drawerHtml('p') + toastHtml();
+  }
+
+  var THESIS = {
+    A: ['A · Grouped by state, sectioned by document (recommended)', 'Tabs are the states (To collect / Collected; To pay / Paid). Inside a tab, sections are the backing documents with a count and a per-currency subtotal. Rows stay bare; Overdue is the only chip. Best at: calm scanning, Basel’s grouped-over-chips pick (MUT-1360). Costs: one more tap to see the other state. Learns from Morning’s accounting/non-accounting grouping and Qoyod’s status order.'],
+    B: ['B · One list, document on the second line', 'Same state tabs plus All; one flat list sorted by due date; each row’s document is its own column (desktop) or second line (phone); a chip only when something is wrong (Overdue, Needs receipt). Best at: one place to scan everything, sorting by date. Costs: more on every row; the document is repeated per row. Learns from Zoho/Qoyod invoice lists.'],
+    C: ['C · Document-first', 'The list is the documents themselves (tax invoice 0141, transaction invoice 0031…), each carrying its state as a quiet word; money without a document gathers at the end as To issue / Without document bucket rows (MUT-1650 pattern). Quotes are their own tab. Best at: what the accountant and the law see. Costs: a state word on every row (leans against status-only-when-wrong); the owner’s question "who owes me" is one filter away. Learns from Morning’s document list.']
+  };
+
+  function renderTools() {
+    function g(label, key, opts) {
+      return '<div class="grp"><span class="lbl">' + label + '</span>' + opts.map(function (o) { return '<button data-tool="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (String(st[key]) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    }
+    var theme = st.theme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.getElementById('tools').innerHTML =
+      g('Alternative', 'alt', [['A', 'A · grouped'], ['B', 'B · one list'], ['C', 'C · document-first']]) +
+      g('Screen', 'screen', [['income', 'Income'], ['expenses', 'Expenses'], ['client', 'Client page'], ['desk', 'Accountant desk']]) +
+      g('Lang', 'lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עברית']]) +
+      '<div class="grp"><span class="lbl">Theme</span><button data-tool="theme" data-v="light" aria-pressed="' + (theme === 'light') + '">Light</button><button data-tool="theme" data-v="dark" aria-pressed="' + (theme === 'dark') + '">Dark</button></div>' +
+      g('Profile', 'dealer', [['licensed', 'Licensed dealer'], ['company', 'Company'], ['exempt', 'Exempt dealer'], ['personal', 'Personal']]) +
+      g('State', 'pstate', [['normal', 'Seeded'], ['empty', 'Empty'], ['loading', 'Loading'], ['error', 'Error'], ['offline', 'Offline']]) +
+      '<div class="grp"><button data-tool="reset" data-v="1">Reset data</button></div>';
+    var th = THESIS[st.alt];
+    document.getElementById('thesis').innerHTML = '<span><b>' + th[0] + '</b><br>' + th[1] + '</span><span><b>Main flow</b><br>Income › + Income › 4,250, untick VAT included (+ VAT 765, total 5,015) › Save › toast "Issue tax invoice" › the row moves from To issue to Tax invoice › Record payment (try 2,000 for Partly collected) › Collected. Expenses › Needs receipt › Attach / No receipt. Accountant desk shows the formal register.</span>';
+  }
+
+  function render() {
+    var dir = st.lang === 'en' ? 'ltr' : 'rtl';
+    document.documentElement.lang = st.lang;
+    ['desk', 'phone'].forEach(function (id) { var el = document.getElementById(id); el.setAttribute('dir', dir); el.setAttribute('lang', st.lang); });
+    if (st.theme) document.documentElement.setAttribute('data-theme', st.theme); else document.documentElement.removeAttribute('data-theme');
+    renderTools(); renderDesk(); renderPhone();
+  }
+
+  var toastTimer = null;
+  function toast(msg, act, label, id) {
+    st.toast = { msg: msg, act: act, label: label, id: id };
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { st.toast = null; render(); }, 6000);
+  }
+  function flash(id) { st.flash = id; setTimeout(function () { if (st.flash === id) { st.flash = null; render(); } }, 1400); }
+  function rawInc(id) { return st.data.incomes.filter(function (x) { return x.id === id; })[0]; }
+  function rawExp(id) { return st.data.expenses.filter(function (x) { return x.id === id; })[0]; }
+  function nextNo(kind) { var n = st.data.next[kind]++; return ('000' + n).slice(-4); }
+
+  function issueFor(i) {
+    var s = iState(i);
+    if (s === 'collected') { i.doc = exempt() ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT'; i.no = nextNo(i.doc); }
+    else { i.doc = exempt() ? 'TRANSACTION_INVOICE' : 'TAX_INVOICE'; i.no = nextNo(i.doc); }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var tool = ev.target.closest('[data-tool]');
+    if (tool) {
+      var k = tool.getAttribute('data-tool'), v = tool.getAttribute('data-v');
+      if (k === 'reset') { st.data = seed(); st.lastIncluded = true; st.drawer = null; st.toast = null; }
+      else if (k === 'theme') st.theme = v;
+      else { st[k] = v; if (k === 'alt' || k === 'screen') { st.view.income = st.view.expenses = st.view.client = null; st.stateFilter = 'all'; st.docFilter = 'all'; st.drawer = null; } }
+      render(); return;
+    }
+    var a = ev.target.closest('[data-act]'); if (!a) return;
+    var act = a.getAttribute('data-act'), v2 = a.getAttribute('data-v'), id = a.getAttribute('data-id');
+    var i, e, amt;
+    switch (act) {
+      case 'nav': if (v2 === 'home' || v2 === 'x' || v2 === 'y') return; st.screen = v2; st.drawer = null; st.view.income = st.view.expenses = st.view.client = null; st.stateFilter = 'all'; break;
+      case 'view': st.view[st.screen] = v2; break;
+      case 'stateFilter': st.stateFilter = v2; break;
+      case 'docFilter': st.docFilter = v2; break;
+      case 'retry': st.pstate = 'normal'; break;
+      case 'capture': if (st.dealer === 'personal') return; st.screen = st.screen === 'desk' || st.screen === 'expenses' ? 'income' : st.screen; st.drawer = { type: 'capture', kind: 'toCollect', amount: '4250', included: st.lastIncluded !== false }; break;
+      case 'capKind': st.drawer.kind = v2; break;
+      case 'close': st.drawer = null; break;
+      case 'saveCapture':
+        amt = parseFloat(st.drawer.amount) || 0; if (!amt) return;
+        var gross = !st.drawer.included && !exempt() ? Math.round(amt * 1.18 * 100) / 100 : amt;
+        var nid = 'n' + Date.now();
+        var paid = st.drawer.kind === 'collected' ? gross : 0;
+        st.data.incomes.unshift({ id: nid, c: 'galil', w: 'newJob', cur: 'ILS', gross: gross, paid: paid, doc: null, date: TODAY, due: paid ? null : '2027-01-15', vatMode: st.drawer.included ? 'included' : 'plus' });
+        st.lastIncluded = st.drawer.included; st.drawer = null; st.view.income = st.alt === 'C' ? 'documents' : (paid ? 'collected' : 'collect');
+        flash(nid);
+        toast(t('saved'), 'issue', paid ? (exempt() ? t('issueReceipt') : t('issueTIR')) : (exempt() ? t('issueTrI') : t('issueTI')), nid);
+        break;
+      case 'openInc': st.drawer = { type: 'inc', id: id }; break;
+      case 'openIncRO': st.drawer = { type: 'incRO', id: id }; break;
+      case 'openExp': st.drawer = { type: 'exp', id: id }; break;
+      case 'openExpRO': st.drawer = { type: 'expRO', id: id }; break;
+      case 'issue':
+        i = rawInc(id); if (!i) return; issueFor(i); st.drawer = null; flash(id);
+        toast(t('issued') + ' · ' + t(mapDoc(i.doc)) + ' ' + i.no, 'openIncToast', t('seeDoc'), id); break;
+      case 'openIncToast': st.drawer = { type: 'inc', id: id }; st.toast = null; break;
+      case 'paneP':
+        if (st.drawer.type === 'inc') { i = inc().filter(function (x) { return x.id === id; })[0]; st.drawer = { type: 'inc', id: id, pane: 'pay', payAmount: String(iLeft(i)) }; }
+        else { e = rawExp(id); st.drawer = { type: 'exp', id: id, pane: 'pay', payAmount: String(e.gross - e.paid) }; }
+        break;
+      case 'payFull': i = inc().filter(function (x) { return x.id === st.drawer.id; })[0]; st.drawer.payAmount = String(iLeft(i)); break;
+      case 'paneBack': st.drawer.pane = null; break;
+      case 'savePay':
+        i = rawInc(st.drawer.id); amt = parseFloat(st.drawer.payAmount) || 0; if (!amt) return;
+        i.paid = Math.min(i.gross, i.paid + amt);
+        if (i.doc && mapDoc(i.doc) === 'TAX_INVOICE') i.rno = nextNo('RECEIPT');
+        if (i.doc && mapDoc(i.doc) === 'TRANSACTION_INVOICE' && i.paid >= i.gross) { i.doc = exempt() ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT'; i.no = nextNo(i.doc); }
+        st.drawer = null; flash(i.id); toast(t('paymentSaved'), 'openIncToast', t('seeDoc'), i.id); break;
+      case 'saveExpPay':
+        e = rawExp(st.drawer.id); amt = parseFloat(st.drawer.payAmount) || 0; if (!amt) return;
+        e.paid = Math.min(e.gross, e.paid + amt); st.drawer = null; flash(e.id); toast(t('paymentSaved')); break;
+      case 'attach': e = rawExp(id); e.doc = 'RECEIPT'; st.drawer = null; flash(id); toast(t('saved')); break;
+      case 'waive': e = rawExp(id); e.waived = true; st.drawer = null; toast(t('saved'), 'unwaive', t('undo'), id); break;
+      case 'unwaive': e = rawExp(id); e.waived = false; st.toast = null; break;
+      case 'bucketToIssue': st.drawer = { type: 'bucket', which: 'toIssue' }; break;
+      case 'bucketWithout': st.drawer = { type: 'bucket', which: 'without' }; break;
+      case 'bucketNeeds': st.drawer = { type: 'bucket', which: 'needsReceipt' }; break;
+      case 'bucketNoReceipt': st.drawer = { type: 'bucket', which: 'withoutReceipt' }; break;
+      default: return;
+    }
+    render();
+  });
+  document.addEventListener('input', function (ev) {
+    var k = ev.target.getAttribute && ev.target.getAttribute('data-in'); if (!k || !st.drawer) return;
+    if (k === 'included') { st.drawer.included = ev.target.checked; render(); return; }
+    st.drawer[k] = ev.target.value.replace(/[^0-9.]/g, '');
+    var pos = ev.target.id; render(); var el = document.getElementById(pos); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) { /* not a text input */ } }
+  });
+  document.addEventListener('change', function (ev) {
+    if (ev.target.getAttribute && ev.target.getAttribute('data-in') === 'included' && st.drawer) { st.drawer.included = ev.target.checked; render(); }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && st.drawer) { st.drawer = null; render(); } });
+  render();
+})();
+</script>
+</body>
+</html>

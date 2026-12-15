@@ -93,7 +93,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
 const invoicingApi = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready' });
 const issuedBody = (api: FakeApi) => api.last('POST', /^\/v1\/issued-documents$/)?.body;
 
-test('Issue a document first from Income: a tax invoice-receipt for a client names no recorded entry and carries the payment', { tag: '@portal.income.issue-document-first' }, async ({ page, step }) => {
+test('Issue a document first from Income: a tax invoice/receipt for a client names no recorded entry and carries the payment', { tag: '@portal.income.issue-document-first' }, async ({ page, step }) => {
   const api = invoicingApi();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
@@ -102,14 +102,14 @@ test('Issue a document first from Income: a tax invoice-receipt for a client nam
     await page.getByTestId('issue-open').click();
     await expect(drawer).toBeVisible();
   });
-  await step('Pick a tax invoice-receipt for Client 1, 1,180, and issue it', async () => {
-    await drawer.getByRole('radio', { name: 'Tax invoice-receipt' }).click();
+  await step('Pick a tax invoice/receipt for Client 1, 1,180, and issue it', async () => {
+    await drawer.getByRole('radio', { name: 'Tax invoice/receipt' }).click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Work');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1180');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice-receipt 1');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice/receipt 1');
   });
   await step('The document carried its own payment and named no recorded entry, so nothing else was recorded', async () => {
     expect(issuedBody(api)).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: expect.any(String) } });
@@ -136,7 +136,7 @@ test('Record income first, then issue its document from the offer: the document 
     await expect(toast).toHaveCount(1);
   });
   await step('Issue its document from the offer', async () => {
-    await income.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
+    await income.getByRole('button', { name: 'Issue a tax invoice/receipt' }).click();
     await expect(issue).toBeVisible();
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toBeVisible();
@@ -893,7 +893,7 @@ test('A payment a receipt was issued for can\'t be reversed; the portal says to 
     const settle = page.getByRole('dialog', { name: /Record payment/ });
     await settle.getByRole('button', { name: 'Record payment' }).click();
     await expect(settle).toHaveCount(0);
-    // MUT-709: the server refuses to reverse a payment an issued receipt or invoice-receipt stands on.
+    // MUT-709: the server refuses to reverse a payment an issued receipt or tax invoice/receipt stands on.
     api.once('POST', /^\/v1\/payments\/[^/]+\/reverse$/, apiError(409, 'CONFLICT', { reason: 'HAS_DOCUMENT' }));
   });
 
