@@ -67257,6 +67257,7 @@ export interface components {
                 createdAt: string;
             } | null;
             createdBy?: components["schemas"]["OfficeWriter"];
+            backing?: components["schemas"]["ExpenseBacking"];
         };
         /** @description MUT-302: net, VAT and gross (= amount) at the frozen rate; null = no VAT recorded, never a guessed split. Since 1.92.0-mut302. */
         ExpenseVat: {
@@ -67283,6 +67284,30 @@ export interface components {
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
         ChequeState: "IN_HAND" | "DEPOSITED" | "CLEARED" | "BOUNCED" | "ISSUED" | "RETURNED";
+        /** @description MUT-2029: business profiles only. Since 1.442.0-mut2029. */
+        ExpenseBacking: {
+            /**
+             * @description An expense is money already spent.
+             * @enum {string}
+             */
+            state: "PAID";
+            /** @description Every READY receipt filed to it, oldest first. */
+            documents: {
+                /** Format: uuid */
+                receiptId: string;
+                /** @enum {string|null} */
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            }[];
+            /** @description Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own. */
+            proof: boolean;
+            /** @description Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant's call. */
+            vatDeductible: boolean;
+            /**
+             * @description With no proof: NEEDS_RECEIPT (on Needs receipt), WITHOUT_RECEIPT (marked No receipt); null when proved, or rejected.
+             * @enum {string|null}
+             */
+            awaiting: "NEEDS_RECEIPT" | "WITHOUT_RECEIPT" | null;
+        };
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -73947,11 +73972,25 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            backing?: components["schemas"]["BillBacking"];
         };
         /** @enum {string} */
         BillStatus: "OPEN" | "SETTLED";
         /** @enum {string} */
         BillPaymentState: "UNPAID" | "PARTIAL" | "SETTLED";
+        /** @description MUT-2029. Since 1.442.0-mut2029. */
+        BillBacking: {
+            /** @enum {string} */
+            state: "TO_PAY" | "PARTLY_PAID" | "PAID";
+            documents: {
+                /** Format: uuid */
+                receiptId: string;
+                /** @enum {string|null} */
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            }[];
+            /** @description A tax invoice or tax invoice/receipt is filed to it. */
+            vatDeductible: boolean;
+        };
         MakeBillFromExpenseRequest: {
             /** @description On or after the expense's date (422 DUE_BEFORE_ISSUE). Clients default it to the date plus the profile's billTermDays. */
             dueDate: string;
@@ -74417,6 +74456,10 @@ export interface components {
             outputVat: string;
             /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
             inputVat: string;
+            /** @description MUT-2029: the part of inputVat on bills and expenses with a tax invoice (or tax invoice/receipt) filed to them, the VAT a business may deduct. Since 1.442.0-mut2029. */
+            inputVatWithTaxInvoice: string;
+            /** @description MUT-2029: the rest of inputVat (no tax invoice filed); with inputVatWithTaxInvoice it adds up to inputVat. Which VAT is claimed stays the accountant's call. Since 1.442.0-mut2029. */
+            inputVatWithoutTaxInvoice: string;
             /** @description outputVat minus inputVat; negative when purchases carry more VAT than sales */
             difference: string;
             /** @description Bills and expenses counted in the period that have no VAT recorded */
@@ -74449,6 +74492,8 @@ export interface components {
             customerId: string | null;
             /** Format: uuid */
             projectId: string | null;
+            /** @description MUT-2029: an input row whose bill or expense has a tax invoice filed to it; false on every other row. Since 1.442.0-mut2029. */
+            taxInvoice: boolean;
         };
         CreateLibraryReceiptUploadRequest: {
             filename: string;
@@ -74476,6 +74521,11 @@ export interface components {
         ReceiptListItem: components["schemas"]["ExpenseReceipt"] & {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
+            /**
+             * @description MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.442.0-mut2029.
+             * @enum {string|null}
+             */
+            suggest?: "BILL" | null;
             expense: components["schemas"]["LinkedExpenseSummary"];
             /** @description MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332. */
             hasThumbnail: boolean;
@@ -74567,6 +74617,11 @@ export interface components {
         ReceiptDetail: components["schemas"]["ExpenseReceipt"] & {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
+            /**
+             * @description MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.442.0-mut2029.
+             * @enum {string|null}
+             */
+            suggest?: "BILL" | null;
             vendorDefaults: components["schemas"]["ReceiptVendorDefaults"];
             suggestedPaymentAccount: components["schemas"]["PaymentAccountSummary"] & unknown;
             /** @description MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557. */

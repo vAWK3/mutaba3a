@@ -11,6 +11,9 @@ import type { IsoDate } from '../dates.js';
  *    (a bill's payment posts an expense for the same money; counting both would count a paid bill's VAT twice);
  *  - unrecorded: a bill or an expense counted in a period that has no VAT recorded (treatment unknown), listed apart;
  *  - difference: output minus input.
+ *  - MUT-2029: input VAT split by its document: with a tax invoice (a TAX_INVOICE or TAX_INVOICE_RECEIPT filed to the bill
+ *    or expense, `isTaxInvoiceKind`) or without one. The two always add up to input; no figure is dropped (which VAT is
+ *    claimed is the accountant's call).
  * Deleted, reversed (a reversed payment deletes the expense it posted), PENDING and REJECTED rows never reach here: the
  * route reads through the stores' own filters. The summary is a figure for the accountant, never a return.
  */
@@ -32,12 +35,17 @@ export interface VatRow {
   vendor: string | null;
   customerId: string | null;
   projectId: string | null;
+  /** MUT-2029: an input row whose bill or expense has a tax invoice filed to it. False on every other row. */
+  taxInvoice: boolean;
 }
 
 export interface VatBlock {
   currency: string;
   outputVatMinor: bigint;
   inputVatMinor: bigint;
+  /** MUT-2029: input VAT backed by a tax invoice, and the rest; they add up to `inputVatMinor`. */
+  inputVatWithTaxInvoiceMinor: bigint;
+  inputVatWithoutTaxInvoiceMinor: bigint;
   differenceMinor: bigint;
   unrecordedCount: number;
 }
@@ -51,24 +59,26 @@ export interface VatSources {
   expenses: readonly ExpenseRecord[];
   /** MUT-1800 (plan T8): supplier credits applied in the period. Their VAT effect is the seam's (MUT-1811); v1 adds nothing. */
   supplierCredits?: readonly SupplierCreditOnTarget[];
+  /** MUT-2029: the bills and expenses with a tax invoice filed to them (ids). Absent = none. */
+  taxInvoiceIds?: ReadonlySet<string>;
 }
 
-export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [] }: VatSources): VatRow[] {
+export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [], taxInvoiceIds = new Set() }: VatSources): VatRow[] {
   const rows: VatRow[] = [];
   for (const r of receivables) {
-    rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
+    rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false });
   }
   for (const { credit: c, receivable: r } of credits) {
-    rows.push({ kind: 'credit', id: c.id, side: 'output', date: c.effectiveDate, currency: r.currency, netMinor: -c.netMinor, vatMinor: -c.vatMinor, grossMinor: -c.amountMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
+    rows.push({ kind: 'credit', id: c.id, side: 'output', date: c.effectiveDate, currency: r.currency, netMinor: -c.netMinor, vatMinor: -c.vatMinor, grossMinor: -c.amountMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false });
   }
   for (const b of bills) {
     const recorded = b.vatTreatment !== null && b.vatMinor !== null;
-    rows.push({ kind: 'bill', id: b.id, side: recorded ? 'input' : 'unrecorded', date: b.issueDate, currency: b.currency, netMinor: b.netMinor, vatMinor: b.vatMinor, grossMinor: b.grossMinor, title: b.title, vendor: b.vendor, customerId: null, projectId: null });
+    rows.push({ kind: 'bill', id: b.id, side: recorded ? 'input' : 'unrecorded', date: b.issueDate, currency: b.currency, netMinor: b.netMinor, vatMinor: b.vatMinor, grossMinor: b.grossMinor, title: b.title, vendor: b.vendor, customerId: null, projectId: null, taxInvoice: recorded && taxInvoiceIds.has(b.id) });
   }
   for (const e of expenses) {
     if (e.billPaymentId) continue;
     const recorded = e.vatTreatment !== null && e.vatMinor !== null;
-    rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, grossMinor: e.amountMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId });
+    rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, grossMinor: e.amountMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId, taxInvoice: recorded && taxInvoiceIds.has(e.id) });
   }
   for (const { credit, application } of supplierCredits) {
     // D2 pending the accountant: NONE adds no row. MUT-1811 turns an effect into a negative input row here.
@@ -82,10 +92,13 @@ export function vatRowsOf({ receivables, credits = [], bills, expenses, supplier
 export function vatBlocks(rows: readonly VatRow[]): VatBlock[] {
   const blocks = new Map<string, VatBlock>();
   for (const row of rows) {
-    const block = blocks.get(row.currency) ?? { currency: row.currency, outputVatMinor: 0n, inputVatMinor: 0n, differenceMinor: 0n, unrecordedCount: 0 };
+    const block = blocks.get(row.currency) ?? { currency: row.currency, outputVatMinor: 0n, inputVatMinor: 0n, inputVatWithTaxInvoiceMinor: 0n, inputVatWithoutTaxInvoiceMinor: 0n, differenceMinor: 0n, unrecordedCount: 0 };
     if (row.side === 'output') block.outputVatMinor += row.vatMinor ?? 0n;
-    else if (row.side === 'input') block.inputVatMinor += row.vatMinor ?? 0n;
-    else block.unrecordedCount += 1;
+    else if (row.side === 'input') {
+      block.inputVatMinor += row.vatMinor ?? 0n;
+      if (row.taxInvoice) block.inputVatWithTaxInvoiceMinor += row.vatMinor ?? 0n;
+      else block.inputVatWithoutTaxInvoiceMinor += row.vatMinor ?? 0n;
+    } else block.unrecordedCount += 1;
     blocks.set(row.currency, block);
   }
   return [...blocks.values()].map((b) => ({ ...b, differenceMinor: b.outputVatMinor - b.inputVatMinor })).sort((a, b) => (a.currency < b.currency ? -1 : 1));

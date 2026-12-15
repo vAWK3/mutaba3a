@@ -770,6 +770,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).
+- **Expense backing (MUT-2029, ADR-570):** business expenses and bills carry `backing` (their supplier documents, proof of payment, deductible VAT, To pay / Partly paid / Paid for bills), derived on read by `server/src/expenses/backing.ts`, which also holds the one proof-of-payment rule Needs receipt reads (`NON_PROOF_KINDS`; a tax invoice alone is not proof while `TAX_INVOICE_PROVES_PAYMENT` is false). The VAT summary splits input VAT by tax invoice.
 - **Not for invoice** is a mark on an Owed or a Received (bulk or If-Match on one), refused while a tax document is linked. It takes the entry out of documents due and out of Invoice income; the income stays in All income and every export.
 - **Take over or link**: a document takes over an untouched recorded Owed or an unallocated captured Received; anything else is issued linked only (`fromEntryMode`).
 - **Books split** on invoicing profiles only: Reports (`invoiceSplit`), the monthly summary, share links, the Excel `invoice_status` column.
