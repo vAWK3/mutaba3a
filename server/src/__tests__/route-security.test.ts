@@ -756,6 +756,8 @@ const SESSION_OPERATIONS = [
   'GET /v1/fee-proposals',
   'GET /v1/fee-proposals/{proposalId}',
   ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS,
+  // MUT-201: a session looks up what happened to its own Idempotency-Key (API keys too).
+  'GET /v1/operations/{idempotencyKey}',
   'GET /v1/me',
   // MUT-191: the person's Malafat suggestion preferences (organization-independent, like GET /v1/me)
   'PATCH /v1/me/malafat-suggestions',
