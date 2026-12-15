@@ -1,3 +1,8 @@
+## 2026-12-15 - MUT-1945: allocation-check icon in the set
+- Why: Claude Design delivered the allocation number check icon (Basel picked A); the phone's More tile (MUT-1939) needs it, and the set stays byte-identical across both repos
+- `assets/icons/source/allocation-check.svg` (byte for byte), `npm run icons:generate` (100 icons), inventory row. No portal row uses it: the portal's ✦ menu has no allocation entry.
+- Files: `assets/icons/source/allocation-check.svg`, `src/components/icons/generated/{AllocationCheckIcon.tsx,index.ts}`, `.claude/designs/mut-335-icon-inventory.md`.
+
 ## 2026-12-15 - MUT-864 (portal): Issue all's held items walk one by one in a side panel (Basel's pick C; epic MUT-566, analytics 2.162.0, TD-321)
 - Why: Issue all reported a held item and left it in the list; the person had to open it on its own. Basel picked layout C on 2026-12-15 (the planner had recommended B). Server half was MUT-2004 (`DueItem.hold`, `heldKey`).
 - `HeldItemsPanel` (one `<Drawer>`): opens by itself at "Held · 1 of n" when Issue all answers held, from the group head's "Held · N" chip, or from a held row's Held link; Back/Next walk the group's held items (read from the due list's `hold`, so a reload finds them). Choices are the issue drawer's (ADR-560): Ask the accountant (support when there is none: the existing `IssueHelpPane`), Enter a number by hand (closes the panel, opens the issue drawer for the entry), Cancel the invoice (confirm in place, `POST /v1/issuing/allocation-decisions`), and once approved Issue without a number (confirm in place, the item sent again with its `heldKey`). The list marks held rows with the pending icon and Held; Issue all counts and sends only items with no hold.
