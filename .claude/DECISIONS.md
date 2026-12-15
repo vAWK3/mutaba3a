@@ -11539,7 +11539,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Status:** Active. Amends the VAT summary's sales side (MUT-313, MUT-1199): output VAT was the VAT of every Owed posted in the period.
 
-**Context.** Basel, 2026-12-15 (his own answer): output VAT counts only from the tax invoice, or from the receipt or tax invoice/receipt when the payment comes first. A transaction invoice (חשבונית עסקה, a 300) has no tax event. This matches the books rule for Receivables (ADR-620).
+**Context.** Basel, 2026-12-15 (his own answer): output VAT counts only from the tax invoice, or from the receipt or tax invoice/receipt when the payment comes first. A transaction invoice (חשבונית עסקה, a 300) has no tax event. This matches the books rule for Receivables (ADR-623).
 
 **Decision.**
 1. For an Owed with an issued document behind it, its VAT counts on the date of its tax event: the tax invoice's (a 305, or a 320 that posted the Owed), whole; or, before any tax invoice, a receipt's (a 400, or a 320 that only paid a transaction invoice) for the share of the Owed that payment covers (VAT in proportion, no minor unit lost). A receipt on or after the tax invoice's day adds nothing, so nothing counts twice. A transaction invoice alone (cancelled or not) adds nothing.
