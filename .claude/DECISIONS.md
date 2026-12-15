@@ -11486,7 +11486,6 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 2. «عميل» (plural «عملاء») is an accountant's client: a client book on the desk.
 3. Any Arabic copy (UI, guides, store, mail) follows the audience: business side «زبون», accountant side «عميل». The Confluence guides, glossary and copy bank were moved to this split on 2026-12-12.
 4. Hebrew keeps «לקוח» for both. The phone string `settingsInfoUnclaimed` may keep «الزبون».
-
 ## ADR-620: Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14
 
 **Status:** Accepted (built; merged without QA on Basel's word 2026-12-15).
@@ -11519,3 +11518,4 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. Expenses: `receipt=with` also keeps a bill payment's expense whose bill has a READY document (`ExpenseFilter.withDocument`), and that expense's `backing.documents` and `vatDeductible` read the bill's documents. Proof and Needs receipt stay on the expense's own receipts (ADR-620's one rule body).
 
 **Consequences.** One correlated EXISTS per list row under `billing`, and three or four reads per page for `paidBy`. A bill paid in two payments posts two expenses, so it lists twice under `receipt=with` (once per payment). **Reversible:** drop the param; nothing is stored.
+**Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).

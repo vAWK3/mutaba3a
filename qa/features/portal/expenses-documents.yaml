@@ -1,0 +1,70 @@
+app: portal
+area: expenses-documents
+title: Expenses reads supplier documents on a business profile
+tier: secondary
+# MUT-2070 (epic MUT-2025, layout C, flag business_terms): Expenses opens on Documents, a list of supplier documents with
+# their state word and Deductible VAT, the Needs receipt row offers To pay, and a scan read as a supplier bill opens on
+# Not paid yet. Seeds: /v1/me naming `business_terms`, a business profile, bills and expenses carrying the server's `backing`.
+paths:
+  - src/hosted/pages/expenses/ExpensesPage.tsx
+  - src/hosted/pages/expenses/expensesViews.ts
+  - src/hosted/pages/expenses/useExpenseViewFacts.ts
+  - src/hosted/pages/expenses/expenseDocumentRows.ts
+  - src/hosted/pages/views/ExpenseDocumentsList.tsx
+  - src/hosted/pages/views/ExpenseDocumentRow.tsx
+  - src/hosted/pages/views/expenseDocuments.css
+  - src/hosted/analytics/moneyLists.ts
+features:
+  - id: backing-to-pay
+    title: Expenses opens on Documents with the supplier documents still to pay, soonest due first, each with its state word
+    tier: secondary
+    tickets: [MUT-2070]
+    steps:
+      - Open Expenses on a business profile with two unpaid supplier bills, one of them overdue
+      - Read the To pay rows in Arabic, then in English
+    expect:
+      - The Documents segment lists the bills with the state word To pay
+      - The overdue bill shows the Overdue chip and no state word
+      - The To pay segment has no Needs receipt or Without receipt row
+  - id: backing-paid
+    title: Paid lists the expenses that carry their document, and All lists the To pay rows first
+    tier: secondary
+    tickets: [MUT-2070]
+    steps:
+      - Open Expenses with one bill to pay and one paid expense with its tax invoice/receipt
+      - Open All, then Paid
+    expect:
+      - All lists the To pay row, then the Paid row
+      - Paid lists only the paid expense, with the state word Paid
+  - id: backing-deductible-vat
+    title: Deductible VAT is the figure beside a tax invoice and a dash without one
+    tier: secondary
+    tickets: [MUT-2070]
+    steps:
+      - Open Expenses with a bill backed by a tax invoice and a bill backed only by a transaction invoice
+      - Read the Deductible VAT column
+    expect:
+      - The tax invoice row shows its VAT figure
+      - The transaction invoice row shows a dash
+  - id: backing-needs-receipt-to-pay
+    title: A Needs receipt row with a supplier tax invoice offers To pay; one tap makes it a bill under To pay
+    tier: secondary
+    tickets: [MUT-2070]
+    steps:
+      - Open Needs receipt with an expense that has a supplier tax invoice and no proof of payment
+      - Press To pay and save with Not paid yet chosen
+      - Open Documents on To pay
+    expect:
+      - The row offers To pay
+      - The drawer opens on Not paid yet and POST /v1/expenses/{id}/make-bill is sent
+      - The row leaves Needs receipt and shows under To pay
+  - id: review-suggests-to-pay
+    title: A scan read as a supplier bill opens on Not paid yet, and the person can switch back to an expense
+    tier: secondary
+    tickets: [MUT-2070]
+    steps:
+      - Open a To-review scan the server suggests as a bill
+      - Choose a paid answer
+    expect:
+      - The review opens on Not paid yet with Save bill
+      - A paid answer brings back the expense form

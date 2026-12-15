@@ -11,7 +11,11 @@ import { B1, B2, B3, RX1, bill, billDetail, day, firmProfile, payables } from '.
 
 const CATEGORIES = { items: [{ id: 'cat-1', name: 'Office supplies', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] };
 
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
+
 beforeEach(() => {
+  trackPortal.mockClear();
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
@@ -90,6 +94,32 @@ describe('Review receipt › Bill (S7, D1)', () => {
     expect(lastCall(api, 'POST /v1/bills')!.body).toMatchObject({ receiptId: RX1, vendor: 'Al-Quds Office Supplies', amount: '1170.00', currency: 'ILS', issueDate: day(-28), dueDate: day(2) });
     expect(api.count(`POST /v1/receipts/${RX1}/approve`)).toBe(0);
     expect(await screen.findByText('Saved as a bill')).toBeInTheDocument();
+  });
+
+  describe('To pay offered where nothing proves payment (MUT-2070, MUT-2029)', () => {
+    const suggest = (r = receipt()) => ({ ...receiptRoutes({ ...r, suggest: 'BILL' } as never) });
+    it('opens a scan suggested as a bill on Not paid yet, and saving it as a bill counts to_pay', async () => {
+      const { api, user } = portal(REVIEW, { ...suggest(), 'POST /v1/bills': () => ok(bill({ id: B3, receiptIds: [RX1] }), 201) });
+      const question = await screen.findByRole('group', { name: 'How was it paid?' });
+      expect(within(question).getByRole('button', { name: 'Not paid yet' })).toHaveAttribute('aria-pressed', 'true');
+      const save = await screen.findByRole('button', { name: 'Save bill' });
+      expect(api.count('POST /v1/bills')).toBe(0);
+      await user.click(save);
+      await waitFor(() => expect(api.count('POST /v1/bills')).toBe(1));
+      await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('bill_suggestion_acted', { action: 'to_pay', from: 'review' }));
+    });
+    it('switches back to the expense on a paid answer and counts keep_expense', async () => {
+      const { user, router } = portal(REVIEW, suggest());
+      const question = await screen.findByRole('group', { name: 'How was it paid?' });
+      await user.click(within(question).getByRole('button', { name: 'Card' }));
+      expect(await screen.findByRole('button', { name: 'Approve and file' })).toBeInTheDocument();
+      expect(locationOf(router)).toContain('as=expense');
+      expect(trackPortal).toHaveBeenCalledWith('bill_suggestion_acted', { action: 'keep_expense', from: 'review' });
+    });
+    it('keeps the expense form when nothing suggests a bill', async () => {
+      portal(REVIEW, receiptRoutes());
+      expect(await screen.findByRole('button', { name: 'Approve and file' })).toBeInTheDocument();
+    });
   });
 
   it('keeps the expense form and no switch on a profile without bills', async () => {

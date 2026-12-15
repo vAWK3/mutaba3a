@@ -110,6 +110,31 @@
       "customer": "Customer",
       "chip": "Written off"
     },
+    "expenseDocuments": {
+      "label": "Expense documents",
+      "filter": {
+        "label": "Documents shown",
+        "all": "All"
+      },
+      "columns": {
+        "document": "Document",
+        "supplier": "Supplier",
+        "date": "Date",
+        "due": "Due",
+        "state": "State",
+        "deductibleVat": "Deductible VAT",
+        "amount": "Amount"
+      },
+      "kindUnknown": "Document",
+      "left": "{amount} left · of {gross}",
+      "toPay": "To pay",
+      "overdue": "Overdue",
+      "empty": {
+        "toPay": "Nothing to pay",
+        "all": "No expenses yet"
+      },
+      "table": "Supplier documents"
+    },
     "documentFirst": {
       "withoutReceipt": "Without receipt",
       "withoutDocument": "Without document",
@@ -1036,6 +1061,7 @@
       },
       "views": {
         "label": "Expenses views",
+        "documents": "Documents",
         "review": "To review",
         "bills": "Bills",
         "receipts": "Documents",
