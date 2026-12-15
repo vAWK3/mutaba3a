@@ -1,0 +1,24 @@
+app: portal
+area: business-terms
+title: A business profile reads the amount state as To collect and Collected
+tier: secondary
+# MUT-2035 (ADR-567, epic MUT-2025, flag business_terms): the state words follow the profile kind. Seeds: /v1/me naming
+# `business_terms`, a business profile and a personal one. The phone's words are the same (ios.* flows of MUT-2036).
+paths:
+  - src/hosted/i18n/BusinessTerms.tsx
+  - src/hosted/i18n/business/en.json
+  - src/hosted/i18n/business/ar.json
+  - src/hosted/i18n/business/he.json
+  - src/lib/i18n/core.tsx
+  - src/hosted/session/AuthGate.tsx
+features:
+  - id: business-words
+    title: A business profile with the flag reads To collect where a personal profile reads Owed
+    tier: secondary
+    tickets: [MUT-2035]
+    steps:
+      - Open Owed on a business profile while the server names business_terms
+      - Open Owed on the personal profile
+    expect:
+      - The business profile's page reads "To collect"
+      - The personal profile's page reads "Owed"

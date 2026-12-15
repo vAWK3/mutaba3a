@@ -188,7 +188,7 @@ describe('Spent › Needs receipt (MUT-794)', () => {
     });
     const rows = await screen.findAllByTestId('needs-receipt-row');
     expect(rows).toHaveLength(1);
-    await user.click(within(rows[0]!).getByRole('button', { name: 'No receipt' }));
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Without receipt' }));
     await waitFor(() => expect(waived).toEqual([{ waived: true }]));
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(waived).toEqual([{ waived: true }, { waived: false }]));
@@ -211,7 +211,7 @@ describe('Spent › Needs receipt (MUT-794)', () => {
     });
     await user.click(await screen.findByTestId('needs-month-waive-2026-11'));
     await waitFor(() => expect(calls).toEqual([{ path: 'waive-month', body: { month: '2026-11' } }]));
-    expect(await screen.findByText('1 marked No receipt')).toBeTruthy();
+    expect(await screen.findByText('1 marked Without receipt')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(calls[1]).toEqual({ path: 'unwaive', body: { ids: [E1] } }));
   });

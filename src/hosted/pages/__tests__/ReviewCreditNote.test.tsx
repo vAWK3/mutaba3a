@@ -183,7 +183,7 @@ describe('the credit note drawer (pick A)', () => {
       },
       'POST /v1/supplier-credits': () => ok(credit(), 201),
     });
-    const field = await screen.findByLabelText('Vendor');
+    const field = await screen.findByLabelText('Supplier');
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep as credit' })).toBeDisabled();
     await user.type(field, 'Bezeq');
@@ -206,7 +206,7 @@ describe('the credit note drawer (pick A)', () => {
     await user.type(await screen.findByLabelText('Amount'), '234');
     await user.selectOptions(screen.getByLabelText('Currency'), 'ILS');
     expect(screen.getByLabelText('Date')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Vendor')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Supplier')).not.toBeInTheDocument();
   });
 
   it('offers the supplier’s other open bills beside the suggestions, and applies to the one picked', async () => {

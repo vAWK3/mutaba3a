@@ -92,17 +92,17 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     const add = await screen.findByRole('region', { name: 'Add' });
     const waiting = await waitingLane();
     expect(add.compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(await within(add).findByRole('button', { name: 'Add receipt' })).toBeInTheDocument();
+    expect(await within(add).findByRole('button', { name: 'Add document' })).toBeInTheDocument();
     expect(within(add).getByRole('button', { name: 'Add income' })).toBeInTheDocument();
-    expect(within(add).getByText('Drop receipts here')).toBeInTheDocument();
+    expect(within(add).getByText('Drop documents here')).toBeInTheDocument();
   });
 
-  it('shows the receipts to review, at most 8, linking to the receipt and to the gallery', async () => {
+  it('shows the documents to review, at most 8, linking to the receipt and to the gallery', async () => {
     const { api } = portal(HOME, { receipts: [receipt(R1), receipt(R2)], counts: () => ok({ toReview: 9, filed: 0 }) });
     const group = await screen.findByRole('region', { name: 'To review' });
     await waitFor(() => expect(within(group).getAllByRole('listitem')).toHaveLength(2));
-    expect(within(group).getByText('9 receipts to review')).toBeInTheDocument();
-    expect(within(group).getByRole('link', { name: 'See all receipts to review' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/receipts`);
+    expect(within(group).getByText('9 documents to review')).toBeInTheDocument();
+    expect(within(group).getByRole('link', { name: 'See all documents to review' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/receipts`);
     expect(within(group).getByRole('link', { name: `Open ${R1.slice(-1)}.pdf` })).toHaveAttribute('href', `/p/${ORG_A}/expenses/receipts/${R1}`);
     const list = api.calls.find((c) => c.url.pathname === '/v1/receipts');
     expect(list?.url.searchParams.get('limit')).toBe('8');
@@ -142,9 +142,9 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
 
   it('when the library is off, the receipt parts give way to the unavailable copy and overdue still shows', async () => {
     portal(HOME, { counts: () => fail(404, 'NOT_FOUND'), summary: BUSY });
-    expect(await screen.findByText("Receipts aren't available here")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add receipt' })).toBeNull();
-    expect(screen.queryByText('Drop receipts here')).toBeNull();
+    expect(await screen.findByText("Documents aren't available here")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
+    expect(screen.queryByText('Drop documents here')).toBeNull();
     expect(await screen.findByRole('region', { name: 'Clients overdue' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'To review' })).toBeNull();
   });
@@ -159,7 +159,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     });
     await screen.findByRole('region', { name: 'Add' });
     await user.upload(await screen.findByTestId('home-receipt-input'), new File(['png'], 'lunch.png', { type: 'image/png' }));
-    expect(await screen.findByText('1 receipt added to To review')).toBeInTheDocument();
+    expect(await screen.findByText('1 document added to To review')).toBeInTheDocument();
     expect(api.count('POST /v1/receipts/uploads')).toBe(1);
   });
 
@@ -182,7 +182,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
   it('a read-only profile adds nothing', async () => {
     portal(HOME, { account: { ...me([{ ...OWN, billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never }]), billingStanding: 'read-only' } as never, summary: BUSY });
     await screen.findByRole('region', { name: 'Clients overdue' });
-    expect(screen.queryByRole('button', { name: 'Add receipt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add income' })).toBeNull();
   });
 });
@@ -216,7 +216,7 @@ describe('home, In & out (MUT-657)', () => {
   it('opens from ?view=in-out with this month in and out, owed and overdue now, and the ways on', async () => {
     const { api } = portal(`${HOME}?view=in-out`, { summary: BUSY, routes: IN_OUT });
     expect(await screen.findByRole('button', { name: 'In & out' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Documents & to-dos' })).toHaveAttribute('aria-pressed', 'false');
     const moneyIn = await screen.findByRole('region', { name: 'Money in' });
     await within(moneyIn).findByText(/12,750\.00/);
     expect(within(moneyIn).getByText(/4,500\.00/)).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe('home, In & out (MUT-657)', () => {
     await user.click(within(nav).getByRole('link', { name: 'Income' }));
     await user.click(within(nav).getByRole('link', { name: 'Home' }));
     expect(locationOf(router)).toBe(`/p/${ORG_A}`);
-    expect(await screen.findByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Documents & to-dos' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('region', { name: 'Money in' })).toBeNull();
   });
 });

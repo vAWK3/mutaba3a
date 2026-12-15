@@ -177,6 +177,19 @@ describe('section_tools (MUT-1988)', () => {
   });
 });
 
+describe('business_terms (MUT-2035)', () => {
+  it('is named in /v1/me features only when BUSINESS_TERMS is on', async () => {
+    for (const on of [true, false]) {
+      const h = accountantHarness(on ? { businessTerms: true } : {});
+      const p = await person(h);
+      const res = await h.app.request('/v1/me', { headers: p.auth });
+      const me = await read(res);
+      expect(res.status).toBe(200);
+      expect(me.user.features.includes('business_terms')).toBe(on);
+    }
+  });
+});
+
 describe('a firm SUBMITTER searching (MUT-1988)', () => {
   it('sees and counts only their own rows with q', async () => {
     const store = new MemoryLedgerStore();

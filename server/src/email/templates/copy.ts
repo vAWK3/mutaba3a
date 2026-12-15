@@ -2492,7 +2492,7 @@ export const EARLIER_FEATURE = {
   guideId: 'scan-a-receipt',
   title: { en: 'Scan a receipt', ar: 'مسح إيصال', he: 'סריקת קבלה' },
   lead: {
-    en: 'Photograph a receipt and MTB3A reads the vendor, total, currency and date.',
+    en: 'Photograph a receipt and MTB3A reads the supplier, total, currency and date.',
     ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
     he: 'צלמו קבלה, ו-MTB3A תקרא את הספק, הסכום, המטבע והתאריך.',
   },

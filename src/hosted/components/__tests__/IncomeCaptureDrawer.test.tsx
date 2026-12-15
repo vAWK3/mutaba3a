@@ -554,7 +554,7 @@ describe('IncomeCaptureDrawer renders the next step the server answers after a R
     trackPortal.mockClear();
     const onOfferIssue = vi.fn();
     const { user, onClose, posts } = await saveReceived(OFFER, { onOfferIssue });
-    const issue = await screen.findByRole('button', { name: 'Issue a tax invoice-receipt' });
+    const issue = await screen.findByRole('button', { name: 'Issue a tax invoice/receipt' });
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Amount')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();

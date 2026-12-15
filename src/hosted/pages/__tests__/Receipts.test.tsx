@@ -108,7 +108,7 @@ describe('the Receipts tab (D1, D4)', () => {
 describe('the gallery (AC1)', () => {
   it('lists To review by default, with counts on the filter, and sends filingStatus', async () => {
     const { api } = portal(BASE, { receipts: [receipt(R1), receipt(R2, { mimeType: 'application/pdf', filename: 'inv.pdf' }), receipt(R3, { filingStatus: 'FILED', expenseId: E1, expense: { vendor: 'Spinneys', title: null, amount: '212.00', currency: 'ILS', occurredOn: '2026-10-20', categoryId: null } })] });
-    const grid = await screen.findByRole('list', { name: 'Receipts' });
+    const grid = await screen.findByRole('list', { name: 'Documents' });
     await waitFor(() => expect(within(grid).getAllByRole('listitem')).toHaveLength(2));
     expect(api.calls.find((c) => c.url.pathname === '/v1/receipts')?.url.searchParams.get('filingStatus')).toBe('TO_REVIEW');
     expect(screen.getAllByRole('tab', { name: /To review\s*2/ }).at(-1)).toHaveAttribute('aria-selected', 'true');
@@ -158,22 +158,22 @@ describe('upload (AC2, D9)', () => {
         },
       },
     });
-    await screen.findByRole('list', { name: 'Receipts' });
+    await screen.findByRole('list', { name: 'Documents' });
     const file = new File(['png'], 'new.png', { type: 'image/png' });
     await user.upload(screen.getByTestId('receipts-upload-input'), file);
     expect(await screen.findByRole('link', { name: 'Open new.png' })).toBeInTheDocument();
     const start = api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/receipts/uploads');
     expect(start?.body).toEqual({ filename: 'new.png', mimeType: 'image/png', sizeBytes: 3 });
     expect(start?.headers.get('Idempotency-Key')).toBeTruthy();
-    expect(await screen.findByText('1 receipt added to To review')).toBeInTheDocument();
+    expect(await screen.findByText('1 document added to To review')).toBeInTheDocument();
   });
 
   it('refuses a wrong type before any request', async () => {
     const { api } = portal(BASE, { receipts: [receipt(R1)] });
-    await screen.findByRole('list', { name: 'Receipts' });
+    await screen.findByRole('list', { name: 'Documents' });
     // The picker's accept would filter it; a drop or an "All files" pick still can't get past the rules.
     fireEvent.change(screen.getByTestId('receipts-upload-input'), { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } });
-    expect(await screen.findByText('notes.txt: receipts must be a PDF, JPEG or PNG file.')).toBeInTheDocument();
+    expect(await screen.findByText('notes.txt: documents must be a PDF, JPEG or PNG file.')).toBeInTheDocument();
     expect(api.count('POST /v1/receipts/uploads')).toBe(0);
   });
 
@@ -182,7 +182,7 @@ describe('upload (AC2, D9)', () => {
       receipts: [receipt(R1)],
       routes: { 'POST /v1/receipts/uploads': () => fail(429, 'RATE_LIMITED', { reason: 'TOO_MANY_PENDING_UPLOADS' }) },
     });
-    await screen.findByRole('list', { name: 'Receipts' });
+    await screen.findByRole('list', { name: 'Documents' });
     await user.upload(screen.getByTestId('receipts-upload-input'), new File(['png'], 'a.png', { type: 'image/png' }));
     expect(await screen.findByText('Too many unfinished uploads. Finish or remove them, then try again.')).toBeInTheDocument();
   });
@@ -192,8 +192,8 @@ describe('upload (AC2, D9)', () => {
       receipts: [receipt(R1)],
       routes: { 'GET /v1/me': () => ok({ ...me([profile({ billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never })]), billingStanding: 'read-only' }) },
     });
-    await screen.findByRole('list', { name: 'Receipts' });
-    expect(screen.queryByRole('button', { name: 'Upload receipt' })).toBeNull();
+    await screen.findByRole('list', { name: 'Documents' });
+    expect(screen.queryByRole('button', { name: 'Upload document' })).toBeNull();
   });
 });
 
@@ -213,10 +213,10 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(amount).toHaveAttribute('data-suggested', 'true');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal');
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Shufersal');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the document');
     // Low confidence still fills; only the hint says so
-    expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the receipt — check it');
+    expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the document — check it');
     expect(document.querySelector('[data-hint-for="category"]')).toBeNull();
   });
 
@@ -225,7 +225,7 @@ describe('the review page (AC3, D7, D8)', () => {
     const amount = await screen.findByLabelText(/Amount/);
     expect(amount).toHaveValue('');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('USD');
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The receipt says BHD 12.345');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The document says BHD 12.345');
   });
 
   it('MUT-633: a currency the reader named but MTB3A does not take says so, and Approve waits for a hand-picked currency', async () => {
@@ -235,17 +235,17 @@ describe('the review page (AC3, D7, D8)', () => {
       routes: { [`POST /v1/receipts/${R1}/approve`]: () => { approvals += 1; return ok({}, 201); } },
     });
     const amount = await screen.findByLabelText(/Amount/);
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The receipt says GBP 0.18. Pick its currency.');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The document says GBP 0.18. Pick its currency.');
     await user.type(amount, '0.18');
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: /^Approve/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pick the currency of this receipt');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick the currency of this document');
     expect(approvals).toBe(0);
   });
 
   it('shows the original inline: an image, and Open full size on the inline URL', async () => {
     const { api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1)] });
-    const img = await screen.findByRole('img', { name: 'Receipt 1.jpg' });
+    const img = await screen.findByRole('img', { name: 'Document 1.jpg' });
     expect(img).toHaveAttribute('src', `${STORAGE}/${R1}?d=attachment`);
     await waitFor(() => expect(screen.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', `${STORAGE}/${R1}?d=inline`));
     expect(screen.getByRole('link', { name: 'Open full size' })).toHaveAttribute('target', '_blank');
@@ -254,7 +254,7 @@ describe('the review page (AC3, D7, D8)', () => {
 
   it('a PDF shows in an iframe', async () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })] });
-    expect(await screen.findByTitle('Receipt inv.pdf (PDF)')).toHaveAttribute('src', `${STORAGE}/${R1}?d=inline`);
+    expect(await screen.findByTitle('Document inv.pdf (PDF)')).toHaveAttribute('src', `${STORAGE}/${R1}?d=inline`);
   });
 
   it('MUT-1330: Download asks for an attachment URL when pressed and saves the original under its name', async () => {
@@ -264,7 +264,7 @@ describe('the review page (AC3, D7, D8)', () => {
     downloadNavigator.open = open;
     try {
       const { user, api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })] });
-      await screen.findByTitle('Receipt inv.pdf (PDF)');
+      await screen.findByTitle('Document inv.pdf (PDF)');
       const attachmentAsks = () => api.calls.filter((c) => c.url.pathname === `/v1/receipts/${R1}/download` && !c.url.searchParams.has('disposition')).length;
       expect(attachmentAsks()).toBe(0);
       await user.click(screen.getByRole('button', { name: 'Download' }));
@@ -284,7 +284,7 @@ describe('the review page (AC3, D7, D8)', () => {
           url.searchParams.get('disposition') === 'inline' ? ok({ url: `${STORAGE}/${R1}?d=inline`, expiresAt: '2099-01-01T00:00:00Z', filename: 'inv.pdf', mimeType: 'application/pdf' }) : fail(500, 'INTERNAL'),
       },
     });
-    await screen.findByTitle('Receipt inv.pdf (PDF)');
+    await screen.findByTitle('Document inv.pdf (PDF)');
     await user.click(screen.getByRole('button', { name: 'Download' }));
     expect(await screen.findByText("Couldn't prepare the download. Try again.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
@@ -365,9 +365,9 @@ describe('the review page (AC3, D7, D8)', () => {
     await screen.findByLabelText(/Amount/);
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
-    expect(await screen.findByText('This receipt is already filed.')).toBeInTheDocument();
+    expect(await screen.findByText('This document is already filed.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open expense' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Filed receipt' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Filed document' })).toBeInTheDocument();
     expect(await screen.findByText('Bezeq')).toBeInTheDocument();
     expect(keys).toHaveLength(1);
   });
@@ -380,7 +380,7 @@ describe('the review page (AC3, D7, D8)', () => {
     await screen.findByLabelText(/Amount/);
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("This receipt hasn't finished uploading");
+    expect(await screen.findByRole('alert')).toHaveTextContent("This document hasn't finished uploading");
   });
 
   it('a network failure keeps the key, so the retry replays (A2)', async () => {
@@ -420,7 +420,7 @@ describe('the review page (AC3, D7, D8)', () => {
 
   it('a receipt that is not there says so', async () => {
     portal(`${BASE}/${R2}`, { receipts: [receipt(R1)] });
-    expect(await screen.findByText("This receipt isn't here")).toBeInTheDocument();
+    expect(await screen.findByText("This document isn't here")).toBeInTheDocument();
   });
 });
 
@@ -449,7 +449,7 @@ describe('VAT read from the receipt (MUT-302)', () => {
     const { user } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: withRate })], routes: approveRoute(seen), firm: true });
     await screen.findByLabelText(/Amount/);
     expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('VAT 17%');
-    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the document');
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
     await waitFor(() => expect(seen.body).toBeDefined());
@@ -461,7 +461,7 @@ describe('VAT read from the receipt (MUT-302)', () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: noRate })], firm: true });
     await screen.findByLabelText(/Amount/);
     expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('No VAT recorded');
-    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('The receipt shows VAT of 17.00');
+    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('The document shows VAT of 17.00');
   });
 });
 
@@ -483,7 +483,7 @@ describe('the allocation number (MUT-557)', () => {
       },
     });
     expect(await screen.findByDisplayValue('304512876')).toBeInTheDocument();
-    expect(document.querySelector('[data-hint-for="allocationNumber"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="allocationNumber"]')).toHaveTextContent('From the document');
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
     await waitFor(() => expect(seen.body).toBeDefined());
@@ -505,7 +505,7 @@ describe('the allocation number (MUT-557)', () => {
 });
 
 describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
-  const READING = 'Reading the receipt…';
+  const READING = 'Reading the document…';
   const ONE = `GET /v1/receipts/${R1}`;
   const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -520,7 +520,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
   it('shows Reading… and polls while pending; the suggestion fills the untouched fields, with hints only on those', async () => {
     const { api, user, state } = reading(receipt(R1, { reading: 'pending' }));
     expect(await screen.findByText(READING)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Vendor'), 'Corner shop');
+    await user.type(screen.getByLabelText('Supplier'), 'Corner shop');
     await tick(3000);
     expect(api.count(ONE)).toBe(2);
     expect(screen.getByText(READING)).toBeInTheDocument();
@@ -532,10 +532,10 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person: kept, and no hint
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Corner shop');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Corner shop');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
-    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the document');
+    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the document');
     // Done: no more polling
     const fetched = api.count(ONE);
     await tick(10_000);
@@ -552,7 +552,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     state.current = receipt(R1, { reading: 'done', suggested: readWithRate });
     await tick(3000);
     await waitFor(() => expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('VAT 17%'));
-    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the document');
   });
 
   it('MUT-302: a late rate leaves a VAT row the person already chose', async () => {
@@ -589,7 +589,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
   it('a field typed then cleared is not refilled', async () => {
     const { user, state } = reading(receipt(R1, { reading: 'pending' }));
     await screen.findByText(READING);
-    const vendor = screen.getByLabelText('Vendor');
+    const vendor = screen.getByLabelText('Supplier');
     await user.type(vendor, 'Shu');
     await user.clear(vendor);
     const amount = screen.getByLabelText(/Amount/);
@@ -599,7 +599,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
     await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026'));
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
     expect(screen.getByLabelText(/Amount/)).toHaveValue('');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
     expect(document.querySelector('[data-hint-for="amount"]')).toBeNull();
@@ -626,7 +626,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     await tick(3000);
     await waitFor(() => expect(screen.queryByText(READING)).toBeNull());
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('USD');
     expect(document.querySelector('[data-hint-for="date"]')).toBeNull();
     expect(sent).toMatchObject({ amount: '10', currency: 'USD', categoryId: GROCERIES });
@@ -654,10 +654,10 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
     await waitFor(() => expect(screen.queryByText(READING)).toBeNull());
-    expect(screen.getByLabelText('Vendor')).toHaveValue('');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
 
     release(fail(500, 'INTERNAL'));
-    await waitFor(() => expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal'));
+    await waitFor(() => expect(screen.getByLabelText('Supplier')).toHaveValue('Shufersal'));
     expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person before Approve: kept.
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
@@ -712,7 +712,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
   it('the gallery marks a receipt being read', async () => {
     portal(BASE, { receipts: [receipt(R1, { reading: 'pending' }), receipt(R2, { reading: 'failed' })] });
-    await screen.findByRole('list', { name: 'Receipts' });
+    await screen.findByRole('list', { name: 'Documents' });
     expect(await screen.findByText('Reading…')).toBeInTheDocument();
     expect(document.querySelector(`[data-receipt-id="${R1}"]`)).toHaveTextContent('Reading…');
     expect(document.querySelector(`[data-receipt-id="${R2}"]`)).not.toHaveTextContent('Reading…');
@@ -763,7 +763,7 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     });
     await screen.findByLabelText(/Amount/);
     await waitFor(() => expect((screen.getByLabelText(/Category/) as HTMLSelectElement).value).toBe(GROCERIES));
-    expect(screen.getByText('Last used for this vendor')).toBeInTheDocument();
+    expect(screen.getByText('Last used for this supplier')).toBeInTheDocument();
     expect(document.querySelector('.hp-autofill-scope')).toHaveAttribute('data-autofill', 'category');
   });
 
@@ -776,7 +776,7 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     await screen.findByLabelText(/Amount/);
     await waitFor(() => expect((screen.getByLabelText(/Category/) as HTMLSelectElement).value).toBe(GROCERIES));
     await user.selectOptions(screen.getByLabelText(/Category/), '');
-    expect(screen.queryByText('Last used for this vendor')).toBeNull();
+    expect(screen.queryByText('Last used for this supplier')).toBeNull();
     expect(document.querySelector('.hp-autofill-scope')).not.toHaveAttribute('data-autofill');
   });
 
@@ -797,7 +797,7 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     state.current = receipt(R1, { reading: 'done', suggested: { ...vendorOnly, vatRateBasisPoints: { value: 1700, source: 'ocr' as const, confidence: 0.9 } } });
     await vi.advanceTimersByTimeAsync(3000);
     await waitFor(() => expect(screen.getByTestId('expense-vat-summary')).toHaveTextContent('VAT 17%'));
-    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="vat"]')).toHaveTextContent('From the document');
     vi.useRealTimers();
   });
 
@@ -872,7 +872,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     fireEvent.click(within(offer).getByRole('button', { name: 'Read' }));
     await waitFor(() => expect(body).toEqual({ on: true, readFirst: R1 }));
     await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
-    expect(await screen.findByText('Reading the receipt…')).toBeInTheDocument();
+    expect(await screen.findByText('Reading the document…')).toBeInTheDocument();
     expect(api.count('PUT /v1/me/receipt-ai')).toBe(1);
   });
 
@@ -942,7 +942,7 @@ describe('AI reading in the review (MUT-1011)', () => {
 
   it('no offer while the receipt is still being read', async () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'pending' })], routes: { 'GET /v1/me': aiMe(aiState()) } });
-    await screen.findByText('Reading the receipt…');
+    await screen.findByText('Reading the document…');
     expect(screen.queryByRole('group', { name: OFFER })).toBeNull();
   });
 
@@ -951,14 +951,14 @@ describe('AI reading in the review (MUT-1011)', () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: aiRead })] });
     const amount = await screen.findByLabelText(/Amount/);
     expect(amount).toHaveValue('84.20');
-    expect(screen.getByLabelText('Vendor')).toHaveValue('Cafe Yafa');
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt — check it');
-    expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the receipt — check it');
+    expect(screen.getByLabelText('Supplier')).toHaveValue('Cafe Yafa');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the document — check it');
+    expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the document — check it');
     expect(screen.getByLabelText(/Category/)).toHaveValue(GROCERIES);
-    expect(document.querySelector('[data-hint-for="category"]')).toHaveTextContent(/^From the receipt$/);
+    expect(document.querySelector('[data-hint-for="category"]')).toHaveTextContent(/^From the document$/);
     expect(document.querySelector('[data-autofill="category"]')).not.toBeNull();
-    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: 'My cafe' } });
-    expect(screen.getByLabelText('Vendor')).toHaveValue('My cafe');
+    fireEvent.change(screen.getByLabelText('Supplier'), { target: { value: 'My cafe' } });
+    expect(screen.getByLabelText('Supplier')).toHaveValue('My cafe');
   });
 
   it('a late AI total replaces the unsure OCR one while untouched, and says to check it; a touched amount is kept', async () => {
@@ -971,7 +971,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     state.current = receipt(R1, { reading: 'done', suggested: replaced });
     await act(() => vi.advanceTimersByTimeAsync(3000));
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue('184.90'));
-    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt — check it');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the document — check it');
   });
 
   it('a late AI total never replaces an amount the person typed', async () => {
@@ -983,7 +983,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     fireEvent.change(amount, { target: { value: '150.00' } });
     state.current = receipt(R1, { reading: 'done', suggested: { ...net, totalMinor: ai('18490', 0.95) } });
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    await waitFor(() => expect(screen.queryByText('Reading the receipt…')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Reading the document…')).toBeNull());
     expect(screen.getByLabelText(/Amount/)).toHaveValue('150.00');
   });
 });
@@ -1004,7 +1004,7 @@ describe('a date the reader did not read (MUT-1792 AC5)', () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested })] });
     await screen.findByLabelText(/Amount/);
     expect(unread()).toBeNull();
-    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the receipt');
+    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the document');
   });
 
   it('nothing while the server is still reading, nor for a receipt that was never read (local mode)', async () => {

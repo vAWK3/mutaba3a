@@ -17,7 +17,7 @@
   },
   "lead": {
     "ar": "لتثبت ضريبة القيمة المضافة على مصروف تحتاج إلى المستند الصادر من المورّد، وفي بعض الحالات إلى رقم تخصيص عليه.",
-    "en": "To support the VAT on an expense you need the document the vendor issued, and in some cases an allocation number on it."
+    "en": "To support the VAT on an expense you need the document the supplier issued, and in some cases an allocation number on it."
   },
   "blocks": [
     {
@@ -32,7 +32,7 @@
       "items": [
         {
           "ar": "الفاتورة الضريبية أو الإيصال الذي سلّمه لك المورّد، كاملًا وواضحًا.",
-          "en": "The tax invoice or receipt the vendor gave you, complete and legible."
+          "en": "The tax invoice or receipt the supplier gave you, complete and legible."
         },
         {
           "ar": "رقم التخصيص على الفاتورة حين تتطلبه سلطة الضرائب. دونه قد لا تستطيع استرداد الضريبة.",
@@ -68,7 +68,7 @@
         },
         {
           "ar": "إن ظهرت علامة «لا يوجد رقم تخصيص» فالمصروف يحتاج إلى رقم: اطلبه من المورّد وأضِفه.",
-          "en": "If the No allocation number tag shows, the expense needs one: ask the vendor for it and add it."
+          "en": "If the No allocation number tag shows, the expense needs one: ask the supplier for it and add it."
         }
       ]
     },

@@ -116,7 +116,7 @@ describe('Expenses tabs (17A; MUT-1430: Groups moved to the ✦ menu)', () => {
   it('marks the ledger as the current section on /expenses and has no Groups tab', async () => {
     portal(`/p/${ORG_A}/expenses`, { routes: { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }) } });
     const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(within(tabs).getByRole('tab', { name: 'Receipts' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(tabs).getByRole('tab', { name: 'Documents' })).toHaveAttribute('aria-selected', 'true');
     expect(within(tabs).queryByRole('tab', { name: 'Groups' })).toBeNull();
   });
 });

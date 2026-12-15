@@ -157,7 +157,7 @@ describe('RecordPaymentDrawer (MUT-133)', () => {
     const amount = await screen.findByLabelText('Amount (ILS)');
     await user.clear(amount);
     await user.type(amount, '2,000');
-    expect(strip(amountLine()!.textContent)).toBe('₪3,000.00 still owed');
+    expect(strip(amountLine()!.textContent)).toBe('₪3,000.00 left');
     await user.click(save());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     expect(api.calls.find((c) => c.method === 'POST')!.body).toMatchObject({ amount: '2000.00' });
