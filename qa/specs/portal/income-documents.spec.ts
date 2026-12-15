@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, type StubIssuedSeed } from '../../support/portalApi';
+import { FakeApi, receivable, type StubIssuedSeed } from '../../support/portalApi';
 
 /**
  * MUT-2030 (epic MUT-2025, layout C, flag business_terms): Income reads the documents that stand for an amount. Written with
@@ -87,5 +87,27 @@ test('A profile without business_terms keeps Owed, Received and the documents ta
     await expect(page.getByRole('tab', { name: 'Received' })).toBeVisible();
     await expect(page.getByTestId('income-document-row')).toHaveCount(0);
     await expect(page.getByTestId('issued-row').first()).toBeVisible();
+  });
+});
+
+/** MUT-2077: the two facts, the amount's document and where its money stands, on the Owed drawer and the To issue row (sprint mode, not run). */
+test('An Owed drawer says its document and where the money stands', { tag: '@portal.income-documents.backing-line' }, async ({ page, step }) => {
+  const owed = { ...receivable(1, { customerId: C1, gross: '1180.00' }), backing: { state: 'PARTLY_COLLECTED', overdue: false, documents: [{ id: 'd1', docType: 'TAX_INVOICE', number: 1007, roles: ['BILLS'] }], awaiting: null } };
+  const api = new FakeApi({ profiles: [BUSINESS], clients: 3, today: '2026-12-11', invoicing: 'ready', receivables: [owed], extraFeatures: ['business_terms'] });
+  await step('Open an Owed entry of a business profile whose tax invoice is partly collected', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables?income=${owed.id}`, 'en');
+    await expect(page.getByTestId('backing-line')).toHaveText('Tax invoice 1007 · Partly collected');
+  });
+});
+
+test('A To issue row says where its money stands beside the document to issue', { tag: '@portal.income-documents.to-issue-state' }, async ({ page, step }) => {
+  const ENTRY = 'a0000000-0000-4000-8000-0000000000a1';
+  const PARTLY = 'a0000000-0000-4000-8000-0000000000a2';
+  const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }, { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: PARTLY, number: 'CHG-2026-0044' }, customerId: C1, amount: '400.00', date: '2026-12-10', backing: { state: 'PARTLY_COLLECTED', remaining: '150.00', gross: '400.00' } }] });
+  await step('Open To issue with one Owed waiting for its tax invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`, 'en');
+    await expect(page.getByTestId(`due-state-${ENTRY}`)).toHaveText('· To collect');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('Partly collected');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('left');
   });
 });

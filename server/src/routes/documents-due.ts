@@ -14,6 +14,7 @@ import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } f
 import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import type { IssuingAccess } from './issuing.js';
+import { receivableBackingState, type IncomeBackingState } from '../income/amount-backing.js';
 import { owedIssueLine, pastMoneyDate } from '../income/compose.js';
 import { outstandingMinor, serializeAllocation, serializeIssuedDocument, serializePayment, serializeReceivable } from '../serializers.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, NotForInvoiceItem, Organization, ReceivableRecord } from '../repositories/ports.js';
@@ -97,7 +98,24 @@ export function notForInvoiceItems(inputs: DocumentsDueInput): ViewItem[] {
   return [...owed, ...received].sort((a, b) => (a.customerId ?? '￿').localeCompare(b.customerId ?? '￿') || a.date.localeCompare(b.date));
 }
 
-function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: AllocationHoldRecord | null = null) {
+/** MUT-2077: where an item's money stands: an Owed's state and what is left of its gross; a Received is Collected. */
+export interface DueBacking {
+  state: IncomeBackingState;
+  remainingMinor: bigint | null;
+  grossMinor: bigint | null;
+}
+
+/** One batched read for the page's Owed (never one per row); a Received needs none. */
+async function dueBackingsOf(store: LedgerStore, organizationId: string, items: readonly ViewItem[]): Promise<Map<string, DueBacking>> {
+  const owedIds = [...new Set(items.filter((i) => i.kind && i.entry.kind === 'receivable').map((i) => i.entry.id))];
+  const records = owedIds.length ? await store.receivables.getByIds(organizationId, owedIds) : [];
+  const out = new Map<string, DueBacking>();
+  for (const r of records) out.set(r.id, { state: receivableBackingState(r), remainingMinor: outstandingMinor(r), grossMinor: r.grossMinor });
+  for (const i of items) if (i.kind && i.entry.kind === 'payment') out.set(i.entry.id, { state: 'COLLECTED', remainingMinor: null, grossMinor: null });
+  return out;
+}
+
+function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: AllocationHoldRecord | null = null, backing: DueBacking | null = null) {
   return {
     kind: i.kind,
     entry: { kind: apiKind(i.entry.kind), id: i.entry.id, number: i.entry.number },
@@ -111,16 +129,25 @@ function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: 
     appliesToDocumentId: i.appliesToDocumentId ?? null,
     shareOf: i.shareOf ?? null,
     hold: hold ? { heldKey: hold.requestKey, status: hold.status as 'HELD' | 'REVIEW_REQUESTED' | 'CONTINUE_APPROVED' } : null,
+    ...(backing
+      ? {
+          backing: {
+            state: backing.state,
+            remaining: backing.remainingMinor === null ? null : formatMoney({ minor: backing.remainingMinor, currency: i.currency as Currency }),
+            gross: backing.grossMinor === null ? null : formatMoney({ minor: backing.grossMinor, currency: i.currency as Currency }),
+          },
+        }
+      : {}),
   };
 }
 
 /** MUT-2004: `holds` are the open holds of the listed entries (none in the not-for-invoice view); `issueAll` is what Issue all would issue as sent. */
-function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE', holds: readonly AllocationHoldRecord[] = []) {
+function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE', holds: readonly AllocationHoldRecord[] = [], backings: ReadonlyMap<string, DueBacking> = new Map()) {
   const groups = new Map<string | null, ViewItem[]>();
   for (const i of items) groups.set(i.customerId, [...(groups.get(i.customerId) ?? []), i]);
   return [...groups.entries()].map(([customerId, list]) => {
     const withHolds = list.map((item) => ({ item, hold: item.kind ? openHoldOf(holds, item) : null }));
-    return { customerId, items: withHolds.map(({ item, hold }) => serializeItem(item, action, hold)), issueAll: withHolds.filter(({ item, hold }) => item.kind !== null && item.issuable && !hold).length };
+    return { customerId, items: withHolds.map(({ item, hold }) => serializeItem(item, action, hold, backings.get(item.entry.id) ?? null)), issueAll: withHolds.filter(({ item, hold }) => item.kind !== null && item.issuable && !hold).length };
   });
 }
 
@@ -187,7 +214,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const items = olderThan(list.items, q.olderThanMonths, todayFor(organization, c.get('now')()));
       // MUT-2004: an item the Tax Authority is holding says so (one read for the page).
       const holds = q.view === 'not-for-invoice' || items.length === 0 ? [] : await store.issuing.openHoldsForEntries(organization.id, [...new Set(items.map((i) => i.entry.id))]);
-      return c.json({ view: q.view, groups: grouped(items, list.action, holds), counts: countsOf(items) }, 200);
+      // MUT-2077: where each item's money stands (a profile with the business words reads it; others ignore it).
+      const backings = q.view === 'not-for-invoice' || items.length === 0 ? new Map<string, DueBacking>() : await dueBackingsOf(store, organization.id, items);
+      return c.json({ view: q.view, groups: grouped(items, list.action, holds, backings), counts: countsOf(items) }, 200);
     },
   );
 

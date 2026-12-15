@@ -21,6 +21,8 @@ import { useCustomerDirectory } from '../../data/queries';
 import { useUpdateCustomer } from '../../data/customerQueries';
 import { homeCountryOf, useIssuingRules } from '../../data/issuingRules';
 import { trackCustomerSaved } from '../../analytics/customerSaved';
+import { dueStateLine } from '../../data/incomeBacking';
+import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useMeOrNull } from '../../session/me';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -70,6 +72,8 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const issueAll = useIssueDue(profile.id);
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
+  const businessTerms = useBusinessTerms(profile);
+  const stateOf = (item: DueItem) => dueStateLine(item, t, (value) => formatDecimal(value, item.currency as Currency, language));
   const writable = useCanIssue(profile);
   // MUT-1855 (MUT-1853, A): with tax details required, a business client without its number can't be issued a tax document.
   const taxDetailsRequired = useMeOrNull()?.user.features.includes('tax_details_required') === true;
@@ -300,6 +304,8 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                       {item.kind ? <Badge variant={item.kind === 'PAYMENT_REQUEST' ? 'warning' : 'accent'}>{t(`hosted.documentsDue.kinds.${item.kind}`)}</Badge> : <Badge variant="neutral">{t('hosted.documentsDue.notForInvoice')}</Badge>}
                       <span className="hp-due-meta">
                         {t(item.entry.kind === 'owed' ? 'hosted.documentsDue.forOwed' : 'hosted.documentsDue.forReceived', { number: item.entry.number })} · {formatDay(item.date, language)}
+                        {/* MUT-2077: the second fact of the backing line (the badge is the first): where the money stands. */}
+                        {businessTerms && view === 'to-issue' && stateOf(item) && <span data-testid={`due-state-${item.entry.id}`}> · {stateOf(item)}</span>}
                       </span>
                       {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
                     </div>

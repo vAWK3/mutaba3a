@@ -8618,6 +8618,14 @@ export const DueItemSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-2004 (ADR-560): the Tax Authority is holding this item’s allocation number (the newest open hold of its entry). HELD and REVIEW_REQUESTED wait for the accountant, and Issue all skips the item (answers held with this key); CONTINUE_APPROVED: send it in Issue all with `heldKey`. Null otherwise, and in the not-for-invoice view. Since 1.438.0-mut2004.' }),
+    backing: z
+      .object({
+        state: z.enum(INCOME_BACKING_STATES),
+        remaining: AmountSchema.nullable().openapi({ description: 'An Owed: what is still to collect (gross − paid − credited − written off); null for a Received.' }),
+        gross: AmountSchema.nullable().openapi({ description: 'An Owed: its gross, for «{remaining} left · of {gross}»; null for a Received.' }),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077.' }),
   })
   .openapi('DueItem');
 export const DocumentsDueQuerySchema = z.object({

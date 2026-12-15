@@ -52,6 +52,23 @@ describe('income backing on the routes (MUT-2027)', () => {
     for (const row of rows) expect(row.backing).toBeDefined();
   });
 
+  it('MUT-2077: a To issue item says where its money stands: an Owed To collect, then Partly collected with what is left; a Received Collected', async () => {
+    const h = accountantHarness();
+    const w = await invoicing(h);
+    const owed = await income(h, w.on, 'owed', '3400.00', w.rami.id);
+    const items = async () => ((await get(h, w.on, '/v1/documents-due')).groups as Array<{ items: Array<{ entry: { id: string }; backing?: { state: string; remaining: { value?: string } | string | null; gross: unknown } }> }>).flatMap((g) => g.items);
+    const owedItem = async () => (await items()).find((i) => i.entry.id === owed.id)!;
+    expect((await owedItem()).backing).toMatchObject({ state: 'TO_COLLECT' });
+    const part = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ amount: '1000.00', paidAt: '2026-11-05' }, { ...w.on, ...idem() }));
+    expect(part.status, await part.clone().text()).toBe(201);
+    const paid = await income(h, w.on, 'received', '70.00', w.rami.id);
+    const partly = (await owedItem()).backing!;
+    expect(partly.state).toBe('PARTLY_COLLECTED');
+    expect(JSON.stringify(partly.remaining)).toContain('2400');
+    expect(JSON.stringify(partly.gross)).toContain('3400');
+    expect((await items()).find((i) => i.entry.id === paid.id)!.backing).toMatchObject({ state: 'COLLECTED', remaining: null, gross: null });
+  });
+
   it('marked not for invoice: Without document', async () => {
     const h = accountantHarness();
     const w = await invoicing(h);

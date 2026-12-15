@@ -17,6 +17,9 @@ paths:
   - src/hosted/pages/views/ClientDetailPage.tsx
   - src/hosted/data/issuedListQuery.ts
   - src/hosted/analytics/moneyLists.ts
+  - src/hosted/data/incomeBacking.ts
+  - src/hosted/components/RedateDrawer.tsx
+  - src/hosted/pages/views/DocumentsDuePage.tsx
 features:
   - id: documents-states
     title: Income opens on To collect from the old Owed address, each document with its state word, Overdue as a chip instead of the word
@@ -68,3 +71,19 @@ features:
     expect:
       - The chips are Owed, Received and Documents
       - No layout C row is drawn
+  - id: backing-line
+    title: An Owed or Received drawer says the amount's document and where its money stands, in one line
+    tier: secondary
+    tickets: [MUT-2077]
+    steps:
+      - Open an Owed entry of a business profile whose tax invoice is partly collected
+    expect:
+      - The drawer shows «Tax invoice 1007 · Partly collected», the phone's wording
+  - id: to-issue-state
+    title: A To issue row says where its money stands beside the document to issue
+    tier: secondary
+    tickets: [MUT-2077]
+    steps:
+      - Open To issue with one Owed waiting for its tax invoice
+    expect:
+      - The row's line ends with To collect (Collected for a Received); a partly collected Owed reads «Partly collected · {amount} left · of {gross}»

@@ -71834,6 +71834,15 @@ export interface components {
                 /** @enum {string} */
                 status: "HELD" | "REVIEW_REQUESTED" | "CONTINUE_APPROVED";
             } | null;
+            /** @description MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077. */
+            backing?: {
+                /** @enum {string} */
+                state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "CREDITED" | "WRITTEN_OFF" | "REVERSED";
+                /** @description An Owed: what is still to collect (gross − paid − credited − written off); null for a Received. */
+                remaining: string | null;
+                /** @description An Owed: its gross, for «{remaining} left · of {gross}»; null for a Received. */
+                gross: string | null;
+            };
         };
         /**
          * @description The document due; null in the not-for-invoice view
