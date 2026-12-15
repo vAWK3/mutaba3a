@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.438.0-mut2004
+  version: 1.441.0-mut2027
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8632,6 +8632,8 @@ components:
           type: string
           description: "CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478."
           example: CHG-2026-0042
+        backing:
+          $ref: "#/components/schemas/IncomeBacking"
         bouncedChequeId:
           type: string
           nullable: true
@@ -8686,6 +8688,66 @@ components:
         - MALAFAT
         - MTB3A
       description: "Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964."
+    IncomeBacking:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - TO_COLLECT
+            - PARTLY_COLLECTED
+            - COLLECTED
+            - CREDITED
+            - WRITTEN_OFF
+            - REVERSED
+          description: "From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed."
+        overdue:
+          type: boolean
+          description: An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received.
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              docType:
+                type: string
+                description: IssuedDocType. A type with no role (a quote) never appears.
+              number:
+                type: integer
+              roles:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - BILLS
+                    - PROVES_PAYMENT
+                    - CREDITS
+                minItems: 1
+                description: "BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note."
+            required:
+              - id
+              - docType
+              - number
+              - roles
+          description: "The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out."
+        awaiting:
+          type: string
+          nullable: true
+          enum:
+            - TO_ISSUE
+            - WITHOUT_DOCUMENT
+            - ISSUED_ELSEWHERE
+            - null
+          description: "What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due."
+      required:
+        - state
+        - overdue
+        - documents
+        - awaiting
+      description: "MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.441.0-mut2027."
     CorrectAgreementRequest:
       type: object
       properties:
@@ -10267,6 +10329,8 @@ components:
               format: uuid
             income:
               $ref: "#/components/schemas/IncomeResponse"
+            backing:
+              $ref: "#/components/schemas/IncomeBacking"
           required:
             - kind
             - profileId
@@ -10297,6 +10361,8 @@ components:
               format: uuid
             income:
               $ref: "#/components/schemas/IncomeResponse"
+            backing:
+              $ref: "#/components/schemas/IncomeBacking"
           required:
             - kind
             - profileId
@@ -12789,6 +12855,8 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        backing:
+          $ref: "#/components/schemas/IncomeBacking"
       required:
         - id
         - number

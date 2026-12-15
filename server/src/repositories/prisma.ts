@@ -2471,6 +2471,23 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       });
     },
+    linkedDocuments: async (organizationId, links) => {
+      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true } as const;
+      const viaLines = links.paymentIds.length ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
+      const or = [
+        ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
+        ...(links.paymentIds.length ? [{ paymentId: { in: [...links.paymentIds] } }] : []),
+        ...(links.documentIds.length || viaLines.length ? [{ id: { in: [...new Set([...links.documentIds, ...viaLines])] } }] : []),
+      ];
+      if (or.length === 0) return [];
+      const first = await this.prisma.issuedDocument.findMany({ where: { organizationId, OR: or }, select });
+      const ids = first.map((d) => d.id);
+      const refers = [...new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])))].filter((id) => !ids.includes(id));
+      const hop = ids.length ? await this.prisma.issuedDocument.findMany({ where: { organizationId, id: { notIn: ids }, OR: [{ originalId: { in: ids } }, ...(refers.length ? [{ id: { in: refers } }] : [])] }, select }) : [];
+      const rows = [...first, ...hop];
+      const lines = rows.length ? await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: { in: rows.map((d) => d.id) }, paymentId: { not: null } }, select: { documentId: true, paymentId: true } }) : [];
+      return rows.map((d) => ({ ...d, paymentLineIds: lines.filter((l) => l.documentId === d.id && l.paymentId !== d.paymentId).map((l) => l.paymentId as string) }));
+    },
     invoiceDocumentOn: (organizationId, receivableId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },

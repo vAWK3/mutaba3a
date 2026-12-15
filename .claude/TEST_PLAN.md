@@ -6704,3 +6704,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Decision Index generator (ADR cleanup, 2026-12-15)
 - `scripts/__tests__/decisions-index.test.ts`: number, title, status and date from each heading; a status written after a date on the same line; amendment headings skipped; duplicate numbers and missing Status lines named; pipes escaped; only the marked block replaced; a file without markers refused. No release-qa flow: no user-visible surface.
+## Income backing, server (MUT-2027)
+- **MUT-2027 (ADR-569).** `income/__tests__/amount-backing.test.ts`: the AC2 table (no document TO_ISSUE / WITHOUT_DOCUMENT, 305 taken, partly paid by a 400, settled, 300 BILLS, cancelled 300, credit note and CREDITED, write-off, issued elsewhere, a 320 on the Owed's payment, lump-sum share, overdue either side of midnight Asia/Jerusalem, multi-currency, QUOTE `skipIf` the enum lacks it, Received with 320 / 400 against a 305 / later payment line / reversed). `routes-income-backing.test.ts`: receivables, payments and entries routes; not for invoice; personal profile carries no `backing` on any route; the report counts and writes nothing. `store-contract-issuing.ts`: `linkedDocuments` (memory + Postgres). Release-QA: none here (MUT-2030 records `portal.income.backing-*`).
+

@@ -767,6 +767,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).
+- **Income backing (MUT-2027, ADR-569):** on a business profile each Owed and Received row carries `backing` (its documents with roles BILLS / PROVES_PAYMENT / CREDITS, a state from its money, `overdue`, and what it awaits), derived on read by `server/src/income/amount-backing.ts`; absent on personal profiles and for Malafat keys. `npm --prefix server run report:income-backing -- --org <uuid>` counts it, read-only.
 - **Not for invoice** is a mark on an Owed or a Received (bulk or If-Match on one), refused while a tax document is linked. It takes the entry out of documents due and out of Invoice income; the income stays in All income and every export.
 - **Take over or link**: a document takes over an untouched recorded Owed or an unallocated captured Received; anything else is issued linked only (`fromEntryMode`).
 - **Books split** on invoicing profiles only: Reports (`invoiceSplit`), the monthly summary, share links, the Excel `invoice_status` column.
