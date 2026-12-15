@@ -96,6 +96,9 @@ export function langOfFile(file) {
   return m ? m[1] : null;
 }
 
+/** A key path that names its language (help pages: title.ar, lead.en). */
+const keyLang = (key) => String(key).split(/[.[\]]+/).find((k) => LANGS.includes(k)) ?? null;
+
 /** MUT-2026: keys and files that are accountant surfaces (the desk, the ledger, accountant PDFs). */
 export const ACCOUNTANT_SURFACE_KEY = /(^|\.)(clientBooks|client_books|desk|accountantInvite|accountantPlan|operator|partner)(\.|$)/u;
 export const ACCOUNTANT_SURFACE_FILE = /(client-?books|accountant|ledger)/iu;
@@ -106,8 +109,8 @@ export function lintFile(file, glossary, { pronouns = true } = {}) {
   const problems = [];
   const fileLang = langOfFile(file);
   for (const [key, original] of stringsOf(file)) {
-    const lang = fileLang ?? scriptOf(original) ?? 'en';
-    if (fileLang === null && scriptOf(original) === null) continue;
+    const lang = fileLang ?? keyLang(key) ?? scriptOf(original) ?? null;
+    if (lang === null) continue;
     const bare = original.replace(/\{[^}]*\}/gu, ' ');
     const text = noMarks(lang === 'he' ? bare.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ') : bare);
     const accountant = isAccountantSurface(file, key);

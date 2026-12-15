@@ -78,7 +78,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     credit: EXPORT_TERMS.he.creditNote,
     payment: EXPORT_TERMS.he.cashReceipts,
     reversal: EXPORT_TERMS.he.receiptReversed,
-    chequeBounced: "צ'ק חוזר",
+    chequeBounced: 'שיק חוזר',
     refund: EXPORT_TERMS.he.refund,
     currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)' },
   },
