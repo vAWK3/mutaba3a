@@ -256,7 +256,7 @@ describe('Invite a client', () => {
     const { user } = desk();
     const dialog = await open(user);
     await user.type(within(dialog).getByLabelText('Email'), 'hiba@example.ps');
-    expect(within(dialog).getByText('You have an invite pending for this address')).toBeInTheDocument();
+    expect(within(dialog).getByText('You have a pending invite for this address')).toBeInTheDocument();
   });
 
   it('does not open for an accountant the operator has not approved', async () => {
