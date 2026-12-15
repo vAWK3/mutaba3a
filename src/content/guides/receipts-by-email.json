@@ -53,7 +53,7 @@
   },
   "ifStuck": {
     "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
-    "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added.",
-    "he": "אם שורה מציגה «ממתין לאישור», אמתו קודם את הכתובת, ואז שלחו שוב מ-Gmail. אם מופיע «הגעתם למכסת החודש», ההודעה ממתינה עד התאריך המוצג. «אין קבלה בה» פירושו שלא נוסף דבר."
+    "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. It has no receipt means nothing was added.",
+    "he": "אם שורה מציגה «ממתין לאישור», אמתו קודם את הכתובת, ואז שלחו שוב מ-Gmail. אם מופיע «הגעתם למכסת החודש», ההודעה ממתינה עד התאריך המוצג. «אין בה קבלה» פירושו שלא נוסף דבר."
   }
 }

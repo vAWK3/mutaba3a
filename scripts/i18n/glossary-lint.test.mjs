@@ -156,3 +156,11 @@ test('MUT-2035: the portal dictionaries hold no swept variant (fail mode), and t
   const f = write('def-ar.json', JSON.stringify({ a: 'الإشعار الدائن أولًا' }));
   assert.deepEqual(lintFile(f, glossary), []);
 });
+
+test('MUT-2038: help pages, guides and landing strings hold no swept variant', () => {
+  const root = path.join(here, '../..');
+  const ids = FAIL_SURFACES[0].ids;
+  const files = execFileSync('git', ['ls-files', 'src/content/help/pages', 'src/content/guides', 'src/lib/i18n/translations'], { cwd: root }).toString().split('\n').filter((f) => f.endsWith('.json'));
+  const hits = files.flatMap((f) => lintFile(path.join(root, f), glossary)).filter((h) => ids.includes(h.id));
+  assert.deepEqual(hits.map((h) => h.message), []);
+});

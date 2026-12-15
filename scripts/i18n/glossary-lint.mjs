@@ -153,9 +153,13 @@ export function arabicVocabularyProblems(file) {
  * Surfaces whose variant hits fail the run (MUT-2035..2038 add theirs when the sweep is done). Everywhere else a hit is
  * reported and the run exits 0 (MUT-2026). Pronouns (D15) and the زبون/عميل split follow the same mode.
  */
+const SWEPT_IDS = ['transaction-account-legacy', 'tax-invoice-receipt', 'credit-note', 'cheque', 'supplier', 'without-receipt', 'without-document', 'needs-receipt'];
 export const FAIL_SURFACES = [
-  // MUT-2035: the portal dictionaries, for the terms the sweep has finished (state words wait for business_terms, MUT-2030).
-  { path: 'src/hosted/i18n/', ids: ['transaction-account-legacy', 'tax-invoice-receipt', 'credit-note', 'cheque', 'supplier', 'without-receipt', 'without-document', 'needs-receipt'] },
+  // MUT-2035, MUT-2038: the portal dictionaries and the help pages, guides and landing strings, for the terms the sweep has finished (state words wait for business_terms, MUT-2030). Dated legal terms are history.
+  { path: 'src/hosted/i18n/', ids: SWEPT_IDS },
+  { path: 'src/content/help/', ids: SWEPT_IDS },
+  { path: 'src/content/guides/', ids: SWEPT_IDS },
+  { path: 'src/lib/i18n/translations/', ids: SWEPT_IDS },
 ];
 const failsHere = (file, id) => FAIL_SURFACES.some((s) => file.replace(ROOT, '').includes(s.path) && (!s.ids || (id && s.ids.includes(id))));
 
