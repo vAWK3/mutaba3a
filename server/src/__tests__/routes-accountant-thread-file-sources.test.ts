@@ -70,7 +70,7 @@ describe('listing the documents already in MTB3A', () => {
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body.nextCursor).toBeNull();
-    expect(body.items).toEqual([{ sourceId: `mtb3a:${id}`, kind: 'receipt', title: 'march.pdf', date: '2026-11-02', mimeType: 'application/pdf', sizeBytes: PDF.length }]);
+    expect(body.items).toEqual([{ sourceId: `mtb3a:${id}`, kind: 'document', title: 'march.pdf', date: '2026-11-02', mimeType: 'application/pdf', sizeBytes: PDF.length }]);
   });
 
   it('leaves out a file still being checked and an infected one, and never lists another profile’s', async () => {
@@ -96,6 +96,7 @@ describe('listing the documents already in MTB3A', () => {
     expect(second.items).toHaveLength(1);
     expect(second.nextCursor).toBeNull();
     expect((await read(await sources(d, 'client', '?kind=bill'))).items).toEqual([]);
+    expect((await read(await sources(d, 'client', '?kind=document'))).items).toHaveLength(3);
     expect((await sources(d, 'client', '?kind=zip')).status).toBe(422);
     expect((await sources(d, 'client', '?cursor=nope')).status).toBe(422);
   });
@@ -153,7 +154,7 @@ describe('sending a document already in MTB3A', () => {
     await scanAll(d.store, d.storage, d.scanner);
     const file = await read(await fromSource(d, 'client', `mtb3a:${id}`));
     const row = (await d.store.audit.listByOrganization(d.book, 100)).find((a) => a.action === 'thread.attachment_copied')!;
-    expect(row.metadata).toMatchObject({ threadId: d.threadId, fileId: file.id, source: 'mtb3a', kind: 'receipt' });
+    expect(row.metadata).toMatchObject({ threadId: d.threadId, fileId: file.id, source: 'mtb3a', kind: 'document' });
     expect(JSON.stringify(row)).not.toContain('secret-name');
   });
 

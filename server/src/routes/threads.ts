@@ -431,7 +431,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Accountant threads'],
       summary: 'Documents already in MTB3A that can be sent in this conversation (MUT-1999)',
       description:
-        "The thread's profile's stored receipts, bills, invoices and credit notes that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.",
+        "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.",
       security: PERSON,
       request: { params: ThreadIdParamSchema, query: FileSourceQuerySchema },
       responses: {
@@ -723,7 +723,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Accountant threads'],
       summary: 'Documents already in MTB3A that can be sent in this conversation (MUT-1999)',
       description:
-        "The thread's profile's stored receipts, bills, invoices and credit notes that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.",
+        "The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.439.0-mut1999.",
       security: PERSON,
       request: { params: ClientThreadMessageParamSchema, query: FileSourceQuerySchema },
       responses: {

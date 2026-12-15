@@ -11,7 +11,7 @@ import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js'
  *
  * A `sourceId` is `<provider>:<id>`, opaque to the clients.
  */
-export const FILE_SOURCE_KINDS = ['receipt', 'bill', 'invoice', 'credit_note'] as const;
+export const FILE_SOURCE_KINDS = ['receipt', 'bill', 'invoice', 'credit_note', 'document'] as const;
 export type FileSourceKind = (typeof FILE_SOURCE_KINDS)[number];
 
 export interface FileSourceItem {
@@ -86,11 +86,13 @@ export const MTB3A_SOURCE = 'mtb3a';
 const MAX_PAGES = 5;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function receiptSourceKind(r: Pick<ExpenseReceiptRecord, 'billId' | 'supplierCreditId' | 'documentKind'>): FileSourceKind {
+/** What the document is called: its kind when the library knows it; a filed one is a receipt; a scan not yet read is a document. */
+export function receiptSourceKind(r: Pick<ExpenseReceiptRecord, 'expenseId' | 'billId' | 'supplierCreditId' | 'documentKind'>): FileSourceKind {
   if (r.supplierCreditId || r.documentKind === 'CREDIT_NOTE') return 'credit_note';
   if (r.billId || r.documentKind === 'BILL') return 'bill';
   if (r.documentKind === 'TAX_INVOICE' || r.documentKind === 'TAX_INVOICE_RECEIPT') return 'invoice';
-  return 'receipt';
+  if (r.documentKind === 'RECEIPT' || r.documentKind === 'CARD_SLIP' || r.expenseId) return 'receipt';
+  return 'document';
 }
 
 function itemOf(r: ReceiptLibraryItem): FileSourceItem {
