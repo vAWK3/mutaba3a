@@ -427,7 +427,7 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   the OPENFRMT zip for a date range (`GET /v1/issuing/uniform-file`; INI.TXT, BKMVDATA, a printable report). Documents
   only (C100/D110/D120), ISO-8859-8 with Arabic in Hebrew letters; the simulator fixture is in
   `docs/operations/tax-authority/uniform-file/`.
-- MUT-1323 (ADR-542, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
+- MUT-1323 (ADR-618, behind `VAT_DETAILED_REPORT`): the detailed VAT report (PCN874) of one ended VAT period, as the
   period download `type=vat-detailed` (the months of one VAT period). Israeli licensed dealers and companies issuing in
   MTB3A; owners (Sharing › Download a period), bookkeepers and accountants (a client book's Download). Built by the pack
   (`jurisdictions/il/pcn874/`, spec and fixture in `docs/operations/tax-authority/pcn874/`); `vatDetailed` on period status
@@ -830,7 +830,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-1962 — One business identity (2026-12-13, ADR-554, MUT-1949, epic MUT-566), dark behind `ONE_BUSINESS_IDENTITY`
 - Business details (`profile_tax_identities`) own the legal name, type and printed number; the profile owns its address (`PATCH /v1/profiles` `address`). `issuer_details.legalName/dealerType/vatId/address/city` are a copy every owner write sets in the same transaction (`business-identity/compose.ts`, `applyIssuerCopy`). `PUT /v1/issuer` writes an old client's values through to the owners. The setup read carries `identity` for the Invoicing step's done rows. A change to what prints needs the second step once invoicing is set up. Daily drift count `POST /jobs/v1/business-identity/drift`. Screens: MUT-1964 (portal), MUT-1965 (phone). MUT-1963: `POST /jobs/v1/business-identity/reconcile` settles profiles set up before (dry run by default; Basel's D4 rule; never touches issued documents).
 
-## MUT-1853 — Tax details required (2026-12-12, ADR-541, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
+## MUT-1853 — Tax details required (2026-12-12, ADR-617, epic MUT-1401), dark behind `TAX_DETAILS_REQUIRED`
 - A business customer at home needs its number to be created (or switched to Business) and to get a tax invoice, invoice-receipt or credit note (409 `CUSTOMER_TAX_ID_REQUIRED`); a client abroad (MUT-1866 `country`) never does. A business profile issues once its tax identity has the type, legal name and the type's number (`TAX_IDENTITY` in setup). A bookkeeper reminds the owners (`POST /v1/profiles/{id}/tax-identity/remind`, once a day, push + mail). Screens: MUT-1855/1856 (portal), MUT-1857/1858 (phone).
 
 ## MUT-1657 — One settings page per profile (2026-12-10, ADR-499, epic MUT-1404)
