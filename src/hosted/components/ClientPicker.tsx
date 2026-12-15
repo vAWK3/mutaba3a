@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/EntityTypeahead';
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory } from '../data/queries';
@@ -43,6 +44,10 @@ export interface ClientPickerProps {
 }
 
 const NEW_OPTION_ID = 'new';
+
+function stopBubble(event: { stopPropagation: () => void }) {
+  event.stopPropagation();
+}
 
 export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '' }: ClientPickerProps) {
   const canCreate = canCreateProp || onCreateDeferred !== undefined;
@@ -133,7 +138,13 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       flashSignal={flashSignal}
       maxLength={NAME_MAX_LENGTH}
     />
-    {adding !== null && <AddClientDrawer profileId={profileId} onClose={closeAdd} fromPicker={{ typed: adding, onSaved: added }} />}
+    {adding !== null && (
+      // The drawer renders on the body: inside the host's <form> it would be a nested form, and its save navigated the page
+      // (MUT-1969). In the React tree it still sits under the host's form and drag frame, so its submit and pointer events stop here.
+      <div style={{ display: 'contents' }} onSubmit={stopBubble} onPointerDown={stopBubble} onPointerMove={stopBubble} onPointerUp={stopBubble} onPointerCancel={stopBubble}>
+        {createPortal(<AddClientDrawer profileId={profileId} onClose={closeAdd} fromPicker={{ typed: adding, onSaved: added }} />, document.body)}
+      </div>
+    )}
     </>
   );
 }
