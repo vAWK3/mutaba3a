@@ -92,7 +92,7 @@ export interface GrantRow {
   action: GrantAction;
 }
 
-const ACTION: Record<AccountantGrant['status'], GrantAction> = { active: 'stop', pending: 'cancel', expired: 'inviteAgain', left: 'none' };
+const ACTION: Record<AccountantGrant['status'], GrantAction> = { active: 'stop', pending: 'cancel', expired: 'inviteAgain', left: 'none', declined: 'inviteAgain' };
 
 function metaOf(grant: AccountantGrant, now: Date, language: Language): Line[] {
   if (grant.status === 'expired') return [];

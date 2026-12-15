@@ -4217,7 +4217,8 @@
           "active": "Active",
           "pending": "Pending",
           "expired": "Expired",
-          "left": "Left"
+          "left": "Left",
+          "declined": "Declined"
         },
         "stop": "Stop",
         "stopAria": "Stop {name}'s access",
@@ -5791,6 +5792,7 @@
       "required": "Required",
       "invalidEmail": "Check the email",
       "addDrawer": {
+        "requestSent": "Request sent",
         "title": "Add client",
         "name": "Client name",
         "business": "Business name",

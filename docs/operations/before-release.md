@@ -32,6 +32,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-2001 (API 1.439.0-mut2001, analytics 2.160.0, epic MUT-1403, ADR-567): accountant client requests, dark behind `accountant_requests`.** Migration `20261215090000_mut2001_accountant_requests` (additive: table `accountant_client_requests`, `accountant_grants."origin"` default OWNER_INVITE, enum value `DECLINED`; the old image ignores all three). New Terraform variable `accountant_requests` (default false) sets `ACCOUNTANT_REQUESTS`; leave it off until MUT-2002 (portal) and MUT-2003 (phone) ship, then turn it on with them on Basel's word. With it on, Add client on an address that has an account sends a request instead of answering "exists".
 - [ ] **MUT-872 (epic MUT-1884, ADR-550): the rate limits move to Upstash. Secrets already created (Basel, 2026-12-13, mtb3a-production, values set): `mutaba3a-api-upstash-redis-rest-url` and `mutaba3a-api-upstash-redis-rest-token`.**
       Terraform only reads them (`data "google_secret_manager_secret"` in `upstash.tf`), so there is nothing to import: `terraform apply`
       adds the API's accessor role and the `UPSTASH_REDIS_REST_*` env on Cloud Run. The API refuses to start on production without them, so

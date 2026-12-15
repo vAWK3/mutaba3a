@@ -105,6 +105,12 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         setBanner({ tone: 'error', key: 'hosted.desk.errors.exists' });
         return;
       }
+      // MUT-2001 (Basel 2026-12-15, option A): the address has an account; it got a connection request instead.
+      if (answer.status === 'requested') {
+        attempt.succeeded();
+        setBanner({ tone: 'info', key: 'hosted.desk.addDrawer.requestSent' });
+        return;
+      }
       attempt.succeeded();
       if (answer.trial) void trackPortal('desk_trial_given', { phase: answer.trial.phase, days: answer.trial.days, plan: answer.trial.tier.toLowerCase() });
       setAddedCountry(values.country);

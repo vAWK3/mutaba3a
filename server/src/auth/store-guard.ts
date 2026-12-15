@@ -942,6 +942,10 @@ export const STORE_ACCESS: StoreAccess = {
     findActiveViaOffice: 'sessionOnly',
     listForOffice: 'sessionOnly',
     officeMembershipOf: 'sessionOnly',
+    // MUT-2001: the accountant's own invites by their verified address, read and declined on the desk.
+    listInvitesToEmail: 'sessionOnly',
+    findInviteTo: 'sessionOnly',
+    declineInvite: 'sessionOnly',
   },
   /**
    * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
@@ -1028,6 +1032,19 @@ export const STORE_ACCESS: StoreAccess = {
     disable: 'sessionOnly',
     restore: 'sessionOnly',
     remove: 'sessionOnly',
+  },
+  // MUT-2001 (ADR-567): an accountant's requests from their session (each call keyed by their id), and the person's
+  // answers from theirs (keyed by their id and verified address). Anonymising at closure runs beneath the guard.
+  accountantRequests: {
+    create: 'sessionOnly',
+    getForAccountant: 'sessionOnly',
+    listForAccountant: 'sessionOnly',
+    cancel: 'sessionOnly',
+    resend: 'sessionOnly',
+    listPendingForTarget: 'sessionOnly',
+    accept: 'sessionOnly',
+    decline: 'sessionOnly',
+    anonymiseForTarget: 'operator',
   },
   // MUT-980 (epic MUT-977): an accountant's own templates, from their session on the /v1/clients routes; each call carries
   // the caller's own id, so someone else's template reads as not found.

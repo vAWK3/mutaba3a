@@ -622,6 +622,14 @@ const envSchema = z.object({
    */
   ACCOUNTANT_WRITE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2001 (MUT-1425 R1, ADR-567): an approved accountant asks any address to share profiles; the person accepts per
+   * profile; the desk's Invites list. Ships dark: only "true" turns it on. Off: every request route 404 and Add client
+   * answers `exists` as before.
+   */
+  ACCOUNTANT_REQUESTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2001: an accepted request's note becomes the first message of the pair's conversation (with ACCOUNTANT_THREADS). */
+  ACCOUNTANT_REQUEST_NOTE_TO_THREAD: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
    * MUT-1727 (epic MUT-1368, ADR-512): an accountant office bills its clients' fees and one-off services as owed income
    * on its own books (needs ACCOUNTANT_OFFICE). Ships dark: only "true" turns it on. Off: every client-fee route 404.
    */

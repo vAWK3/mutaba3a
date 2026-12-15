@@ -189,6 +189,8 @@ export type AppEnv = {
     taxDetailsRequired: boolean;
     /** MUT-1988 (app-shell.ts, from SECTION_TOOLS, ADR-562): /v1/me names `section_tools`: the phone's Expenses and Income search, filters and Add tiles. */
     sectionTools: boolean;
+    /** MUT-2001 (app-shell.ts, from ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
+    accountantRequests: boolean;
     /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */
     oneBusinessIdentity: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */

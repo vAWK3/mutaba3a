@@ -40,9 +40,11 @@ export function isLiveGrant(grant: Pick<AccountantGrantRecord, 'status' | 'invit
 
 /** How the owner's list shows a grant: the live ones, and (MUT-612) one the accountant left, as a quiet line. */
 export const LEFT_LINE_DAYS = 30;
-export function grantStatusView(grant: Pick<AccountantGrantRecord, 'status' | 'inviteExpiresAt'>, at: Date): 'pending' | 'expired' | 'active' | 'left' {
+export function grantStatusView(grant: Pick<AccountantGrantRecord, 'status' | 'inviteExpiresAt'>, at: Date): 'pending' | 'expired' | 'active' | 'left' | 'declined' {
   if (grant.status === 'ACTIVE') return 'active';
   if (grant.status === 'LEFT') return 'left';
+  // MUT-2001: the accountant declined the invite on their desk.
+  if (grant.status === 'DECLINED') return 'declined';
   return grant.inviteExpiresAt > at ? 'pending' : 'expired';
 }
 
@@ -77,7 +79,10 @@ export type GrantAuditAction =
   | 'accountant.customer_lookup_existing'
   // The operator's approval of an accountant to create customers, and its withdrawal (MUT-764).
   | 'accountant.provisioning_approved'
-  | 'accountant.provisioning_withdrawn';
+  | 'accountant.provisioning_withdrawn'
+  // MUT-2001 (ADR-567): the accountant answers an owner's invite on the desk.
+  | 'accountant.invite.accepted_on_desk'
+  | 'accountant.invite.declined_on_desk';
 
 /** An audit row about a grant, on the shared profile. Never the address or a name in its metadata. */
 export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizationId'>, action: GrantAuditAction, actorId: string | null, requestId: string | null): AuditEventInput {

@@ -327,6 +327,16 @@ const ACCOUNTANT_OPERATIONS = [
   'DELETE /v1/clients/{profileId}',
   // MUT-764: an operator-approved accountant creates a customer's account.
   'POST /v1/accountant/customers',
+  // MUT-2001 (ADR-567): the accountant's requests and the Invites list, and the person's answers.
+  'POST /v1/clients/requests',
+  'GET /v1/clients/requests',
+  'POST /v1/clients/requests/{id}/cancel',
+  'POST /v1/clients/requests/{id}/resend',
+  'POST /v1/clients/invites/{grantId}/accept',
+  'POST /v1/clients/invites/{grantId}/decline',
+  'GET /v1/me/accountant-requests',
+  'POST /v1/me/accountant-requests/{id}/accept',
+  'POST /v1/me/accountant-requests/{id}/decline',
   // MUT-765: the accountant's customers and the setup actions while unclaimed.
   'GET /v1/accountant/customers',
   'POST /v1/accountant/customers/{userId}/link',
@@ -950,6 +960,8 @@ beforeAll(async () => {
     accountantMessages: true,
     // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
     accountantThreads: true,
+    // MUT-2001: and accountant client requests (ACCOUNTANT_REQUESTS), whose routes otherwise answer 404 first.
+    accountantRequests: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long'), form101: true },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.

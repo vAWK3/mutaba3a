@@ -31,7 +31,7 @@ import type { PushService } from './service.js';
  * reminder, which the person still has, carries it. The phone drops its own reminder for the same thing only when this
  * push really went out (`data.replaces`, and `recentPushes` on GET /v1/me/reminders). Never throws; counts only in the logs.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -47,6 +47,8 @@ interface EventSpec {
 export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   receipts_ready: { momentId: 'push.receipts_ready', replaces: 'receipts_read', nudge: true },
   accountant_accepted: { momentId: 'push.accountant_accepted', replaces: null, nudge: false },
+  accountant_request: { momentId: 'push.accountant_request', replaces: null, nudge: false },
+  accountant_request_accepted: { momentId: 'push.accountant_request_accepted', replaces: null, nudge: false },
   receipts_asked: { momentId: 'push.receipts_asked', replaces: null, nudge: false },
   period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
   form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },

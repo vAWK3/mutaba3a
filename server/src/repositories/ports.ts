@@ -4094,6 +4094,8 @@ export interface LedgerStore {
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
   accountantGrants: AccountantGrantRepository;
+  /** MUT-2001 (MUT-1425 R1, ADR-567): an accountant's requests to any address; the person answers per profile. */
+  accountantRequests: AccountantRequestRepository;
   /** MUT-306: invitations into a firm (the pending state of a membership). */
   firmInvitations: FirmInvitationRepository;
   /** MUT-1098 (ADR-387): invites to own a profile; the main owner invites and cancels, the invitee accepts or declines. */
@@ -4375,7 +4377,9 @@ export interface StatementLinkRepository {
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
 
-export type AccountantGrantStatus = 'PENDING' | 'ACTIVE' | 'REVOKED' | 'LEFT';
+export type AccountantGrantStatus = 'PENDING' | 'ACTIVE' | 'REVOKED' | 'LEFT' | 'DECLINED';
+/** MUT-2001 (ADR-567): the owner's invite (token), or the person accepting an accountant's request. */
+export type AccountantGrantOrigin = 'OWNER_INVITE' | 'ACCOUNTANT_REQUEST';
 
 /** One accountant's read-only access to one profile (or the invite to it). */
 export interface AccountantGrantRecord {
@@ -4404,6 +4408,8 @@ export interface AccountantGrantRecord {
   contactPhone: string | null;
   /** MUT-1725 (ADR-512 d5): the office records and amends in the client's books (with ACCOUNTANT_WRITE on). */
   canWrite: boolean;
+  /** MUT-2001 (ADR-567): how the grant came about. */
+  origin: AccountantGrantOrigin;
   createdAt: Date;
 }
 
@@ -4774,6 +4780,131 @@ export interface UnclaimedProvisionedAccount {
   provisionedAt: Date;
 }
 
+// ---- MUT-2001 (MUT-1425 R1, ADR-567): accountant client requests ----------------------------------------------------
+
+export type AccountantClientRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
+
+export interface AccountantClientRequestRecord {
+  id: string;
+  accountantUserId: string;
+  /** sessionDigest of the normalised address: the per-address limits outlive anonymisation. */
+  targetEmailDigest: string;
+  /** Normalised; null once the target's account closed. */
+  targetEmail: string | null;
+  /** Bound when the address's verified account reads or answers it. */
+  targetUserId: string | null;
+  note: string | null;
+  locale: UserLocale;
+  /** As stored: PENDING past `expiresAt` reads as expired (accountantRequestStatusAt). */
+  status: AccountantClientRequestStatus;
+  createdAt: Date;
+  expiresAt: Date;
+  respondedAt: Date | null;
+  resentAt: Date | null;
+}
+
+/** The limits counted in the table at send and resend (ADR-567 d3). */
+export interface AccountantRequestLimits {
+  /** Sends and resends by one accountant in the 24 hours before `at`. */
+  perAccountantPerDay: number;
+  /** Sends and resends by one accountant to one address in the 7 days before `at`. */
+  perAddressPerWeek: number;
+  /** No send to an address that declined this accountant within this many ms. */
+  coolOffMs: number;
+}
+
+export type AccountantRequestLimited = { kind: 'limited'; retryAfterSeconds: number };
+
+export interface CreateAccountantRequestInput {
+  id: string;
+  accountantUserId: string;
+  targetEmail: string;
+  targetEmailDigest: string;
+  /** The address's account, when one holds it (the route looks it up; never answered to the accountant). */
+  targetUserId: string | null;
+  note: string | null;
+  locale: UserLocale;
+  at: Date;
+  expiresAt: Date;
+  limits: AccountantRequestLimits;
+  auditFor(request: AccountantClientRequestRecord): AuditEventInput[];
+}
+
+/**
+ * `created`: a new PENDING request. `open`: a live PENDING one to the same address already exists (nothing written, not
+ * counted). `limited`: a limit or the cool-off refused it (nothing written).
+ */
+export type CreateAccountantRequestResult = { kind: 'created'; request: AccountantClientRequestRecord } | { kind: 'open'; request: AccountantClientRequestRecord } | AccountantRequestLimited;
+
+/** A keyset cursor over (createdAt desc, id desc). */
+export interface AccountantRequestCursor {
+  createdAt: Date;
+  id: string;
+}
+
+export interface AcceptAccountantRequestInput {
+  requestId: string;
+  /** The answering person: the request must be bound to them or addressed to `email`. */
+  userId: string;
+  email: string;
+  /** Profiles the route checked the person owns. */
+  organizationIds: readonly string[];
+  /** The accountant's address, written on each new grant's inviteEmail. */
+  accountantEmail: string;
+  at: Date;
+  /** ACCOUNTANTS_PER_PROFILE_MAX: a profile at it is skipped (`limit`). */
+  maxPerProfile: number;
+  /** MUT-565: the most ACTIVE grants the accountant may hold; past it nothing is written (`cap_reached`). */
+  maxActive?: number | null;
+  auditFor(request: AccountantClientRequestRecord, grants: readonly AccountantGrantRecord[]): AuditEventInput[];
+}
+
+export type AcceptAccountantRequestResult =
+  | {
+      kind: 'accepted';
+      request: AccountantClientRequestRecord;
+      /** New ACTIVE grants (origin ACCOUNTANT_REQUEST), or an owner's pending invite to this accountant activated. */
+      granted: AccountantGrantRecord[];
+      /** Profiles left as they were: already shared with this accountant, or at the per-profile limit. */
+      skipped: { organizationId: string; reason: 'already' | 'limit' }[];
+    }
+  | { kind: 'cap_reached'; active: number };
+
+export interface AccountantRequestRepository {
+  /**
+   * One transaction under the accountant's row lock: a live PENDING request to the same digest answers `open`; else the
+   * limits (sends and resends counted from the table) and the cool-off answer `limited`; else a PENDING request and
+   * `auditFor(request)` are written.
+   */
+  create(input: CreateAccountantRequestInput): Promise<CreateAccountantRequestResult>;
+  /** The accountant's own request; null for another's or an unknown id. */
+  getForAccountant(accountantUserId: string, id: string): Promise<AccountantClientRequestRecord | null>;
+  /** The accountant's requests newest first after `cursor`, created at or after `since`, at most `limit`. */
+  listForAccountant(input: { accountantUserId: string; since: Date; cursor?: AccountantRequestCursor | null; limit: number }): Promise<AccountantClientRequestRecord[]>;
+  /** PENDING → CANCELLED (conditional, with audit); null when it isn't the accountant's or isn't pending. */
+  cancel(input: { accountantUserId: string; id: string; at: Date; auditFor(request: AccountantClientRequestRecord): AuditEventInput[] }): Promise<AccountantClientRequestRecord | null>;
+  /**
+   * A PENDING (or expired-PENDING) request of the accountant gets a new expiry and `resentAt`, counted in the limits as a
+   * send. Null when it isn't theirs or was answered or cancelled.
+   */
+  resend(input: { accountantUserId: string; id: string; at: Date; expiresAt: Date; limits: AccountantRequestLimits; auditFor(request: AccountantClientRequestRecord): AuditEventInput[] }): Promise<AccountantClientRequestRecord | AccountantRequestLimited | null>;
+  /**
+   * The live PENDING requests to this person (bound to `userId`, or addressed to `email` and then bound to them), newest
+   * first. Binding is the only write.
+   */
+  listPendingForTarget(input: { userId: string; email: string; at: Date }): Promise<AccountantClientRequestRecord[]>;
+  /**
+   * One transaction: the live PENDING request addressed to the person becomes ACCEPTED, and each profile gets the
+   * accountant's ACTIVE grant (an owner's PENDING invite to the accountant's address is activated instead of a new row).
+   * Null when there is no such live request for the person.
+   */
+  accept(input: AcceptAccountantRequestInput): Promise<AcceptAccountantRequestResult | null>;
+  /** PENDING → DECLINED for the person (conditional, with audit); null when there is no such live request. */
+  decline(input: { requestId: string; userId: string; email: string; at: Date; auditFor(request: AccountantClientRequestRecord): AuditEventInput[] }): Promise<AccountantClientRequestRecord | null>;
+  /** Account closure: the person's received requests lose their address and note (bound by user or by address). */
+  anonymiseForTarget(input: { userId: string; email: string }): Promise<number>;
+}
+
 export interface AccountantGrantRepository {
   /**
    * One transaction under the profile's row lock: ends an expired PENDING invite to the same address, then refuses
@@ -4783,7 +4914,10 @@ export interface AccountantGrantRepository {
   invite(input: InviteAccountantInput): Promise<InviteAccountantResult>;
   /** PENDING and ACTIVE grants on the profile (REVOKED and LEFT are history), oldest first. */
   listByOrganization(organizationId: string): Promise<AccountantGrantRecord[]>;
-  /** MUT-612: grants the accountant ended themselves (LEFT) at or after `since`, newest first: the owner's quiet "left" line. */
+  /**
+   * MUT-612: grants the accountant ended themselves (LEFT) at or after `since`, newest first: the owner's quiet "left" line.
+   * MUT-2001: and invites the accountant declined on their desk (DECLINED), the same 30-day line.
+   */
   listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
@@ -4854,6 +4988,15 @@ export interface AccountantGrantRepository {
   listForOffice(officeOrganizationId: string): Promise<AccountantGrantRecord[]>;
   /** MUT-1548: the office the person works in (a profile marked `accountantOfficeAt` they are a member of): OWNER before staff, then the oldest office. */
   officeMembershipOf(userId: string): Promise<{ officeId: string; role: MembershipRole } | null>;
+  /**
+   * MUT-2001: owners' live PENDING invites addressed exactly to `inviteEmail` (the accountant's verified address), newest
+   * first after `cursor`, at most `limit`; and, with `since`, the ones this address declined since then.
+   */
+  listInvitesToEmail(input: { inviteEmail: string; at: Date; since: Date; cursor?: AccountantRequestCursor | null; limit: number }): Promise<AccountantGrantRecord[]>;
+  /** MUT-2001: the live PENDING invite `grantId` addressed exactly to `inviteEmail`; null otherwise. */
+  findInviteTo(input: { grantId: string; inviteEmail: string; at: Date }): Promise<AccountantGrantRecord | null>;
+  /** MUT-2001: a PENDING invite to `inviteEmail` becomes DECLINED (token nulled) with audit; null when there is none. */
+  declineInvite(input: { grantId: string; inviteEmail: string; at: Date; auditFor(grant: AccountantGrantRecord): AuditEventInput[] }): Promise<AccountantGrantRecord | null>;
 }
 
 // ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------

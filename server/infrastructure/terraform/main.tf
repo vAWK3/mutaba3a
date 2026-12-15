@@ -1019,6 +1019,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2001 (ADR-567): accountant client requests and the desk's Invites list; off = every request route 404.
+        dynamic "env" {
+          for_each = var.accountant_requests ? { ACCOUNTANT_REQUESTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
         dynamic "env" {
           for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}

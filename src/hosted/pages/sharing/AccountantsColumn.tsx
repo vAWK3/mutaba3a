@@ -20,7 +20,7 @@ import { grantRow, isolate, revokeErrorOf, type GrantRow } from './sharingRules'
  * no (D11). Its own loading and error states, so a failing Links column never blanks it.
  */
 
-const CHIP: Record<AccountantGrant['status'], BadgeVariant> = { active: 'success', pending: 'info', expired: 'neutral', left: 'neutral' };
+const CHIP: Record<AccountantGrant['status'], BadgeVariant> = { active: 'success', pending: 'info', expired: 'neutral', left: 'neutral', declined: 'neutral' };
 
 export interface AccountantsColumnProps {
   profile: HostedProfile;
