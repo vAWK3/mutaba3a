@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { ConvertIcon, InsightsIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
+import { AllocationCheckIcon, ConvertIcon, InsightsIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
 import { useProfileDrawers } from './ProfileDrawers';
 import { backOf, sectionOf } from './youRoutes';
-import { specialItems, specialPath, type SpecialItem, type SpecialItemId } from './specialItems';
+import { useTaxAuthorityConnected } from '../data/allocationCheckQueries';
+import { specialItems, specialPath, specialSearch, type SpecialItem, type SpecialItemId } from './specialItems';
 
 /**
  * The ✦ More corner (MUT-1430, ADR-486; MUT-1661: Reports is its first row): a butter corner that opens a menu, never a page. Each row is a
@@ -19,10 +20,10 @@ import { specialItems, specialPath, type SpecialItem, type SpecialItemId } from 
 export const SPECIAL_CORNER_ID = 'hp-special';
 export const SPECIAL_MENU_ID = 'hp-special-menu';
 
-const ICONS = { insights: InsightsIcon, convert: ConvertIcon, trip: TripIcon } as const;
+const ICONS = { insights: InsightsIcon, convert: ConvertIcon, allocation: AllocationCheckIcon, trip: TripIcon } as const;
 
 /** The contract's name for each row (`more_item_opened.item`). */
-const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', groups: 'groups' };
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', allocation: 'allocation_check', groups: 'groups' };
 
 /** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
 const GLANCE_PATH = '/reports';
@@ -58,13 +59,15 @@ export function SpecialCorner({ profile, first }: { profile: HostedProfile; firs
           <SpecialIcon size={20} />
         </span>
       </button>
-      {open && <SpecialMenu profileId={profile.id} items={items} />}
+      {open && <SpecialMenu profile={profile} items={items} />}
     </>
   );
 }
 
-function SpecialMenu({ profileId, items }: { profileId: string; items: SpecialItem[] }) {
+function SpecialMenu({ profile, items }: { profile: HostedProfile; items: SpecialItem[] }) {
   const t = useT();
+  const profileId = profile.id;
+  const connected = useTaxAuthorityConnected(profile);
   const drawers = useProfileDrawers();
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(cornerAnchor);
@@ -106,12 +109,13 @@ function SpecialMenu({ profileId, items }: { profileId: string; items: SpecialIt
           const reports = item.id === 'reports';
           // Reports: lit on the Glance and on a profile's own Reports address; pressed on the Glance it returns to where it came from
           const current = reports && (onGlance || sectionOf(pathname) === 'reports');
-          const to = reports && onGlance ? (backOf(backParam) ?? `/p/${profileId}`) : specialPath(profileId, item.id);
+          const to = reports && onGlance ? (backOf(backParam) ?? `/p/${profileId}`) : specialPath(profileId, item.id, connected);
+          const rowSearch = specialSearch(item.id, connected);
           return (
             <Link
               key={item.id}
               to={to}
-              {...(reports && !onGlance ? { search: { back: pathname } } : {})}
+              {...(reports && !onGlance ? { search: { back: pathname } } : rowSearch ? { search: rowSearch } : {})}
               role="menuitem"
               className="hp-special-row press"
               aria-current={current ? 'page' : undefined}

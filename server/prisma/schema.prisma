@@ -1957,6 +1957,13 @@ model Expense {
   vatMinor               BigInt?
   /// MUT-557 (ADR-246): the supplier invoice's Israeli allocation number (מספר הקצאה), nine digits; CHECK (raw SQL).
   allocationNumber       String?               @db.VarChar(9)
+  /// MUT-574 phase 2 (ADR-629): the last Tax Authority check of allocationNumber: checked | mismatch | couldnt_check
+  /// (CHECK, raw SQL), its reason (couldnt_check only), the fields that differ (mismatch only) and when. Null = never
+  /// checked, or cleared because the number or a compared field (supplier, date, amount, VAT) changed since.
+  allocationCheckStatus  String?               @db.VarChar(16)
+  allocationCheckReason  String?               @db.VarChar(16)
+  allocationCheckFields  String[]              @default([])
+  allocationCheckedAt    DateTime?
   /// MUT-308 (ADR-360, D7): the bill payment that posted this expense, and the bill it paid; both or neither (CHECK,
   /// raw SQL). A posted expense is read-only: PATCH, DELETE and move answer 409 POSTED_BY_BILL.
   billPaymentId          String?               @db.Uuid

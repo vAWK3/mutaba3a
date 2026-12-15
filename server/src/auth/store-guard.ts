@@ -517,6 +517,8 @@ export const STORE_ACCESS: StoreAccess = {
     waiveNeedsReceiptMonth: { write: 'expenses' },
     unwaiveReceipts: { write: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
+    // MUT-574 phase 2 (ADR-629): the last allocation check, written by the check of a saved expense.
+    recordAllocationCheck: { write: 'expenses' },
     // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
     setPaidWith: { write: 'expenses' },
     // MUT-1472: "As last time", a read of the vendor's newest payment answer.

@@ -12,8 +12,9 @@ import { conflictResponse, errorResponses, notFoundResponse, validationResponse 
 
 /**
  * MUT-574 (ADR-553): check an allocation number with the Tax Authority and answer the fill. Two doors over one check:
- * a draft (the standalone tool in More, the expense drawer before saving, To review) and a saved expense. Neither
- * writes the expense; each writes one audit line with the outcome and never the number. A profile that isn't connected
+ * a draft (the standalone tool in More, the expense drawer before saving, To review) and a saved expense. The draft
+ * writes nothing; the saved expense keeps the outcome (phase 2, ADR-629) and nothing else. Each
+ * writes one audit line with the outcome and never the number. A profile that isn't connected
  * (none, expired, or suspended on a plan without the connection) sends nothing: 409 TAX_AUTHORITY_NOT_CONNECTED.
  */
 export interface AllocationCheckRouteDeps {
@@ -110,7 +111,7 @@ export function registerAllocationCheckRoutes(app: OpenAPIHono<AppEnv>, deps: Al
       tags: ['Expenses'],
       summary: 'Check a saved expense’s allocation number with the Tax Authority',
       description:
-        'MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.',
+        'MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Since 1.454.0-mut574 (ADR-629) the expense keeps the outcome as `allocationCheck` (status, reason, the fields that differ; never the number or an amount), without a version change; nothing else is written, and a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseIdParamSchema, body: { required: false, content: { 'application/json': { schema: AllocationCheckExpenseRequestSchema } } } },
@@ -124,7 +125,10 @@ export function registerAllocationCheckRoutes(app: OpenAPIHono<AppEnv>, deps: Al
       if (!expense.allocationNumber) throw new ApiError('VALIDATION_FAILED', 'This expense has no allocation number', { field: 'allocationNumber', reason: 'ALLOCATION_NUMBER_MISSING' });
       const body = (await c.req.json().catch(() => ({}))) as { entry?: unknown };
       const entry = AllocationCheckExpenseRequestSchema.shape.entry.safeParse(body.entry).data ?? 'expense';
-      return c.json(await run(c, expense.allocationNumber, await expectedOf(deps.store, expense), entry, expense.id), 200);
+      const answer = await run(c, expense.allocationNumber, await expectedOf(deps.store, expense), entry, expense.id);
+      // MUT-574 phase 2 (ADR-629): the expense keeps the outcome, so lists and the accountant see a problem line.
+      await deps.store.expenses.recordAllocationCheck(organization.id, expense.id, { status: answer.status, reason: answer.reason, fields: answer.mismatches.map((m) => m.field), at: c.get('now')() });
+      return c.json(answer, 200);
     },
   );
 }

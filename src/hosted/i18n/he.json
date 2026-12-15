@@ -8408,11 +8408,39 @@
       },
       "item": "חשבונית {number}"
     },
+    "allocationCheck": {
+      "title": "בדיקת מספר הקצאה",
+      "check": "בדיקה",
+      "upload": "העלאת החשבונית",
+      "reading": "בקריאה…",
+      "noNumber": "לא נמצא מספר הקצאה",
+      "supplier": "ספק",
+      "dealer": "מספר עוסק או ח.פ.",
+      "date": "תאריך",
+      "amount": "סכום",
+      "vat": "מע״מ",
+      "add": "הוספה כהוצאה",
+      "couldnt": "לא ניתן היה לבדוק",
+      "unknown": "רשות המסים לא מכירה את המספר",
+      "reconnect": "חיבור מחדש לרשות המסים",
+      "mismatch": "לא תואם: {field}",
+      "onScan": "{amount} בסריקה",
+      "whichAmount": "איזה סכום?",
+      "fromScan": "מהסריקה: {amount}",
+      "fromTA": "מרשות המסים: {amount}",
+      "fill": "מילוי",
+      "reported": "רשות המסים: {value}",
+      "useIt": "שימוש בערך"
+    },
     "special": {
       "label": "תכונות מיוחדות",
       "exchange": {
         "name": "החלפת מטבע",
         "sub": "רישום החלפת מטבע לפי שער הבנק"
+      },
+      "allocation": {
+        "name": "מספר הקצאה",
+        "sub": "בדיקה מול רשות המסים"
       },
       "groups": {
         "name": "קבוצות",

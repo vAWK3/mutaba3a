@@ -5983,6 +5983,16 @@ export interface ExpenseRecord {
   vatMinor: bigint | null;
   /** MUT-557 (ADR-246): the supplier invoice's Israeli allocation number, nine digits; null = none recorded. */
   allocationNumber: string | null;
+  /**
+   * MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (`recordAllocationCheck`): status
+   * checked | mismatch | couldnt_check, the reason (couldnt_check only), the fields that differ (mismatch only) and when.
+   * Absent or null = never checked, or cleared by an edit of the number or a compared field (`clearsAllocationCheck`).
+   * Optional like the approval fields: a device's records never carry it.
+   */
+  allocationCheckStatus?: string | null;
+  allocationCheckReason?: string | null;
+  allocationCheckFields?: string[];
+  allocationCheckedAt?: Date | null;
   /** MUT-1059: the time printed on the receipt it was approved from, `HH:MM` (24h); null/absent = none. Optional: an older row or a device's record has none. */
   occurredTime?: string | null;
   /**
@@ -6053,6 +6063,14 @@ export interface CreateExpenseInput {
   paidWith?: PaymentMethod | null;
   /** MUT-1472: the card or bank account that paid; a bill posting and a statement Confirm set theirs. */
   paymentAccountId?: string | null;
+}
+
+/** MUT-574 phase 2 (ADR-629): what an expense keeps of its last allocation check; never the number or an amount. */
+export interface StoredAllocationCheck {
+  status: 'checked' | 'mismatch' | 'couldnt_check';
+  reason: 'unknown' | 'unavailable' | 'reconnect' | 'needs_supplier' | null;
+  fields: Array<'issuer' | 'amount' | 'vat' | 'date'>;
+  at: Date;
 }
 
 /** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
@@ -6419,6 +6437,12 @@ export interface ExpenseRepository {
   lastPaymentForVendor(organizationId: string, vendorId: string, own?: OwnRows): Promise<Pick<ExpenseRecord, 'paidWith' | 'paymentAccountId'> | null>;
   /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
+  /**
+   * MUT-574 phase 2 (ADR-629): keeps the last allocation check on a live expense. Not an edit: no version bump, no
+   * updatedAt, no month-close check (it changes no money), so a drawer holding the expense saves without a conflict.
+   * Null when the expense is gone. `null` clears it.
+   */
+  recordAllocationCheck(organizationId: string, id: string, check: StoredAllocationCheck | null): Promise<ExpenseRecord | null>;
 }
 
 /** MUT-1651: the expense's own date between `from` and `to` inclusive, for the Without receipt bucket. */

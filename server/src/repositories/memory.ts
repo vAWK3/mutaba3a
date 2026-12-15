@@ -388,6 +388,7 @@ import type {
   PartnerEventRepository,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
+import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
@@ -6865,11 +6866,18 @@ export class MemoryLedgerStore implements LedgerStore {
       assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
       // MUT-881: the audit rows are built before the write, so a throw leaves nothing behind (as Postgres's rollback).
-      const next: ExpenseRecord = { ...e, ...definedOnly(patch), version: e.version + 1, updatedAt: at };
+      // MUT-574 phase 2 (ADR-629): an edit of the number or a compared field drops the stored check.
+      const next: ExpenseRecord = { ...e, ...definedOnly(patch), ...(clearsAllocationCheck(patch) ? allocationCheckColumns(null) : {}), version: e.version + 1, updatedAt: at };
       const audit = options?.auditFor?.({ ...next }) ?? [];
       Object.assign(e, next);
       this.pushEvents(audit, at);
       return { kind: 'updated', record: { ...e } };
+    },
+    recordAllocationCheck: async (organizationId, id, check) => {
+      const e = this.exps.get(id);
+      if (!e || e.organizationId !== organizationId || e.deletedAt) return null;
+      Object.assign(e, allocationCheckColumns(check));
+      return { ...e };
     },
     setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) => {
       const e = this.exps.get(id);
@@ -6923,7 +6931,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.patch.categoryId && !this.expCats.has(params.patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (params.patch.vendorId && !this.vendorMap.has(params.patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
       assertExpenseVatColumns({ ...e, ...definedOnly(params.patch) });
-      Object.assign(e, definedOnly(params.patch), { organizationId: params.targetOrganizationId, updatedAt: params.at });
+      Object.assign(e, definedOnly(params.patch), allocationCheckColumns(null), { organizationId: params.targetOrganizationId, updatedAt: params.at });
       e.version += 1;
       const previousStorageKeys: string[] = [];
       for (const r of onExpense) {

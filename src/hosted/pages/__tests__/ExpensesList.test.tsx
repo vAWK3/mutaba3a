@@ -68,6 +68,29 @@ describe('ExpensesList', () => {
     expect(within(plain!).queryByTestId('expense-allocation-missing')).not.toBeInTheDocument();
   });
 
+  it('MUT-574: a kept check that differs or could not run shows one warning badge beside the title; a checked one and none show nothing', async () => {
+    const check = (status: string, fields: string[] = [], reason: string | null = null) => ({ status, reason, fields, checkedAt: '2026-12-15T09:00:00.000Z' });
+    portal(`/p/${ORG_A}/expenses`, {
+      'GET /v1/expenses': () =>
+        ok(
+          page([
+            expense({ id: 'e1', title: 'Hosting', allocationCheck: check('mismatch', ['amount']) }),
+            expense({ id: 'e2', title: 'Cloud', allocationCheck: check('couldnt_check', [], 'unknown') }),
+            expense({ id: 'e3', title: 'Domain', allocationCheck: check('checked') }),
+            expense({ id: 'e4', title: 'Coffee', allocationCheck: null }),
+          ]),
+        ),
+    });
+    const table = await screen.findByRole('table', { name: 'Expenses' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    const badge = (row: HTMLElement) => within(row).queryByTestId('expense-allocation-check');
+    const byTitle = (title: string) => rows.find((r) => r.textContent?.includes(title))!;
+    expect(badge(byTitle('Hosting'))).toHaveTextContent("Doesn't match: Amount");
+    expect(badge(byTitle('Cloud'))).toHaveTextContent("Couldn't check");
+    expect(badge(byTitle('Domain'))).not.toBeInTheDocument();
+    expect(badge(byTitle('Coffee'))).not.toBeInTheDocument();
+  });
+
   it('shows an empty state with a "Record expense" action when there are none', async () => {
     portal(`/p/${ORG_A}/expenses`);
     expect(await screen.findByText('No expenses recorded on this profile yet')).toBeInTheDocument();

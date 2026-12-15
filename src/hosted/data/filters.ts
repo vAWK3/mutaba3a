@@ -155,6 +155,8 @@ export interface ExpenseDrawerSearch {
   moveExpense?: string;
   /** MUT-1652 (MUT-1650 D8): `?withoutReceipt=1` opens the Without receipt drawer over the list. */
   withoutReceipt?: true;
+  /** MUT-574: `?allocationCheck=1` opens the Check an allocation number drawer over the list (the ✦ row). */
+  allocationCheck?: true;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
   compact({
@@ -162,6 +164,7 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
     newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined,
     moveExpense: id(raw.moveExpense),
     withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
+    allocationCheck: raw.allocationCheck === '1' || raw.allocationCheck === true ? true : undefined,
   });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */

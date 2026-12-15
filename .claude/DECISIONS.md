@@ -459,6 +459,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-618 | The detailed VAT report (PCN874) is a period download of one VAT period, built by the jurisdiction pack (MUT-1323, epic MUT-566; builds on ADR-248, ADR-287, ADR-343), 2026-12-12 | Active, off behind `VAT_DETAILED_REPORT`. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-619 | Income backing is derived (MUT-2027, epic MUT-2025), 2026-12-14 | Accepted (built; merged without QA on Basel's word 2026-12-15). | 2026-12-14 |
 | ADR-620 | Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14 | Accepted (built; merged without QA on Basel's word 2026-12-15). | 2026-12-14 |
+| ADR-629 | An expense keeps its last allocation check; clients check a saved expense after approve and save (MUT-574 phase 2, epic MUT-566; amends ADR-553 d4), 2026-12-15 | Active. | 2026-12-15 |
 <!-- index:end -->
 
 ---
@@ -11003,7 +11004,7 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 1. **Invoice Information v1** (the sandbox app's subscription). The client reads both v1 and v2 shapes; v2 is a path change (`invoiceInformationPath`).
 2. **The profile is the customer.** `Customer_VAT_Number` is the issuer's `vatId`; the supplier's number goes only when the service asks for it (v1) and we have it (the vendor's `registrationNo`, or what was typed).
 3. **Three outcomes.** checked / mismatch (issuer, amount (gross, else net), VAT, date; ILS only; one agora is rounding) / couldnt_check (unknown, unavailable, reconnect, needs_supplier). Unknown is never a mismatch.
-4. **The check writes nothing.** It answers the fill; the client applies it, and a differing typed or scanned amount is shown, never replaced. No stored result (a problem chip on lists would need one; a follow-up).
+4. **The check writes nothing.** It answers the fill; the client applies it, and a differing typed or scanned amount is shown, never replaced. No stored result (a problem chip on lists would need one; a follow-up). *Amended by ADR-629 (2026-12-15): the saved-expense door keeps the outcome.*
 5. **One route, two doors.** `POST /v1/allocation-numbers/check` (no expense: the More tool, a draft) and `POST /v1/expenses/{id}/allocation-check`. Scope `expenses:write`; any writer of the profile may check over the owner's connection. Not connected, expired or suspended on the plan: 409 `TAX_AUTHORITY_NOT_CONNECTED`, nothing sent.
 6. **Privacy.** One audit line per check (status, entry, reason, fields), never the number; analytics events carry closed lists only.
 
@@ -11617,3 +11618,19 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Override log.** ADR-395 d2 (owner reads only) and ADR-396's "no pay read": *Why:* Basel's pilot priority, 2026-12-10. *What replaces it:* decisions 1-5. *Date:* 2026-12-14.
 
 **Consequences:** additive API and one additive migration (`payslips.expense_id`); events `payroll_payslip_read`, `payroll_salary_expense_confirmed`, `payroll_payslip_ask_opened`. The phone is a follow-up Flutter ticket.
+
+## ADR-629: An expense keeps its last allocation check; clients check a saved expense after approve and save (MUT-574 phase 2, epic MUT-566; amends ADR-553 d4), 2026-12-15
+
+**Status:** Active.
+
+**Context.** Basel, 2026-12-15: phase 2 now, with the result stored on the expense, so the problem line ("Doesn't match: amount", "Couldn't check") shows on lists and to the accountant without asking the Tax Authority on every open. Phase 1 stays option C (scan first).
+
+**Decisions.**
+1. **Four columns on `expenses`:** `allocationCheckStatus` (checked | mismatch | couldnt_check), `allocationCheckReason` (couldnt_check only), `allocationCheckFields` (mismatch only: issuer, amount, vat, date) and `allocationCheckedAt`, under one CHECK. Never the number, a VAT number or an amount. One additive migration.
+2. **Only the saved-expense door keeps it** (`POST /v1/expenses/{id}/allocation-check`, last answer wins). The draft door keeps nothing.
+3. **Not an edit.** Keeping it bumps no version and no `updatedAt` and takes no month-close check (it changes no money), so a drawer that holds the expense saves without a conflict.
+4. **An edit of what was compared clears it:** the number, supplier (`vendorId`), date, amount, currency, net or VAT; a move to another profile too (the check was against the source's own VAT number). Other edits (notes, category, approval) keep it.
+5. **Clients check after:** Add as expense (entry more), a drawer/sheet save of an expense with a number and no kept check (entry expense), an approve in To review or receipt review (entry review, trigger approve). A mismatch never blocks saving or approving. Only problems show.
+6. The API's Expense gains `allocationCheck` (null when never checked). API 1.454.0-mut574. The local records format is unchanged (the connection is hosted only).
+
+**Consequences.** Lists and the accountant's view show the kept problem with no Tax Authority call. A client that never checks after save leaves `null`, which shows nothing. **Reversible:** drop the four columns; clients read a missing `allocationCheck` as never checked.

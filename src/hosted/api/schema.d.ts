@@ -29289,7 +29289,7 @@ export interface paths {
         put?: never;
         /**
          * Check a saved expense’s allocation number with the Tax Authority
-         * @description MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.
+         * @description MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Since 1.454.0-mut574 (ADR-629) the expense keeps the outcome as `allocationCheck` (status, reason, the fields that differ; never the number or an amount), without a version change; nothing else is written, and a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.
          */
         post: {
             parameters: {
@@ -68615,6 +68615,20 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
+            /** @description MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (POST /v1/expenses/{expenseId}/allocation-check). Null = never checked, or cleared by an edit of the number, supplier, date, amount or VAT since. Clients show a line only for mismatch and couldnt_check. Since 1.454.0-mut574. */
+            allocationCheck?: {
+                /** @enum {string} */
+                status: "checked" | "mismatch" | "couldnt_check";
+                /**
+                 * @description Only with couldnt_check.
+                 * @enum {string|null}
+                 */
+                reason: "unknown" | "unavailable" | "reconnect" | "needs_supplier" | null;
+                /** @description Only with mismatch: the fields that differ. */
+                fields: ("issuer" | "amount" | "vat" | "date")[];
+                /** Format: date-time */
+                checkedAt: string;
+            } | null;
             approval: components["schemas"]["ExpenseApproval"];
             /** @description MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307. */
             rejectionReason: string | null;

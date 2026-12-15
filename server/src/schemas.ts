@@ -5993,6 +5993,15 @@ export const BillBackingSchema = z
     vatDeductible: z.boolean().openapi({ description: 'A tax invoice or tax invoice/receipt is filed to it.' }),
   })
   .openapi('BillBacking', { description: 'MUT-2029. Since 1.440.0-mut2029.' });
+/** MUT-574 phase 2 (ADR-629): what an expense keeps of its last allocation check: never the number or an amount. */
+export const ExpenseAllocationCheckSchema = z
+  .object({
+    status: z.enum(['checked', 'mismatch', 'couldnt_check']),
+    reason: z.enum(['unknown', 'unavailable', 'reconnect', 'needs_supplier']).nullable().openapi({ description: 'Only with couldnt_check.' }),
+    fields: z.array(z.enum(['issuer', 'amount', 'vat', 'date'])).openapi({ description: 'Only with mismatch: the fields that differ.' }),
+    checkedAt: z.string().datetime(),
+  })
+  .openapi('ExpenseAllocationCheck');
 
 export const ExpenseSchema = z
   .object({
@@ -6021,6 +6030,7 @@ export const ExpenseSchema = z
     allocationNumberMissing: z.boolean().openapi({
       description: 'MUT-557: worked out on every read, never stored. True on a firm profile\'s ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557.',
     }),
+    allocationCheck: ExpenseAllocationCheckSchema.nullable().optional().openapi({ description: 'MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (POST /v1/expenses/{expenseId}/allocation-check). Null = never checked, or cleared by an edit of the number, supplier, date, amount or VAT since. Clients show a line only for mismatch and couldnt_check. Since 1.454.0-mut574.' }),
     approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.' }),
     rejectionReason: z.string().nullable().openapi({ description: 'MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307.' }),
     decidedAt: z.string().datetime().nullable().openapi({ description: 'MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.290.0-mut307.' }),
