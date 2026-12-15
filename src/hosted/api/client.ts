@@ -238,6 +238,7 @@ export type WrittenOffItem = Schemas['WrittenOffItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
+export type IssueDueRef = Schemas['IssueDueRef'];
 export type IssueDueResult = Schemas['IssueDueResult'];
 /** The component is nullable where a client has none of its own; a choice itself never is. */
 export type DocumentsPreference = NonNullable<Schemas['DocumentsPreference']>;
@@ -1381,7 +1382,7 @@ export const api = {
     request<DocumentsDue>('GET', '/v1/documents-due', { profileId, query, signal }),
   documentsDueCount: (profileId: string, signal?: AbortSignal) => request<{ total: number }>('GET', '/v1/documents-due/count', { profileId, signal }),
   /** Irreversible per item: one client's due documents, each issued in turn. */
-  issueDue: (profileId: string, body: { customerId: string | null; items: DueEntryRef[] }, idempotencyKey: string) =>
+  issueDue: (profileId: string, body: { customerId: string | null; items: IssueDueRef[] }, idempotencyKey: string) =>
     request<IssueDueResult>('POST', '/v1/documents-due/issue', { profileId, body, idempotencyKey }),
   markNotForInvoice: (profileId: string, body: { items: DueEntryRef[]; value: boolean }, idempotencyKey: string) =>
     request<{ changed: number }>('POST', '/v1/documents-due/not-for-invoice', { profileId, body, idempotencyKey }),

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ApiError, api, type DueEntryRef, type IssueDueResult } from '../api/client';
+import { ApiError, api, type DueEntryRef, type IssueDueRef, type IssueDueResult } from '../api/client';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 
@@ -60,7 +60,7 @@ export function useIssueDue(profileId: string) {
   const queryClient = useQueryClient();
   const attempt = useAttemptKey();
   return useMutation({
-    mutationFn: async (vars: { customerId: string | null; items: DueEntryRef[] }): Promise<IssueDueResult> => {
+    mutationFn: async (vars: { customerId: string | null; items: IssueDueRef[] }): Promise<IssueDueResult> => {
       const results: IssueDueResult['results'] = [];
       for (const items of chunks(vars.items, ISSUE_ALL_CHUNK)) {
         const body = { customerId: vars.customerId, items };
