@@ -99,24 +99,73 @@ describe('ClientPicker', () => {
     expect(screen.getByDisplayValue('Haddad & Partners Ltd')).toBeInTheDocument();
   });
 
-  describe('Add «name» (MUT-286)', () => {
-    it('offers to add a typed name no client has, and creates it on pick', async () => {
-      routeFetch(() => new Response(JSON.stringify({ id: 'c9', name: 'Ramallah Bakery' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+  describe('Add «name» opens the full Add client form (MUT-1969, was MUT-286)', () => {
+    const saved = () => new Response(JSON.stringify({ id: 'c9', version: 1, name: 'Ramallah Bakery', kind: 'BUSINESS', taxId: '515234565', country: null, contactName: null, email: null, phone: null, address: null }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+
+    async function typeNew(name: string, value = '') {
       const user = userEvent.setup();
-      const { onChange } = renderPicker('', true);
+      const rendered = renderPicker(value, true);
       const input = await screen.findByPlaceholderText('Search client...');
       await user.click(input);
-      await user.type(input, 'Ramallah Bakery');
+      await user.type(input, name);
+      await user.click(await screen.findByRole('option', { name: new RegExp(`Add client.*${name}`) }));
+      return { user, input, ...rendered };
+    }
 
-      await user.click(await screen.findByRole('option', { name: /Add client.*Ramallah Bakery/ }));
+    it('opens the form with the typed name and creates nothing until it is saved', async () => {
+      routeFetch(saved);
+      const { onChange } = await typeNew('Ramallah Bakery');
+      expect(await screen.findByRole('heading', { name: 'Add a client' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Name')).toHaveValue('Ramallah Bakery');
+      expect(posts()).toHaveLength(0);
+      expect(onChange).not.toHaveBeenCalledWith(expect.stringMatching(/.+/));
+    });
+
+    it('saving selects the new client and keeps the typed text in the box', async () => {
+      routeFetch(saved);
+      const { user, input, onChange, queryClient } = await typeNew('Ramallah Bakery');
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      await user.click(screen.getByRole('radio', { name: 'Business' }));
+      await user.click(screen.getByRole('button', { name: 'Add' }));
 
       await waitFor(() => expect(onChange).toHaveBeenCalledWith('c9'));
       const [[url, init]] = posts() as Array<[string, RequestInit]>;
       expect(url).toBe('/v1/customers');
-      expect(JSON.parse(String(init.body))).toEqual({ name: 'Ramallah Bakery' });
-      expect(new Headers(init.headers).get('Idempotency-Key')).toBeTruthy();
+      expect(JSON.parse(String(init.body))).toMatchObject({ name: 'Ramallah Bakery', kind: 'BUSINESS' });
       expect(new Headers(init.headers).get('X-Mutaba3a-Profile')).toBe('org-1');
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add a client' })).toBeNull());
       expect(input).toHaveValue('Ramallah Bakery');
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['p', 'org-1', 'directory', 'customers'] });
+    });
+
+    it('closing the form leaves the name typed and nothing picked', async () => {
+      routeFetch(saved);
+      const { user, input, onChange } = await typeNew('Ramallah Bakery');
+      await user.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add a client' })).toBeNull());
+      expect(posts()).toHaveLength(0);
+      expect(input).toHaveValue('Ramallah Bakery');
+      expect(onChange).not.toHaveBeenCalledWith(expect.stringMatching(/.+/));
+    });
+
+    it('a 9-digit text fills the number and starts on Business', async () => {
+      routeFetch(saved);
+      await typeNew('515234565');
+      expect(await screen.findByRole('radio', { name: 'Business' })).toBeChecked();
+      expect(screen.getByLabelText('VAT file or company number')).toHaveValue('515234565');
+    });
+
+    it('drops a client picked earlier, so the form can\'t save under the old one', async () => {
+      routeFetch(saved);
+      const user = userEvent.setup();
+      const { onChange } = renderPicker('c1', true);
+      const input = await screen.findByDisplayValue('Haddad & Partners');
+      await user.clear(input);
+      onChange.mockClear();
+      await user.type(input, 'Beta Studio');
+      await user.click(await screen.findByRole('option', { name: /Add client.*Beta Studio/ }));
+      expect(await screen.findByRole('heading', { name: 'Add a client' })).toBeInTheDocument();
+      expect(onChange).toHaveBeenLastCalledWith('');
     });
 
     it('does not offer to add a name a client already has (any case)', async () => {
@@ -130,84 +179,9 @@ describe('ClientPicker', () => {
       expect(screen.queryByRole('option', { name: /Add client/ })).toBeNull();
     });
 
-    it('a refused create keeps the typed name unpicked and says so', async () => {
-      routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'nope' } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
-      const user = userEvent.setup();
-      const { onChange } = renderPicker('', true);
-      const input = await screen.findByPlaceholderText('Search client...');
-      await user.click(input);
-      await user.type(input, 'Ramallah Bakery');
-
-      await user.click(await screen.findByRole('option', { name: /Add client.*Ramallah Bakery/ }));
-
-      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't add the client. Try again.");
-      expect(onChange).not.toHaveBeenCalledWith(expect.stringMatching(/.+/));
-      expect(input).toHaveValue('Ramallah Bakery');
-    });
-
-    it('a refused over-long name says so', async () => {
-      routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'x', details: [{ path: ['name'], code: 'too_big' }] } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
-      renderPicker('', true);
-      const user = userEvent.setup();
-      const input = await screen.findByPlaceholderText('Search client...');
-      await user.type(input, 'New Co');
-      await user.click(await screen.findByRole('option', { name: /Add client.*New Co/ }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('The name is over 200 characters.');
-    });
-
     it('caps the input at 200 characters', async () => {
       renderPicker('', true);
       expect(await screen.findByPlaceholderText('Search client...')).toHaveAttribute('maxlength', '200');
-    });
-
-    it('a refused create clears a client picked earlier, so the form can\'t save under the old one (review)', async () => {
-      routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'nope' } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
-      const user = userEvent.setup();
-      const { onChange } = renderPicker('c1', true);
-      const input = await screen.findByDisplayValue('Haddad & Partners');
-      await user.clear(input);
-      onChange.mockClear();
-      await user.type(input, 'Beta Studio');
-
-      await user.click(await screen.findByRole('option', { name: /Add client.*Beta Studio/ }));
-
-      await screen.findByRole('alert');
-      expect(onChange).toHaveBeenLastCalledWith('');
-      expect(input).toHaveValue('Beta Studio');
-    });
-
-    it('keeps the input enabled and focused while the client is being added (MUT-318 A1)', async () => {
-      let answer!: (response: Response) => void;
-      fetchMock.mockImplementation((_input: RequestInfo | URL, init: RequestInit = {}) => {
-        if ((init.method ?? 'GET') === 'POST') return new Promise<Response>((resolve) => (answer = resolve));
-        return Promise.resolve(ok({ items: [{ id: 'c1', name: 'Haddad & Partners' }], nextCursor: null }));
-      });
-      const user = userEvent.setup();
-      renderPicker('', true);
-      const input = await screen.findByPlaceholderText('Search client...');
-      await user.click(input);
-      await user.type(input, 'Ramallah Bakery');
-      await user.keyboard('{Enter}');
-
-      await waitFor(() => expect(posts()).toHaveLength(1));
-      expect(input).not.toBeDisabled();
-      expect(document.activeElement).toBe(input);
-      answer(new Response(JSON.stringify({ id: 'c9', name: 'Ramallah Bakery' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
-      await waitFor(() => expect(input).not.toHaveAttribute('readonly'));
-    });
-
-    it('a new client is in the directory for the next pick, and in the Clients summaries', async () => {
-      routeFetch(() => new Response(JSON.stringify({ id: 'c9', name: 'Ramallah Bakery' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
-      const user = userEvent.setup();
-      const { queryClient } = renderPicker('', true);
-      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-      const input = await screen.findByPlaceholderText('Search client...');
-      await user.click(input);
-      await user.type(input, 'Ramallah Bakery');
-      await user.click(await screen.findByRole('option', { name: /Add client.*Ramallah Bakery/ }));
-
-      await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['p', 'org-1', 'directory', 'customers'] }));
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['p', 'org-1', 'summary'] });
     });
   });
 });

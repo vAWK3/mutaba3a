@@ -13,7 +13,7 @@ import { customerBodyOf, customerFormOf, type CustomerFormValues } from './custo
  * Add number), and hands the saved client back. The host renders the footer button (`form={formId}`) from `pending`.
  */
 export interface ClientSaveTracking {
-  where: 'add_client' | 'issue_panel';
+  where: 'add_client' | 'issue_panel' | 'picker';
   openedFrom?: 'new' | 'fix' | 'allocation_line';
 }
 
@@ -41,6 +41,8 @@ function useClientSave(profileId: string, customer: Customer | null, tracking: C
         hasContact: body.contactName !== null,
         hasEmail: body.email !== null,
         ...(tracking.where === 'issue_panel' ? { where: 'issue_panel' as const, numberAdded: body.taxId !== null && !customer?.taxId, ...(tracking.openedFrom ? { openedFrom: tracking.openedFrom } : {}) } : {}),
+        // MUT-1969 (contract 2.160.0): saved from a drawer's client picker.
+        ...(tracking.where === 'picker' ? { where: 'picker' as const, numberAdded: body.taxId !== null } : {}),
       });
       return saved;
     } catch (failure) {
