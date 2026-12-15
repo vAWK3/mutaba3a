@@ -68,7 +68,7 @@ describe('Fill in the expense drawer', () => {
     await user.click(await within(dialog).findByTestId('allocation-fill'));
     await waitFor(() => expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('7080.00'));
     expect(dialog).toHaveTextContent('02/09/2026');
-    expect(within(dialog).getByLabelText('Vendor')).toHaveValue('Acme Digital Ltd.');
+    expect(within(dialog).getByLabelText('Supplier')).toHaveValue('Acme Digital Ltd.');
     expect(api.calls.find((c) => c.url.pathname === '/v1/allocation-numbers/check')?.body).toMatchObject({ allocationNumber: '245024664', entry: 'expense' });
     expect(trackPortal).toHaveBeenCalledWith('allocation_number_checked', expect.objectContaining({ result: 'checked', entry: 'expense', trigger: 'typed' }));
     expect(trackPortal).toHaveBeenCalledWith('allocation_number_filled', { entry: 'expense', read_differed: false });

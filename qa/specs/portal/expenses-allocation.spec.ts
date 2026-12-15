@@ -47,7 +47,7 @@ test('The ✦ row opens Check an allocation number; a typed number answers and A
     await expect(expenseDrawer).toBeVisible();
     await expect(expenseDrawer.getByLabel('Amount')).toHaveValue('7080.00');
     await expect(expenseDrawer.getByLabel('Allocation number')).toHaveValue(KNOWN);
-    await expect(expenseDrawer.getByLabel('Vendor')).toHaveValue('Acme Digital Ltd.');
+    await expect(expenseDrawer.getByLabel('Supplier')).toHaveValue('Acme Digital Ltd.');
   });
 });
 
@@ -125,7 +125,7 @@ test('Fill puts the reported supplier, date, amount and VAT into the empty field
     await drawer.getByTestId('allocation-fill').click();
     await expect(drawer.getByLabel('Amount')).toHaveValue('7080.00');
     await expect(drawer).toContainText('02/09/2026');
-    await expect(drawer.getByLabel('Vendor')).toHaveValue('Acme Digital Ltd.');
+    await expect(drawer.getByLabel('Supplier')).toHaveValue('Acme Digital Ltd.');
     await expect(drawer.getByTestId('expense-vat')).toContainText('18');
     expect(api.calls('PATCH', /^\/v1\/expenses\//)).toHaveLength(0);
   });
