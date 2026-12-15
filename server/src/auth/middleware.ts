@@ -820,6 +820,17 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
   return Object.assign(middleware, { [REQUIRED_SCOPE]: scope });
 }
 
+/**
+ * MUT-201: `requireScope` for an API key on a route that is organization-independent for a session (no profile is
+ * selected, so no session scopes exist there): an API key needs `scope`, a session passes and the handler scopes the
+ * read to the person itself. Tagged like `requireScope`, so the route access index still names the key's scope.
+ */
+export function requireKeyScope(scope: Scope): MiddlewareHandler<AppEnv> {
+  const forKey = requireScope(scope);
+  const middleware: MiddlewareHandler<AppEnv> = async (c, next) => (c.get('auth')?.kind === 'apiKey' ? forKey(c, next) : next());
+  return Object.assign(middleware, { [REQUIRED_SCOPE]: scope });
+}
+
 /** Structural view of a route context, so helpers accept any route's typed Context. */
 interface AuthReader {
   get(key: 'auth'): AuthContext;
