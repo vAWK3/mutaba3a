@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { daysOverdue, deliveryOf, statusOf } from '../issuedStatus';
 
 type Doc = Parameters<typeof statusOf>[0];
-const doc = (o: Partial<Doc>): Doc => ({ docType: 'TAX_INVOICE', settlement: 'OPEN', outstanding: '1000.00', gross: '1000.00', dueDate: null, overdue: false, paymentRequest: null, ...o });
+const doc = (o: Partial<Doc>): Doc => ({ docType: 'TAX_INVOICE', settlement: 'OPEN', outstanding: '1000.00', gross: '1000.00', dueDate: null, overdue: false, paymentRequest: null, quote: null, ...o });
 const TODAY = '2026-12-09';
 
 describe('statusOf (MUT-1589)', () => {
@@ -41,5 +41,31 @@ describe('deliveryOf (MUT-1589)', () => {
   it('Not sent only while MTB3A can send', () => {
     expect(deliveryOf(d('NOT_SENT'), false)).toBeNull();
     expect(deliveryOf(d('NOT_SENT'), true)).toEqual({ state: 'NOT_SENT', at: null, to: null });
+  });
+});
+
+/** MUT-1975: a quote's state, the same table as the phone's (`issued_status.dart`). A chip only when it needs attention. */
+describe('statusOf for a quote (MUT-1975)', () => {
+  type Quote = NonNullable<Doc['quote']>;
+  const facts = (o: Partial<Quote> = {}): Quote => ({ status: 'OPEN', expired: false, validUntil: '2027-01-13', quoted: '12390.00', converted: '0.00', remaining: '12390.00', conversions: [], cancellation: null, ...o });
+  const quote = (o: Partial<Quote> = {}) => doc({ docType: 'QUOTE', settlement: null, outstanding: null, gross: '12390.00', quote: facts(o) });
+
+  it('open: no chip, the plain "Until" date, nothing owed', () => {
+    expect(statusOf(quote(), TODAY)).toEqual({ chip: { key: 'QUOTE_OPEN', tone: 'plain', days: null, date: '2027-01-13' }, owed: null, due: null, quote: { remaining: '12390.00', expired: false, validUntil: '2027-01-13' } });
+  });
+  it('partly converted: neutral, with the whole percent converted; still expired when past its date', () => {
+    expect(statusOf(quote({ status: 'PARTLY_CONVERTED', converted: '6195.00', remaining: '6195.00' }), TODAY).chip).toEqual({ key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: '50' });
+    expect(statusOf(quote({ status: 'PARTLY_CONVERTED', expired: true, converted: '4130.00', remaining: '8260.00' }), TODAY)).toMatchObject({ chip: { key: 'QUOTE_PARTLY', percent: '33' }, quote: { expired: true, remaining: '8260.00' } });
+  });
+  it('a tiny share still reads at least 1%', () => {
+    expect(statusOf(quote({ status: 'PARTLY_CONVERTED', converted: '1.00', remaining: '12389.00' }), TODAY).chip.percent).toBe('1');
+  });
+  it('converted and cancelled are neutral; expired is a warning', () => {
+    expect(statusOf(quote({ status: 'CONVERTED', converted: '12390.00', remaining: '0.00' }), TODAY).chip).toMatchObject({ key: 'QUOTE_CONVERTED', tone: 'neutral' });
+    expect(statusOf(quote({ status: 'CANCELLED' }), TODAY).chip).toMatchObject({ key: 'QUOTE_CANCELLED', tone: 'neutral' });
+    expect(statusOf(quote({ status: 'EXPIRED', expired: true }), TODAY).chip).toMatchObject({ key: 'QUOTE_EXPIRED', tone: 'warning' });
+  });
+  it('a quote read before its facts arrive is open', () => {
+    expect(statusOf(doc({ docType: 'QUOTE', settlement: null, outstanding: null, quote: null }), TODAY).chip.key).toBe('QUOTE_OPEN');
   });
 });

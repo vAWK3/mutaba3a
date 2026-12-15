@@ -1,8 +1,8 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
+import { StateChip } from './StateChip';
 import type { ChipTone } from '../pages/views/issuedStatus';
 
 export interface BarMain {
@@ -33,9 +33,7 @@ export function IssuedActionBar({ main, actions, statusRef, chip, owed }: { main
     <div className={`hp-issued-bar${statusVisible ? '' : ' hp-issued-bar--scrolled'}`} data-testid="issued-bar">
       {!statusVisible && (
         <span className="hp-issued-bar-chip" data-testid="issued-bar-chip">
-          <Badge variant={chip.tone} size="sm">
-            {chip.label}
-          </Badge>
+          <StateChip tone={chip.tone}>{chip.label}</StateChip>
           {owed && <span className="hp-issued-bar-owed">{owed}</span>}
         </span>
       )}
