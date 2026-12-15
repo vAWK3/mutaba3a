@@ -11531,3 +11531,21 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. Portal: the band adds the lines under Spent / Received only with `business_terms` and a business client; Billed without a tax invoice only when not zero; no VAT lines for an exempt dealer. Payables moves into the band, so the We owe strip keeps only a late amount. Words in the accountant register (glossary S9).
 
 **Consequences.** One read per band: tax documents and transaction invoices dated through `to`, their Owed, open bills, and the period's VAT rows. Found on the way: the VAT summary counts a 300's Owed in output VAT (bug MUT-2076). **Reversible:** the flag hides the band; the read stores nothing.
+
+
+---
+
+## ADR-624: Output VAT counts from the tax event, never from a transaction invoice (MUT-2076, epic MUT-2025; builds on ADR-313, ADR-620, ADR-620), 2026-12-15
+
+**Status:** Active. Amends the VAT summary's sales side (MUT-313, MUT-1199): output VAT was the VAT of every Owed posted in the period.
+
+**Context.** Basel, 2026-12-15 (his own answer): output VAT counts only from the tax invoice, or from the receipt or tax invoice/receipt when the payment comes first. A transaction invoice (חשבונית עסקה, a 300) has no tax event. This matches the books rule for Receivables (ADR-620).
+
+**Decision.**
+1. For an Owed with an issued document behind it, its VAT counts on the date of its tax event: the tax invoice's (a 305, or a 320 that posted the Owed), whole; or, before any tax invoice, a receipt's (a 400, or a 320 that only paid a transaction invoice) for the share of the Owed that payment covers (VAT in proportion, no minor unit lost). A receipt on or after the tax invoice's day adds nothing, so nothing counts twice. A transaction invoice alone (cancelled or not) adds nothing.
+2. An Owed with no issued document at all (a profile that does not issue here, or invoices elsewhere) keeps the old rule: its posting date.
+3. A credit note takes off only VAT that was counted: one dated before the Owed's first tax event takes off nothing.
+4. The rule lives once, in `summaries/output-vat.ts` and the loader `summaries/vat-load.ts`; the VAT summary, its rows and the desk's books band read it. The documents behind an Owed are the income backing's own selection (`amountBackingOfReceivable`). The event date is the document's date.
+5. Exports that follow the Tax Authority spec (PCN874, the uniform file) read issued documents by their own rules and are unchanged.
+
+**Consequences.** The sales figure drops by the VAT of Owed billed only with a transaction invoice, and moves to the tax invoice's month for an Owed posted earlier. `issuing.linkedDocuments` rows carry `documentDate`. **Reversible:** the figure is derived; nothing is stored.

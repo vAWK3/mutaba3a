@@ -2587,7 +2587,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const ids = new Set(first.map((d) => d.id));
       const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
-      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d) }));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate }));
     },
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]

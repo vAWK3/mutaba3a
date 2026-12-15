@@ -5,8 +5,10 @@ import type { IsoDate } from '../dates.js';
 
 /**
  * MUT-313 (firm-books §7, D9, D11): the VAT summary for the accountant. Invoice basis, per currency, never summed:
- *  - output (on sales): the VAT on receivables posted in the period (never an Owed the person recorded with a VAT
- *    choice, MUT-2028: no tax event until its tax invoice), less the VAT of receivable credit notes issued in
+ *  - output (on sales): MUT-2076: the VAT of an Owed counts on its tax event (the tax invoice's date, or a receipt's
+ *    when the payment came first), never from a transaction invoice (`output-vat.ts`); an Owed with no document counts
+ *    on its posting date. An Owed the person recorded with a VAT
+ *    choice (MUT-2028) is no tax event until its tax invoice. Less the VAT of receivable credit notes issued in
  *    the period (MUT-1199, Basel: net them in the period they are issued; a credit is its own row with negative amounts);
  *  - input (on purchases): the VAT on bills by issue date, plus the VAT on APPROVED expenses that no bill payment posted
  *    (a bill's payment posts an expense for the same money; counting both would count a paid bill's VAT twice);
@@ -62,6 +64,11 @@ export interface VatSources {
   supplierCredits?: readonly SupplierCreditOnTarget[];
   /** MUT-2029: the bills and expenses with a tax invoice filed to them (ids). Absent = none. */
   taxInvoiceIds?: ReadonlySet<string>;
+  /**
+   * MUT-2076: output rows the loader dated by tax event (`outputVatRowsOf`), for the Owed a document stands behind. Added
+   * to the rows of `receivables`, which are then only the Owed with no document (counted on their posting date).
+   */
+  outputRows?: readonly VatRow[];
 }
 
 /**
@@ -72,8 +79,8 @@ function isOwedVatSplit(r: { pricesIncludeVat?: boolean | null }): boolean {
   return r.pricesIncludeVat !== null && r.pricesIncludeVat !== undefined;
 }
 
-export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [], taxInvoiceIds = new Set() }: VatSources): VatRow[] {
-  const rows: VatRow[] = [];
+export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [], taxInvoiceIds = new Set(), outputRows = [] }: VatSources): VatRow[] {
+  const rows: VatRow[] = [...outputRows];
   for (const r of receivables) {
     // MUT-2028 (ADR-621): an Owed the person split VAT on is no tax event; its tax invoice is (a 305 takes it over and
     // clears the mark).
