@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { isTaxInvoiceKind } from '../expenses/backing.js';
 import { assertIsoDate, validationError } from '../agreements/compose.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { COUNTED } from '../expenses/approval.js';
@@ -40,6 +41,8 @@ const VatBlockSchema = z
     currency: CurrencySchema,
     outputVat: AmountSchema.openapi({ description: 'VAT on sales: the VAT of the receivables posted in the period, less the VAT of the receivable credit notes issued in it (MUT-1199)' }),
     inputVat: AmountSchema.openapi({ description: 'VAT on purchases: bills by issue date plus approved expenses that no bill payment posted' }),
+    inputVatWithTaxInvoice: AmountSchema.openapi({ description: 'MUT-2029: the part of inputVat on bills and expenses with a tax invoice (or tax invoice/receipt) filed to them, the VAT a business may deduct. Since 1.440.0-mut2029.' }),
+    inputVatWithoutTaxInvoice: AmountSchema.openapi({ description: 'MUT-2029: the rest of inputVat (no tax invoice filed); with inputVatWithTaxInvoice it adds up to inputVat. Which VAT is claimed stays the accountant\'s call. Since 1.440.0-mut2029.' }),
     difference: AmountSchema.openapi({ description: 'outputVat minus inputVat; negative when purchases carry more VAT than sales' }),
     unrecordedCount: z.number().int().nonnegative().openapi({ description: 'Bills and expenses counted in the period that have no VAT recorded' }),
   })
@@ -68,6 +71,7 @@ const VatRowSchema = z
     vendor: z.string().nullable(),
     customerId: z.string().uuid().nullable(),
     projectId: z.string().uuid().nullable(),
+    taxInvoice: z.boolean().openapi({ description: 'MUT-2029: an input row whose bill or expense has a tax invoice filed to it; false on every other row. Since 1.440.0-mut2029.' }),
   })
   .openapi('VatSummaryRow');
 
@@ -94,7 +98,10 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       listAll((cursor: BillCursor | null) => store.bills.list(organizationId, { issuedFrom: from, issuedTo: to }, { limit: 200, cursor })),
       listAll((cursor: ExpenseCursor | null) => store.expenses.list(organizationId, { from, to, ...COUNTED }, { limit: 200, cursor })),
     ]);
-    const all: VatSources = { receivables, credits, bills, expenses };
+    // MUT-2029: which bills and expenses carry a tax invoice, one read for the period.
+    const kinds = await store.expenseReceipts.kindsOf(organizationId, { expenseIds: expenses.map((e) => e.id), billIds: bills.map((b) => b.id) });
+    const taxInvoiceIds = new Set(kinds.filter((k) => isTaxInvoiceKind(k.kind)).flatMap((k) => [k.expenseId, k.billId].filter((id): id is string => id !== null)));
+    const all: VatSources = { receivables, credits, bills, expenses, taxInvoiceIds };
     return { rows: vatRowsOf(all), sources: all };
   }
 
@@ -126,6 +133,8 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             currency: b.currency as z.infer<typeof CurrencySchema>,
             outputVat: formatMoney({ currency: b.currency as Currency, minor: b.outputVatMinor }),
             inputVat: formatMoney({ currency: b.currency as Currency, minor: b.inputVatMinor }),
+            inputVatWithTaxInvoice: formatMoney({ currency: b.currency as Currency, minor: b.inputVatWithTaxInvoiceMinor }),
+            inputVatWithoutTaxInvoice: formatMoney({ currency: b.currency as Currency, minor: b.inputVatWithoutTaxInvoiceMinor }),
             difference: formatMoney({ currency: b.currency as Currency, minor: b.differenceMinor }),
             unrecordedCount: b.unrecordedCount,
           })),
@@ -168,6 +177,7 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             vendor: r.vendor,
             customerId: r.customerId,
             projectId: r.projectId,
+            taxInvoice: r.taxInvoice,
           })),
           nextCursor: page.nextCursor,
         },

@@ -6710,3 +6710,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Decision Index generator (ADR cleanup, 2026-12-15)
 - `scripts/__tests__/decisions-index.test.ts`: number, title, status and date from each heading; a status written after a date on the same line; amendment headings skipped; duplicate numbers and missing Status lines named; pipes escaped; only the marked block replaced; a file without markers refused. No release-qa flow: no user-visible surface.
+## Expense backing and deductible VAT, server (MUT-2029)
+- **MUT-2029 (ADR-620).** `expenses/__tests__/backing.test.ts`: each kind's proof and deductibility, no receipt / waived / rejected, a tax invoice alone, several kinds, bills TO_PAY/PARTLY_PAID/PAID with credits, the To review suggestion (business only). `summaries/__tests__/vat-summary.test.ts`: the split adds up to input, unrecorded and sales never count. `routes-bills-business.test.ts`: expense backing and Needs receipt agree, bill states, VAT summary split and rows, To-review `suggest`, personal profile has no backing. `store-contract-document-first.ts`: a tax invoice alone stays on Needs receipt; `kindsOf` (memory + Postgres). Release-QA: none here (MUT-2030 records `portal.expenses.backing-*`).
+

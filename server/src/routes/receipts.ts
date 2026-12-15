@@ -1,4 +1,6 @@
 import { approveReceipt } from '../receipts/approve-core.js';
+import { reviewSuggestionOf } from '../expenses/backing.js';
+import { isBusinessProfile } from '../personal-profile.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -21,7 +23,7 @@ import { receiptLibraryFilter } from '../receipts/library-filter.js';
 import { todayIn } from '../dates.js';
 import { mintSelection, type SelectionFilterClaim } from '../period-pack/index.js';
 import { checkMintBudget, type PeriodDownloadServices } from './period-downloads.js';
-import type { ExpenseReceiptRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
+import type { ExpenseReceiptRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
   ApproveReceiptResponseSchema,
@@ -155,7 +157,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
     const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
     const checks = await checksFor(c, [receipt.id]);
-    return { ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), suggestedPaymentAccount: await suggestedPaymentAccount(store, organization.id, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
+    return { ...serializeExpenseReceipt(receipt), ...reviewSuggestField(organization, receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), suggestedPaymentAccount: await suggestedPaymentAccount(store, organization.id, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
   }
 
   /** MUT-1327/1328 (ADR-461): the receipt's expense may change (bill payment, a submitter's approved row, closed month). */
@@ -260,7 +262,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const checks = await checksFor(c, page.items.map((r) => r.id));
       return c.json(
         {
-          items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })),
+          items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...reviewSuggestField(organization, r), ...(checks ? { checks: checks(r.id) } : {}) })),
           nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null,
           ...(page.matchingCount !== undefined ? { matchingCount: page.matchingCount } : {}),
         },
@@ -608,4 +610,13 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
   );
 
   return app;
+}
+
+/**
+ * MUT-2029 (D3, recommended A, pending Basel): a business profile's To-review scan read as a supplier's bill or tax
+ * invoice with no proof of payment is offered as To pay. Absent on a personal profile, null on any other receipt.
+ */
+function reviewSuggestField(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>, r: Pick<ExpenseReceiptRecord, 'filingStatus' | 'documentKind'>): { suggest: 'BILL' | null } | Record<string, never> {
+  if (!isBusinessProfile(organization)) return {};
+  return { suggest: r.filingStatus === 'TO_REVIEW' ? reviewSuggestionOf(true, r.documentKind) : null };
 }

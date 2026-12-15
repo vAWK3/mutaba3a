@@ -10,7 +10,7 @@ const expense = (over: Partial<ExpenseRecord>): ExpenseRecord => ({ id: 'e1', cu
 describe('vatRowsOf and vatBlocks', () => {
   it('counts sales VAT as output, bills and standalone expenses as input, and the difference per currency', () => {
     const rows = vatRowsOf({ receivables: [receivable({})], bills: [bill({})], expenses: [expense({})] });
-    expect(vatBlocks(rows)).toEqual([{ currency: 'ILS', outputVatMinor: 17000n, inputVatMinor: 17850n, differenceMinor: -850n, unrecordedCount: 0 }]);
+    expect(vatBlocks(rows)).toEqual([{ currency: 'ILS', outputVatMinor: 17000n, inputVatMinor: 17850n, inputVatWithTaxInvoiceMinor: 0n, inputVatWithoutTaxInvoiceMinor: 17850n, differenceMinor: -850n, unrecordedCount: 0 }]);
   });
 
   it('leaves out an expense a bill payment posted, so a half-paid bill counts once (D9)', () => {
@@ -21,7 +21,7 @@ describe('vatRowsOf and vatBlocks', () => {
 
   it('counts a bill or expense with no VAT recorded apart, and never in the input', () => {
     const rows = vatRowsOf({ receivables: [], bills: [bill({ id: 'b2', vatTreatment: null, vatMinor: null, netMinor: null })], expenses: [expense({ id: 'e2', vatTreatment: null, vatMinor: null, netMinor: null })] });
-    expect(vatBlocks(rows)).toEqual([{ currency: 'ILS', outputVatMinor: 0n, inputVatMinor: 0n, differenceMinor: 0n, unrecordedCount: 2 }]);
+    expect(vatBlocks(rows)).toEqual([{ currency: 'ILS', outputVatMinor: 0n, inputVatMinor: 0n, inputVatWithTaxInvoiceMinor: 0n, inputVatWithoutTaxInvoiceMinor: 0n, differenceMinor: 0n, unrecordedCount: 2 }]);
     expect(rows.every((r) => r.side === 'unrecorded')).toBe(true);
   });
 
@@ -37,8 +37,23 @@ describe('vatRowsOf and vatBlocks', () => {
   });
 });
 
+describe('MUT-2029: input VAT by its document', () => {
+  it('splits input VAT into with and without a tax invoice; the two add up to input, and nothing is dropped', () => {
+    const rows = vatRowsOf({ receivables: [receivable({})], bills: [bill({}), bill({ id: 'b2', vatMinor: 300n })], expenses: [expense({}), expense({ id: 'e2', vatMinor: 100n })], taxInvoiceIds: new Set(['b1', 'e2']) });
+    const [block] = vatBlocks(rows);
+    expect(block).toMatchObject({ inputVatMinor: 18250n, inputVatWithTaxInvoiceMinor: 17100n, inputVatWithoutTaxInvoiceMinor: 1150n, differenceMinor: 17000n - 18250n });
+    expect(block!.inputVatWithTaxInvoiceMinor + block!.inputVatWithoutTaxInvoiceMinor).toBe(block!.inputVatMinor);
+    expect(rows.filter((r) => r.taxInvoice).map((r) => r.id).sort()).toEqual(['b1', 'e2']);
+  });
+
+  it('an unrecorded row or a sale is never a tax-invoice input row', () => {
+    const rows = vatRowsOf({ receivables: [receivable({})], bills: [bill({ vatTreatment: null, vatMinor: null, netMinor: null })], expenses: [], taxInvoiceIds: new Set(['b1', 'r1']) });
+    expect(rows.some((r) => r.taxInvoice)).toBe(false);
+  });
+});
+
 describe('paging', () => {
-  const rows: VatRow[] = ['2026-10-01', '2026-10-03', '2026-10-03', '2026-10-09'].map((date, i) => ({ kind: 'bill', id: `id-${i}`, side: 'input', date, currency: 'ILS', netMinor: 1n, vatMinor: 1n, grossMinor: 2n, title: null, vendor: null, customerId: null, projectId: null }));
+  const rows: VatRow[] = ['2026-10-01', '2026-10-03', '2026-10-03', '2026-10-09'].map((date, i) => ({ kind: 'bill', id: `id-${i}`, side: 'input', date, currency: 'ILS', netMinor: 1n, vatMinor: 1n, grossMinor: 2n, title: null, vendor: null, customerId: null, projectId: null, taxInvoice: false }));
   it('walks every row once, newest first, by an exact cursor', () => {
     const sorted = [...rows].sort(compareVatRows);
     const seen: string[] = [];

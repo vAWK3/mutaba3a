@@ -457,6 +457,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-616 | Sending an issued document by SMS: the same send with a second channel, a short link of our own, an allowance per plan as data (MUT-1436, epic MUT-1400), 2026-12-10 | Active (dark behind `DOCUMENT_SMS`). (Cleanup 2026-12-15.) | 2026-12-10 |
 | ADR-617 | Tax details are required: a business customer at home carries its number for tax documents, and a business profile's tax identity gates issuing (MUT-1853, epic MUT-1401; builds on ADR-474, ADR-492), 2026-12-12 | Active, behind `TAX_DETAILS_REQUIRED` (default off). (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-618 | The detailed VAT report (PCN874) is a period download of one VAT period, built by the jurisdiction pack (MUT-1323, epic MUT-566; builds on ADR-248, ADR-287, ADR-343), 2026-12-12 | Active, off behind `VAT_DETAILED_REPORT`. (Cleanup 2026-12-15.) | 2026-12-12 |
+| ADR-619 | Income backing is derived (MUT-2027, epic MUT-2025), 2026-12-14 | Accepted (built; merged without QA on Basel's word 2026-12-15). | 2026-12-14 |
+| ADR-620 | Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14 | Accepted (built; merged without QA on Basel's word 2026-12-15). | 2026-12-14 |
 <!-- index:end -->
 
 ---
@@ -11238,6 +11240,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-619: Income backing is derived (MUT-2027, epic MUT-2025), 2026-12-14
 
+**Status:** Accepted (built; merged without QA on Basel's word 2026-12-15).
+
 **Context.** On a business profile an amount's state (Owed, Received) was a word MTB3A chose, not the document behind it. Epic MUT-2025 makes every business amount document-backed. The ticket first asked for a reversible backfill of a stored state.
 
 **Decision.**
@@ -11482,3 +11486,25 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 2. «عميل» (plural «عملاء») is an accountant's client: a client book on the desk.
 3. Any Arabic copy (UI, guides, store, mail) follows the audience: business side «زبون», accountant side «عميل». The Confluence guides, glossary and copy bank were moved to this split on 2026-12-12.
 4. Hebrew keeps «לקוח» for both. The phone string `settingsInfoUnclaimed` may keep «الزبون».
+
+## ADR-620: Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14
+
+**Status:** Accepted (built; merged without QA on Basel's word 2026-12-15).
+
+**Context.** A business expense was paid money with receipts attached. Nothing said which receipts proved the payment, or whether its VAT could be deducted. The VAT summary counted every `vatMinor` as input VAT. Needs receipt (SQL) and Books check (R12) each kept their own list of proof kinds.
+
+**Decision.**
+1. One pure module, `server/src/expenses/backing.ts`, defines two rules once:
+   - **proof of payment**: `NON_PROOF_KINDS` (BILL, CREDIT_NOTE, and TAX_INVOICE while `TAX_INVOICE_PROVES_PAYMENT` is false). Needs receipt's SQL (`NO_PROOF_RECEIPT`), the memory store and the backing all read it.
+   - **deductible VAT**: a READY live receipt of kind TAX_INVOICE or TAX_INVOICE_RECEIPT. Nothing else counts, an unread receipt included.
+2. Expenses (business) carry `backing: { state: PAID, documents, proof, vatDeductible, awaiting: NEEDS_RECEIPT | WITHOUT_RECEIPT | null }` on `/v1/expenses`, `/v1/expenses/{id}`, Needs receipt and the entries feeds. Bills carry `backing: { state: TO_PAY | PARTLY_PAID | PAID, documents, vatDeductible }`, from `billPaymentState`. Derived on read and never stored. Absent on personal profiles.
+3. The VAT summary splits input VAT into `inputVatWithTaxInvoice` and `inputVatWithoutTaxInvoice`. The two add up to `inputVat` and nothing is dropped, because which VAT is claimed is the accountant's call. Rows carry `taxInvoice`.
+4. To review: a business scan read as BILL, or as TAX_INVOICE without proof, returns `suggest: 'BILL'` (offer To pay). The person chooses. Personal profiles never get it.
+
+**Pending Basel (built with the recommendation, one seam each).** D3 (offer To pay for a supplier document with no payment: A, yes) is `reviewSuggestionOf`. "Is a supplier tax invoice proof of payment?" (recommended no) is `TAX_INVOICE_PROVES_PAYMENT`. While it is false, an expense whose only document is a tax invoice stays on Needs receipt. Books check R12 already read it that way, so this aligns the two on TAX_INVOICE.
+
+**Not unified.** Books check still treats OTHER and unread receipts as no proof, where Needs receipt counts them: tech debt MUT-2040.
+
+**Deviation.** `/v1/expenses/vat-period` returns only the period (no VAT figure), so the split is on `/v1/summaries/vat` and its rows, not on that route.
+
+**Consequences.** One extra indexed read (`expense_receipts` by expense or bill) per list page and per VAT summary. **Reversible:** flip the constant, or drop the fields (clients treat them as optional).

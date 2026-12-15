@@ -3,6 +3,7 @@ import { todayFor } from '../agreements/compose.js';
 import { incomeBackingFor, type IncomeBackingOf } from '../income/amount-backing-load.js';
 import { expenseContextOf, serializeEntry } from '../serializers.js';
 import { encodeFeedCursor } from './merge.js';
+import { expenseBackingFor } from '../expenses/backing-load.js';
 import type { OfficeEntryType } from '../office-writes/entries.js';
 import { officeWritersOfRows } from '../office-writes/writers.js';
 
@@ -31,10 +32,23 @@ export async function feedPage(store: LedgerStore, organizationIds: readonly str
     backingsOf(store, page.items, now),
   ]);
   const expenseContexts = new Map(expenseProfiles.flatMap((org) => (org ? [[org.id, expenseContextOf(org)] as const] : [])));
+  // MUT-2029: the page's expenses' supplier documents, proof and deductible VAT, per business profile (one read each).
+  const expenseBackings = new Map(
+    await Promise.all(expenseProfiles.flatMap((org) => (org ? [org] : [])).map(async (org) => [org.id, await expenseBackingFor(store, org, { expenses: page.items.flatMap((row) => (row.kind === 'expense' && row.record.organizationId === org.id ? [row.record] : [])) })] as const)),
+  );
   const items = page.items.map((row) => {
     const serialized = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
     const backing = backings.get(row.record.organizationId);
-    const entry = !backing ? serialized : row.kind === 'payment' ? { ...serialized, ...backing.payment(row.record) } : row.kind === 'receivable' ? { ...serialized, ...backing.receivable(row.record) } : serialized;
+    const entry =
+      row.kind === 'expense' && serialized.kind === 'expense'
+        ? { ...serialized, expense: { ...serialized.expense, ...expenseBackings.get(row.record.organizationId)?.expense(row.record) } }
+        : !backing
+          ? serialized
+          : row.kind === 'payment'
+            ? { ...serialized, ...backing.payment(row.record) }
+            : row.kind === 'receivable'
+              ? { ...serialized, ...backing.receivable(row.record) }
+              : serialized;
     const createdBy = writers.get(row.record.id);
     return createdBy ? { ...entry, createdBy } : entry;
   });

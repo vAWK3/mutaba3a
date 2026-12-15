@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { expenseBackingFor } from '../expenses/backing-load.js';
 import type { Context } from 'hono';
 import { roleNotPermitted } from '../auth/firm-roles.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -197,10 +198,12 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
       // MUT-1664: the receipt each row shows (a bill-only expense shows its bill), one query for the page.
       const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((i) => i.expense.id));
+      // MUT-2029: each row's supplier documents and deductible VAT (a bill-only row shows its bill, not proof).
+      const backing = await expenseBackingFor(store, organization, { expenses: page.items.map((i) => i.expense) });
       return c.json(
         {
           counts: { receipts: sum(receiptCounts), invoices: sum(incomeCounts), byCurrency: byCurrency.map((x) => ({ currency: x.currency as Currency, count: x.count })) },
-          groups: grouped(page.items, (item) => ({ ...serializeExpense(item.expense, context), firstReceipt: firstReceipts.get(item.expense.id) ?? null })),
+          groups: grouped(page.items, (item) => ({ ...serializeExpense(item.expense, context), ...backing.expense(item.expense), firstReceipt: firstReceipts.get(item.expense.id) ?? null })),
           needsInvoice: income
             ? income.map(({ payment: p, statementMonth }) => ({
                 id: p.id,

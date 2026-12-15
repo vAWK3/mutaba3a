@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.439.0-mut2027
+  version: 1.440.0-mut2029
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9887,6 +9887,8 @@ components:
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
         createdBy:
           $ref: "#/components/schemas/OfficeWriter"
+        backing:
+          $ref: "#/components/schemas/ExpenseBacking"
       required:
         - id
         - occurredOn
@@ -9969,6 +9971,59 @@ components:
         - BOUNCED
         - ISSUED
         - RETURNED
+    ExpenseBacking:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - PAID
+          description: An expense is money already spent.
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              receiptId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                nullable: true
+                enum:
+                  - RECEIPT
+                  - BILL
+                  - TAX_INVOICE
+                  - TAX_INVOICE_RECEIPT
+                  - CARD_SLIP
+                  - CREDIT_NOTE
+                  - OTHER
+                  - null
+            required:
+              - receiptId
+              - kind
+          description: Every READY receipt filed to it, oldest first.
+        proof:
+          type: boolean
+          description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own."
+        vatDeductible:
+          type: boolean
+          description: "Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant's call."
+        awaiting:
+          type: string
+          nullable: true
+          enum:
+            - NEEDS_RECEIPT
+            - WITHOUT_RECEIPT
+            - null
+          description: "With no proof: NEEDS_RECEIPT (on Needs receipt), WITHOUT_RECEIPT (marked No receipt); null when proved, or rejected."
+      required:
+        - state
+        - documents
+        - proof
+        - vatDeductible
+        - awaiting
+      description: "MUT-2029: business profiles only. Since 1.440.0-mut2029."
     FileAsExpenseRequest:
       type: object
       properties:
@@ -26363,6 +26418,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        backing:
+          $ref: "#/components/schemas/BillBacking"
       required:
         - id
         - vendorId
@@ -26400,6 +26457,46 @@ components:
         - UNPAID
         - PARTIAL
         - SETTLED
+    BillBacking:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - TO_PAY
+            - PARTLY_PAID
+            - PAID
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              receiptId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                nullable: true
+                enum:
+                  - RECEIPT
+                  - BILL
+                  - TAX_INVOICE
+                  - TAX_INVOICE_RECEIPT
+                  - CARD_SLIP
+                  - CREDIT_NOTE
+                  - OTHER
+                  - null
+            required:
+              - receiptId
+              - kind
+        vatDeductible:
+          type: boolean
+          description: A tax invoice or tax invoice/receipt is filed to it.
+      required:
+        - state
+        - documents
+        - vatDeductible
+      description: MUT-2029. Since 1.440.0-mut2029.
     MakeBillFromExpenseRequest:
       type: object
       properties:
@@ -27468,6 +27565,14 @@ components:
           type: string
           pattern: ^-?\d+(\.\d+)?$
           description: "VAT on purchases: bills by issue date plus approved expenses that no bill payment posted"
+        inputVatWithTaxInvoice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-2029: the part of inputVat on bills and expenses with a tax invoice (or tax invoice/receipt) filed to them, the VAT a business may deduct. Since 1.440.0-mut2029."
+        inputVatWithoutTaxInvoice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-2029: the rest of inputVat (no tax invoice filed); with inputVatWithTaxInvoice it adds up to inputVat. Which VAT is claimed stays the accountant's call. Since 1.440.0-mut2029."
         difference:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -27480,6 +27585,8 @@ components:
         - currency
         - outputVat
         - inputVat
+        - inputVatWithTaxInvoice
+        - inputVatWithoutTaxInvoice
         - difference
         - unrecordedCount
     VatSummaryRows:
@@ -27543,6 +27650,9 @@ components:
           type: string
           nullable: true
           format: uuid
+        taxInvoice:
+          type: boolean
+          description: "MUT-2029: an input row whose bill or expense has a tax invoice filed to it; false on every other row. Since 1.440.0-mut2029."
       required:
         - kind
         - id
@@ -27555,6 +27665,7 @@ components:
         - vendor
         - customerId
         - projectId
+        - taxInvoice
     CreateLibraryReceiptUploadRequest:
       type: object
       properties:
@@ -27616,6 +27727,13 @@ components:
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
               description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
+            suggest:
+              type: string
+              nullable: true
+              enum:
+                - BILL
+                - null
+              description: "MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.440.0-mut2029."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
             hasThumbnail:
@@ -27812,6 +27930,13 @@ components:
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
               description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
+            suggest:
+              type: string
+              nullable: true
+              enum:
+                - BILL
+                - null
+              description: "MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.440.0-mut2029."
             vendorDefaults:
               $ref: "#/components/schemas/ReceiptVendorDefaults"
             suggestedPaymentAccount:
