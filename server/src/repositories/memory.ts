@@ -8116,7 +8116,17 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.events,
     this.directory,
     (employeeId) => this.form101.dropEmployee(employeeId),
+    {
+      expense: (id) => this.salaryExpenseView(this.exps.get(id)),
+      expensesOf: (organizationId) => [...this.exps.values()].filter((e) => e.organizationId === organizationId).flatMap((e) => this.salaryExpenseView(e) ?? []),
+    },
   );
+
+  /** MUT-1575: a live expense as payroll's memory repository reads it (the Postgres joins, in memory). */
+  private salaryExpenseView(e: ExpenseRecord | undefined) {
+    if (!e || e.deletedAt) return undefined;
+    return { id: e.id, organizationId: e.organizationId, occurredOn: e.occurredOn, amountMinor: e.amountMinor, currency: e.currency, approval: e.approval ?? 'APPROVED', paidWith: e.paidWith ?? null, billPaymentId: e.billPaymentId ?? null, categoryName: e.categoryId ? (this.expCats.get(e.categoryId)?.name ?? null) : null };
+  }
 
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children, attachments (hosted only: never in `snapshot()`). */
   readonly form101: MemoryForm101 = new MemoryForm101(async (organizationId, employeeId) => (await this.payroll.getEmployee(organizationId, employeeId)) !== null, this.files);
@@ -9942,7 +9952,7 @@ export class MemoryLedgerStore implements LedgerStore {
     if (!org || !isBusinessProfile(org)) return [];
     return [...this.exps.values()].filter(
       (e) =>
-        e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) &&
+        e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) && !this.payroll.hasLivePayslipFor(e.id) &&
         (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
     );
   }

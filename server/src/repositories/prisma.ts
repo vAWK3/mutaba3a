@@ -484,6 +484,7 @@ function needsReceiptWhere(organizationIds: string | readonly string[], filter?:
     AND e."approval" <> 'REJECTED'
     AND ${BUSINESS_PROFILE}
     AND ${NO_PROOF_RECEIPT}
+    AND NOT EXISTS (SELECT 1 FROM "payslips" ps WHERE ps."expenseId" = e."id" AND ps."supersededAt" IS NULL AND ps."withdrawnAt" IS NULL)
     ${filter?.vendorId ? Prisma.sql`AND e."vendorId" = ${filter.vendorId}::uuid` : Prisma.empty}
     ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty}
     ${filter?.to ? Prisma.sql`AND e."occurredOn" <= ${filter.to}` : Prisma.empty}`;

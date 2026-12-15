@@ -257,3 +257,109 @@ describe('documents and payslips', () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith('https://files.example/p1?sig=1', '_blank', 'noopener,noreferrer'));
   });
 });
+
+describe('a payslip becomes a salary expense (MUT-1575)', () => {
+  const FILE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const EXPENSE_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const SALARIES = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const filed = (over: Record<string, unknown> = {}) => ({ id: FILE_ID, employeeId: EMPLOYEE_ID, month: '2026-11', filename: 'p.pdf', sizeBytes: 4, scanStatus: 'CLEAN', uploadedAt: '2026-12-03T10:00:00.000Z', uploadedByUserId: null, salary: null, ...over });
+  const reading = (over: Record<string, unknown> = {}) => ({ status: 'READ', netMinor: '725000', currency: 'ILS', readMonth: '2026-11', monthAgrees: true, employeeAgrees: true, candidates: [], ...over });
+
+  function owner(readingBody: Record<string, unknown>, more: Record<string, Handler> = {}) {
+    const state = { slips: [] as ReturnType<typeof filed>[] };
+    const ui = portal({
+      path: `/p/${ORG_A}/you/employees?employee=${EMPLOYEE_ID}`,
+      routes: {
+        'GET /v1/expense-categories': () => ok({ items: [{ id: SALARIES, name: 'Salaries', color: null, archivedAt: null, version: 1, presetKey: 'salaries' }] }),
+        [`GET ${BASE}/employees/${EMPLOYEE_ID}/payslips`]: () => ok({ items: state.slips }),
+        [`POST ${BASE}/employees/${EMPLOYEE_ID}/payslips`]: () => ok({ fileId: FILE_ID, upload: { url: 'https://files.test/put/p', method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: '2026-12-03T12:10:00.000Z' } }, 201),
+        'PUT /put/p': () => new Response(null, { status: 200 }),
+        [`POST ${BASE}/employees/${EMPLOYEE_ID}/payslips/${FILE_ID}/complete`]: () => {
+          state.slips = [filed()];
+          return ok(state.slips[0]);
+        },
+        [`POST ${BASE}/employees/${EMPLOYEE_ID}/payslips/${FILE_ID}/read`]: () => ok(readingBody),
+        [`PUT ${BASE}/employees/${EMPLOYEE_ID}/payslips/${FILE_ID}/expense`]: ({ body }) => {
+          state.slips = [filed({ salary: { expenseId: (body as { expenseId: string }).expenseId, paid: false } })];
+          return ok(state.slips[0]);
+        },
+        ...more,
+      },
+    });
+    return { ...ui, state };
+  }
+
+  async function fileIt(user: ReturnType<typeof portal>['user']) {
+    const drawer = await screen.findByRole('dialog', { name: 'Samer Haddad' });
+    await user.click(await within(drawer).findByRole('radio', { name: 'Payslips' }));
+    await user.upload(await within(drawer).findByLabelText('Upload payslip', { selector: 'input' }), new File(['%PDF'], 'p.pdf', { type: 'application/pdf' }));
+    return drawer;
+  }
+
+  it('the owner files, the read amount is proposed, one tap creates the expense under a retry-safe key and links it', async () => {
+    const { user, stub } = owner(reading(), {
+      'POST /v1/expenses': () => ok({ id: EXPENSE_ID, amountMinor: '725000', currency: 'ILS' }, 201),
+    });
+    const drawer = await fileIt(user);
+    expect(await within(drawer).findByLabelText('Net pay')).toHaveValue('7250.00');
+    await user.click(within(drawer).getByRole('button', { name: 'Cash' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(stub.calls.some((c) => c.method === 'PUT' && c.url.pathname.endsWith('/expense'))).toBe(true));
+    const created = stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/expenses')!;
+    expect(created.body).toEqual({ occurredOn: '2026-11-30', amount: '7250.00', currency: 'ILS', categoryId: SALARIES, paidWith: 'CASH' });
+    expect(created.headers.get('idempotency-key')).toBe(`payslip:${FILE_ID}`);
+    expect(stub.calls.find((c) => c.method === 'PUT' && c.url.pathname.endsWith('/expense'))?.body).toEqual({ expenseId: EXPENSE_ID });
+    expect(track).toHaveBeenCalledWith('payroll_salary_expense_confirmed', { mode: 'created', how_paid: 'cash' });
+    expect(track).toHaveBeenCalledWith('payroll_payslip_read', { status: 'read' });
+    expect(JSON.stringify(track.mock.calls)).not.toMatch(/7250|725000|Samer|2026-11/);
+    // The row now says it is Unpaid until the expense is paid? Cash was named, the server decides: the chip follows its answer.
+    expect(await within(drawer).findByText('Unpaid')).toBeInTheDocument();
+  });
+
+  it('a matching Salaries expense is offered; attaching creates no second expense', async () => {
+    const { user, stub } = owner(reading({ candidates: [{ expenseId: EXPENSE_ID, occurredOn: '2026-11-28' }] }), {
+      'POST /v1/expenses': () => fail(500, 'SHOULD_NOT_BE_CALLED'),
+    });
+    const drawer = await fileIt(user);
+    expect(await within(drawer).findByRole('button', { name: /^Attach to .*28/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(drawer).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(stub.calls.some((c) => c.method === 'PUT' && c.url.pathname.endsWith('/expense'))).toBe(true));
+    expect(stub.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/expenses')).toBe(false);
+    expect(track).toHaveBeenCalledWith('payroll_salary_expense_confirmed', { mode: 'attached', how_paid: 'none' });
+  });
+
+  it('an amount changed away from the read one drops the match and creates a new expense', async () => {
+    const { user, stub } = owner(reading({ candidates: [{ expenseId: EXPENSE_ID, occurredOn: '2026-11-28' }] }), {
+      'POST /v1/expenses': () => ok({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' }, 201),
+    });
+    const drawer = await fileIt(user);
+    const amount = await within(drawer).findByLabelText('Net pay');
+    await user.clear(amount);
+    await user.type(amount, '7300');
+    expect(within(drawer).queryByRole('button', { name: /Attach to/ })).not.toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(stub.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/expenses')).toBe(true));
+    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/expenses')?.body).toMatchObject({ amount: '7300.00' });
+  });
+
+  it('a read that found nothing leaves the amount to type; the payslip is filed and Later closes the step', async () => {
+    const { user, stub } = owner(reading({ status: 'NONE', netMinor: null, readMonth: null, monthAgrees: null, employeeAgrees: null }));
+    const drawer = await fileIt(user);
+    const amount = await within(drawer).findByLabelText('Net pay');
+    expect(amount).toHaveValue('');
+    await user.click(within(drawer).getByRole('button', { name: 'Confirm' }));
+    expect(await within(drawer).findByText('Enter the amount')).toBeInTheDocument();
+    expect(stub.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/expenses')).toBe(false);
+    await user.click(within(drawer).getByRole('button', { name: 'Later' }));
+    expect(await within(drawer).findByTestId('payslip-2026-11')).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith('payroll_payslip_read', { status: 'none' });
+  });
+
+  it('warns when the month or the name differ, and a row without a salary offers Add salary', async () => {
+    const { user } = owner(reading({ monthAgrees: false }));
+    const drawer = await fileIt(user);
+    expect(await within(drawer).findByText('Check the month and the name')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Later' }));
+    expect(await within(drawer).findByRole('button', { name: 'Add salary' })).toBeInTheDocument();
+  });
+});

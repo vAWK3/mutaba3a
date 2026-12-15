@@ -1,4 +1,6 @@
 import { Prisma, type PeopleEventType, type PrismaClient } from '@prisma/client';
+import { addMonths, endOfMonth, type IsoDate, type IsoMonth } from '../dates.js';
+import { presetNameKeys } from '../expenses/presets.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { peopleEventOfChange } from '../platform/people/events.js';
 import { recordPeopleEvent } from './prisma-people.js';
@@ -14,6 +16,12 @@ import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRe
 type Tx = Prisma.TransactionClient;
 
 const isUniqueViolation = (err: unknown): boolean => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+
+/** MUT-1575: a live (not superseded, not withdrawn) payslip proves the expense `e`. */
+const LIVE_PAYSLIP_FOR_EXPENSE = Prisma.sql`EXISTS (SELECT 1 FROM "payslips" p WHERE p."expenseId" = e."id" AND p."supersededAt" IS NULL AND p."withdrawnAt" IS NULL)`;
+
+/** MUT-1575: the Salaries preset's name, in any language, is the category's `nameKey`. */
+const salariesNameKeys = (): string[] => presetNameKeys('salaries');
 
 const auditData = (rows: readonly AuditEventInput[], at: Date) => auditRows([...rows], at);
 
@@ -271,7 +279,10 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
           if (file.status !== 'READY') await tx.attachment.updateMany({ where: { id: file.id, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: input.at, objectGeneration: input.generation } });
           const previous = await tx.payslip.findFirst({ where: { employeeId: input.employeeId, month: input.month, supersededAt: null, withdrawnAt: null } });
           if (previous) await tx.payslip.update({ where: { id: previous.id }, data: { supersededAt: input.at } });
-          const payslip = await tx.payslip.create({ data: { id: file.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: file.id, uploadedByUserId: input.userId, uploadedAt: input.at } });
+          // A replacement proves the same salary expense (ADR-628 d3): the earlier row gives its link up first (one live payslip per expense).
+          const inherited = previous?.expenseId ?? null;
+          if (previous && inherited) await tx.payslip.update({ where: { id: previous.id }, data: { expenseId: null } });
+          const payslip = await tx.payslip.create({ data: { id: file.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: file.id, uploadedByUserId: input.userId, uploadedAt: input.at, expenseId: inherited } });
           const audit = previous ? { ...input.replaced, metadata: { ...input.replaced.metadata, replacedPayslipId: previous.id } } : input.uploaded;
           await tx.auditEvent.createMany({ data: auditData([{ ...audit, entityId: payslip.id }], input.at) });
           return { kind: 'ok' as const, payslip: toPayslip(payslip), file: toFile(await tx.attachment.findUniqueOrThrow({ where: { id: file.id } })), replacedPayslipId: previous?.id ?? null, filed: true };
@@ -292,7 +303,9 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
       if (rows.length === 0) return [];
       const files = await client().attachment.findMany({ where: { id: { in: rows.map((r) => r.attachmentId) }, organizationId, deletedAt: null, ...PAYROLL_FILE } });
       const byId = new Map(files.map((f) => [f.id, toFile(f)]));
-      return rows.map((r) => ({ payslip: toPayslip(r), file: byId.get(r.attachmentId) ?? null }));
+      const expenseIds = rows.flatMap((r) => (r.expenseId ? [r.expenseId] : []));
+      const paidOf = new Map((expenseIds.length === 0 ? [] : await client().expense.findMany({ where: { organizationId, id: { in: expenseIds }, deletedAt: null }, select: { id: true, paidWith: true } })).map((e) => [e.id, e.paidWith !== null]));
+      return rows.map((r) => ({ payslip: toPayslip(r), file: byId.get(r.attachmentId) ?? null, salary: r.expenseId && paidOf.has(r.expenseId) ? { expenseId: r.expenseId, paid: paidOf.get(r.expenseId) === true } : null }));
     },
 
     withdrawPayslip: async (input) =>
@@ -305,20 +318,71 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
       }),
 
     monthStatusOf: async (organizationIds, month, monthStart, monthEnd) => {
-      const out = new Map<string, { active: number; withPayslip: number }>();
+      const out = new Map<string, { active: number; withPayslip: number; paid: number }>();
       if (organizationIds.length === 0) return out;
       const activeEmployee = { deletedAt: null, startOn: { lte: monthEnd }, OR: [{ endOn: null }, { endOn: { gte: monthStart } }] } satisfies Prisma.DirectoryEmployeeWhereInput;
       // Two grouped reads however many profiles: the active employees, and the live payslips of active employees.
-      const [active, filed] = await Promise.all([
+      const [active, filed, paid] = await Promise.all([
         client().directoryEmployee.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, ...activeEmployee }, _count: { _all: true } }),
         client().payslip.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, month, supersededAt: null, withdrawnAt: null, employee: activeEmployee }, _count: { _all: true } }),
+        // MUT-1575: of those, the payslips whose salary expense says how it was paid.
+        client().payslip.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, month, supersededAt: null, withdrawnAt: null, employee: activeEmployee, expense: { is: { deletedAt: null, paidWith: { not: null } } } }, _count: { _all: true } }),
       ]);
-      for (const row of active) out.set(row.organizationId, { active: row._count._all, withPayslip: 0 });
+      for (const row of active) out.set(row.organizationId, { active: row._count._all, withPayslip: 0, paid: 0 });
+      for (const row of paid) {
+        const entry = out.get(row.organizationId);
+        if (entry) entry.paid = row._count._all;
+      }
       for (const row of filed) {
         const entry = out.get(row.organizationId);
         if (entry) entry.withPayslip = row._count._all;
       }
       return out;
+    },
+
+    linkPayslipExpense: async (input) =>
+      client().$transaction(async (tx) => {
+        if (!(await liveEmployee(tx, input.organizationId, input.employeeId))) return { kind: 'not_found' as const };
+        const payslip = await tx.payslip.findFirst({ where: { id: input.payslipId, organizationId: input.organizationId, employeeId: input.employeeId, supersededAt: null, withdrawnAt: null } });
+        if (!payslip) return { kind: 'not_found' as const };
+        if (payslip.expenseId === input.expenseId) return { kind: 'ok' as const, payslip: toPayslip(payslip) };
+        if (payslip.expenseId !== null) return { kind: 'linked_elsewhere' as const };
+        const expense = await tx.expense.findFirst({ where: { id: input.expenseId, organizationId: input.organizationId, deletedAt: null }, select: { id: true } });
+        if (!expense) return { kind: 'expense_not_found' as const };
+        try {
+          const linked = await tx.payslip.update({ where: { id: payslip.id }, data: { expenseId: expense.id } });
+          await tx.auditEvent.createMany({ data: auditData([{ ...input.audit, entityId: payslip.id }], input.at) });
+          return { kind: 'ok' as const, payslip: toPayslip(linked) };
+        } catch (err) {
+          // The partial unique index: another live payslip already proves this expense.
+          if (isUniqueViolation(err)) return { kind: 'linked_elsewhere' as const };
+          throw err;
+        }
+      }),
+
+    salaryCandidates: async (organizationId, input) => {
+      const from = `${input.month}-01` as IsoDate;
+      const to = endOfMonth(`${addMonths(input.month as IsoMonth, 1)}-01` as IsoDate);
+      const rows = await client().$queryRaw<Array<{ id: string; occurredOn: string }>>`
+        SELECT e."id"::text AS "id", e."occurredOn" AS "occurredOn" FROM "expenses" e
+        JOIN "expense_categories" c ON c."id" = e."categoryId"
+        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."approval" = 'APPROVED'
+          AND e."billPaymentId" IS NULL AND e."currency" = ${input.currency} AND e."amountMinor" = ${input.amountMinor}
+          AND e."occurredOn" >= ${from} AND e."occurredOn" <= ${to}
+          AND c."nameKey" = ANY(${salariesNameKeys()}::text[]) AND NOT ${LIVE_PAYSLIP_FOR_EXPENSE}
+        ORDER BY e."occurredOn" ASC, e."id" ASC LIMIT 5`;
+      return rows.map((r) => ({ id: r.id, occurredOn: r.occurredOn as IsoDate }));
+    },
+
+    salariesWithoutPayslip: async (organizationId, range) => {
+      const rows = await client().$queryRaw<Array<{ id: string; occurredOn: string }>>`
+        SELECT e."id"::text AS "id", e."occurredOn" AS "occurredOn" FROM "expenses" e
+        JOIN "expense_categories" c ON c."id" = e."categoryId"
+        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."approval" = 'APPROVED'
+          AND e."billPaymentId" IS NULL AND e."occurredOn" >= ${range.from} AND e."occurredOn" <= ${range.to}
+          AND c."nameKey" = ANY(${salariesNameKeys()}::text[]) AND NOT ${LIVE_PAYSLIP_FOR_EXPENSE}
+        ORDER BY e."occurredOn" DESC, e."id" DESC`;
+      return rows.map((r) => ({ id: r.id, occurredOn: r.occurredOn as IsoDate }));
     },
 
     employeesByIdDigest: async (organizationId, digests) => {

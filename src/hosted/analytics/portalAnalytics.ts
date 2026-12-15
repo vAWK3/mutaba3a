@@ -218,7 +218,7 @@ export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_o
  * month or an amount. `payroll_document_uploaded` carries `by` (owner | accountant), `payroll_payslip_uploaded` carries
  * `mode` (single | bulk).
  */
-export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
+export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed' | 'payroll_payslip_read' | 'payroll_salary_expense_confirmed' | 'payroll_payslip_ask_opened';
 /**
  * MUT-1905 (story MUT-1887, contract 2.142.0 and 2.143.0, ADR-546): the employer's side of Form 101. The tax year and,
  * for an invitation, where the code goes (mobile | email); never the employee, the contact or the profile.

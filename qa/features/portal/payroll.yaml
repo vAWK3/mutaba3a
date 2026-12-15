@@ -17,6 +17,9 @@ paths:
   - src/hosted/pages/client-books/ClientBooksPage.tsx
   - src/hosted/pages/client-books/DeskList.tsx
   - src/hosted/pages/client-books/clientBooksRules.ts
+  - src/hosted/pages/check/BooksCheck.tsx
+  - src/hosted/data/booksCheckRules.ts
+  - server/src/books-check/**
   - qa/support/clientBooksApi.ts
 features:
   - id: owner-add-employee
@@ -104,3 +107,42 @@ features:
       - The book says it is no longer shared, has no Payroll tab, and no payroll request was made for it
       - The ended row shows no payslip count
       - Where payroll is off there is no Payroll tab
+  - id: owner-payslip-salary
+    title: An owner files a payslip, its net pay is read into a salary expense, and says how it was paid
+    tier: secondary
+    tickets: [MUT-1575]
+    steps:
+      - Open an employee's Payslips as the owner and choose a PDF for the month
+      - Read the proposed net pay, press Cash and press Confirm
+      - Read the payslip row
+      - File a payslip the read could not use and press Confirm with no amount
+      - Press Later
+    expect:
+      - The owner has the same Upload payslip as the accountant
+      - The amount field holds the read net pay in the profile's currency
+      - Confirm makes exactly one expense (the Salaries category, the month's last day, Cash) under the key payslip:{id} and links it to the payslip
+      - The row reads Paid once the expense has a payment answer, Unpaid until then
+      - A read that found nothing leaves the amount empty, Confirm asks for it and sends nothing, and the payslip stays filed
+  - id: owner-payslip-attach
+    title: A matching Salaries expense is attached instead of making a second one
+    tier: secondary
+    tickets: [MUT-1575]
+    steps:
+      - File a payslip whose read finds a Salaries expense of the same amount
+      - Press Confirm on the pre-chosen Attach to the expense
+      - Change the amount instead and press Confirm
+    expect:
+      - The match is offered and pre-chosen, and Confirm links it without a POST to the expenses
+      - Changing the amount drops the match and makes a new expense of the typed amount
+  - id: accountant-payslip-paid
+    title: The accountant files the same way and the desk counts Paid
+    tier: secondary
+    tickets: [MUT-1575]
+    steps:
+      - Open a client's Payroll and an employee's Payslips as the accountant
+      - File a payslip and confirm its salary expense with a payment answer
+      - Return to the desk
+    expect:
+      - The accountant gets the same salary step
+      - The Payroll row reads Paid and the desk line says how many of the month's payslips are paid
+

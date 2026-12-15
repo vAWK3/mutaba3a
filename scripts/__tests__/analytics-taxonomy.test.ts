@@ -355,6 +355,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.168.0': '89b044b2c9c065b7b87e2251ceadd98c8f3ce5b5f5c15883e3d0dcd08f922458',
   // MUT-1716 (epic MUT-1101): pilot_cohort and cohort gain operator (the operator's own accounts, shown apart from testers).
   '2.169.0': '7aaa791948109fc7474cc884b2404a540566cae361632c886100a2aa0feceafd',
+  // MUT-1575 (epic MUT-989, ADR-628): payroll_payslip_read, payroll_salary_expense_confirmed and the payslip-filed events.
+  '2.170.0': '8b4ee2a30dba029112ba3b4f86a3268be9c56f05b4661e7dc3395a0a08c21a43',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -868,6 +870,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       form101_defective_seen: ['portal', 'ios', 'android'],
       payroll_link_revoked: ['portal', 'ios', 'android'],
       payroll_payslip_uploaded: ['portal'],
+      payroll_payslip_read: ['portal', 'ios', 'android'],
+      payroll_salary_expense_confirmed: ['portal', 'ios', 'android'],
+      payroll_payslip_ask_opened: ['portal', 'ios', 'android'],
       payroll_bulk_confirmed: ['portal'],
       payroll_payslip_shared: ['ios', 'android'],
       statement_confirm_undone: ['portal', 'ios', 'android'],

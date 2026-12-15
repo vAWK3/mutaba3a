@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { BAKERY, ClientBooksApi, LINA, RANA, STUDIO } from '../../support/clientBooksApi';
-import { BUSINESS, LEILA, PayrollApi, SAMER, employee } from '../../support/payrollApi';
+import { BUSINESS, LEILA, PayrollApi, SALARIES_CATEGORY, SAMER, employee } from '../../support/payrollApi';
 
 /**
  * MUT-995 (epic MUT-989, pick A): the owner's Employees on an in-memory API that answers the way MUT-992 to MUT-994's
@@ -250,5 +250,86 @@ test('An ended grant shows no Payroll', { tag: '@portal.payroll.accountant-ended
     const off = new ClientBooksApi({ clients: [RANA, LINA], features: [] });
     await off.open(page, `/client-books/${STUDIO}`);
     await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
+  });
+});
+
+/** MUT-1575 (ADR-628): the owner's payslip becomes a salary expense. The stub answers the read; the expense goes through POST /v1/expenses. */
+const PDF = { name: 'payslip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
+
+test('An owner files a payslip, its net pay becomes a salary expense and says how it was paid', { tag: '@portal.payroll.owner-payslip-salary' }, async ({ page, step }) => {
+  const month = deskMonth();
+  const api = new PayrollApi({ employees: [employee({ id: SAMER.id, firstName: 'Samer', lastName: 'Haddad', startOn: '2020-01-01', payslips: [] })] });
+  await api.open(page, `${EMPLOYEES}?employee=${SAMER.id}`);
+  const drawer = page.getByRole('dialog', { name: 'Samer Haddad' });
+
+  await step('The owner files a PDF and sees the read net pay', async () => {
+    await drawer.getByRole('radio', { name: 'Payslips' }).click();
+    await drawer.locator('input[type=file]').setInputFiles(PDF);
+    await expect(drawer.getByLabel('Net pay')).toHaveValue('7250.00');
+  });
+
+  await step('Cash and Confirm make one expense and link it', async () => {
+    await drawer.getByRole('button', { name: 'Cash' }).click();
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer.getByTestId(`payslip-${month}`)).toContainText('Paid');
+    const created = api.calls('POST', '/v1/expenses');
+    expect(created).toHaveLength(1);
+    expect(created[0]?.body).toMatchObject({ amount: '7250.00', currency: 'ILS', categoryId: SALARIES_CATEGORY, paidWith: 'CASH' });
+    expect(api.log.filter((c) => c.method === 'PUT' && c.path.endsWith('/expense'))).toHaveLength(1);
+    expect(api.expenses).toHaveLength(1);
+  });
+
+  await step('A read that found nothing leaves the amount to type; Later keeps the payslip filed', async () => {
+    const none = new PayrollApi({ employees: [employee({ id: SAMER.id, firstName: 'Samer', lastName: 'Haddad', startOn: '2020-01-01', payslips: [] })], reading: { status: 'NONE', netMinor: null, currency: 'ILS', readMonth: null, monthAgrees: null, employeeAgrees: null, candidates: [] } });
+    await none.open(page, `${EMPLOYEES}?employee=${SAMER.id}`);
+    const again = page.getByRole('dialog', { name: 'Samer Haddad' });
+    await again.getByRole('radio', { name: 'Payslips' }).click();
+    await again.locator('input[type=file]').setInputFiles(PDF);
+    await expect(again.getByLabel('Net pay')).toHaveValue('');
+    await again.getByRole('button', { name: 'Confirm' }).click();
+    await expect(again.getByText('Enter the amount')).toBeVisible();
+    expect(none.calls('POST', '/v1/expenses')).toHaveLength(0);
+    await again.getByRole('button', { name: 'Later' }).click();
+    await expect(again.getByTestId(`payslip-${month}`)).toBeVisible();
+    await expect(again.getByRole('button', { name: 'Add salary' })).toBeVisible();
+  });
+});
+
+test('A matching Salaries expense is attached instead of making a second one', { tag: '@portal.payroll.owner-payslip-attach' }, async ({ page, step }) => {
+  const reading = { status: 'READ', netMinor: '725000', currency: 'ILS', readMonth: null, monthAgrees: null, employeeAgrees: true, candidates: [{ expenseId: 'x0000000-0000-4000-8000-0000000000aa', occurredOn: '2026-11-28' }] };
+  const api = new PayrollApi({ employees: [employee({ id: SAMER.id, firstName: 'Samer', lastName: 'Haddad', startOn: '2020-01-01', payslips: [] })], reading });
+  await api.open(page, `${EMPLOYEES}?employee=${SAMER.id}`);
+  const drawer = page.getByRole('dialog', { name: 'Samer Haddad' });
+  await drawer.getByRole('radio', { name: 'Payslips' }).click();
+
+  await step('The match is offered and pre-chosen', async () => {
+    await drawer.locator('input[type=file]').setInputFiles(PDF);
+    await expect(drawer.getByRole('button', { name: /^Attach to/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Confirm links it and makes no expense', async () => {
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect.poll(() => api.log.filter((c) => c.method === 'PUT' && c.path.endsWith('/expense')).length).toBe(1);
+    expect(api.calls('POST', '/v1/expenses')).toHaveLength(0);
+  });
+});
+
+test('The accountant files the same way and the desk counts Paid', { tag: '@portal.payroll.accountant-payslip-paid' }, async ({ page, step }) => {
+  const { payroll, books, month } = accountantApis();
+  await payroll.routeStorage(page);
+
+  await step('The accountant files for Leila and confirms the salary with Cash', async () => {
+    await books.open(page, `/client-books/${STUDIO}?view=payroll&month=${month}&employee=${LEILA.id}`);
+    const drawer = page.getByRole('dialog', { name: 'Leila Nasser' });
+    await drawer.getByRole('radio', { name: 'Payslips' }).click();
+    await drawer.locator('input[type=file]').setInputFiles(PDF);
+    await drawer.getByRole('button', { name: 'Cash' }).click();
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer.getByTestId(`payslip-${month}`)).toContainText('Paid');
+  });
+
+  await step('The desk says how many are paid', async () => {
+    await books.open(page, '/client-books');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('link', { name: /2 of 2 · 1 paid/ })).toBeVisible();
   });
 });

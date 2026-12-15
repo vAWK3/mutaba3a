@@ -233,7 +233,7 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
 
       // Month status: employee started 2026-11-01, so October is not theirs; the live payslip counts in November.
       const status = await store.payroll.monthStatusOf([organization.id, randomUUID()], '2026-11', '2026-11-01', '2026-11-30');
-      expect([...status.entries()]).toEqual([[organization.id, { active: 1, withPayslip: 1 }]]);
+      expect([...status.entries()]).toEqual([[organization.id, { active: 1, withPayslip: 1, paid: 0 }]]);
       expect((await store.payroll.monthStatusOf([organization.id], '2026-10', '2026-10-01', '2026-10-31')).size).toBe(0);
       expect((await store.payroll.monthStatusOf([], '2026-11', '2026-11-01', '2026-11-30')).size).toBe(0);
 
@@ -242,7 +242,7 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await withdraw()).toBe(true);
       expect(await withdraw()).toBe(false);
       expect((await store.payroll.getPayslip(organization.id, second.id))?.withdrawnAt).toEqual(plus(4000));
-      expect((await store.payroll.monthStatusOf([organization.id], '2026-11', '2026-11-01', '2026-11-30')).get(organization.id)).toEqual({ active: 1, withPayslip: 0 });
+      expect((await store.payroll.monthStatusOf([organization.id], '2026-11', '2026-11-01', '2026-11-30')).get(organization.id)).toEqual({ active: 1, withPayslip: 0, paid: 0 });
       // A foreign profile reads nothing.
       expect(await store.payroll.getPayslip(randomUUID(), second.id)).toBeNull();
 
@@ -337,6 +337,75 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect((await store.audit.listByOrganization(org, 100)).filter((e) => e.action === 'payroll.employee.purged').map((e) => e.entityId)).toEqual([old.employee.id]);
       expect(await store.payroll.getEmployee(org, edge.employee.id)).not.toBeNull();
       expect(await store.payroll.listItems(org, later.employee.id)).not.toEqual([]);
+    });
+    it('a payslip proves a salary expense (MUT-1575): candidates, one live payslip per expense, replacement inherits, paid, desk, Needs receipt', async () => {
+      const store = await makeStore();
+      const { user, organization } = await owner(store);
+      const org = organization.id;
+      const e = await employee(store, org, user.id);
+      if (e.kind !== 'ok') throw new Error('create');
+      const salaries = await store.expenseCategories.create(org, { name: 'Salaries', color: null }, T0);
+      const rent = await store.expenseCategories.create(org, { name: 'Office Rent', color: null }, T0);
+      const expense = async (categoryId: string, occurredOn: string, amountMinor: bigint, over: { paidWith?: 'CASH' | null; currency?: string } = {}) =>
+        store.expenses.create({ organizationId: org, occurredOn: occurredOn as never, amountMinor, currency: over.currency ?? 'ILS', title: null, vendor: null, categoryId, customerId: null, projectId: null, notes: null, createdByUserId: user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, ...(over.paidWith ? { paidWith: over.paidWith } : {}) }, T0);
+      const slip = async (month: string, at: Date) => {
+        const id = randomUUID();
+        await store.payroll.startFile({ id, organizationId: org, employeeId: e.employee.id, kind: 'PAYSLIP', filename: 'slip.pdf', mimeType: 'application/pdf', sizeBytes: 100, storageKey: `org/${org}/payroll/${id}`, requestId: null, at });
+        const a = (action: string) => ({ ...audit(org, user.id, action), entityType: 'payslip', metadata: { month } });
+        const result = await store.payroll.completePayslip({ organizationId: org, employeeId: e.employee.id, month, fileId: id, generation: null, userId: user.id, at, uploaded: a('payroll.payslip.uploaded'), replaced: a('payroll.payslip.replaced') });
+        if (result.kind !== 'ok') throw new Error('slip');
+        return id;
+      };
+      const link = (payslipId: string, expenseId: string) => store.payroll.linkPayslipExpense({ organizationId: org, employeeId: e.employee.id, payslipId, expenseId, at: plus(10), audit: { ...audit(org, user.id, 'payroll.payslip.expense_linked'), entityType: 'payslip' } });
+
+      const mine = await expense(salaries.id, '2026-11-28', 725000n);
+      const nextMonth = await expense(salaries.id, '2026-12-03', 725000n);
+      await expense(salaries.id, '2026-11-28', 725001n);
+      await expense(salaries.id, '2026-11-28', 725000n, { currency: 'USD' });
+      await expense(rent.id, '2026-11-28', 725000n);
+      await expense(salaries.id, '2027-01-02', 725000n);
+      // Candidates: the Salaries category only, the same amount and currency, the payslip month or the next, oldest first.
+      expect((await store.payroll.salaryCandidates(org, { currency: 'ILS', amountMinor: 725000n, month: '2026-11' })).map((c) => c.id)).toEqual([mine.id, nextMonth.id]);
+      expect(await store.payroll.salaryCandidates(org, { currency: 'ILS', amountMinor: 1n, month: '2026-11' })).toEqual([]);
+      // R16's read: every Salaries expense in the range with no live payslip, newest first.
+      expect((await store.payroll.salariesWithoutPayslip(org, { from: '2026-11-01' as never, to: '2026-12-31' as never })).length).toBe(4);
+
+      const first = await slip('2026-11', plus(1000));
+      expect(await link(first, randomUUID())).toEqual({ kind: 'expense_not_found' });
+      expect(await link(randomUUID(), mine.id)).toEqual({ kind: 'not_found' });
+      const linked = await link(first, mine.id);
+      expect(linked).toMatchObject({ kind: 'ok', payslip: { id: first, expenseId: mine.id } });
+      // The same pair again changes nothing; another expense for this payslip, or this expense for another payslip, is refused.
+      expect(await link(first, mine.id)).toMatchObject({ kind: 'ok' });
+      expect(await link(first, nextMonth.id)).toEqual({ kind: 'linked_elsewhere' });
+      const october = await slip('2026-10', plus(2000));
+      expect(await link(october, mine.id)).toEqual({ kind: 'linked_elsewhere' });
+      // A proved expense is no candidate and no R16 row; the payslip view says unpaid, then paid.
+      expect((await store.payroll.salaryCandidates(org, { currency: 'ILS', amountMinor: 725000n, month: '2026-11' })).map((c) => c.id)).toEqual([nextMonth.id]);
+      expect((await store.payroll.salariesWithoutPayslip(org, { from: '2026-11-01' as never, to: '2026-12-31' as never })).map((c) => c.id)).not.toContain(mine.id);
+      expect((await store.payroll.listLivePayslips(org, e.employee.id)).find((r) => r.payslip.id === first)?.salary).toEqual({ expenseId: mine.id, paid: false });
+      const desk = async () => (await store.payroll.monthStatusOf([org], '2026-11', '2026-11-01' as never, '2026-11-30' as never)).get(org);
+      expect(await desk()).toEqual({ active: 1, withPayslip: 1, paid: 0 });
+      const paidAnswer = await store.expenses.setPaidWith(org, mine.id, 1, 'CASH', plus(20));
+      expect(paidAnswer.kind).toBe('updated');
+      expect((await store.payroll.listLivePayslips(org, e.employee.id)).find((r) => r.payslip.id === first)?.salary).toEqual({ expenseId: mine.id, paid: true });
+      expect(await desk()).toEqual({ active: 1, withPayslip: 1, paid: 1 });
+      // Needs receipt never lists an expense a live payslip proves.
+      expect(await store.expenses.needsReceiptIds(org, {})).not.toContain(mine.id);
+      expect(await store.expenses.needsReceiptIds(org, {})).toContain(nextMonth.id);
+
+      // A replacement proves the same expense; the earlier row gives the link up (one live payslip per expense).
+      const replacement = await slip('2026-11', plus(3000));
+      expect((await store.payroll.getPayslip(org, first))?.expenseId).toBeNull();
+      expect((await store.payroll.getPayslip(org, replacement))?.expenseId).toBe(mine.id);
+      // Withdrawn: the expense is asked about again.
+      expect(await store.payroll.withdrawPayslip({ organizationId: org, employeeId: e.employee.id, payslipId: replacement, at: plus(4000), audit: { ...audit(org, user.id, 'payroll.payslip.withdrawn'), entityType: 'payslip' } })).toBe(true);
+      expect((await store.payroll.salariesWithoutPayslip(org, { from: '2026-11-01' as never, to: '2026-12-31' as never })).map((c) => c.id)).toContain(mine.id);
+      // Another profile's expense never links.
+      const stranger = await owner(store);
+      const foreignSalaries = await store.expenseCategories.create(stranger.organization.id, { name: 'Salaries', color: null }, T0);
+      const foreign = await store.expenses.create({ organizationId: stranger.organization.id, occurredOn: '2026-11-28' as never, amountMinor: 725000n, currency: 'ILS', title: null, vendor: null, categoryId: foreignSalaries.id, customerId: null, projectId: null, notes: null, createdByUserId: stranger.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, T0);
+      expect(await link(october, foreign.id)).toEqual({ kind: 'expense_not_found' });
     });
   });
 }

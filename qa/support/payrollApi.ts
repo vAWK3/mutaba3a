@@ -32,7 +32,7 @@ export interface StubEmployee {
   endOn: string | null;
   items: StubItem[];
   linkExpiresAt: string | null;
-  payslips: Array<{ id: string; month: string; scanStatus: 'PENDING' | 'CLEAN' }>;
+  payslips: Array<{ id: string; month: string; scanStatus: 'PENDING' | 'CLEAN'; expenseId?: string }>;
 }
 
 const START_ITEMS: Array<[string, string, boolean]> = [
@@ -85,12 +85,25 @@ export interface PayrollOptions {
   /** The profile the owner opens: a business they own, by default. */
   profile?: Partial<StubProfile>;
   features?: string[];
+  /** MUT-1575: what the payslip read answers (default: net pay 7,250.00 for November 2026, no matching expense). */
+  reading?: Record<string, unknown>;
 }
+
+/** MUT-1575: an expense the stub holds: made by POST /v1/expenses, or seeded as the Salaries expense a payslip matches. */
+export interface StubExpense {
+  id: string;
+  amount: string;
+  occurredOn: string;
+  paidWith: string | null;
+}
+export const SALARIES_CATEGORY = 'c0000000-0000-4000-8000-0000000000a1';
 
 export class PayrollApi {
   readonly log: Logged[] = [];
   readonly uploads: Array<{ url: string; type: string | undefined }> = [];
   employees: StubEmployee[];
+  /** MUT-1575: the expenses created through the stub (and any seeded one). */
+  expenses: StubExpense[] = [];
   private token = 'k'.repeat(43);
   /** The payroll month the desk's status answers when none is asked: the accountant's own rule (previous month until the 15th). */
   deskMonth = '2026-11';
@@ -135,6 +148,11 @@ export class PayrollApi {
   private me(language: 'en' | 'ar' | 'he') {
     const me = meBody(this.profiles(), language);
     return json({ ...me, user: { ...me.user, features: this.options.features ?? ['payroll'] } });
+  }
+
+  private salaryOf(p: { expenseId?: string }) {
+    const expense = this.expenses.find((x) => x.id === p.expenseId);
+    return p.expenseId ? { expenseId: p.expenseId, paid: expense ? expense.paidWith !== null : false } : null;
   }
 
   private view(e: StubEmployee) {
@@ -193,7 +211,14 @@ export class PayrollApi {
     if (method === 'GET' && path === '/v1/clients/payroll/month-status') {
       const month = url.searchParams.get('month') ?? this.deskMonth;
       const active = this.employees.filter((e) => e.startOn <= `${month}-31` && (e.endOn === null || e.endOn >= `${month}-01`));
-      return json({ month, items: [{ profileId: this.clientId, active: active.length, withPayslip: active.filter((e) => e.payslips.some((p) => p.month === month)).length }] });
+      return json({ month, items: [{ profileId: this.clientId, active: active.length, withPayslip: active.filter((e) => e.payslips.some((p) => p.month === month)).length, paid: active.filter((e) => e.payslips.some((p) => p.month === month && this.salaryOf(p)?.paid)).length }] });
+    }
+    // MUT-1575: the Salaries category and the expense the salary step makes (the ordinary expense route, Idempotency-Key per payslip).
+    if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ id: SALARIES_CATEGORY, name: 'Salaries', color: null, archivedAt: null, version: 1, presetKey: 'salaries' }] });
+    if (method === 'POST' && path === '/v1/expenses') {
+      const created: StubExpense = { id: `x0000000-0000-4000-8000-${String(this.expenses.length + 1).padStart(12, '0')}`, amount: String(body?.amount), occurredOn: String(body?.occurredOn), paidWith: (body?.paidWith as string | undefined) ?? null };
+      this.expenses.push(created);
+      return json({ id: created.id, amountMinor: created.amount.replace('.', ''), currency: 'ILS', occurredOn: created.occurredOn, paidWith: created.paidWith }, 201);
     }
     const m = /^\/v1\/(?:profiles|clients)\/[^/]+\/payroll(.*)$/.exec(path);
     if (!m) return null;
@@ -250,7 +275,7 @@ export class PayrollApi {
       e.linkExpiresAt = null;
       return { status: 204, body: '' };
     }
-    if (tail === '/payslips' && method === 'GET') return json({ items: e.payslips.map((p) => ({ id: p.id, employeeId: e.id, month: p.month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: p.scanStatus, uploadedAt: '2026-11-05T10:00:00.000Z', uploadedByUserId: null })) });
+    if (tail === '/payslips' && method === 'GET') return json({ items: e.payslips.map((p) => ({ id: p.id, employeeId: e.id, month: p.month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: p.scanStatus, uploadedAt: '2026-11-05T10:00:00.000Z', salary: this.salaryOf(p), uploadedByUserId: null })) });
     const payslip = /^\/payslips\/([^/]+)\/download$/.exec(tail);
     if (tail === '/payslips' && method === 'POST') {
       const fileId = `f0000000-0000-4000-8000-${String(this.log.length).padStart(12, '0')}`;
@@ -260,7 +285,16 @@ export class PayrollApi {
     if (slipDone && method === 'POST') {
       const month = String(body?.month);
       e.payslips = [...e.payslips.filter((p) => p.month !== month), { id: slipDone[1], month, scanStatus: 'CLEAN' }];
-      return json({ id: slipDone[1], employeeId: e.id, month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: 'CLEAN', uploadedAt: new Date().toISOString(), uploadedByUserId: null });
+      return json({ id: slipDone[1], employeeId: e.id, month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: 'CLEAN', uploadedAt: new Date().toISOString(), uploadedByUserId: null, salary: null });
+    }
+    const slipRead = /^\/payslips\/([^/]+)\/read$/.exec(tail);
+    if (slipRead && method === 'POST') return json(this.options.reading ?? { status: 'READ', netMinor: '725000', currency: 'ILS', readMonth: '2026-11', monthAgrees: true, employeeAgrees: true, candidates: [] });
+    const slipLink = /^\/payslips\/([^/]+)\/expense$/.exec(tail);
+    if (slipLink && method === 'PUT') {
+      const slip = e.payslips.find((p) => p.id === slipLink[1]);
+      if (!slip) return error(404, 'NOT_FOUND');
+      slip.expenseId = String(body?.expenseId);
+      return json({ id: slip.id, employeeId: e.id, month: slip.month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: slip.scanStatus, uploadedAt: '2026-11-05T10:00:00.000Z', uploadedByUserId: null, salary: this.salaryOf(slip) });
     }
     const slipGone = /^\/payslips\/([^/]+)$/.exec(tail);
     if (slipGone && method === 'DELETE') {

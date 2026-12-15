@@ -6,10 +6,10 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;
 
 /** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15'] as const;
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -46,6 +46,8 @@ export type FindingAction =
   | 'OPEN_WRITTEN_OFF'
   /** R15 (MUT-1903): open the employee's Form 101 (the employee drawer's Form 101 part); nothing to apply here. */
   | 'OPEN_FORM_101'
+  /** R16 (MUT-1575): add the payslip for a Salaries expense (`expenseId`, `month`); the client opens the payslip filing; nothing to apply here. */
+  | 'ADD_PAYSLIP'
   /**
    * R8 (MUT-1364): one copy of a pair across two of the person's profiles goes; the person picks the side to keep
    * (`keepIn: here | other`). Args: `otherProfileId` and `thisReceiptId`/`otherReceiptId` or `thisExpenseId`/`otherExpenseId`.
@@ -223,6 +225,8 @@ export interface Snapshot {
   writtenOff: SnapWrittenOff[];
   /** MUT-1903 (R15, FORM_101 on): employees with no accepted Form 101 for the current tax year. Empty when off. */
   form101Missing?: SnapForm101Missing[];
+  /** MUT-1575 (R16, PAYROLL on): the live approved Salaries expenses in the window that no live payslip proves. Empty when off. */
+  salaryNoPayslipIds?: ReadonlySet<string>;
   /** MUT-1651 (ADR-497, D2): the ids Needs receipt lists in the R4 window (`expenses.needsReceiptIds`); R4 reads nothing else. Empty on a personal profile. */
   needsReceiptIds: ReadonlySet<string>;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */

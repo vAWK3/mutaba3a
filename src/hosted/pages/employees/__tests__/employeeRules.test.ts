@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, type Employee } from '../../../api/client';
 import {
   EMPTY_DRAFT,
+  candidatesFor,
+  minorToAmountText,
+  normalizeAmountText,
+  paidCount,
+  salaryExpenseDate,
+  salaryStart,
   createBodyOf,
   draftOf,
   draftProblems,
@@ -154,5 +160,50 @@ describe('the accountant\'s payroll month (MUT-996)', () => {
     expect(shiftMonth('2026-01', -1)).toBe('2025-12');
     expect(shiftMonth('2025-12', 1)).toBe('2026-01');
     expect(shiftMonth('2026-11', 0)).toBe('2026-11');
+  });
+});
+
+describe('MUT-1575: the salary step\'s rules', () => {
+  it('minor units become the plain decimal an amount field holds', () => {
+    expect(minorToAmountText('725000', 'ILS')).toBe('7250.00');
+    expect(minorToAmountText('5', 'ILS')).toBe('0.05');
+    expect(minorToAmountText('7250500', 'JOD')).toBe('7250.500');
+  });
+
+  it('typed amounts compare as one amount: separators, decimals, and what is not an amount', () => {
+    expect(normalizeAmountText('7,250', 'ILS')).toBe('7250.00');
+    expect(normalizeAmountText('7250.5', 'ILS')).toBe('7250.50');
+    expect(normalizeAmountText(' 7250.50 ', 'ILS')).toBe('7250.50');
+    expect(normalizeAmountText('7250.505', 'ILS')).toBe('');
+    expect(normalizeAmountText('abc', 'ILS')).toBe('');
+    expect(normalizeAmountText('', 'ILS')).toBe('');
+  });
+
+  it('the expense is dated the last day of the month, or today when the month has not ended', () => {
+    expect(salaryExpenseDate('2026-11', '2026-12-03')).toBe('2026-11-30');
+    expect(salaryExpenseDate('2026-02', '2026-12-03')).toBe('2026-02-28');
+    expect(salaryExpenseDate('2026-12', '2026-12-03')).toBe('2026-12-03');
+  });
+
+  it('starts from the read amount only when one figure was read, and from the first match', () => {
+    const base = { currency: 'ILS', candidates: [{ expenseId: 'e1', occurredOn: '2026-11-28' }], monthAgrees: true, employeeAgrees: true };
+    expect(salaryStart({ ...base, status: 'READ', netMinor: '725000' })).toEqual({ amount: '7250.00', attachTo: 'e1', check: false });
+    expect(salaryStart({ ...base, status: 'UNSURE', netMinor: null, candidates: [] })).toEqual({ amount: '', attachTo: null, check: false });
+    expect(salaryStart({ ...base, status: 'READ', netMinor: '1', monthAgrees: false, candidates: [] }).check).toBe(true);
+    expect(salaryStart(null)).toEqual({ amount: '', attachTo: null, check: false });
+  });
+
+  it('matches are offered only while the amount is the read one', () => {
+    const reading = { netMinor: '725000', currency: 'ILS', candidates: [{ expenseId: 'e1', occurredOn: '2026-11-28' }] };
+    expect(candidatesFor(reading, '7,250.00')).toHaveLength(1);
+    expect(candidatesFor(reading, '7250')).toHaveLength(1);
+    expect(candidatesFor(reading, '7300')).toEqual([]);
+    expect(candidatesFor({ ...reading, netMinor: null }, '7250')).toEqual([]);
+    expect(candidatesFor(null, '7250')).toEqual([]);
+  });
+
+  it('the desk\'s paid count is zero where the server sent none', () => {
+    expect(paidCount({ paid: 2 })).toBe(2);
+    expect(paidCount(undefined)).toBe(0);
   });
 });

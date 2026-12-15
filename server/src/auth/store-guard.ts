@@ -1132,6 +1132,10 @@ export const STORE_ACCESS: StoreAccess = {
     listLivePayslips: 'sessionOnly',
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
+    // MUT-1575 (ADR-628): the payslip-to-salary-expense link, its candidates and Books check R16's read.
+    linkPayslipExpense: 'sessionOnly',
+    salaryCandidates: 'sessionOnly',
+    salariesWithoutPayslip: 'sessionOnly',
     employeesByIdDigest: 'sessionOnly',
     // MUT-1147: the retention sweep is a job on the store beneath the guard (no person), refused under every guard.
     listPurgeable: 'operator',
