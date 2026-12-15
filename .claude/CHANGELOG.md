@@ -1,4 +1,10 @@
-## 2026-12-14 - MUT-2028 (server): an Owed recorded VAT included or Plus VAT; the tax invoice issued from it follows (ADR-571, epic MUT-2025)
+## 2026-12-15 - MUT-2028 (portal, profile default): the Owed VAT choice
+- Why: Basel's answer 2026-12-15: Before VAT is the first, default choice; hidden for exempt dealers; other businesses change the default in the profile's settings (replaces "remember the last choice").
+- Server: `organizations.owedPricesIncludeVat` (migration `20261214230000`), `PATCH /v1/profiles/{id}` `owedPricesIncludeVat`, `/v1/me` `income.owedVatDefault` from the profile + `income.owedVatRateBasisPoints`; `receivables.lastOwedVatModes` removed.
+- Portal: `IncomeCaptureDrawer` VAT included checkbox (the issue drawer's switch) with a live net + VAT = total line, `income_recorded.vat_mode`; `ProfileEditForm` select Before VAT / VAT included; `owedVatSplit` in `incomeForm.ts`. ar/en/he strings are Review Desk drafts (glossary S10).
+- Tests: routes-owed-vat-mode, owed-vat, store contract, IncomeCaptureDrawer, profileRules.
+
+## 2026-12-15 - MUT-2028 (server + portal): an Owed recorded VAT included or Before VAT, the default is the profile's (Basel 2026-12-15); the portal drawer and profile settings. Earlier server entry follows: an Owed recorded VAT included or Plus VAT; the tax invoice issued from it follows (ADR-571, epic MUT-2025)
 - Why: an Owed of $4,250 before VAT issued a $4,250 invoice (release QA). Server half; the portal choice waits for the glossary (MUT-2026) and D2, the phone is MUT-2033. API 1.443.0-mut2028, analytics 2.162.0 (renumber at merge), migration `20261214230000_mut2028_owed_vat_mode` (one nullable column).
 - `income/compose.ts`: `owedVatFields(amount, ctx)` VAT-aware, `owedIssueLine`, `owedVatDefaultOf` (D2 seam); `income/owed-vat.ts`: the profile's rate (`owedVatRateFrom`, exempt/personal/no dealer type → none) and `/v1/me`'s `owedVatDefault`; store `receivables.lastOwedVatModes`; `POST /v1/income` takes `pricesIncludeVat` (422 VAT_MODE_ON_RECEIVED on Received); documents-due's `requestFor` issues a Plus VAT Owed from its net; a 305 taking the Owed clears the mark; the VAT summary leaves a split Owed (and its credits) out of output VAT; records export carries the column.
 - Analytics: `income_recorded.vat_mode` (included | plus_vat), sent by the clients once their choice ships.

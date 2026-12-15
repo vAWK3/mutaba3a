@@ -1138,6 +1138,8 @@
       "kind": "النوع",
       "kindReceived": "مستلم",
       "kindOwed": "مستحق",
+      "vatIncluded": "شامل الضريبة",
+      "vatPreview": "{net} + {vat} ضريبة = {total}",
       "amount": "المبلغ",
       "amountPlaceholder": "0.00",
       "client": "الزبون",
@@ -1496,7 +1498,10 @@
         }
       },
       "shared": "مشترك مع {names}",
-      "billTermDays": "تُستحق الفواتير بعد (أيام)"
+      "billTermDays": "تُستحق الفواتير بعد (أيام)",
+      "owedVat": "المبلغ المُدخل",
+      "owedVatBefore": "قبل الضريبة",
+      "owedVatIncluded": "شامل الضريبة"
     },
     "usage": {
       "toggle": "مشاركة إحصاءات الاستخدام"

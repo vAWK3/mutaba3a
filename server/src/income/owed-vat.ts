@@ -26,9 +26,14 @@ export async function owedVatRateOf(store: Pick<LedgerStore, 'vatPeriods'>, orga
   return owedVatRateFrom(organization, view, postingDate);
 }
 
-/** MUT-2028: `owedVatDefault` for each of these profiles (GET /v1/me): the profile's setting, null where it charges no VAT. One read whatever their number. */
-export async function owedVatDefaultsOf(store: Pick<LedgerStore, 'vatPeriods'>, organizations: readonly (Profile & Pick<Organization, 'owedPricesIncludeVat'>)[], today: IsoDate): Promise<Map<string, boolean | null>> {
+/** MUT-2028: `owedVatDefault` and the rate for each of these profiles (GET /v1/me): the profile's setting, null where it charges no VAT. One read whatever their number. */
+export async function owedVatDefaultsOf(store: Pick<LedgerStore, 'vatPeriods'>, organizations: readonly (Profile & Pick<Organization, 'owedPricesIncludeVat'>)[], today: IsoDate): Promise<Map<string, { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null }>> {
   const ids = organizations.filter((o) => isBusinessProfile(o)).map((o) => o.id);
   const views = ids.length ? await store.vatPeriods.viewsOf(ids) : new Map<string, VatClientView>();
-  return new Map(organizations.map((o) => [o.id, owedVatDefaultOf(owedVatRateFrom(o, views.get(o.id), today) !== null, o.owedPricesIncludeVat === true)]));
+  return new Map(
+    organizations.map((o) => {
+      const rate = owedVatRateFrom(o, views.get(o.id), today);
+      return [o.id, { owedVatDefault: owedVatDefaultOf(rate !== null, o.owedPricesIncludeVat === true), owedVatRateBasisPoints: rate }];
+    }),
+  );
 }

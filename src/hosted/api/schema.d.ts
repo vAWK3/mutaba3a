@@ -63760,6 +63760,8 @@ export interface components {
             owedNeedsMatter: boolean;
             /** @description MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile's own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028. */
             owedVatDefault?: boolean | null;
+            /** @description MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028. */
+            owedVatRateBasisPoints?: number | null;
         };
         ProfileOwner: {
             /** Format: uuid */

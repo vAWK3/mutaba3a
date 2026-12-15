@@ -1598,6 +1598,7 @@ export const HostedProfileSchema = z
         /** MUT-712: Owed must name a matter (422 PROJECT_REQUIRED_FOR_OWED). `linked-or-none` (a Malafat firm): Received may name no client; a client it names must be Malafat-linked. */
         owedNeedsMatter: z.boolean(),
         owedVatDefault: z.boolean().nullable().optional().openapi({ description: 'MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile\'s own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don\'t ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028.' }),
+        owedVatRateBasisPoints: z.number().int().nullable().optional().openapi({ description: 'MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028.' }),
       })
       .openapi('IncomeCaptureRules'),
     /** MUT-120: true on the signed-in user's own personal profile (exactly one), false everywhere else. Clients read this, not writerOfRecord. */

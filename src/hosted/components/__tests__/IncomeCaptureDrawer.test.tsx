@@ -584,3 +584,45 @@ describe('IncomeCaptureDrawer renders the next step the server answers after a R
     expect(screen.queryByTestId('next-step')).toBeNull();
   });
 });
+
+describe('IncomeCaptureDrawer VAT choice (MUT-2028)', () => {
+  const withVat = (owedVatDefault: boolean | null) =>
+    profile({ ...BUSINESS, income: { received: true, owed: true, customer: 'optional', owedVatDefault, owedVatRateBasisPoints: owedVatDefault === null ? null : 1800 } });
+
+  it('starts on Before VAT, previews net, VAT and total, and sends the choice with vat_mode', async () => {
+    trackPortal.mockClear();
+    const posts = stub((r) => created(r.body));
+    const { user, onClose } = renderDrawer({ profile: withVat(false), defaultCustomerId: C1 });
+    const choice = screen.getByRole('checkbox', { name: 'VAT included' });
+    expect(choice).not.toBeChecked();
+    await user.type(screen.getByLabelText('Amount'), '1000');
+    expect(strip(screen.getByTestId('owed-vat-preview').textContent)).toBe('₪1,000.00 + ₪180.00 VAT = ₪1,180.00');
+    await user.click(choice);
+    expect(strip(screen.getByTestId('owed-vat-preview').textContent)).toBe('₪847.46 + ₪152.54 VAT = ₪1,000.00');
+    await user.click(choice);
+    await user.click(screen.getByRole('button', { name: 'Save income' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts[0].body).toMatchObject({ kind: 'owed', amount: '1000.00', pricesIncludeVat: false });
+    expect(trackPortal).toHaveBeenCalledWith('income_recorded', { currency: 'ILS', paid: false, vat_mode: 'plus_vat' });
+  });
+
+  it('opens on the profile setting when its owner chose VAT included', async () => {
+    const posts = stub((r) => created(r.body));
+    const { user, onClose } = renderDrawer({ profile: withVat(true), defaultCustomerId: C1 });
+    expect(screen.getByRole('checkbox', { name: 'VAT included' })).toBeChecked();
+    await user.type(screen.getByLabelText('Amount'), '1180');
+    await user.click(screen.getByRole('button', { name: 'Save income' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts[0].body).toMatchObject({ pricesIncludeVat: true });
+  });
+
+  it('is not shown, and nothing is sent, where the profile charges no VAT (exempt dealer, personal)', async () => {
+    const posts = stub((r) => created(r.body));
+    const { user, onClose } = renderDrawer({ profile: withVat(null), defaultCustomerId: C1 });
+    expect(screen.queryByRole('checkbox', { name: 'VAT included' })).toBeNull();
+    await user.type(screen.getByLabelText('Amount'), '100');
+    await user.click(screen.getByRole('button', { name: 'Save income' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts[0].body).not.toHaveProperty('pricesIncludeVat');
+  });
+});

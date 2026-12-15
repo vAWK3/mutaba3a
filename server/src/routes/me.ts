@@ -287,7 +287,7 @@ export async function buildMe(
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
-      ...withOwedVatDefault(hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap), owedVatDefaults.get(organization.id) ?? null),
+      ...withOwedVatDefault(hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap), owedVatDefaults.get(organization.id)),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
@@ -564,7 +564,7 @@ export async function twoFactorStateOf(store: LedgerStore, userId: string, issui
   return { enabled: state !== null, method: state?.method ?? null, recoveryCodesLeft: state ? recoveryCodesLeft : 0, requiredForIssuing };
 }
 
-/** MUT-2028: `income.owedVatDefault` on a /v1/me profile. */
-function withOwedVatDefault<P extends { income: object }>(profile: P, owedVatDefault: boolean | null): P {
-  return { ...profile, income: { ...profile.income, owedVatDefault } };
+/** MUT-2028: `income.owedVatDefault` and `income.owedVatRateBasisPoints` on a /v1/me profile. */
+function withOwedVatDefault<P extends { income: object }>(profile: P, vat: { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null } | undefined): P {
+  return { ...profile, income: { ...profile.income, owedVatDefault: vat?.owedVatDefault ?? null, owedVatRateBasisPoints: vat?.owedVatRateBasisPoints ?? null } };
 }

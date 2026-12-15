@@ -1108,6 +1108,8 @@
       "kind": "סוג",
       "kindReceived": "התקבל",
       "kindOwed": "חוב פתוח",
+      "vatIncluded": "כולל מע״מ",
+      "vatPreview": "{net} + {vat} מע״מ = {total}",
       "amount": "סכום",
       "amountPlaceholder": "0.00",
       "client": "לקוח",
@@ -1439,7 +1441,10 @@
         }
       },
       "shared": "משותף עם {names}",
-      "billTermDays": "חשבונות לתשלום אחרי (ימים)"
+      "billTermDays": "חשבונות לתשלום אחרי (ימים)",
+      "owedVat": "הסכום מוזן",
+      "owedVatBefore": "לפני מע״מ",
+      "owedVatIncluded": "כולל מע״מ"
     },
     "usage": {
       "toggle": "שיתוף נתוני שימוש"

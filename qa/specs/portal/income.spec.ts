@@ -1266,3 +1266,49 @@ test('Income is one page: Owed, Received, To issue and Documents are its views, 
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 });
+
+test('Owed on a profile that charges VAT: Before VAT first, the total shown as typed, the choice sent', { tag: '@portal.income.owed-vat-choice' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), owedVat: { owedVatDefault: false, owedVatRateBasisPoints: 1800 } }], clients: 2 });
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Add income, choose Owed and type 1,000', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByLabel('Amount').fill('1000');
+    await expect(drawer.getByRole('checkbox', { name: 'VAT included' })).not.toBeChecked();
+    await expect(drawer.getByTestId('owed-vat-preview')).toContainText('1,180.00');
+  });
+
+  await step('Tick VAT included, then untick it, and save', async () => {
+    await drawer.getByRole('checkbox', { name: 'VAT included' }).check();
+    await expect(drawer.getByTestId('owed-vat-preview')).toContainText('847.46');
+    await drawer.getByRole('checkbox', { name: 'VAT included' }).uncheck();
+    await pickClient(page, /^Client/, 'Client 1');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+  });
+
+  expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ kind: 'owed', amount: '1000.00', pricesIncludeVat: false });
+});
+
+test('Owed on an exempt dealer: no VAT choice is shown or sent', { tag: '@portal.income.owed-exempt-no-vat' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), owedVat: { owedVatDefault: null, owedVatRateBasisPoints: null } }], clients: 2 });
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Add income and choose Owed', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByLabel('Amount').fill('1000');
+    await expect(drawer.getByRole('checkbox', { name: 'VAT included' })).toHaveCount(0);
+  });
+
+  await step('Save', async () => {
+    await pickClient(page, /^Client/, 'Client 1');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+  });
+
+  expect(api.last('POST', /^\/v1\/income$/)?.body).not.toHaveProperty('pricesIncludeVat');
+});
