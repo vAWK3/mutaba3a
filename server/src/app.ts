@@ -552,13 +552,6 @@ export interface AppDependencies {
   /** MUT-980/981 (ACCOUNTANT_MESSAGES): accountant message templates, preview, sending, the client's messages and the dispatch job. Absent or false = every route answers 404. */
   accountantMessages?: boolean;
   /**
-   * MUT-1711 (ACCOUNTANT_THREADS, ADR-508): accountant-client conversations on the support thread model. On (with
-   * ACCOUNTANT_MESSAGES): the thread routes answer, /v1/me names `accountant_threads`, each send also lands in the client's
-   * thread, and the old client routes (/v1/me/accountant-messages*) answer from the threads in the same shape. Absent or
-   * false = every thread route answers 404 before auth and everything is exactly as before.
-   */
-  accountantThreads?: boolean;
-  /**
    * MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and numbering ranges are read and matched by
    * their office (their Business profile). Off or absent = by the accountant, exactly as before; both keys are written.
    */
@@ -903,7 +896,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
   // MUT-1711 (ADR-508): conversations ride the accountant messages' deliveries, so they need both switches.
-  const accountantThreadsOn = Boolean(deps.accountantThreads && deps.accountantMessages);
+  // MUT-1711 (ADR-508), MUT-1715: accountant-client conversations are on whenever accountant messages are (ACCOUNTANT_THREADS
+  // is read nowhere; its Terraform variable goes with MUT-1997): the thread routes answer, /v1/me names `accountant_threads`,
+  // a send writes only to the threads, and the old client routes answer from them.
+  const accountantThreadsOn = Boolean(deps.accountantMessages);
   const threadEvents = loggedThreadEvents(deps.logger);
   const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
@@ -1041,7 +1037,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_MESSAGE_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-981: sending, the client's messages and mutes, and the mail's mute doors (the dispatch job checks the flag itself).
     { endpoints: ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-1711 (ADR-508): accountant-client conversations (ACCOUNTANT_THREADS, and only with ACCOUNTANT_MESSAGES).
+    // MUT-1711 (ADR-508): accountant-client conversations (with ACCOUNTANT_MESSAGES, MUT-1715).
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS, ...PEOPLE_ENDPOINTS, ...PEOPLE_PARTNER_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
@@ -1261,7 +1257,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1952 (ADR-560): the accountant decides on an issue the Tax Authority holds; the Tax Authority's token is read and refreshed beneath the guard.
   const threadLimiters = { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) };
   const dispatchThreadsSoon = (now: Date) =>
-    void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threads: accountantThreadsOn, threadEvents, now }).catch((err) =>
+    void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threadEvents, now }).catch((err) =>
       deps.logger.error({ err, event: 'accountant_message_dispatch_failed' }, 'accountant message dispatch failed'),
     );
   app.route(
@@ -1290,11 +1286,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       ipLimiter: signInIpLimiter,
       enabled: deps.accountantMessages ?? false,
-      threads: accountantThreadsOn,
       threadEvents,
     }),
   );
-  // MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations; dark unless ACCOUNTANT_THREADS (and ACCOUNTANT_MESSAGES).
+  // MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations; dark unless ACCOUNTANT_MESSAGES (MUT-1715).
   app.route(
     '/',
     threadRoutes({

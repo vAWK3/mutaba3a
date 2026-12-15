@@ -11,8 +11,9 @@ import type {
   AccountantMessageRepository,
   AccountantMessageSendRecord,
   ClaimedAccountantMessageDelivery,
+  AccountantMessageSendRow,
   NewThreadDelivery,
-  ReceivedAccountantMessage,
+  UsageEventInput,
 } from './ports.js';
 import { ForeignKeyViolation } from './memory.js';
 import type { MemorySupport } from './memory-support.js';
@@ -21,6 +22,7 @@ interface SendRow extends AccountantMessageSendRecord {
   idempotencyKeyDigest: string;
 }
 
+/** MUT-1715: a per-owner row written before S5a (read only: a delivery still PENDING carries it; MUT-1997 removes). */
 interface MessageRow {
   id: string;
   sendId: string | null;
@@ -62,10 +64,14 @@ const within = (at: Date, from: Date, to: Date) => at.getTime() >= from.getTime(
  * MUT-981 (epic MUT-977): accountant messages in memory, one definition with the Postgres one (the shared contract
  * tests). Every method runs with no await between its reads and its writes, standing in for the transaction and the
  * accountant's lock; materialize checks the cap before it writes anything (the memory store has no rollback).
+ * MUT-1715: a send's messages are thread messages in the support store; `#legacy` holds only rows seeded as written
+ * before S5a (`seedLegacyForTests`), read by a PENDING delivery that names one.
  */
 export class MemoryAccountantMessages implements AccountantMessageRepository {
   readonly #sends = new Map<string, SendRow>();
-  readonly #messages = new Map<string, MessageRow>();
+  readonly #legacy = new Map<string, MessageRow>();
+  /** MUT-1715: the ACCOUNTANT_MESSAGE_TEST usage events recorded, per accountant (the daily test cap counts them). */
+  readonly #tests = new Map<string, Date[]>();
   readonly #deliveries = new Map<string, DeliveryRow>();
   readonly #mutes = new Map<string, AccountantMessageMuteRecord & { recipientUserId: string }>();
 
@@ -75,7 +81,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       personExists: (userId: string) => boolean;
       organizationExists: (organizationId: string) => boolean;
       /** MUT-1711: the threads the messages move onto, and the reader's language for a thread message's push and mail. */
-      support?: () => MemorySupport;
+      support: () => MemorySupport;
       personLocale?: (userId: string) => string | undefined;
     },
   ) {}
@@ -88,10 +94,21 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     this.#deliveries.set(MemoryAccountantMessages.#key(row.messageId, row.recipientUserId, row.channel), row);
   }
 
-  /** MUT-1711: a per-owner row's deliveries, wherever they point (their own id, or the thread message they became). */
-  #deliveriesOf(legacyMessageId: string): DeliveryRow[] {
+  /** MUT-1715: a thread message's deliveries, every reader's, in channel order. */
+  #deliveriesOf(messageId: string): DeliveryRow[] {
     const order: Record<string, number> = { APP: 0, PUSH: 1, EMAIL: 2, WHATSAPP: 3 };
-    return [...this.#deliveries.values()].filter((d) => d.legacyMessageId === legacyMessageId).sort((a, b) => (order[a.channel] ?? 9) - (order[b.channel] ?? 9));
+    return [...this.#deliveries.values()].filter((d) => d.messageId === messageId).sort((a, b) => a.recipientUserId.localeCompare(b.recipientUserId) || (order[a.channel] ?? 9) - (order[b.channel] ?? 9));
+  }
+
+  /** MUT-1715: the thread messages a send wrote, oldest first. */
+  async #messagesOf(sendId: string) {
+    const support = this.deps.support();
+    const rows = [];
+    for (const d of new Set([...this.#deliveries.values()].map((x) => x.messageId))) {
+      const row = await support.getConversationMessage(d);
+      if (row && row.message.sendId === sendId) rows.push(row);
+    }
+    return rows.sort((a, b) => a.message.createdAt.getTime() - b.message.createdAt.getTime() || a.message.id.localeCompare(b.message.id));
   }
 
   #liveSendsOf(accountantUserId: string): SendRow[] {
@@ -174,19 +191,27 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     return { items: page.map(copySend), nextAfter: more && page.length > 0 ? page.at(-1)!.id : null };
   };
 
-  rowsOf: AccountantMessageRepository['rowsOf'] = async (sendId) =>
-    [...this.#messages.values()]
-      .filter((m) => m.sendId === sendId)
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
-      .map((m) => ({
-        messageId: m.id,
-        organizationId: m.organizationId,
-        recipientUserId: m.recipientUserId,
-        locale: m.locale,
-        missingVars: [...m.missingVars],
-        readAt: m.readAt,
-        deliveries: this.#deliveriesOf(m.id).map((d): AccountantMessageDeliveryRecord => ({ channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, attempts: d.attempts, updatedAt: d.updatedAt })),
-      }));
+  rowsOf: AccountantMessageRepository['rowsOf'] = async (sendId) => {
+    const support = this.deps.support();
+    const rows: AccountantMessageSendRow[] = [];
+    for (const { message, thread } of await this.#messagesOf(sendId)) {
+      const deliveries = this.#deliveriesOf(message.id);
+      for (const recipientUserId of [...new Set(deliveries.map((d) => d.recipientUserId))].sort()) {
+        const seen = (await support.readsOf(recipientUserId, [thread.id])).get(thread.id);
+        const locale = this.deps.personLocale?.(recipientUserId);
+        rows.push({
+          messageId: message.id,
+          organizationId: thread.organizationId,
+          recipientUserId,
+          locale: locale === 'en' || locale === 'he' ? locale : 'ar',
+          missingVars: [],
+          readAt: seen && seen.getTime() >= message.createdAt.getTime() ? seen : null,
+          deliveries: deliveries.filter((d) => d.recipientUserId === recipientUserId).map((d): AccountantMessageDeliveryRecord => ({ channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, attempts: d.attempts, updatedAt: d.updatedAt })),
+        });
+      }
+    }
+    return rows;
+  };
 
   cancel: AccountantMessageRepository['cancel'] = async ({ accountantUserId, id, at }) => {
     const s = this.#sends.get(id);
@@ -213,13 +238,12 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     return due.map(copySend);
   };
 
-  createTest: AccountantMessageRepository['createTest'] = async ({ accountantUserId, message: m, dailyTests, dayFrom, dayTo, at }) => {
-    if (!this.deps.organizationExists(m.organizationId)) throw new ForeignKeyViolation('accountant_messages.organizationId');
-    if (!this.deps.personExists(m.recipientUserId)) throw new ForeignKeyViolation('accountant_messages.recipientUserId');
-    const testsToday = [...this.#messages.values()].filter((x) => x.sendId === null && x.accountantUserId === accountantUserId && x.recipientUserId === accountantUserId && within(x.createdAt, dayFrom, dayTo)).length;
+  recordTest: AccountantMessageRepository['recordTest'] = async ({ accountantUserId, event, dailyTests, dayFrom, dayTo }) => {
+    const mine = this.#tests.get(accountantUserId) ?? [];
+    const testsToday = mine.filter((at) => within(at, dayFrom, dayTo)).length;
     if (testsToday >= dailyTests) return { kind: 'daily_cap', testsToday };
-    this.#messages.set(m.id, { id: m.id, sendId: null, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, missingVars: [...m.missingVars], readAt: null, createdAt: at });
-    for (const d of m.deliveries) this.#setDelivery({ messageId: m.id, recipientUserId: m.recipientUserId, legacyMessageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
+    this.deps.usage.recordNow(event satisfies UsageEventInput, null);
+    this.#tests.set(accountantUserId, [...mine, event.occurredAt]);
     return { kind: 'created' };
   };
 
@@ -228,8 +252,8 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     if (!send || send.status !== 'SENDING') return { kind: 'not_sending' };
     if (send.materializedAt !== null) return { kind: 'already' };
     for (const m of messages) {
-      if (!this.deps.organizationExists(m.organizationId)) throw new ForeignKeyViolation('accountant_messages.organizationId');
-      if (!this.deps.personExists(m.recipientUserId)) throw new ForeignKeyViolation('accountant_messages.recipientUserId');
+      if (!this.deps.organizationExists(m.organizationId)) throw new ForeignKeyViolation('support_threads.organizationId');
+      for (const r of m.recipients) if (!this.deps.personExists(r.recipientUserId)) throw new ForeignKeyViolation('accountant_message_deliveries.recipientUserId');
     }
     const events = usage.organizationIds.map((organizationId) => usageEvent(usage.stamp, { kind: 'ACCOUNTANT_MESSAGE', detail: null, entityKey: `${sendId}:${organizationId}`, organizationId }, at));
     const counted = this.deps.usage.recordManyNow(events, usage.cap);
@@ -238,14 +262,23 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       send.failedReason = 'CAPPED';
       return { kind: 'capped', used: counted.used, cap: counted.cap };
     }
+    const support = this.deps.support();
+    let written = 0;
     let pending = 0;
     for (const m of messages) {
-      const taken = [...this.#messages.values()].some((o) => o.sendId === sendId && o.organizationId === m.organizationId && o.recipientUserId === m.recipientUserId);
-      if (taken) continue;
-      this.#messages.set(m.id, { id: m.id, sendId, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId: send.accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, missingVars: [...m.missingVars], readAt: null, createdAt: at });
-      for (const d of m.deliveries) {
-        if (d.status === 'PENDING') pending += 1;
-        this.#setDelivery({ messageId: m.id, recipientUserId: m.recipientUserId, legacyMessageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
+      const { thread } = await support.pairThread({ organizationId: m.organizationId, counterpartyUserId: send.accountantUserId, locale: m.locale, channel: 'web', at });
+      // One message per (send, thread): a re-run finds this send's message there and writes nothing twice.
+      const existing = (await support.accountantMessagesOf({ organizationIds: [m.organizationId], limit: 100_000, before: null })).find((r) => r.thread.id === thread.id && r.message.sendId === sendId);
+      const messageId =
+        existing?.message.id ??
+        (await support.appendConversationMessage({ threadId: thread.id, message: { authorKind: 'accountant', authorUserId: send.accountantUserId, kind: 'message', body: m.body, draftUsed: false, authorName: m.accountantName, sendId, createdAt: at }, writerUserId: null }))!.message.id;
+      if (!existing) written += 1;
+      for (const r of m.recipients) {
+        for (const d of r.deliveries) {
+          if (this.#deliveries.has(MemoryAccountantMessages.#key(messageId, r.recipientUserId, d.channel))) continue;
+          if (d.status === 'PENDING') pending += 1;
+          this.#setDelivery({ messageId, recipientUserId: r.recipientUserId, legacyMessageId: null, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
+        }
       }
     }
     send.materializedAt = at;
@@ -253,7 +286,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       send.status = 'SENT';
       send.sentAt = at;
     }
-    return { kind: 'materialized', messages: messages.length, pending };
+    return { kind: 'materialized', messages: written, pending };
   };
 
   claimDeliveries: AccountantMessageRepository['claimDeliveries'] = async ({ now, leaseUntil, limit }) => {
@@ -269,13 +302,14 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     const claimed: ClaimedAccountantMessageDelivery[] = [];
     for (const d of due) {
       const base = { messageId: d.messageId, recipientUserId: d.recipientUserId, channel: d.channel as ClaimedAccountantMessageDelivery['channel'], attempts: d.attempts, leaseUntil };
-      const m = d.legacyMessageId ? this.#messages.get(d.legacyMessageId) : undefined;
+      // MUT-1715: a delivery written before S5a and still PENDING carries the reader's own row (read only; MUT-1997 removes).
+      const m = d.legacyMessageId ? this.#legacy.get(d.legacyMessageId) : undefined;
       if (m) {
-        const moved = await this.deps.support?.().getConversationMessage(d.messageId);
+        const moved = await this.deps.support().getConversationMessage(d.messageId);
         claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, fromClient: false, threadId: moved?.thread.id ?? null });
         continue;
       }
-      const row = d.legacyMessageId ? null : await this.deps.support?.().getConversationMessage(d.messageId);
+      const row = d.legacyMessageId ? null : await this.deps.support().getConversationMessage(d.messageId);
       if (row) {
         const locale = this.deps.personLocale?.(d.recipientUserId);
         claimed.push({ ...base, contentId: row.message.id, sendId: row.message.sendId, organizationId: row.thread.organizationId, accountantUserId: row.message.authorUserId, accountantName: row.message.authorName ?? '', locale: locale === 'en' || locale === 'he' ? locale : 'ar', body: row.message.body, fromClient: row.message.authorKind === 'person', threadId: row.thread.id });
@@ -294,15 +328,16 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     d.providerRef = providerRef;
     d.leaseUntil = null;
     d.updatedAt = at;
-    const sendId = d.legacyMessageId ? (this.#messages.get(d.legacyMessageId)?.sendId ?? null) : ((await this.deps.support?.().getConversationMessage(messageId))?.message.sendId ?? null);
-    if (sendId) this.#closeIfDone(sendId, at);
+    // MUT-1715: the send through the thread message (a legacy row's delivery names its thread message too, since S1).
+    const sendId = (await this.deps.support().getConversationMessage(messageId))?.message.sendId ?? null;
+    if (sendId) await this.#closeIfDone(sendId, at);
     return true;
   };
 
-  #closeIfDone(sendId: string, at: Date): void {
+  async #closeIfDone(sendId: string, at: Date): Promise<void> {
     const send = this.#sends.get(sendId);
     if (!send || send.status !== 'SENDING' || send.materializedAt === null) return;
-    const open = [...this.#messages.values()].filter((m) => m.sendId === sendId).some((m) => this.#deliveriesOf(m.id).some((d) => d.status === 'PENDING'));
+    const open = (await this.#messagesOf(sendId)).some((r) => this.#deliveriesOf(r.message.id).some((d) => d.status === 'PENDING'));
     if (open) return;
     send.status = 'SENT';
     send.sentAt = at;
@@ -310,8 +345,8 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
 
   retry: AccountantMessageRepository['retry'] = async ({ accountantUserId, sendId, messageId, notBefore, at }) => {
     const send = this.#sends.get(sendId);
-    const m = this.#messages.get(messageId);
-    if (!send || send.accountantUserId !== accountantUserId || !m || m.sendId !== sendId) return 'not_found';
+    const m = await this.deps.support().getConversationMessage(messageId);
+    if (!send || send.accountantUserId !== accountantUserId || !m || m.message.sendId !== sendId) return 'not_found';
     const failed = this.#deliveriesOf(messageId).filter((d) => d.status === 'FAILED' && d.reason !== 'SUPPRESSED');
     if (failed.length === 0) return 'nothing_to_retry';
     for (const d of failed) {
@@ -328,32 +363,6 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     }
     return 'retried';
   };
-
-  #received(m: MessageRow): ReceivedAccountantMessage {
-    return { id: m.id, accountantUserId: m.accountantUserId, accountantName: m.accountantName, organizationId: m.organizationId, body: m.body, createdAt: m.createdAt, readAt: m.readAt };
-  }
-
-  listReceived: AccountantMessageRepository['listReceived'] = async ({ recipientUserId, limit, before }) =>
-    [...this.#messages.values()]
-      .filter((m) => m.recipientUserId === recipientUserId)
-      .filter((m) => !before || m.createdAt.getTime() < before.createdAt.getTime() || (m.createdAt.getTime() === before.createdAt.getTime() && m.id < before.id))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
-      .slice(0, limit)
-      .map((m) => this.#received(m));
-
-  getReceived: AccountantMessageRepository['getReceived'] = async (recipientUserId, id) => {
-    const m = this.#messages.get(id);
-    return m && m.recipientUserId === recipientUserId ? this.#received(m) : null;
-  };
-
-  markRead: AccountantMessageRepository['markRead'] = async ({ recipientUserId, id, at }) => {
-    const m = this.#messages.get(id);
-    if (!m || m.recipientUserId !== recipientUserId) return false;
-    m.readAt ??= at;
-    return true;
-  };
-
-  unreadCount: AccountantMessageRepository['unreadCount'] = async (recipientUserId) => [...this.#messages.values()].filter((m) => m.recipientUserId === recipientUserId && m.readAt === null).length;
 
   listMutes: AccountantMessageRepository['listMutes'] = async (recipientUserId) =>
     [...this.#mutes.values()]
@@ -398,20 +407,21 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     for (const [id, s] of this.#sends) {
       if (s.createdAt.getTime() < before.getTime() && s.status !== 'SCHEDULED' && s.status !== 'SENDING') {
         this.#sends.delete(id);
-        for (const m of this.#messages.values()) if (m.sendId === id) m.sendId = null;
+        for (const m of this.#legacy.values()) if (m.sendId === id) m.sendId = null;
         sends += 1;
       }
     }
     return { sends, deliveries };
   };
 
-  /** The account purge: the person's sends and mutes go, the messages they received go; messages they wrote keep their reader, without them. */
+  /** The account purge: the person's sends, tests and mutes go, the old rows they received go; rows they wrote keep their reader, without them. */
   forget(userId: string, deletedOrganizations: ReadonlySet<string>): void {
     for (const [id, s] of this.#sends) if (s.accountantUserId === userId) this.#sends.delete(id);
-    for (const m of this.#messages.values()) if (m.sendId !== null && !this.#sends.has(m.sendId)) m.sendId = null;
-    for (const [id, m] of this.#messages) {
+    this.#tests.delete(userId);
+    for (const m of this.#legacy.values()) if (m.sendId !== null && !this.#sends.has(m.sendId)) m.sendId = null;
+    for (const [id, m] of this.#legacy) {
       if (m.recipientUserId === userId || deletedOrganizations.has(m.organizationId)) {
-        this.#messages.delete(id);
+        this.#legacy.delete(id);
       } else if (m.accountantUserId === userId) {
         m.accountantUserId = null;
       }
@@ -422,66 +432,20 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     for (const [key, d] of this.#deliveries) if (d.recipientUserId === userId) this.#deliveries.delete(key);
   }
 
-  // ---- MUT-1711 (ADR-508): accountant threads; the backfill migration's function, in memory ----
+  // ---- MUT-1711 (ADR-508): accountant threads ----
 
-  toThreads: AccountantMessageRepository['toThreads'] = async ({ sendId }) => {
-    const support = this.deps.support?.();
-    if (!support) return 0;
-    const rows = [...this.#messages.values()].filter((m) => !(m.sendId === null && m.recipientUserId === m.accountantUserId) && (sendId === null || m.sendId === sendId));
-    const byCreated = (a: MessageRow, b: MessageRow) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    const groups = new Map<string, MessageRow[]>();
-    for (const m of rows) {
-      const key = `${m.sendId ?? m.id}:${m.organizationId}`;
-      groups.set(key, [...(groups.get(key) ?? []), m]);
-    }
-    let moved = 0;
-    const pairs = new Map<string, string>();
-    for (const group of groups.values()) {
-      group.sort(byCreated);
-      const survivor = group[0]!;
-      const pairKey = `${survivor.organizationId}:${survivor.accountantUserId ?? ''}`;
-      let threadId = pairs.get(pairKey);
-      if (!threadId) {
-        threadId = survivor.accountantUserId
-          ? (await support.pairThread({ organizationId: survivor.organizationId, counterpartyUserId: survivor.accountantUserId, locale: survivor.locale, channel: 'web', at: survivor.createdAt })).thread.id
-          : ((await support.listForProfile({ organizationId: survivor.organizationId, limit: 1000, after: null })).find((t) => t.kind === 'accountant' && t.counterpartyUserId === null) ??
-              (await support.createConversation({ kind: 'accountant', organizationId: survivor.organizationId, counterpartyUserId: null, locale: survivor.locale, channel: 'web', at: survivor.createdAt }))).id;
-        pairs.set(pairKey, threadId);
-      }
-      if (!(await support.getConversationMessage(survivor.id))) {
-        await support.appendConversationMessage({
-          threadId,
-          message: { id: survivor.id, authorKind: 'accountant', authorUserId: survivor.accountantUserId, kind: 'message', body: survivor.body, draftUsed: false, authorName: survivor.accountantName, sendId: survivor.sendId, createdAt: survivor.createdAt },
-          writerUserId: null,
-        });
-        moved += 1;
-      }
-      for (const sibling of group.slice(1)) {
-        for (const d of [...this.#deliveries.values()].filter((x) => x.messageId === sibling.id)) {
-          this.#deliveries.delete(MemoryAccountantMessages.#key(d.messageId, d.recipientUserId, d.channel));
-          this.#setDelivery({ ...d, messageId: survivor.id, legacyMessageId: d.legacyMessageId ?? sibling.id });
-        }
-      }
-    }
-    if (sendId === null) await this.#backfillReads(support, rows);
-    return moved;
-  };
+  /**
+   * MUT-1715, tests only: a per-owner row and its deliveries as a send wrote them before S5a and S1's backfill moved them
+   * (`messageId` = the thread message, `legacyMessageId` = the row). MUT-1997 removes it with the table.
+   */
+  seedLegacyForTests(row: Omit<MessageRow, 'readAt'>, threadMessageId: string, deliveries: readonly NewThreadDelivery[], at: Date): void {
+    this.#legacy.set(row.id, { ...row, readAt: null });
+    for (const d of deliveries) this.#setDelivery({ ...d, messageId: threadMessageId, legacyMessageId: row.id, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
+  }
 
-  /** Step 4 of the backfill: each owner seen up to just before their first unread row of the pair (all of it when none). */
-  async #backfillReads(support: MemorySupport, rows: readonly MessageRow[]): Promise<void> {
-    const byOwner = new Map<string, MessageRow[]>();
-    for (const m of rows) {
-      const key = `${m.organizationId}:${m.accountantUserId ?? ''}:${m.recipientUserId}`;
-      byOwner.set(key, [...(byOwner.get(key) ?? []), m]);
-    }
-    for (const list of byOwner.values()) {
-      const first = list[0]!;
-      const thread = (await support.listForProfile({ organizationId: first.organizationId, limit: 1000, after: null })).find((t) => t.kind === 'accountant' && t.counterpartyUserId === first.accountantUserId);
-      if (!thread || !this.deps.personExists(first.recipientUserId)) continue;
-      const unread = list.filter((m) => m.readAt === null).map((m) => m.createdAt.getTime());
-      const seenAt = unread.length > 0 ? new Date(Math.min(...unread) - 1) : new Date(Math.max(...list.map((m) => m.createdAt.getTime())));
-      await support.markRead({ threadId: thread.id, userId: first.recipientUserId, at: seenAt });
-    }
+  /** MUT-1715, tests only: the old per-owner rows (none is written any more). */
+  legacyRowCountForTests(): number {
+    return this.#legacy.size;
   }
 
   recordDeliveries: AccountantMessageRepository['recordDeliveries'] = async (rows, at) => {
@@ -498,7 +462,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     for (const d of this.#deliveries.values()) {
       if (d.recipientUserId !== recipientUserId || d.legacyMessageId !== null || (d.channel !== 'PUSH' && d.channel !== 'EMAIL')) continue;
       if (!(d.status === 'PENDING' || (d.status === 'SENT' && d.updatedAt.getTime() >= since.getTime()))) continue;
-      if ((await this.deps.support?.().getConversationMessage(d.messageId))?.thread.id === threadId) covered.add(d.channel);
+      if ((await this.deps.support().getConversationMessage(d.messageId))?.thread.id === threadId) covered.add(d.channel);
     }
     return covered;
   };
@@ -521,26 +485,6 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     this.#mutes.set(key, { recipientUserId, accountantUserId, source: 'BLOCK', blockedAt: at, createdAt: at });
   };
 
-  markReadUpTo: AccountantMessageRepository['markReadUpTo'] = async ({ recipientUserId, organizationId, accountantUserId, at }) => {
-    for (const m of this.#messages.values()) {
-      if (m.recipientUserId === recipientUserId && m.organizationId === organizationId && m.accountantUserId === accountantUserId && m.readAt === null && m.createdAt.getTime() <= at.getTime()) m.readAt = at;
-    }
-  };
-
-  listOwnTests: AccountantMessageRepository['listOwnTests'] = async ({ accountantUserId, limit, before }) =>
-    [...this.#messages.values()]
-      .filter((m) => m.sendId === null && m.accountantUserId === accountantUserId && m.recipientUserId === accountantUserId)
-      .filter((m) => !before || m.createdAt.getTime() < before.createdAt.getTime() || (m.createdAt.getTime() === before.createdAt.getTime() && m.id < before.id))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
-      .slice(0, limit)
-      .map((m) => this.#received(m));
-
-  threadMessageIdOf: AccountantMessageRepository['threadMessageIdOf'] = async (recipientUserId, legacyId) => {
-    const row = this.#messages.get(legacyId);
-    if (!row || row.recipientUserId !== recipientUserId) return null;
-    if (!row.sendId) return row.id;
-    const group = [...this.#messages.values()].filter((m) => m.sendId === row.sendId && m.organizationId === row.organizationId);
-    group.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return group[0]?.id ?? null;
-  };
+  threadMessageIdOf: AccountantMessageRepository['threadMessageIdOf'] = async (recipientUserId, legacyId) =>
+    [...this.#deliveries.values()].find((d) => d.recipientUserId === recipientUserId && d.legacyMessageId === legacyId)?.messageId ?? null;
 }

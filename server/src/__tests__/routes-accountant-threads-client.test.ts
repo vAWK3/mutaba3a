@@ -1,6 +1,5 @@
 import pino from 'pino';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetThreadCatchUpForTests } from '../accountant-messages/dispatch.js';
+import { describe, expect, it, vi } from 'vitest';
 import { FakePushSender } from '../push/fake-sender.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -24,13 +23,13 @@ interface Desk {
   book: string;
 }
 
-async function desk(over: { threads?: boolean; grant?: boolean } = {}): Promise<Desk> {
+async function desk(over: { messages?: boolean; grant?: boolean } = {}): Promise<Desk> {
   const store = new MemoryLedgerStore();
   const logs: string[] = [];
   const logger = pino({ level: 'info' }, { write: (line: string) => void logs.push(line) });
   const sender = new FakePushSender();
   const push = createPushService({ store, sender, logger });
-  const h = accountantHarness({ store, logger, push, accountantMessages: true, accountantThreads: over.threads ?? true });
+  const h = accountantHarness({ store, logger, push, accountantMessages: over.messages ?? true });
   const accountant = await person(h, { displayName: 'Hadi Khatib' });
   const owner = await person(h, { displayName: 'Nour' });
   const book = await businessOf(h, owner, 'Studio');
@@ -58,7 +57,6 @@ async function started(d: Desk): Promise<string> {
 const accountantPushes = (d: Desk) => d.sender.deliveries.filter((p) => p.token === 'acct-phone');
 const accountantMails = (d: Desk) => d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'client-message');
 
-beforeEach(() => resetThreadCatchUpForTests());
 
 describe('the client starts a conversation (AC1, AC2)', () => {
   it('an active grant with no messages is startable; POST opens it empty (201, then 200); the accountant sees the message unread', async () => {
@@ -101,8 +99,8 @@ describe('the client starts a conversation (AC1, AC2)', () => {
     expect((await start(d, grantId)).status).toBe(404);
   });
 
-  it('with ACCOUNTANT_THREADS off, POST /v1/threads answers 404', async () => {
-    const d = await desk({ threads: false });
+  it('with accountant messages off (MUT-1715: the conversations go with them), POST /v1/threads answers 404', async () => {
+    const d = await desk({ messages: false });
     expect((await start(d, '00000000-0000-4000-8000-000000000001')).status).toBe(404);
   });
 });
@@ -258,7 +256,7 @@ describe('Your data carries the conversations (AC4)', () => {
     expect(file.kind).toBe('mutaba3a-local-records');
     expect(file.conversations).toEqual([{ profileId: d.book, accountantName: null, messages: [expect.objectContaining({ from: 'client', mine: true, body: 'Hello' })] }]);
 
-    const off = await desk({ threads: false });
+    const off = await desk({ messages: false });
     const offFile = JSON.parse(await (await call(off, 'GET', '/v1/records-export', off.owner, undefined, { 'x-mutaba3a-profile': off.book })).text());
     expect(offFile.conversations).toBeUndefined();
   });

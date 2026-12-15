@@ -947,9 +947,8 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    // MUT-1711, MUT-1715: and accountant-client conversations, on with accountant messages, whose routes otherwise answer 404 first.
     accountantMessages: true,
-    // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
-    accountantThreads: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long'), form101: true },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.

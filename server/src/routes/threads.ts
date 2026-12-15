@@ -326,8 +326,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       responses: { 204: { description: 'Marked' }, 401: errorResponse('No valid session'), 404: errorResponse('Not found') },
     }),
     async (c) => {
-      const { thread, access } = await clientThread(c, c.req.valid('param').id);
-      await markThreadSeen(deps, thread, access, c.get('identity').user.id, c.get('now')());
+      const { thread } = await clientThread(c, c.req.valid('param').id);
+      await markThreadSeen(deps, thread, c.get('identity').user.id, c.get('now')());
       return c.body(null, 204);
     },
   );
@@ -566,8 +566,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { profileId, id } = c.req.valid('param');
-      const { thread, access } = await accountantThread(c, profileId, id);
-      await markThreadSeen(deps, thread, access, c.get('identity').user.id, c.get('now')());
+      const { thread } = await accountantThread(c, profileId, id);
+      await markThreadSeen(deps, thread, c.get('identity').user.id, c.get('now')());
       return c.body(null, 204);
     },
   );

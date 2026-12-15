@@ -382,7 +382,6 @@ const app = createApp({
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   vatDetailedReport: config.VAT_DETAILED_REPORT,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
-  accountantThreads: config.ACCOUNTANT_THREADS,
   accountantOffice: config.ACCOUNTANT_OFFICE,
   clientFees: config.CLIENT_FEES,
   accountantWrite: config.ACCOUNTANT_WRITE,

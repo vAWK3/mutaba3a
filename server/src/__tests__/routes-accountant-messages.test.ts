@@ -412,20 +412,26 @@ describe('send me a test (MUT-1189)', () => {
   const test = (d: Desk, body: Record<string, unknown>, who: Person = d.accountant) => call(d, 'POST', '/v1/clients/messages/test', who, body);
   const mails = (d: Desk, to: string) => d.h.transport.list({ to }).filter((m) => m.template === 'accountant-message');
 
-  it('fills the message for that client book and goes to the accountant only: app, and email without a phone', async () => {
+  it('fills the message for that client book and mails it to the accountant at once (no phone); stored nowhere but a usage event (MUT-1715)', async () => {
     const d = await desk(2);
     const res = await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
     expect(res.status).toBe(201);
     const out = await read(res);
-    expect(out).toMatchObject({ locale: expect.any(String), missing: [], channels: ['app', 'email'] });
-    await drain(d);
-    // In the accountant's own list, filled with the client's name; nobody else got anything.
-    const mine = await read(await call(d, 'GET', '/v1/me/accountant-messages', d.accountant));
-    expect(mine.items).toHaveLength(1);
-    expect(mine.items[0].body).toContain('Owner 0');
-    for (const o of d.owners) expect(await read(await call(d, 'GET', '/v1/me/accountant-messages', o))).toMatchObject({ items: [], unread: 0 });
-    expect(mails(d, d.accountant.email)).toHaveLength(1);
+    expect(out).toMatchObject({ locale: expect.any(String), missing: [], channels: ['email'] });
+    // Mailed before the answer, filled with the client's name; no dispatcher run needed, nobody else got anything.
+    const sent = mails(d, d.accountant.email);
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain('Owner 0');
     for (const o of d.owners) expect(mails(d, o.email)).toHaveLength(0);
+    // In no list: not the accountant's, not a client's, not a conversation.
+    expect(await read(await call(d, 'GET', '/v1/me/accountant-messages', d.accountant))).toMatchObject({ items: [], unread: 0 });
+    for (const o of d.owners) expect(await read(await call(d, 'GET', '/v1/me/accountant-messages', o))).toMatchObject({ items: [], unread: 0 });
+    expect(await d.store.support.accountantMessagesOf({ organizationIds: d.books, limit: 10, before: null })).toEqual([]);
+    expect(d.store.accountantMessages.legacyRowCountForTests()).toBe(0);
+    // Its record: one ACCOUNTANT_MESSAGE_TEST usage event, on no meter.
+    expect(d.store.usage.allEvents().filter((e) => e.kind === 'ACCOUNTANT_MESSAGE_TEST')).toMatchObject([{ subjectKey: `user:${d.accountant.userId}`, organizationId: d.books[0], entityKey: out.messageId }]);
+    await drain(d);
+    expect(mails(d, d.accountant.email)).toHaveLength(1);
     // Not a send: no send rows, no cap use.
     expect(await read(await call(d, 'GET', '/v1/clients/messages', d.accountant))).toMatchObject({ items: [] });
     const cap = (await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } })).cap;
@@ -438,8 +444,7 @@ describe('send me a test (MUT-1189)', () => {
     const tpl = await read(await call(d, 'POST', '/v1/clients/message-templates', d.accountant, { name: 'Receipts', bodies: { ar: 'مرحبا {{clientName}}', en: TEXT } }));
     const res = await test(d, { templateId: tpl.id, profileId: d.books[0], locale: 'ar' });
     expect(res.status).toBe(201);
-    expect(await read(res)).toMatchObject({ locale: 'ar', channels: ['app', 'push'] });
-    await drain(d);
+    expect(await read(res)).toMatchObject({ locale: 'ar', channels: ['push'] });
     expect(d.sender.deliveries).toHaveLength(1);
     expect(d.sender.deliveries[0]).toMatchObject({ token: 'tok-acc', data: { kind: 'accountant_message' } });
     expect(mails(d, d.accountant.email)).toHaveLength(0);
@@ -449,7 +454,6 @@ describe('send me a test (MUT-1189)', () => {
     const d = await desk(1);
     d.h.setNow(new Date('2026-11-06T20:00:00Z'));
     await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
-    await drain(d);
     expect(mails(d, d.accountant.email)).toHaveLength(1);
   });
 

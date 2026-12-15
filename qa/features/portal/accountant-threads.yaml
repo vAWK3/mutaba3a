@@ -15,7 +15,6 @@ paths:
   - src/hosted/pages/client-books/messages/MessagesTab.tsx
   - src/hosted/pages/client-books/ClientDrawer.tsx
   - src/hosted/pages/profile/ProfilePage.tsx
-  - src/hosted/pages/you/AccountantMessagesPage.tsx
 features:
   - id: reply-reaches-accountant
     title: A client's reply shows unread in the accountant's Conversations; opening it clears the dot

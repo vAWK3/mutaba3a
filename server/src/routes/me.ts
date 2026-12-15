@@ -216,7 +216,7 @@ export async function buildMe(
   chequesOn = false,
   /** MUT-1615 (DOCUMENT_LOOK_V2): `document_look` in features: the picker with a live PDF preview. */
   documentLookOn = false,
-  /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): `accountant_threads` in features, `accountantUnread`, and the unread count from the threads. */
+  /** MUT-1711 (ADR-508), MUT-1715: on with accountant messages: `accountant_threads` in features, `accountantUnread`, and the unread count from the threads. */
   accountantThreadsOn = false,
   /** MUT-1548 (ACCOUNTANT_OFFICE, ADR-512): `office` in Me, `accountantOffice` on each profile, and the desk lists the office's clients. */
   accountantOfficeOn = false,
@@ -312,9 +312,9 @@ export async function buildMe(
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
-    // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
-    // MUT-1711: from the threads while ACCOUNTANT_THREADS is on (one grouped count), with the per-profile counts.
-    accountantThreadsOn ? unreadFromThreads(store, user.id) : store.accountantMessages.unreadCount(user.id).then((total) => ({ total, byProfile: null })),
+    // MUT-981: unread messages from the person's accountants; none while the feature is off.
+    // MUT-1711, MUT-1715: from the threads only (one grouped count), with the per-profile counts.
+    accountantThreadsOn ? unreadFromThreads(store, user.id) : { total: 0, byProfile: null },
     // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
     store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
@@ -442,7 +442,7 @@ export async function buildMe(
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
     ...(unreadAccountantMessages.total > 0 ? { unreadAccountantMessages: unreadAccountantMessages.total } : {}),
-    // MUT-1711: per profile, the accountants' messages the person has not read; present only while ACCOUNTANT_THREADS is on.
+    // MUT-1711: per profile, the accountants' messages the person has not read; present only while accountant messages are on.
     ...(unreadAccountantMessages.byProfile ? { accountantUnread: unreadAccountantMessages.byProfile } : {}),
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),

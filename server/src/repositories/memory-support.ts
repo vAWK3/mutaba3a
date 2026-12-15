@@ -180,6 +180,8 @@ export class MemorySupport implements SupportRepository {
     for (const key of [...this.#reads.keys()]) if (key.endsWith(`:${userId}`)) this.#reads.delete(key);
     for (const t of this.#conversations.values()) if (t.counterpartyUserId === userId) t.counterpartyUserId = null;
     for (const f of this.#files.values()) if (f.uploadedByUserId === userId) f.uploadedByUserId = null;
+    // MUT-1715: a message they wrote stays without them (support_messages.authorUserId SET NULL).
+    for (const list of this.#messages.values()) for (const m of list) if (m.authorUserId === userId) m.authorUserId = null;
     for (const t of [...this.#threads.values()]) {
       if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
       this.#forgetThread(t.id);
