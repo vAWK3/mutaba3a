@@ -325,7 +325,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
     ]
   },
   {
-    "slug": "tax-tax invoice/receipt",
+    "slug": "tax-invoice-receipt",
     "languages": [
       "ar",
       "en",

@@ -127,7 +127,7 @@
   "citesRule": true,
   "related": [
     "tax-invoice",
-    "tax-tax invoice/receipt",
+    "tax-invoice-receipt",
     "receipt",
     "credit-note",
     "payment-request"

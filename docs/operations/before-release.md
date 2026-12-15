@@ -33,7 +33,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Before the next release (Stage 1)
 
 - [ ] **Merge-all 2026-12-15 (Basel: merged without QA, tickets labelled `qa-to-follow`).** API 1.453.0-mut1575 and later on mac-main; analytics contract 2.170.0. In order:
-  1. **Migrations** (additive; Prisma applies them by name): `20261214153000_mut1575_payslip_expense`, `20261214210000_mut1975_doc_type`, `20261214210100_mut1975_quotes`, `20261214210200_mut1975_quote_conversions` (the newest `issued_document_states` view), `20261214230000_mut2028_owed_vat_mode`, `20261215090000_mut2001_accountant_requests`.
+  1. **Migrations** (additive; Prisma applies them by name): `20261214153000_mut1575_payslip_expense`, `20261214210000_mut1975_doc_type`, `20261214210100_mut1975_quotes`, `20261214210200_mut1975_quote_conversions` (the newest `issued_document_states` view), `20261214230000_mut2028_owed_vat_mode`, `20261215090000_mut2001_accountant_requests`, `20261215200000_mut574_expense_allocation_check`.
   2. **Flags** from `server/.env.next-release-flags` into `production.tfvars`: `BUSINESS_TERMS`, `ACCOUNTANT_REQUESTS`, `ACCOUNTANT_REQUEST_NOTE_TO_THREAD` (all true). `ACCOUNTANT_THREADS` is already on. `PAYROLL` stays off (MUT-1575 ships dark). `QUOTES` stays off (step 4).
   3. **Books check** `ENGINE_VERSION` 7 (MUT-1575): every profile is re-checked once after the deploy.
   4. **Quotes (MUT-1975), three releases, in this order:** (a) this API with `QUOTES` off; (b) a phone build carrying MUT-1975, live in both stores; (c) raise the minimum phone build, then turn `QUOTES` on. Never (c) before (b). Quotes issue under IL pack 1.4.0 (MUT-2037's document names took 1.3.0).
