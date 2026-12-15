@@ -2,7 +2,7 @@
 - Why: Claude Design delivered the allocation number check icon (Basel picked A); the phone's More tile (MUT-1939) needs it, and the set stays byte-identical across both repos
 - `assets/icons/source/allocation-check.svg` (byte for byte), `npm run icons:generate` (100 icons), inventory row. No portal row uses it: the portal's ✦ menu has no allocation entry.
 - Files: `assets/icons/source/allocation-check.svg`, `src/components/icons/generated/{AllocationCheckIcon.tsx,index.ts}`, `.claude/designs/mut-335-icon-inventory.md`.
-=======
+
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
 - Status lines and inline notes on ~300 ADRs (old text kept; each note names the ADR or ruling that replaced it), "pending Basel" and stale "renumber at merge" notes closed by his rulings D1-D19 (2026-12-15).
