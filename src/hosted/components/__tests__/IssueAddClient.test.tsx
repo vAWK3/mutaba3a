@@ -170,6 +170,27 @@ describe('the no-allocation line (MUT-1966, MUT-1967)', () => {
     expect(trackPortal).toHaveBeenCalledWith('customer_saved', expect.objectContaining({ created: false, where: 'issue_panel', number_added: true, opened_from: 'allocation_line' }));
   });
 
+  it('once Add number saves, the preview is asked again and the line goes', async () => {
+    let numbered = false;
+    const { user } = portal({
+      preview: () => (numbered ? ok({ lines: [], totals: {}, allocation: null, allocationSkipped: null }) : skipped()),
+      routes: {
+        [`PATCH /v1/customers/${SAMI.id}`]: (r) => {
+          numbered = true;
+          return ok({ ...SAMI, ...(r.body as object), version: 3 });
+        },
+      },
+    });
+    const drawer = await open(user);
+    await user.type(drawer.getByLabelText('Client'), 'Sami');
+    await user.click(await drawer.findByRole('option', { name: /Sami Khoury/ }));
+    await lines(user, drawer);
+    await user.click(within(await screen.findByTestId('issue-allocation-skipped')).getByTestId('issue-allocation-add-number'));
+    await user.type(await screen.findByLabelText('ID or VAT file number'), '516123452');
+    await user.click(screen.getByTestId('issue-client-save'));
+    await waitFor(() => expect(screen.queryByTestId('issue-allocation-skipped')).toBeNull());
+  });
+
   it('a 409 CUSTOMER_TAX_ID_REQUIRED on Issue opens the client’s form on its number; the draft stays', async () => {
     const acme = { ...SAMI, id: 'c3333333-3333-4333-8333-333333333333', name: 'Acme Ltd', kind: 'BUSINESS' };
     const { user } = portal({

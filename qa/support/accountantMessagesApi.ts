@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect } from '@playwright/test';
 import { CURRENT_TERMS } from '../../server/src/legal';
 import { liveState, mailTo, QA_JOB_TOKEN, SIGNUP_PASSWORD } from './selfService';
@@ -11,7 +12,7 @@ import { liveState, mailTo, QA_JOB_TOKEN, SIGNUP_PASSWORD } from './selfService'
 const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 254) + 1).join('.')}`;
 const admin = () => ({ 'x-admin-token': liveState().adminToken, 'content-type': 'application/json' });
 
-/** Quiet hours (no push or mail 21:00 to 08:30 where the person is) would hold the mail: pick a zone that is mid-day now. */
+/** The person's own zone for their account. Quiet hours for these messages are Jerusalem's (rules.ts MESSAGE_TIMEZONE), so `releaseHeldDeliveries` stands for the morning. */
 const ZONES = ['Asia/Jerusalem', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Honolulu'];
 export function daytimeZone(now: Date = new Date()): string {
   const minutesIn = (zone: string) => {
@@ -92,7 +93,15 @@ export async function sendToAllClients(accountant: LivePerson, bodies: { en: str
   await runDispatch();
 }
 
+/** Quiet hours hold push and mail until 08:30 Jerusalem; the morning comes here: the held rows fall due, as the clock would make them. */
+export function releaseHeldDeliveries(): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE accountant_message_deliveries SET "notBefore" = now() - interval '1 minute' WHERE status = 'PENDING' AND "notBefore" IS NOT NULL`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
 export async function runDispatch(): Promise<void> {
+  releaseHeldDeliveries();
   const res = await fetch(`${liveState().origin}/jobs/v1/accountant-messages/dispatch`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN } });
   expect(res.status, 'the dispatch job').toBe(200);
 }
@@ -102,4 +111,6 @@ export async function clientWrites(client: LivePerson, profileId: string, body: 
   const { startable, threads } = await api<{ startable: Array<{ grantId: string }>; threads: Array<{ id: string }> }>(client, 'GET', `/v1/threads?profileId=${profileId}`);
   const threadId = threads[0]?.id ?? (await api<{ id: string }>(client, 'POST', '/v1/threads', { profileId, grantId: startable[0]!.grantId })).id;
   await api(client, 'POST', `/v1/threads/${threadId}/messages`, { body });
+  // The mail to the accountant goes out with the dispatch job, as the minute timer runs it.
+  await runDispatch();
 }
