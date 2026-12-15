@@ -8214,18 +8214,15 @@
     },
     "special": {
       "label": "תכונות מיוחדות",
-      "exchange": {
-        "name": "החלפת מטבע",
-        "sub": "רישום החלפת מטבע לפי שער הבנק"
-      },
-      "allocation": {
-        "name": "מספר הקצאה",
-        "sub": "בדיקה מול רשות המסים"
-      },
-      "groups": {
-        "name": "קבוצות",
-        "sub": "הוצאות של נסיעה או פרויקט במקום אחד"
-      }
+      "issueDocument": { "name": "הפקת מסמך" },
+      "invoice": { "name": "חשבונית" },
+      "chequeIn": { "name": "צ'ק נכנס" },
+      "chequeOut": { "name": "צ'ק יוצא" },
+      "expense": { "name": "הוצאה" },
+      "statement": { "name": "דף חשבון" },
+      "allocation": { "name": "מספר הקצאה" },
+      "exchange": { "name": "החלפת מטבע" },
+      "groups": { "name": "קבוצות" }
     },
     "support": {
       "team": "התמיכה של MTB3A",

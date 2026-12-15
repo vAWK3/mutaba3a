@@ -8066,18 +8066,15 @@
     },
     "special": {
       "label": "Special features",
-      "exchange": {
-        "name": "Currency exchange",
-        "sub": "Log a currency trade at the bank's rate"
-      },
-      "allocation": {
-        "name": "Allocation number",
-        "sub": "Check with the Tax Authority"
-      },
-      "groups": {
-        "name": "Groups",
-        "sub": "Keep a trip's or a project's spending together"
-      }
+      "issueDocument": { "name": "Issue a document" },
+      "invoice": { "name": "Invoice" },
+      "chequeIn": { "name": "Cheque in" },
+      "chequeOut": { "name": "Cheque out" },
+      "expense": { "name": "Expense" },
+      "statement": { "name": "Statement" },
+      "allocation": { "name": "Allocation number" },
+      "exchange": { "name": "Currency exchange" },
+      "groups": { "name": "Groups" }
     },
     "support": {
       "team": "MTB3A support",

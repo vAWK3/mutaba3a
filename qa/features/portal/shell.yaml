@@ -54,9 +54,32 @@ features:
       - Press ✦ again and choose Currency exchange
     expect:
       - The corner is a menu button; the URL gains ?special=1 and no /special page exists
-      - The menu lists Reports first (a name only), then Currency exchange and Groups, each with a name and one line
+      - The menu's rows are Reports first, then Currency exchange and Groups, each a name only (MUT-1935: under the Add tiles)
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
+  - id: special-quick-entries
+    title: "The ✦ corner's Add tiles: each opens its drawer; a personal profile has no Issue document, Invoice, Cheque in or Allocation number; the phone sheet has the same tiles (MUT-1935)"
+    tier: secondary
+    tickets: [MUT-1935]
+    paths:
+      - src/hosted/shell/quickEntries.ts
+      - src/hosted/shell/useQuickEntryFacts.ts
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/analytics/quickEntryAnalytics.ts
+      - src/hosted/components/IssueOffer.tsx
+    steps:
+      - On a business profile, press ✦ and Expense, then close the drawer
+      - Press ✦ and Cheque in, then ✦ and Cheque out
+      - Press ✦ and Issue a document on Expenses
+      - Open the personal profile's ✦ menu, then press Escape
+      - At 375 px in Arabic, open ✦
+    expect:
+      - The tiles sit three across above Reports, Currency exchange and Groups, in the phone's words
+      - Expense opens Record expense on Expenses and the menu is gone
+      - Cheque in opens New income on Received; Cheque out opens Record expense
+      - Issue a document opens its drawer over Expenses (the address keeps /expenses)
+      - The personal profile shows no Issue a document, Invoice, Cheque in or Allocation number, and nothing greyed; Escape returns focus to ✦
+      - At 375 px the menu is the bottom sheet with the same tiles, right to left, with no horizontal overflow
   - id: reports-in-more
     title: Reports is the first row of the ✦ More menu; its row is lit on the Glance and a second press returns (MUT-1661)
     tier: secondary

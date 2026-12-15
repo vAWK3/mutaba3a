@@ -8662,18 +8662,15 @@
     },
     "special": {
       "label": "ميزات خاصة",
-      "exchange": {
-        "name": "صرف العملات",
-        "sub": "سجّل صرف عملة بسعر البنك"
-      },
-      "allocation": {
-        "name": "رقم التخصيص",
-        "sub": "التحقق لدى سلطة الضرائب"
-      },
-      "groups": {
-        "name": "المجموعات",
-        "sub": "اجمع مصاريف رحلة أو مشروع في مكان واحد"
-      }
+      "issueDocument": { "name": "إصدار مستند" },
+      "invoice": { "name": "فاتورة" },
+      "chequeIn": { "name": "شيك وارد" },
+      "chequeOut": { "name": "شيك صادر" },
+      "expense": { "name": "مصروف" },
+      "statement": { "name": "كشف حساب" },
+      "allocation": { "name": "رقم التخصيص" },
+      "exchange": { "name": "صرف العملات" },
+      "groups": { "name": "المجموعات" }
     },
     "support": {
       "team": "دعم متابعة",

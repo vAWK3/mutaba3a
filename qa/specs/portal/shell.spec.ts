@@ -144,11 +144,8 @@ test('the ✦ More corner opens a menu with Reports, Currency exchange and Group
   });
 
   await step('Read the rows, then press Escape', async () => {
-    await expect(page.getByRole('menuitem')).toHaveText([
-      'Reports',
-      "Currency exchangeLog a currency trade at the bank's rate",
-      "GroupsKeep a trip's or a project's spending together",
-    ]);
+    // MUT-1935: the rows have a name only; the Add tiles sit above them (@portal.shell.special.quick-entries)
+    await expect(page.locator('.hp-special-row')).toHaveText(['Reports', 'Currency exchange', 'Groups']);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(corner).toBeFocused();

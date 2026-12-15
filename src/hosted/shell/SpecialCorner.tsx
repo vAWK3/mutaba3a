@@ -1,29 +1,45 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Link, useLocation } from '@tanstack/react-router';
-import { AllocationCheckIcon, ConvertIcon, InsightsIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { AllocationCheckIcon, ChequeIcon, ConvertIcon, FileIcon, InsightsIcon, ReceiptIcon, SpecialIcon, StatementIcon, TaxInvoiceIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
+import { startQuickEntry, useQuickEntryCompletion } from '../analytics/quickEntryAnalytics';
 import { useProfileDrawers } from './ProfileDrawers';
 import { backOf, sectionOf } from './youRoutes';
 import { useTaxAuthorityConnected } from '../data/allocationCheckQueries';
-import { specialItems, specialPath, specialSearch, type SpecialItem, type SpecialItemId } from './specialItems';
+import { omitShellOverlay } from '../data/filters';
+import { specialItems, specialPath, type SpecialItem, type SpecialItemId } from './specialItems';
+import { QUICK_ENTRY_TEXT, quickEntriesFor, quickEntryTarget, type QuickEntryId } from './quickEntries';
+import { useQuickEntryFacts } from './useQuickEntryFacts';
 
 /**
- * The ✦ More corner (MUT-1430, ADR-486; MUT-1661: Reports is its first row): a butter corner that opens a menu, never a page. Each row is a
- * link to a page that already has its own URL: an icon, a name and one line. The menu's state is the URL key `?special=1`
+ * The ✦ More corner (MUT-1430, ADR-486; MUT-1661: Reports is its first row): a butter corner that opens a menu, never a page.
+ * MUT-1935 (option A): the Add tiles, three across, start something (each opens its drawer); under them the rows, each a
+ * link to a page that already has its own URL: an icon and a name. The menu's state is the URL key `?special=1`
  * (Back closes it, as `?profiles=1` does the chip's sheet). A popover under the corner on a desktop, a bottom sheet on a
- * phone (one DOM, CSS decides). A menu: focus goes to the first row, the arrow keys walk the rows, Escape, Tab and a tap
- * outside close it and give focus back to the corner. Nothing renders when no row applies.
+ * phone (one DOM, CSS decides). A menu: focus goes to the first tile or row, the arrow keys walk them (left and right
+ * follow the reading direction), Escape, Tab and a tap outside close it and give focus back to the corner.
  */
 
 export const SPECIAL_CORNER_ID = 'hp-special';
 export const SPECIAL_MENU_ID = 'hp-special-menu';
 
-const ICONS = { insights: InsightsIcon, convert: ConvertIcon, allocation: AllocationCheckIcon, trip: TripIcon } as const;
+const ICONS = { insights: InsightsIcon, convert: ConvertIcon, trip: TripIcon } as const;
+
+/** The phone's tile icons (`quick_entry_block.dart`), from the generated set. */
+const ENTRY_ICONS: Record<QuickEntryId, typeof FileIcon> = {
+  issue_document: FileIcon,
+  invoice: TaxInvoiceIcon,
+  cheque_in: ChequeIcon,
+  cheque_out: ChequeIcon,
+  expense: ReceiptIcon,
+  statement: StatementIcon,
+  allocation_check: AllocationCheckIcon,
+};
 
 /** The contract's name for each row (`more_item_opened.item`). */
-const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', allocation: 'allocation_check', groups: 'groups' };
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', groups: 'groups' };
 
 /** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
 const GLANCE_PATH = '/reports';
@@ -41,6 +57,7 @@ export function SpecialCorner({ profile, first }: { profile: HostedProfile; firs
   const t = useT();
   const drawers = useProfileDrawers();
   const items = specialItems(profile);
+  useQuickEntryCompletion();
   if (items.length === 0) return null;
   const open = drawers.state.special === true;
   return (
@@ -68,7 +85,9 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
   const t = useT();
   const profileId = profile.id;
   const connected = useTaxAuthorityConnected(profile);
+  const entries = quickEntriesFor(useQuickEntryFacts(profile));
   const drawers = useProfileDrawers();
+  const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(cornerAnchor);
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -84,6 +103,16 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
     panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, []);
 
+  // A tile closes the menu and opens its drawer: over this page (Issue document), or on the page that owns it. The
+  // menu's history entry is replaced, so Back from the drawer returns to the page the menu was opened on.
+  const openEntry = (id: QuickEntryId) => {
+    trackMoreItemOpened(id);
+    startQuickEntry(id);
+    const target = quickEntryTarget(profileId, id, connected);
+    if ('overlay' in target) void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...omitShellOverlay(prev), issueDocument: true }), replace: true } as never);
+    else void navigate({ to: target.to, search: target.search, replace: true } as never);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
@@ -93,8 +122,9 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
     }
     const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     const at = rows.indexOf(document.activeElement as HTMLElement);
-    const target =
-      event.key === 'ArrowDown' ? (at + 1) % rows.length : event.key === 'ArrowUp' ? (at - 1 + rows.length) % rows.length : event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : -1;
+    const rtl = document.documentElement.dir === 'rtl';
+    const step = event.key === 'ArrowDown' || event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') ? 1 : event.key === 'ArrowUp' || event.key === (rtl ? 'ArrowRight' : 'ArrowLeft') ? -1 : 0;
+    const target = step !== 0 ? (at + step + rows.length) % rows.length : event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : -1;
     if (target === -1) return;
     event.preventDefault();
     rows[target].focus();
@@ -104,18 +134,32 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
     <div className="hp-sheet-layer">
       <div className="hp-sheet-scrim" onClick={dismiss} aria-hidden="true" />
       <div ref={panelRef} id={SPECIAL_MENU_ID} role="menu" aria-label={t('hosted.special.label')} className="hp-special-menu" style={anchor} onKeyDown={onKeyDown}>
+        {entries.length > 0 && (
+          <div className="hp-special-tiles">
+            {entries.map((id) => {
+              const Icon = ENTRY_ICONS[id];
+              return (
+                <button key={id} type="button" role="menuitem" className="hp-special-tile press" data-entry={id} onClick={() => openEntry(id)}>
+                  <span className="hp-special-row-icon" aria-hidden="true">
+                    <Icon size={20} />
+                  </span>
+                  <span className="hp-special-tile-name">{t(`hosted.special.${QUICK_ENTRY_TEXT[id]}.name`)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {items.map((item) => {
           const Icon = ICONS[item.icon];
           const reports = item.id === 'reports';
           // Reports: lit on the Glance and on a profile's own Reports address; pressed on the Glance it returns to where it came from
           const current = reports && (onGlance || sectionOf(pathname) === 'reports');
-          const to = reports && onGlance ? (backOf(backParam) ?? `/p/${profileId}`) : specialPath(profileId, item.id, connected);
-          const rowSearch = specialSearch(item.id, connected);
+          const to = reports && onGlance ? (backOf(backParam) ?? `/p/${profileId}`) : specialPath(profileId, item.id);
           return (
             <Link
               key={item.id}
               to={to}
-              {...(reports && !onGlance ? { search: { back: pathname } } : rowSearch ? { search: rowSearch } : {})}
+              {...(reports && !onGlance ? { search: { back: pathname } } : {})}
               role="menuitem"
               className="hp-special-row press"
               aria-current={current ? 'page' : undefined}
@@ -124,10 +168,7 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
               <span className="hp-special-row-icon" aria-hidden="true">
                 <Icon size={20} />
               </span>
-              <span className="hp-you-row-text">
-                <span className="hp-you-row-label">{reports ? t('hosted.reports.title') : t(`hosted.special.${item.id}.name`)}</span>
-                {!reports && <small>{t(`hosted.special.${item.id}.sub`)}</small>}
-              </span>
+              <span className="hp-you-row-label">{reports ? t('hosted.reports.title') : t(`hosted.special.${item.id}.name`)}</span>
             </Link>
           );
         })}

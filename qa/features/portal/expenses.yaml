@@ -675,7 +675,7 @@ features:
       - The drawer asks for the supplier and offers no bill or Keep as credit yet
       - Once the supplier is typed its bills are listed and Keep as credit is enabled
   - id: allocation-check-more
-    title: "The ✦ row Allocation number opens Check an allocation number: a typed number answers with the supplier, dealer number, date and amount, and Add as expense opens the new expense filled (MUT-574)"
+    title: "The ✦ Allocation number tile opens Check an allocation number: a typed number answers with the supplier, dealer number, date and amount, and Add as expense opens the new expense filled (MUT-574)"
     tier: secondary
     tickets: [MUT-574, MUT-1943]
     paths:
