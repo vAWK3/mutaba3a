@@ -1,3 +1,9 @@
+## 2026-12-15 - MUT-2076 (server): output VAT counts from the tax event, never from a transaction invoice (ADR-621, epic MUT-2025)
+- Why: Basel's ruling (2026-12-15): output VAT only from the tax invoice, or from the receipt when payment comes first. The VAT summary and the desk band counted a transaction invoice's Owed.
+- `summaries/output-vat.ts` (pure) + `summaries/vat-load.ts` (the one loader, so the VAT summary, its rows and the books band agree); `VatSources.outputRows`; `issuing.linkedDocuments` rows carry `documentDate` (memory + Postgres). An Owed with no document keeps its posting date.
+- Tests: `summaries/__tests__/output-vat.test.ts`, `__tests__/routes-output-vat.test.ts`; the two stale assertions in `routes-vat-summary.test.ts` now carry the MUT-2029 fields. OpenAPI descriptions only.
+- Files: `server/src/summaries/{output-vat,vat-load,vat-summary}.ts`, `routes/vat-summary.ts`, `repositories/{ports,memory,prisma}.ts`, `openapi/openapi.yaml`.
+
 ## 2026-12-15 - MUT-2071 (desk): Receivables follow the books; transaction-invoice money apart (ADR-620, epic MUT-2025)
 - Why: Basel's option A (2026-12-15): an accountant's Receivables start at the tax invoice.
 - Server: `GET /v1/summaries/books` (`summaries/books-balance.ts`, `books-balance-load.ts`); the VAT summary's loader moved to `summaries/vat-load.ts` and both read it. API 1.444.0-mut2071.

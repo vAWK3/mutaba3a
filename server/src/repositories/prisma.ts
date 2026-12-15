@@ -2476,7 +2476,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     linkedDocuments: async (organizationId, links) => {
-      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true } as const;
+      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true } as const;
       const viaLines = links.paymentIds.length ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
       const or = [
         ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),

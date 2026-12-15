@@ -113,8 +113,8 @@ describe('the VAT summary (MUT-313)', () => {
       closed: false,
       waitingApprovalCount: 1,
       currencies: [
-        { currency: 'ILS', outputVat: '170.00', inputVat: '25.50', difference: '144.50', unrecordedCount: 1 },
-        { currency: 'JOD', outputVat: '0.000', inputVat: '1.700', difference: '-1.700', unrecordedCount: 0 },
+        { currency: 'ILS', outputVat: '170.00', inputVat: '25.50', inputVatWithTaxInvoice: '0.00', inputVatWithoutTaxInvoice: '25.50', difference: '144.50', unrecordedCount: 1 },
+        { currency: 'JOD', outputVat: '0.000', inputVat: '1.700', inputVatWithTaxInvoice: '0.000', inputVatWithoutTaxInvoice: '1.700', difference: '-1.700', unrecordedCount: 0 },
       ],
     });
   });
@@ -147,7 +147,7 @@ describe('the VAT summary (MUT-313)', () => {
     expect(await credit(october!.id, '2026-10-20', 340n)).not.toBeNull();
     expect(await credit(november!.id, '2026-11-05', 900n)).not.toBeNull();
     const summary = await read(await h.app.request(`/v1/summaries/vat?${Q}`, { headers: lina.on() }));
-    expect(summary.currencies[0]).toEqual({ currency: 'ILS', outputVat: '166.60', inputVat: '25.50', difference: '141.10', unrecordedCount: 1 });
+    expect(summary.currencies[0]).toEqual({ currency: 'ILS', outputVat: '166.60', inputVat: '25.50', inputVatWithTaxInvoice: '0.00', inputVatWithoutTaxInvoice: '25.50', difference: '141.10', unrecordedCount: 1 });
     const rows = await read(await h.app.request(`/v1/summaries/vat/rows?${Q}&currency=ILS&side=output`, { headers: lina.on() }));
     expect(rows.items.map((r: Loose) => [r.kind, r.date, r.net, r.vat, r.gross])).toEqual([
       ['credit', '2026-10-20', '-20.00', '-3.40', '-23.40'],

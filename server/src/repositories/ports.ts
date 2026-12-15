@@ -8735,6 +8735,8 @@ export interface LinkedDocumentRow {
   shareReceivableId: string | null;
   originalId: string | null;
   paymentLineIds: string[];
+  /** MUT-2076: the date the document carries (a tax event's date). */
+  documentDate: IsoDate;
 }
 
 export interface IncomeContextRecord {

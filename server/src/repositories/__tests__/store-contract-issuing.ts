@@ -410,6 +410,7 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       // The invoice on the Owed, then one hop: the credit note on it (and the receipt when it names the invoice).
       expect(byOwed.map((d) => d.id)).toEqual(expect.arrayContaining([invoice.id, note.id]));
       expect(byOwed.find((d) => d.id === note.id)).toMatchObject({ docType: 'CREDIT_NOTE', originalId: invoice.id, paymentLineIds: [] });
+      expect(byOwed.find((d) => d.id === invoice.id)).toMatchObject({ documentDate: invoice.documentDate });
       const byPayment = await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [receipt.paymentId!], documentIds: [] });
       expect(byPayment.map((d) => d.id)).toContain(receipt.id);
       const later = split.paymentLines[1]!.paymentId!;
