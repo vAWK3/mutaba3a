@@ -337,10 +337,11 @@ export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;
-  as?: 'bill';
+  /** MUT-2070: `expense` is the person's choice to keep an expense where the review offered To pay (MUT-2029). */
+  as?: 'bill' | 'expense';
 }
 export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
-  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' ? ('bill' as const) : undefined });
+  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' || raw.as === 'expense' ? raw.as : undefined });
 
 /**
  * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`

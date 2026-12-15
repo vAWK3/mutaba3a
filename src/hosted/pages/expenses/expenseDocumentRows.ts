@@ -1,4 +1,5 @@
-import type { Bill, Currency, ExpenseListItem } from '../../api/client';
+import type { Bill, Currency, ExpenseListItem, WithoutBucketCurrency } from '../../api/client';
+import { decimalToMinorString, minorStringToDecimal } from '../../format/minor';
 import type { ExpenseDocState } from '../../data/filters';
 
 /**
@@ -99,4 +100,21 @@ export function bucketsShown(state: ExpenseDocState): boolean {
 /** A Needs receipt row offers To pay when a supplier tax invoice or a bill is filed to it: no proof of payment, a payable. */
 export function offersToPay(backing: ExpenseListItem['backing'] | undefined): boolean {
   return Boolean(backing?.documents.some((d) => d.kind === 'TAX_INVOICE' || d.kind === 'BILL'));
+}
+
+/**
+ * The Needs receipt bucket row's totals, per currency (ADR-004: never summed across them), over every expense waiting for a
+ * receipt: the most amount first. Minor units as BigInt, so a large total never passes through a float.
+ */
+export function needsBucketCurrencies(items: ReadonlyArray<Pick<ExpenseListItem, 'amount' | 'currency'>>): WithoutBucketCurrency[] {
+  const totals = new Map<Currency, { minor: bigint; count: number }>();
+  for (const item of items) {
+    const minor = decimalToMinorString(item.amount.replace(/^-/, ''), item.currency);
+    if (minor === null) continue;
+    const seen = totals.get(item.currency) ?? { minor: 0n, count: 0 };
+    totals.set(item.currency, { minor: seen.minor + BigInt(minor), count: seen.count + 1 });
+  }
+  return [...totals.entries()]
+    .sort((a, b) => (b[1].minor > a[1].minor ? 1 : b[1].minor < a[1].minor ? -1 : 0))
+    .map(([currency, { minor, count }]) => ({ currency, totalMinor: String(minor), total: minorStringToDecimal(String(minor), currency), count, categories: [] }));
 }

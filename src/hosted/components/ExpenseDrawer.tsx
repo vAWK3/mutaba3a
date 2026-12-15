@@ -104,6 +104,10 @@ export interface ExpenseDrawerProps {
   approvalOn?: boolean;
   /** MUT-1728: an accountant's office writing in a client's book: a closed month offers «Reopen {month}» (decision #8). */
   officeReopen?: boolean;
+  /** MUT-2070: the drawer opens on Not paid yet (Needs receipt's To pay), the saved expense becoming a bill. */
+  startUnpaid?: boolean;
+  /** MUT-2070: the expense became a bill (To pay offered on Needs receipt). */
+  onBilled?: () => void;
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -111,7 +115,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -205,6 +209,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     const dueDate = effectiveDueOn(unpaid.dueOn, values.occurredAt, termDays);
     try {
       await makeBill.mutateAsync({ expenseId: saved.id, dueDate, version: String(saved.version), idempotencyKey: attempt.keyFor({ makeBill: saved.id, dueDate }) });
+      onBilled?.();
       void trackPortal('expense_paid_answered', { answer: 'unpaid', source: 'manual' });
       showToast(t('hosted.paidHow.nowBill', { date: formatDay(dueDate, language) }), { tone: 'info' });
       return true;
@@ -213,6 +218,14 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       return false;
     }
   };
+
+  const startedUnpaid = useRef(false);
+  useEffect(() => {
+    if (startUnpaid && canUnpaid && !startedUnpaid.current) {
+      startedUnpaid.current = true;
+      unpaid.set(true);
+    }
+  }, [startUnpaid, canUnpaid, unpaid]);
 
   const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {

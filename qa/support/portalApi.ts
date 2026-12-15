@@ -281,6 +281,8 @@ export interface StubLibraryReceipt {
   profileId?: string;
   /** MUT-309: the bill it was filed on (B308-13). */
   billId?: string | null;
+  /** MUT-2029/2070: a business profile's scan read as a supplier bill or tax invoice with no proof of payment. */
+  suggest?: 'BILL' | null;
   /** MUT-1073: how it arrived; absent = upload. */
   source?: 'upload' | 'email';
   /** MUT-1332: the server made its thumbnail (served as a real 1×1 image at its own URL). */
@@ -4051,7 +4053,7 @@ export class FakeApi {
     const q = (key: string) => e.query.get(key) ?? undefined;
     // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
     if (id === 'needs-receipt' && e.method === 'GET') {
-      const items = this.expenses.filter((x) => x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY'));
+      const items = this.expenses.filter((x) => (x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY')) || (x as { backing?: { awaiting?: string } }).backing?.awaiting === 'NEEDS_RECEIPT');
       const groups = items.length > 0 ? [{ statementMonth: items[0]!.occurredOn.slice(0, 7), items: items.map(listed) }] : [];
       // MUT-1402: the server's real totals, per currency, beside the first page (`counts`).
       const byCurrency = [...items.reduce((m, x) => m.set(x.currency, (m.get(x.currency) ?? 0) + 1), new Map<string, number>())]

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
@@ -23,6 +23,12 @@ import type { Expense, ExpenseListItem, NeedsInvoiceItem } from '../../api/clien
 import { BillChip } from '../../components/documentFirst/ExpenseDocumentMark';
 import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
+import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
+import { offersToPay } from '../expenses/expenseDocumentRows';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { billsWritable } from '../../data/billRules';
+import { canAddClient } from '../../data/incomeAffordances';
+import { trackBillSuggestionActed } from '../../analytics/moneyLists';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
 import './statements.css';
@@ -77,6 +83,11 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const waiveMonth = useWaiveNeedsMonth(profile.id);
   const unwaive = useUnwaiveReceipts(profile.id);
   const tp = useTp();
+  // MUT-2070 (MUT-2029): a row with a supplier tax invoice or bill filed and no proof of payment offers To pay: the expense's
+  // own Not paid yet (make-bill), one tap, and the person chooses its due date.
+  const layoutC = useExpenseViewFacts().documents === true;
+  const canToPay = layoutC && billsWritable(profile, gateOpen) && online;
+  const [toPayId, setToPayId] = useState<string | null>(null);
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
 
   const onAttach = (expense: Expense, file: File) => {
@@ -161,6 +172,7 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
                       busy={attach.isPending || waive.isPending}
                       onAttach={(file) => onAttach(expense, file)}
                       onWaive={() => onWaive(expense)}
+                      {...(canToPay && offersToPay(expense.backing) ? { onToPay: () => setToPayId(expense.id) } : {})}
                     />
                   ))}
                 </ul>
@@ -179,11 +191,28 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
           </>
         )}
       </QueryView>
+      {toPayId && (
+        <ExpenseDrawer
+          key={toPayId}
+          profileId={profile.id}
+          timezone={profile.timezone}
+          mode="edit"
+          expenseId={toPayId}
+          startUnpaid
+          onBilled={() => trackBillSuggestionActed('to_pay', 'needs_receipt')}
+          onClose={() => setToPayId(null)}
+          onDeleted={() => setToPayId(null)}
+          canAddClient={canAddClient(profile, gateOpen)}
+          readOnly={!gateOpen}
+          firm={profile.business}
+          defaultCurrency={profile.defaultCurrency}
+        />
+      )}
     </>
   );
 }
 
-function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: ExpenseListItem; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
+function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive, onToPay }: { expense: ExpenseListItem; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void; onToPay?: () => void }) {
   const { t, language } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -205,6 +234,11 @@ function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expe
           <Button variant="secondary" size="sm" disabled={busy} onClick={onWaive}>
             {t('hosted.statements.needs.noReceipt')}
           </Button>
+          {onToPay && (
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onToPay} data-testid="needs-receipt-to-pay">
+              {t('hosted.expenseDocuments.toPay')}
+            </Button>
+          )}
           <input
             ref={input}
             type="file"

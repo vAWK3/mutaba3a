@@ -40,6 +40,7 @@ import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
+import { trackBillSuggestionActed } from '../../analytics/moneyLists';
 import { paidAnswerEvent, paidHowAsked } from '../../data/paidHow';
 import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
 import { checkExpenseCheque } from '../../components/cheques/chequeForm';
@@ -139,7 +140,13 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const filed = receipt.data.filingStatus === 'FILED';
   // MUT-309 (S7, D1): a firm profile that may write bills chooses Expense or Bill; `?as=bill` keeps the choice.
   const offerBill = billsVisible(profile, local) && billsWritable(profile, writable);
-  const asBill = offerBill && search.as === 'bill';
+  // MUT-2070 (MUT-2029): a scan read as a supplier bill or tax invoice with no proof of payment opens on Not paid yet; the person can switch back.
+  const suggestsBill = offerBill && receipt.data.suggest === 'BILL';
+  const asBill = offerBill && (search.as === 'bill' || (search.as === undefined && suggestsBill));
+  const backToExpense = () => {
+    if (suggestsBill) trackBillSuggestionActed('keep_expense', 'review');
+    setSearch({ ...search, as: suggestsBill ? 'expense' : undefined });
+  };
   return (
     <>
       {back}
@@ -188,15 +195,15 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   unpaid
                   unpaidOffered
                   showDue={false}
-                  onPaid={() => setSearch({ ...search, as: undefined })}
-                  onUnpaid={() => setSearch({ ...search, as: undefined })}
+                  onPaid={backToExpense}
+                  onUnpaid={backToExpense}
                   occurredOn=""
                   dueOn=""
                   onDue={() => undefined}
                 />
               )}
               {asBill ? (
-                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} />
+                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} {...(suggestsBill ? { onBilled: () => trackBillSuggestionActed('to_pay', 'review') } : {})} />
               ) : (
                 // MUT-1053/1054: a receipt the books check matched asks its question first; No opens this form.
                 <ReviewMatchGate key={receipt.data.id} profile={profile} receipt={receipt.data}>

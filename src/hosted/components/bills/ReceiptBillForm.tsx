@@ -27,7 +27,7 @@ import { ClosedMonthNotice } from '../ClosedMonthNotice';
  */
 const FORM_ID = 'hosted-receipt-bill-form';
 
-export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; receipt: ReceiptDetail }) {
+export function ReceiptBillForm({ profile, receipt, onBilled }: { profile: HostedProfile; receipt: ReceiptDetail; onBilled?: () => void }) {
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -78,6 +78,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
     try {
       const bill = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
+      onBilled?.();
       showToast(t('hosted.bills.receipt.saved'), {
         tone: 'info',
         action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses`, search: { view: 'bills', bill: bill.id } }) },

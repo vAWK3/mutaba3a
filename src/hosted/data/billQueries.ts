@@ -131,6 +131,8 @@ export function useMakeBill(profileId: string) {
       invalidateBills(queryClient, profileId);
       // The expense's receipts moved onto the bill.
       invalidateReceipts(queryClient, profileId);
+      // MUT-2070: a bill is no longer on Needs receipt.
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'needs-receipt') });
     },
   });
 }
