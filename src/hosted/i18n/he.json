@@ -3940,6 +3940,68 @@
       },
       "whatIs": "מה זה MTB3A?"
     },
+    "invites": {
+      "tab": "הזמנות",
+      "send": "הזמנת לקוח",
+      "filters": {
+        "all": "הכול",
+        "in": "ממתינות לך",
+        "out": "נשלחו"
+      },
+      "cols": {
+        "client": "לקוח",
+        "date": "תאריך",
+        "status": "סטטוס"
+      },
+      "dir": {
+        "in": "הזמין/ה אותך {date}",
+        "out": "נשלחה {date}"
+      },
+      "state": {
+        "pending": "ממתינה לתשובה",
+        "ends": "בתוקף עד {date}",
+        "accepted": "אושרה {date}",
+        "declined": "נדחתה",
+        "expired": "פג תוקף",
+        "coolOff": "שליחה חוזרת אחרי {date}"
+      },
+      "actions": {
+        "accept": "אישור",
+        "decline": "דחייה",
+        "cancel": "ביטול ההזמנה",
+        "again": "שליחה חוזרת",
+        "aria": "{action}: {name}"
+      },
+      "empty": "אין הזמנות",
+      "cancelled": "ההזמנה בוטלה",
+      "offline": "אין חיבור",
+      "form": {
+        "note": "הודעה (אופציונלי)",
+        "submit": "שליחה",
+        "sending": "שולחים…",
+        "own": "זו הכתובת שלכם.",
+        "pending": "יש לכם הזמנה ממתינה לכתובת הזו"
+      },
+      "sentTo": "נשלחה אל {email}",
+      "errors": {
+        "limitedUntil": "הגעתם למגבלת ההזמנות. אפשר שוב אחרי {date}."
+      },
+      "request": {
+        "title": "בקשת חיבור מ{name}",
+        "profiles": "פרופילים",
+        "shared": "משותף",
+        "full": "מלא",
+        "view": "הצגה",
+        "sharedWith": "«{profile}» משותף עם {name}",
+        "sharedWithMany": {
+          "one": "{count} פרופיל משותף עם {name}",
+          "two": "{count} פרופילים משותפים עם {name}",
+          "other": "{count} פרופילים משותפים עם {name}"
+        },
+        "declined": "הבקשה נדחתה",
+        "gone": "הבקשה הסתיימה"
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "חשבוניות עצורות",

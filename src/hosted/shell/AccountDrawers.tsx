@@ -19,6 +19,7 @@ import { GuideDrawer } from '../components/GuideDrawer';
 import type { HelpFeature } from '../../content/guides/features';
 import { HelpDrawer } from '../help/HelpDrawer';
 import { SupportDrawers } from '../support/SupportDrawers';
+import { AcceptRequestDrawer } from '../pages/home/AcceptRequestDrawer';
 import { useSignedOutSupport } from '../support/useSignedOutSupport';
 
 /**
@@ -71,6 +72,8 @@ export function useAccountDrawers() {
     openHelp: (feature: HelpFeature) => go({ help: feature }, false),
     /** MUT-1243: a guide from Help's list: both keys, so the guide's back (and Esc, and Done) return to Help. */
     openGuideFromHelp: (id: string, feature: HelpFeature) => go({ help: feature, guide: id }, false),
+    /** MUT-2002: an accountant's connection request in its accept drawer (`?request=<id>`), over the current page (the Home card, a push, the mail). */
+    openRequest: (id: string) => go({ request: id }, false),
     /** MUT-415: the review after a password change, in Change password's place (Back doesn't reopen the form). */
     reviewPasskeys: () => go({ passkeys: true, review: 'password' }, true),
     close: () => go({}, true),
@@ -90,6 +93,8 @@ export function AccountDrawers() {
   // MUT-1243: a guide opened from Help goes back to Help (its history entry), not to the page.
   if (drawers.state.guide) return <GuideDrawer key={drawers.state.guide} id={drawers.state.guide} onClose={drawers.state.help ? () => router.history.back() : drawers.close} />;
   if (drawers.state.help) return <HelpDrawer key={drawers.state.help} feature={drawers.state.help} onClose={drawers.close} />;
+  // MUT-2002 (MUT-1425 R2): a person's, over any page; the drawer says so when the request has ended.
+  if (drawers.state.request && !local) return <AcceptRequestDrawer key={drawers.state.request} id={drawers.state.request} onClose={drawers.close} />;
   if (drawers.state.changePassword && !local) return <ChangePasswordDrawer onClose={drawers.close} onReviewPasskeys={drawers.reviewPasskeys} />;
   if (drawers.state.yourData) return local ? <YourDataDrawer onClose={drawers.close} /> : <HostedYourDataDrawer onClose={drawers.close} />;
   // MUT-333: an account's, never this device's; Download my records opens Your data in its place.

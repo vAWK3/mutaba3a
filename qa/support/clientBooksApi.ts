@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
+import type { RequestsStub } from './requestsStub';
 import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
@@ -222,6 +223,8 @@ export interface ClientBooksOptions {
   messages?: MessagesStub;
   /** MUT-1712: the conversation routes (qa/support/conversationsStub.ts); pair with `features: ['accountant_threads']` and `businessProfile`. */
   conversations?: ConversationsStub;
+  /** MUT-2002: the accountant-request routes (qa/support/requestsStub.ts); pair with `features: ['accountant_requests']`. Absent = the switch is off and they answer 404. */
+  requests?: RequestsStub;
   /** MUT-1712: the person's own profile is a Business one (the conversation door never shows on a Personal profile). */
   businessProfile?: boolean;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
@@ -382,6 +385,10 @@ export class ClientBooksApi {
     if (key === 'POST /v1/sessions') {
       this.signedIn = true;
       return json(this.me(language));
+    }
+    // MUT-2002: accountant client requests (the desk's Invites, the client's accept); 404 while no stub is mounted (ACCOUNTANT_REQUESTS off)
+    if (path.startsWith('/v1/clients/requests') || path.startsWith('/v1/clients/invites/') || path.startsWith('/v1/me/accountant-requests') || (this.options.requests && /^\/v1\/profiles\/[\w-]+\/accountants$/.test(path))) {
+      return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
     if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {
