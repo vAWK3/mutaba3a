@@ -92,18 +92,18 @@ describe('bill drawers on 409 PERIOD_CLOSED (MUT-1196)', () => {
     route({ 'POST /v1/bills': closed });
     const user = userEvent.setup();
     wrap(<NewBillDrawer profile={PROFILE} onClose={vi.fn()} onCreated={vi.fn()} />);
-    await user.type(await screen.findByLabelText(/^Vendor \*/), 'Acme');
+    await user.type(await screen.findByLabelText(/^Supplier \*/), 'Acme');
     await user.type(screen.getByLabelText(/^Amount/), '100');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     await expectNotice();
-    expect((screen.getByLabelText(/^Vendor \*/) as HTMLInputElement).value).toBe('Acme');
+    expect((screen.getByLabelText(/^Supplier \*/) as HTMLInputElement).value).toBe('Acme');
   });
 
   it('edit', async () => {
     route({ 'GET /v1/bills/bill-1': () => ok(bill()), 'PATCH /v1/bills/bill-1': closed });
     const user = userEvent.setup();
     wrap(drawer('edit'));
-    const vendor = await screen.findByLabelText(/^Vendor \*/);
+    const vendor = await screen.findByLabelText(/^Supplier \*/);
     await user.clear(vendor);
     await user.type(vendor, 'Acme Ltd');
     await user.click(screen.getByRole('button', { name: 'Save' }));

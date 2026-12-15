@@ -72,7 +72,7 @@ function renderDrawer() {
 const chip = (name: RegExp) => screen.findByRole('button', { name });
 const amount = () => screen.getByPlaceholderText('0.00') as HTMLInputElement;
 const currency = () => screen.getByLabelText(/^Currency/) as HTMLSelectElement;
-const vendorInput = () => screen.getByLabelText('Vendor') as HTMLInputElement;
+const vendorInput = () => screen.getByLabelText('Supplier') as HTMLInputElement;
 const categorySelect = () => screen.getByLabelText(/^Category/) as HTMLSelectElement;
 
 describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
@@ -144,7 +144,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
   it('shows no chips when the ranking takes longer than 800 ms, and none later', async () => {
     vendorAnswer = () => new Promise((resolve) => setTimeout(() => resolve(ok({ items: [AROMA], ranking: 'context' })), 1000));
     renderDrawer();
-    await screen.findByLabelText('Vendor');
+    await screen.findByLabelText('Supplier');
     await new Promise((resolve) => setTimeout(resolve, 1300));
     expect(screen.queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument();
     expect(trackPortal).not.toHaveBeenCalledWith('suggestion_shown', expect.anything());
@@ -153,7 +153,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
   it('shows no chips when the request fails', async () => {
     vendorAnswer = () => ok({ error: { code: 'X', message: 'x', details: null, requestId: 'r' } }, 500);
     renderDrawer();
-    await screen.findByLabelText('Vendor');
+    await screen.findByLabelText('Supplier');
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(screen.queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument();
   });

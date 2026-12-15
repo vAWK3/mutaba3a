@@ -34,7 +34,7 @@ export interface Logged {
 }
 
 export interface InvoicesOptions {
-  /** `sample`: the ux.md nine (attach, invoice-receipt attach, new client, three walk-ins, a Z report, a duplicate, a bill). */
+  /** `sample`: the ux.md nine (attach, tax invoice/receipt attach, new client, three walk-ins, a Z report, a duplicate, a bill). */
   seed?: 'sample' | 'empty' | 'registered';
   /** The inbox off for this person (no feature, the counts 404). */
   off?: boolean;

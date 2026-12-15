@@ -38,7 +38,13 @@ function langRegex(lang, phrase) {
   const body = noMarks(phrase).trim().split(/\s+/).map(escapeRe).join('\\s+');
   if (lang === 'he') return wordRegex(phrase);
   if (lang === 'ar') return new RegExp(`(?<![${AR}])(?:[وفبلك]?(?:ال)?)${body.replace(/^ال/u, '(?:ال)?')}(?![${AR}])`, 'u');
-  return new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'iu');
+  return new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, /^(No|Needs) /u.test(phrase) ? 'u' : 'iu');
+}
+
+/** Arabic noun+adjective term in its definite form (إشعار دائن -> الإشعار الدائن), a correct use of the chosen wording. */
+function definiteForm(phrase) {
+  const words = noMarks(phrase).trim().split(/\s+/);
+  return words.length === 2 ? words.map((w) => (w.startsWith('ال') ? w : `ال${w}`)).join(' ') : null;
 }
 
 /** What a replaced or avoided entry names, minus a context note "(as a role)". A noted entry depends on context, so the lint skips it. */
@@ -59,7 +65,7 @@ export function loadGlossary(file = path.join(ROOT, 'docs/i18n/glossary.json')) 
         for (const raw of list) {
           const w = plainWord(raw);
           if (!w || chosen[lang].has(noMarks(w).toLowerCase())) continue;
-          rules.push({ lang, w, kind, id: r.id, term: r.en, use: r[lang], re: langRegex(lang, w), accountantOk: accountantWords[lang].has(noMarks(w).toLowerCase()) });
+          rules.push({ lang, w, kind, id: r.id, definite: lang === 'ar' ? definiteForm(r[lang]) : null, term: r.en, use: r[lang], re: langRegex(lang, w), accountantOk: accountantWords[lang].has(noMarks(w).toLowerCase()) });
         }
       }
     }
@@ -102,13 +108,15 @@ export function lintFile(file, glossary, { pronouns = true } = {}) {
   for (const [key, original] of stringsOf(file)) {
     const lang = fileLang ?? scriptOf(original) ?? 'en';
     if (fileLang === null && scriptOf(original) === null) continue;
-    const text = noMarks(lang === 'he' ? original.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ') : original);
+    const bare = original.replace(/\{[^}]*\}/gu, ' ');
+    const text = noMarks(lang === 'he' ? bare.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ') : bare);
     const accountant = isAccountantSurface(file, key);
     for (const r of glossary.rules) {
       if (r.lang !== lang || !r.re.test(text)) continue;
       if (accountant && r.accountantOk) continue;
+      if (r.definite && !langRegex(lang, r.w).test(text.split(r.definite).join(' '))) continue;
       if (problems.some((x) => x.key === key && x.word === r.w)) continue;
-      problems.push({ file, key, lang, word: r.w, use: r.use, term: r.term, kind: r.kind, message: `${file}: ${key}: "${r.w}" is ${r.kind === 'avoid' ? 'avoided' : 'ruled out'}; use "${r.use}" (${r.term})` });
+      problems.push({ file, key, lang, id: r.id, word: r.w, use: r.use, term: r.term, kind: r.kind, message: `${file}: ${key}: "${r.w}" is ${r.kind === 'avoid' ? 'avoided' : 'ruled out'}; use "${r.use}" (${r.term})` });
     }
     if (pronouns && lang === 'he') for (const p of pronounHits(original)) problems.push({ file, key, lang, word: p, kind: 'pronoun', message: `${file}: ${key}: gendered pronoun "${p}" (use action nouns or the plural imperative)` });
   }
@@ -142,8 +150,11 @@ export function arabicVocabularyProblems(file) {
  * Surfaces whose variant hits fail the run (MUT-2035..2038 add theirs when the sweep is done). Everywhere else a hit is
  * reported and the run exits 0 (MUT-2026). Pronouns (D15) and the زبون/عميل split follow the same mode.
  */
-export const FAIL_SURFACES = [];
-const failsHere = (file) => FAIL_SURFACES.some((p) => file.replace(ROOT, '').includes(p));
+export const FAIL_SURFACES = [
+  // MUT-2035: the portal dictionaries, for the terms the sweep has finished (state words wait for business_terms, MUT-2030).
+  { path: 'src/hosted/i18n/', ids: ['transaction-account-legacy', 'tax-invoice-receipt', 'credit-note', 'cheque', 'supplier', 'without-receipt', 'without-document', 'needs-receipt'] },
+];
+const failsHere = (file, id) => FAIL_SURFACES.some((s) => file.replace(ROOT, '').includes(s.path) && (!s.ids || (id && s.ids.includes(id))));
 
 function main(argv) {
   const files = [];
@@ -160,8 +171,8 @@ function main(argv) {
   }
   const glossary = loadGlossary();
   const hits = files.flatMap((f) => lintFile(f, glossary));
-  const hard = hits.filter((h) => fail || failsHere(h.file));
-  const vocabularyFails = fail || failsHere('src/hosted/i18n/ar.json');
+  const hard = hits.filter((h) => fail || failsHere(h.file, h.id));
+  const vocabularyFails = fail || false;
   const soft = hits.filter((h) => !hard.includes(h));
   const arabic = path.join(ROOT, 'src/hosted/i18n/ar.json');
   const allVocabulary = fs.existsSync(arabic) ? arabicVocabularyProblems(arabic) : [];

@@ -127,14 +127,14 @@
       "payments": "Payments",
       "noCategory": "No category",
       "attachReceipt": "Attach receipt",
-      "needsReceipt": "Needs a receipt",
+      "needsReceipt": "Needs receipt",
       "attachInvoice": "Attach invoice",
       "needsDocument": "Needs a document",
-      "noDocument": "No document",
-      "monthNoReceipt": "No receipt for this month",
+      "noDocument": "Without document",
+      "monthNoReceipt": "Without receipt this month",
       "monthMarked": {
-        "one": "{count} marked No receipt",
-        "other": "{count} marked No receipt"
+        "one": "{count} marked Without receipt",
+        "other": "{count} marked Without receipt"
       },
       "undo": "Undo",
       "backInNeeds": "Back in Needs receipt",
@@ -621,16 +621,16 @@
         "default": "Profile default ({choice})",
         "choices": {
           "TAX_INVOICE_FIRST": "Tax invoice first",
-          "PAYMENT_REQUEST_FIRST": "Payment request first",
+          "PAYMENT_REQUEST_FIRST": "Transaction invoice first",
           "ON_PAYMENT": "On payment",
-          "NO_DOCUMENT": "No document"
+          "NO_DOCUMENT": "Without document"
         },
         "dueTitle": "What's due:",
         "saved": "Saved",
         "due": {
           "TAX_INVOICE_FIRST": "a tax invoice when an amount is owed, then a receipt for each payment.",
-          "PAYMENT_REQUEST_FIRST": "a payment request when an amount is owed, then a tax invoice-receipt for each payment.",
-          "ON_PAYMENT": "a tax invoice-receipt for each payment, partial ones included.",
+          "PAYMENT_REQUEST_FIRST": "a transaction invoice when an amount is owed, then a tax invoice/receipt for each payment.",
+          "ON_PAYMENT": "a tax invoice/receipt for each payment, partial ones included.",
           "NO_DOCUMENT": "nothing."
         }
       },
@@ -902,9 +902,9 @@
         "date": "Date",
         "title": "Title",
         "titlePlaceholder": "What was it for?",
-        "vendor": "Vendor",
-        "vendorPlaceholder": "Business or vendor name",
-        "vendorNew": "New vendor",
+        "vendor": "Supplier",
+        "vendorPlaceholder": "Business or supplier name",
+        "vendorNew": "New supplier",
         "vendorAlias": "Matched “{name}”",
         "vendorChips": "Suggestions",
         "vendorChip": "{name}",
@@ -1170,7 +1170,7 @@
       },
       "issue": {
         "RECEIPT": "Issue a receipt for this payment",
-        "TAX_INVOICE_RECEIPT": "Issue a tax invoice-receipt for this payment",
+        "TAX_INVOICE_RECEIPT": "Issue a tax invoice/receipt for this payment",
         "issued": "Document {number} issued.",
         "held": "The document wasn't issued yet. It is waiting in To issue.",
         "failed": "The document couldn't be issued, so it is waiting in To issue.",
@@ -1222,7 +1222,7 @@
       "issueDocs": "Issue documents",
       "doc": {
         "issued": "{type} {number}",
-        "none": "No document",
+        "none": "Without document",
         "held": "Waits in To issue"
       },
       "stale": {
@@ -1690,10 +1690,10 @@
         "R6": "Same amount and date",
         "R7a": "Amount {a} → {b}",
         "R7c": "No category",
-        "R7v": "No vendor",
+        "R7v": "No supplier",
         "R7vat": "VAT on receipt only",
         "R3": "No matching expense",
-        "R4": "No receipt",
+        "R4": "Without receipt",
         "same": "Same amount",
         "close": "Close amount",
         "R9": "Business type not set"
@@ -1711,7 +1711,7 @@
         "R6": "Delete the extra one",
         "R7a": "Use {b}",
         "R7c": "Choose category",
-        "R7v": "Choose vendor",
+        "R7v": "Choose supplier",
         "R7vat": "Add VAT",
         "R9": "Set"
       },
@@ -1796,7 +1796,7 @@
           "RECEIPT": "Receipt",
           "BILL": "Bill",
           "TAX_INVOICE": "Tax invoice",
-          "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
+          "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
           "CARD_SLIP": "Card slip",
           "CREDIT_NOTE": "Credit note",
           "OTHER": "Other"
@@ -1868,7 +1868,7 @@
           "body": "It may have been deleted, or it belongs to another profile."
         },
         "vatRead": "The receipt shows VAT of {amount}",
-        "fromVendor": "Last used for this vendor"
+        "fromVendor": "Last used for this supplier"
       },
       "preview": {
         "label": "Receipt {name}",
@@ -1941,7 +1941,7 @@
           "thumb": "Receipt",
           "invoice": "Invoice date",
           "added": "Added",
-          "vendor": "Vendor",
+          "vendor": "Supplier",
           "amount": "Amount",
           "status": "Status",
           "actions": "Actions"
@@ -2699,7 +2699,7 @@
         "conversion-incomplete": "Currency exchanges missing their second currency",
         "conversion-same-currency": "Currency exchanges into the same currency",
         "receipt-unattached": "Receipts not attached to an expense",
-        "vendors": "Your saved vendor list (vendor names on expenses are kept)",
+        "vendors": "Your saved supplier list (supplier names on expenses are kept)",
         "recurring-rules": "Recurring expense rules",
         "recurring-occurrences": "Planned recurring expenses",
         "documents": "Documents",
@@ -2990,7 +2990,7 @@
         "UNVERIFIED": "We couldn’t verify this app. Allow it only if you started this connection yourself. It will send you back to"
       },
       "scope": {
-        "read": "See your profiles, clients, categories, vendors and expenses",
+        "read": "See your profiles, clients, categories, suppliers and expenses",
         "write": "Add expenses to your inbox or to a profile you choose, after you approve them in the chat"
       },
       "allow": "Allow",
@@ -4545,7 +4545,7 @@
       "intro": {
         "title": "Issuing documents from MTB3A",
         "whatTitle": "What you can issue",
-        "whatBody": "Tax invoices, invoice-receipts, receipts and credit notes.",
+        "whatBody": "Tax invoices, tax invoice/receipts, receipts and credit notes.",
         "finalTitle": "Issued documents are final",
         "finalBody": "A document cannot be edited or deleted once issued. A tax invoice is corrected by issuing a credit note.",
         "allocationTitle": "Allocation numbers",
@@ -4668,7 +4668,7 @@
         "sample": {
           "inv": "Tax invoice",
           "rcpt": "Receipt",
-          "req": "Payment request"
+          "req": "Transaction invoice"
         },
         "open": "Open the preview",
         "close": "Close"
@@ -4684,10 +4684,10 @@
       },
       "docTypes": {
         "TAX_INVOICE": "Tax invoice",
-        "TAX_INVOICE_RECEIPT": "Tax invoice-receipt",
+        "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
-        "PAYMENT_REQUEST": "Payment request"
+        "PAYMENT_REQUEST": "Transaction invoice"
       },
       "taxAuthority": {
         "status": "When needed",
@@ -4847,10 +4847,10 @@
       "colAmount": "Amount",
       "types": {
         "TAX_INVOICE": "Tax invoice",
-        "TAX_INVOICE_RECEIPT": "Tax invoice-receipt",
+        "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
-        "PAYMENT_REQUEST": "Payment request"
+        "PAYMENT_REQUEST": "Transaction invoice"
       },
       "client": "Client",
       "clientPlaceholder": "Search by name or number",
@@ -5013,10 +5013,10 @@
       "offer": {
         "line": "Services",
         "TAX_INVOICE": "Issue a tax invoice",
-        "TAX_INVOICE_RECEIPT": "Issue a tax invoice-receipt",
+        "TAX_INVOICE_RECEIPT": "Issue a tax invoice/receipt",
         "RECEIPT": "Issue a receipt",
         "column": "Document",
-        "PAYMENT_REQUEST": "Issue a payment request"
+        "PAYMENT_REQUEST": "Issue a transaction invoice"
       },
       "setupHint": {
         "line": "Finish setting up invoicing to issue its invoice.",
@@ -5036,13 +5036,13 @@
         "covered": "{covered} of {gross}",
         "linkedTitle": "Documents for its payments",
         "cancelledLine": "Cancelled {number} on {date}",
-        "cancel": "Cancel payment request…",
+        "cancel": "Cancel transaction invoice…",
         "cancelTitle": "Cancel {document}?",
         "cancelBody": "This can’t be undone.",
         "reason": "Reason (optional)",
-        "cancelConfirm": "Cancel payment request",
+        "cancelConfirm": "Cancel transaction invoice",
         "cancelled": "{number} cancelled ({cancellation})",
-        "cancelBlocked": "An invoice-receipt refers to this request. Cancel the invoice-receipt with a credit note first."
+        "cancelBlocked": "A tax invoice/receipt refers to this transaction invoice. Cancel the tax invoice/receipt with a credit note first."
       },
       "allocationSkipped": {
         "noNumber": "No allocation number will be requested: the client has no number.",
@@ -5078,8 +5078,8 @@
         "failed": "Couldn't save your choice. Try again.",
         "hint": {
           "TAX_INVOICE_FIRST": "A tax invoice when an amount is owed, then a receipt for each payment.",
-          "PAYMENT_REQUEST_FIRST": "A payment request when an amount is owed, then a tax invoice-receipt for each payment.",
-          "ON_PAYMENT": "A tax invoice-receipt for each payment.",
+          "PAYMENT_REQUEST_FIRST": "A transaction invoice when an amount is owed, then a tax invoice/receipt for each payment.",
+          "ON_PAYMENT": "A tax invoice/receipt for each payment.",
           "NO_DOCUMENT": "No documents for this client."
         }
       },
@@ -5331,9 +5331,9 @@
       "issuedOne": "{document} issued.",
       "kinds": {
         "TAX_INVOICE": "Tax invoice",
-        "TAX_INVOICE_RECEIPT": "Tax invoice-receipt",
+        "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
-        "PAYMENT_REQUEST": "Payment request"
+        "PAYMENT_REQUEST": "Transaction invoice"
       },
       "forOwed": "For Owed {number}",
       "forReceived": "For payment {number}",
@@ -5415,9 +5415,9 @@
       },
       "due": {
         "TAX_INVOICE": "Tax invoice due",
-        "PAYMENT_REQUEST": "Payment request due",
+        "PAYMENT_REQUEST": "Transaction invoice due",
         "RECEIPT": "Receipt due",
-        "TAX_INVOICE_RECEIPT": "Invoice-receipt due"
+        "TAX_INVOICE_RECEIPT": "Tax invoice/receipt due"
       },
       "empty": {
         "title": "No movements yet"
@@ -6130,7 +6130,7 @@
         "paid": "Paid"
       },
       "columns": {
-        "vendor": "Vendor",
+        "vendor": "Supplier",
         "due": "Due",
         "status": "Status",
         "amount": "Amount",
@@ -6163,13 +6163,13 @@
         "payTitle": "Record payment · {vendor}"
       },
       "fields": {
-        "vendor": "Vendor",
+        "vendor": "Supplier",
         "amount": "Amount",
         "currency": "Currency",
         "issueDate": "Bill date",
         "dueDate": "Due date",
         "title": "Title",
-        "reference": "Vendor's invoice no.",
+        "reference": "Supplier's invoice no.",
         "category": "Category",
         "notes": "Notes"
       },
@@ -6214,7 +6214,7 @@
         "confirm": "Delete the bill from {vendor} for {amount}?"
       },
       "errors": {
-        "vendorRequired": "Enter the vendor",
+        "vendorRequired": "Enter the supplier",
         "amountRequired": "Enter the amount",
         "amountInvalid": "Enter an amount above zero",
         "dateRequired": "Enter a date",
@@ -6961,7 +6961,7 @@
         "duplicate": "Already here",
         "held": "Held until {date}",
         "hold_ended": "Not added · Hold ended",
-        "no_receipt": "No receipt in it",
+        "no_receipt": "It has no receipt",
         "not_a_purchase": "Not a receipt"
       },
       "ignored": "{n} files not added",
@@ -7126,9 +7126,9 @@
         "empty": "Nothing needs a receipt.",
         "invoiceTitle": "Needs invoice",
         "attach": "Attach",
-        "noReceipt": "No receipt",
+        "noReceipt": "Without receipt",
         "attached": "Receipt attached",
-        "waived": "Marked No receipt",
+        "waived": "Marked Without receipt",
         "attachFailed": "Couldn't attach {name}",
         "listLabel": "Entries from statements",
         "fromStatement": "From statement",
@@ -7749,7 +7749,7 @@
       "next": "Next period",
       "loadMore": "Show more",
       "date": "Date",
-      "party": "Client or vendor",
+      "party": "Client or supplier",
       "amount": "Amount",
       "sideLabel": "Rows behind",
       "sales": "Sales",
@@ -7824,7 +7824,7 @@
       },
       "docType": {
         "TAX_INVOICE": "Tax invoice",
-        "INVOICE_RECEIPT": "Invoice-receipt",
+        "INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
         "DAILY_SUMMARY": "Z report",
@@ -8269,7 +8269,7 @@
         "FROM_STATEMENT": "Paid through a statement",
         "LINKED_TO_CUSTOMER": "A bill has no customer",
         "MONTH_CLOSED": "That month is closed",
-        "VENDOR_REQUIRED": "Add a vendor first",
+        "VENDOR_REQUIRED": "Add a supplier first",
         "DUE_BEFORE_ISSUE": "Due before the bill date"
       },
       "asLast": "As last time"

@@ -548,7 +548,7 @@
     "replaces": {
       "en": [
         "Vendor",
-        "Payee"
+        "Payee (on a cheque)"
       ],
       "ar": [],
       "he": []
@@ -4156,7 +4156,7 @@
     },
     "avoid": {
       "en": [
-        "Check"
+        "Check (as a payment)"
       ],
       "ar": [],
       "he": []

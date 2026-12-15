@@ -125,7 +125,7 @@ test('report mode exits 0 on a variant; --fail exits 1; --json lists both; prono
   const pron = write('pron-he.json', JSON.stringify({ x: 'אתה מחובר' }));
   assert.equal(spawnSync('node', [script, '--file', pron]).status, 0);
   assert.equal(spawnSync('node', [script, '--file', pron, '--fail']).status, 1);
-  assert.deepEqual(FAIL_SURFACES, []);
+  assert.ok(FAIL_SURFACES.every((x) => x.path && x.ids.length));
 });
 
 test('the CLI exits 1 on a violation and 0 when clean', () => {
@@ -145,4 +145,14 @@ test('MUT-1433: عميل for an accountant\'s client and زبون for a business
 
 test('MUT-1433: the portal dictionary passes', { todo: 'reported until MUT-2035 turns the portal surface to fail mode; a few office/cheque keys drift on main' }, () => {
   assert.deepEqual(arabicVocabularyProblems(path.join(here, '..', '..', 'src/hosted/i18n/ar.json')), []);
+});
+
+test('MUT-2035: the portal dictionaries hold no swept variant (fail mode), and the definite Arabic form of a term is not a hit', () => {
+  const root = path.join(here, '../..');
+  for (const l of ['ar', 'en', 'he']) {
+    const hits = lintFile(path.join(root, `src/hosted/i18n/${l}.json`), glossary).filter((h) => FAIL_SURFACES[0].ids.includes(h.id));
+    assert.deepEqual(hits.map((h) => h.message), [], l);
+  }
+  const f = write('def-ar.json', JSON.stringify({ a: 'الإشعار الدائن أولًا' }));
+  assert.deepEqual(lintFile(f, glossary), []);
 });

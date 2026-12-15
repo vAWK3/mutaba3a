@@ -287,8 +287,8 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     expect(posts()[0]!.headers.get('Idempotency-Key')).toBeTruthy();
     const toast = strip(screen.getByTestId('toast-live').textContent);
     expect(toast).toMatch(/Payment recorded · ₪7,400\.00 · 3 entries/);
-    expect(toast).toMatch(/October fees · Tax invoice-receipt 2051|October fees · .*2051/);
-    expect(toast).toMatch(/Annual reports · No document/);
+    expect(toast).toMatch(/October fees · Tax invoice\/receipt 2051|October fees · .*2051/);
+    expect(toast).toMatch(/Annual reports · Without document/);
     expect(toast).toMatch(/November fees · Waits in To issue/);
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
     expect(useSavedFlashStore.getState().pending).toMatchObject({ kind: 'owed', ids: [PAYMENT] });
