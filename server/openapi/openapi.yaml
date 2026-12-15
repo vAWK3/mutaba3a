@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.442.0-mut2029
+  version: 1.444.0-mut2071
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -27666,6 +27666,63 @@ components:
         - customerId
         - projectId
         - taxInvoice
+    BooksBalance:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksBalanceBlock"
+          description: One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-004).
+      required:
+        - from
+        - to
+        - currencies
+    BooksBalanceBlock:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        receivables:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What is left on the Owed a tax invoice or tax invoice/receipt bills (after payments, credits and write-offs), dated through `to`. An amount billed only by a transaction invoice is never here.
+        billedWithoutTaxInvoice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "What is left on live transaction invoices that are unpaid or partly paid, dated through `to`: their gross less what their tax invoice/receipts and receipts cover (MUT-662). Leaves once a tax invoice/receipt covers it."
+        payables:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What is left on open bills issued through `to`.
+        outputVat:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The period's VAT on sales, as GET /v1/summaries/vat.
+        inputVat:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The period's VAT on purchases, as GET /v1/summaries/vat.
+        inputVatWithTaxInvoice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The part of inputVat with a tax invoice filed (MUT-2029), as GET /v1/summaries/vat.
+      required:
+        - currency
+        - receivables
+        - billedWithoutTaxInvoice
+        - payables
+        - outputVat
+        - inputVat
+        - inputVatWithTaxInvoice
     CreateLibraryReceiptUploadRequest:
       type: object
       properties:
@@ -67092,6 +67149,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VatSummaryRows"
+        "422":
+          description: Invalid period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/summaries/books:
+    get:
+      tags:
+        - Summaries
+      summary: A business profile's balances as the books read them, per currency (MUT-2071)
+      description: "MUT-2071 (Basel 2026-12-15, option A): Receivables follow the books, from the tax invoice onward; money billed only with a transaction invoice is `billedWithoutTaxInvoice`, never a receivable. Balances are the ledger as it stands now for entries dated through `to`; the VAT lines are the period `from`–`to` of GET /v1/summaries/vat. One block per currency, never summed. Read-only; an accountant reads it under the grant (the desk band). Business profiles only: 409 CONFLICT, details.reason NOT_A_BUSINESS. Since 1.444.0-mut2071."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: true
+          description: First day of the period, inclusive
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: true
+          description: Last day of the period, inclusive; at most 366 days after from
+          name: to
+          in: query
+      responses:
+        "200":
+          description: The balances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksBalance"
+        "409":
+          description: Not a business profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Invalid period
           content:
