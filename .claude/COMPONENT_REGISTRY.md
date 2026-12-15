@@ -3090,3 +3090,10 @@ MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one grou
 | `src/hosted/components/nextStep/NextStepCard.tsx`, `NextStepResult.tsx` (`NextStepResult`, `NextStepFooter`, `NextStepOutcome`) | The result card a money-in drawer becomes after saving (MUT-1957, ADR-558): renders the server's `next` (ISSUED, OFFER, WAITS, NEEDS_CUSTOMER); `onCustomerChosen` is the seam for MUT-1956 | `RecordPaymentDrawer`, `SettleClientDrawer`, `IncomeCaptureDrawer` |
 | `src/hosted/data/nextStep.ts` | `nextStepCardKind`, `waitsLineKey`, `waitsReasonKey`, `placeLocation`, `shownProps`, `actedProps`, `nextStateOf`, `nextOfIssueResult` | the card, the drawers, Issue all's toast |
 | `src/hosted/components/issueOffers.ts` `issueStartForNext`, `cheques/bundleReceipt.ts` `bundleOfferStart` | the issue drawer's start for the offer `next` made, for a Received and for a bundle | `IncomeCaptureDrawer`, `RecordPaymentDrawer` |
+
+## Allocation number check (MUT-574, MUT-1943, ADR-553, ADR-622)
+- `src/hosted/components/AllocationCheckDrawer.tsx`: the ✦ tool (`?allocationCheck=1` on Expenses). Field + Check, Upload the invoice (receipts-library upload, the reader's number), compact answer card, Which amount?, Add as expense (hand-over).
+- `src/hosted/components/expenseForm/expensePrefill.ts`: peek/clear hand-over of create values, supplier registration number, uploaded receipt id and entry into the create `ExpenseDrawer` (same shape as `cheques/chequeHandOver.ts`).
+- `src/hosted/components/expenseForm/useAllocationFill.tsx`: Fill beside the allocation number, per-field "Doesn't match" lines with Use it, one "Couldn't check" line.
+- `src/hosted/data/allocationCheckQueries.ts`: `useTaxAuthorityConnected` (the one connection hook for new code), `useAllocationCheck`, `useCheckSavedExpense`, `useCheckAfterApprove`, `needsAllocationCheck`, `allocationRefusalOf`.
+- `src/hosted/lib/allocationFill.ts` (pure: `expectedFromValues`, `fillFromCheck`, `applyReported`, `rateOfInvoice`), `src/hosted/lib/allocationProblem.ts` (the kept problem line), `src/hosted/analytics/allocationAnalytics.ts`.
