@@ -63762,6 +63762,10 @@ export interface components {
             /** @enum {string} */
             customer: "optional" | "linked-required" | "linked-or-none";
             owedNeedsMatter: boolean;
+            /** @description MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile's own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028. */
+            owedVatDefault?: boolean | null;
+            /** @description MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028. */
+            owedVatRateBasisPoints?: number | null;
         };
         ProfileOwner: {
             /** Format: uuid */
@@ -66787,6 +66791,8 @@ export interface components {
              */
             number: string;
             backing?: components["schemas"]["IncomeBacking"];
+            /** @description MUT-2028: an Owed recorded with a VAT choice was typed VAT included (true) or Plus VAT (false); a document issued from it follows, and its VAT is no output VAT until that tax invoice. Null on every other receivable. Since 1.443.0-mut2028. */
+            pricesIncludeVat?: boolean | null;
             /**
              * Format: uuid
              * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
@@ -67438,6 +67444,17 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
+            vat?: {
+                pricesIncludeVat: boolean;
+                rateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            };
         };
         /** @enum {string} */
         IncomeKind: "received" | "owed";
@@ -70333,6 +70350,8 @@ export interface components {
              */
             capturedAt?: string;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile's rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028. */
+            pricesIncludeVat?: boolean;
             /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
@@ -72147,6 +72166,7 @@ export interface components {
             issuesInvoicesElsewhere?: boolean;
             billTermDays?: number;
             customersPayByTransfer?: boolean | null;
+            owedPricesIncludeVat?: boolean;
             address?: components["schemas"]["OrganizationAddress"];
         };
         ProfileTypeChange: {
@@ -78184,6 +78204,17 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
+            vat?: {
+                pricesIncludeVat: boolean;
+                rateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            };
             /** @description An opaque key for this entry on this link only (not an id). The receipts route takes it. */
             key: string;
             /** @description The client’s name; null when none. */

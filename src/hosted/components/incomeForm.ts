@@ -134,7 +134,7 @@ export function incomeFormSchema({ today, customerRule, owedNeedsMatter = false 
  * only the chosen kind's fields, so a kind switch after filling never leaks the
  * other kind's values.
  */
-export function toCreateIncomeRequest(values: IncomeFormValues): CreateIncomeRequest {
+export function toCreateIncomeRequest(values: IncomeFormValues, pricesIncludeVat?: boolean): CreateIncomeRequest {
   const parsed = parseIncomeAmount(values.amount, values.currency);
   if (parsed.kind !== 'ok') throw new Error('toCreateIncomeRequest needs a validated amount');
   const optional = (value: string) => (value.trim() ? value.trim() : undefined);
@@ -148,8 +148,19 @@ export function toCreateIncomeRequest(values: IncomeFormValues): CreateIncomeReq
     notes: optional(values.notes),
   };
   const specific: Partial<CreateIncomeRequest> =
-    values.kind === 'owed' ? { title: optional(values.title), dueDate: optional(values.dueDate) } : { method: values.method };
+    values.kind === 'owed' ? { title: optional(values.title), dueDate: optional(values.dueDate), pricesIncludeVat } : { method: values.method };
   return Object.fromEntries(Object.entries({ ...common, ...specific }).filter(([, v]) => v !== undefined)) as CreateIncomeRequest;
+}
+
+/** MUT-2028: an Owed's amount split at the profile's VAT rate: VAT included (the typed amount is the total) or Before VAT. Half up, as the server does. */
+export function owedVatSplit(typedMinor: number, rateBasisPoints: number, included: boolean): { net: number; vat: number; gross: number } {
+  const halfUp = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
+  if (included) {
+    const net = halfUp(typedMinor * 10_000, 10_000 + rateBasisPoints);
+    return { net, vat: typedMinor - net, gross: typedMinor };
+  }
+  const vat = halfUp(typedMinor * rateBasisPoints, 10_000);
+  return { net: typedMinor, vat, gross: typedMinor + vat };
 }
 
 /** The live line under a payment amount (design 4A): computed against the fresh outstanding. */

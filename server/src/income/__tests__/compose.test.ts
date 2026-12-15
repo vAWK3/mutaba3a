@@ -133,8 +133,8 @@ describe('dueDateForOwed', () => {
 });
 
 describe('owedVatFields', () => {
-  it('is always OUT_OF_SCOPE at a zero rate, net = gross = amount, vat = 0', () => {
-    expect(owedVatFields(123456n)).toEqual({ vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, netMinor: 123456n, vatMinor: 0n, grossMinor: 123456n });
+  it('with no VAT choice (MUT-2028: an older client, or a profile that charges no VAT) is OUT_OF_SCOPE at a zero rate, net = gross = amount, vat = 0', () => {
+    expect(owedVatFields(123456n)).toEqual({ vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, netMinor: 123456n, vatMinor: 0n, grossMinor: 123456n, pricesIncludeVat: null });
   });
 });
 

@@ -45,6 +45,8 @@ export interface StubProfile {
   type: 'BUSINESS' | 'PERSONAL' | null;
   owned: boolean;
   writerOfRecord: 'MALAFAT' | null;
+  /** MUT-2028: `income.owedVatDefault` (null = the profile charges no VAT, the choice is hidden) and the rate it splits at. */
+  owedVat?: { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null };
   /** MUT-300, MUT-960: a team (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
   /** MUT-1551: the profile is an accountant office (`accountantOffice` on the profile). */
@@ -121,7 +123,7 @@ export function hostedProfile(p: StubProfile) {
       ? { received: false, owed: false, customer: 'optional', owedNeedsMatter: false }
       : fed
         ? { received: (p.moneyRole ?? 'SUBMITTER') !== 'SUBMITTER', owed: p.moneyRole === 'PARTNER', customer: 'linked-or-none', owedNeedsMatter: true }
-        : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false },
+        : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false, ...(p.owedVat ?? {}) },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,

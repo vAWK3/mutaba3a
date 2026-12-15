@@ -59,6 +59,8 @@ import {
   INCOME_CURRENCIES,
   amountError,
   incomeFormSchema,
+  minorToDecimal,
+  owedVatSplit,
   parseIncomeAmount,
   toCreateIncomeRequest,
   type IncomeFormValues,
@@ -123,6 +125,10 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const { kinds, customer: customerRule, owedNeedsMatter } = incomeAffordancesFor(profile, writable);
   const today = todayInZone(profile.timezone);
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  // MUT-2028: an Owed on a profile that charges VAT is VAT included or Before VAT; the profile's setting is the start.
+  const vatAsked = profile.income.owedVatDefault ?? null;
+  const [vatPick, setVatPick] = useState<boolean | null>(null);
+  const vatIncluded = vatPick ?? vatAsked ?? false;
   // Values a server error's message names (e.g. the matter's currency), per field, from the last refused save
   const [errorParams, setErrorParams] = useState<Partial<Record<string, Record<string, string>>>>({});
 
@@ -191,6 +197,17 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     return t(message, errorParams[field]);
   };
 
+  const vatRate = profile.income.owedVatRateBasisPoints ?? null;
+  const typedAmount = parseIncomeAmount(amount, currency);
+  const vatPreview =
+    kind === 'owed' && vatAsked !== null && vatRate !== null && typedAmount.kind === 'ok'
+      ? (() => {
+          const split = owedVatSplit(typedAmount.minor, vatRate, vatIncluded);
+          const show = (minor: number) => isolateAmount(formatDecimal(minorToDecimal(minor, currency), currency, language));
+          return { net: show(split.net), vat: show(split.vat), gross: show(split.gross) };
+        })()
+      : null;
+
   const summary = [
     currency,
     occurredOn === today ? t('hosted.income.summaryToday') : formatDay(occurredOn, language),
@@ -224,7 +241,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     saveFailure.clear();
     const single = chequeMode && drafts.length === 1 && !paysId;
     const body = {
-      ...toCreateIncomeRequest(values),
+      ...toCreateIncomeRequest(values, values.kind === 'owed' && vatAsked !== null ? vatIncluded : undefined),
       ...(single ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}),
       ...(values.kind === 'received' ? { offerAfterSaving: issueAfterSave.offer } : {}),
@@ -293,7 +310,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
       if (single) trackChequesSaved(drafts, 'income', values.occurredOn);
-      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase(), ...nextStateOf(saved.next) } : {}) });
+      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(body.pricesIncludeVat !== undefined ? { vat_mode: body.pricesIncludeVat ? 'included' : 'plus_vat' } : {}), ...(values.kind === 'received' ? { method: values.method.toLowerCase(), ...nextStateOf(saved.next) } : {}) });
       // MUT-648 (round 3, variant 1) / MUT-661: the save toast offers the document the client's preference says this
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;
@@ -466,6 +483,19 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
             />
             {chequeMode && drafts.length > 0 && <p className="hp-cheque-mark">{t('hosted.cheques.fromCheques')}</p>}
             {fieldError('amount')}
+            {kind === 'owed' && vatAsked !== null && (
+              <>
+                <label className="hp-issue-switch">
+                  <input type="checkbox" checked={vatIncluded} onChange={(e) => setVatPick(e.target.checked)} />
+                  <span>{t('hosted.income.vatIncluded')}</span>
+                </label>
+                {vatPreview && (
+                  <p className="form-hint" data-testid="owed-vat-preview">
+                    {t('hosted.income.vatPreview', { net: vatPreview.net, vat: vatPreview.vat, total: vatPreview.gross })}
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
           <div className="form-group">

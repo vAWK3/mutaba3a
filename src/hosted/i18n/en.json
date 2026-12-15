@@ -1124,6 +1124,8 @@
       "kind": "Kind",
       "kindReceived": "Received",
       "kindOwed": "Owed",
+      "vatIncluded": "VAT included",
+      "vatPreview": "{net} + {vat} VAT = {total}",
       "amount": "Amount",
       "amountPlaceholder": "0.00",
       "client": "Client",
@@ -1446,7 +1448,10 @@
         }
       },
       "shared": "Shared with {names}",
-      "billTermDays": "Bills due after (days)"
+      "billTermDays": "Bills due after (days)",
+      "owedVat": "Amounts are entered",
+      "owedVatBefore": "Before VAT",
+      "owedVatIncluded": "VAT included"
     },
     "usage": {
       "toggle": "Share usage counts"

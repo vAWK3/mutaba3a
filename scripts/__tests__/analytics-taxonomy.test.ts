@@ -337,6 +337,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
   // MUT-2069 (epic MUT-2025, layout C): money_list_viewed, money_bucket_opened, bill_suggestion_acted; income_view_opened documents on the phone. Renumber at merge.
   '2.163.0': '62eeb284719bed36d7ca792feb8c11c5249804de92dfed0a442472edccf1f72e',
+  // MUT-2028 (epic MUT-2025): income_recorded gains vat_mode (included | plus_vat) on an Owed where the VAT choice was shown. Renumber at merge (MUT-1647 has 2.160.0, MUT-1975 follows).
+  '2.162.0': '8e9914e08e47a6e4355b390cc97debee486b439b30ca478cd009358e1fdd2a31',
+  // MUT-2030 (epic MUT-2025): MUT-2028's vat_mode and MUT-2069's layout C events together on this branch. Renumber at merge.
+  '2.164.0': 'aae148012535907934eef372ee9f22d671df64d17d31a341404a22be8d23151c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

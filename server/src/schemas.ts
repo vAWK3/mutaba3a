@@ -1599,6 +1599,8 @@ export const HostedProfileSchema = z
         customer: z.enum(['optional', 'linked-required', 'linked-or-none']),
         /** MUT-712: Owed must name a matter (422 PROJECT_REQUIRED_FOR_OWED). `linked-or-none` (a Malafat firm): Received may name no client; a client it names must be Malafat-linked. */
         owedNeedsMatter: z.boolean(),
+        owedVatDefault: z.boolean().nullable().optional().openapi({ description: 'MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile\'s own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don\'t ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028.' }),
+        owedVatRateBasisPoints: z.number().int().nullable().optional().openapi({ description: 'MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028.' }),
       })
       .openapi('IncomeCaptureRules'),
     /** MUT-120: true on the signed-in user's own personal profile (exactly one), false everywhere else. Clients read this, not writerOfRecord. */
@@ -2379,11 +2381,13 @@ export const UpdateProfileRequestSchema = z
     billTermDays: z.number().int().min(0).max(365).optional(),
     /** MUT-1606 (ADR-488): customers pay by transfer; null = not asked (Later). BUSINESS only (409 NOT_BUSINESS); 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
     customersPayByTransfer: z.boolean().nullable().optional(),
+    /** MUT-2028 (epic MUT-2025): the VAT choice an Owed opens on: true VAT included, false Before VAT (the default). BUSINESS profiles only (409 NOT_BUSINESS). Since 1.443.0-mut2028. */
+    owedPricesIncludeVat: z.boolean().optional(),
     /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY; 422 FEATURE_OFF while off): the business's address, owned by the profile and copied onto the details printed on documents. BUSINESS only (409 NOT_BUSINESS); once invoicing is set up a change needs the second sign-in step (403 TWO_FACTOR_SETUP_REQUIRED). Additive since 1.427.0-mut1962. */
     address: OrganizationAddressSchema.optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, address' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer, owedPricesIncludeVat, address' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -4632,6 +4636,7 @@ export const ReceivableSchema = z
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
     backing: IncomeBackingSchema.optional(),
+    pricesIncludeVat: z.boolean().nullable().optional().openapi({ description: 'MUT-2028: an Owed recorded with a VAT choice was typed VAT included (true) or Plus VAT (false); a document issued from it follows, and its VAT is no output VAT until that tax invoice. Null on every other receivable. Since 1.443.0-mut2028.' }),
     bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
@@ -5471,6 +5476,7 @@ export const CreateIncomeRequestSchema = z
     /** MUT-339 (S4): when the phone saved it; the server keeps it as when it was logged, clamped to the last 48 hours. */
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     cheque: chequeInput,
+    pricesIncludeVat: z.boolean().optional().openapi({ description: 'MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile\'s rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028.' }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957.' }),
     offerAfterSaving: offerAfterSavingInput,
   })
@@ -5501,6 +5507,10 @@ export const IncomeResponseSchema = z
     credited: AmountSchema.nullable().optional(),
     paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.' }),
     cheque: chequeOutput,
+    vat: z
+      .object({ pricesIncludeVat: z.boolean(), rateBasisPoints: z.number().int(), net: AmountSchema, vat: AmountSchema, gross: AmountSchema })
+      .optional()
+      .openapi({ description: 'MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028.' }),
   })
   .openapi('IncomeResponse');
 

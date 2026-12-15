@@ -14,7 +14,7 @@ import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } f
 import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import type { IssuingAccess } from './issuing.js';
-import { pastMoneyDate } from '../income/compose.js';
+import { owedIssueLine, pastMoneyDate } from '../income/compose.js';
 import { outstandingMinor, serializeAllocation, serializeIssuedDocument, serializePayment, serializeReceivable } from '../serializers.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, NotForInvoiceItem, Organization, ReceivableRecord } from '../repositories/ports.js';
 import type { IssueDocumentRequestSchema ,
@@ -142,7 +142,7 @@ function languageOf(value: string): DocumentLanguage {
 export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: DocumentsDueDeps): void {
   const { store, issuingProfile, issueOne, audit } = deps;
 
-  /** The single issue for one due item: one line for its amount, VAT included, linked to its entry (MUT-648's shape). */
+  /** The single issue for one due item: one line for its amount, VAT included (an Owed typed Plus VAT: its net, MUT-2028), linked to its entry (MUT-648's shape). */
   async function requestFor(organization: Organization, item: DueItem, today: string): Promise<IssueRequest> {
     const issuer = await store.issuing.getIssuer(organization.id);
     const language = languageOf(issuer?.defaultLanguage ?? 'he');
@@ -150,6 +150,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     // MUT-85: a lump sum's per-entry document is described by the entry it pays.
     const share = item.shareOf ? await store.receivables.getById(organization.id, item.shareOf) : null;
     const description = (owed ?? share)?.title?.trim() || DEFAULT_LINE_DESCRIPTION[language];
+    // MUT-2028: an Owed typed Plus VAT is issued from its net with VAT on top; money (a payment's document) and every other Owed VAT included.
+    const line = owed ? owedIssueLine(owed, item.amountMinor) : { unitPriceMinor: item.amountMinor, pricesIncludeVat: true };
     return {
       docType: item.kind as IssueRequest['docType'],
       documentDate: today,
@@ -160,8 +162,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       ...(owed && owed.dueDate >= today ? { dueDate: owed.dueDate } : {}),
       ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
       fromEntry: { kind: apiKind(item.entry.kind), id: item.entry.id, ...(item.shareOf ? { shareOf: item.shareOf } : {}) },
-      pricesIncludeVat: true,
-      lines: [{ description, kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: item.amountMinor, currency: item.currency as Currency }), pricesIncludeVat: true }],
+      pricesIncludeVat: line.pricesIncludeVat,
+      lines: [{ description, kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: line.unitPriceMinor, currency: item.currency as Currency }), pricesIncludeVat: line.pricesIncludeVat }],
     } as IssueRequest;
   }
 

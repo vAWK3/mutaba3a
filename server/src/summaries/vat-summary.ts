@@ -5,7 +5,8 @@ import type { IsoDate } from '../dates.js';
 
 /**
  * MUT-313 (firm-books §7, D9, D11): the VAT summary for the accountant. Invoice basis, per currency, never summed:
- *  - output (on sales): the VAT on receivables posted in the period, less the VAT of receivable credit notes issued in
+ *  - output (on sales): the VAT on receivables posted in the period (never an Owed the person recorded with a VAT
+ *    choice, MUT-2028: no tax event until its tax invoice), less the VAT of receivable credit notes issued in
  *    the period (MUT-1199, Basel: net them in the period they are issued; a credit is its own row with negative amounts);
  *  - input (on purchases): the VAT on bills by issue date, plus the VAT on APPROVED expenses that no bill payment posted
  *    (a bill's payment posts an expense for the same money; counting both would count a paid bill's VAT twice);
@@ -63,12 +64,24 @@ export interface VatSources {
   taxInvoiceIds?: ReadonlySet<string>;
 }
 
+/**
+ * MUT-2028: an Owed recorded with the person's VAT choice (`pricesIncludeVat` set): its VAT is no tax event. A tax
+ * invoice taking it over clears the mark (both stores), so the document's receivable counts as before.
+ */
+function isOwedVatSplit(r: { pricesIncludeVat?: boolean | null }): boolean {
+  return r.pricesIncludeVat !== null && r.pricesIncludeVat !== undefined;
+}
+
 export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [], taxInvoiceIds = new Set() }: VatSources): VatRow[] {
   const rows: VatRow[] = [];
   for (const r of receivables) {
+    // MUT-2028 (ADR-571): an Owed the person split VAT on is no tax event; its tax invoice is (a 305 takes it over and
+    // clears the mark).
+    if (isOwedVatSplit(r)) continue;
     rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false });
   }
   for (const { credit: c, receivable: r } of credits) {
+    if (isOwedVatSplit(r)) continue;
     rows.push({ kind: 'credit', id: c.id, side: 'output', date: c.effectiveDate, currency: r.currency, netMinor: -c.netMinor, vatMinor: -c.vatMinor, grossMinor: -c.amountMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false });
   }
   for (const b of bills) {
