@@ -9,6 +9,8 @@ import { AccountantPlanOffer } from '../../components/AccountantPlanOffer';
 import { Scene } from '../../components/Scene';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { PeriodDownloads } from '../../components/PeriodDownloads';
+import { useBusinessTerms } from '../../i18n/BusinessTerms';
+import { ClientBooksBalance } from './ClientBooksBalance';
 import { EntriesTable, deskRow, type EntryRow } from '../../components/EntriesTable';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -160,6 +162,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   };
   const entries = useClientEntries(profileId, period, search.kind);
   const totals = useClientTotals(profileId, period);
+  const businessTerms = useBusinessTerms({ business: client.profileType === 'business' });
   const categories = useClientCategories(profileId);
   const receiptsOnly = search.receipts === 'only';
   // MUT-762 (Part B): the Invoices part exists only where the server lets this accountant read the client's invoices.
@@ -263,7 +266,9 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               ))
             )}
           </section>
-          <ClientPayables profileId={profileId} />
+          {/* MUT-2071: Receivables follow the books, with Payables and the period's VAT, under business terms. */}
+          {businessTerms && <ClientBooksBalance profileId={profileId} period={period} />}
+          <ClientPayables profileId={profileId} overdueOnly={businessTerms} />
           {/* MUT-1652 (D10): Without receipt totals and category %, plus the Needs receipt count; no rows. */}
           <ClientWithoutReceipt client={client} categoryNames={categories.data} />
           {/* AW3/SL3 + Basel 13244: the downloads follow the period only (both sheets whatever the type filter) */}

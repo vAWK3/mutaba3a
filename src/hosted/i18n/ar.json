@@ -4159,7 +4159,12 @@
         "label": "المجاميع لـ{period}",
         "spent": "المصروف",
         "received": "المستلم",
-        "none": "لا شيء في هذه الفترة."
+        "none": "لا شيء في هذه الفترة.",
+        "receivables": "ذمم مدينة",
+        "payables": "ذمم دائنة",
+        "billedWithoutTaxInvoice": "مُفوتَر بلا فاتورة ضريبية",
+        "outputVat": "ضريبة الصفقات",
+        "inputVat": "ضريبة المدخلات"
       },
       "table": {
         "label": "القيود",
