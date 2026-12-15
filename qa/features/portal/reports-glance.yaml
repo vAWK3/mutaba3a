@@ -18,7 +18,7 @@ features:
     expect:
       - Reports opens at /reports with the icon lit
       - Two rows, "net +₪…" for the business and "spent ₪…" for the personal profile
-      - Kept is the large figure; "Still owed to you" with the overdue count sits under the rows
+      - Kept is the large figure; "Owed to you" with the overdue count sits under the rows
   - id: five-profiles
     title: Five profiles read as five rows, and the kept figure is the server's
     tier: secondary

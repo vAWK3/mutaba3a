@@ -1,0 +1,276 @@
+{
+  "hosted": {
+    "deeper": {
+      "receivables": {
+        "label": "To collect"
+      }
+    },
+    "status": {
+      "item": {
+        "PARTIALLY_PAID": "Partly collected",
+        "PAID": "Collected"
+      },
+      "customer": {
+        "SETTLED": "Collected",
+        "OUTSTANDING": "To collect"
+      },
+      "project": {
+        "OUTSTANDING": "To collect",
+        "PARTIALLY_PAID": "Partly collected",
+        "PAID_IN_FULL": "Collected",
+        "SETTLED": "Collected"
+      },
+      "open": {
+        "SETTLED": "Collected"
+      }
+    },
+    "overview": {
+      "owed": "To collect",
+      "columns": {
+        "outstanding": "To collect"
+      }
+    },
+    "clients": {
+      "columns": {
+        "outstanding": "To collect"
+      },
+      "settled": "Collected"
+    },
+    "client": {
+      "outstanding": "To collect",
+      "matterColumns": {
+        "paid": "Collected",
+        "outstanding": "To collect"
+      },
+      "documents": {
+        "due": {
+          "TAX_INVOICE_FIRST": "a tax invoice when there is an amount to collect, then a receipt for each payment.",
+          "PAYMENT_REQUEST_FIRST": "a transaction invoice when there is an amount to collect, then a tax invoice/receipt for each payment."
+        }
+      },
+      "documentsTab": {
+        "settledOf": "{settled} of {gross} collected",
+        "settlement": {
+          "OPEN": "To collect",
+          "PARTLY_PAID": "Partly collected",
+          "PAID": "Collected"
+        }
+      }
+    },
+    "receivables": {
+      "title": "To collect",
+      "columns": {
+        "paid": "Collected",
+        "outstanding": "To collect"
+      },
+      "empty": {
+        "title": "Nothing to collect on this profile right now"
+      }
+    },
+    "cheques": {
+      "errors": {
+        "owedPaid": "It has been collected since"
+      },
+      "toast": {
+        "bounce": "Cheque bounced · {amount} to collect again"
+      }
+    },
+    "payments": {
+      "title": "Collected",
+      "columns": {
+        "received": "Collected on"
+      },
+      "receivedFrom": "Collected from",
+      "receivedTo": "Collected to",
+      "allocations": {
+        "remaining": "Left to collect",
+        "none": "Not applied to anything to collect yet."
+      }
+    },
+    "income": {
+      "kindReceived": "Collected",
+      "kindOwed": "To collect",
+      "saved": {
+        "received": "Saved · {amount} collected from {client}",
+        "receivedNoClient": "Saved · {amount} collected",
+        "owed": "Saved · {amount} to collect from {client}"
+      },
+      "errors": {
+        "clientRequiredOwed": "To collect needs a client"
+      }
+    },
+    "settle": {
+      "paidOn": "Collected on",
+      "paidInFull": "Collected in full"
+    },
+    "settleClient": {
+      "futureHeading": "Not due yet",
+      "untitled": "To collect · due {date}",
+      "outcome": {
+        "futurePartial": "{rest} to collect from today"
+      },
+      "live": {
+        "recordExtra": "Record the extra {excess} as collected"
+      },
+      "nothingOwed": "Nothing to collect from this client",
+      "source": {
+        "received": "Collected {date}"
+      }
+    },
+    "redate": {
+      "paymentTitle": "Change the collected date",
+      "receivedOn": "Collected on",
+      "payments": "Collected on this entry"
+    },
+    "reports": {
+      "hero": {
+        "received": "Collected"
+      },
+      "owed": {
+        "label": "To collect now",
+        "open": "Open To collect"
+      },
+      "insights": {
+        "recap": {
+          "base": "In {month}: {received} collected, {spent} spent."
+        },
+        "trend": {
+          "up": "Collected in {month}: {amount}, {delta} more than {previous}.",
+          "down": "Collected in {month}: {amount}, {delta} less than {previous}."
+        },
+        "average": "Over the last 3 months you collected about {amount} a month.",
+        "best": "Your best month in the last year was {month}: {amount} collected.",
+        "concentration": "{client} paid {percent} of what you collected in the last 3 months."
+      },
+      "chart": {
+        "labelDays": "Collected and spent per day. Arrow keys move between days.",
+        "labelMonths": "Collected and spent per month. Arrow keys move between months.",
+        "bar": "{date}: collected {received}, spent {spent}",
+        "selected": "{date} · Collected {received} · Spent {spent}"
+      }
+    },
+    "correct": {
+      "reduce": "Reduce amount to collect",
+      "cancel": "Cancel amount to collect",
+      "reduceTitle": "Reduce amount to collect",
+      "cancelTitle": "Cancel amount to collect",
+      "reverseExplain": "The payment stays in the history as reversed. Whatever it paid goes back to collect.",
+      "cancelExplain": "Everything left to collect ({amount}) is cancelled. What was collected stays collected.",
+      "confirmCancel": "Cancel amount to collect",
+      "reduced": "Amount to collect reduced by {amount}",
+      "cancelled": "Amount to collect cancelled",
+      "owedTitle": "Amount to collect",
+      "cancelledPart": "Cancelled {amount}; {left} is left to collect."
+    },
+    "issue": {
+      "list": {
+        "chip": {
+          "unpaid": "To collect",
+          "paid": "Collected"
+        }
+      },
+      "receivedOn": "Collected on",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "The receipt is more than the tax invoice has left to collect."
+      },
+      "paymentRequest": {
+        "status": {
+          "UNPAID": "To collect",
+          "PARTLY_PAID": "Partly collected",
+          "PAID": "Collected"
+        }
+      },
+      "state": {
+        "UNPAID": "To collect",
+        "PARTLY_PAID": "Partly collected",
+        "PAID": "Collected"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "A tax invoice when there is an amount to collect, then a receipt for each payment.",
+          "PAYMENT_REQUEST_FIRST": "A transaction invoice when there is an amount to collect, then a tax invoice/receipt for each payment."
+        }
+      }
+    },
+    "home": {
+      "inOut": {
+        "in": "Collected",
+        "received": "Collected in {month}",
+        "owedNow": "To collect now",
+        "toOwed": "Open To collect"
+      }
+    },
+    "external": {
+      "owed": "To collect",
+      "received": "Collected"
+    },
+    "documentsDue": {
+      "forOwed": "For entry {number}"
+    },
+    "ledger": {
+      "kinds": {
+        "CHARGE": "To collect"
+      },
+      "due": {
+        "TAX_INVOICE": "Tax invoice to issue",
+        "PAYMENT_REQUEST": "Transaction invoice to issue",
+        "RECEIPT": "Receipt to issue",
+        "TAX_INVOICE_RECEIPT": "Tax invoice/receipt to issue"
+      }
+    },
+    "writeOff": {
+      "paidOf": "Collected {paid} of {total}"
+    },
+    "bills": {
+      "state": {
+        "UNPAID": "To pay",
+        "PARTIAL": "Partly paid",
+        "SETTLED": "Paid"
+      },
+      "filter": {
+        "open": "To pay",
+        "paid": "Paid"
+      },
+      "home": {
+        "title": "Bills to pay",
+        "count": {
+          "one": "{count} bill to pay",
+          "other": "{count} bills to pay"
+        }
+      }
+    },
+    "credits": {
+      "paid": "Paid"
+    },
+    "invoices": {
+      "tabs": {
+        "owed": "To collect",
+        "received": "Collected"
+      },
+      "as": {
+        "owed": "To collect",
+        "received": "Collected"
+      },
+      "action": {
+        "settle": "Mark as collected",
+        "credit": "Credit the amount to collect",
+        "addOwed": "Add as To collect",
+        "addReceived": "Add as Collected"
+      },
+      "review": {
+        "matchOwed": "To collect · {client} · {amount}",
+        "matchReceived": "Collected · {client} · {amount}"
+      },
+      "toast": {
+        "addedOwed": "Added to To collect",
+        "addedReceived": "Added as Collected",
+        "settled": "Marked as collected"
+      },
+      "outcome": {
+        "addedOwed": "Added to To collect",
+        "addedReceived": "Added as Collected",
+        "settled": "Collected"
+      }
+    }
+  }
+}

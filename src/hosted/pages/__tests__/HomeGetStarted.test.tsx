@@ -49,7 +49,7 @@ describe('home: the Get started card (MUT-676)', () => {
     expect(bar).toHaveAttribute('aria-valuenow', '2');
     expect(bar).toHaveAttribute('aria-valuemax', '4');
     expect(bar).toHaveAttribute('aria-valuetext', '2 of 4 done');
-    expect(words(within(region).getAllByRole('button'))).toEqual(['Hide', 'Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
+    expect(words(within(region).getAllByRole('button'))).toEqual(['Hide', 'Invoicing details Done', 'Connect the Tax Authority', 'Scan your first document Done', 'Connect Claude']);
     // above the lanes, and no money anywhere on it
     const lanes = document.querySelector('.hp-home-lanes')!;
     expect(region.compareDocumentPosition(lanes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -84,7 +84,7 @@ describe('home: the Get started card (MUT-676)', () => {
 
   it('a step with no portal guide opens its feature: Scan goes to the receipts', async () => {
     const { router, user } = portal({ [STATE]: () => ok(state(steps(['scan', false], ['claude', false]))) });
-    await user.click(within(await card()).getByRole('button', { name: 'Scan your first receipt' }));
+    await user.click(within(await card()).getByRole('button', { name: 'Scan your first document' }));
     await waitFor(() => expect(locationOf(router)).toContain('/expenses'));
   });
 
@@ -166,7 +166,7 @@ describe('Settings › Get started (MUT-676, MUT-1577)', () => {
     const list = await screen.findByRole('navigation', { name: 'Settings' });
     await waitFor(() => expect(linkTexts(list)).toContain('Get started'));
     const rows = within(screen.getByRole('main')).getAllByRole('button');
-    expect(words(rows)).toEqual(expect.arrayContaining(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']));
+    expect(words(rows)).toEqual(expect.arrayContaining(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first document Done', 'Connect Claude']));
   });
 
   it('still lists everything after the card was hidden', async () => {
@@ -195,7 +195,7 @@ describe('Settings › Get started (MUT-676, MUT-1577)', () => {
     portal({ 'GET /v1/me': () => ok(me([OWN], 'ar')), [STATE]: () => ok(state(FOUR)) }, YOU);
     const list = await screen.findByRole('navigation', { name: 'الإعدادات' });
     await waitFor(() => expect(linkTexts(list)).toContain('ابدأ'));
-    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(expect.arrayContaining(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول إيصال تم', 'ربط Claude']));
+    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(expect.arrayContaining(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول مستند تم', 'ربط Claude']));
     expect(document.documentElement.dir).toBe('rtl');
   });
 

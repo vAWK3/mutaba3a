@@ -154,12 +154,17 @@ export function arabicVocabularyProblems(file) {
  * reported and the run exits 0 (MUT-2026). Pronouns (D15) and the زبون/عميل split follow the same mode.
  */
 const SWEPT_IDS = ['transaction-account-legacy', 'tax-invoice-receipt', 'credit-note', 'cheque', 'supplier', 'without-receipt', 'without-document', 'needs-receipt'];
+/** MUT-2035: the state words of a business profile (S6, S8), the only wording the business overlay may hold. Personal profiles keep the old words in the base dictionaries. */
+const STATE_IDS = ['to-collect', 'collected', 'partly-collected', 'collected-on', 'to-pay', 'paid', 'partly-paid', 'to-issue'];
 export const FAIL_SURFACES = [
-  // MUT-2035, MUT-2038: the portal dictionaries and the help pages, guides and landing strings, for the terms the sweep has finished (state words wait for business_terms, MUT-2030). Dated legal terms are history.
+  // MUT-2035, MUT-2038: the portal dictionaries and the help pages, guides and landing strings, for the terms the sweep has finished (the state words are in the business overlay below). Dated legal terms are history.
   { path: 'src/hosted/i18n/', ids: SWEPT_IDS },
   { path: 'src/content/help/', ids: SWEPT_IDS },
   { path: 'src/content/guides/', ids: SWEPT_IDS },
   { path: 'src/lib/i18n/translations/', ids: SWEPT_IDS },
+  // MUT-2035: the business overlay (src/hosted/i18n/business/) fails on any replaced state word; the shared "remaining" word fails in the base dictionaries too.
+  { path: 'src/hosted/i18n/', ids: ['remaining'] },
+  { path: 'src/hosted/i18n/business/', ids: [...SWEPT_IDS, ...STATE_IDS, 'remaining'] },
 ];
 const failsHere = (file, id) => FAIL_SURFACES.some((s) => file.replace(ROOT, '').includes(s.path) && (!s.ids || (id && s.ids.includes(id))));
 
@@ -172,7 +177,7 @@ function main(argv) {
     else if (argv[i] === '--json') json = true;
     else if (argv[i] === '--fail') fail = true;
   }
-  if (!files.length) for (const rel of ['src/hosted/i18n/he.json', 'server/src/email/templates/copy.ts']) {
+  if (!files.length) for (const rel of ['src/hosted/i18n/he.json', 'src/hosted/i18n/ar.json', 'src/hosted/i18n/en.json', 'src/hosted/i18n/business/he.json', 'src/hosted/i18n/business/ar.json', 'src/hosted/i18n/business/en.json', 'server/src/email/templates/copy.ts']) {
     const f = path.join(ROOT, rel);
     if (fs.existsSync(f)) files.push(f);
   }

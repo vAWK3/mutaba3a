@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits, FAIL_SURFACES } from './glossary-lint.mjs';
+import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits, stringsOf, FAIL_SURFACES } from './glossary-lint.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const glossary = loadGlossary();
@@ -155,6 +155,20 @@ test('MUT-2035: the portal dictionaries hold no swept variant (fail mode), and t
   }
   const f = write('def-ar.json', JSON.stringify({ a: 'الإشعار الدائن أولًا' }));
   assert.deepEqual(lintFile(f, glossary), []);
+});
+
+test('MUT-2035: the business overlay holds no replaced state word, and only keys of the dictionary', () => {
+  const root = path.join(here, '../..');
+  const failing = FAIL_SURFACES.find((x) => x.path === 'src/hosted/i18n/business/');
+  assert.ok(failing.ids.includes('to-collect') && failing.ids.includes('paid'));
+  for (const l of ['ar', 'en', 'he']) {
+    const file = path.join(root, `src/hosted/i18n/business/${l}.json`);
+    const hits = lintFile(file, glossary).filter((h) => failing.ids.includes(h.id));
+    assert.deepEqual(hits.map((h) => h.message), [], l);
+    const base = JSON.parse(fs.readFileSync(path.join(root, `src/hosted/i18n/${l}.json`), 'utf8'));
+    const missing = stringsOf(file).map(([key]) => key).filter((key) => typeof key.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), base) !== 'string');
+    assert.deepEqual(missing, [], `${l}: overlay keys with no string in the dictionary`);
+  }
 });
 
 test('MUT-2038: help pages, guides and landing strings hold no swept variant', () => {

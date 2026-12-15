@@ -1038,7 +1038,7 @@
         "label": "Expenses views",
         "review": "To review",
         "bills": "Bills",
-        "receipts": "Receipts",
+        "receipts": "Documents",
         "needs": "Needs receipt",
         "clear": "To clear"
       },
@@ -1158,7 +1158,7 @@
       "paidOn": "Received on",
       "method": "Method",
       "paidInFull": "Received in full",
-      "stillOwed": "{amount} still owed",
+      "stillOwed": "{amount} left",
       "exceeds": "Exceeds what's left ({amount})",
       "nothingLeft": "Nothing left to pay on this entry",
       "saved": "Payment recorded · {amount} from {client}",
@@ -1198,7 +1198,7 @@
       "issueReceipt": "Issue receipt",
       "untitled": "Owed · due {date}",
       "outcome": {
-        "partial": "{now} now · {left} still owed",
+        "partial": "{now} now · {left} left",
         "notReached": "Not reached",
         "skipped": "Skipped",
         "futurePartial": "{rest} owed from today"
@@ -1492,8 +1492,8 @@
     "groups": {
       "sectionsLabel": "Expenses pages",
       "tabExpenses": "Expenses",
-      "tabReceipts": "Receipts",
-      "tabReceiptsCount": "Receipts · {count} to review",
+      "tabReceipts": "Documents",
+      "tabReceiptsCount": "Documents · {count} to review",
       "new": "New group",
       "listLabel": "Expense groups",
       "status": {
@@ -1801,8 +1801,8 @@
           "CREDIT_NOTE": "Credit note",
           "OTHER": "Other"
         },
-      "listLabel": "Receipts",
-      "upload": "Upload receipt",
+      "listLabel": "Documents",
+      "upload": "Upload document",
       "uploading": "Uploading…",
       "uploadingName": "Uploading {name}",
       "reading": "Reading…",
@@ -1819,63 +1819,63 @@
           "title": "Nothing to review"
         },
         "filed": {
-          "title": "No filed receipts yet"
+          "title": "No filed documents yet"
         },
         "all": {
-          "title": "No receipts yet",
-          "body": "Share a receipt from your phone, or upload one here."
+          "title": "No documents yet",
+          "body": "Share a document from your phone, or upload one here."
         }
       },
       "unavailable": {
-        "title": "Receipts aren't available here"
+        "title": "Documents aren't available here"
       },
       "uploaded": {
-        "one": "{count} receipt added to To review",
-        "other": "{count} receipts added to To review"
+        "one": "{count} document added to To review",
+        "other": "{count} documents added to To review"
       },
       "errors": {
-        "invalidType": "{name}: receipts must be a PDF, JPEG or PNG file.",
+        "invalidType": "{name}: documents must be a PDF, JPEG or PNG file.",
         "empty": "{name}: the file is empty.",
-        "tooLarge": "{name}: receipts can be at most 10 MB.",
+        "tooLarge": "{name}: documents can be at most 10 MB.",
         "badName": "{name}: this file's name can't be used. Rename it (no slashes, at most 200 characters).",
         "tooManyPending": "Too many unfinished uploads. Finish or remove them, then try again.",
         "rateLimited": "Too many uploads at once. Try again in {seconds} s.",
-        "storage": "Receipt storage isn't available right now. Try again later.",
+        "storage": "Document storage isn't available right now. Try again later.",
         "uploadFailed": "Couldn't upload {name}. Try again.",
-        "notReady": "This receipt hasn't finished uploading, so it can't be filed yet. Try again in a moment.",
-        "previewFailed": "Couldn't load the receipt."
+        "notReady": "This document hasn't finished uploading, so it can't be filed yet. Try again in a moment.",
+        "previewFailed": "Couldn't load the document."
       },
       "review": {
-        "back": "Receipts",
-        "title": "Review receipt",
-        "filedTitle": "Filed receipt",
-        "fromReceipt": "From the receipt",
-        "fromReceiptUnsure": "From the receipt — check it",
+        "back": "Documents",
+        "title": "Review document",
+        "filedTitle": "Filed document",
+        "fromReceipt": "From the document",
+        "fromReceiptUnsure": "From the document — check it",
         "dateNotRead": "Date not read",
-        "receiptSays": "The receipt says {currency} {amount}. Pick its currency.",
-        "receiptSaysCurrency": "The receipt says {currency}. Pick its currency.",
-        "pickCurrency": "Pick the currency of this receipt",
-        "reading": "Reading the receipt…",
+        "receiptSays": "The document says {currency} {amount}. Pick its currency.",
+        "receiptSaysCurrency": "The document says {currency}. Pick its currency.",
+        "pickCurrency": "Pick the currency of this document",
+        "reading": "Reading the document…",
         "approve": "Approve and file",
         "approving": "Filing…",
-        "next": "Next receipt",
+        "next": "Next document",
         "filed": "Filed",
-        "alreadyFiled": "This receipt is already filed.",
+        "alreadyFiled": "This document is already filed.",
         "openExpense": "Open expense",
         "onExpense": "Filed on this expense",
         "notFound": {
-          "title": "This receipt isn't here",
+          "title": "This document isn't here",
           "body": "It may have been deleted, or it belongs to another profile."
         },
-        "vatRead": "The receipt shows VAT of {amount}",
+        "vatRead": "The document shows VAT of {amount}",
         "fromVendor": "Last used for this supplier"
       },
       "preview": {
-        "label": "Receipt {name}",
+        "label": "Document {name}",
         "fit": "Fit to screen",
         "actual": "Actual size",
         "openFull": "Open full size",
-        "pdfTitle": "Receipt {name} (PDF)",
+        "pdfTitle": "Document {name} (PDF)",
         "download": "Download",
         "preparing": "Preparing…",
         "downloadFailed": "Couldn't prepare the download. Try again."
@@ -1883,7 +1883,7 @@
       "moreActions": "More actions for {name}",
       "move": {
         "action": "Move to profile…",
-        "title": "Move receipt",
+        "title": "Move document",
         "submit": "Move",
         "moveTo": "Move to {name}",
         "lead": "Received {day} · now on {profile}",
@@ -1898,13 +1898,13 @@
         "moved": "Moved to {name}",
         "open": "Open",
         "errors": {
-          "lapsed": "{name} can't take receipts right now: it's read-only until it's paid. The receipt stays here.",
-          "noAccess": "You're no longer on {name}. The receipt stays here.",
-          "alreadyFiled": "This receipt was filed meanwhile, so it stays here.",
-          "fileMissing": "This receipt's file is missing, so it can't be moved.",
-          "notReady": "This receipt hasn't finished uploading.",
-          "gone": "This receipt isn't here any more. It may have been moved or deleted.",
-          "failed": "The receipt couldn't be moved. Check your connection and try again."
+          "lapsed": "{name} can't take documents right now: it's read-only until it's paid. The document stays here.",
+          "noAccess": "You're no longer on {name}. The document stays here.",
+          "alreadyFiled": "This document was filed meanwhile, so it stays here.",
+          "fileMissing": "This document's file is missing, so it can't be moved.",
+          "notReady": "This document hasn't finished uploading.",
+          "gone": "This document isn't here any more. It may have been moved or deleted.",
+          "failed": "The document couldn't be moved. Check your connection and try again."
         }
       },
       "library": {
@@ -1927,8 +1927,8 @@
         },
         "done": "Done",
         "count": {
-          "one": "{count} receipt",
-          "other": "{count} receipts"
+          "one": "{count} document",
+          "other": "{count} documents"
         },
         "clearFilters": "Clear filters",
         "downloadThese": "Download these {count}",
@@ -1938,7 +1938,7 @@
           "invoiceAsc": "Invoice date, oldest"
         },
         "col": {
-          "thumb": "Receipt",
+          "thumb": "Document",
           "invoice": "Invoice date",
           "added": "Added",
           "vendor": "Supplier",
@@ -1951,14 +1951,14 @@
           "added": "Added {date}"
         },
         "empty": {
-          "noMatch": "No receipts match"
+          "noMatch": "No documents match"
         },
         "filtersLabel": "Filters",
         "select": "Select",
         "selectOne": "Select {name}",
-        "selectLoaded": "Select the receipts shown",
+        "selectLoaded": "Select the documents shown",
         "cancel": "Cancel",
-        "barLabel": "Selected receipts",
+        "barLabel": "Selected documents",
         "selected": {
           "one": "{count} selected",
           "other": "{count} selected"
@@ -2632,7 +2632,7 @@
         "totals": {
           "currency": "Currency",
           "paid": "Received",
-          "outstanding": "Still owed",
+          "outstanding": "Remaining",
           "expenses": "Expenses",
           "convertedOut": "Converted out",
           "convertedIn": "Converted in"
@@ -2868,7 +2868,7 @@
           "linkNameShared": "{name}, shared, {kind} {amount}"
         },
         "owed": {
-          "label": "Still owed to you",
+          "label": "Owed to you",
           "none": "Nothing owed to you",
           "overdue": {
             "one": "1 overdue",
@@ -2926,7 +2926,7 @@
       "steps": {
         "invoicing": "Invoicing details",
         "tax_authority": "Connect the Tax Authority",
-        "scan": "Scan your first receipt",
+        "scan": "Scan your first document",
         "accountant": "Share with your accountant",
         "claude": "Connect Claude",
         "client": "Add a client",
@@ -3017,7 +3017,7 @@
       "reduceTitle": "Reduce amount owed",
       "cancelTitle": "Cancel amount owed",
       "reverseExplain": "The payment stays in the history as reversed. Whatever it paid is owed again.",
-      "cancelExplain": "Everything still owed ({amount}) is cancelled. What was paid stays paid.",
+      "cancelExplain": "Everything left ({amount}) is cancelled. What was paid stays paid.",
       "amount": "Reduce by ({currency})",
       "left": "{amount} left after this",
       "reason": "Reason",
@@ -3044,7 +3044,7 @@
       "owedTitle": "Amount owed",
       "paymentTitle": "Payment",
       "actions": "Correct this entry",
-      "cancelledPart": "Cancelled {amount}; {left} is still owed."
+      "cancelledPart": "Cancelled {amount}; {left} is left."
     },
     "operator": {
       "title": "Operator",
@@ -4991,7 +4991,7 @@
       "backToList": "Issued documents",
       "issuedTitle": "{document} was issued",
       "issuedBody": "Download the original to send it to the client.",
-      "outstanding": "Still owed",
+      "outstanding": "Remaining",
       "allocationNumber": "Allocation number",
       "downloadPdf": "Download the original",
       "viewPdf": "View the PDF",
@@ -5096,8 +5096,8 @@
         "overdueFew": "Overdue · {days} days"
       },
       "line": {
-        "owed": "Still owed {amount}",
-        "owedOf": "Still owed {amount} of {gross}",
+        "owed": "Remaining {amount}",
+        "owedOf": "Remaining {amount} of {gross}",
         "due": "Due {date}"
       },
       "delivery": {
@@ -5196,9 +5196,9 @@
     "home": {
       "add": {
         "title": "Add",
-        "dropTitle": "Drop receipts here",
+        "dropTitle": "Drop documents here",
         "dropHint": "PDF, JPEG or PNG, up to 10 MB",
-        "receipt": "Add receipt",
+        "receipt": "Add document",
         "photo": "Take a photo",
         "income": "Add income"
       },
@@ -5208,10 +5208,10 @@
       "seeAll": "See all",
       "toReview": {
         "title": "To review",
-        "seeAll": "See all receipts to review",
+        "seeAll": "See all documents to review",
         "count": {
-          "one": "{count} receipt to review",
-          "other": "{count} receipts to review"
+          "one": "{count} document to review",
+          "other": "{count} documents to review"
         }
       },
       "overdue": {
@@ -5232,7 +5232,7 @@
       },
       "view": {
         "label": "View",
-        "todo": "Receipts & to-dos",
+        "todo": "Documents & to-dos",
         "inOut": "In & out"
       },
       "inOut": {
@@ -5661,12 +5661,12 @@
       "title": "Welcome",
       "lead": "{plan}, free until {date}",
       "steps": {
-        "scan": "Scan a receipt",
+        "scan": "Scan a document",
         "invoice": "Issue an invoice",
         "tell": "Tell us what is unclear"
       },
       "later": "Later",
-      "start": "Start with a receipt",
+      "start": "Start with a document",
       "consent": "You may watch and record my sessions in this pilot"
     },
     "pilot": {

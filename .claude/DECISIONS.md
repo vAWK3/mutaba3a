@@ -10626,3 +10626,5 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Consequences.** Sweeps per surface: MUT-2035 portal, 2036 phone, 2037 server, 2038 website and help, 2039 Confluence and store drafts. Replaced ADRs keep their text as history.
 
+**Amendment 2026-12-15 (MUT-2035, Basel):** the `business_terms` flag is the one switch for the state words in the portal and the phone (`BUSINESS_TERMS`, default off, `/v1/me` names it); it goes ON in the next release together with MUT-2030's screens, because pilot users and the accountant found the old wording confusing. Words live in an overlay per profile kind (PATTERNS: a context's words as an overlay); the shared rows (Remaining, Document for a scan of unknown kind) change in the base dictionaries for everyone.
+

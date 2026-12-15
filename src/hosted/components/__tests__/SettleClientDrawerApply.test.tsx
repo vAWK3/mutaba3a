@@ -145,7 +145,7 @@ describe('SettleClientDrawer, apply mode (MUT-412)', () => {
     stub({ owed: () => [OCT, NOV, DEC], received: () => [money(MONEY, '1500.00', '2026-11-28')] });
     open();
     await screen.findAllByTestId('settle-client-row');
-    expect(outcomes()).toEqual(['₪1,500.00 now · ₪1,500.00 still owed', 'Not reached', 'Not reached']);
+    expect(outcomes()).toEqual(['₪1,500.00 now · ₪1,500.00 left', 'Not reached', 'Not reached']);
     expect(screen.getByRole('button', { name: named(/Apply ₪1,500\.00/) })).toBeEnabled();
   });
 

@@ -14,8 +14,11 @@ export function vendoredGlossary(file = path.join(ROOT, 'docs/i18n/glossary.json
   const raw = fs.readFileSync(file, 'utf8');
   const rows = JSON.parse(raw);
   const version = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
-  const failIds = [...new Set(FAIL_SURFACES.flatMap((s) => s.ids ?? []))];
-  return { version, failIds, rows: rows.map(({ id, en, ar, he, register, replaces, avoid }) => ({ id, en, ar, he, register, replaces, avoid })) };
+  const ofSurfaces = (list) => [...new Set(list.flatMap((s) => s.ids ?? []))];
+  const failIds = ofSurfaces(FAIL_SURFACES.filter((s) => !s.path.includes('/business/')));
+  // MUT-2035: the business profile's state words are a separate surface; a phone's business strings are checked against these.
+  const businessFailIds = ofSurfaces(FAIL_SURFACES.filter((s) => s.path.includes('/business/')));
+  return { version, failIds, businessFailIds, rows: rows.map(({ id, en, ar, he, register, replaces, avoid }) => ({ id, en, ar, he, register, replaces, avoid })) };
 }
 
 function main(argv) {

@@ -109,7 +109,7 @@ describe('Review receipt › Bill (S7, D1)', () => {
     const question = await screen.findByRole('group', { name: 'How was it paid?' });
     await user.click(within(question).getByRole('button', { name: 'Not paid yet' }));
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
-    expect(await screen.findByText('This receipt is already filed.')).toBeInTheDocument();
+    expect(await screen.findByText('This document is already filed.')).toBeInTheDocument();
   });
 });
 
