@@ -12,7 +12,7 @@
     "seo:report": "node scripts/search-console-report.mjs",
     "seo:test": "node --test scripts/prerender/__tests__/*.test.mjs",
     "build:hosted": "tsc -b && vite build --mode hosted",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run i18n:glossary",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.hosted.json && tsc --noEmit -p tsconfig.hosted-local.json",
     "preview": "vite preview",
     "preview:web": "vite preview --mode web --outDir dist-web",
