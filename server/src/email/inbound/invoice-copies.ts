@@ -89,21 +89,25 @@ function log(deps: InvoiceCopiesDeps, outcome: CopyOutcome, facts: Parameters<ty
 
 /**
  * Decision 5, at the webhook: `not_copies` for any other recipient (receipts@'s path), `refuse` for a copies address
- * that is unknown, off, replaced, or while INVOICE_COPIES is off (410, the Worker answers SMTP 550), else `accept`.
+ * that is unknown, off, replaced, whose inbox is closed (decision 9's door, MUT-1342), or while INVOICE_COPIES is off (410, the Worker answers SMTP 550), else `accept`.
  */
-export async function copiesRecipient(store: LedgerStore, on: boolean, to: string): Promise<'not_copies' | 'accept' | 'refuse'> {
+export async function copiesRecipient(store: LedgerStore, on: boolean, to: string, forAll = false): Promise<'not_copies' | 'accept' | 'refuse'> {
   const local = copiesLocalPartOf(to);
   if (!local) return 'not_copies';
   if (!on) return 'refuse';
   const address = await store.invoiceCopies.addressByLocalPart(local);
-  return address?.status === 'ON' ? 'accept' : 'refuse';
+  if (address?.status !== 'ON') return 'refuse';
+  // MUT-1342: the door (decision 9) at intake too, so mail to a closed inbox bounces (SMTP 550) instead of being taken.
+  const organization = await store.organizations.getById(address.organizationId);
+  if (!organization) return 'refuse';
+  return (await doorOwner({ store, forAll }, address.ownerUserId, organization)) ? 'accept' : 'refuse';
 }
 
 /**
  * Decision 9: the person the profile's items are filed for: the address's owner while they still own or co-own the
  * profile, else the profile's owner; null when the inbox is closed (not a Business profile, nobody, or no grant).
  */
-async function doorOwner(deps: InvoiceCopiesDeps, addressOwnerUserId: string | null, organization: Organization): Promise<string | null> {
+async function doorOwner(deps: Pick<InvoiceCopiesDeps, 'store' | 'forAll'>, addressOwnerUserId: string | null, organization: Organization): Promise<string | null> {
   if (!invoiceInboxKindAllowed(organization)) return null;
   let owner: string | null = null;
   if (addressOwnerUserId) {
