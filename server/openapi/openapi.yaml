@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.440.0-mut2029
+  version: 1.443.0-mut2028
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -861,6 +861,14 @@ components:
             - linked-or-none
         owedNeedsMatter:
           type: boolean
+        owedVatDefault:
+          type: boolean
+          nullable: true
+          description: "MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile's own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028."
+        owedVatRateBasisPoints:
+          type: integer
+          nullable: true
+          description: "MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028."
       required:
         - received
         - owed
@@ -8634,6 +8642,10 @@ components:
           example: CHG-2026-0042
         backing:
           $ref: "#/components/schemas/IncomeBacking"
+        pricesIncludeVat:
+          type: boolean
+          nullable: true
+          description: "MUT-2028: an Owed recorded with a VAT choice was typed VAT included (true) or Plus VAT (false); a document issued from it follows, and its VAT is no output VAT until that tax invoice. Null on every other receivable. Since 1.443.0-mut2028."
         bouncedChequeId:
           type: string
           nullable: true
@@ -10233,6 +10245,32 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        vat:
+          type: object
+          properties:
+            pricesIncludeVat:
+              type: boolean
+            rateBasisPoints:
+              type: integer
+            net:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            vat:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            gross:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required:
+            - pricesIncludeVat
+            - rateBasisPoints
+            - net
+            - vat
+            - gross
+          description: "MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028."
       required:
         - id
         - kind
@@ -17430,6 +17468,9 @@ components:
           description: When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        pricesIncludeVat:
+          type: boolean
+          description: "MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile's rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028."
         skipCustomer:
           type: boolean
           description: "MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957."
@@ -21630,6 +21671,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        owedPricesIncludeVat:
+          type: boolean
         address:
           $ref: "#/components/schemas/OrganizationAddress"
       additionalProperties: false
@@ -37163,6 +37206,32 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        vat:
+          type: object
+          properties:
+            pricesIncludeVat:
+              type: boolean
+            rateBasisPoints:
+              type: integer
+            net:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            vat:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            gross:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required:
+            - pricesIncludeVat
+            - rateBasisPoints
+            - net
+            - vat
+            - gross
+          description: "MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028."
         key:
           type: string
           pattern: ^[A-Za-z0-9_-]{22}$

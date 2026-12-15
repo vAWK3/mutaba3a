@@ -567,6 +567,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
           // MUT-1468: the bill due days are a business profile's.
           if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
+          if (patch.owedPricesIncludeVat !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
           // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
           const payByTransfer = payByTransferWrite(current, patch.profileType ?? from, patch.customersPayByTransfer);
           if (payByTransfer === 'refuse') return { kind: 'not_business' as const };
@@ -581,6 +582,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
+          if (patch.owedPricesIncludeVat !== undefined) data.owedPricesIncludeVat = patch.owedPricesIncludeVat;
           if (payByTransfer !== undefined) data.customersPayByTransfer = payByTransfer;
           if (patch.address !== undefined) Object.assign(data, patch.address);
           const record = await tx.organization.update({ where: { id }, data });
@@ -4846,7 +4848,7 @@ export class PrismaLedgerStore implements LedgerStore {
     creditsIn: async (organizationId, from, to) => {
       const rows = await this.prisma.receivableCredit.findMany({
         where: { organizationId, effectiveDate: { gte: from, lte: to }, vatMinor: { gt: 0n }, receivable: { deletedAt: null } },
-        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true } } },
+        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true, pricesIncludeVat: true } } },
         orderBy: [{ effectiveDate: 'asc' }, { id: 'asc' }],
       });
       return rows.map(({ receivable, ...credit }) => ({ credit, receivable }));
@@ -9301,6 +9303,7 @@ async function createAdjustmentTx(tx: Tx, input: CreateAdjustmentReceivableInput
       postedAt: input.postedAt,
       title: input.title,
       createdByUserId: input.createdByUserId,
+      ...(input.pricesIncludeVat !== undefined ? { pricesIncludeVat: input.pricesIncludeVat } : {}),
       createdAt: at,
     },
   });
@@ -10352,7 +10355,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     // I1-a: the recorded Owed becomes the document's: its money is now the document's VAT split, read-only from here.
     // Review fix 3: it also takes the document's dates, so its VAT falls in the invoice's month.
     const { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate } = plan.receivable;
-    await tx.receivable.update({ where: { id: from.id }, data: { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: documentId, version: { increment: 1 } } });
+    await tx.receivable.update({ where: { id: from.id }, data: { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: documentId, pricesIncludeVat: null, version: { increment: 1 } } });
     receivableId = from.id;
   } else if (plan.receivable) {
     const receivable = await tx.receivable.create({

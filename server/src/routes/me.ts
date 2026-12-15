@@ -1,4 +1,5 @@
 import { agentAccessOf } from '../features.js';
+import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
 import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
 import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
@@ -281,12 +282,14 @@ export async function buildMe(
   const coverageByCreator = new Map(await Promise.all(creatorsToCheck.map(async (id) => [id, await coverageEndingOf(store, id, planAt)] as const)));
   // MUT-959: the owners' `team_access`, one read per owner whose flag matters (firm.ts `teamFeaturesOn`).
   const teamOrganizations = new Map((await withOwnerTeamAccess(store, loaded.map(({ organization }) => organization))).map((o) => [o.id, o]));
+  // MUT-2028: the VAT choice each profile's Owed opens on (null = not asked), two reads for every profile.
+  const owedVatDefaults = await owedVatDefaultsOf(store, loaded.map(({ organization }) => organization), (billingAt ?? new Date()).toISOString().slice(0, 10));
   const profiles = loaded.map(({ organization: row, membership, malafatConnected }) => {
     const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap),
+      ...withOwedVatDefault(hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap), owedVatDefaults.get(organization.id)),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
@@ -562,4 +565,9 @@ export async function twoFactorStateOf(store: LedgerStore, userId: string, issui
   // With the issuing gate off (TWO_FACTOR_ISSUING_GATE_ENABLED), nothing requires it, so it can always be turned off.
   const [state, recoveryCodesLeft, requiredForIssuing] = await Promise.all([store.twoFactor.get(userId), store.twoFactor.recoveryCodesLeft(userId), issuingGate ? store.twoFactor.ownsIssuingProfile(userId) : false]);
   return { enabled: state !== null, method: state?.method ?? null, recoveryCodesLeft: state ? recoveryCodesLeft : 0, requiredForIssuing };
+}
+
+/** MUT-2028: `income.owedVatDefault` and `income.owedVatRateBasisPoints` on a /v1/me profile. */
+function withOwedVatDefault<P extends { income: object }>(profile: P, vat: { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null } | undefined): P {
+  return { ...profile, income: { ...profile.income, owedVatDefault: vat?.owedVatDefault ?? null, owedVatRateBasisPoints: vat?.owedVatRateBasisPoints ?? null } };
 }

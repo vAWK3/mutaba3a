@@ -431,6 +431,8 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     capturedByUserId: r.origin === 'ADJUSTMENT' ? r.createdByUserId : null,
     number: r.number,
     bouncedChequeId: r.bouncedChequeId ?? null,
+    // MUT-2028: how an Owed recorded with a VAT choice was typed; null on every other row.
+    pricesIncludeVat: r.pricesIncludeVat ?? null,
     version: r.version,
   };
 }
@@ -910,7 +912,15 @@ export function serializeIncomeEntry(entry: { kind: 'received'; payment: Payment
     reversalReasonCode: null,
     // MUT-453: what was credited off it (reduced or cancelled); fully credited with nothing paid reads "Cancelled".
     credited: amt(r.creditedMinor, r.currency),
+    // MUT-2028: an Owed with a VAT split says how it was typed and its split; absent on every other Owed.
+    ...owedVatField(r),
   };
+}
+
+/** MUT-2028: `vat` on an Owed captured VAT included or Plus VAT (STANDARD_RATED); absent otherwise, so older answers are unchanged. */
+export function owedVatField(r: ReceivableRecord): { vat: { pricesIncludeVat: boolean; rateBasisPoints: number; net: string; vat: string; gross: string } } | Record<string, never> {
+  if (r.origin !== 'ADJUSTMENT' || r.vatTreatment !== 'STANDARD_RATED' || r.pricesIncludeVat == null) return {};
+  return { vat: { pricesIncludeVat: r.pricesIncludeVat, rateBasisPoints: r.vatRateBasisPoints, net: amt(r.netMinor, r.currency), vat: amt(r.vatMinor, r.currency), gross: amt(r.grossMinor, r.currency) } };
 }
 
 // ---- MUT-270: the entries feed ----------------------------------------------

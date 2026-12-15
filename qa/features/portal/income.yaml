@@ -576,3 +576,24 @@ features:
     expect:
       - The row shows the No document chip
       - Needs a document takes the mark off and the item is in To issue again
+  - id: owed-vat-choice
+    title: Owed on a profile that charges VAT opens on Before VAT, shows net, VAT and total as typed, and sends the choice (MUT-2028)
+    tier: secondary
+    paths:
+      - src/hosted/components/ProfileEditForm.tsx
+      - src/hosted/data/profileRules.ts
+    steps:
+      - Open Add income, choose Owed and type 1,000
+      - Tick VAT included, then untick it, and save
+    expect:
+      - VAT included is unticked and the line reads ₪1,000.00 + ₪180.00 VAT = ₪1,180.00; ticked it reads ₪847.46 + ₪152.54 VAT = ₪1,000.00
+      - POST /v1/income carries pricesIncludeVat false and income_recorded vat_mode plus_vat
+  - id: owed-exempt-no-vat
+    title: Owed on an exempt dealer shows no VAT choice and sends none (MUT-2028)
+    tier: secondary
+    steps:
+      - Open Add income, choose Owed and type 1,000
+      - Save
+    expect:
+      - No VAT included checkbox is shown
+      - POST /v1/income carries no pricesIncludeVat

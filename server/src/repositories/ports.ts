@@ -109,6 +109,8 @@ export interface Organization {
    * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
    */
   customersPayByTransfer?: boolean | null;
+  /** MUT-2028: the VAT choice an Owed opens on (true VAT included, false Before VAT). Optional: absent reads false. */
+  owedPricesIncludeVat?: boolean;
   /**
    * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
@@ -295,6 +297,8 @@ export interface UpdateOwnedOrganizationPatch {
   billTermDays?: number;
   /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
   customersPayByTransfer?: boolean | null;
+  /** MUT-2028: only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
+  owedPricesIncludeVat?: boolean;
   /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY): the business's address, only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
   address?: OrganizationAddressColumns;
 }
@@ -1477,6 +1481,11 @@ export interface ReceivableRecord {
   createdAt: Date;
   /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
   bouncedChequeId?: string | null;
+  /**
+   * MUT-2028: an Owed the person recorded with a VAT choice: typed VAT included (true) or with VAT on top (false); the
+   * document issued from it follows. Null (or absent) on every other receivable: no choice was made.
+   */
+  pricesIncludeVat?: boolean | null;
   /** MUT-1662: the unpaid rest written off (outstanding = gross − paid − credited − written off); absent reads 0. */
   writtenOffMinor?: bigint;
   /** MUT-1662: the day the write-off is dated; null or absent with none. */
@@ -1815,6 +1824,8 @@ export interface CreateAdjustmentReceivableInput {
   postedAt: Date;
   createdByUserId: string;
   requestId: string | null;
+  /** MUT-2028: how the amount was typed (see `ReceivableRecord.pricesIncludeVat`); absent or null: no VAT choice. */
+  pricesIncludeVat?: boolean | null;
 }
 
 /** MUT-478: what `receivables.statementSources` returns; `statements/build.ts` reads it. */
@@ -1855,7 +1866,8 @@ export type LedgerRefundRow = Pick<RefundRecord, 'id' | 'customerId' | 'currency
 /** MUT-1199: a credit with the fields of its receivable the VAT summary lists. */
 export interface CreditInPeriod {
   credit: CreditRecord;
-  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId'>;
+  /** MUT-2028: `pricesIncludeVat` too, so a credit on an Owed with a person's VAT split (no tax event) stays out of output VAT. */
+  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId' | 'pricesIncludeVat'>;
 }
 
 export interface ReceivableRepository {

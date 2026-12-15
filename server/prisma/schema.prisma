@@ -240,6 +240,8 @@ model Organization {
   billTermDays            Int        @default(30)
   /// MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet. BUSINESS only (CHECK).
   customersPayByTransfer  Boolean?
+  /// MUT-2028 (epic MUT-2025): the VAT choice an Owed opens on: true VAT included, false Before VAT (the first, default choice). The owner changes it in the profile's settings; read only where the profile charges VAT.
+  owedPricesIncludeVat    Boolean    @default(false)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -1562,6 +1564,10 @@ model Receivable {
   deletedAt          DateTime?
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
   notForInvoice      Boolean             @default(false)
+  /// MUT-2028: an Owed the person recorded with a VAT choice: the typed amount included VAT (true) or VAT came on top
+  /// (false). Null on every other receivable (every row before, an Owed with no choice, a document's; a tax invoice
+  /// taking the Owed over clears it): the mark that its VAT is the person's split, not a tax event (the VAT summary).
+  pricesIncludeVat   Boolean?
   /// MUT-478: CHG-YYYY-NNNN, gap-free per organization and year of postingDate (receivable_counters).
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.

@@ -103,6 +103,7 @@ export function changedFields(profile: HostedProfile, values: ProfileEditValues)
   if (!profile.isPersonalDefault && values.type !== profile.type) patch.type = values.type;
   const days = values.billTermDays === undefined ? null : parseTermDays(values.billTermDays);
   if (days !== null && days !== termDaysOf(profile)) patch.billTermDays = days;
+  if (values.owedVatIncluded !== undefined && profile.income.owedVatDefault != null && values.owedVatIncluded !== profile.income.owedVatDefault) patch.owedPricesIncludeVat = values.owedVatIncluded;
   return patch;
 }
 
