@@ -15,7 +15,12 @@ describe('TokenBox', () => {
     expect(sealed).not.toContain('access-1');
     expect(box.open(sealed)).toBe('access-1-secret-value');
     expect(box.seal('access-1-secret-value')).not.toBe(sealed);
-    const tampered = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'B' : 'A') + sealed.slice(-1);
+    // flip one byte of the body (a character swap could leave the text unchanged, or touch only padding bits)
+    const [version, nonce, body] = sealed.split('.');
+    const bytes = Buffer.from(body!, 'base64url');
+    bytes[0] = bytes[0]! ^ 0xff;
+    const tampered = `${version}.${nonce}.${bytes.toString('base64url')}`;
+    expect(tampered).not.toBe(sealed);
     expect(box.open(tampered)).toBeNull();
     expect(new TokenBox('another-secret-with-at-least-32-characters').open(sealed)).toBeNull();
   });
