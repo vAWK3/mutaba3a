@@ -8,7 +8,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import type { AppDependencies } from '../app.js';
 import type { ResolveTxt } from '../email/inbound/auth.js';
 import { INBOUND_HEADERS, messageIdHashOf, signEnvelope } from '../email/inbound/envelope.js';
-import { COPIES_PER_ADDRESS_PER_DAY, invoiceCopiesUpkeep, type InvoiceCopiesDeps } from '../email/inbound/invoice-copies.js';
+import { COPIES_PER_ADDRESS_PER_DAY, invoiceCopiesUpkeep, processInvoiceCopy, type InvoiceCopiesDeps } from '../email/inbound/invoice-copies.js';
 import { receipt } from '../receipts/extract/__tests__/fixtures.js';
 import type { OcrClient, OcrReadInput, OcrResult } from '../receipts/ocr-client.js';
 import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
@@ -123,13 +123,17 @@ function deliver(h: AccountantHarness, raw: Buffer, to: string, from = 'pos@alph
 const devInbound = (h: AccountantHarness, raw: Buffer, to: string) =>
   h.app.request(`${DEV_INBOUND_PATH}?to=${encodeURIComponent(to)}&from=pos%40alpha.example`, { method: 'POST', headers: { ...ADMIN, 'content-type': 'message/rfc822' }, body: raw });
 
+/** The job's own door check, for mail stored before the webhook started bouncing a closed inbox (MUT-1342). */
+const jobFor = async (s: Setup, raw: Buffer, to: string, forAll = true) =>
+  (await processInvoiceCopy(copiesDeps(s, forAll), { id: randomUUID(), envelope: { from: 'pos@alpha.example', to }, raw, trustFrom: true })).toLowerCase();
+
 const emails = async (h: AccountantHarness, on: Record<string, string>) => (await read(await h.app.request('/v1/invoice-copies/emails', { headers: on }))).emails;
 const items = async (s: Setup, profileId: string) => (await s.store.incomeInvoices.list(profileId, { status: ['TO_REVIEW', 'APPROVED', 'DISCARDED'] }, { cursor: null, limit: 50 })).items;
 const scans = async (s: Setup, who: Person) => (await s.store.usage.countersFor(`user:${who.userId}`, [usageMonthOf(s.h.now())])).find((c) => c.meter === 'SCANS')?.count ?? 0;
 const keys = (s: Setup, prefix: string) => [...s.storage.objects.keys()].filter((k) => k.startsWith(prefix));
 
-function copiesDeps(s: Setup): InvoiceCopiesDeps {
-  return { store: s.h.store, storage: s.storage, resolveTxt, on: true, forAll: true, requestRead: () => null, mailer: null, plansLink: null, logger: pino({ level: 'silent' }), reportError: (err) => { throw err; }, now: () => s.h.now() };
+function copiesDeps(s: Setup, forAll = true): InvoiceCopiesDeps {
+  return { store: s.h.store, storage: s.storage, resolveTxt, on: true, forAll, requestRead: () => null, mailer: null, plansLink: null, logger: pino({ level: 'silent' }), reportError: (err) => { throw err; }, now: () => s.h.now() };
 }
 
 describe('the webhook: an address that does not take mail is refused (decision 5)', () => {
@@ -306,7 +310,7 @@ describe('the door and the flood guard (decisions 8, 9)', () => {
     await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox', grantedBy: 'test', at: s.h.now(), audit: [] });
     const { address } = await read(await s.h.app.request('/v1/invoice-copies', { headers: owner.on(profileId) }));
     await s.h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox', at: s.h.now(), audit: [] });
-    expect(await read(await devInbound(s.h, eml({ files: ['tax'] }), address))).toMatchObject({ outcome: 'inbox_closed' });
+    expect(await jobFor(s, eml({ files: ['tax'] }), address, false)).toBe('inbox_closed');
     expect(await s.store.invoiceCopies.recent(profileId, new Date(0), 10)).toEqual([]);
   });
 
@@ -314,11 +318,29 @@ describe('the door and the flood guard (decisions 8, 9)', () => {
     const s = setup();
     const { owner, profileId, address } = await owned(s.h);
     await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox_off', grantedBy: 'test', at: s.h.now(), audit: [] });
-    expect(await read(await devInbound(s.h, eml({ files: ['tax'] }), address!))).toMatchObject({ outcome: 'inbox_closed' });
+    expect(await jobFor(s, eml({ files: ['tax'] }), address!)).toBe('inbox_closed');
     expect(await s.store.invoiceCopies.recent(profileId, new Date(0), 10)).toEqual([]);
     await s.h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox_off', at: s.h.now(), audit: [] });
     await devInbound(s.h, eml({ files: ['tax'] }), address!);
     expect((await items(s, profileId)).length).toBe(1);
+  });
+
+  it('the webhook bounces mail to a closed inbox (410, SMTP 550) and takes it again once the door opens (MUT-1342)', async () => {
+    const s = setup({ forAll: false });
+    const owner = await person(s.h);
+    const profileId = await businessOf(s.h, owner, 'Barmajiyat');
+    await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox', grantedBy: 'test', at: s.h.now(), audit: [] });
+    const { address } = await read(await s.h.app.request('/v1/invoice-copies', { headers: owner.on(profileId) }));
+    expect((await deliver(s.h, eml({ files: ['tax'] }), address)).status).toBe(202);
+    await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox_off', grantedBy: 'test', at: s.h.now(), audit: [] });
+    const off = await deliver(s.h, eml({ files: ['tax'] }), address);
+    expect(off.status).toBe(410);
+    expect((await read(off)).error).toMatchObject({ code: 'ADDRESS_NOT_ACCEPTING' });
+    await s.h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox_off', at: s.h.now(), audit: [] });
+    await s.h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox', at: s.h.now(), audit: [] });
+    expect((await deliver(s.h, eml({ files: ['tax'] }), address)).status).toBe(410);
+    await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox', grantedBy: 'test', at: s.h.now(), audit: [] });
+    expect((await deliver(s.h, eml({ files: ['tax'] }), address)).status).toBe(202);
   });
 
   it('a co-owner who turned it on and later left: the profile owner is filed for instead', async () => {

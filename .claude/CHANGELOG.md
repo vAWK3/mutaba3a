@@ -90,6 +90,10 @@
 - Plan deviation: accountant-grant profiles are searched too (an office writes there under the same hashed key); the key's hash keeps it to the person's own claims either way.
 - Tests: `server/src/__tests__/routes-operations-session.test.ts` (own org key by cookie, device bearer and named profile; own person-level key; PENDING; never claimed; another person's key; another profile's key; left membership; named profile only; API key scope). `writability-routes.test.ts` inventory 103 → 104 session reads.
 - Files: `server/src/routes/operations.ts`, `server/src/auth/middleware.ts`, `server/src/serializers.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, the tests.
+## 2026-12-15 - MUT-1342: mail to a closed `inv-` inbox bounces with 550 (epic MUT-1372)
+- Why: the door at intake (MUT-1297 decision 9) ran only in the job, so mail to a closed inbox was accepted and then dropped silently. Now the webhook refuses it.
+- `copiesRecipient` runs `doorOwner` (owner or co-owner of the profile, `invoice_inbox_off`, the `invoice_inbox` grant unless INVOICE_INBOX_FOR_ALL) and answers `refuse` (410 ADDRESS_NOT_ACCEPTING, SMTP 550) when the inbox is closed. The job keeps its own check for mail stored before this change. No analytics, no OpenAPI change.
+- Files: `server/src/email/inbound/invoice-copies.ts`, `server/src/routes/receipt-email-inbound.ts`, `server/src/__tests__/routes-invoice-copies-inbound.test.ts`, `docs/operations/before-release.md`.
 
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
