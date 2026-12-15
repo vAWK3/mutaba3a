@@ -433,16 +433,16 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
   });
 });
 
-test('a payment request: issued as PR-0001, settled by two invoice-receipts, and another cancelled (MUT-662)', { tag: '@portal.invoicing.payment-request' }, async ({ page, step }) => {
+test('a transaction invoice: issued as PR-0001, settled by two tax invoice/receipts, and another cancelled (MUT-662)', { tag: '@portal.invoicing.payment-request' }, async ({ page, step }) => {
   const api = ready();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Choose Issue a document, Client 1 and the Payment request type: it says it is not a tax document', async () => {
+  await step('Choose Issue a document, Client 1 and the Transaction invoice type: it says it is not a tax document', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
-    await drawer.getByRole('radio', { name: 'Payment request' }).click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await expect(drawer.getByTestId('issue-payment-request-note')).toContainText('Not a tax document');
     await drawer.getByLabel('Description').fill('Website, phase 2');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
@@ -451,25 +451,25 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
 
   await step('AC1 Issue it: PR-0001, Unpaid, with a due date and no allocation number', async () => {
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Payment request PR-0001');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Transaction invoice PR-0001');
     await expect(page.getByTestId('issued-status')).toHaveText('Unpaid');
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'PAYMENT_REQUEST', customerId: expect.any(String) });
   });
 
-  await step('AC2 Record a payment of 400: an invoice-receipt that refers to the request; it reads Partly paid', async () => {
+  await step('AC2 Record a payment of 400: an tax invoice/receipt that refers to the request; it reads Partly paid', async () => {
     await page.getByTestId('payment-request-pay').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('400');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice-receipt 1');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice/receipt 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: expect.any(String), payment: { method: 'BANK' } });
     await page.getByRole('link', { name: 'Issued documents' }).click();
-    await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
+    await page.getByRole('link', { name: /Transaction invoice PR-0001/ }).click();
     await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Partly paid');
-    await expect(page.getByTestId('payment-request-block')).toContainText('Tax invoice-receipt 1');
+    await expect(page.getByTestId('payment-request-block')).toContainText('Tax invoice/receipt 1');
   });
 
-  await step('AC3 While an invoice-receipt refers to it, it cannot be cancelled', async () => {
+  await step('AC3 While an tax invoice/receipt refers to it, it cannot be cancelled', async () => {
     await page.getByTestId('payment-request-cancel').click();
     await expect(page.getByTestId('payment-request-cancel-blocked')).toContainText('credit note first');
   });
@@ -478,22 +478,22 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('payment-request-pay').click();
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
-    await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
+    await page.getByRole('link', { name: /Transaction invoice PR-0001/ }).click();
     await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Paid');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 
   await step('AC5 Another request, cancelled with a reason: Cancelled, CX-0001, and the list says so', async () => {
     // MUT-1653: PR-0001 is open in the side panel over the list; close it to issue another
-    await page.getByRole('dialog', { name: 'Payment request PR-0001' }).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('dialog', { name: 'Transaction invoice PR-0001' }).getByRole('button', { name: 'Close' }).click();
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
-    await drawer.getByRole('radio', { name: 'Payment request' }).click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Payment request PR-0002');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Transaction invoice PR-0002');
     await page.getByTestId('payment-request-cancel').click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
     await page.getByTestId('payment-request-cancel-confirm').click();
@@ -960,7 +960,7 @@ test('Set a client’s documents preference on the client page', { tag: '@portal
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`);
     const field = page.getByTestId('client-documents-preference');
     await expect(field.getByLabel('Documents')).toHaveValue('DEFAULT');
-    await expect(field).toContainText('a tax invoice-receipt for each payment, partial ones included.');
+    await expect(field).toContainText('a tax invoice/receipt for each payment, partial ones included.');
   });
 
   await step('Set Documents to Tax invoice first', async () => {
@@ -975,7 +975,7 @@ test('Set a client’s documents preference on the client page', { tag: '@portal
 // ---------------------------------------------------------------- MUT-643: crediting what was already paid
 
 /** Issues a document of 1,000 before VAT to Client 1 from Documents › Issued; lands on its page. */
-async function issueThousand(page: import('@playwright/test').Page, api: FakeApi, docType: 'Tax invoice' | 'Tax invoice-receipt') {
+async function issueThousand(page: import('@playwright/test').Page, api: FakeApi, docType: 'Tax invoice' | 'Tax invoice/receipt') {
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await api.open(page, `/p/${OFFICE_A}/documents/issued`);
   await page.getByTestId('issue-open').click();
@@ -989,7 +989,7 @@ async function issueThousand(page: import('@playwright/test').Page, api: FakeApi
   await expect(page.getByTestId('issued-doc-title')).toContainText(`${docType} 1`);
 }
 
-test('a paid invoice-receipt credited in full is refunded; the client ledger shows the refund and ends at 0 (MUT-643)', { tag: '@portal.invoicing.credit-note-paid-refund' }, async ({ page, step }) => {
+test('a paid tax invoice/receipt credited in full is refunded; the client ledger shows the refund and ends at 0 (MUT-643)', { tag: '@portal.invoicing.credit-note-paid-refund' }, async ({ page, step }) => {
   // The client page reads Client 1's summary before its ledger card.
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
@@ -1000,8 +1000,8 @@ test('a paid invoice-receipt credited in full is refunded; the client ledger sho
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   const paidPart = drawer.getByTestId('issue-paid-part');
 
-  await step('Issue an invoice-receipt of 1,000 to Client 1', async () => {
-    await issueThousand(page, api, 'Tax invoice-receipt');
+  await step('Issue an tax invoice/receipt of 1,000 to Client 1', async () => {
+    await issueThousand(page, api, 'Tax invoice/receipt');
   });
 
   await step('AC1 Credit note from it: the drawer says the client already paid 1,180.00; Issue waits for a choice', async () => {
@@ -1066,8 +1066,8 @@ test('credit notes on one document never add up to more than it; the refusal say
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   const paidPart = drawer.getByTestId('issue-paid-part');
 
-  await step('Issue an invoice-receipt of 1,000 and credit 600 of it, refunded', async () => {
-    await issueThousand(page, api, 'Tax invoice-receipt');
+  await step('Issue an tax invoice/receipt of 1,000 and credit 600 of it, refunded', async () => {
+    await issueThousand(page, api, 'Tax invoice/receipt');
     await page.getByTestId('issued-credit').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('600');
     await paidPart.getByRole('radio', { name: 'Refunded to the client' }).click();
@@ -1077,7 +1077,7 @@ test('credit notes on one document never add up to more than it; the refusal say
 
   await step('AC2 Another credit note starts at what is left: 472.00, VAT included', async () => {
     await page.getByRole('link', { name: 'Issued documents' }).click();
-    await page.getByRole('link', { name: /Tax invoice-receipt 1/ }).click();
+    await page.getByRole('link', { name: /Tax invoice\/receipt 1/ }).click();
     await page.getByTestId('issued-credit').click();
     await expect(drawer.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('472.00');
   });
@@ -1312,7 +1312,7 @@ test('the first Owed for a client asks how documents are issued, once; a payment
 
   await step('AC1 The save asks how documents are issued to Client 1, with the four choices', async () => {
     await expect(ask).toBeVisible();
-    for (const choice of ['Tax invoice first', 'Payment request first', 'On payment', 'No document']) await expect(ask.getByRole('button', { name: new RegExp(`^${choice}`) })).toBeVisible();
+    for (const choice of ['Tax invoice first', 'Transaction invoice first', 'On payment', 'No document']) await expect(ask.getByRole('button', { name: new RegExp(`^${choice}`) })).toBeVisible();
   });
 
   await step('AC2 Choose Tax invoice first: the toast offers Issue a tax invoice', async () => {

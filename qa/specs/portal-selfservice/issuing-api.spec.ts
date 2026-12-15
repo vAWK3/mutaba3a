@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { address, appCode, enableTwoFactor, grantFeature, grantPlan, liveState, operatorAccount } from '../../support/selfService';
 
 /**
- * MUT-1481 (ADR-534): an invoice-receipt paid in two lines, read the way the phone and the portal's drawers will send it
+ * MUT-1481 (ADR-534): an tax invoice/receipt paid in two lines, read the way the phone and the portal's drawers will send it
  * (MUT-1415, MUT-1480): the issue API on the live dev API, no portal screen. Needs PAYMENT_LINES on the live API
  * (support/selfservice-live.mjs). The owner signs in with the second step, as the issuing gate asks.
  */
@@ -28,7 +28,7 @@ async function owner(): Promise<{ origin: string; cookie: string; profileId: str
   return { origin, cookie, profileId: ((await profile.json()) as { id: string }).id };
 }
 
-test('An invoice-receipt paid 700 in cash (750 handed over) and 480 by card: two lines, the change returned, one VAT on the document', { tag: '@portal-selfservice.issuing-api.split-cash-card' }, async ({ page, step }) => {
+test('An tax invoice/receipt paid 700 in cash (750 handed over) and 480 by card: two lines, the change returned, one VAT on the document', { tag: '@portal-selfservice.issuing-api.split-cash-card' }, async ({ page, step }) => {
   const request = page.request;
   let o!: Awaited<ReturnType<typeof owner>>;
   let on: Record<string, string> = {};
@@ -44,7 +44,7 @@ test('An invoice-receipt paid 700 in cash (750 handed over) and 480 by card: two
     customerId = ((await client.json()) as { id: string }).id;
   });
 
-  await step('Issue an invoice-receipt for 1,000.00 + VAT paid as 700.00 cash with 750.00 handed over, and 480.00 by card ending 1234', async () => {
+  await step('Issue an tax invoice/receipt for 1,000.00 + VAT paid as 700.00 cash with 750.00 handed over, and 480.00 by card ending 1234', async () => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     const res = await request.post(`${o.origin}/v1/issued-documents`, {
       headers: { ...on, 'idempotency-key': randomUUID() },

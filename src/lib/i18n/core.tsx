@@ -56,6 +56,19 @@ export function createTranslator(dict: Dictionary, language: Language): Translat
   return Object.assign(translate, { has: (key: string) => typeof lookup(dict, key) === 'string' });
 }
 
+/**
+ * MUT-2035 (ADR-567): a translator that reads `overlay` first and the base translator for everything else. The overlay
+ * holds the same key paths as the dictionary, only for the strings that read differently in one context (a business
+ * profile's state words); a key missing from it reads exactly as before.
+ */
+export function overlayTranslator(base: Translator, overlay: Dictionary): Translator {
+  const translate = (key: string, vars?: TranslationVars): string => {
+    const value = lookup(overlay, key);
+    return typeof value === 'string' ? interpolate(value, vars) : base(key, vars);
+  };
+  return Object.assign(translate, { has: base.has });
+}
+
 export function getDirection(lang: Language): Direction {
   return isRtlLanguage(lang) ? 'rtl' : 'ltr';
 }
@@ -121,6 +134,17 @@ export function I18nProvider({ translations, language, setLanguage, children }: 
     [translations, language, direction, setLanguage],
   );
 
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+/**
+ * MUT-2035: the same language context with `overlays[language]` laid over its strings, for the subtree. `active` false
+ * (or no overlay for the language) renders the children as they are.
+ */
+export function I18nOverlay({ overlays, active = true, children }: { overlays: Partial<Record<Language, Dictionary>>; active?: boolean; children: ReactNode }) {
+  const parent = useLanguage();
+  const overlay = overlays[parent.language];
+  const value = useMemo<LanguageContextValue>(() => (active && overlay ? { ...parent, t: overlayTranslator(parent.t as Translator, overlay) } : parent), [parent, overlay, active]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 

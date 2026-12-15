@@ -175,6 +175,9 @@ ESLint enforces it (MUT-47, ADR-071).
 
 ---
 
+### Words (MUT-2025, ADR-567)
+Every word a person reads comes from `docs/i18n/glossary.md` / `glossary.json` (ar, en, he). Documents use the Tax Authority's names (Transaction invoice, Tax invoice, Tax invoice/receipt, Credit note; IL pack 1.3.0 prints them, older documents keep theirs). Business profiles read To collect / Collected / To pay; personal profiles keep Owed / Received. `npm run i18n:glossary` (part of `npm run lint`) reports every replaced variant and fails on the swept terms per surface.
+
 ## 4. Feature Map
 
 ### Implemented (v0.0.48)

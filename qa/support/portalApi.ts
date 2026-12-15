@@ -568,7 +568,7 @@ export interface FakeApiSeed {
   clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
-  /** MUT-1957: Owed entries (ids) that have an open payment request: payment request first then issues the invoice-receipt that names it. */
+  /** MUT-1957: Owed entries (ids) that have an open transaction invoice: transaction invoice first then issues the tax invoice/receipt that names it. */
   openRequests?: string[];
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
@@ -2994,7 +2994,7 @@ export class FakeApi {
   private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
-    // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
+    // MUT-662: a transaction invoice carries its derived status and its PR-0007 number, as the server's serializer does.
     // MUT-1605 / MUT-1641: every issued document carries its state (settlement, outstanding, due date, delivery),
     // as the server's serializer does; a seed that sets any of them keeps its own value.
     const stateOf = (d: Record<string, Json>): Record<string, Json> => {
@@ -3125,7 +3125,7 @@ export class FakeApi {
       const docId = uid(0xd0, state.docs.length + 1);
       const gross = toMinor(totals.gross);
       let receivableId: string | null = null;
-      // MUT-643: an invoice-receipt posts its own Owed too, paid in full on issue.
+      // MUT-643: an tax invoice/receipt posts its own Owed too, paid in full on issue.
       if (docType === 'TAX_INVOICE' || docType === 'PAYMENT_REQUEST' || docType === 'TAX_INVOICE_RECEIPT') {
         receivableId = uid(0xe0, state.docs.length + 1);
         state.owed.set(receivableId, { gross, outstanding: docType === 'TAX_INVOICE_RECEIPT' ? 0 : gross, credited: 0, customerId: (body.customerId as string) ?? null, docId, postingDate: String(body.documentDate) });
@@ -3726,7 +3726,7 @@ export class FakeApi {
       const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
       if (sub === 'settle-and-issue') {
         const preference = this.preferenceOf(found.customerId);
-        // MUT-1957: the rule's default (no `issue` sent) issues, except payment request first with no request, which offers.
+        // MUT-1957: the rule's default (no `issue` sent) issues, except transaction invoice first with no request, which offers.
         const issues = body.issue === true || (body.issue === undefined && (preference !== 'PAYMENT_REQUEST_FIRST' || this.openRequests.has(found.id)));
         const issue = !issues ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
         const next = this.nextAfter(found.customerId, { issued: issues ? (issue.document as Json) : null, notAsked: body.issue === false, offerAfterSaving });
