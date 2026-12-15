@@ -36,9 +36,9 @@ export type MoneyNextStepEvent = 'money_next_step_shown' | 'money_next_step_acte
  * MUT-1952 (contract 2.155.0, epic MUT-566, ADR-560): a refused issue's banner actions, Ask for help (opened, sent, failed)
  * and the choices on a held allocation number. Closed lists and booleans only; never the text, a name, a number or an amount.
  */
-/** MUT-574 (contract 2.161.0): the allocation number check. */
+/** MUT-574 (contract 2.163.0): the allocation number check. */
 export type AllocationCheckEvent = 'allocation_number_checked' | 'allocation_number_filled';
-export type IssueHelpEvent = 'issue_refusal_action' | 'issue_help_opened' | 'issue_help_sent' | 'issue_help_not_sent' | 'issue_allocation_decision';
+export type IssueHelpEvent = 'issue_refusal_action' | 'issue_help_opened' | 'issue_help_sent' | 'issue_help_not_sent' | 'issue_allocation_decision' | 'issue_held_panel_opened';
 
 /** MUT-1909 (contract 2.147.0, epic MUT-1586): a document's history and internal notes. Closed lists only; never the text, a name, a number or an amount. */
 export type DocumentHistoryEvent = 'document_history_opened' | 'document_note_added' | 'document_note_edited' | 'document_note_deleted';

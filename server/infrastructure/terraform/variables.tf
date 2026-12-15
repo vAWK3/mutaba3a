@@ -766,6 +766,12 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "business_terms" {
+  description = "MUT-2035 (epic MUT-2025, ADR-567): sets BUSINESS_TERMS=true: `business_terms` in /v1/me features; business profiles read the amount state as To collect / Collected / Partly collected and To pay / Paid / Partly paid in the portal and the phone. No migration. false (default) = every profile keeps today's words. Turn on with the web build that has MUT-2035 and the phone build that has MUT-2036 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "section_tools" {
   description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
   type        = bool

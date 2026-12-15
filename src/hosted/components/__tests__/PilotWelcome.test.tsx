@@ -53,10 +53,10 @@ describe('the pilot Welcome (MUT-755)', () => {
     expect(locationOf(router)).toBe(`/p/${ORG_B}?pilotWelcome=true`);
     expect(within(dialog).getByText(/^Business, free until /)).toBeInTheDocument();
     const steps = within(dialog).getAllByRole('listitem');
-    expect(steps.map((s) => s.textContent)).toEqual(['Scan a receipt', 'Issue an invoice', 'Tell us what is unclear']);
+    expect(steps.map((s) => s.textContent)).toEqual(['Scan a document', 'Issue an invoice', 'Tell us what is unclear']);
     expect(steps.map((s) => s.querySelector('[data-scene]')?.getAttribute('data-scene'))).toEqual(['pilot-welcome-1', 'pilot-welcome-2', 'pilot-welcome-3']);
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Start with a receipt' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Start with a document' })).toBeInTheDocument();
   });
 
   it('Later closes it and tells the server once; it does not open again', async () => {
@@ -78,7 +78,7 @@ describe('the pilot Welcome (MUT-755)', () => {
   it('Start with a receipt goes to Receipts and closes it', async () => {
     const { user, router, api } = portal(`/p/${ORG_B}`);
     const dialog = await screen.findByRole('dialog', { name: 'Welcome' });
-    await user.click(within(dialog).getByRole('button', { name: 'Start with a receipt' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Start with a document' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review`));
     expect(api.count('POST /v1/billing/pilot-welcome')).toBe(1);
     expect(screen.queryByRole('dialog', { name: 'Welcome' })).not.toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('the yes to watched sessions in the Welcome (MUT-777)', () => {
     const { user, api } = portal(`/p/${ORG_B}`);
     const dialog = await screen.findByRole('dialog', { name: 'Welcome' });
     await user.click(within(dialog).getByRole('checkbox', { name: 'You may watch and record my sessions in this pilot' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Start with a receipt' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Start with a document' }));
     await waitFor(() => expect(api.count('POST /v1/billing/pilot-watch-consent')).toBe(1));
   });
 

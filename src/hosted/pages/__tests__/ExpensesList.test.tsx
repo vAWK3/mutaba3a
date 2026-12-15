@@ -187,7 +187,7 @@ describe('ExpensesList: document-first (MUT-1652, MUT-1650 D1/D5/D7/D8)', () => 
     expect(api.calls.some((c) => c.url.pathname === '/v1/expenses/without-receipt' || c.url.pathname === '/v1/expenses/needs-receipt')).toBe(false);
   });
 
-  it('the row opens the drawer from the URL: a currency switch, categories with %, and Needs a receipt takes the mark off', async () => {
+  it('the row opens the drawer from the URL: a currency switch, categories with %, and Needs receipt takes the mark off', async () => {
     const unwaived: unknown[] = [];
     const { router } = portal(`/p/${ORG_A}/expenses?view=receipts`, {
       'GET /v1/me': () => ok(me([BUSINESS])),
@@ -205,7 +205,7 @@ describe('ExpensesList: document-first (MUT-1652, MUT-1650 D1/D5/D7/D8)', () => 
     expect(within(drawer).getByRole('tab', { name: 'USD' })).toBeTruthy();
     expect(drawer).toHaveTextContent('Software');
     expect(drawer).toHaveTextContent('100%');
-    await user.click(within(screen.getByTestId(`bucket-expense-${W1}`)).getByRole('button', { name: 'Needs a receipt' }));
+    await user.click(within(screen.getByTestId(`bucket-expense-${W1}`)).getByRole('button', { name: 'Needs receipt' }));
     await waitFor(() => expect(unwaived).toEqual([{ ids: [W1] }]));
   });
 

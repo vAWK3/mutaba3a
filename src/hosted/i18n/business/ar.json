@@ -1,0 +1,272 @@
+{
+  "hosted": {
+    "deeper": {
+      "receivables": {
+        "label": "للتحصيل"
+      }
+    },
+    "status": {
+      "item": {
+        "PARTIALLY_PAID": "محصَّل جزئيًا",
+        "PAID": "محصَّل"
+      },
+      "customer": {
+        "SETTLED": "محصَّل",
+        "OUTSTANDING": "للتحصيل"
+      },
+      "project": {
+        "OUTSTANDING": "للتحصيل",
+        "PARTIALLY_PAID": "محصَّل جزئيًا",
+        "PAID_IN_FULL": "محصَّل",
+        "SETTLED": "محصَّل"
+      },
+      "open": {
+        "SETTLED": "محصَّل"
+      }
+    },
+    "overview": {
+      "owed": "للتحصيل",
+      "columns": {
+        "outstanding": "للتحصيل"
+      }
+    },
+    "clients": {
+      "columns": {
+        "outstanding": "للتحصيل"
+      },
+      "settled": "محصَّل"
+    },
+    "client": {
+      "outstanding": "للتحصيل",
+      "matterColumns": {
+        "paid": "محصَّل",
+        "outstanding": "للتحصيل"
+      },
+      "documents": {
+        "due": {
+          "TAX_INVOICE_FIRST": "فاتورة ضريبية عند وجود مبلغ للتحصيل، ثم إيصال لكل دفعة.",
+          "PAYMENT_REQUEST_FIRST": "فاتورة صفقة عند وجود مبلغ للتحصيل، ثم فاتورة ضريبية/إيصال لكل دفعة."
+        }
+      },
+      "documentsTab": {
+        "settledOf": "حُصِّل {settled} من {gross}",
+        "settlement": {
+          "OPEN": "للتحصيل",
+          "PARTLY_PAID": "محصَّل جزئيًا",
+          "PAID": "محصَّل"
+        }
+      }
+    },
+    "receivables": {
+      "title": "للتحصيل",
+      "columns": {
+        "paid": "محصَّل",
+        "outstanding": "للتحصيل"
+      },
+      "empty": {
+        "title": "لا شيء للتحصيل على هذا الملف الآن"
+      }
+    },
+    "cheques": {
+      "errors": {
+        "owedPaid": "جرى تحصيله منذ ذلك الحين"
+      },
+      "toast": {
+        "bounce": "رجع الشيك · {amount} للتحصيل من جديد"
+      }
+    },
+    "payments": {
+      "title": "محصَّل",
+      "columns": {
+        "received": "تاريخ التحصيل"
+      },
+      "receivedFrom": "حُصِّل من",
+      "receivedTo": "حُصِّل حتى",
+      "allocations": {
+        "remaining": "المتبقي للتحصيل",
+        "none": "لم تُخصَّص لأي مبلغ للتحصيل بعد."
+      }
+    },
+    "income": {
+      "kindReceived": "محصَّل",
+      "kindOwed": "للتحصيل",
+      "saved": {
+        "received": "تم الحفظ · حُصِّل {amount} من {client}",
+        "receivedNoClient": "تم الحفظ · حُصِّل {amount}",
+        "owed": "تم الحفظ · {amount} للتحصيل من {client}"
+      },
+      "errors": {
+        "clientRequiredOwed": "«للتحصيل» يحتاج إلى زبون"
+      }
+    },
+    "settle": {
+      "paidOn": "تاريخ التحصيل",
+      "paidInFull": "محصَّل بالكامل",
+      "stillOwed": "{amount} متبقية"
+    },
+    "settleClient": {
+      "futureHeading": "لم يحن موعد دفعه بعد",
+      "untitled": "للتحصيل · موعد الدفع {date}",
+      "outcome": {
+        "futurePartial": "{rest} للتحصيل من اليوم"
+      },
+      "live": {
+        "recordExtra": "سجّل الزيادة {excess} مبلغاً محصَّلاً"
+      },
+      "nothingOwed": "لا شيء للتحصيل من هذا الزبون",
+      "source": {
+        "received": "حُصِّل {date}"
+      }
+    },
+    "redate": {
+      "paymentTitle": "تغيير تاريخ التحصيل",
+      "receivedOn": "تاريخ التحصيل",
+      "payments": "المحصَّل على هذا القيد"
+    },
+    "reports": {
+      "hero": {
+        "received": "المحصَّل"
+      },
+      "owed": {
+        "label": "للتحصيل الآن",
+        "open": "فتح للتحصيل"
+      },
+      "insights": {
+        "recap": {
+          "base": "في {month}: حصّلت {received} وأنفقت {spent}."
+        },
+        "trend": {
+          "up": "المحصَّل في {month}: {amount}، أكثر بـ{delta} من {previous}.",
+          "down": "المحصَّل في {month}: {amount}، أقل بـ{delta} من {previous}."
+        },
+        "average": "في آخر 3 أشهر حصّلت نحو {amount} شهريًا.",
+        "best": "أفضل شهر لك في السنة الأخيرة كان {month}: حصّلت {amount}.",
+        "concentration": "دفع {client} {percent} مما حصّلته في آخر 3 أشهر."
+      }
+    },
+    "correct": {
+      "reduce": "تخفيض المبلغ للتحصيل",
+      "cancel": "إلغاء المبلغ للتحصيل",
+      "reduceTitle": "تخفيض المبلغ للتحصيل",
+      "cancelTitle": "إلغاء المبلغ للتحصيل",
+      "reverseExplain": "تبقى الدفعة في السجل كدفعة معكوسة، ويعود ما سدّدته للتحصيل.",
+      "cancelExplain": "يُلغى كل ما بقي للتحصيل ({amount}). ما حُصِّل يبقى محصَّلاً.",
+      "confirmCancel": "إلغاء المبلغ للتحصيل",
+      "reduced": "تم تخفيض المبلغ للتحصيل بمقدار {amount}",
+      "cancelled": "تم إلغاء المبلغ للتحصيل",
+      "owedTitle": "المبلغ للتحصيل",
+      "cancelledPart": "أُلغي {amount}؛ وبقي {left} للتحصيل."
+    },
+    "issue": {
+      "list": {
+        "chip": {
+          "unpaid": "للتحصيل",
+          "paid": "محصَّل"
+        }
+      },
+      "receivedOn": "تاريخ التحصيل",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "مبلغ الإيصال أكبر مما تبقّى للتحصيل على الفاتورة الضريبية."
+      },
+      "outstanding": "المتبقي",
+      "paymentRequest": {
+        "status": {
+          "UNPAID": "للتحصيل",
+          "PARTLY_PAID": "محصَّل جزئيًا",
+          "PAID": "محصَّل"
+        }
+      },
+      "state": {
+        "UNPAID": "للتحصيل",
+        "PARTLY_PAID": "محصَّل جزئيًا",
+        "PAID": "محصَّل"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "فاتورة ضريبية عند وجود مبلغ للتحصيل، ثم إيصال لكل دفعة.",
+          "PAYMENT_REQUEST_FIRST": "فاتورة صفقة عند وجود مبلغ للتحصيل، ثم فاتورة ضريبية/إيصال لكل دفعة."
+        }
+      }
+    },
+    "home": {
+      "inOut": {
+        "in": "محصَّل",
+        "received": "المحصَّل في {month}",
+        "owedNow": "للتحصيل الآن",
+        "toOwed": "فتح للتحصيل"
+      }
+    },
+    "external": {
+      "owed": "للتحصيل",
+      "received": "محصَّل"
+    },
+    "documentsDue": {
+      "forOwed": "للقيد {number}"
+    },
+    "ledger": {
+      "kinds": {
+        "CHARGE": "للتحصيل"
+      },
+      "due": {
+        "TAX_INVOICE": "فاتورة ضريبية للإصدار",
+        "PAYMENT_REQUEST": "فاتورة صفقة للإصدار",
+        "RECEIPT": "إيصال للإصدار",
+        "TAX_INVOICE_RECEIPT": "فاتورة ضريبية/إيصال للإصدار"
+      }
+    },
+    "writeOff": {
+      "paidOf": "حُصِّل {paid} من {total}"
+    },
+    "bills": {
+      "state": {
+        "UNPAID": "للدفع",
+        "PARTIAL": "مدفوع جزئيًا",
+        "SETTLED": "مدفوع"
+      },
+      "filter": {
+        "open": "للدفع",
+        "paid": "المدفوع"
+      },
+      "home": {
+        "title": "فواتير للدفع",
+        "count": {
+          "one": "فاتورة واحدة للدفع",
+          "other": "{count} فاتورة للدفع"
+        }
+      }
+    },
+    "credits": {
+      "paid": "مدفوع"
+    },
+    "invoices": {
+      "tabs": {
+        "owed": "للتحصيل",
+        "received": "محصَّل"
+      },
+      "as": {
+        "owed": "للتحصيل",
+        "received": "محصَّل"
+      },
+      "action": {
+        "settle": "تسجيل كمحصَّل",
+        "credit": "قيد دائن على المبلغ للتحصيل",
+        "addOwed": "إضافة للتحصيل",
+        "addReceived": "إضافة كمحصَّل"
+      },
+      "review": {
+        "matchOwed": "للتحصيل · {client} · {amount}",
+        "matchReceived": "محصَّل · {client} · {amount}"
+      },
+      "toast": {
+        "addedOwed": "أُضيفت للتحصيل",
+        "addedReceived": "أُضيفت كمحصَّلة",
+        "settled": "سُجّلت كمحصَّلة"
+      },
+      "outcome": {
+        "addedOwed": "أُضيفت للتحصيل",
+        "addedReceived": "أُضيفت كمحصَّلة",
+        "settled": "حُصِّلت"
+      }
+    }
+  }
+}

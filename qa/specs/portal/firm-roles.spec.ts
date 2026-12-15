@@ -51,21 +51,21 @@ test('A firm bookkeeper keeps the whole portal', { tag: '@portal.firm-roles.book
 const issuingAs = (role: 'BOOKKEEPER' | 'SUBMITTER') =>
   new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), owned: false, firm: true, role }], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready' });
 
-test('A bookkeeper issues a payment request and cancels it', { tag: '@portal.firm-roles.bookkeeper-issues-and-cancels' }, async ({ page, step }) => {
+test('A bookkeeper issues a transaction invoice and cancels it', { tag: '@portal.firm-roles.bookkeeper-issues-and-cancels' }, async ({ page, step }) => {
   const api = issuingAs('BOOKKEEPER');
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await step('As a bookkeeper, open Documents › Issued and choose Issue a document', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
   });
-  await step('Issue a payment request of 500 for Client 1', async () => {
+  await step('Issue a transaction invoice of 500 for Client 1', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
-    await drawer.getByRole('radio', { name: 'Payment request' }).click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
     await page.getByTestId('issue-submit').click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Payment request PR-0001');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Transaction invoice PR-0001');
   });
   await step('Cancel it with a reason', async () => {
     await page.getByTestId('payment-request-cancel').click();

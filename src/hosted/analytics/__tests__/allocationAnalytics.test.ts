@@ -5,7 +5,7 @@ vi.mock('../portalAnalytics', () => ({ trackPortal: (...args: unknown[]) => trac
 
 import { trackAllocationChecked, trackAllocationFilled } from '../allocationAnalytics';
 
-/** MUT-574 (contract 2.161.0): closed lists only; never the number, a VAT number, a name or an amount. */
+/** MUT-574 (contract 2.163.0): closed lists only; never the number, a VAT number, a name or an amount. */
 beforeEach(() => trackPortal.mockReset());
 
 describe('allocation analytics', () => {

@@ -591,7 +591,7 @@ test('The vendor field suggests saved vendors: a new one is kept as typed, and p
     await drawer.getByLabel('Amount').fill('45');
     await drawer.getByLabel('Category').selectOption({ label: 'Travel' });
     await vendor.fill('Yellow Cab');
-    await expect(drawer.getByRole('option', { name: /New vendor.*Yellow Cab/ })).toBeVisible();
+    await expect(drawer.getByRole('option', { name: /New supplier.*Yellow Cab/ })).toBeVisible();
     await vendor.press('Enter');
     await expect(vendor).toHaveValue('Yellow Cab');
     await drawer.getByRole('button', { name: 'Save' }).click();

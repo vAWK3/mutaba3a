@@ -1,0 +1,241 @@
+{
+  "hosted": {
+    "deeper": {
+      "receivables": {
+        "label": "לגבייה"
+      }
+    },
+    "status": {
+      "item": {
+        "PARTIALLY_PAID": "התקבל חלקית",
+        "PAID": "התקבל"
+      },
+      "customer": {
+        "SETTLED": "התקבל",
+        "OUTSTANDING": "לגבייה"
+      },
+      "project": {
+        "OUTSTANDING": "לגבייה",
+        "PARTIALLY_PAID": "התקבל חלקית",
+        "PAID_IN_FULL": "התקבל",
+        "SETTLED": "התקבל"
+      },
+      "open": {
+        "SETTLED": "התקבל"
+      }
+    },
+    "overview": {
+      "owed": "לגבייה",
+      "columns": {
+        "outstanding": "לגבייה"
+      }
+    },
+    "clients": {
+      "columns": {
+        "outstanding": "לגבייה"
+      },
+      "settled": "התקבל"
+    },
+    "client": {
+      "outstanding": "לגבייה",
+      "matterColumns": {
+        "paid": "התקבל",
+        "outstanding": "לגבייה"
+      },
+      "documents": {
+        "due": {
+          "TAX_INVOICE_FIRST": "חשבונית מס כשיש סכום לגבייה, ואחר כך קבלה לכל תשלום.",
+          "PAYMENT_REQUEST_FIRST": "חשבונית עסקה כשיש סכום לגבייה, ואחר כך חשבונית מס/קבלה לכל תשלום."
+        }
+      },
+      "documentsTab": {
+        "settledOf": "התקבל {settled} מתוך {gross}",
+        "settlement": {
+          "OPEN": "לגבייה",
+          "PARTLY_PAID": "התקבל חלקית",
+          "PAID": "התקבל"
+        }
+      }
+    },
+    "receivables": {
+      "title": "לגבייה",
+      "columns": {
+        "paid": "התקבל",
+        "outstanding": "לגבייה"
+      },
+      "empty": {
+        "title": "אין כרגע סכומים לגבייה בפרופיל הזה"
+      }
+    },
+    "cheques": {
+      "errors": {
+        "owedPaid": "הסכום כבר התקבל"
+      },
+      "toast": {
+        "bounce": "השיק חזר · {amount} לגבייה שוב"
+      }
+    },
+    "payments": {
+      "title": "התקבל",
+      "columns": {
+        "received": "תאריך התשלום"
+      },
+      "receivedFrom": "התקבל מ-",
+      "receivedTo": "התקבל עד",
+      "allocations": {
+        "remaining": "נותר לגבייה",
+        "none": "טרם שויך לאף סכום לגבייה."
+      }
+    },
+    "income": {
+      "kindReceived": "התקבל",
+      "kindOwed": "לגבייה",
+      "saved": {
+        "owed": "נשמר · {amount} לגבייה מ-{client}"
+      },
+      "errors": {
+        "clientRequiredOwed": "לגבייה דורשת לקוח"
+      }
+    },
+    "settle": {
+      "paidOn": "תאריך התשלום",
+      "paidInFull": "התקבל"
+    },
+    "settleClient": {
+      "futureHeading": "טרם לתשלום",
+      "untitled": "לגבייה · לתשלום עד {date}",
+      "outcome": {
+        "futurePartial": "{rest} לגבייה מהיום"
+      },
+      "nothingOwed": "אין סכום לגבייה מלקוח זה",
+      "source": {
+        "received": "התקבל {date}"
+      }
+    },
+    "redate": {
+      "receivedOn": "תאריך התשלום"
+    },
+    "reports": {
+      "owed": {
+        "label": "לגבייה כעת",
+        "open": "פתיחת לגבייה"
+      }
+    },
+    "correct": {
+      "reduce": "הפחתת סכום לגבייה",
+      "cancel": "ביטול סכום לגבייה",
+      "reduceTitle": "הפחתת סכום לגבייה",
+      "cancelTitle": "ביטול סכום לגבייה",
+      "reverseExplain": "התשלום נשאר בהיסטוריה כהפוך. מה ששולם חוזר לגבייה.",
+      "cancelExplain": "כל הסכום שנותר לגבייה ({amount}) מבוטל. מה שהתקבל נשאר.",
+      "confirmCancel": "ביטול סכום לגבייה",
+      "reduced": "הסכום לגבייה הופחת ב-{amount}",
+      "cancelled": "הסכום לגבייה בוטל",
+      "owedTitle": "סכום לגבייה",
+      "cancelledPart": "בוטל {amount}; נותר {left} לגבייה."
+    },
+    "issue": {
+      "list": {
+        "chip": {
+          "unpaid": "לגבייה",
+          "paid": "התקבל"
+        }
+      },
+      "receivedOn": "תאריך התשלום",
+      "refusals": {
+        "EXCEEDS_OUTSTANDING": "הקבלה גבוהה מהסכום שעדיין נותר לגבייה בחשבונית המס."
+      },
+      "outstanding": "נותר",
+      "paymentRequest": {
+        "status": {
+          "UNPAID": "לגבייה",
+          "PARTLY_PAID": "התקבל חלקית",
+          "PAID": "התקבל"
+        }
+      },
+      "state": {
+        "UNPAID": "לגבייה",
+        "PARTLY_PAID": "התקבל חלקית",
+        "PAID": "התקבל"
+      },
+      "ask": {
+        "hint": {
+          "TAX_INVOICE_FIRST": "חשבונית מס כשיש סכום לגבייה, ואחריה קבלה לכל תשלום.",
+          "PAYMENT_REQUEST_FIRST": "חשבונית עסקה כשיש סכום לגבייה, ואחריה חשבונית מס/קבלה לכל תשלום."
+        }
+      },
+      "line": {
+        "owed": "נותר {amount}",
+        "owedOf": "נותר {amount} מתוך {gross}"
+      }
+    },
+    "home": {
+      "inOut": {
+        "in": "התקבל",
+        "owedNow": "לגבייה עכשיו",
+        "toOwed": "פתיחת לגבייה"
+      }
+    },
+    "external": {
+      "owed": "לגבייה",
+      "received": "התקבל"
+    },
+    "documentsDue": {
+      "forOwed": "עבור רישום {number}"
+    },
+    "ledger": {
+      "kinds": {
+        "CHARGE": "לגבייה"
+      },
+      "due": {
+        "TAX_INVOICE": "חשבונית מס להפקה",
+        "PAYMENT_REQUEST": "חשבונית עסקה להפקה",
+        "RECEIPT": "קבלה להפקה",
+        "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה להפקה"
+      }
+    },
+    "writeOff": {
+      "paidOf": "התקבל {paid} מתוך {total}"
+    },
+    "bills": {
+      "state": {
+        "UNPAID": "לתשלום",
+        "PARTIAL": "שולם חלקית",
+        "SETTLED": "שולם"
+      },
+      "filter": {
+        "open": "לתשלום",
+        "paid": "שולם"
+      }
+    },
+    "credits": {
+      "paid": "שולם"
+    },
+    "invoices": {
+      "tabs": {
+        "owed": "לגבייה",
+        "received": "התקבל"
+      },
+      "as": {
+        "owed": "לגבייה",
+        "received": "התקבל"
+      },
+      "action": {
+        "settle": "סימון כהתקבל",
+        "credit": "זיכוי הסכום לגבייה",
+        "addOwed": "הוספה לגבייה"
+      },
+      "review": {
+        "matchOwed": "לגבייה · {client} · {amount}"
+      },
+      "toast": {
+        "addedOwed": "נוספה לגבייה",
+        "settled": "סומן כהתקבל"
+      },
+      "outcome": {
+        "addedOwed": "נוספה לגבייה",
+        "settled": "התקבלה"
+      }
+    }
+  }
+}

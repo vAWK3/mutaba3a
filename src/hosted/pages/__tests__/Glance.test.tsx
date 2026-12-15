@@ -65,7 +65,7 @@ describe('the Glance', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument();
     const hero = screen.getByRole('region', { name: 'Kept' });
     expect(within(hero).getByText('₪2,690', { selector: '.sr-only' })).toBeInTheDocument();
-    expect(screen.getByText('Still owed to you')).toBeInTheDocument();
+    expect(screen.getByText('Owed to you')).toBeInTheDocument();
     expect(screen.getByText('2 overdue')).toBeInTheDocument();
     // D4: this month is the server's pick, asked with no dates and no profile header
     const call = api.calls.find((c) => c.url.pathname === '/v1/summaries/verdict')!;

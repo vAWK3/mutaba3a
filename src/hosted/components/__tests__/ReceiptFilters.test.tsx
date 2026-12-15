@@ -73,21 +73,21 @@ describe('ReceiptCountLine', () => {
   it('says how many match, and offers Clear filters only while a filter is on', async () => {
     const onClear = vi.fn();
     const { rerender } = inLanguage('en', <ReceiptCountLine count={36} search={{}} onClear={onClear} />);
-    expect(screen.getByRole('status')).toHaveTextContent('36 receipts');
+    expect(screen.getByRole('status')).toHaveTextContent('36 documents');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     rerender(
       <HostedLanguageProvider>
         <ReceiptCountLine count={1} search={{ inv: 'none' }} onClear={onClear} trailing={<button type="button">Download these 1</button>} />
       </HostedLanguageProvider>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('1 receipt');
+    expect(screen.getByRole('status')).toHaveTextContent('1 document');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(onClear).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Download these 1' })).toBeInTheDocument();
   });
   it('Arabic plurals: two, few, many', () => {
     inLanguage('ar', <ReceiptCountLine count={2} search={{}} onClear={vi.fn()} />);
-    expect(screen.getByRole('status')).toHaveTextContent('إيصالان');
+    expect(screen.getByRole('status')).toHaveTextContent('مستندان');
   });
 });
 

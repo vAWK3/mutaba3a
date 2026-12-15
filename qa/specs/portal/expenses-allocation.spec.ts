@@ -26,7 +26,7 @@ async function openCheck(page: import('@playwright/test').Page, api: FakeApi) {
 }
 
 test('The ✦ row opens Check an allocation number; a typed number answers and Add as expense opens the expense filled', { tag: '@portal.expenses.allocation-check-more' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   let drawer!: ReturnType<typeof page.getByRole>;
 
   await step('Open the ✦ Special features menu and press Allocation number', async () => {
@@ -47,12 +47,12 @@ test('The ✦ row opens Check an allocation number; a typed number answers and A
     await expect(expenseDrawer).toBeVisible();
     await expect(expenseDrawer.getByLabel('Amount')).toHaveValue('7080.00');
     await expect(expenseDrawer.getByLabel('Allocation number')).toHaveValue(KNOWN);
-    await expect(expenseDrawer.getByLabel('Vendor')).toHaveValue('Acme Digital Ltd.');
+    await expect(expenseDrawer.getByLabel('Supplier')).toHaveValue('Acme Digital Ltd.');
   });
 });
 
 test('Upload the invoice reads the number, fills the field and runs the check with the scan', { tag: '@portal.expenses.allocation-check-scan' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   let drawer!: ReturnType<typeof page.getByRole>;
 
   await step('Open Check an allocation number', async () => {
@@ -68,7 +68,7 @@ test('Upload the invoice reads the number, fills the field and runs the check wi
 });
 
 test('A scan that differs shows what does not match and asks which amount to keep', { tag: '@portal.expenses.allocation-check-mismatch' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   let drawer!: ReturnType<typeof page.getByRole>;
 
   await step('Upload an invoice whose total is lower than the reported one', async () => {
@@ -92,7 +92,7 @@ test('A scan that differs shows what does not match and asks which amount to kee
 });
 
 test('Not connected, the row opens the Tax Authority step and the expense form has no Fill', { tag: '@portal.expenses.allocation-check-not-connected' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: { plan: 'solo', connected: false } });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: { plan: 'solo', connected: false } });
 
   await step('Open the ✦ Special features menu and press Allocation number', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
@@ -112,7 +112,7 @@ test('Not connected, the row opens the Tax Authority step and the expense form h
 });
 
 test('Fill puts the reported supplier, date, amount and VAT into the empty fields', { tag: '@portal.expenses.allocation-fill' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
   await step('Open Record expense on an ILS expense', async () => {
@@ -125,14 +125,14 @@ test('Fill puts the reported supplier, date, amount and VAT into the empty field
     await drawer.getByTestId('allocation-fill').click();
     await expect(drawer.getByLabel('Amount')).toHaveValue('7080.00');
     await expect(drawer).toContainText('02/09/2026');
-    await expect(drawer.getByLabel('Vendor')).toHaveValue('Acme Digital Ltd.');
+    await expect(drawer.getByLabel('Supplier')).toHaveValue('Acme Digital Ltd.');
     await expect(drawer.getByTestId('expense-vat')).toContainText('18');
     expect(api.calls('PATCH', /^\/v1\/expenses\//)).toHaveLength(0);
   });
 });
 
 test('A number the Tax Authority does not know says Couldn\'t check, and saving still works', { tag: '@portal.expenses.allocation-couldnt-check' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
   await step('Open Record expense on an ILS expense', async () => {
@@ -159,7 +159,7 @@ test('An expense whose kept check differs shows the problem badge in the list', 
   const fine = { ...expense(2, { amount: '7080.00', currency: 'ILS', title: 'Domain', vendor: 'Acme Digital Ltd.', occurredOn: '2026-09-02' }), allocationNumber: KNOWN, vat: splitExpenseVat('7080.00', 'ILS', { treatment: 'STANDARD_RATED', rateBasisPoints: 1800 }), allocationCheck: { status: 'checked' as const, reason: null, fields: [], checkedAt: '2026-12-15T09:00:00.000Z' } };
   stampAllocationNumber(differs);
   stampAllocationNumber(fine);
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], expenses: [differs, fine], taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], expenses: [differs, fine], invoicing: 'ready', taxAuthority: CONNECTED });
 
   await step('Open Expenses with one expense whose check kept a mismatch and one that checked', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);

@@ -96,3 +96,19 @@ features:
       - Choose Issue all for the client and confirm
     expect:
       - The toast reads "1 document issued for Client 1. 1 waits in To issue"
+  - id: issue-all-held-panel
+    title: Issue all that ends held opens a side panel that walks the held items one by one; the list only marks them
+    tier: secondary
+    tickets: [MUT-864]
+    paths:
+      - src/hosted/components/HeldItemsPanel.tsx
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/data/allocationHolds.ts
+    steps:
+      - Open Documents › To issue for a client with two documents due, one held by the Tax Authority
+      - Choose Issue all for the client and confirm
+      - In the panel, read the held line and choose Cancel the invoice, then confirm
+    expect:
+      - The panel opens at "Held · 1 of 1" with Enter a number by hand and Cancel the invoice (Ask the accountant only where there is an accountant or support)
+      - The list marks the held row with Held and shows a "Held · 1" chip on the client's head
+      - Cancelling sends the owner's one choice for that hold and the row is an ordinary row again

@@ -3097,3 +3097,5 @@ MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one grou
 - `src/hosted/components/expenseForm/useAllocationFill.tsx`: Fill beside the allocation number, per-field "Doesn't match" lines with Use it, one "Couldn't check" line.
 - `src/hosted/data/allocationCheckQueries.ts`: `useTaxAuthorityConnected` (the one connection hook for new code), `useAllocationCheck`, `useCheckSavedExpense`, `useCheckAfterApprove`, `needsAllocationCheck`, `allocationRefusalOf`.
 - `src/hosted/lib/allocationFill.ts` (pure: `expectedFromValues`, `fillFromCheck`, `applyReported`, `rateOfInvoice`), `src/hosted/lib/allocationProblem.ts` (the kept problem line), `src/hosted/analytics/allocationAnalytics.ts`.
+
+| `src/lib/i18n/core.tsx` `I18nOverlay`, `overlayTranslator`; `src/hosted/i18n/BusinessTerms.tsx` (`BusinessTermsOverlay`, `useBusinessTerms`); `src/hosted/i18n/business/*.json` | A profile kind's words over the dictionary (MUT-2035, ADR-567) | `session/AuthGate.tsx` `ProfileLayout`; MUT-2030 reuses the keys |

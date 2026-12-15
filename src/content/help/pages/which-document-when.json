@@ -9,14 +9,14 @@
     "he"
   ],
   "title": {
-    "ar": "أي مستند أصدر: فاتورة ضريبية أم إيصال أم فاتورة ضريبية وإيصال؟",
-    "en": "Which document do I issue: tax invoice, receipt or invoice-receipt?",
-    "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס קבלה?"
+    "ar": "أي مستند أصدر: فاتورة ضريبية أم إيصال أم فاتورة ضريبية/إيصال؟",
+    "en": "Which document do I issue: tax invoice, receipt or tax invoice/receipt?",
+    "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס/קבלה?"
   },
   "description": {
-    "ar": "كيف تختار بين الفاتورة الضريبية والإيصال والفاتورة الضريبية والإيصال، ومتى تصدر إشعار دائن أو طلب دفع.",
-    "en": "How to choose between a tax invoice, a receipt and a tax invoice-receipt, and when a credit note or a payment request fits.",
-    "he": "איך בוחרים בין חשבונית מס, קבלה וחשבונית מס קבלה, ומתי מתאימה חשבונית זיכוי או דרישת תשלום."
+    "ar": "كيف تختار بين الفاتورة الضريبية والإيصال والفاتورة الضريبية/الإيصال، ومتى تصدر إشعار دائن أو فاتورة صفقة.",
+    "en": "How to choose between a tax invoice, a receipt and a tax invoice/receipt, and when a credit note or a transaction invoice fits.",
+    "he": "איך בוחרים בין חשבונית מס, קבלה וחשבונית מס/קבלה, ומתי מתאימה חשבונית מס זיכוי או חשבונית עסקה."
   },
   "lead": {
     "ar": "يعتمد المستند على ما حدث: طلب مبلغ، أو استلام دفعة، أو تصحيح فاتورة صدرت.",
@@ -36,9 +36,9 @@
       "kind": "list",
       "items": [
         {
-          "ar": "طلبتَ مبلغًا من الزبون ولم يدفع بعد: فاتورة ضريبية، أو طلب دفع إن كنت تفضّل أن تصدر الفاتورة عند الدفع.",
-          "en": "You asked the client for an amount and they haven't paid: a tax invoice, or a payment request if you prefer to issue the invoice when they pay.",
-          "he": "ביקשתם סכום מהלקוח והוא טרם שילם: חשבונית מס, או דרישת תשלום אם מעדיפים להוציא את החשבונית בעת התשלום."
+          "ar": "طلبتَ مبلغًا من الزبون ولم يدفع بعد: فاتورة ضريبية، أو فاتورة صفقة إن كنت تفضّل أن تصدر الفاتورة عند الدفع.",
+          "en": "You asked the client for an amount and they haven't paid: a tax invoice, or a transaction invoice if you prefer to issue the invoice when they pay.",
+          "he": "ביקשתם סכום מהלקוח והוא טרם שילם: חשבונית מס, או חשבונית עסקה אם מעדיפים להוציא את החשבונית בעת התשלום."
         },
         {
           "ar": "دفع الزبون مبلغًا عن فاتورة ضريبية صدرت: إيصال.",
@@ -46,14 +46,14 @@
           "he": "הלקוח שילם בגין חשבונית מס שהופקה: קבלה."
         },
         {
-          "ar": "دفع الزبون ولم تصدر فاتورة بعد: فاتورة ضريبية وإيصال في مستند واحد.",
-          "en": "The client paid and no invoice exists yet: a tax invoice-receipt, one document for both.",
-          "he": "הלקוח שילם ועדיין לא הופקה חשבונית: חשבונית מס קבלה, מסמך אחד לשניהם."
+          "ar": "دفع الزبون ولم تصدر فاتورة بعد: فاتورة ضريبية/إيصال في مستند واحد.",
+          "en": "The client paid and no invoice exists yet: a tax invoice/receipt, one document for both.",
+          "he": "הלקוח שילם ועדיין לא הופקה חשבונית: חשבונית מס/קבלה, מסמך אחד לשניהם."
         },
         {
           "ar": "فاتورة ضريبية صدرت وتحتاج إلى تصحيح أو إلغاء: إشعار دائن.",
           "en": "A tax invoice you issued needs correcting or cancelling: a credit note.",
-          "he": "חשבונית מס שהופקה דורשת תיקון או ביטול: חשבונית זיכוי."
+          "he": "חשבונית מס שהופקה דורשת תיקון או ביטול: חשבונית מס זיכוי."
         }
       ]
     },
@@ -74,9 +74,9 @@
           "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ואחר כך קבלה כשהתשלום מגיע."
         },
         {
-          "ar": "دفع الزبون نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
-          "en": "The client paid in cash or by transfer at handover: issue one tax invoice-receipt.",
-          "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס קבלה אחת."
+          "ar": "دفع الزبون نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية/إيصال في مستند واحد.",
+          "en": "The client paid in cash or by transfer at handover: issue one tax invoice/receipt.",
+          "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס/קבלה אחת."
         }
       ]
     },
@@ -92,7 +92,7 @@
       "kind": "p",
       "text": {
         "ar": "المشتغل المعفى يصدر إيصالات وطلبات دفع فقط. لا يصدر «متابعة» له فاتورة ضريبية.",
-        "en": "An exempt dealer issues receipts and payment requests only. MTB3A doesn't issue a tax invoice for an exempt dealer.",
+        "en": "An exempt dealer issues receipts and transaction invoices only. MTB3A doesn't issue a tax invoice for an exempt dealer.",
         "he": "עוסק פטור מוציא קבלות ודרישות תשלום בלבד. MTB3A אינה מפיקה חשבונית מס לעוסק פטור."
       }
     },
@@ -107,9 +107,9 @@
     {
       "kind": "p",
       "text": {
-        "ar": "في صفحة الزبون تختار كيف تصدر مستنداتك له: فاتورة ضريبية أولًا، أو طلب دفع أولًا، أو مستندًا عند كل دفعة، أو دون مستند. ويقترح «متابعة» المستند المناسب عند كل مبلغ.",
-        "en": "On the client's page you choose how you issue documents to them: tax invoice first, payment request first, a document on each payment, or none. MTB3A then offers the right document for each amount.",
-        "he": "בעמוד הלקוח בוחרים איך מוציאים לו מסמכים: חשבונית מס קודם, דרישת תשלום קודם, מסמך בכל תשלום, או ללא מסמך. MTB3A מציעה את המסמך המתאים לכל סכום."
+        "ar": "في صفحة الزبون تختار كيف تصدر مستنداتك له: فاتورة ضريبية أولًا، أو فاتورة صفقة أولًا، أو مستندًا عند كل دفعة، أو بلا مستند. ويقترح «متابعة» المستند المناسب عند كل مبلغ.",
+        "en": "On the client's page you choose how you issue documents to them: tax invoice first, transaction invoice first, a document on each payment, or none. MTB3A then offers the right document for each amount.",
+        "he": "בעמוד הלקוח בוחרים איך מוציאים לו מסמכים: חשבונית מס קודם, חשבונית עסקה קודם, מסמך בכל תשלום, או ללא מסמך. MTB3A מציעה את המסמך המתאים לכל סכום."
       }
     }
   ],
@@ -127,7 +127,7 @@
   "citesRule": true,
   "related": [
     "tax-invoice",
-    "tax-invoice-receipt",
+    "tax-tax invoice/receipt",
     "receipt",
     "credit-note",
     "payment-request"

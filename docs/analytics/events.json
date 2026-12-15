@@ -1,5 +1,5 @@
 {
-  "version": "2.163.0",
+  "version": "2.164.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2179,6 +2179,14 @@
       "properties": {
         "opened_from": { "type": "enum", "values": ["new", "fix", "allocation_line"], "description": "What opened it, as in issue_client_form_opened." },
         "had_input": { "type": "boolean", "description": "Whether the person had typed or chosen anything in the form." }
+      }
+    },
+    "issue_held_panel_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-864 (contract 2.162.0, epic MUT-566): the held-items panel of To issue opened: Issue all ended with items the Tax Authority held, or the person opened it from a group's Held chip or a held row. Once per opening. Never a name, a number or an amount.",
+      "properties": {
+        "via": { "type": "enum", "values": ["issue_all", "chip", "row"], "description": "issue_all = it opened by itself after Issue all; chip = the group's Held · N chip; row = a held row's Held link." },
+        "count": { "type": "integer", "description": "How many held items it walks." }
       }
     },
     "allocation_number_checked": {

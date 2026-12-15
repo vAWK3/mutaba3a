@@ -339,10 +339,11 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.160.0': '3b6b950afbed89ded76c553de0d589bcf2dd46cda5180a9ce686ec166a50cf9a',
   // MUT-1939 (epic MUT-566): more_item_opened and quick_entry_completed gain item allocation_check (the phone's allocation number tile).
   '2.161.0': 'd1091caa377f2b69f8b568d8fba5517d420cd947eeb91cfbe7992e8affa8af7a',
-  // MUT-1944 / MUT-2079 / MUT-213 (epic MUT-1372): quick_entry_completed gains the portal emitter; outbox_settled_by_lookup and session_cache_expired_offline (phone).
-  '2.162.0': 'b00f17fdc4a671615380699d6b7e40c3eab4d6dc671d73ac6f713859842de260',
-  // MUT-1935 (epic MUT-1928): 2.161.0 (allocation_check) and 2.162.0 (portal quick_entry_completed) together; more_item_opened.item describes the portal's allocation_check.
-  '2.163.0': '220f5b04ee44a6f07b57debdfe9639eacae522738ead8e2bf42ade1b828286ff',
+  // MUT-864 (epic MUT-566): issue_held_panel_opened, Issue all's held-items panel.
+  '2.162.0': 'ecedd847e3e66e38b07584660674efd8ee06c5d8e0ae2feb9c1d640eca0ba579',
+  '2.163.0': 'f29cda333cda4035714a65700f2b34caeb38036da78afe79efcbf3e16e20ea00',
+  // MUT-1935 (epic MUT-1928): 2.161.0 (allocation_check) and MUT-1944's 2.162.0 (portal quick_entry_completed) together; more_item_opened.item describes the portal's allocation_check.
+  '2.164.0': '44217f66a6ca58fd630287664cd0680991e1f41ebad005ad01c45b2bc616f381',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -692,6 +693,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issue_help_sent: ['portal', 'ios', 'android'],
       issue_help_not_sent: ['portal', 'ios', 'android'],
       issue_allocation_decision: ['portal', 'ios', 'android'],
+      issue_held_panel_opened: ['portal'],
       invoicing_identity_shown: ['portal', 'ios', 'android'],
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],

@@ -57,12 +57,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Record payment with its document (MUT-661)', () => {
-  it('shows the control on by default and records the payment and its invoice-receipt in one request', async () => {
+  it('shows the control on by default and records the payment and its tax invoice/receipt in one request', async () => {
     const calls = stub(owed(), { status: 'issued', reason: null, document: { number: 12 } });
     const user = open();
     const box = await screen.findByTestId('settle-issue');
     expect(box).toBeChecked();
-    expect(screen.getByText('Issue a tax invoice-receipt for this payment')).toBeInTheDocument();
+    expect(screen.getByText('Issue a tax invoice/receipt for this payment')).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/Amount/));
     await user.type(screen.getByLabelText(/Amount/), '1000');
     await user.click(screen.getByRole('button', { name: 'Record payment' }));
