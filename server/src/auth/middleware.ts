@@ -24,7 +24,7 @@ import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, ses
 import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -772,6 +772,21 @@ async function enforceRateLimit(c: Context<AppEnv>, limiter: RateLimiter, key: s
     c.header('Retry-After', String(decision.retryAfterSeconds));
     throw new ApiError('RATE_LIMITED', message, { retryAfterSeconds: decision.retryAfterSeconds });
   }
+}
+
+/**
+ * MUT-870 (TD-177): after `requireScope('customers:write' | 'projects:write')`, the firm rule on a writer-null profile:
+ * a member who neither owns it nor holds a firm role that writes them is refused (writability.ts `firmRecordsWriteAllowed`). API keys,
+ * accountants, Malafat acting as the person and profiles with a writer of record pass untouched.
+ */
+export function requireFirmRecordsWriter(domain: 'customers' | 'projects'): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const auth = c.get('auth');
+    if (auth.kind === 'session' && auth.access === 'member' && auth.via === null && auth.writerOfRecord === null && !firmRecordsWriteAllowed(auth.organization, auth.user.id, auth.membershipRole, auth.firmRole ?? null)) {
+      throw firmRecordsRefusal(domain, auth.membershipRole);
+    }
+    await next();
+  };
 }
 
 const REQUIRED_SCOPE = Symbol('requiredScope');

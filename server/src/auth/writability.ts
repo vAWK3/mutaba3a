@@ -4,6 +4,7 @@ import type { MembershipRole } from '../repositories/ports.js';
 import { narrowByRole, roleCell, type FirmRole } from './firm-roles.js';
 import { mayWriteAgreements, mayWritePayments } from './money-roles.js';
 import { isScope, type Scope } from './scopes.js';
+import { ownsProfile } from '../personal-profile.js';
 
 /**
  * The writability matrix (hosted-portal.md §5, ADR-037 decision 7) — the one
@@ -155,6 +156,25 @@ export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | 
 export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): boolean {
   if (principal === 'session') return sessionAccessFor(domain, profileWriter, role, moneyRole, viaMalafat) === 'read-write';
   return mayWrite(principal, domain);
+}
+
+/**
+ * MUT-870 (TD-177): who may write the clients and matters (`customers`, `projects`) of a profile no writer of record
+ * holds. The matrix gives every session on such a profile `customers:write` and `projects:write` (MUT-65), and
+ * FIRM_ROLE_MATRIX takes them from a SUBMITTER; but a member who neither owns the profile nor holds a firm role that
+ * writes them (a membership on a profile with no team features that isn't a co-owner's, ADR-066: a writer-null firm is
+ * nobody's own) must not create, edit or archive them through the API either; the portal already hides the Add rows.
+ * Allowed: its owners (`ownsProfile`: the creator, co-owners, a Malafat-synced partner) and a member whose firm role is
+ * OWNER (a partner) or BOOKKEEPER (FIRM_ROLE_MATRIX: customers and projects "as session"). API keys, accountants (their
+ * own allowlist, MUT-1725) and Malafat acting as the person (`via`) are outside this rule.
+ */
+export function firmRecordsWriteAllowed(organization: Parameters<typeof ownsProfile>[0], userId: string, membershipRole: MembershipRole | null, firmRole: FirmRole | null): boolean {
+  return ownsProfile(organization, userId, membershipRole) || firmRole === 'OWNER' || firmRole === 'BOOKKEEPER';
+}
+
+/** MUT-870: the refusal, as ROLE_NOT_PERMITTED (the role, not the profile, is what takes the write away) with `reason: FIRM_ROLE`. */
+export function firmRecordsRefusal(domain: 'customers' | 'projects', membershipRole: MembershipRole | null): ApiError {
+  return new ApiError('ROLE_NOT_PERMITTED', `Only the profile's owners and bookkeepers change its ${domain}`, { reason: 'FIRM_ROLE', domain, role: membershipRole });
 }
 
 /**
