@@ -63,10 +63,14 @@ describe('GET /v1/summaries/books (MUT-2071)', () => {
     const accountant = await shared(h, w.owner, w.profileId);
     const res = await books(h, accountant.on(w.profileId));
     expect(res.status, await res.clone().text()).toBe(200);
-    expect((await read(res)).currencies[0]).toMatchObject({ receivables: '1180.00' });
+    expect(await read(res)).toMatchObject({ vatExempt: false, currencies: [expect.objectContaining({ receivables: '1180.00' })] });
     const personal = await books(h, w.owner.on(w.owner.personalId));
     expect(personal.status).toBe(409);
     expect((await read(personal)).error.details.reason).toBe('NOT_A_BUSINESS');
     expect((await books(h, w.on, 'from=2026-11-30&to=2026-11-01')).status).toBe(422);
+    // An exempt dealer: the desk shows no VAT lines.
+    const exemptId = await businessOf(h, w.owner, 'Small Studio');
+    expect((await h.app.request('/v1/issuer', json({ ...ISSUER, dealerType: 'EXEMPT', vatId: '000000018' }, w.owner.on(exemptId), 'PUT'))).status).toBe(200);
+    expect(await read(await books(h, w.owner.on(exemptId)))).toMatchObject({ vatExempt: true, currencies: [] });
   });
 });

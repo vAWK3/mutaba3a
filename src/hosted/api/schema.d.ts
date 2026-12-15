@@ -74591,6 +74591,8 @@ export interface components {
             from: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             to: string;
+            /** @description The profile is an exempt dealer (issuer details): its VAT lines are not shown. */
+            vatExempt: boolean;
             /** @description One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-004). */
             currencies: components["schemas"]["BooksBalanceBlock"][];
         };

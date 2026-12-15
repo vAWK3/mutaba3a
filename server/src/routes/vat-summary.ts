@@ -96,6 +96,7 @@ const BooksBalanceSchema = z
   .object({
     from: IsoDateSchema,
     to: IsoDateSchema,
+    vatExempt: z.boolean().openapi({ description: 'The profile is an exempt dealer (issuer details): its VAT lines are not shown.' }),
     currencies: z.array(BooksBalanceBlockSchema).openapi({ description: 'One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-004).' }),
   })
   .openapi('BooksBalance');
@@ -213,12 +214,13 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = sessionAuth(c);
       if (!isBusinessProfile(organization)) throw new ApiError('CONFLICT', 'Books balances are for business profiles', { reason: 'NOT_A_BUSINESS' });
       const { from, to } = period(c.req.valid('query'));
-      const blocks = await booksBalanceOf(store, organization.id, from, to);
+      const [blocks, issuer] = await Promise.all([booksBalanceOf(store, organization.id, from, to), store.issuing.getIssuer(organization.id)]);
       const money = (currency: string, minor: bigint) => formatMoney({ currency: currency as Currency, minor });
       return c.json(
         {
           from,
           to,
+          vatExempt: issuer?.dealerType === 'EXEMPT',
           currencies: blocks.map((b) => ({
             currency: b.currency as z.infer<typeof CurrencySchema>,
             receivables: money(b.currency, b.receivablesMinor),
