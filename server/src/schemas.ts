@@ -2607,7 +2607,7 @@ export const AccountantGrantSchema = z
     /** The accountant's name once they have accepted; null while pending. */
     name: z.string().nullable(),
     /** `expired`: pending past its 14 days; invite again (the old invite is replaced). */
-    status: z.enum(['pending', 'expired', 'active', 'left']),
+    status: z.enum(['pending', 'expired', 'active', 'left', 'declined']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
     acceptedAt: z.string().datetime().nullable(),
@@ -2705,6 +2705,9 @@ export const ProvisionedCustomerSchema = z
   .openapi('ProvisionedCustomer');
 
 export const ProvisionExistingAddressSchema = z.object({ status: z.literal('exists') }).openapi('ProvisionExistingAddress');
+
+/** MUT-2001 (ACCOUNTANT_REQUESTS on, Basel 2026-12-15 option A): the address has an account; a connection request went to it. */
+export const ProvisionRequestedSchema = z.object({ status: z.literal('requested') }).openapi('ProvisionRequested');
 
 /** MUT-765: a fresh link and code for a customer who has not claimed yet (the old ones stop working). */
 export const ProvisionedLinkSchema = z

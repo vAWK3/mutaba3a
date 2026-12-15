@@ -5830,6 +5830,513 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Invites list: your requests and owners’ invites to you
+         * @description MUT-2001 (ADR-626). Newest first, keyset paged (`cursor` from `nextCursor`). Outgoing: your requests of the last 90 days in every state (expired is computed). Incoming: owners’ live invites addressed exactly to your verified address, and the ones you declined in the last 90 days. 404 while ACCOUNTANT_REQUESTS is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteList"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a malformed cursor */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask an address to share their books with you
+         * @description MUT-2001 (ADR-626). Approved accountants only (403 ACCOUNTANT_NOT_APPROVED). Always 202 `{id, status: "pending"}`, whether or not the address has an account: an account gets the request in the app, a push and a mail; an unknown address gets a mail with a sign-up link. The same 202 when a live request to the address is open (its id) or when the address already shares every profile with you (nothing written). Limits: 30 sends a day, 5 to one address a week, none for 7 days after the address declined: 429 RATE_LIMITED with details.retryAfterSeconds and Retry-After. Requires Idempotency-Key. 404 while ACCOUNTANT_REQUESTS is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountantRequestSend"];
+                };
+            };
+            responses: {
+                /** @description Sent (or nothing new was needed) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantRequestSent"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason ADDRESS_REFUSED: a disposable or relay address) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending request
+         * @description MUT-2001 (ADR-626). Only your own pending request; anything else is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteRow"];
+                    };
+                };
+                /** @description No such pending request of yours, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/requests/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a pending or expired request again
+         * @description MUT-2001 (ADR-626). A new 14-day expiry and a new notice. At most once a day per request, and counted in the send limits: 429 RATE_LIMITED with details.retryAfterSeconds. Answered or cancelled requests, and other people’s, are 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteRow"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such request of yours that can be sent again, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/invites/{grantId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an owner’s invite from the desk
+         * @description MUT-2001 (ADR-626). The rules of POST /v1/accountant-invites/accept without the token: only an invite addressed exactly to your verified address (a colleague on the same domain still uses the mailed link). 409 CONFLICT reason ALREADY_HAS_ACCESS when you already open the profile. Of two accepts, one wins; the other is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: the profile is now among your clients */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantClient"];
+                    };
+                };
+                /** @description No such live invite to your address, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/invites/{grantId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an owner’s invite from the desk
+         * @description MUT-2001 (ADR-626). The invite ends (its link stops working) and the owner’s Sharing shows it declined for 30 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such live invite to your address, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accountants asking you to share your books
+         * @description MUT-2001 (ADR-626). Live requests addressed to you (your verified address), newest first; requests from an accountant you blocked are not listed. For the whole account, not one profile.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The requests */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedAccountantRequestList"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share chosen profiles with the accountant who asked
+         * @description MUT-2001 (ADR-626). Each profile must be yours (404 when you can’t see it, 403 READ_ONLY_PROFILE reason NOT_OWNER when you only belong to it). Each gets the accountant’s ACTIVE grant at the owner invite’s default access; a profile already shared with them, or holding the most accountants, is skipped and listed. An invite you sent the same accountant is used instead of a new grant. Someone else’s request, or one answered, cancelled or expired, is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcceptAccountantRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AcceptedAccountantRequest"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such live request to you, a profile you can’t see, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an accountant’s request
+         * @description MUT-2001 (ADR-626). The accountant sees it declined and can’t ask your address again for 7 days. Someone else’s request, or one answered, cancelled or expired, is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such live request to you, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant/customers": {
         parameters: {
             query?: never;
@@ -5885,7 +6392,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer’s account and business profile (an approved accountant)
-         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
+         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: "requested" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
          */
         post: {
             parameters: {
@@ -5900,13 +6407,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The address already has an account; nothing was created */
+                /** @description The address already has an account; nothing was created (MUT-2001: with requests on, a connection request went to it) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProvisionExistingAddress"];
+                        "application/json": components["schemas"]["ProvisionExistingAddress"] | components["schemas"]["ProvisionRequested"];
                     };
                 };
                 /** @description Created; the claim code is in this answer only */
@@ -64493,7 +65000,7 @@ export interface components {
             email: string;
             name: string | null;
             /** @enum {string} */
-            status: "pending" | "expired" | "active" | "left";
+            status: "pending" | "expired" | "active" | "left" | "declined";
             /** Format: date-time */
             invitedAt: string;
             /** Format: date-time */
@@ -64813,9 +65320,82 @@ export interface components {
             profileId: string;
             profileName: string;
         };
+        AccountantRequestSent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending";
+        };
+        AccountantRequestSend: {
+            /** Format: email */
+            email: string;
+            note?: string;
+        };
+        AccountantInviteList: {
+            items: components["schemas"]["AccountantInviteRow"][];
+            nextCursor: string | null;
+        };
+        AccountantInviteRow: {
+            /**
+             * Format: uuid
+             * @description The request id (outgoing) or the owner invite’s grant id (incoming)
+             */
+            id: string;
+            /** @enum {string} */
+            direction: "outgoing" | "incoming";
+            /** @description The client’s name when known to you (incoming invites, accepted requests); otherwise the address */
+            name: string;
+            email: string;
+            /** @description Incoming only: the profile the owner shares; empty for outgoing */
+            profileNames: string[];
+            /** @enum {string} */
+            status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            respondedAt: string | null;
+        };
+        ReceivedAccountantRequestList: {
+            items: components["schemas"]["ReceivedAccountantRequest"][];
+        };
+        ReceivedAccountantRequest: {
+            /** Format: uuid */
+            id: string;
+            accountant: {
+                /** @description The office, or the name the accountant set, or their own name */
+                name: string;
+                email: string;
+            };
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        AcceptedAccountantRequest: {
+            granted: {
+                /** Format: uuid */
+                profileId: string;
+            }[];
+            skipped: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                reason: "already" | "limit";
+            }[];
+        };
+        AcceptAccountantRequest: {
+            profileIds: string[];
+        };
         ProvisionExistingAddress: {
             /** @enum {string} */
             status: "exists";
+        };
+        ProvisionRequested: {
+            /** @enum {string} */
+            status: "requested";
         };
         ProvisionedCustomer: {
             /** @enum {string} */

@@ -111,6 +111,18 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: () => ({ title: EN_TITLE, body: 'Your accountant accepted the invite' }),
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך אישר את ההזמנה' }),
   },
+  // MUT-2001 (ADR-548): the office's name, `names.office`; never the request's note.
+  accountant_request: {
+    ar: (_v, n) => ({ title: AR_TITLE, body: n.office?.trim() ? `طلب ربط من ${rtlName(n.office)}` : 'طلب ربط جديد' }),
+    en: (_v, n) => ({ title: EN_TITLE, body: n.office?.trim() ? `Connection request from ${n.office.trim()}` : 'New connection request' }),
+    he: (_v, n) => ({ title: HE_TITLE, body: n.office?.trim() ? `בקשת חיבור מ-${rtlName(n.office)}` : 'בקשת חיבור חדשה' }),
+  },
+  // MUT-2001 (ADR-548): the client's name, `names.client`.
+  accountant_request_accepted: {
+    ar: (_v, n) => ({ title: AR_TITLE, body: n.client?.trim() ? `شاركك ${rtlName(n.client)} دفاتره` : 'شاركك عميل دفاتره' }),
+    en: (_v, n) => ({ title: EN_TITLE, body: n.client?.trim() ? `${n.client.trim()} shared their books with you` : 'A client shared their books with you' }),
+    he: (_v, n) => ({ title: HE_TITLE, body: n.client?.trim() ? `${rtlName(n.client)} שיתף איתך את הספרים` : 'לקוח שיתף איתך את הספרים' }),
+  },
   receipts_asked: {
     ar: () => ({ title: AR_TITLE, body: 'طلب محاسبك إيصالات ناقصة' }),
     en: () => ({ title: EN_TITLE, body: 'Your accountant asked for missing receipts' }),

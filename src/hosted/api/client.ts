@@ -1936,7 +1936,7 @@ export const api = {
   // routes act on the person. 404 while the feature is off, 403 ACCOUNTANT_NOT_APPROVED until the operator approves.
   accountantCustomers: (signal?: AbortSignal) => request<Schemas['ProvisionedCustomers']>('GET', '/v1/accountant/customers', { query: { limit: 400 }, signal }),
   createAccountantCustomer: (body: Schemas['ProvisionCustomerRequest'], idempotencyKey: string) =>
-    request<Schemas['ProvisionedCustomer'] | Schemas['ProvisionExistingAddress']>('POST', '/v1/accountant/customers', { body, idempotencyKey }),
+    request<Schemas['ProvisionedCustomer'] | Schemas['ProvisionExistingAddress'] | Schemas['ProvisionRequested']>('POST', '/v1/accountant/customers', { body, idempotencyKey }),
   /** Resend the link and make a new code: one action on the server. A replay of the same key returns no code. */
   reissueCustomerLink: (userId: string, idempotencyKey: string) =>
     request<Schemas['ProvisionedLink']>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/link`, { idempotencyKey }),

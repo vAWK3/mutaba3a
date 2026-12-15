@@ -120,6 +120,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'comeback-offer': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-559: an owner shares a profile with their accountant.
   'accountant-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-2001: an accountant's connection request, the invite's art.
+  'accountant-request': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-306: an owner invites a person into their firm (existing art).
   'firm-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1098: the existing art only (no new pictures): an invite to own a profile, and its acceptance.

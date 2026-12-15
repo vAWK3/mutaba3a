@@ -886,6 +886,18 @@ variable "accountant_write" {
   default     = false
 }
 
+variable "accountant_requests" {
+  description = "MUT-2001 (MUT-1425 R1, ADR-626): sets ACCOUNTANT_REQUESTS=true: an approved accountant asks any address to share profiles (the same answer whether or not it has an account), the person accepts per profile, and the desk lists invites both ways; Add client on an address with an account sends a request. Needs the MUT-2001 migration applied and accountant access on. false (default) = every request route 404 and Add client answers exists as before. Turn on with the portal and phone tickets (MUT-2002, MUT-2003), on Basel's command."
+  type        = bool
+  default     = false
+}
+
+variable "accountant_request_note_to_thread" {
+  description = "MUT-2001 (Basel, 2026-12-15, option A): when a client accepts an accountant's request, the accountant's note becomes the first message of each shared profile's conversation (needs conversations on). false sets ACCOUNTANT_REQUEST_NOTE_TO_THREAD=false. Default true, matching the API."
+  type        = bool
+  default     = true
+}
+
 variable "client_fees" {
   description = "MUT-1727 (epic MUT-1368, ADR-512): sets CLIENT_FEES=true: an accountant office sets each client's fee (monthly, every two months or yearly) and one-off charges, posted as owed income on the office's books, never a document. Needs accountant_office and the MUT-1727 migration applied. false (default) = every client-fee route answers 404. Turn on only on Basel's command."
   type        = bool

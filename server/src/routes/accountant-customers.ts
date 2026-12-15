@@ -1,4 +1,4 @@
-import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { randomUUID } from 'node:crypto';
 import { grantAudit } from '../accountants/grants.js';
 import { personalOrganizationIdOf } from '../accountants/provision.js';
@@ -29,8 +29,10 @@ import {
   ProvisionedCustomersSchema,
   ProvisionedLinkSchema,
   ProvisionExistingAddressSchema,
+  ProvisionRequestedSchema,
 } from '../schemas.js';
 import { isRefusedInviteDomain } from './accountants.js';
+import type { AccountantRequestSender } from './accountant-requests.js';
 import { PERSON } from './security.js';
 import { draftFor, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import {
@@ -98,6 +100,8 @@ const TRIAL_OPERATION = 'accountant.customers.trial';
 const DEFAULT_PAGE = 100;
 
 export interface AccountantCustomerRouteOptions {
+  /** MUT-2001 (ACCOUNTANT_REQUESTS on): an address that has an account gets a connection request (option A). */
+  requestSender?: AccountantRequestSender;
   store: LedgerStore;
   settings: SessionSettings;
   mailer: Mailer;
@@ -160,12 +164,12 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       path: '/v1/accountant/customers',
       tags: ['Accountants'],
       summary: 'Create a customer’s account and business profile (an approved accountant)',
-      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
+      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get \`{ status: "requested" }\` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
       security: PERSON,
       request: { body: jsonBody(ProvisionCustomerRequestSchema) },
       responses: {
         201: { description: 'Created; the claim code is in this answer only', content: { 'application/json': { schema: ProvisionedCustomerSchema } } },
-        200: { description: 'The address already has an account; nothing was created', content: { 'application/json': { schema: ProvisionExistingAddressSchema } } },
+        200: { description: 'The address already has an account; nothing was created (MUT-2001: with requests on, a connection request went to it)', content: { 'application/json': { schema: z.union([ProvisionExistingAddressSchema, ProvisionRequestedSchema]) } } },
         403: errorResponse('ACCOUNTANT_NOT_APPROVED: the operator has not approved this person to create customers, or withdrew it'),
         404: errorResponse('The feature is off on this server'),
         422: errorResponse(`IDEMPOTENCY_KEY_REQUIRED (send an ${IDEMPOTENCY_HEADER} header), IDEMPOTENCY_KEY_REUSED (the key was used with a different body), or VALIDATION_FAILED: a malformed request, or details.reason ADDRESS_REFUSED (a disposable or relay address)`),
@@ -194,6 +198,13 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       async function existing(): Promise<IdempotentOutcome> {
         const max = approval!.lookupLimitPerDay ?? PROVISION_DEFAULT_LOOKUP_LIMIT_PER_DAY;
         if ((await store.provision.countLookupsSince(user.id, dayStart)) >= max) return refuseAtLimit('LOOKUP_PER_DAY', max);
+        // MUT-2001 (Basel 2026-12-15, option A): with requests on, the address gets a connection request and the answer
+        // is "requested" without code or card. It tells an approved accountant that the address has an account; audited.
+        if (options.requestSender) {
+          await options.requestSender(c, user, email, now);
+          await store.audit.append({ organizationId: await personalOrganizationIdOf(store, user.id), actorType: 'USER', actorId: user.id, action: 'accountant.customer_lookup_existing', entityType: 'user', entityId: user.id, metadata: { requested: true }, requestId });
+          return { status: 200, body: { status: 'requested' } };
+        }
         await store.audit.append({
           organizationId: await personalOrganizationIdOf(store, user.id),
           actorType: 'USER',

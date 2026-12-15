@@ -62,6 +62,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
   'receipts-requested': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, count: 3, note: null, link: 'https://portal.example.test/p/x/expenses/receipts', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
+  'accountant-request': { officeName: 'Haddad & Co', link: 'https://portal.example.test/p/x?request=req_1', expiresOn: { year: 2026, month: 11, day: 20 }, newAccount: false },
   'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/you/sharing', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
   'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: 'https://portal.example.test/client-books' },
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false },
@@ -191,6 +192,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'offer-renewing-soon': ['₪290', mailDay({ year: 2027, month: 11, day: 12 }, 'en'), mailDay({ year: 2027, month: 11, day: 12 }, 'ar')],
   // MUT-559 (ADR-245): the last day an accountant invite works, a calendar day, never a money date.
   'accountant-invite': [mailDay({ year: 2026, month: 11, day: 20 }, 'en'), mailDay({ year: 2026, month: 11, day: 20 }, 'ar')],
+  // MUT-2001: the last day a connection request can be answered, a calendar day.
+  'accountant-request': [mailDay({ year: 2026, month: 11, day: 20 }, 'en'), mailDay({ year: 2026, month: 11, day: 20 }, 'ar')],
   // MUT-1098 (ADR-387): the last day an owner invite works, a calendar day, never a money date.
   'owner-invite': [mailDay({ year: 2026, month: 12, day: 17 }, 'en'), mailDay({ year: 2026, month: 12, day: 17 }, 'ar')],
   // MUT-834: the last day a handover request works.
@@ -473,6 +476,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'customer-setup-cancelled': { en: 'Your MTB3A setup link no longer works', ar: 'رابط إعداد حسابك في متابعة لم يعد يعمل' },
   'period-ready': { en: 'Sader Studio sent September – October 2026', ar: 'Sader Studio أرسل أيلول – تشرين الأول 2026' },
   'receipts-requested': { en: 'Sami Haddad asks for 3 receipts for September – October 2026', ar: 'Sami Haddad يطلب 3 إيصالات لـأيلول – تشرين الأول 2026' },
+  'accountant-request': { en: 'Connection request from Haddad & Co', ar: 'طلب ربط من Haddad & Co في متابعة' },
   'accountant-accepted': { en: 'Sami Haddad accepted your invite', ar: 'قبل Sami Haddad الدعوة' },
   'accountant-unclaimed-digest': { en: '7 clients haven’t claimed their MTB3A accounts', ar: '7 من عملائك لم يستلموا حساباتهم في متابعة بعد' },
   'vat-period-client': { en: 'All receipts for September – October 2026 sent?', ar: 'هل أُرسلت كل إيصالات أيلول – تشرين الأول 2026؟' },

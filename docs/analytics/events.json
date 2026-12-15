@@ -1,5 +1,5 @@
 {
-  "version": "2.164.0",
+  "version": "2.165.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -829,6 +829,29 @@
         "via": { "type": "enum", "values": ["signed_in", "signup"], "description": "signed_in = accepted while signed in to an existing account; signup = a new account made from the invite." }
       }
     },
+    "accountant_request_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2001: an approved accountant sent a connection request to an email address; sent after the send answers 201.",
+      "properties": {
+        "resend": { "type": "boolean", "description": "True when this send repeats an earlier request to the same address." }
+      }
+    },
+    "accountant_request_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2001: a person answered an accountant's connection request; sent after the answer succeeds.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["accepted", "declined"], "description": "accepted = at least one profile was shared; declined = the request was refused." },
+        "profiles": { "type": "enum", "values": ["one", "several"], "description": "How many profiles were shared. Sent only when accepted." }
+      }
+    },
+    "accountant_invite_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2001: an accountant answered an invite a client started, from the desk's Invites tab; sent after the answer succeeds.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["accepted", "declined"], "description": "accepted = the invite was accepted; declined = it was refused." },
+        "where": { "type": "enum", "values": ["desk"], "description": "desk = the Invites tab of the accountant's desk." }
+      }
+    },
     "accountant_left": {
       "emitters": ["ios", "android"],
       "description": "MUT-575: an accountant chose Stop reading on a client; sent after DELETE /v1/clients answers 204 for an active client (not for removing an ended one)."
@@ -1349,7 +1372,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -1359,7 +1382,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },

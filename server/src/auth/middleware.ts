@@ -191,6 +191,8 @@ export type AppEnv = {
     sectionTools: boolean;
     /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): /v1/me names `business_terms`: business profiles read To collect / Collected / To pay / Paid. */
     businessTerms: boolean;
+    /** MUT-2001 (app-shell.ts, from ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
+    accountantRequests: boolean;
     /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */
     oneBusinessIdentity: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */

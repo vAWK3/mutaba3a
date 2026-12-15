@@ -239,6 +239,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_message_deliveries.recipientUserId': 'delete',
   'accountant_message_mutes.recipientUserId': 'delete',
   'accountant_message_mutes.accountantUserId': 'delete',
+  // MUT-2001 (ADR-626): the requests an accountant sent go with them (also ON DELETE CASCADE); requests sent to the person
+  // stay with their accountant without the person: their id (SET NULL), address and note are cleared.
+  'accountant_client_requests.accountantUserId': 'delete',
+  'accountant_client_requests.targetUserId': 'anonymize',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
   // MUT-1060: who ran a books check, applied or dismissed a finding: the rows stay with their profile, naming no one (SET NULL).

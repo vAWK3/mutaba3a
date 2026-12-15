@@ -386,6 +386,8 @@ const app = createApp({
   accountantOffice: config.ACCOUNTANT_OFFICE,
   clientFees: config.CLIENT_FEES,
   accountantWrite: config.ACCOUNTANT_WRITE,
+  accountantRequests: config.ACCOUNTANT_REQUESTS,
+  accountantRequestNoteToThread: config.ACCOUNTANT_REQUEST_NOTE_TO_THREAD,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
   // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
   booksCheck: config.BOOKS_CHECK

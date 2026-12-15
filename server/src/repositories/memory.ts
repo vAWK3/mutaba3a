@@ -32,6 +32,7 @@ import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import { brandPackChanges } from '../issuing/malafat-brand.js';
 import type { BrandPackRecord, BrandPackRepository } from './ports.js';
+import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
@@ -77,6 +78,7 @@ import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js
 import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
 import { isLiveGrant } from '../accountants/grants.js';
+import { ACCOUNTANT_REQUEST_RESEND_GAP_MS, afterCursor, byNewest, isLiveRequest, requestRetryAfterSeconds } from '../accountants/requests.js';
 import type {
   PaymentFacts,
   ReferralFact,
@@ -1395,7 +1397,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, canWrite: input.canWrite ?? true, createdAt: input.at,
+        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, canWrite: input.canWrite ?? true, origin: 'OWNER_INVITE', createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
@@ -1408,7 +1410,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((g) => ({ ...g })),
     listLeft: async (organizationId, since) =>
       [...this.accountantGrantMap.values()]
-        .filter((g) => g.organizationId === organizationId && g.status === 'LEFT' && g.revokedAt !== null && g.revokedAt >= since)
+        .filter((g) => g.organizationId === organizationId && (g.status === 'LEFT' || g.status === 'DECLINED') && g.revokedAt !== null && g.revokedAt >= since)
         .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
         .map((g) => ({ ...g })),
     findByDigest: async (tokenDigest) => {
@@ -1530,6 +1532,23 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.officeOrganizationId === officeOrganizationId && (g.status === 'ACTIVE' || (g.status === 'REVOKED' && g.dismissedAt === null)))
         .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
         .map((g) => ({ ...g })),
+    listInvitesToEmail: async ({ inviteEmail, at, since, cursor, limit }) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.inviteEmail === inviteEmail && ((g.status === 'PENDING' && g.inviteExpiresAt > at) || (g.status === 'DECLINED' && (g.revokedAt ?? g.createdAt) >= since)) && afterCursor(g, cursor))
+        .sort(byNewest)
+        .slice(0, limit)
+        .map((g) => ({ ...g })),
+    findInviteTo: async ({ grantId, inviteEmail, at }) => {
+      const g = this.accountantGrantMap.get(grantId);
+      return g && g.status === 'PENDING' && g.inviteEmail === inviteEmail && g.inviteExpiresAt > at ? { ...g } : null;
+    },
+    declineInvite: async ({ grantId, inviteEmail, at, auditFor }) => {
+      const g = this.accountantGrantMap.get(grantId);
+      if (!g || g.status !== 'PENDING' || g.inviteEmail !== inviteEmail || g.inviteExpiresAt <= at) return null;
+      Object.assign(g, { status: 'DECLINED', revokedAt: at, tokenDigest: null });
+      this.pushEvents(auditFor({ ...g }), at);
+      return { ...g };
+    },
     officeMembershipOf: async (userId) =>
       pickOffice(
         [...this.members.values()]
@@ -1537,6 +1556,125 @@ export class MemoryLedgerStore implements LedgerStore {
           .map((m) => ({ officeId: m.organizationId, role: m.role, at: this.orgs.get(m.organizationId)!.accountantOfficeAt! })),
       ),
   };
+
+  /** MUT-2001 (ADR-626): accountant client requests. */
+  private readonly accountantRequestMap = new Map<string, AccountantClientRequestRecord>();
+
+  /** The live PENDING request addressed to the person (bound to them, or to their address), else null. */
+  private requestForTarget(requestId: string, userId: string, email: string, at: Date): AccountantClientRequestRecord | null {
+    const r = this.accountantRequestMap.get(requestId);
+    if (!r || !isLiveRequest(r, at)) return null;
+    if (r.targetUserId !== null ? r.targetUserId !== userId : r.targetEmail !== email) return null;
+    return r;
+  }
+
+  readonly accountantRequests: AccountantRequestRepository = {
+    create: async (input) => {
+      if (!this.people.has(input.accountantUserId)) throw new ForeignKeyViolation('accountant_client_requests.accountantUserId');
+      const mine = [...this.accountantRequestMap.values()].filter((r) => r.accountantUserId === input.accountantUserId);
+      const open = mine.find((r) => r.targetEmailDigest === input.targetEmailDigest && isLiveRequest(r, input.at));
+      if (open) return { kind: 'open', request: { ...open } };
+      const retryAfterSeconds = requestRetryAfterSeconds(mine, { ...input, limits: input.limits });
+      if (retryAfterSeconds > 0) return { kind: 'limited', retryAfterSeconds };
+      const request: AccountantClientRequestRecord = {
+        id: input.id, accountantUserId: input.accountantUserId, targetEmailDigest: input.targetEmailDigest, targetEmail: input.targetEmail, targetUserId: input.targetUserId,
+        note: input.note, locale: input.locale, status: 'PENDING', createdAt: input.at, expiresAt: input.expiresAt, respondedAt: null, resentAt: null,
+      };
+      this.accountantRequestMap.set(request.id, request);
+      this.pushEvents(input.auditFor({ ...request }), input.at);
+      return { kind: 'created', request: { ...request } };
+    },
+    getForAccountant: async (accountantUserId, id) => {
+      const r = this.accountantRequestMap.get(id);
+      return r && r.accountantUserId === accountantUserId ? { ...r } : null;
+    },
+    listForAccountant: async ({ accountantUserId, since, cursor, limit }) =>
+      [...this.accountantRequestMap.values()]
+        .filter((r) => r.accountantUserId === accountantUserId && r.createdAt >= since && afterCursor(r, cursor))
+        .sort(byNewest)
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    cancel: async ({ accountantUserId, id, at, auditFor }) => {
+      const r = this.accountantRequestMap.get(id);
+      if (!r || r.accountantUserId !== accountantUserId || r.status !== 'PENDING') return null;
+      Object.assign(r, { status: 'CANCELLED', respondedAt: at });
+      this.pushEvents(auditFor({ ...r }), at);
+      return { ...r };
+    },
+    resend: async ({ accountantUserId, id, at, expiresAt, limits, auditFor }) => {
+      const r = this.accountantRequestMap.get(id);
+      if (!r || r.accountantUserId !== accountantUserId || r.status !== 'PENDING') return null;
+      const last = (r.resentAt ?? r.createdAt).getTime();
+      const gap = last + ACCOUNTANT_REQUEST_RESEND_GAP_MS - at.getTime();
+      const mine = [...this.accountantRequestMap.values()].filter((x) => x.accountantUserId === accountantUserId);
+      const retryAfterSeconds = Math.max(gap > 0 ? Math.ceil(gap / 1000) : 0, requestRetryAfterSeconds(mine, { accountantUserId, targetEmailDigest: r.targetEmailDigest, at, limits }));
+      if (retryAfterSeconds > 0) return { kind: 'limited', retryAfterSeconds };
+      Object.assign(r, { resentAt: at, expiresAt });
+      this.pushEvents(auditFor({ ...r }), at);
+      return { ...r };
+    },
+    listPendingForTarget: async ({ userId, email, at }) => {
+      const found = [...this.accountantRequestMap.values()].filter(
+        (r) => isLiveRequest(r, at) && (r.targetUserId === userId || (r.targetUserId === null && r.targetEmail === email)),
+      );
+      for (const r of found) r.targetUserId = userId;
+      return found.sort(byNewest).map((r) => ({ ...r }));
+    },
+    accept: async (input) => {
+      const r = this.requestForTarget(input.requestId, input.userId, input.email, input.at);
+      if (!r) return null;
+      const accountantUserId = r.accountantUserId;
+      const plan = input.organizationIds.map((organizationId) => {
+        const onProfile = [...this.accountantGrantMap.values()].filter((g) => g.organizationId === organizationId);
+        if (this.hasActiveGrant(accountantUserId, organizationId)) return { organizationId, kind: 'already' as const };
+        const invite = onProfile.find((g) => g.status === 'PENDING' && g.inviteEmail === input.accountantEmail && g.inviteExpiresAt > input.at);
+        if (invite) return { organizationId, kind: 'invite' as const, invite };
+        const live = onProfile.filter((g) => isLiveGrant(g, input.at)).length;
+        return live >= input.maxPerProfile ? { organizationId, kind: 'limit' as const } : { organizationId, kind: 'new' as const };
+      });
+      const adding = plan.filter((p) => p.kind === 'invite' || p.kind === 'new').length;
+      const active = [...this.accountantGrantMap.values()].filter((g) => this.isLiveClientGrant(g, accountantUserId)).length;
+      if (input.maxActive !== undefined && input.maxActive !== null && adding > 0 && active + adding > input.maxActive) return { kind: 'cap_reached', active };
+      const office = this.accountantOfficeIdOf(accountantUserId);
+      const granted: AccountantGrantRecord[] = [];
+      for (const p of plan) {
+        if (p.kind === 'invite') {
+          Object.assign(p.invite, { status: 'ACTIVE', accountantUserId, acceptedAt: input.at, tokenDigest: null, officeOrganizationId: office });
+          granted.push({ ...p.invite });
+        } else if (p.kind === 'new') {
+          const grant: AccountantGrantRecord = {
+            id: randomUUID(), organizationId: p.organizationId, inviteEmail: input.accountantEmail, locale: r.locale, invitedByUserId: input.userId, accountantUserId,
+            officeOrganizationId: office, status: 'ACTIVE', tokenDigest: null, inviteExpiresAt: input.at, acceptedAt: input.at, revokedAt: null, dismissedAt: null,
+            lastViewedAt: null, contactPhone: null, canWrite: true, origin: 'ACCOUNTANT_REQUEST', createdAt: input.at,
+          };
+          this.accountantGrantMap.set(grant.id, grant);
+          granted.push({ ...grant });
+        }
+      }
+      Object.assign(r, { status: 'ACCEPTED', respondedAt: input.at, targetUserId: input.userId });
+      this.pushEvents(input.auditFor({ ...r }, granted), input.at);
+      const skipped = plan.flatMap((p) => (p.kind === 'already' || p.kind === 'limit' ? [{ organizationId: p.organizationId, reason: p.kind }] : []));
+      return { kind: 'accepted', request: { ...r }, granted, skipped };
+    },
+    decline: async ({ requestId, userId, email, at, auditFor }) => {
+      const r = this.requestForTarget(requestId, userId, email, at);
+      if (!r) return null;
+      Object.assign(r, { status: 'DECLINED', respondedAt: at, targetUserId: userId });
+      this.pushEvents(auditFor({ ...r }), at);
+      return { ...r };
+    },
+    anonymiseForTarget: async ({ userId, email }) => {
+      let n = 0;
+      for (const r of this.accountantRequestMap.values()) {
+        if (r.targetUserId === userId || (r.targetEmail !== null && r.targetEmail === email)) {
+          Object.assign(r, { targetEmail: null, note: null });
+          n++;
+        }
+      }
+      return n;
+    },
+  };
+
 
   /** MUT-1547 (ADR-512): the Business profile the accountant created that is marked their office (the oldest). */
   private accountantOfficeIdOf(accountantUserId: string): string | null {
@@ -2126,6 +2264,7 @@ export class MemoryLedgerStore implements LedgerStore {
         lastViewedAt: null,
         contactPhone: null,
         canWrite: true,
+        origin: 'OWNER_INVITE',
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
@@ -8732,6 +8871,11 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptEmailSenders.forget(userId, deleted);
       // MUT-980: their message templates and office name.
       this.accountantMessageTemplates.forget(userId);
+      // MUT-2001: the requests they sent go (as the FK cascade); the ones sent to them lose the binding (SET NULL).
+      for (const [id, r] of this.accountantRequestMap) {
+        if (r.accountantUserId === userId) this.accountantRequestMap.delete(id);
+        else if (r.targetUserId === userId || (r.targetEmail !== null && r.targetEmail === u.email)) Object.assign(r, { targetUserId: null, targetEmail: null, note: null });
+      }
       // MUT-1407: their client records and numbering ranges.
       this.clientRecords.forgetPerson(userId);
       this.officeEntryRows.forgetPerson(userId);

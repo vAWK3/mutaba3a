@@ -1019,6 +1019,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2001 (ADR-626): accountant client requests and the desk's Invites list; off = every request route 404.
+        dynamic "env" {
+          for_each = var.accountant_requests ? { ACCOUNTANT_REQUESTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2001 (Basel, 2026-12-15): an accepted request's note becomes the first message of the conversation; false turns it off.
+        dynamic "env" {
+          for_each = var.accountant_request_note_to_thread ? {} : { ACCOUNTANT_REQUEST_NOTE_TO_THREAD = "false" }
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
         dynamic "env" {
           for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}

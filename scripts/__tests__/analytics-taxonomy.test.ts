@@ -345,6 +345,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.163.0': '3edd0682722afc9276b33868aaac65c6edaa6bf11a92ab66ac41fe677153558c',
   // MUT-2069 (epic MUT-2025, layout C): money_list_viewed, money_bucket_opened, bill_suggestion_acted; income_view_opened documents on the phone.
   '2.164.0': 'b371b584a2562784a2353b6c47e24f1f3e145fab9c4a2ec7be2ba30aed315c7a',
+  // MUT-2001 (epic MUT-1403): accountant_request_sent, accountant_request_answered, accountant_invite_answered; push_accountant_request and push_accountant_request_accepted join the moment enum.
+  '2.165.0': 'dd89f39b74de25e8bcfe5503d4d0eec9ad2e6cf19ff40fa832185fc0f7c9b508',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -718,6 +720,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],
       accountant_left: ['ios', 'android'],
+      accountant_request_sent: ['portal', 'ios', 'android'],
+      accountant_request_answered: ['portal', 'ios', 'android'],
+      accountant_invite_answered: ['portal', 'ios', 'android'],
       share_link_created: ['portal', 'ios', 'android'],
       share_link_revoked: ['portal', 'ios', 'android'],
       // MUT-618: the emailed sign-in code.

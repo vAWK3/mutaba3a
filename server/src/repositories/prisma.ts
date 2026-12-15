@@ -20,6 +20,7 @@ import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
+import { prismaAccountantRequests } from './prisma-accountant-requests.js';
 import { prismaPayroll } from './prisma-payroll.js';
 import { prismaPeople } from './prisma-people.js';
 import { prismaForm101 } from './prisma-form101.js';
@@ -1231,7 +1232,7 @@ export class PrismaLedgerStore implements LedgerStore {
     listByOrganization: async (organizationId) =>
       (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toAccountantGrant),
     listLeft: async (organizationId, since) =>
-      (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: 'LEFT', revokedAt: { gte: since } }, orderBy: [{ revokedAt: 'desc' }, { id: 'asc' }] })).map(toAccountantGrant),
+      (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['LEFT', 'DECLINED'] }, revokedAt: { gte: since } }, orderBy: [{ revokedAt: 'desc' }, { id: 'asc' }] })).map(toAccountantGrant),
     findByDigest: async (tokenDigest) => mapNullable(await this.prisma.accountantGrant.findUnique({ where: { tokenDigest } }), toAccountantGrant),
     findActive: async (accountantUserId, organizationId) =>
       mapNullable(await this.prisma.accountantGrant.findFirst({ where: { accountantUserId, organizationId, status: 'ACTIVE' } }), toAccountantGrant),
@@ -1266,6 +1267,37 @@ export class PrismaLedgerStore implements LedgerStore {
       (await this.prisma.accountantGrant.updateMany({ where: { organizationId, accountantUserId, status: 'ACTIVE' }, data: { contactPhone: phone } })).count > 0,
     dismiss: async ({ organizationId, accountantUserId, at }) =>
       (await this.prisma.accountantGrant.updateMany({ where: { organizationId, accountantUserId, status: 'REVOKED', dismissedAt: null }, data: { dismissedAt: at } })).count,
+    // MUT-2001: owners' invites addressed to the accountant, for the desk's Invites list (live PENDING, recent DECLINED).
+    listInvitesToEmail: async ({ inviteEmail, at, since, cursor, limit }) =>
+      (
+        await this.prisma.accountantGrant.findMany({
+          where: {
+            inviteEmail,
+            AND: [
+              { OR: [{ status: 'PENDING', inviteExpiresAt: { gt: at } }, { status: 'DECLINED', revokedAt: { gte: since } }] },
+              ...(cursor ? [{ OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }] : []),
+            ],
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit,
+        })
+      ).map(toAccountantGrant),
+    findInviteTo: async ({ grantId, inviteEmail, at }) =>
+      mapNullable(await this.prisma.accountantGrant.findFirst({ where: { id: grantId, inviteEmail, status: 'PENDING', inviteExpiresAt: { gt: at } } }), toAccountantGrant),
+    declineInvite: async ({ grantId, inviteEmail, at, auditFor }) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { count } = await tx.accountantGrant.updateMany({
+            where: { id: grantId, inviteEmail, status: 'PENDING', inviteExpiresAt: { gt: at } },
+            data: { status: 'DECLINED', revokedAt: at, tokenDigest: null },
+          });
+          if (count === 0) return null;
+          const grant = toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: grantId } }));
+          const audit = auditFor(grant);
+          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return grant;
+        }),
+      ),
     accept: async ({ tokenDigest, accountantUserId, at, maxActive, auditFor }) => {
       try {
         return await translate(() =>
@@ -6941,6 +6973,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantMessageTemplates = prismaAccountantMessageTemplates(() => this.prisma);
   // MUT-981 (epic MUT-977): accountant messages: sends, what clients read, deliveries, mutes.
   readonly accountantMessages = prismaAccountantMessages(() => this.prisma);
+  /** MUT-2001 (ADR-626). */
+  readonly accountantRequests = prismaAccountantRequests(() => this.prisma);
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
@@ -7749,6 +7783,8 @@ export class PrismaLedgerStore implements LedgerStore {
         // explicitly so the memory store and Postgres agree, and so the unkeyed receivables column is covered).
         // MUT-581: their paid invoices stay as payment truth, naming no one (no card, no payer; userId is nulled below).
         await tx.$executeRaw`UPDATE "billing_invoices" SET "cardFingerprint" = NULL, "payerCustomerId" = NULL WHERE "userId" = ${userId}::uuid`;
+        // MUT-2001 (ADR-626): requests sent to the person lose their address and note (bound to them, or still by address).
+        await tx.$executeRaw`UPDATE "accountant_client_requests" SET "targetEmail" = NULL, "note" = NULL WHERE "targetUserId" = ${userId}::uuid OR "targetEmail" = (SELECT email FROM users WHERE id = ${userId}::uuid)`;
         for (const column of [...Object.entries(PURGE_USER_COLUMNS).filter(([, rule]) => rule === 'anonymize').map(([c]) => c), ...PURGE_UNKEYED_USER_COLUMNS]) {
           const [table, field] = column.split('.') as [string, string];
           await tx.$executeRawUnsafe(`UPDATE "${table}" SET "${field}" = NULL WHERE "${field}" = $1::uuid`, userId);
@@ -8269,7 +8305,7 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
 }
 
 /** MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked one (the oldest). */
-async function accountantOfficeIdOf(tx: Pick<Tx, 'organization'>, accountantUserId: string): Promise<string | null> {
+export async function accountantOfficeIdOf(tx: Pick<Tx, 'organization'>, accountantUserId: string): Promise<string | null> {
   const row = await tx.organization.findFirst({ where: { ownerUserId: accountantUserId, accountantOfficeAt: { not: null } }, orderBy: [{ accountantOfficeAt: 'asc' }, { id: 'asc' }], select: { id: true } });
   return row?.id ?? null;
 }
@@ -8418,7 +8454,7 @@ async function acceptOwnerInviteTx(tx: Tx, invite: OwnerInviteRecord, userId: st
   return { invite: accepted, membership: toMembership(membership), endedAccountantGrantId: grant?.id ?? null };
 }
 
-function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): AccountantGrantRecord {
+export function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): AccountantGrantRecord {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -8436,6 +8472,7 @@ function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): Accou
     lastViewedAt: row.lastViewedAt,
     contactPhone: row.contactPhone,
     canWrite: row.canWrite,
+    origin: row.origin,
     createdAt: row.createdAt,
   };
 }
@@ -8523,7 +8560,7 @@ async function newMemberRoleIn(tx: Tx, organizationId: string): Promise<Membersh
   return roleForNewMembership(organization, roles);
 }
 
-async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
+export async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${organizationId}::uuid FOR NO KEY UPDATE`;
 }
 

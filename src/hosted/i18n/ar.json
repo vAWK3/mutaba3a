@@ -4552,7 +4552,8 @@
           "active": "نشط",
           "pending": "بانتظار القبول",
           "expired": "انتهت",
-          "left": "غادر"
+          "left": "غادر",
+          "declined": "رفض"
         },
         "stop": "إيقاف",
         "stopAria": "إيقاف وصول {name}",
@@ -6233,6 +6234,7 @@
       "required": "مطلوب",
       "invalidEmail": "تحقق من البريد",
       "addDrawer": {
+        "requestSent": "تم إرسال الطلب",
         "title": "إضافة عميل",
         "name": "اسم العميل",
         "business": "اسم النشاط",

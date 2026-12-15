@@ -45,6 +45,7 @@ export const TEMPLATE_IDS = [
   'card-failed-reminder',
   'comeback-offer',
   'accountant-invite',
+  'accountant-request',
   'firm-invite',
   'owner-invite',
   'owner-invite-accepted',
@@ -450,6 +451,12 @@ export interface TemplateVars {
    * from the per-recipient cap: anyone with a profile can send it to any address.
    */
   'accountant-invite': { ownerName: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /**
+   * MUT-2001: an approved accountant sends a connection request to an address. `officeName` is the office or the accountant's
+   * display name (the subject names it, never the request's note); `link` opens the request, or, when `newAccount`, the sign-up
+   * that answers it; `expiresOn` is the last day it can be answered, a calendar day. Not exempt from the per-recipient cap.
+   */
+  'accountant-request': { officeName: string; link: string; expiresOn: CalendarDay; newAccount: boolean };
   /**
    * MUT-306 (firm-books D10): an owner invites a person into their firm. Mailed only to the invited address; `link` is
    * `{portal}/firm-invite#{token}` (the token in the fragment). One line and one button. Not exempt from the

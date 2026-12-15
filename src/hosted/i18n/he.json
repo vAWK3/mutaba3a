@@ -4365,7 +4365,8 @@
           "active": "פעיל",
           "pending": "ממתין לאישור",
           "expired": "פג תוקף",
-          "left": "עזב"
+          "left": "עזב",
+          "declined": "דחה"
         },
         "stop": "הפסקה",
         "stopAria": "הפסקת הגישה של {name}",
@@ -6090,6 +6091,7 @@
       "required": "שדה חובה",
       "invalidEmail": "בדקו את האימייל",
       "addDrawer": {
+        "requestSent": "הבקשה נשלחה",
         "title": "הוספת לקוח",
         "name": "שם הלקוח",
         "business": "שם העסק",

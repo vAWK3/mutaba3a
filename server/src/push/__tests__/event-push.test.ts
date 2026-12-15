@@ -145,6 +145,25 @@ describe('the four event push lines (MUT-617)', () => {
   });
 });
 
+describe('accountant request pushes (MUT-2001, ADR-548)', () => {
+  it('name the office to the client and the client to the accountant, never the note', () => {
+    expect(renderPush('accountant_request', {}, 'en', { office: 'Haddad & Co' }).body).toBe('Connection request from Haddad & Co');
+    expect(renderPush('accountant_request', {}, 'en').body).toBe('New connection request');
+    expect(renderPush('accountant_request', {}, 'ar', { office: 'Haddad' }).body).toBe('طلب ربط من \u2068Haddad\u2069');
+    expect(renderPush('accountant_request', {}, 'he', { office: 'Haddad' }).body).toBe('בקשת חיבור מ-\u2068Haddad\u2069');
+    expect(renderPush('accountant_request_accepted', {}, 'en', { client: 'Lina' }).body).toBe('Lina shared their books with you');
+    expect(renderPush('accountant_request_accepted', {}, 'ar', { client: 'Lina' }).body).toBe('شاركك \u2068Lina\u2069 دفاتره');
+    expect(renderPush('accountant_request_accepted', {}, 'he').body).toBe('לקוח שיתף איתך את הספרים');
+  });
+
+  it('send through the event path with the office as a name and the request id as data', async () => {
+    const { eventPush, sender, user } = await seeded();
+    const result = await eventPush.send(user.id, 'accountant_request', { eventKey: 'r1', data: { requestId: 'req1' }, names: { office: 'Haddad' } }, NOON);
+    expect(result).toEqual({ status: 'sent' });
+    expect(sender.deliveries[0]).toMatchObject({ body: 'Connection request from Haddad', data: { kind: 'accountant_request', requestId: 'req1' } });
+  });
+});
+
 describe('form101_sent copy (MUT-1995, ADR-563)', () => {
   it('prints the first name in each language, the generic line without one', () => {
     expect(renderPush('form101_sent', {}, 'en', { employee: 'Lina' }).body).toBe('Lina sent Form 101');
