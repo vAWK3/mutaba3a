@@ -699,6 +699,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
+      // MUT-2069 (contract 2.164.0): layout C's document-first lists, their bucket rows and the To pay offer.
+      money_list_viewed: ['portal', 'ios', 'android'],
+      money_bucket_opened: ['portal', 'ios', 'android'],
+      bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
       list_filtered: ['ios', 'android'],
