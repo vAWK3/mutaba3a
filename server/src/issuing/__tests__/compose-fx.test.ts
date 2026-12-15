@@ -152,3 +152,19 @@ describe('legalAmountsOf', () => {
     expect(legalAmountsOf({ currency: 'ILS', subtotalMinor: 10n, discountMinor: 0n, netMinor: 10n, vatMinor: 2n, grossMinor: 12n, baseCurrency: null, netBaseMinor: null, vatBaseMinor: null, grossBaseMinor: null })).toMatchObject({ currency: 'ILS', netMinor: 10n });
   });
 });
+
+describe('MUT-1975: a quote', () => {
+  it('composes like a tax invoice but freezes no shekel figures, even in dollars', () => {
+    const invoice = composeDocument(doc());
+    const quote = composeDocument(doc({ docType: 'QUOTE' }));
+    expect(quote.fx).toBeUndefined();
+    expect(invoice.fx).toBeDefined();
+    expect({ ...quote, fx: invoice.fx }).toEqual(invoice);
+  });
+
+  it("an exempt dealer's quote carries no VAT", () => {
+    const quote = composeDocument({ ...doc({ docType: 'QUOTE', dealerType: 'EXEMPT', currency: 'ILS', fx: null }), pack: IL_PACK });
+    expect(quote.vatMinor).toBe(0n);
+    expect(quote.grossMinor).toBe(quote.netMinor);
+  });
+});

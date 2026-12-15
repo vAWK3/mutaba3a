@@ -58,12 +58,13 @@ const identity: PackCheck = {
 };
 
 const documentTypes: PackCheck = {
-  name: 'document types: every core type, each with its own positive code',
+  name: 'document types: every core type, each with its own positive code (MUT-1975: none only on a non-tax document)',
   check: (pack) => {
     const out: string[] = [];
     const keys = Object.keys(pack.documentTypes).sort();
     if (keys.join() !== [...ISSUED_DOC_TYPES].sort().join()) out.push(`document types ${keys.join(', ')} are not the core's ${[...ISSUED_DOC_TYPES].sort().join(', ')}`);
-    const codes = ISSUED_DOC_TYPES.map((t) => pack.documentTypes[t]?.code);
+    const codes = ISSUED_DOC_TYPES.map((t) => pack.documentTypes[t]?.code).filter((code, i) => code !== null || pack.documentTypes[ISSUED_DOC_TYPES[i]!]?.taxDocument !== false);
+    for (const t of ISSUED_DOC_TYPES) if (pack.documentTypes[t]?.code === null && pack.documentTypes[t]?.taxDocument) out.push(`${t} is a tax document with no code`);
     for (const [i, code] of codes.entries()) if (!Number.isInteger(code) || (code as number) <= 0) out.push(`${ISSUED_DOC_TYPES[i]} has code ${code}`);
     for (const code of dupes(codes)) out.push(`code ${code} names two document types`);
     return out;
@@ -89,6 +90,9 @@ const dealers: PackCheck = {
       }
       if (!d.issues.includes(d.defaultType)) out.push(`${d.value} opens on ${d.defaultType}, which it does not issue`);
       for (const t of [...d.entryTypes.owed, ...d.entryTypes.received]) if (!d.issues.includes(t)) out.push(`${d.value} may turn an entry into ${t}, which it does not issue`);
+      // MUT-1975: a quote converts only into a document the dealer issues, never a quote or a credit note.
+      for (const t of d.quoteTargets) if (!d.issues.includes(t) || t === 'QUOTE' || t === 'CREDIT_NOTE') out.push(`${d.value} converts a quote into ${t}`);
+      if (d.issues.includes('QUOTE') && d.quoteTargets.length === 0) out.push(`${d.value} issues quotes that convert into nothing`);
       if (d.exemptFromVat !== pack.dealer.exemptFromVat(d.value)) out.push(`${d.value}: the table and exemptFromVat disagree`);
     }
     return out;

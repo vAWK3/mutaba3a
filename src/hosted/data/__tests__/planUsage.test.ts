@@ -70,6 +70,11 @@ describe('documentRefusedNow (Basel 2026-11-25)', () => {
     expect(documentRefusedNow(at, 'RECEIPT', null)).toBe(true);
   });
 
+  it('MUT-1975 (D-B3): a quote is never capped, on Starter at 3 of 3 too; its conversion is', () => {
+    expect(documentRefusedNow(at, 'QUOTE', null)).toBe(false);
+    expect(documentRefusedNow(at, 'PAYMENT_REQUEST', null)).toBe(true);
+  });
+
   it('refuses nothing below the cap or off Starter', () => {
     expect(documentRefusedNow(starterUsageOf(usageOf([2, 'nudge'], [0, 'ok'])), 'TAX_INVOICE', null)).toBe(false);
     expect(documentRefusedNow(null, 'TAX_INVOICE', null)).toBe(false);

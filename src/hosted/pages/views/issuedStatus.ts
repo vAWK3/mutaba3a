@@ -4,14 +4,20 @@ import type { IssuedDocument } from '../../api/client';
  * MUT-1589: what the issued document's status line and Delivery fact say, from MUT-1605's fields only. Pure: no
  * arithmetic beyond counting overdue days, so the words stay testable and the phone mirrors the same table.
  */
-export type ChipKey = 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE';
-export type ChipTone = 'unpaid' | 'overdue' | 'paid' | 'neutral';
+export type ChipKey = 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE' | QuoteChipKey;
+/** MUT-1975: a quote's states (Open, Partly converted, Converted, Expired, Cancelled). */
+export type QuoteChipKey = 'QUOTE_OPEN' | 'QUOTE_PARTLY' | 'QUOTE_CONVERTED' | 'QUOTE_EXPIRED' | 'QUOTE_CANCELLED';
+/** `plain` is no chip at all: muted words (an open quote's "Until …"); `warning` is an expired quote. */
+export type ChipTone = 'unpaid' | 'overdue' | 'paid' | 'neutral' | 'warning' | 'plain';
 
 export interface StatusLine {
-  chip: { key: ChipKey; tone: ChipTone; days: number | null };
+  /** `date` (an open quote's valid-until) and `percent` (a partly converted quote's whole percent) only on quote chips. */
+  chip: { key: ChipKey; tone: ChipTone; days: number | null; date?: string; percent?: string };
   /** What is still owed, and the gross it is "of" while partly paid; null when nothing is owed. */
   owed: { amount: string; of: string | null } | null;
   due: string | null;
+  /** MUT-1975: a quote's remaining amount (its own currency), whether it is past its date, and that date. Quotes only. */
+  quote?: { remaining: string; expired: boolean; validUntil: string | null };
 }
 
 export interface DeliveryFact {
@@ -29,7 +35,39 @@ export function daysOverdue(due: string, today: string): number {
   return Math.max(1, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / DAY_MS));
 }
 
-export function statusOf(doc: Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'gross' | 'dueDate' | 'overdue' | 'paymentRequest'>, today: string): StatusLine {
+type StatusDoc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'gross' | 'dueDate' | 'overdue' | 'paymentRequest' | 'quote'>;
+
+const minorOf = (amount: string) => BigInt(amount.replace('-', '').replace('.', ''));
+
+/** A share of the quote as a whole percent, at least 1 once anything converted (never "0% converted"). */
+function convertedPercent(converted: string, quoted: string): string {
+  const total = minorOf(quoted);
+  if (total === 0n) return '0';
+  const percent = (minorOf(converted) * 100n) / total;
+  return (percent === 0n && minorOf(converted) > 0n ? 1n : percent).toString();
+}
+
+/** MUT-1975: a quote owes nothing; its chip shows only when it needs attention (Basel's rule: status only when wrong). */
+function quoteStatusOf(doc: StatusDoc): StatusLine {
+  const q = doc.quote;
+  const quote = { remaining: q?.remaining ?? doc.gross, expired: q?.expired ?? false, validUntil: q?.validUntil ?? null };
+  const line = (chip: StatusLine['chip']): StatusLine => ({ chip, owed: null, due: null, quote });
+  switch (q?.status ?? 'OPEN') {
+    case 'CANCELLED':
+      return line({ key: 'QUOTE_CANCELLED', tone: 'neutral', days: null });
+    case 'CONVERTED':
+      return line({ key: 'QUOTE_CONVERTED', tone: 'neutral', days: null });
+    case 'PARTLY_CONVERTED':
+      return line({ key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: convertedPercent(q!.converted, q!.quoted) });
+    case 'EXPIRED':
+      return line({ key: 'QUOTE_EXPIRED', tone: 'warning', days: null });
+    default:
+      return line({ key: 'QUOTE_OPEN', tone: 'plain', days: null, ...(quote.validUntil ? { date: quote.validUntil } : {}) });
+  }
+}
+
+export function statusOf(doc: StatusDoc, today: string): StatusLine {
+  if (doc.docType === 'QUOTE') return quoteStatusOf(doc);
   const { settlement } = doc;
   const owing = (settlement === 'OPEN' || settlement === 'PARTLY_PAID') && doc.outstanding !== null && doc.outstanding !== '0.00';
   const owed = owing ? { amount: doc.outstanding!, of: settlement === 'PARTLY_PAID' ? doc.gross : null } : null;

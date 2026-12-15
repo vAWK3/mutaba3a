@@ -122,6 +122,13 @@ import type {
   DeliveryRowState,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
+  QuoteRows,
+  QuoteConversionInput,
+  QuoteConversionRecord,
+  QuoteConversionView,
+  QuoteOutcome,
+  QuoteShareMode,
+  FromQuoteView,
   AllocationGrantRecord,
   AllocationHoldRecord,
   IssuedDocumentClearanceRecord,
@@ -405,6 +412,7 @@ import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../i
 import type { ListSearch } from '../search/list-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
+import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2758,7 +2766,7 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.issuedDocumentOriginal.createMany({ data: [{ documentId, organizationId, copyIndex: pdf.copyIndex, bytes: Buffer.from(pdf.bytes), sha256: pdf.sha256, createdAt: at }], skipDuplicates: true });
       return this.issuing.getOriginalPdf(organizationId, documentId);
     },
-    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
+    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, docType: { not: 'QUOTE' }, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
     inRange: async (organizationId, from, to) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, documentDate: { gte: from, lte: to } },
@@ -2791,15 +2799,20 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx): Promise<CancelPaymentRequestResult> => {
         const replay = await tx.issuedDocumentCancellation.findFirst({ where: { organizationId, requestKey: cancel.requestKey } });
         if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: replay, created: false } : { kind: 'not_found' };
-        const d = await tx.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, receivableId: true } });
+        const d = await tx.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, receivableId: true, grossMinor: true, documentDate: true, validUntil: true } });
         if (!d) return { kind: 'not_found' };
-        if (d.docType !== 'PAYMENT_REQUEST') return { kind: 'not_a_payment_request' };
+        if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return { kind: 'not_a_payment_request' };
         // R4: the request's Owed first, the order a 320 applying it takes. (FOR UPDATE on the document itself is refused
-        // by its insert-only trigger's spirit; the Owed is the shared lock.)
+        // by its insert-only trigger's spirit; the Owed is the shared lock.) MUT-1975: a quote has no Owed; its own row is
+        // the lock a conversion takes too (the triggers fire on UPDATE and DELETE only, so FOR UPDATE is allowed).
         if (d.receivableId) await lockReceivable(tx, d.receivableId);
+        if (d.docType === 'QUOTE') await tx.$queryRaw`SELECT "id" FROM "issued_documents" WHERE "id" = ${documentId}::uuid FOR UPDATE`;
         const existing = await tx.issuedDocumentCancellation.findUnique({ where: { documentId } });
         if (existing) return { kind: 'already_cancelled', cancellation: existing };
-        if (blocksCancel(await referringDocumentsOf(tx, organizationId, [documentId]).then((m) => m.get(documentId) ?? []))) return { kind: 'has_documents' };
+        if (d.docType === 'QUOTE') {
+          const rows = (await quoteRowsOf(tx, organizationId, [documentId])).get(documentId);
+          if (quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, rows?.conversions ?? [], null, d.documentDate).status === 'CONVERTED') return { kind: 'quote_converted' };
+        } else if (blocksCancel(await referringDocumentsOf(tx, organizationId, [documentId]).then((m) => m.get(documentId) ?? []))) return { kind: 'has_documents' };
         const counter = await tx.$queryRaw<Array<{ taken: number }>>`
           INSERT INTO "issued_cancellation_counters" ("organizationId", "next") VALUES (${organizationId}::uuid, 2)
           ON CONFLICT ("organizationId") DO UPDATE SET "next" = "issued_cancellation_counters"."next" + 1
@@ -2812,16 +2825,31 @@ export class PrismaLedgerStore implements LedgerStore {
     counts: async (organizationId, filter, options) => {
       const notSent = options.withNotSent && options.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty;
       const unpaid = Prisma.sql`s."settlement" IN ('OPEN', 'PARTLY_PAID')`;
-      const [row] = await this.prisma.$queryRaw<Array<Record<keyof IssuedDocumentCounts, number>>>`
+      const quote = quoteStatusSql(options.today);
+      const [row] = await this.prisma.$queryRaw<Array<Record<Exclude<keyof IssuedDocumentCounts, 'quotes'>, number> & Record<`q_${QuoteStateFilter}`, number>>>`
         SELECT COUNT(*)::int AS "all",
           (COUNT(*) FILTER (WHERE ${unpaid}))::int AS "unpaid",
           (COUNT(*) FILTER (WHERE ${unpaid} AND s."dueDate" < ${options.today}))::int AS "overdue",
           (COUNT(*) FILTER (WHERE s."settlement" = 'PAID'))::int AS "paid",
           (COUNT(*) FILTER (WHERE s."settlement" = 'CANCELLED'))::int AS "cancelled",
-          (COUNT(*) FILTER (WHERE s."deliveryState" = 'NOT_SENT'))::int AS "notSent"
+          (COUNT(*) FILTER (WHERE s."deliveryState" = 'NOT_SENT'))::int AS "notSent",
+          (COUNT(*) FILTER (WHERE ${quote} = 'OPEN'))::int AS "q_open",
+          (COUNT(*) FILTER (WHERE ${quote} = 'PARTLY_CONVERTED'))::int AS "q_partly",
+          (COUNT(*) FILTER (WHERE ${quote} = 'CONVERTED'))::int AS "q_converted",
+          (COUNT(*) FILTER (WHERE ${quote} = 'EXPIRED'))::int AS "q_expired",
+          (COUNT(*) FILTER (WHERE ${quote} = 'CANCELLED'))::int AS "q_cancelled"
         FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
         WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}`;
-      return { ...row!, notSent: options.withNotSent ? row!.notSent : null };
+      const r = row!;
+      return {
+        all: r.all,
+        unpaid: r.unpaid,
+        overdue: r.overdue,
+        paid: r.paid,
+        cancelled: r.cancelled,
+        notSent: options.withNotSent ? r.notSent : null,
+        quotes: { open: r.q_open, partly: r.q_partly, converted: r.q_converted, expired: r.q_expired, cancelled: r.q_cancelled },
+      };
     },
     months: async (organizationId, filter, options) => {
       const notSent = options.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty;
@@ -2847,7 +2875,12 @@ export class PrismaLedgerStore implements LedgerStore {
           : [],
       ]);
       const deliveryOfCopy = new Map(deliveries.map((x) => [x.copyIndex, x]));
+      // MUT-1975: a quote's conversions; a converted document's quote.
+      const conversions = d.docType === 'QUOTE' ? ((await quoteRowsOf(this.prisma, organizationId, [d.id])).get(d.id)?.conversions ?? []) : [];
+      const from = d.docType === 'QUOTE' ? undefined : (await this.issuing.fromQuoteOf(organizationId, [d.id])).get(d.id);
       return documentEventsOf({
+        conversions: conversions.map((x) => ({ at: x.createdAt, createdByUserId: x.createdByUserId, docType: x.docType, number: x.number, coversMinor: x.coversMinor })),
+        fromQuote: from ? { at: from.conversion.createdAt, createdByUserId: from.conversion.createdByUserId, number: from.quoteNumber } : null,
         document: d,
         copies: copies.map((c) => {
           const delivery = deliveryOfCopy.get(c.copyIndex);
@@ -2859,6 +2892,17 @@ export class PrismaLedgerStore implements LedgerStore {
         creditNotes: related.filter((r) => r.docType === 'CREDIT_NOTE'),
         cancellation: cancellation && cancellation.organizationId === organizationId ? cancellation : null,
       });
+    },
+    quoteRows: async (organizationId, documentIds) => quoteRowsOf(this.prisma, organizationId, documentIds),
+    fromQuoteOf: async (organizationId, documentIds) => {
+      const out = new Map<string, FromQuoteView>();
+      if (documentIds.length === 0) return out;
+      const rows = await this.prisma.quoteConversion.findMany({ where: { organizationId, documentId: { in: [...documentIds] } } });
+      if (rows.length === 0) return out;
+      const quotes = await this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: rows.map((r) => r.quoteId) } }, select: { id: true, number: true } });
+      const numberOf = new Map(quotes.map((q) => [q.id, q.number]));
+      for (const r of rows) out.set(r.documentId, { conversion: toQuoteConversion(r), quoteNumber: numberOf.get(r.quoteId) ?? 0 });
+      return out;
     },
     paymentRequestFacts: async (organizationId, documentIds) => {
       const out = new Map<string, PaymentRequestFacts>();
@@ -2910,6 +2954,7 @@ export class PrismaLedgerStore implements LedgerStore {
       WHERE ${issuedStatesWhere(organizationId, filter)}
         ${state ? Prisma.sql`AND ${state}` : Prisma.empty}
         ${status?.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty}
+        ${status?.quoteState ? Prisma.sql`AND ${quoteStatusSql(status.today)} = ${QUOTE_STATUS_OF_FILTER[status.quoteState]}` : Prisma.empty}
         ${keyset}
       ORDER BY ${orderBy}
       LIMIT ${page.limit + 1}`;
@@ -10064,6 +10109,61 @@ async function withLines(db: Tx | PrismaClient, row: IssuedRow): Promise<IssuedD
   return issuedRecord(row, lines, paymentLines);
 }
 
+/**
+ * MUT-1975 (ADR-627): a quote's status on the `issued_document_states` view (alias `s`, documents `d`), as `quoteFacts`
+ * (quote.ts) derives it; NULL on every other type. Expired compares the profile's today, as overdue does.
+ */
+function quoteStatusSql(today: string): Prisma.Sql {
+  return Prisma.sql`(CASE WHEN s."docType" <> 'QUOTE' THEN NULL
+    WHEN s."quoteCancelled" THEN 'CANCELLED'
+    WHEN s."quoteConvertedMinor" >= d."grossMinor" THEN 'CONVERTED'
+    WHEN s."quoteConvertedMinor" > 0 THEN 'PARTLY_CONVERTED'
+    WHEN s."validUntil" < ${today} THEN 'EXPIRED'
+    ELSE 'OPEN' END)`;
+}
+
+/**
+ * MUT-1975: each quote's cancellation and conversions, batched (one read per table). A share stands (N4) while its payment
+ * request is not cancelled or its invoice not fully credited.
+ */
+async function quoteRowsOf(db: Pick<PrismaClient, 'issuedDocument' | 'issuedDocumentCancellation' | 'quoteConversion'> | Tx, organizationId: string, documentIds: readonly string[]): Promise<Map<string, QuoteRows>> {
+  const out = new Map<string, QuoteRows>();
+  if (documentIds.length === 0) return out;
+  const quotes = await db.issuedDocument.findMany({ where: { organizationId, id: { in: [...documentIds] }, docType: 'QUOTE' }, select: { id: true } });
+  if (quotes.length === 0) return out;
+  const ids = quotes.map((q) => q.id);
+  const [cancellations, conversions] = await Promise.all([
+    db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: ids } } }),
+    db.quoteConversion.findMany({ where: { organizationId, quoteId: { in: ids } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+  ]);
+  // The documents the shares were issued as, their cancellations and their credit notes: one read each.
+  const targetIds = conversions.map((c) => c.documentId);
+  const [targets, targetCancellations, notes] = targetIds.length
+    ? await Promise.all([
+        db.issuedDocument.findMany({ where: { organizationId, id: { in: targetIds } }, select: { id: true, docType: true, number: true, grossMinor: true } }),
+        db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: targetIds } }, select: { documentId: true } }),
+        db.issuedDocument.findMany({ where: { organizationId, docType: 'CREDIT_NOTE', originalId: { in: targetIds } }, select: { originalId: true, grossMinor: true } }),
+      ])
+    : [[], [], []];
+  const targetById = new Map(targets.map((t) => [t.id, t]));
+  const cancelledTargets = new Set(targetCancellations.map((c) => c.documentId));
+  const credited = new Map<string, bigint>();
+  for (const n of notes) if (n.originalId) credited.set(n.originalId, (credited.get(n.originalId) ?? 0n) + n.grossMinor);
+  const byDoc = new Map(cancellations.map((c) => [c.documentId, c]));
+  for (const id of ids) {
+    const c = byDoc.get(id);
+    const views = conversions.filter((x) => x.quoteId === id).flatMap((x): QuoteConversionView[] => {
+      const t = targetById.get(x.documentId);
+      if (!t) return [];
+      // N4: a payment request's share stands until it is cancelled; an invoice's until credit notes cover its gross.
+      const live = t.docType === 'PAYMENT_REQUEST' ? !cancelledTargets.has(t.id) : (credited.get(t.id) ?? 0n) < t.grossMinor;
+      return [{ ...toQuoteConversion(x), docType: t.docType, number: t.number, live }];
+    });
+    out.set(id, { cancellation: c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null, conversions: views });
+  }
+  return out;
+}
+
 /** MUT-1641: the list's filters other than status, on the `issued_document_states` view (alias `s`). */
 function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>): Prisma.Sql {
   return Prisma.sql`s."organizationId" = ${organizationId}::uuid
@@ -10418,6 +10518,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   }
   const from = await lockFromEntryTx(tx, input, expected);
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
+  // MUT-1975 (ADR-627): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
+  // share from the quote's live conversions now, so two racing conversions can't both take what remains.
+  const quoteCovers = input.fromQuote ? await lockQuoteShareTx(tx, organizationId, input.fromQuote) : null;
   // MUT-572 (ADR-264): every check has passed and the counter is locked; the Tax Authority is asked now, so a refusal
   // rolls the whole issue back and takes no number.
   let allocationNumber = input.allocationNumber;
@@ -10563,6 +10666,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
       dueDate: input.dueDate,
+      // MUT-1975: a quote's valid-until date (the CHECK keeps it on quotes only).
+      validUntil: input.validUntil ?? null,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },
@@ -10596,7 +10701,51 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     const cap = documentCapOf(input.usage, input);
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
+  // MUT-1975: the conversion record, after its document (a cap refusal above rolls both back).
+  if (input.fromQuote && quoteCovers !== null) await writeQuoteConversionTx(tx, input, documentId, quoteCovers, at);
   return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
+}
+
+/** MUT-1975: locks the quote row (FOR UPDATE: the triggers fire on UPDATE and DELETE only) and answers the share it covers now. */
+async function lockQuoteShareTx(tx: Tx, organizationId: string, from: QuoteConversionInput): Promise<bigint> {
+  const [quote] = await tx.$queryRaw<Array<{ id: string; grossMinor: bigint }>>`
+    SELECT "id", "grossMinor" FROM "issued_documents" WHERE "id" = ${from.quoteId}::uuid AND "organizationId" = ${organizationId}::uuid AND "docType" = 'QUOTE' FOR UPDATE`;
+  if (!quote) throw new IssueRefused({ kind: 'quote_refused', reason: 'QUOTE_NOT_FOUND' });
+  const rows = (await quoteRowsOf(tx, organizationId, [quote.id])).get(quote.id);
+  const convertedMinor = (rows?.conversions ?? []).reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n);
+  const share = lockedShareOf(from, { grossMinor: BigInt(quote.grossMinor), cancelled: !!rows?.cancellation, convertedMinor });
+  if ('coversMinor' in share) return share.coversMinor;
+  throw new IssueRefused(share.refused === 'SHARE_EXCEEDS_REMAINING' ? { kind: 'quote_share_exceeds', remainingMinor: share.remainingMinor } : { kind: 'quote_refused', reason: share.refused });
+}
+
+async function writeQuoteConversionTx(tx: Tx, input: IssueDocumentInput, documentId: string, coversMinor: bigint, at: Date): Promise<void> {
+  const from = input.fromQuote!;
+  const quote = await tx.issuedDocument.findUniqueOrThrow({ where: { id: from.quoteId }, select: { currency: true, netMinor: true, vatMinor: true, grossMinor: true } });
+  await tx.quoteConversion.create({
+    data: {
+      organizationId: input.organizationId,
+      quoteId: from.quoteId,
+      documentId,
+      currency: quote.currency,
+      quoteNetMinor: quote.netMinor,
+      quoteVatMinor: quote.vatMinor,
+      quoteGrossMinor: quote.grossMinor,
+      mode: from.mode,
+      percentBasisPoints: from.mode === 'PERCENT' ? from.percentBasisPoints : null,
+      coversMinor,
+      issuedGrossMinor: input.composed.grossMinor,
+      amended: from.amended,
+      outcome: from.amended ? from.outcome : 'AS_QUOTED',
+      note: from.note,
+      createdAt: at,
+      createdByUserId: input.createdByUserId,
+      requestKey: input.requestKey,
+    },
+  });
+}
+
+function toQuoteConversion(row: { mode: string; outcome: string } & Omit<QuoteConversionRecord, 'mode' | 'outcome'>): QuoteConversionRecord {
+  return { ...row, mode: row.mode as QuoteShareMode, outcome: row.outcome as QuoteOutcome };
 }
 
 /** MUT-924: a clearance row as the port's record. */

@@ -6,7 +6,7 @@ import { rulesFor } from '../rules.js';
 describe('rulesFor', () => {
   it('an Israeli profile gets Israel\'s rules, with the pack version', () => {
     const rules = rulesFor('IL', ['IL']);
-    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.3.0' });
+    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.4.0' });
     expect(rules.rules).toMatchObject({
       currency: { base: 'ILS', issuing: ['ILS'], foreign: [], rateSource: null },
       languages: { available: ['he', 'ar', 'en'], default: 'he' },
@@ -16,8 +16,15 @@ describe('rulesFor', () => {
       vatTreatments: [{ value: 'STANDARD', legendKey: null }],
     });
     expect(rules.rules!.documentTypes.map((t) => t.type)).toEqual(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']);
-    expect(rules.rules!.documentTypes.find((t) => t.type === 'PAYMENT_REQUEST')).toEqual({ type: 'PAYMENT_REQUEST', vatBearing: true, takesPayment: false, hasDueDate: true, needsCustomer: true });
-    expect(rules.rules!.dealerTypes.find((d) => d.value === 'EXEMPT')).toEqual({ value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] } });
+    expect(rules.rules!.documentTypes.find((t) => t.type === 'PAYMENT_REQUEST')).toEqual({ type: 'PAYMENT_REQUEST', vatBearing: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true });
+    expect(rules.rules!.dealerTypes.find((d) => d.value === 'EXEMPT')).toEqual({ value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: [] });
+  });
+
+  it('MUT-1975: with the quotes flag on, the quote, its valid-until field and what each business type converts it into', () => {
+    const rules = rulesFor('IL', ['IL'], undefined, false, true).rules!;
+    expect(rules.documentTypes.find((t) => t.type === 'QUOTE')).toEqual({ type: 'QUOTE', vatBearing: true, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true });
+    expect(rules.dealerTypes.find((d) => d.value === 'COMPANY')).toMatchObject({ issues: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'], quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] });
+    expect(rules.dealerTypes.find((d) => d.value === 'EXEMPT')).toMatchObject({ issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] });
   });
 
   it('MUT-667: with the owner\'s issuing_foreign_currency gate on, USD, EUR and JOD are issued too, at the Bank of Israel rate', () => {

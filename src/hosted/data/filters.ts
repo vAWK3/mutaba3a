@@ -434,9 +434,16 @@ export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
 /** MUT-2030 (layout C): Income's Documents segment on a business profile, `?state=`; no key is All. */
 export const INCOME_DOC_STATES = ['all', 'to-collect', 'collected'] as const;
 export type IncomeDocState = (typeof INCOME_DOC_STATES)[number];
+/** MUT-1975: a quote's states, as the list's `quoteState` names them. */
+export const QUOTE_STATES = ['open', 'partly', 'converted', 'expired', 'cancelled'] as const;
+export type QuoteState = (typeof QUOTE_STATES)[number];
+
 export interface DocumentsListSearch {
   /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
   state?: DocState | Exclude<IncomeDocState, 'all'>;
+  /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
+  quotes?: true;
+  quoteState?: QuoteState;
   notSent?: true;
   q?: string;
   sort?: Exclude<DocSort, 'date_desc'>;
@@ -449,6 +456,8 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
     state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
+    quotes: flag(raw.quotes),
+    quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),

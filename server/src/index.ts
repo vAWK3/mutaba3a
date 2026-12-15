@@ -457,6 +457,8 @@ const app = createApp({
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
   // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
   supplierCredits: config.SUPPLIER_CREDITS,
+  // MUT-1975 (ADR-627): quotes, dark unless QUOTES (D-B5: on once the phone build is in the stores).
+  quotes: config.QUOTES,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

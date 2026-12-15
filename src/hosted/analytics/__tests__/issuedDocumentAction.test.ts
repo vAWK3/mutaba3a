@@ -16,4 +16,13 @@ describe('trackIssuedDocumentAction', () => {
     trackIssuedDocumentAction('download', { docType: 'TAX_INVOICE' }, 'OVERDUE', false);
     expect(track.mock.calls.map((c) => (c[1] as { state: string }).state)).toEqual(['cancelled', 'overdue']);
   });
+  it('MUT-1975: convert and cancel_quote on a quote, with the quote states the contract lists', () => {
+    trackIssuedDocumentAction('convert', { docType: 'QUOTE' }, 'QUOTE_PARTLY', true);
+    trackIssuedDocumentAction('cancel_quote', { docType: 'QUOTE' }, 'QUOTE_OPEN', false);
+    trackIssuedDocumentAction('download', { docType: 'QUOTE' }, 'QUOTE_EXPIRED', false);
+    trackIssuedDocumentAction('download', { docType: 'QUOTE' }, 'QUOTE_CONVERTED', true);
+    trackIssuedDocumentAction('download', { docType: 'QUOTE' }, 'QUOTE_CANCELLED', true);
+    expect(track.mock.calls[0]).toEqual(['issued_document_action', { action: 'convert', doc_type: 'quote', state: 'partly_converted', main: true }]);
+    expect(track.mock.calls.map((c) => (c[1] as { action: string; state: string }).action + ':' + (c[1] as { state: string }).state)).toEqual(['convert:partly_converted', 'cancel_quote:open', 'download:expired', 'download:converted', 'download:cancelled']);
+  });
 });

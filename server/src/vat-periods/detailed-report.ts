@@ -1,3 +1,4 @@
+import { isStatutoryDocType } from '../issuing/types.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { COUNTED } from '../expenses/approval.js';
 import { hasPack, packFor, type ExpenseForPcn874, type Pcn874File, type VatDetailedRefusal } from '../jurisdictions/index.js';
@@ -98,7 +99,8 @@ export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedP
   const report = issuer ? packFor(issuer.country).vatDetailedReport : undefined;
   if (!issuer?.vatId || !report) throw new Error('vat-detailed: built for a profile it is not offered to');
   const organizationId = profile.organization.id;
-  const [issued, expenses] = await Promise.all([store.issuing.inRange(organizationId, period.startDate, period.endDate), expensesIn(store, organizationId, period)]);
+  // MUT-1975: a quote is never in a VAT report (PCN874 also reads its own types only).
+  const [issued, expenses] = await Promise.all([store.issuing.inRange(organizationId, period.startDate, period.endDate).then((docs) => docs.filter((d) => isStatutoryDocType(d.docType))), expensesIn(store, organizationId, period)]);
   const vendorIds = [...new Set(expenses.flatMap((e) => (e.vendorId ? [e.vendorId] : [])))];
   const vendors = vendorIds.length > 0 ? await store.vendors.listByIds(organizationId, vendorIds) : [];
   return report.build({

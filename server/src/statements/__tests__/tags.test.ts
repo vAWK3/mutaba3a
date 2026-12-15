@@ -58,3 +58,16 @@ describe('statementTags (MUT-664)', () => {
     expect(statementTags([charge], { issued: [], external: [], due: [due('TAX_INVOICE', 'receivable', 'r1')] }).get('r1')).toEqual({ documents: [], due: 'TAX_INVOICE' });
   });
 });
+
+describe('MUT-1975 (N2): a document issued from a quote names it on the card', () => {
+  it('each share’s document carries the quote and its percent; other documents carry nothing', () => {
+    const tags = statementTags([charge, payment], {
+      issued: [doc({ id: 'pr', docType: 'PAYMENT_REQUEST', number: 13, receivableId: 'r1' }), doc({ id: 'd400', docType: 'RECEIPT', number: 2210, paymentId: 'p1' })],
+      external: [],
+      due: [],
+      fromQuotes: new Map([['pr', { id: 'q7', number: 'QT-0007', percent: '50' }]]),
+    });
+    expect(tags.get('r1')!.documents).toEqual([{ id: 'pr', source: 'ISSUED', docType: 'PAYMENT_REQUEST', number: '13', fromQuote: { id: 'q7', number: 'QT-0007', percent: '50' } }]);
+    expect(tags.get('p1')!.documents[0]).not.toHaveProperty('fromQuote');
+  });
+});

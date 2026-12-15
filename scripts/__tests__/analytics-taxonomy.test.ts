@@ -349,6 +349,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.165.0': 'dd89f39b74de25e8bcfe5503d4d0eec9ad2e6cf19ff40fa832185fc0f7c9b508',
   // MUT-1999 (MUT-1427 S4b): accountant_thread_message_sent gains source (upload | document).
   '2.166.0': '7ebf07faa90bc2708ffbf5bf527a7d3b663568b0b0809b7117f2c069cda6fab4',
+  // MUT-1975 (epic MUT-1588, ADR-627): doc_type quote on every document event; document_issued gains valid_days and the quote_* convert properties; issued_document_action gains convert and cancel.
+  '2.167.0': 'f3a0bf52cd3cd2f252e2ec882896d2814ffa216aa86ed9fea46d5691f01312ce',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -962,7 +964,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
-    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
     expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
@@ -985,7 +987,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 describe('MUT-1695: the pilot read events and the API own event', () => {
   const shape = (event: string) =>
     Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
 
   it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
     expect(shape('document_issued')).toEqual({
@@ -1007,6 +1009,17 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       rate_source: ['official', 'issuer'],
       // MUT-1866 (2.139.0): export at 0% VAT.
       vat_treatment: ['standard', 'zero_rated_export'],
+      // MUT-1975 (2.167.0): a quote's validity, and a conversion's share, outcome and change, as buckets and codes only.
+      valid_days: ['under_15', 'from_15_to_30', 'from_31_to_60', 'over_60'],
+      from_quote: 'boolean',
+      quote_share: ['full', 'percent', 'amount'],
+      quote_amended: 'boolean',
+      quote_outcome: ['as_quoted', 'negotiated', 'counter_offer'],
+      quote_delta_pct: 'integer',
+      quote_remaining_after: ['none', 'some'],
+      quote_conversion_index: ['first', 'later'],
+      quote_age: ['same_day', 'under_7', 'from_7_to_30', 'over_30'],
+      quote_expired: 'boolean',
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);

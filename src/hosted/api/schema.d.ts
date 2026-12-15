@@ -27106,7 +27106,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -27288,7 +27288,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -27305,6 +27305,8 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641. */
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
+                    /** @description MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. Since 1.450.0-mut1975. */
+                    quoteState?: "open" | "partly" | "converted" | "expired" | "cancelled";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
                     /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.444.0-mut2069. */
@@ -27490,7 +27492,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -27551,6 +27553,108 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/convert-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What converting a quote would cover, and the lines it starts with (MUT-1975)
+         * @description MUT-1975 (ADR-627): for the convert drawer. The share (FULL, PERCENT with `percent`, AMOUNT with `amount`), what would remain, and the lines to start from: FULL on a quote with nothing converted yet starts from its own lines; anything else from one line naming the quote and the share (N1, N2). Owner or bookkeeper (it prepares an issue). Refused as the issue refuses: 404, 422 NOT_A_QUOTE, 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED, 422 QUOTE_TARGET_NOT_ALLOWED, 422 SHARE_INVALID, 422 SHARE_EXCEEDS_REMAINING, 422 FEATURE_OFF while QUOTES is off. Writes nothing. Since 1.450.0-mut1975.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    docType: components["schemas"]["IssuedDocType"];
+                    mode: "FULL" | "PERCENT" | "AMOUNT";
+                    percent?: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount?: string;
+                };
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The share and the starting lines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteConvertStartAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -27765,8 +27869,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a payment request (MUT-662)
-         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
+         * Cancel a payment request (MUT-662) or a quote (MUT-1975)
+         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
          */
         post: {
             parameters: {
@@ -69210,8 +69314,16 @@ export interface components {
             /** @enum {string} */
             source: "ISSUED" | "EXTERNAL";
             /** @enum {string} */
-            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
             number: string;
+            /** @description MUT-1975 (N2): the quote this document was issued from, and the percent of a percent share; absent otherwise. Since 1.450.0-mut1975. */
+            fromQuote?: {
+                /** Format: uuid */
+                id: string;
+                /** @description As shown: QT-0007 */
+                number: string;
+                percent: string | null;
+            };
         };
         StatementChargeOrigin: {
             /** @enum {string} */
@@ -69542,7 +69654,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
                 number: number;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
@@ -69550,7 +69662,7 @@ export interface components {
             /** @description OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request). */
             offers: {
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
                 /** Format: uuid */
                 appliesToDocumentId: string | null;
                 skipCustomer: boolean;
@@ -71702,6 +71814,7 @@ export interface components {
                 CREDIT_NOTE?: number;
                 RECEIPT?: number;
                 PAYMENT_REQUEST?: number;
+                QUOTE?: number;
             };
         };
         IssuingStyles: {
@@ -71752,12 +71865,14 @@ export interface components {
                 vat: {
                     perLineExemption: boolean;
                 };
-                /** @description Each document type and what its form asks of the person. */
+                /** @description Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on. */
                 documentTypes: {
                     type: components["schemas"]["IssuedDocType"];
                     vatBearing: boolean;
                     takesPayment: boolean;
                     hasDueDate: boolean;
+                    /** @description MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975. */
+                    hasValidUntil: boolean;
                     needsCustomer: boolean;
                 }[];
                 /** @description The business types offered, in the order shown (a subset of the closed DealerType list). */
@@ -71774,6 +71889,8 @@ export interface components {
                         owed: components["schemas"]["IssuedDocType"][];
                         received: components["schemas"]["IssuedDocType"][];
                     };
+                    /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
+                    quoteTargets: components["schemas"]["IssuedDocType"][];
                 }[];
                 /** @description The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none. */
                 clearance: {
@@ -71788,10 +71905,10 @@ export interface components {
             } | null;
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
          * @enum {string}
          */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
             /**
@@ -71853,6 +71970,19 @@ export interface components {
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];
+            /** @description MUT-1975: a quote's valid-until date as it would be issued (the default filled in); null for other types. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            /** @description MUT-1975: a conversion's facts; null when the request converts no quote. Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                remainingAfter: string;
+                /** @description The lines, prices, discount or VAT flags differ from what the convert started with: the issue needs an outcome. */
+                amended: boolean;
+                /** @description (issued − covers) / covers, in percent, one decimal ("-4.8"). */
+                deltaPercent: string;
+            } | null;
         };
         /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
         IssuedFx: {
@@ -72068,6 +72198,24 @@ export interface components {
                 /** @description The document number it was requested for: the preview's `allocation.nextNumber` at the time. */
                 forNumber: number;
             };
+            /** @description MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's `quoteTargets` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, `details.field`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (`details.remaining`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. Since 1.450.0-mut1975. */
+            fromQuote?: {
+                /**
+                 * Format: uuid
+                 * @description The quote this document converts (404 unknown; 422 NOT_A_QUOTE).
+                 */
+                id: string;
+                share: components["schemas"]["QuoteShare"];
+                /**
+                 * @description Why the document differs from what the convert started with. Required (NEGOTIATED or COUNTER_OFFER) when the lines, prices, discount or VAT flags differ (422 CONVERT_OUTCOME_REQUIRED); ignored when nothing differs (AS_QUOTED).
+                 * @enum {string}
+                 */
+                outcome?: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
+                note?: string | null;
+            };
+            /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
+            validUntil?: string;
             /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             lines: {
@@ -72125,6 +72273,21 @@ export interface components {
             cardIssuer?: string | null;
             /** @description CASH only: what was handed over; the change (tendered − amount) is printed and returned, never counted as money in */
             tendered?: string | null;
+        };
+        /** @description FULL: what remains, exactly. PERCENT: of the quoted gross. AMOUNT: as typed. Each counts the share chosen, whatever the issued total (N3). Since 1.450.0-mut1975. */
+        QuoteShare: {
+            /** @enum {string} */
+            mode: "FULL";
+        } | {
+            /** @enum {string} */
+            mode: "PERCENT";
+            /** @description Of the quote: above 0, at most 100, up to 2 decimals ("12.5"); the share is rounded half up to the minor unit. */
+            percent: string;
+        } | {
+            /** @enum {string} */
+            mode: "AMOUNT";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
@@ -72188,6 +72351,56 @@ export interface components {
                 number: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 gross: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
+        QuoteFacts: {
+            /**
+             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
+             * @enum {string}
+             */
+            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
+            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
+            expired: boolean;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            /** @description The quote's gross. */
+            quoted: string;
+            /** @description What the live conversions cover (each counts the share chosen, N3). */
+            converted: string;
+            /** @description Quoted less converted, never below 0. */
+            remaining: string;
+            /** @description Oldest first. */
+            conversions: {
+                /** Format: uuid */
+                documentId: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
+                percent: string | null;
+                /** @description The share of the quote this conversion covers. */
+                covers: string;
+                /** @description The gross the document was issued for (it may differ: negotiated). */
+                issued: string;
+                amended: boolean;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
+                note: string | null;
+                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
+                live: boolean;
+                /** Format: date-time */
+                at: string;
             }[];
             cancellation: {
                 number: number;
@@ -72338,6 +72551,24 @@ export interface components {
             /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
+            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                percent: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                note: string | null;
+            } | null;
         };
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
@@ -72367,12 +72598,46 @@ export interface components {
             cancelled: number;
             /** @description Null while sending documents is off (no Not sent filter). */
             notSent: number | null;
+            /** @description MUT-1975: quotes in each status under the same filters. Counts only, never money. Since 1.450.0-mut1975. */
+            quotes: {
+                open: number;
+                partly: number;
+                converted: number;
+                expired: number;
+                cancelled: number;
+            };
             /** @description MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700. */
             months: {
                 /** @example 2026-11 */
                 month: string;
                 count: number;
             }[];
+        };
+        /** @description MUT-1975: what a conversion would cover, what would remain, and the lines it starts with. Since 1.450.0-mut1975. */
+        QuoteConvertStartAnswer: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            covers: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            remainingAfter: string;
+            start: components["schemas"]["QuoteConvertStart"];
+        };
+        /** @description MUT-1975 (N1, N2): FULL on a quote with no conversion yet: its own lines; anything else: one line naming the quote and the share (one per VAT treatment), VAT included. Since 1.450.0-mut1975. */
+        QuoteConvertStart: {
+            lines: {
+                description: string;
+                /** @enum {string} */
+                kind: "GOODS" | "SERVICE";
+                quantity: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                unitPrice: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                discount: string;
+                pricesIncludeVat: boolean;
+                vatExempt: boolean;
+            }[];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            discount: string;
+            pricesIncludeVat: boolean;
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
@@ -72382,7 +72647,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED";
+            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED" | "CONVERTED" | "FROM_QUOTE";
             /**
              * Format: uuid
              * @description Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment).

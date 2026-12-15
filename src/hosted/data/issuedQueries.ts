@@ -2,6 +2,7 @@ import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
+import type { QuoteShare } from './quotes';
 import { issuesElsewhere, issuingEligible, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
 import type { DocumentsPreference, HostedProfile } from '../api/client';
@@ -74,6 +75,21 @@ export function useDocumentPreview(profileId: string, body: IssueDocumentRequest
     queryFn: ({ signal }) => api.previewDocument(profileId, body!, signal),
     enabled: body !== null,
     placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/**
+ * MUT-1975: a conversion's share and starting lines (GET …/convert-start). Read once per type and share: the person edits
+ * the lines from there, so it never refetches by itself; the drawer refetches it when the issue answers QUOTE_CHANGED.
+ */
+export function useConvertStart(profileId: string, quoteId: string | null, docType: IssuedDocType, share: QuoteShare | null) {
+  return useQuery({
+    queryKey: issuedKey(profileId, 'convert-start', quoteId ?? '', docType, JSON.stringify(share)),
+    queryFn: ({ signal }) => api.convertStart(profileId, quoteId!, { docType, ...share! }, signal),
+    enabled: quoteId !== null && share !== null,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 }

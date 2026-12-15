@@ -22,6 +22,16 @@ paths:
   - src/hosted/pages/client-books/ClientHolds.tsx
   - src/hosted/support/contextPack.ts
   - src/hosted/conversations/conversationsApi.ts
+  # MUT-1975 (ADR-627, option A): quotes and their conversion in the same drawer, the list and the quote's page.
+  - src/hosted/data/quotes.ts
+  - src/hosted/pages/views/issued/QuoteBlock.tsx
+  - src/hosted/pages/views/issuedStatus.ts
+  - src/hosted/pages/views/issuedActions.ts
+  - src/hosted/components/StateChip.tsx
+  - src/hosted/components/stateLabel.ts
+  - src/hosted/components/IssuedStatusLine.tsx
+  - src/hosted/components/IssuedDocumentChips.tsx
+  - src/hosted/data/planUsage.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -190,3 +200,81 @@ features:
     expect:
       - The held invoice shows with its customer and the three choices, enabled for a writing grant
       - The decision FURTHER_OBJECTION is sent once for the held key, after the confirm
+  # MUT-1975 (ADR-627, option A): quotes, behind QUOTES. The specs run on the fake API (qa/support/portalApi.ts plays the
+  # server's quote rules); written with the build, not run yet. The PDF's notice and expiry mark, the exempt dealer's
+  # receipt (N6) and the VAT and uniform-file exclusions are the server's own tests (brief section 14, rows 8-10).
+  - id: quote-issue
+    title: Issue a quote with two lines; it is not a tax document and stands for 30 days
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - Open Income › Documents and choose Issue a document
+      - Choose Quote and the client, add two lines (4,000 and 6,500) and keep Valid until
+      - Choose Issue the quote
+    expect:
+      - The drawer says Not a tax document, has Valid until in the due date's place and no documents meter line
+      - The quote is issued as QT-0001 with its valid-until 30 days after its date, and no Owed is posted
+      - Its page reads Until <day month> as plain words, with Convert as the main button
+  - id: quote-unlimited-starter
+    title: On Starter at 3 of 3 documents, quotes are still issued and never counted
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - On a Starter profile with 3 documents this month, open Issue a document
+      - Choose Quote, the client and a line, then Issue the quote
+      - Issue a second quote the same way
+    expect:
+      - The quote drawer shows no cap notice; a tax invoice shows the usual cap notice
+      - Both quotes are issued and the documents meter still reads 3 of 3
+  - id: quote-convert-full
+    title: Convert a whole quote into a tax invoice as quoted
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - Open quote QT-0007 and choose Convert
+      - Keep All and Tax invoice, then Issue the tax invoice
+    expect:
+      - The drawer starts from the quote's lines, with the client locked and Remaining after ₪0.00, and never asks why
+      - The tax invoice is issued from the quote and names it (From quote QT-0007)
+      - The quote reads Converted with one conversion As quoted, and Convert is gone
+  - id: quote-convert-partial
+    title: Convert 50% into a payment request, then the rest into a tax invoice
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - Open quote QT-0007, choose Convert, Payment request, Percent 50, and Issue the payment request
+      - Open the quote again, choose Convert, keep All and Tax invoice, and Issue the tax invoice
+    expect:
+      - The payment request has one share line for half the quote, and the quote reads 50% converted with Remaining ₪6,195.00
+      - The rest starts from one Remaining balance line; the quote then reads Converted with two conversions listed
+  - id: quote-convert-negotiated
+    title: A lowered price asks why; Negotiated and a note are kept on the conversion
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - Open quote QT-0007 and choose Convert
+      - Lower the first line's price, choose Negotiated and write "Discount for early payment"
+      - Issue the tax invoice and open the quote
+    expect:
+      - Why did it change? appears only after the change, and Issue waits for an outcome
+      - The conversion reads Negotiated with its change in percent and the note; the quote reads Converted
+  - id: quote-share-returned
+    title: Cancelling a 50% payment request returns its share to the quote
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - Convert 50% of quote QT-0007 into a payment request
+      - Cancel the payment request, then open the quote
+    expect:
+      - The conversion is struck through and reads Returned
+      - Nothing is converted any more: the quote reads Until <day month> again and Convert is back
+  - id: quote-starter-cap-convert
+    title: On Starter at 3 of 3, converting meets the usual cap notice and leaves the quote as it was
+    tier: secondary
+    tickets: [MUT-1975]
+    steps:
+      - On a Starter profile with 3 documents this month, open quote QT-0007 and choose Convert
+    expect:
+      - The drawer opens with the usual cap notice and Upgrade in Issue's place; nothing is issued
+      - The quote still reads open with nothing converted
+

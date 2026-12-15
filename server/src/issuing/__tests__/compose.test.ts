@@ -36,7 +36,8 @@ const reason = (fn: () => unknown): unknown => {
 describe('document type codes', () => {
   it('match the uniform file and the allocation API', () => {
     expect(DOC_TYPE_CODES).toEqual({ TAX_INVOICE: 305, TAX_INVOICE_RECEIPT: 320, CREDIT_NOTE: 330, RECEIPT: 400, PAYMENT_REQUEST: 300 });
-    expect([...ISSUED_DOC_TYPES].sort()).toEqual(Object.keys(DOC_TYPE_CODES).sort());
+    // MUT-1975: every type but the quote (no code) has one.
+    expect(ISSUED_DOC_TYPES.filter((t) => t !== 'QUOTE').sort()).toEqual(Object.keys(DOC_TYPE_CODES).sort());
   });
 });
 

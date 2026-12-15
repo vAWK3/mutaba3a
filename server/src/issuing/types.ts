@@ -3,15 +3,23 @@
  * is called by a tax authority (its code), whether it carries VAT and whether it is a tax document are the issuer's
  * jurisdiction pack's rules (`pack.documentTypes`).
  */
-export const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'] as const;
+export const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'] as const;
 export type IssuedDocType = (typeof ISSUED_DOC_TYPES)[number];
+
+/**
+ * MUT-1975 (ADR-627): the types a tax authority files (a code in the pack). A quote has no code: it is never in the
+ * uniform file, the journal, PCN874, a VAT period or the period pack. Statutory consumers iterate these only.
+ */
+export type StatutoryDocType = Exclude<IssuedDocType, 'QUOTE'>;
+export const STATUTORY_DOC_TYPES = ISSUED_DOC_TYPES.filter((t): t is StatutoryDocType => t !== 'QUOTE');
+export const isStatutoryDocType = (t: IssuedDocType): t is StatutoryDocType => t !== 'QUOTE';
 
 /**
  * The order lists and files put document types in: ascending by the Israeli code (300, 305, 320, 330, 400), kept as a
  * core sort so no listing order depends on a country. `jurisdictions/__tests__/il-pack.contract.test.ts` fails if it
- * drifts from the Israel pack's codes.
+ * drifts from the Israel pack's codes. MUT-1975: a quote has no code and sorts last.
  */
-export const DOC_TYPE_RANK: Readonly<Record<IssuedDocType, number>> = { PAYMENT_REQUEST: 0, TAX_INVOICE: 1, TAX_INVOICE_RECEIPT: 2, CREDIT_NOTE: 3, RECEIPT: 4 };
+export const DOC_TYPE_RANK: Readonly<Record<IssuedDocType, number>> = { PAYMENT_REQUEST: 0, TAX_INVOICE: 1, TAX_INVOICE_RECEIPT: 2, CREDIT_NOTE: 3, RECEIPT: 4, QUOTE: 5 };
 
 /** LICENSED = עוסק מורשה, EXEMPT = עוסק פטור (issues receipts only), COMPANY = חברה, NONPROFIT = עמותה. */
 export const DEALER_TYPES = ['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT'] as const;

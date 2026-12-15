@@ -92,6 +92,10 @@ export type OnceAnswer = { status: number; body?: unknown } | 'abort';
 /** Two-decimal currencies only (ILS/USD/EUR), which is all these fixtures use. */
 const toMinor = (decimal: string) => Math.round(Number(decimal) * 100);
 const toDecimal = (minor: number) => (minor / 100).toFixed(2);
+/** MUT-1975: a calendar date `days` later. */
+const addDaysIso = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** MUT-1975: a quote's status as the list's `quoteState` names it. */
+const QUOTE_STATE_OF: Record<string, string> = { OPEN: 'open', PARTLY_CONVERTED: 'partly', CONVERTED: 'converted', EXPIRED: 'expired', CANCELLED: 'cancelled' };
 /** What the live statement route answers: amounts grouped as the PDF prints them, dates as day/month/year. */
 const shown = (minor: number) => (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
@@ -811,7 +815,11 @@ interface StubIssuedOwed {
 
 /** MUT-1585: one issued document a spec seeds on the Documents list. Money in decimals, dates as YYYY-MM-DD. */
 export interface StubIssuedSeed {
-  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST';
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST' | 'QUOTE';
+  /** MUT-1975: a quote's lines (prices before VAT); its gross is theirs plus 18%. */
+  lines?: Array<{ description: string; unitPrice: string }>;
+  /** MUT-1975: a quote's valid-until (default: its date + 30 days). */
+  validUntil?: string;
   number: number;
   customerId?: string;
   customerName: string;
@@ -2033,6 +2041,8 @@ export class FakeApi {
     const capped = (kind: 'documents' | 'scans') => p.plan !== 'firm' && p.gift?.running !== kind && p[kind] >= caps[kind];
     if (resource === 'issued-documents' && e.method === 'POST' && !id) {
       const body = (e.body ?? {}) as { docType?: string; appliesToDocumentId?: string };
+      // MUT-1975 (D-B3): a quote is recorded but never metered or capped.
+      if (body.docType === 'QUOTE') return null;
       const exempt = body.docType === 'RECEIPT' && Boolean(body.appliesToDocumentId);
       if (!exempt && capped('documents')) return limit('documents');
       p.documents += 1;
@@ -2055,6 +2065,8 @@ export class FakeApi {
       json({ error: { code: 'PLAN_LIMIT', message: 'limit', details: { limit: kind, plan: 'starter', nextPlan: 'solo', canUpgrade: s.sellable !== false, ...(kind === 'businesses' ? { used: 1, cap: 1 } : { used: s[kind], cap: STARTER_CAPS[kind], resetsOn: nextMonthStart() }) } } }, 409);
     if (resource === 'issued-documents' && e.method === 'POST' && !id) {
       const body = (e.body ?? {}) as { docType?: string; appliesToDocumentId?: string };
+      // MUT-1975 (D-B3): a quote is recorded but never metered or capped.
+      if (body.docType === 'QUOTE') return null;
       const exempt = body.docType === 'RECEIPT' && Boolean(body.appliesToDocumentId);
       if (!exempt && s.documents >= STARTER_CAPS.documents) return limit('documents');
       s.documents += 1;
@@ -2859,6 +2871,18 @@ export class FakeApi {
         const id = uid(0xd0, 500 + i);
         if (d.noEmail) this.noEmailDocs.add(id);
         const settled = d.settlement ?? 'PAID';
+        // MUT-1975: a seeded quote carries its own lines (before VAT), owes nothing and stands until its valid-until.
+        if (d.docType === 'QUOTE') {
+          const totals = this.composeDoc({ docType: 'QUOTE', pricesIncludeVat: false, lines: (d.lines ?? [{ description: 'Services', unitPrice: d.gross }]).map((l) => ({ description: l.description, kind: 'SERVICE', quantity: '1', unitPrice: l.unitPrice, discount: '' })) });
+          state.docs.push({
+            ...totals, style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
+            id, docType: 'QUOTE', number: d.number, documentDate: d.documentDate, issuedAt: `${d.documentDate}T10:00:00.000Z`, currency: 'ILS', language: 'en',
+            customerId: d.customerId ?? null, customer: { name: d.customerName }, allocationNumber: null, allocationSource: null, receivableId: null, originalId: null, paymentDetails: null, coreVersion: '1.0.0',
+            validUntil: d.validUntil ?? addDaysIso(d.documentDate, 30),
+            delivery: { state: d.delivery ?? 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
+          });
+          return;
+        }
         state.docs.push({
           ...this.composeDoc({ docType: d.docType, pricesIncludeVat: true, lines: [{ description: 'Services', kind: 'SERVICE', quantity: '1', unitPrice: d.gross, discount: '' }] }),
           style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
@@ -2939,7 +2963,7 @@ export class FakeApi {
         if (seed) seed.held = false;
         return { status: 204, body: '' };
       }
-      if (id === 'rules' && method === 'GET') return this.foreign ? json(this.foreignRules()) : notFound();
+      if (id === 'rules' && method === 'GET') return this.foreign || this.quotesOn() ? json(this.foreignRules()) : notFound();
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
@@ -3019,15 +3043,20 @@ export class FakeApi {
         delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
       };
     };
-    const withFacts = (raw: Record<string, Json>) => {
+    const withFacts = (raw: Record<string, Json>): Record<string, Json> => {
       const d = { ...stateOf(raw), ...raw };
-      const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number);
-      if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null };
+      const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : d.docType === 'QUOTE' ? `QT-${String(d.number).padStart(4, '0')}` : String(d.number);
+      // MUT-1975: a quote owes nothing and carries its facts; a converted document names its quote.
+      const quoteFacts = d.docType === 'QUOTE' ? { settlement: null, settled: null, outstanding: null, dueDate: null, overdue: false, quote: this.quoteFactsOf(state, d) } : { quote: null };
+      const from = d.fromQuote as Record<string, Json> | undefined;
+      const fromQuote = { fromQuote: from ? { id: from.id, number: from.number, displayNumber: from.displayNumber, mode: from.mode, percent: from.percent, covers: from.covers, outcome: from.outcome, note: from.note } : null };
+      const validUntil = { validUntil: (d.validUntil as string | undefined) ?? null };
+      if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null, ...quoteFacts, ...fromQuote, ...validUntil };
       const linked = state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).reverse();
       const covered = linked.reduce((sum, x) => sum + toMinor(String(x.gross)), 0);
       const cancellation = (d.cancellation as Record<string, Json> | undefined) ?? null;
       const status = cancellation ? 'CANCELLED' : covered >= toMinor(String(d.gross)) ? 'PAID' : covered > 0 ? 'PARTLY_PAID' : 'UNPAID';
-      return { ...d, displayNumber, paymentRequest: { status, covered: toDecimal(covered), linked: linked.map((x) => ({ id: x.id, docType: x.docType, number: x.number, gross: x.gross })), cancellation } };
+      return { ...d, displayNumber, paymentRequest: { status, covered: toDecimal(covered), linked: linked.map((x) => ({ id: x.id, docType: x.docType, number: x.number, gross: x.gross })), cancellation }, quote: null, ...fromQuote, ...validUntil };
     };
     // MUT-1594/1596: the list's filters (state chip, Not sent, search, month range, sort), as the server applies them.
     const matching = (q: (key: string) => string | null | undefined, withState: boolean) => {
@@ -3041,7 +3070,8 @@ export class FakeApi {
           && (!text || `${d.displayNumber} ${customer}`.toLowerCase().includes(text))
           && (q('notSent') !== 'true' || (d.delivery as { state: string }).state === 'NOT_SENT')
           && (!withState || this.issuedStateMatches(d, q('state')))
-          && (q('billing') !== 'true' || this.standsForAmount(d));
+          && (q('billing') !== 'true' || this.standsForAmount(d))
+          && (!withState || !q('quoteState') || QUOTE_STATE_OF[String((d.quote as { status?: string } | null)?.status)] === q('quoteState'));
       }).map((d) => (q('billing') === 'true' ? { ...d, paidBy: state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).map((x) => ({ id: x.id, docType: x.docType, number: x.number, displayNumber: String(x.number) })) } : d));
     };
     const sorted = (rows: Record<string, Json>[], sort: string | null | undefined) => {
@@ -3065,24 +3095,38 @@ export class FakeApi {
     if (method === 'POST' && id && sub === 'cancel') {
       const d = state.docs.find((x) => x.id === id);
       if (!d) return notFound();
-      if (d.docType !== 'PAYMENT_REQUEST') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
+      // MUT-1975 (N5): an open or partly converted quote is cancelled the same way; a converted one has nothing left.
+      if (d.docType === 'QUOTE' && (this.quoteFactsOf(state, d) as { status: string }).status === 'CONVERTED') return json({ error: { code: 'CONFLICT', message: 'converted', details: { reason: 'QUOTE_CONVERTED' } } }, 409);
+      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
       if (d.cancellation) return json({ error: { code: 'CONFLICT', message: 'cancelled', details: { reason: 'ALREADY_CANCELLED' } } }, 409);
-      if ((withFacts(d).paymentRequest as { linked: unknown[] }).linked.length > 0) return json({ error: { code: 'CONFLICT', message: 'has documents', details: { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' } } }, 409);
+      if (d.docType === 'PAYMENT_REQUEST' && (withFacts(d).paymentRequest as { linked: unknown[] }).linked.length > 0) return json({ error: { code: 'CONFLICT', message: 'has documents', details: { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' } } }, 409);
       const number = state.docs.filter((x) => x.cancellation).length + 1;
       d.cancellation = { number, displayNumber: `CX-${String(number).padStart(4, '0')}`, cancelledAt: '2026-11-22T11:00:00.000Z', reason: ((e.body as Record<string, Json> | null)?.reason as string | null) ?? null };
       return json(withFacts(d));
+    }
+    if (method === 'GET' && id && sub === 'convert-start') {
+      const quote = state.docs.find((x) => x.id === id);
+      if (!quote) return notFound();
+      const conv = this.conversionOf(state, quote, { mode: e.query.get('mode'), percent: e.query.get('percent'), amount: e.query.get('amount') }, String(e.query.get('docType')));
+      if ('error' in conv) return conv.error;
+      return json({ covers: toDecimal(conv.covers), remainingAfter: toDecimal(conv.remaining - conv.covers), start: conv.start });
     }
     if (id === 'preview' && method === 'POST') {
       if (sub === 'pdf') return pdf;
       const body = e.body as Record<string, Json>;
       const totals = this.composeDoc(body);
+      const from = body.fromQuote as { id: string; share: Record<string, string> } | undefined;
+      const quoted = from ? state.docs.find((x) => x.id === from.id) : undefined;
+      const conv = from && quoted ? this.conversionOf(state, quoted, from.share, String(body.docType)) : null;
+      if (conv && 'error' in conv) return conv.error;
+      const fromQuote = conv ? { covers: toDecimal(conv.covers), remainingAfter: toDecimal(conv.remaining - conv.covers), amended: this.amended(conv.start, body), deltaPercent: (((toMinor(totals.gross) - conv.covers) / conv.covers) * 100).toFixed(1) } : null;
       const facts = body.docType === 'CREDIT_NOTE' ? this.creditFacts(state, body.originalId as string | undefined, toMinor(totals.gross)) : null;
       const creditNote = facts ? { outstanding: toDecimal(facts.outstanding), paid: toDecimal(facts.paid), maximum: toDecimal(facts.maximum) } : null;
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
       const skipped = this.allocationSkippedFor(body, totals.net);
-      return json({ ...totals, ...foreignFacts.facts, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3094,7 +3138,8 @@ export class FakeApi {
         perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
       }
       const months = [...perMonth].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
-      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
+      const quoteCount = (v: string) => all.filter((d) => d.docType === 'QUOTE' && QUOTE_STATE_OF[String((d.quote as { status?: string }).status)] === v).length;
+      return json({ quotes: { open: quoteCount('open'), partly: quoteCount('partly'), converted: quoteCount('converted'), expired: quoteCount('expired'), cancelled: quoteCount('cancelled') }, all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
@@ -3114,6 +3159,18 @@ export class FakeApi {
       }
       const docType = String(body.docType);
       const totals = this.composeDoc(body);
+      // MUT-1975: a conversion: the share is checked, a changed document needs its outcome, and the record is kept.
+      const from = body.fromQuote as { id: string; share: Record<string, string>; outcome?: string; note?: string } | undefined;
+      let conversion: Record<string, Json> | null = null;
+      if (from) {
+        const quoted = state.docs.find((x) => x.id === from.id);
+        if (!quoted) return notFound();
+        const conv = this.conversionOf(state, quoted, from.share, docType);
+        if ('error' in conv) return conv.error;
+        const amended = this.amended(conv.start, body);
+        if (amended && from.outcome !== 'NEGOTIATED' && from.outcome !== 'COUNTER_OFFER') return json({ error: { code: 'VALIDATION_FAILED', message: 'outcome', details: { reason: 'CONVERT_OUTCOME_REQUIRED', field: 'fromQuote.outcome' } } }, 422);
+        conversion = { id: from.id, number: Number(quoted.number), displayNumber: `QT-${String(quoted.number).padStart(4, '0')}`, mode: from.share.mode!, percent: from.share.mode === 'PERCENT' ? from.share.percent! : null, covers: toDecimal(conv.covers), outcome: amended ? from.outcome! : 'AS_QUOTED', note: amended ? (from.note ?? null) : null, issued: totals.gross, amended, at: new Date().toISOString() };
+      }
       const number = this.nextNumber(state, docType);
       // MUT-711 (ADR-273): the number is only a preview; a manual allocation number must be for the number this one takes.
       let allocationNumber: string | null = null;
@@ -3167,11 +3224,60 @@ export class FakeApi {
       }
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0' };
+      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
     }
     return notFound();
+  }
+
+  /** MUT-1975: a quote's facts as server/src/issuing/quote.ts derives them: live conversions cover, the rest remains. */
+  private quoteFactsOf(state: StubIssuing, quote: Record<string, Json>): Record<string, Json> {
+    const quoted = toMinor(String(quote.gross));
+    const conversions = state.docs
+      .filter((d) => (d.fromQuote as { id?: string } | undefined)?.id === quote.id)
+      .reverse()
+      .map((d) => {
+        const f = d.fromQuote as Record<string, Json>;
+        return { documentId: d.id, docType: d.docType, number: d.number, displayNumber: d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number), mode: f.mode, percent: f.percent, covers: f.covers, issued: f.issued, amended: f.amended, outcome: f.outcome, note: f.note, live: !d.cancellation, at: f.at };
+      });
+    const converted = conversions.filter((c) => c.live).reduce((sum, c) => sum + toMinor(String(c.covers)), 0);
+    const remaining = Math.max(0, quoted - converted);
+    const validUntil = String(quote.validUntil);
+    const expired = todayInJerusalem() > validUntil;
+    const cancellation = (quote.cancellation as Json) ?? null;
+    const status = cancellation ? 'CANCELLED' : remaining === 0 ? 'CONVERTED' : converted > 0 ? 'PARTLY_CONVERTED' : expired ? 'EXPIRED' : 'OPEN';
+    return { status, expired, validUntil, quoted: toDecimal(quoted), converted: toDecimal(converted), remaining: toDecimal(remaining), conversions, cancellation };
+  }
+
+  /** MUT-1975: a conversion's share and starting lines (N1, N2), or the server's refusal. */
+  private conversionOf(state: StubIssuing, quote: Record<string, Json>, share: Record<string, string | null | undefined>, docType: string): { covers: number; remaining: number; start: { lines: Record<string, Json>[]; discount: string; pricesIncludeVat: boolean } } | { error: ReturnType<typeof json> } {
+    const refuse = (status: number, code: string, details: Record<string, Json>) => ({ error: json({ error: { code, message: code, details } }, status) });
+    if (quote.docType !== 'QUOTE') return refuse(422, 'VALIDATION_FAILED', { reason: 'NOT_A_QUOTE' });
+    const facts = this.quoteFactsOf(state, quote) as { status: string; remaining: string; converted: string };
+    if (facts.status === 'CANCELLED') return refuse(409, 'CONFLICT', { reason: 'QUOTE_CANCELLED' });
+    const remaining = toMinor(facts.remaining);
+    if (remaining === 0) return refuse(409, 'CONFLICT', { reason: 'QUOTE_FULLY_CONVERTED' });
+    const dealer = (state.issuer as { dealerType?: string } | null)?.dealerType ?? 'COMPANY';
+    const targets = dealer === 'EXEMPT' ? ['PAYMENT_REQUEST', 'RECEIPT'] : ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];
+    if (!targets.includes(docType)) return refuse(422, 'VALIDATION_FAILED', { reason: 'QUOTE_TARGET_NOT_ALLOWED' });
+    const quoted = toMinor(String(quote.gross));
+    const covers = share.mode === 'FULL' ? remaining : share.mode === 'PERCENT' ? Math.round((quoted * Number(share.percent)) / 100) : toMinor(String(share.amount));
+    if (!(covers > 0) || (share.mode === 'PERCENT' && Number(share.percent) > 100)) return refuse(422, 'VALIDATION_FAILED', { reason: 'SHARE_INVALID' });
+    if (covers > remaining) return refuse(422, 'VALIDATION_FAILED', { reason: 'SHARE_EXCEEDS_REMAINING', remaining: toDecimal(remaining) });
+    const number = `QT-${String(quote.number).padStart(4, '0')}`;
+    const untouched = toMinor(facts.converted) === 0;
+    const lines =
+      share.mode === 'FULL' && untouched
+        ? (quote.lines as Record<string, Json>[]).map((l) => ({ description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice, discount: '0.00', pricesIncludeVat: false, vatExempt: false }))
+        : [{ description: share.mode === 'PERCENT' ? `${share.percent}% of quote ${number}` : share.mode === 'FULL' ? `Remaining balance of quote ${number}` : `Part of quote ${number}`, kind: 'SERVICE', quantity: '1', unitPrice: toDecimal(covers), discount: '0.00', pricesIncludeVat: true, vatExempt: false }];
+    return { covers, remaining, start: { lines, discount: '0.00', pricesIncludeVat: !(share.mode === 'FULL' && untouched) } };
+  }
+
+  /** MUT-1975: the request's lines differ from the conversion's start (description, quantity, price, discount). */
+  private amended(start: { lines: Record<string, Json>[] }, body: Record<string, Json>): boolean {
+    const lines = (body.lines ?? []) as Record<string, string>[];
+    return lines.length !== start.lines.length || lines.some((l, i) => { const s = start.lines[i]!; return l.description !== s.description || Number(l.quantity) !== Number(s.quantity) || toMinor(l.unitPrice) !== toMinor(String(s.unitPrice)) || toMinor(l.discount ?? '0') !== 0; });
   }
 
   /** MUT-1909: a seeded log entry as the server's serializer writes it. */
@@ -3389,7 +3495,12 @@ export class FakeApi {
     return undefined;
   }
 
-  /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on. */
+  /** MUT-1975: `/v1/me` names quotes (the world's `extraFeatures`), so the rules list QUOTE and the quote routes answer. */
+  private quotesOn(): boolean {
+    return this.extraFeatures.includes('quotes');
+  }
+
+  /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on (MUT-1975: or quotes are). */
   private foreignRules() {
     const foreign = Object.keys(this.foreign?.rates ?? {});
     return {
@@ -3401,8 +3512,14 @@ export class FakeApi {
         languages: { available: ['he', 'ar', 'en'], default: 'he' },
         taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
         vat: { perLineExemption: true },
-        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', needsCustomer: type !== 'RECEIPT' })),
-        dealerTypes: [],
+        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', ...(this.quotesOn() ? ['QUOTE'] : [])].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', hasValidUntil: type === 'QUOTE', needsCustomer: type !== 'RECEIPT' })),
+        // MUT-1975 (ADR-627): while quotes are on, each business type issues them and converts them into its quoteTargets (the server's il/dealers.ts).
+        dealerTypes: this.quotesOn()
+          ? [
+              ...(['LICENSED', 'COMPANY', 'NONPROFIT'] as const).map((value) => ({ value, labelKey: `IL.${value}`, issues: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: false, defaultType: 'TAX_INVOICE', entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] }, quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] })),
+              { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
+            ]
+          : [],
         clearance: null,
         vatTreatments: [
           { value: 'STANDARD', legendKey: null },

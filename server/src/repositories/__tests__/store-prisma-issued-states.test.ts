@@ -18,6 +18,8 @@ interface ViewRow {
   deliveryTo: string | null;
   emailState: string | null;
   sendCount: number;
+  validUntil: string | null;
+  quoteCancelled: boolean | null;
 }
 
 if (!url) {
@@ -59,6 +61,14 @@ if (!url) {
             },
             label,
           ).toEqual({ settlement: d.state.settlement, settledMinor: d.state.settledMinor, outstandingMinor: d.state.outstandingMinor, dueDate: d.state.dueDate, overdue: d.state.overdue, delivery: d.delivery, sendCount: d.sendCount });
+        }
+      }
+      // MUT-1975: a quote's columns, read the way the list's SQL reads them (quoteStatusSql), equal `quoteFacts`.
+      for (const today of ['2026-12-09', '2026-12-10']) {
+        for (const d of await deriveStates(store, org.id, records, today)) {
+          const row = byId.get(d.document.id)!;
+          const sqlStatus = row.validUntil === null ? null : row.quoteCancelled ? 'CANCELLED' : row.validUntil < today ? 'EXPIRED' : 'OPEN';
+          expect({ validUntil: row.validUntil, status: sqlStatus }, `${d.document.docType} ${d.document.number} ${today}`).toEqual({ validUntil: d.quote?.validUntil ?? null, status: d.quote?.status ?? null });
         }
       }
       // And the hand-written expectations the contract holds both stores to.

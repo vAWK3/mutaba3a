@@ -1,5 +1,5 @@
 import { useLanguage } from '../../lib/i18n/core';
-import type { DocState } from '../data/filters';
+import { QUOTE_STATES, type DocState, type QuoteState } from '../data/filters';
 
 /**
  * MUT-1594 (epic MUT-1585): the documents list's chips. One state chip at a time (All, Unpaid, Overdue, Paid,
@@ -17,9 +17,19 @@ export interface IssuedCounts {
 
 const STATES: ReadonlyArray<DocState | 'all'> = ['all', 'unpaid', 'overdue', 'paid', 'cancelled'];
 
-export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disabled, onState, onNotSent }: { counts: IssuedCounts | undefined; state: DocState | undefined; notSent: boolean; showNotSent: boolean; disabled?: boolean; onState: (next: DocState | undefined) => void; onNotSent: (next: boolean) => void }) {
+/** MUT-1975 (wireframe A, step 2): the Quotes chip, one more in the state group, and, while it is on, the quote states with their counts. */
+export interface QuotesChip {
+  on: boolean;
+  state: QuoteState | undefined;
+  counts: Record<QuoteState, number> | undefined;
+  onToggle: (on: boolean) => void;
+  onState: (next: QuoteState | undefined) => void;
+}
+
+export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disabled, onState, onNotSent, quotes }: { counts: IssuedCounts | undefined; state: DocState | undefined; notSent: boolean; showNotSent: boolean; disabled?: boolean; onState: (next: DocState | undefined) => void; onNotSent: (next: boolean) => void; quotes?: QuotesChip | undefined }) {
   const { t } = useLanguage();
-  const current = state ?? 'all';
+  const current = quotes?.on ? 'quotes' : (state ?? 'all');
+  const quoteTotal = quotes?.counts ? QUOTE_STATES.reduce((sum, key) => sum + quotes.counts![key], 0) : null;
   return (
     <div className="hp-doc-chips" role="group" aria-label={t('hosted.issue.list.chip.group')} data-testid="issued-chips">
       {STATES.map((key) => (
@@ -28,6 +38,22 @@ export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disab
           {counts && <bdi className="hp-doc-chip-count"> {counts[key]}</bdi>}
         </button>
       ))}
+      {quotes && (
+        <button type="button" className="hp-doc-chip" aria-pressed={current === 'quotes'} disabled={disabled} onClick={() => quotes.onToggle(!quotes.on)} data-testid="issued-chip-quotes">
+          {t('hosted.issue.list.chip.quotes')}
+          {quoteTotal !== null && <bdi className="hp-doc-chip-count"> {quoteTotal}</bdi>}
+        </button>
+      )}
+      {quotes?.on && (
+        <div className="hp-doc-chips hp-doc-chips-sub" role="group" aria-label={t('hosted.issue.list.quoteChip.group')} data-testid="issued-quote-chips">
+          {QUOTE_STATES.map((key) => (
+            <button key={key} type="button" className="hp-doc-chip" aria-pressed={quotes.state === key} disabled={disabled} onClick={() => quotes.onState(quotes.state === key ? undefined : key)} data-testid={`issued-quote-chip-${key}`}>
+              {t(`hosted.issue.list.quoteChip.${key}`)}
+              {quotes.counts && <bdi className="hp-doc-chip-count"> {quotes.counts[key]}</bdi>}
+            </button>
+          ))}
+        </div>
+      )}
       {showNotSent && (
         <>
           <span className="hp-doc-chips-divider" aria-hidden="true" />

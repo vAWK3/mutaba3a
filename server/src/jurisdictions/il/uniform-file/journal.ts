@@ -1,6 +1,6 @@
 import type { PaymentMethod } from '../../../repositories/ports.js';
-import type { DealerType } from '../../../issuing/types.js';
-import { IL_DOC_TYPE_CODES as CODES } from '../documents.js';
+import type { DealerType, StatutoryDocType } from '../../../issuing/types.js';
+import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import {
   BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, customerKeyOf, expenseAccount, incomeAccount,
   type BookAccount,
@@ -136,6 +136,8 @@ const clip = (text: string) => [...text].slice(0, DETAILS_WIDTH).join('');
 const nonZero = (lines: JournalLine[]) => lines.filter((l) => l.minor !== 0n);
 
 function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: Map<string, BookAccount>, customers: Set<string>): JournalEntry | null {
+  // MUT-1975: a quote is never in the books (the source never pages one; this keeps the rule here too).
+  if (doc.docType === 'QUOTE') return null;
   const customer = customerKeyOf(doc.customerId);
   const buckets = incomeBuckets(doc);
   const incomeLines = (side: Side): JournalLine[] =>
@@ -165,14 +167,14 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     accounts.set(VAT_OUT.key, VAT_OUT);
     lines.push({ account: VAT_OUT.key, side, minor: vat });
   };
-  const type = CODES[doc.docType];
+  const type = statutoryCode(doc.docType);
   const base = doc.originalId ? input.originals.get(doc.originalId) : undefined;
   const entry = (): JournalEntry => ({
     date: doc.documentDate,
     enteredAt: doc.issuedAt,
-    label: LABELS[doc.docType],
+    label: LABELS[doc.docType as StatutoryDocType],
     ref: { number: String(doc.number), type },
-    base: base ? { number: String(base.number), type: CODES[base.docType as keyof typeof CODES] } : null,
+    base: base ? { number: String(base.number), type: statutoryCode(base.docType as StatutoryDocType) } : null,
     details: clip(typeof doc.customer.name === 'string' ? doc.customer.name : ''),
     lines: nonZero(lines),
   });
@@ -247,7 +249,7 @@ function expenseEntry(expense: UniformFileExpense, input: JournalInput, accounts
 export function buildJournal(input: JournalInput): Journal {
   const accounts = new Map<string, BookAccount>();
   const customerKeys = new Set<string>();
-  const documents = [...input.documents].sort((a, b) => a.documentDate.localeCompare(b.documentDate) || CODES[a.docType] - CODES[b.docType] || a.number - b.number);
+  const documents = [...input.documents].sort((a, b) => a.documentDate.localeCompare(b.documentDate) || statutoryCode(a.docType) - statutoryCode(b.docType) || a.number - b.number);
   const expenses = [...input.expenses].sort((a, b) => a.occurredOn.localeCompare(b.occurredOn) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const entries: JournalEntry[] = [];
   for (const doc of documents) {

@@ -1,8 +1,8 @@
 import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
-import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
+import { STATUTORY_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
 import { HOME_COUNTRY } from '../../../issuing/export.js';
-import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
+import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import { customerAccount, customerKeyOf, RETAINED, WALK_IN_NAME, type BookAccount } from './accounts.js';
 import { encodeLine, FieldOverflowError, isoDate } from './format.js';
 import { buildJournal, type Journal, type JournalEntry, type JournalRefund, type UniformFileExpense } from './journal.js';
@@ -429,7 +429,7 @@ class Writer implements RecordSink {
 
 export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: { issuer: { vatId: string }; originals: UniformFileInput['originals'] }, catalog: ReadonlyMap<string, CatalogItem>): void {
   const vat = input.issuer.vatId;
-  const type = DOC_TYPE_CODES[doc.docType];
+  const type = statutoryCode(doc.docType);
   const number = String(doc.number);
   const issued = israelTime(doc.issuedAt);
   const date = isoDate(doc.documentDate);
@@ -463,7 +463,7 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
         'D110',
         {
           1250: 'D110', 1252: vat, 1253: type, 1254: number, 1255: line.index,
-          1256: base ? DOC_TYPE_CODES[base.docType] : null, 1257: base ? String(base.number) : null,
+          1256: base ? statutoryCode(base.docType) : null, 1257: base ? String(base.number) : null,
           1258: line.kind === 'GOODS' ? TRANSACTION_SALE : TRANSACTION_SERVICE, 1259: catalog.get(itemKey(line))?.sku, 1260: line.description, 1263: UNIT,
           1264: line.quantityMilli, 1265: unitMinor, 1266: -discountMinor, 1267: line.netMinor, 1268: line.vatRateBasisPoints,
           1272: date,
@@ -497,7 +497,7 @@ function cardCompanyCode(issuer: string | null): number | undefined {
 }
 
 export const byCodeThenNumber = (a: UniformFileDocument, b: UniformFileDocument) =>
-  DOC_TYPE_CODES[a.docType] - DOC_TYPE_CODES[b.docType] || a.number - b.number;
+  statutoryCode(a.docType) - statutoryCode(b.docType) || a.number - b.number;
 
 /** Every record ends in CR LF, the last one too (spec §2.4 ט). Byte arrays only (no Node Buffer: see encodeLine). */
 export function crlf(records: string[]): Uint8Array {
@@ -597,12 +597,12 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
 
   const ini = iniRecords({ input, folder, produced, totalRecords, counts: out.counts });
 
-  const byType = ISSUED_DOC_TYPES.map((docType) => {
+  const byType = STATUTORY_DOC_TYPES.map((docType) => {
     const ofType = documents.filter((d) => d.docType === docType);
     return { docType, count: ofType.length, grossMinor: ofType.reduce((s, d) => s + d.grossMinor, 0n) };
   })
     // §2.6 b: every type the software issues, with zero where none.
-    .sort((a, b) => DOC_TYPE_CODES[a.docType] - DOC_TYPE_CODES[b.docType]);
+    .sort((a, b) => statutoryCode(a.docType) - statutoryCode(b.docType));
 
   return {
     folder,

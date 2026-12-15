@@ -245,6 +245,8 @@ const ISSUING_OPERATIONS = [
   // MUT-1641: the status chips' counts and a document's log.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  // MUT-1975: what converting a quote would cover and start with (a read).
+  'GET /v1/issued-documents/{documentId}/convert-start',
   // MUT-1599: internal notes (a person's session only; never Malafat's delegated token or a key).
   'GET /v1/issued-documents/{documentId}/notes',
   'POST /v1/issued-documents/{documentId}/notes',

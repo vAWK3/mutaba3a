@@ -4843,8 +4843,46 @@
       }
     },
     "issue": {
+      "quote": {
+        "notTax": "Not a tax document.",
+        "validUntil": "Valid until",
+        "convert": "Convert",
+        "fromQuote": "From quote {number}",
+        "remaining": "Remaining {amount}",
+        "howMuch": "How much",
+        "share": {
+          "FULL": "All",
+          "PERCENT": "Percent",
+          "AMOUNT": "Amount"
+        },
+        "remainingAfter": "Remaining after {amount}",
+        "why": "Why did it change?",
+        "outcome": {
+          "AS_QUOTED": "As quoted",
+          "NEGOTIATED": "Negotiated",
+          "COUNTER_OFFER": "Customer's counter-offer"
+        },
+        "note": "Note (optional)",
+        "conversions": "Conversions",
+        "returned": "Returned",
+        "cancel": "Cancel quote…",
+        "cancelTitle": "Cancel {number}?",
+        "cancelBody": "{number} is cancelled; the rest won't convert.",
+        "cancelAction": "Cancel quote",
+        "cancelled": "{number} cancelled",
+        "edited": "Changed"
+      },
       "list": {
+        "quoteChip": {
+          "group": "Filter quotes",
+          "open": "Open",
+          "partly": "Partly converted",
+          "converted": "Converted",
+          "expired": "Expired",
+          "cancelled": "Cancelled"
+        },
         "chip": {
+          "quotes": "Quotes",
           "all": "All",
           "unpaid": "Unpaid",
           "overdue": "Overdue",
@@ -4964,7 +5002,8 @@
         "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
-        "PAYMENT_REQUEST": "Transaction invoice"
+        "PAYMENT_REQUEST": "Transaction invoice",
+        "QUOTE": "Quote"
       },
       "client": "Client",
       "clientPlaceholder": "Search by name or number",
@@ -5034,6 +5073,16 @@
         "countryAbroad": "Country"
       },
       "refusals": {
+        "VALID_UNTIL_INVALID": "Choose a date within a year of the quote's date.",
+        "NOT_A_QUOTE": "This is not a quote.",
+        "QUOTE_FULLY_CONVERTED": "Fully converted.",
+        "QUOTE_CANCELLED": "This quote is cancelled.",
+        "QUOTE_TARGET_NOT_ALLOWED": "This type can't be issued from a quote.",
+        "QUOTE_MISMATCH": "The quote changed. Open it again.",
+        "QUOTE_CHANGED": "The quote changed. The lines are updated.",
+        "SHARE_INVALID": "Enter a percent up to 100 or an amount above 0.",
+        "SHARE_EXCEEDS_REMAINING": "More than remains ({amount}).",
+        "CONVERT_OUTCOME_REQUIRED": "Choose why it changed.",
         "ZERO_RATED_NEEDS_FOREIGN_CUSTOMER": "0% VAT is for a client abroad.",
         "DATE_BEFORE_LAST_DOCUMENT": "A document of this type was already issued with a later date. Choose that date or a later one.",
         "ORIGINAL_PAID": "The client already paid part of this. Choose whether it was refunded or kept as their credit.",
@@ -5198,6 +5247,11 @@
         }
       },
       "state": {
+        "QUOTE_OPEN": "Until {date}",
+        "QUOTE_PARTLY": "{percent}% converted",
+        "QUOTE_CONVERTED": "Converted",
+        "QUOTE_EXPIRED": "Expired",
+        "QUOTE_CANCELLED": "Cancelled",
         "UNPAID": "Unpaid",
         "PARTLY_PAID": "Partly paid",
         "PAID": "Paid",
@@ -5247,7 +5301,9 @@
           "writeOffUndone": "Write-off undone {amount}",
           "writeOffUndoneByPayment": "Write-off undone {amount} · by a payment",
           "credited": "Credit note {number} · {amount}",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "converted": "Issued {document} for {amount}",
+          "fromQuote": "Issued from {document}"
         },
         "mark": {
           "original": "Original",

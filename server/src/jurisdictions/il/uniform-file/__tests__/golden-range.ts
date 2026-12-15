@@ -30,7 +30,7 @@ const dayOf = (year: number, n: number) => new Date(Date.UTC(year, 0, 1 + (n % 3
 
 /** `count` documents dated in 2026, `historyCount` in 2025, deterministic. */
 export function goldenRange(count: number, historyCount = Math.floor(count / 3)): GoldenRange {
-  const numbers: Record<IssuedDocType, number> = { PAYMENT_REQUEST: 0, TAX_INVOICE: 0, TAX_INVOICE_RECEIPT: 0, CREDIT_NOTE: 0, RECEIPT: 0 };
+  const numbers: Record<IssuedDocType, number> = { PAYMENT_REQUEST: 0, TAX_INVOICE: 0, TAX_INVOICE_RECEIPT: 0, CREDIT_NOTE: 0, RECEIPT: 0, QUOTE: 0 };
   const invoices: UniformFileDocument[] = [];
   const settled = new Set<string>();
   const refunds: GoldenRange['refunds'] = new Map();

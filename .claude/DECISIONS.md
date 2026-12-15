@@ -11582,4 +11582,23 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. A credit note cannot be issued against such a document today (it has no Owed to credit), so nothing nets against it.
 
 **Consequences.** `VatSummaryRow.kind` gains `document` (API 1.447.0-mut1278, additive). Output VAT for a period equals the VAT of every 305/320 issued in it less its credit notes, as the uniform file's C100 records carry it (test). **Reversible:** derived; nothing stored.
+## ADR-627: A quote is an issued non-tax document outside every tax file; it converts in shares, each an insert-only record (MUT-1975, epic MUT-1588), 2026-12-14
+
+**Status:** Accepted (Basel, 2026-12-14: D-B1-D-B7 and N1-N8; N6 and the Starter cap reading unconfirmed). Server built; portal and phone follow.
+
+**Context.** Businesses send a price offer (הצעת מחיר) before the work and bill it in parts, often at a negotiated price. The uniform file (1.31) has no type for a quote. Design brief `.claude/designs/mut-1975-quote.md`.
+
+**Decisions.**
+1. `QUOTE` is a core document type with **no Tax Authority code** (`DocumentTypeFacts.code` is nullable). Statutory outputs iterate `statutoryTypes(pack)` / `STATUTORY_DOC_TYPES`: never in the uniform file, the journal, PCN874, the detailed VAT report or the period pack; never allocated. It posts no Owed or Received, freezes no shekel figures and has no settlement. Its own gap-free series per profile, shown QT-0007.
+2. A quote has a valid-until date (`issued_documents.validUntil`, CHECK: quotes only), default its date + 30 days, at most 365 days after it. Expired is derived from the profile's day; a copy produced after it prints the expired mark. An expired quote still converts.
+3. **Never capped** (D-B3): usage records it (DOCUMENT_ISSUED, detail QUOTE) but `meterOf` gives it no meter and `documentCapOf` no cap. A conversion is an ordinary issue and is capped like any document.
+4. **Converts** into the business type's `quoteTargets` (pack 1.4.0): tax invoice, payment request, invoice-receipt; an exempt dealer a payment request or a receipt (N6 default). Same customer and currency. The issue locks the quote row (after the counter) and re-derives the share from its live conversions, then writes the document and its `quote_conversions` row in one transaction.
+5. **A conversion record** (`quote_conversions`, insert-only, no foreign keys, kept 7 years with its document) freezes the quote's totals, the mode (FULL, PERCENT in basis points 1-10000, AMOUNT), the share it covers (N3: the share chosen), the issued gross, amended, outcome (AS_QUOTED exactly when not amended; else NEGOTIATED or COUNTER_OFFER, required) and an optional note (N7: never printed or sent).
+6. **Shares.** A partial share starts as one VAT-included line per VAT treatment (N1); the rest after a share as one "remaining balance" line (N2); FULL on an untouched quote as the quote's own lines. A share stands while its payment request is not cancelled or its invoice not fully credited (N4); a returned share leaves the converted total.
+7. **Status** (derived, `issuing/quote.ts`, mirrored by `issued_document_states`: `validUntil`, `quoteCancelled`, `quoteConvertedMinor`): CANCELLED, then CONVERTED, then PARTLY_CONVERTED, then EXPIRED, then OPEN.
+8. **Cancel** through the payment request's record (CX series); a partly converted quote may be cancelled (N5), a converted one not (409 QUOTE_CONVERTED). `NOT_CANCELLABLE` joins `NOT_A_PAYMENT_REQUEST` in `details.reasons`.
+9. **The client statement** names each share's document's quote (`fromQuote` on the statement tag, N2 addition), so advances and the remainder reconcile without a deduction invoice (MUT-669 stays out of scope).
+10. Behind the `QUOTES` flag (Terraform `quotes`, off) until the phone build that knows quotes is in the stores (D-B5): off, issuing or converting one is 422 FEATURE_OFF and the rules read hides it.
+
+**Consequences.** Two tables touched (a column, a new table), the state view replaced twice, one batched read of conversions per page. Statutory bytes unchanged (golden and stream tests). **Reversible:** the column and table are unused by old code; the enum value cannot be dropped. **Migrations:** `20261214210000_mut1975_doc_type`, `20261214210100_mut1975_quotes`, `20261214210200_mut1975_quote_conversions`.
 

@@ -19,6 +19,7 @@ import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
 import { DOCUMENTS_PREFERENCES } from './issuing/documents-due.js';
 import { ISSUED_STATE_FILTERS } from './issuing/document-states.js';
+import { QUOTE_STATE_FILTERS, QUOTE_STATUSES } from './issuing/quote.js';
 import { DEFAULT_ISSUED_SORT, ISSUED_SORTS } from './issuing/list-filter.js';
 import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
@@ -4841,8 +4842,13 @@ export const StatementDocumentTagSchema = z
   .object({
     id: uuid.nullable().openapi({ description: 'The issued document; null for one issued elsewhere' }),
     source: z.enum(['ISSUED', 'EXTERNAL']),
-    docType: z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']),
+    // MUT-1975: QUOTE for the type's completeness; a quote stands on no entry, so no statement line carries one.
+    docType: z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE']),
     number: z.string(),
+    fromQuote: z
+      .object({ id: uuid, number: z.string().openapi({ description: 'As shown: QT-0007' }), percent: z.string().nullable() })
+      .optional()
+      .openapi({ description: 'MUT-1975 (N2): the quote this document was issued from, and the percent of a percent share; absent otherwise. Since 1.450.0-mut1975.' }),
   })
   .openapi('StatementDocumentTag');
 
@@ -5439,7 +5445,8 @@ const incomeNotes = z.string().max(2000);
  * `place` and `why` (`reason` is the raw refusal code MUT-1952 maps). NEEDS_CUSTOMER: money received asks for the customer
  * first; `canSkip` says whether a private sale may skip it. Since 1.433.0-mut1957.
  */
-const NextStepDocTypeSchema = z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']);
+// MUT-1975: QUOTE for the type's completeness; a next step never issues one.
+const NextStepDocTypeSchema = z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE']);
 export const NextStepSchema = z
   .object({
     state: z.enum(['NONE', 'NEEDS_CUSTOMER', 'ISSUED', 'OFFER', 'WAITS']),
@@ -7623,9 +7630,11 @@ export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type
 
 // ---- MUT-568 (ADR-260): the issuing core ---------------------------------------------------------------------------
 
+/** MUT-1975 (ADR-627): when the quote fields arrived. */
+const QUOTE_SINCE = 'Since 1.450.0-mut1975.';
 export const IssuedDocTypeSchema = z
-  .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'])
-  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority\'s codes. Clients skip types they don\'t know.' });
+  .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'])
+  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don\'t know.' });
 export const DealerTypeSchema = z.enum(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']).openapi('DealerType', { description: 'עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה' });
 export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('DocumentLanguage');
 
@@ -7946,7 +7955,7 @@ export const IssuingRulesSchema = z
         languages: z.object({ available: z.array(z.string()), default: z.string() }).openapi({ description: 'Document languages offered (a subset of he, ar, en) and the one a new business starts with.' }),
         taxId: z.object({ scheme: z.string(), pattern: z.string(), maxLength: z.number().int() }).openapi({ description: 'How a typed tax number is masked: the regular expression (source) and the longest length. The server’s check is the authority (422 VAT_ID_INVALID).' }),
         vat: z.object({ perLineExemption: z.boolean() }).openapi({ description: 'Whether one line of a document may be marked VAT-exempt.' }),
-        documentTypes: z.array(z.object({ type: IssuedDocTypeSchema, vatBearing: z.boolean(), takesPayment: z.boolean(), hasDueDate: z.boolean(), needsCustomer: z.boolean() })).openapi({ description: 'Each document type and what its form asks of the person.' }),
+        documentTypes: z.array(z.object({ type: IssuedDocTypeSchema, vatBearing: z.boolean(), takesPayment: z.boolean(), hasDueDate: z.boolean(), hasValidUntil: z.boolean().openapi({ description: 'MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975.' }), needsCustomer: z.boolean() })).openapi({ description: 'Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on.' }),
         dealerTypes: z
           .array(
             z.object({
@@ -7956,6 +7965,7 @@ export const IssuingRulesSchema = z
               exemptFromVat: z.boolean(),
               defaultType: IssuedDocTypeSchema,
               entryTypes: z.object({ owed: z.array(IssuedDocTypeSchema), received: z.array(IssuedDocTypeSchema) }).openapi({ description: 'What an entry already recorded may become: an Owed one, a Received one.' }),
+              quoteTargets: z.array(IssuedDocTypeSchema).openapi({ description: 'MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975.' }),
             }),
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
@@ -8086,6 +8096,34 @@ const IssuePaymentLineRequestSchema = z
   .strict()
   .openapi('IssuePaymentLine');
 
+/** MUT-1975 (N8): how much of a quote a conversion covers. */
+const QuoteShareSchema = z
+  .discriminatedUnion('mode', [
+    z.object({ mode: z.literal('FULL') }),
+    z.object({ mode: z.literal('PERCENT'), percent: z.string().max(8).openapi({ description: 'Of the quote: above 0, at most 100, up to 2 decimals ("12.5"); the share is rounded half up to the minor unit.' }) }),
+    z.object({ mode: z.literal('AMOUNT'), amount: AmountSchema }),
+  ])
+  .openapi('QuoteShare', { description: `FULL: what remains, exactly. PERCENT: of the quoted gross. AMOUNT: as typed. Each counts the share chosen, whatever the issued total (N3). ${QUOTE_SINCE}` });
+
+/** MUT-1975: the lines a conversion starts with, as the drawer fills them in (the request's line fields). */
+const ConvertStartSchema = z
+  .object({
+    lines: z.array(z.object({ description: z.string(), kind: z.enum(['GOODS', 'SERVICE']), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, pricesIncludeVat: z.boolean(), vatExempt: z.boolean() })),
+    discount: AmountSchema,
+    pricesIncludeVat: z.boolean(),
+  })
+  .openapi('QuoteConvertStart', { description: `MUT-1975 (N1, N2): FULL on a quote with no conversion yet: its own lines; anything else: one line naming the quote and the share (one per VAT treatment), VAT included. ${QUOTE_SINCE}` });
+
+export const QuoteConvertStartQuerySchema = z.object({
+  docType: IssuedDocTypeSchema,
+  mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']),
+  percent: z.string().max(8).optional(),
+  amount: AmountSchema.optional(),
+});
+export const QuoteConvertStartResponseSchema = z
+  .object({ covers: AmountSchema, remainingAfter: AmountSchema, start: ConvertStartSchema })
+  .openapi('QuoteConvertStartAnswer', { description: `MUT-1975: what a conversion would cover, what would remain, and the lines it starts with. ${QUOTE_SINCE}` });
+
 export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,
@@ -8198,6 +8236,18 @@ export const IssueDocumentRequestSchema = z
         description:
           'MUT-711 (ADR-273): an allocation number the business requested by hand on the Tax Authority site, for a document that needs one when MTB3A cannot request it. Saved with source MANUAL. The number is never reserved: if another document took `forNumber` first, 409 ALLOCATION_NUMBER_MOVED (`details.next`) and nothing is issued. 422 ALLOCATION_NOT_NEEDED for a document that needs none. Since 1.133.0-mut711.',
       }),
+    fromQuote: z
+      .object({
+        id: uuid.openapi({ description: 'The quote this document converts (404 unknown; 422 NOT_A_QUOTE).' }),
+        share: QuoteShareSchema,
+        outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']).optional().openapi({ description: 'Why the document differs from what the convert started with. Required (NEGOTIATED or COUNTER_OFFER) when the lines, prices, discount or VAT flags differ (422 CONVERT_OUTCOME_REQUIRED); ignored when nothing differs (AS_QUOTED).' }),
+        note: z.string().trim().max(300).nullable().optional().openapi({ description: 'Why it changed, for the business and its accountant; never printed or sent (N7).' }),
+      })
+      .optional()
+      .openapi({
+        description: `MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's \`quoteTargets\` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, \`details.field\`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (\`details.remaining\`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. ${QUOTE_SINCE}`,
+      }),
+    validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
@@ -8242,6 +8292,38 @@ export const PaymentRequestFactsSchema = z
     cancellation: z.object({ number: z.number().int(), displayNumber: z.string(), cancelledAt: z.string().datetime(), reason: z.string().nullable() }).nullable(),
   })
   .openapi('PaymentRequestFacts');
+
+/** MUT-1975 (ADR-627): a quote's derived facts, in its own currency (ADR-4). */
+export const QuoteFactsSchema = z
+  .object({
+    status: z.enum(QUOTE_STATUSES).openapi({ description: 'CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile\'s day), then OPEN.' }),
+    expired: z.boolean().openapi({ description: 'Past validUntil, whatever the status (a partly converted quote may be expired too).' }),
+    validUntil: IsoDateSchema,
+    quoted: AmountSchema.openapi({ description: 'The quote\'s gross.' }),
+    converted: AmountSchema.openapi({ description: 'What the live conversions cover (each counts the share chosen, N3).' }),
+    remaining: AmountSchema.openapi({ description: 'Quoted less converted, never below 0.' }),
+    conversions: z
+      .array(
+        z.object({
+          documentId: uuid,
+          docType: IssuedDocTypeSchema,
+          number: z.number().int(),
+          displayNumber: z.string(),
+          mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']),
+          percent: z.string().nullable().openapi({ description: 'PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise.' }),
+          covers: AmountSchema.openapi({ description: 'The share of the quote this conversion covers.' }),
+          issued: AmountSchema.openapi({ description: 'The gross the document was issued for (it may differ: negotiated).' }),
+          amended: z.boolean(),
+          outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']),
+          note: z.string().nullable().openapi({ description: 'The person\'s note on why it changed. Members and the accountant read it; it is never printed (N7).' }),
+          live: z.boolean().openapi({ description: 'False once its payment request is cancelled or its invoice fully credited: its share is returned (N4).' }),
+          at: z.string().datetime(),
+        }),
+      )
+      .openapi({ description: 'Oldest first.' }),
+    cancellation: z.object({ number: z.number().int(), displayNumber: z.string(), cancelledAt: z.string().datetime(), reason: z.string().nullable() }).nullable(),
+  })
+  .openapi('QuoteFacts', { description: `MUT-1975 (ADR-627). ${QUOTE_SINCE}` });
 
 /** MUT-662 (D18): cancelling a payment request. */
 export const CancelPaymentRequestSchema = z.object({ reason: z.string().trim().max(300).nullable().optional() }).openapi('CancelPaymentRequest');
@@ -8300,6 +8382,16 @@ export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
     .openapi({ description: 'MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer\'s country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
   warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
+  validUntil: IsoDateSchema.nullable().openapi({ description: `MUT-1975: a quote's valid-until date as it would be issued (the default filled in); null for other types. ${QUOTE_SINCE}` }),
+  fromQuote: z
+    .object({
+      covers: AmountSchema,
+      remainingAfter: AmountSchema,
+      amended: z.boolean().openapi({ description: 'The lines, prices, discount or VAT flags differ from what the convert started with: the issue needs an outcome.' }),
+      deltaPercent: z.string().openapi({ description: '(issued − covers) / covers, in percent, one decimal ("-4.8").' }),
+    })
+    .nullable()
+    .openapi({ description: `MUT-1975: a conversion's facts; null when the request converts no quote. ${QUOTE_SINCE}` }),
 }).openapi('IssuedDocumentPreview');
 
 export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
@@ -8343,6 +8435,12 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   /** MUT-662 */
   displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request, the plain number otherwise' }),
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
+  validUntil: IsoDateSchema.nullable().openapi({ description: `MUT-1975: until when a quote stands; null on every other type. ${QUOTE_SINCE}` }),
+  quote: QuoteFactsSchema.nullable().openapi({ description: `MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). ${QUOTE_SINCE}` }),
+  fromQuote: z
+    .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })
+    .nullable()
+    .openapi({ description: `MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). ${QUOTE_SINCE}` }),
 }).openapi('IssuedDocumentBase', { description: 'An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).' });
 
 /** MUT-1605: has it gone out. Derived from the document's copies (SEND and SHARE/EMAIL count, DOWNLOAD and PRINT never). */
@@ -8389,6 +8487,7 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   from: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or after' }),
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
+  quoteState: z.enum(QUOTE_STATE_FILTERS).optional().openapi({ description: `MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. ${QUOTE_SINCE}` }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
   billing: z
     .enum(['true'])
@@ -8411,7 +8510,7 @@ export const IssuedDocumentViewLinkSchema = z
   .openapi('IssuedDocumentViewLink');
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
-export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true, count: true });
+export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, quoteState: true, sort: true, limit: true, cursor: true, count: true });
 export const IssuedDocumentCountsSchema = z
   .object({
     all: z.number().int(),
@@ -8420,6 +8519,9 @@ export const IssuedDocumentCountsSchema = z
     paid: z.number().int(),
     cancelled: z.number().int(),
     notSent: z.number().int().nullable().openapi({ description: 'Null while sending documents is off (no Not sent filter).' }),
+    quotes: z
+      .object({ open: z.number().int(), partly: z.number().int(), converted: z.number().int(), expired: z.number().int(), cancelled: z.number().int() })
+      .openapi({ description: `MUT-1975: quotes in each status under the same filters. Counts only, never money. ${QUOTE_SINCE}` }),
     months: z
       .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).openapi({ example: '2026-11' }), count: z.number().int() }))
       .openapi({ description: 'MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700.' }),

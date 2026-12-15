@@ -56,3 +56,11 @@ describe('stateOf (MUT-1605)', () => {
     expect(stateOf(doc({ docType: 'PAYMENT_REQUEST' }), dueOwed(0n, '2026-12-01'), [], facts, '2026-12-09')).toMatchObject({ outstandingMinor: 400_000n, overdue: true });
   });
 });
+
+describe('MUT-1975: a quote', () => {
+  it('has no settlement, outstanding or due date, and is never overdue', () => {
+    const quote = doc({ docType: 'QUOTE', validUntil: '2026-01-01' });
+    expect(settlementOf(quote, null, [])).toEqual({ settledMinor: null, settlement: null });
+    expect(stateOf(quote, null, [], null, '2027-01-01')).toEqual({ settledMinor: null, settlement: null, outstandingMinor: null, dueDate: null, overdue: false });
+  });
+});

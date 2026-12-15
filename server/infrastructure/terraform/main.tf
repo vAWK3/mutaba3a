@@ -1273,6 +1273,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1975 (ADR-627): quotes; off = issuing or converting one is 422 FEATURE_OFF.
+        dynamic "env" {
+          for_each = var.quotes ? { QUOTES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1800 (ADR-529): supplier credits; off = their routes answer 404.
         dynamic "env" {
           for_each = var.supplier_credits ? { SUPPLIER_CREDITS = "true" } : {}

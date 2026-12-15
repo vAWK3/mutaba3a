@@ -141,3 +141,20 @@ describe('LedgerCard Statement button (MUT-9, ADR-355 point 9)', () => {
   });
 });
 
+/** MUT-1975 (N2): an advance and the remainder each name their quote, so the card reads quote → advances → remainder. */
+describe('LedgerCard: documents issued from a quote', () => {
+  it('a payment request for 50% shows its own tag and "From quote QT-0007 · 50%", which opens the quote', async () => {
+    stubApi({
+      [`GET /v1/customers/${C}/statement`]: () =>
+        ok(page([
+          line({ id: 'r2', kind: 'CHARGE', date: '2026-12-14', debit: '6195.00', runningBalance: '6195.00', receivableId: 'r2', outstanding: '6195.00', documents: [{ id: 'd2', source: 'ISSUED', docType: 'PAYMENT_REQUEST', number: 'PR-0013', fromQuote: { id: 'q7', number: 'QT-0007', percent: '50' } }] }),
+        ])),
+    });
+    renderCard();
+    const tag = await screen.findByTestId('ledger-from-quote');
+    expect(tag).toHaveTextContent('From quote QT-0007 · 50%');
+    expect(tag).toHaveAttribute('href', `/p/${P}/documents/issued/q7`);
+    expect(screen.getByRole('link', { name: 'Payment request PR-0013' })).toBeInTheDocument();
+  });
+});
+

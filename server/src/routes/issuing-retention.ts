@@ -1,3 +1,5 @@
+import { isExpired } from '../issuing/quote.js';
+import { todayIn } from '../dates.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { retentionDatesOf, runIssuingRetentionSweep } from '../accounts/issuing-retention-sweep.js';
@@ -5,7 +7,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { ARCHIVE_KEEP_NOTICE_VERSION } from '../issuing/retention.js';
-import { defaultPack, type UniformFileHouse } from '../jurisdictions/index.js';
+import { defaultPack, packFor, type UniformFileHouse } from '../jurisdictions/index.js';
 import type { Logger } from '../logger.js';
 import type { IssuedDocumentRecord, LedgerStore, RetainedIssuingProfile } from '../repositories/ports.js';
 import {
@@ -19,7 +21,7 @@ import {
   RetainedIssuingQuerySchema,
 } from '../schemas.js';
 import { collectBytes } from '../http/collect-bytes.js';
-import { renderIssuedWithLogo, uniformFileOf, type IssuedPdf } from './issuing.js';
+import { fromQuoteMeta, renderIssuedWithLogo, uniformFileOf, type IssuedPdf } from './issuing.js';
 
 /**
  * MUT-644 (ADR-277, amended 2026-11-25): the operator's doors to closed profiles' issued documents, each kept 7 years
@@ -48,7 +50,11 @@ const ARCHIVE_MIME = 'application/zip';
 const EARLIEST = '2000-01-01';
 
 const withRetention = (p: RetainedIssuingProfile) => ({ ...p, ...retentionDatesOf(p) });
-const fileName = (doc: Pick<IssuedDocumentRecord, 'docType' | 'number'>) => `${defaultPack().documentTypes[doc.docType].code}-${doc.number}.pdf`;
+/** `305-1042.pdf`; MUT-1975: a type with no code (a quote) by its shown number, `QT-0007.pdf`. */
+const fileName = (doc: Pick<IssuedDocumentRecord, 'docType' | 'number'>) => {
+  const code = defaultPack().documentTypes[doc.docType].code;
+  return code === null ? `${documentNumberLabel(doc.docType, doc.number)}.pdf` : `${code}-${doc.number}.pdf`;
+};
 
 export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): OpenAPIHono<AppEnv> {
   const { store, logger, issuedPdf, uniformFileHouse } = options;
@@ -201,13 +207,18 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
     if (!issuedPdf || !sign) throw new ApiError('SIGNING_NOT_CONFIGURED', 'Signed documents are not available on this server, so the archive could not be made');
     const byId = new Map(all.map((d) => [d.id, d]));
     const facts = await store.issuing.paymentRequestFacts(organizationId, docs.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id));
+    // MUT-1975: a quote's cancellation and its expired mark, as any later copy prints them.
+    const quotes = await store.issuing.quoteRows(organizationId, docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id));
+    const fromQuotes = await store.issuing.fromQuoteOf(organizationId, docs.filter((d) => d.docType !== 'QUOTE').map((d) => d.id));
     const out: Array<[IssuedDocumentRecord, Uint8Array]> = [];
     for (const doc of docs) {
       const original = doc.originalId ? (byId.get(doc.originalId) ?? (await store.issuing.getById(organizationId, doc.originalId))) : null;
       const bytes = await renderIssuedWithLogo(store, issuedPdf, issuedPdf.render, doc, {
         mark: 'COPY',
         originalNumber: original ? documentNumberLabel(original.docType, original.number) : null,
-        cancelledAs: facts.get(doc.id)?.cancellation?.number ?? null,
+        cancelledAs: facts.get(doc.id)?.cancellation?.number ?? quotes.get(doc.id)?.cancellation?.number ?? null,
+        expired: doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(packFor(doc.jurisdiction).timezone, now)),
+        fromQuote: fromQuotes.has(doc.id) ? fromQuoteMeta(fromQuotes.get(doc.id)!) : null,
       });
       try {
         out.push([doc, await sign(doc, bytes, now)]);

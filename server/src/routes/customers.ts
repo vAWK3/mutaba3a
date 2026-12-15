@@ -35,7 +35,8 @@ import {
   ListCustomersQuerySchema,
   UpdateCustomerRequestSchema,
 } from '../schemas.js';
-import { serializeCustomer } from '../serializers.js';
+import { percentOfBasisPoints, serializeCustomer } from '../serializers.js';
+import { documentNumberLabel } from '../issuing/labels.js';
 import { issuingProfileOf } from './issuing.js';
 import {
   conflictResponse,
@@ -423,7 +424,10 @@ export async function tagsFor(store: LedgerStore, organization: Organization, cu
     documentsDueOf(store, organization),
   ]);
   const due = all.filter((i) => i.customerId === customerId);
-  return statementTags(lines, { issued, external: [...owed, ...received], due });
+  // MUT-1975 (N2): each share's document names its quote on the card.
+  const converted = await store.issuing.fromQuoteOf(organization.id, issued.filter((d) => d.docType !== 'QUOTE' && d.docType !== 'CREDIT_NOTE').map((d) => d.id));
+  const fromQuotes = new Map([...converted].map(([id, f]) => [id, { id: f.conversion.quoteId, number: documentNumberLabel('QUOTE', f.quoteNumber), percent: percentOfBasisPoints(f.conversion.percentBasisPoints) }]));
+  return statementTags(lines, { issued, external: [...owed, ...received], due, fromQuotes });
 }
 
 async function mustGet(store: LedgerStore, organizationId: string, id: string): Promise<CustomerRecord> {
