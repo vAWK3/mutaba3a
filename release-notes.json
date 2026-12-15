@@ -1,4 +1,20 @@
 {
+  "0.18.0": {
+    "en": [
+      "Business profiles read To collect, Collected and To pay.",
+      "An accountant can ask to see your profiles; you choose which to share.",
+      "Check an expense's allocation number with the Tax Authority.",
+      "Attach a file to a message to your accountant.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "ملفات الأعمال تعرض: للتحصيل، محصَّل، للدفع.",
+      "يمكن للمحاسب أن يطلب الاطّلاع على ملفاتك، وأنت تختار ما تشاركه.",
+      "تحقّق من رقم التخصيص لمصروف لدى سلطة الضرائب.",
+      "أرفق ملفًا برسالتك إلى المحاسب.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.17.0": {
     "en": [
       "Issued documents show their history, and you can add internal notes that are never printed or sent.",
