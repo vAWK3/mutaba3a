@@ -5319,9 +5319,16 @@
         "one": "{count} document issued for {client}.",
         "other": "{count} documents issued for {client}."
       },
+      "held": {
+        "title": "Held",
+        "position": "{index} of {count}",
+        "next": "Next",
+        "chip": "Held · {count}",
+        "waiting": "Waiting for your accountant."
+      },
       "heldN": {
-        "one": "{count} was held by the Tax Authority: issue it on its own to choose.",
-        "other": "{count} were held by the Tax Authority: issue each on its own to choose."
+        "one": "{count} held by the Tax Authority.",
+        "other": "{count} held by the Tax Authority."
       },
       "refusedN": {
         "one": "{count} couldn't be issued.",

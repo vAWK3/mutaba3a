@@ -183,3 +183,39 @@ test('Issue all with one held names how many wait in To issue', { tag: '@portal.
     await expect(page.getByTestId('toast-live')).toContainText('1 document issued for Client 1. 1 waits in To issue');
   });
 });
+
+test('Issue all that ends held opens a side panel that walks the held items one by one; the list only marks them', { tag: '@portal.income-next-step.issue-all-held-panel' }, async ({ page, step }) => {
+  const entry = (n: number) => ({ kind: 'owed' as const, id: `e0000000-0000-4000-8000-0000000000${40 + n}`, number: `CHG-${n}` });
+  const fake = api('ON_PAYMENT', {
+    documentsDue: [
+      { kind: 'TAX_INVOICE', entry: entry(1), customerId: C1, amount: '500.00', date: '2026-12-01' },
+      { kind: 'TAX_INVOICE', entry: entry(2), customerId: C1, amount: '700.00', date: '2026-12-02', held: true },
+    ],
+  });
+  const panel = page.getByRole('dialog', { name: 'Held · 1 of 1' });
+
+  await step('Open Documents › To issue for a client with two documents due, one held by the Tax Authority', async () => {
+    await fake.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    await expect(page.getByTestId(`due-issue-all-${C1}`)).toBeVisible();
+  });
+  await step('Choose Issue all for the client and confirm: the panel opens at the held item', async () => {
+    await page.getByTestId(`due-issue-all-${C1}`).click();
+    await page.getByRole('button', { name: 'Issue 2' }).click();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId('held-manual')).toBeVisible();
+    await expect(panel.getByTestId('held-cancel')).toBeVisible();
+  });
+  await step('Close the panel: the row says Held and the group has a Held · 1 chip', async () => {
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId(`due-held-chip-${C1}`)).toContainText('Held · 1');
+    await expect(page.getByTestId(`due-held-${entry(2).id}`)).toBeVisible();
+  });
+  await step('Open it from the chip and cancel the invoice: the owner\'s one choice is sent and the row is ordinary again', async () => {
+    await page.getByTestId(`due-held-chip-${C1}`).click();
+    await panel.getByTestId('held-cancel').click();
+    await panel.getByRole('button', { name: 'Cancel the invoice' }).click();
+    expect(fake.last('POST', /^\/v1\/issuing\/allocation-decisions$/)?.body).toEqual({ heldKey: `hold-${entry(2).id}`, choice: 'CANCEL' });
+    await expect(page.getByTestId(`due-held-chip-${C1}`)).toHaveCount(0);
+    await expect(page.getByTestId(`due-issue-${entry(2).id}`)).toBeVisible();
+  });
+});
