@@ -26,10 +26,9 @@ export async function owedVatRateOf(store: Pick<LedgerStore, 'vatPeriods'>, orga
   return owedVatRateFrom(organization, view, postingDate);
 }
 
-/** MUT-2028: `owedVatDefault` for each of these profiles (GET /v1/me), in two reads whatever their number. */
-export async function owedVatDefaultsOf(store: Pick<LedgerStore, 'vatPeriods' | 'receivables'>, organizations: readonly Profile[], today: IsoDate): Promise<Map<string, boolean | null>> {
-  const business = organizations.filter((o) => isBusinessProfile(o));
-  const ids = business.map((o) => o.id);
-  const [views, last] = ids.length ? await Promise.all([store.vatPeriods.viewsOf(ids), store.receivables.lastOwedVatModes(ids)]) : [new Map<string, VatClientView>(), new Map<string, boolean>()];
-  return new Map(organizations.map((o) => [o.id, owedVatDefaultOf(owedVatRateFrom(o, views.get(o.id), today) !== null, last.get(o.id) ?? null)]));
+/** MUT-2028: `owedVatDefault` for each of these profiles (GET /v1/me): the profile's setting, null where it charges no VAT. One read whatever their number. */
+export async function owedVatDefaultsOf(store: Pick<LedgerStore, 'vatPeriods'>, organizations: readonly (Profile & Pick<Organization, 'owedPricesIncludeVat'>)[], today: IsoDate): Promise<Map<string, boolean | null>> {
+  const ids = organizations.filter((o) => isBusinessProfile(o)).map((o) => o.id);
+  const views = ids.length ? await store.vatPeriods.viewsOf(ids) : new Map<string, VatClientView>();
+  return new Map(organizations.map((o) => [o.id, owedVatDefaultOf(owedVatRateFrom(o, views.get(o.id), today) !== null, o.owedPricesIncludeVat === true)]));
 }

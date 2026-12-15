@@ -71,7 +71,7 @@ describe('owedIssueLine: the document issued from an Owed lands on its gross (AC
   });
 });
 
-describe('owedVatRateFrom and owedVatDefaultOf (MUT-2028, D2 recommended)', () => {
+describe('owedVatRateFrom and owedVatDefaultOf (MUT-2028)', () => {
   it('a business with a VAT-charging dealer type splits at the pack rate on the posting date', () => {
     expect(owedVatRateFrom(business, { dealerType: 'COMPANY', country: 'IL' }, '2026-12-14')).toBe(RATE);
     expect(owedVatRateFrom(business, { dealerType: 'LICENSED', country: null }, '2024-06-01')).toBe(1700);
@@ -84,9 +84,9 @@ describe('owedVatRateFrom and owedVatDefaultOf (MUT-2028, D2 recommended)', () =
     expect(owedVatRateFrom(business, undefined, '2026-12-14')).toBeNull();
   });
 
-  it('the default: hidden when no VAT; else the last choice; first time VAT included', () => {
-    expect(owedVatDefaultOf(false, false)).toBeNull();
-    expect(owedVatDefaultOf(true, null)).toBe(true);
+  it('the default: hidden when no VAT; else the profile\'s setting (Before VAT unless changed)', () => {
+    expect(owedVatDefaultOf(false, true)).toBeNull();
     expect(owedVatDefaultOf(true, false)).toBe(false);
+    expect(owedVatDefaultOf(true, true)).toBe(true);
   });
 });

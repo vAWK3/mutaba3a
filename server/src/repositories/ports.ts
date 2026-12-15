@@ -109,6 +109,8 @@ export interface Organization {
    * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
    */
   customersPayByTransfer?: boolean | null;
+  /** MUT-2028: the VAT choice an Owed opens on (true VAT included, false Before VAT). Optional: absent reads false. */
+  owedPricesIncludeVat?: boolean;
   /**
    * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
@@ -295,6 +297,8 @@ export interface UpdateOwnedOrganizationPatch {
   billTermDays?: number;
   /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
   customersPayByTransfer?: boolean | null;
+  /** MUT-2028: only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
+  owedPricesIncludeVat?: boolean;
   /** MUT-1962 (ADR-554, ONE_BUSINESS_IDENTITY): the business's address, only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
   address?: OrganizationAddressColumns;
 }
@@ -1903,11 +1907,6 @@ export interface ReceivableRepository {
   undoWriteOff(organizationId: string, receivableId: string, input: UndoWriteOffInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; reopenedMinor: bigint }) => AuditEventInput[] }): Promise<UndoWriteOffResult>;
   /** MUT-1662: every live receivable with something written off, newest write-off first (the Written off view and the Reports line). */
   listWrittenOff(organizationId: string): Promise<ReceivableRecord[]>;
-  /**
-   * MUT-2028: per profile, how its latest live Owed recorded with a VAT choice (`pricesIncludeVat` not null) was typed:
-   * true VAT included, false Plus VAT. A profile with none is absent. One read for all the profiles.
-   */
-  lastOwedVatModes(organizationIds: readonly string[]): Promise<Map<string, boolean>>;
   /**
    * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
    * (`vatMinor` above zero) they take off, oldest first by (effectiveDate, id). One query; the VAT summary nets them

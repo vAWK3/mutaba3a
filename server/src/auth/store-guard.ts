@@ -429,7 +429,6 @@ export const STORE_ACCESS: StoreAccess = {
   },
   receivables: {
     getById: 'read',
-    lastOwedVatModes: 'read',
     getByIdIncludingDeleted: 'read',
     getByIds: 'read',
     list: 'read',

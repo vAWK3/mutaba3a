@@ -240,6 +240,8 @@ model Organization {
   billTermDays            Int        @default(30)
   /// MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet. BUSINESS only (CHECK).
   customersPayByTransfer  Boolean?
+  /// MUT-2028 (epic MUT-2025): the VAT choice an Owed opens on: true VAT included, false Before VAT (the first, default choice). The owner changes it in the profile's settings; read only where the profile charges VAT.
+  owedPricesIncludeVat    Boolean    @default(false)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 

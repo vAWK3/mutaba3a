@@ -808,6 +808,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (elsewhere === 'refuse') return { kind: 'not_business' };
       // MUT-1468: the bill due days are a business profile's.
       if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
+      if (patch.owedPricesIncludeVat !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
       const payByTransfer = payByTransferWrite(org, patch.profileType ?? from, patch.customersPayByTransfer);
       if (payByTransfer === 'refuse') return { kind: 'not_business' };
@@ -821,6 +822,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
       if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
       if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
+      if (patch.owedPricesIncludeVat !== undefined) org.owedPricesIncludeVat = patch.owedPricesIncludeVat;
       if (payByTransfer === null) delete org.customersPayByTransfer;
       else if (payByTransfer !== undefined) org.customersPayByTransfer = payByTransfer;
       if (patch.address !== undefined) Object.assign(org, patch.address);
@@ -5664,16 +5666,6 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     countOutstandingByProject: async (organizationId, projectId) =>
       [...this.recs.values()].filter((r) => r.organizationId === organizationId && r.projectId === projectId && r.status === 'OPEN' && !r.deletedAt && outstanding(r) > 0n).length,
-    lastOwedVatModes: async (organizationIds) => {
-      const wanted = new Set(organizationIds);
-      const out = new Map<string, { at: Date; id: string; mode: boolean }>();
-      for (const r of this.recs.values()) {
-        if (!wanted.has(r.organizationId) || r.origin !== 'ADJUSTMENT' || r.pricesIncludeVat == null || r.deletedAt) continue;
-        const cur = out.get(r.organizationId);
-        if (!cur || r.createdAt > cur.at || (r.createdAt.getTime() === cur.at.getTime() && r.id > cur.id)) out.set(r.organizationId, { at: r.createdAt, id: r.id, mode: r.pricesIncludeVat });
-      }
-      return new Map([...out].map(([k, v]) => [k, v.mode]));
-    },
     createAdjustment: async (input: CreateAdjustmentReceivableInput) => {
       if (!this.custs.has(input.customerId)) throw new ForeignKeyViolation('receivables.customerId');
       if (input.projectId && !this.projs.has(input.projectId)) throw new ForeignKeyViolation('receivables.projectId');

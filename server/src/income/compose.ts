@@ -187,13 +187,12 @@ export function owedIssueLine(owed: { vatTreatment: VatTreatment; pricesIncludeV
 }
 
 /**
- * MUT-2028 (D2, recommended, pending Basel): the VAT choice the Owed capture opens on. Null = don't ask (the profile
- * charges no VAT: personal, an exempt dealer, no dealer type). Else the profile's last choice; the first time, VAT
- * included (today's meaning of a typed amount). One seam: a different answer from Basel changes only this function.
+ * MUT-2028 (Basel, 2026-12-15): the VAT choice the Owed capture opens on. Null = don't ask (the profile charges no VAT:
+ * personal, an exempt dealer, no dealer type). Else the profile's own setting, which starts as Before VAT (false) and
+ * which an owner of a licensed dealer or a company changes in the profile's settings.
  */
-export function owedVatDefaultOf(chargesVat: boolean, lastChoice: boolean | null): boolean | null {
-  if (!chargesVat) return null;
-  return lastChoice ?? true;
+export function owedVatDefaultOf(chargesVat: boolean, profileSetting: boolean): boolean | null {
+  return chargesVat ? profileSetting : null;
 }
 
 /**

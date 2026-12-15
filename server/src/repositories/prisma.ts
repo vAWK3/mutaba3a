@@ -563,6 +563,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
           // MUT-1468: the bill due days are a business profile's.
           if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
+          if (patch.owedPricesIncludeVat !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
           // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
           const payByTransfer = payByTransferWrite(current, patch.profileType ?? from, patch.customersPayByTransfer);
           if (payByTransfer === 'refuse') return { kind: 'not_business' as const };
@@ -577,6 +578,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
+          if (patch.owedPricesIncludeVat !== undefined) data.owedPricesIncludeVat = patch.owedPricesIncludeVat;
           if (payByTransfer !== undefined) data.customersPayByTransfer = payByTransfer;
           if (patch.address !== undefined) Object.assign(data, patch.address);
           const record = await tx.organization.update({ where: { id }, data });
@@ -4914,15 +4916,6 @@ export class PrismaLedgerStore implements LedgerStore {
       return rows.filter((r) => r.grossMinor - r.paidMinor - r.creditedMinor > 0n).length;
     },
     // MUT-65: "Owed", written directly, not through an Agreement/Installment.
-    lastOwedVatModes: async (organizationIds) => {
-      if (organizationIds.length === 0) return new Map();
-      const rows = await this.prisma.$queryRaw<Array<{ organizationId: string; pricesIncludeVat: boolean }>>`
-        SELECT DISTINCT ON ("organizationId") "organizationId"::text AS "organizationId", "pricesIncludeVat"
-        FROM "receivables"
-        WHERE "organizationId" = ANY(${[...organizationIds]}::uuid[]) AND "origin" = 'ADJUSTMENT' AND "pricesIncludeVat" IS NOT NULL AND "deletedAt" IS NULL
-        ORDER BY "organizationId", "createdAt" DESC, "id" DESC`;
-      return new Map(rows.map((r) => [r.organizationId, r.pricesIncludeVat]));
-    },
     createAdjustment: (input: CreateAdjustmentReceivableInput, at) => this.prisma.$transaction((tx) => createAdjustmentTx(tx, input, at)),
     // The money guard is re-asserted in the WHERE, not trusted from the caller's earlier read: a settle
     // landing in between would otherwise hide a row a POSTED payment is allocated to. Same shape as

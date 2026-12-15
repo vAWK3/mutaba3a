@@ -229,25 +229,18 @@ export function describeLedgerStoreCaptureContract(name: string, makeStore: () =
     const owed = (organizationId: string, customerId: string, userId: string) =>
       ({ organizationId, customerId, projectId: null, currency: 'ILS', netMinor: 3000n, vatMinor: 0n, grossMinor: 3000n, vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, title: 'Consult', dueDate: '2026-11-15', postingDate: '2026-10-08', postedAt: at(20), createdByUserId: userId, requestId: null }) as const;
 
-    it('MUT-2028: an Owed keeps how its VAT was typed (null with no choice); lastOwedVatModes reads each profile\'s latest split Owed', async () => {
+    it('MUT-2028: an Owed keeps how its VAT was typed (null with no choice)', async () => {
       const store = await makeStore();
       const a = await org(store);
-      const b = await org(store, 'Other');
       const u = await person(store, a.id);
       const { c } = await seed(store, a.id);
       const plain = await store.receivables.createAdjustment(owed(a.id, c.id, u.id), at(20));
       expect(plain.pricesIncludeVat ?? null).toBeNull();
-      expect(await store.receivables.lastOwedVatModes([a.id, b.id])).toEqual(new Map());
       const split = { netMinor: 100_00n, vatMinor: 18_00n, grossMinor: 118_00n, vatTreatment: 'STANDARD_RATED' as const, vatRateBasisPoints: 1800 };
       const plus = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, postedAt: at(21), pricesIncludeVat: false }, at(21));
       expect(await store.receivables.getById(a.id, plus.id)).toMatchObject({ ...split, pricesIncludeVat: false });
-      expect(await store.receivables.lastOwedVatModes([a.id, b.id])).toEqual(new Map([[a.id, false]]));
       const included = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, postedAt: at(22), pricesIncludeVat: true }, at(22));
-      expect(await store.receivables.lastOwedVatModes([a.id])).toEqual(new Map([[a.id, true]]));
-      // A voided one no longer counts.
-      await store.receivables.softDeleteAdjustment(a.id, included.id, at(23));
-      expect(await store.receivables.lastOwedVatModes([a.id])).toEqual(new Map([[a.id, false]]));
-      expect(await store.receivables.lastOwedVatModes([])).toEqual(new Map());
+      expect((await store.receivables.getById(a.id, included.id))?.pricesIncludeVat).toBe(true);
     });
 
     it('redateAdjustment moves the posting date, keeps the due date and bumps the version', async () => {

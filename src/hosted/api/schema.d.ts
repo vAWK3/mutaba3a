@@ -63758,7 +63758,7 @@ export interface components {
             /** @enum {string} */
             customer: "optional" | "linked-required" | "linked-or-none";
             owedNeedsMatter: boolean;
-            /** @description MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Plus VAT (the profile's last choice; first time true); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028. */
+            /** @description MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile's own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028. */
             owedVatDefault?: boolean | null;
         };
         ProfileOwner: {
@@ -70290,7 +70290,7 @@ export interface components {
              */
             capturedAt?: string;
             cheque?: components["schemas"]["ChequeInput"];
-            /** @description MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile's rate on occurredOn); false: Plus VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028. */
+            /** @description MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile's rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028. */
             pricesIncludeVat?: boolean;
             /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
@@ -72096,6 +72096,7 @@ export interface components {
             issuesInvoicesElsewhere?: boolean;
             billTermDays?: number;
             customersPayByTransfer?: boolean | null;
+            owedPricesIncludeVat?: boolean;
             address?: components["schemas"]["OrganizationAddress"];
         };
         ProfileTypeChange: {

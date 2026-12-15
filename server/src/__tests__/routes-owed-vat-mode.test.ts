@@ -26,13 +26,13 @@ describe('Owed VAT included / Plus VAT (MUT-2028)', () => {
   it('AC1+AC3: Plus VAT stores net 1,000 + VAT 180 = 1,180, and its tax invoice totals 1,180', async () => {
     const h = accountantHarness();
     const w = await profile(h, 'COMPANY');
-    expect(await vatDefault(h, w.owner, w.profileId)).toBe(true);
+    expect(await vatDefault(h, w.owner, w.profileId)).toBe(false);
     const res = await owed(h, w.on, '1000.00', w.clientId, { pricesIncludeVat: false });
     expect(res.status, await res.clone().text()).toBe(201);
     const entry = await read(res);
     expect(entry).toMatchObject({ amount: '1180.00', vat: { pricesIncludeVat: false, rateBasisPoints: 1800, net: '1000.00', vat: '180.00', gross: '1180.00' } });
     expect(await read(await h.app.request(`/v1/receivables/${entry.id}`, { headers: w.on }))).toMatchObject({ net: '1000.00', vat: '180.00', gross: '1180.00', vatTreatment: 'STANDARD_RATED', pricesIncludeVat: false, outstanding: '1180.00' });
-    // D2 (recommended): the profile remembers the last choice.
+    // A choice on one Owed does not move the profile's default.
     expect(await vatDefault(h, w.owner, w.profileId)).toBe(false);
     expect(await issue(h, w.on, w.clientId, entry.id)).toMatchObject({ docType: 'TAX_INVOICE', net: '1000.00', vat: '180.00', gross: '1180.00' });
   });
@@ -86,5 +86,20 @@ describe('Owed VAT included / Plus VAT (MUT-2028)', () => {
     await issue(h, w.on, w.clientId, entry.id);
     expect(await read(await h.app.request(`/v1/receivables/${entry.id}`, { headers: w.on }))).toMatchObject({ origin: 'ISSUED_DOCUMENT', gross: '1180.00' });
     expect((await summary()).find((c: { currency: string }) => c.currency === 'ILS')).toMatchObject({ outputVat: '180.00' });
+  });
+
+  it('the owner changes the profile\'s default; a personal profile cannot', async () => {
+    const h = accountantHarness();
+    const w = await profile(h, 'COMPANY');
+    const patch = async (on: Headers, id: string) => {
+      const me = (await read(await h.app.request('/v1/me', { headers: on }))).profiles as Array<{ id: string; version: number }>;
+      const v = { profile: { version: me.find((p) => p.id === id)!.version } };
+      return h.app.request(`/v1/profiles/${id}`, json({ owedPricesIncludeVat: true }, { ...on, 'if-match': String(v.profile.version) }, 'PATCH'));
+    };
+    const res = await patch(w.on, w.profileId);
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(await vatDefault(h, w.owner, w.profileId)).toBe(true);
+    const owner = await person(h);
+    expect((await patch(owner.on(owner.personalId), owner.personalId)).status).toBe(409);
   });
 });
