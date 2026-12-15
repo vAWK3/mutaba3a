@@ -51,7 +51,6 @@ export type MessageSend = Schemas['MessageSend'];
 export type MessageSendDetail = Schemas['MessageSendDetail'];
 export type MessageDelivery = Schemas['MessageDelivery'];
 export type CreateMessageSendRequest = Schemas['CreateMessageSendRequest'];
-export type ReceivedMessage = Schemas['ReceivedMessage'];
 export type MessageMute = Schemas['MessageMute'];
 export type VerifyReceiptEmailSenderResponse = Schemas['VerifyReceiptEmailSenderResponse'];
 /** MUT-324: Me.terms is null where no terms apply (signed out); the generated type must keep that null, or callers lose the check. */
@@ -1920,10 +1919,7 @@ export const api = {
   cancelMessageSend: (id: string) => request<MessageSend>('POST', `/v1/clients/messages/${encodeURIComponent(id)}/cancel`, { body: {} }),
   retryMessage: (sendId: string, messageId: string) =>
     request<void>('POST', `/v1/clients/messages/${encodeURIComponent(sendId)}/messages/${encodeURIComponent(messageId)}/retry`, { body: {} }),
-  /** MUT-984 (MUT-981): what a client reads from their accountants, and the per-accountant mute. */
-  receivedMessages: (cursor?: string, signal?: AbortSignal) => request<Schemas['ReceivedMessageList']>('GET', '/v1/me/accountant-messages', { query: { cursor }, signal }),
-  receivedMessage: (id: string, signal?: AbortSignal) => request<ReceivedMessage>('GET', `/v1/me/accountant-messages/${encodeURIComponent(id)}`, { signal }),
-  markMessageRead: (id: string) => request<void>('POST', `/v1/me/accountant-messages/${encodeURIComponent(id)}/read`, { body: {} }),
+  /** MUT-984 (MUT-981): the per-accountant mute. MUT-1715: what a client reads is in the conversations (the old list's calls went). */
   messageMutes: (signal?: AbortSignal) => request<Schemas['MessageMuteList']>('GET', '/v1/me/accountant-message-mutes', { signal }),
   setMessageMute: (accountantUserId: string, muted: boolean) =>
     request<MessageMute>('PUT', `/v1/me/accountant-message-mutes/${encodeURIComponent(accountantUserId)}`, { body: { muted } }),

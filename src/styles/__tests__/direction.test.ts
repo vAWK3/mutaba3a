@@ -53,7 +53,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/messages/SendLists.tsx': { auto: 2 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplateEditor.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplatesPanel.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
-  'src/hosted/pages/you/AccountantMessagesPage.tsx': { auto: 4 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/members/VatSummaryPage.tsx': { auto: 2 }, // MUT-313: a client's or vendor's name on a row (D)
   'src/hosted/pages/settings/SettingsPanes.tsx': { ltr: 2 }, // MUT-762: the person's own phone on the Phone row; MUT-1577: the app version (B)
   'src/hosted/pages/settings/SettingsPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)

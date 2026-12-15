@@ -613,8 +613,9 @@ const envSchema = z.object({
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations on the support thread model (needs ACCOUNTANT_MESSAGES).
-   * Off: every thread route answers 404 before auth, and accountant messages work exactly as before.
+   * MUT-1711 (MUT-1427 S1, ADR-508): was the switch for accountant-client conversations. MUT-1715: read nowhere (the
+   * conversations are on with ACCOUNTANT_MESSAGES); still parsed so the deployed Terraform variable stays valid until
+   * MUT-1997 removes both.
    */
   ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

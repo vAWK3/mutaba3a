@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
@@ -6,7 +5,7 @@ import { mailOffToken } from '../email/mail-off-token.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
-import type { AccountantMessageDeliveryReason, AccountantMessageSendRecord, ClaimedAccountantMessageDelivery, LedgerStore, NewAccountantMessage, UsageStamp } from '../repositories/ports.js';
+import type { AccountantMessageDeliveryReason, AccountantMessageSendRecord, ClaimedAccountantMessageDelivery, LedgerStore, NewAccountantThreadMessage, UsageStamp } from '../repositories/ports.js';
 import { hardCapOf } from '../usage/caps.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
@@ -24,7 +23,9 @@ import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } f
  *   1. Claim due sends (SCHEDULED -> SENDING; a SENDING one claimed over 10 minutes ago is taken again).
  *   2. Per send: the confirmed client books still readable (a grant that ended is left out), each owner's filled text
  *      and channels, then `materialize`: the usage (one unit per client book, the cap checked and consumed in the same
- *      transaction) and the messages, once. Over the cap nothing is written and the send is FAILED (CAPPED).
+ *      transaction) and, once, one message per book in its thread with the accountant (MUT-1715: the first owner's text;
+ *      co-owners read the same thread), each owner's deliveries keyed on it. Over the cap nothing is written and the send
+ *      is FAILED (CAPPED).
  *   3. Deliver up to 200 PENDING push and email rows that are due, each held by a lease. Email carries the idempotency key
  *      `acct-msg:<message>:EMAIL`, so a crash between sending and recording never mails twice. A push has no such key:
  *      a push hold that ran out (a crashed run) ends FAILED (INTERRUPTED) instead of pushing again; the accountant may retry it.
@@ -40,21 +41,9 @@ export interface DispatchDeps {
   origin: string;
   pepper: string;
   accountantPlan?: AccountantPlanConfig;
-  /**
-   * MUT-1711 (ACCOUNTANT_THREADS, ADR-508): each send's messages also land in the client's accountant thread (the per-owner
-   * rows stay as they are for one release: the push and the mail are written from them, byte for byte), and once per
-   * process the messages written while the switch was off move over. Off: exactly as before.
-   */
-  threads?: boolean;
   /** MUT-1711: the server event `accountant_thread_message` (a log line until the API has a PostHog sink). */
   threadEvents?: Pick<ThreadEvents, 'message'>;
   now: Date;
-}
-
-/** MUT-1711: the catch-up runs once per process while the switch is on (each send moves its own messages after it). */
-let caughtUp = false;
-export function resetThreadCatchUpForTests(): void {
-  caughtUp = false;
 }
 
 export interface DispatchSummary {
@@ -68,15 +57,6 @@ const BODY_MAX = 1200;
 
 export async function runDispatch(deps: DispatchDeps): Promise<DispatchSummary> {
   const summary: DispatchSummary = { sends: 0, messages: 0, capped: 0, delivered: { sent: 0, failed: 0, skipped: 0 } };
-  if (deps.threads && !caughtUp) {
-    try {
-      const moved = await deps.store.accountantMessages.toThreads({ sendId: null });
-      caughtUp = true;
-      if (moved > 0) deps.logger.info({ event: 'accountant_threads_caught_up', moved }, 'accountant messages moved onto threads');
-    } catch (err) {
-      deps.logger.error({ err, event: 'accountant_threads_catch_up_failed' }, 'accountant messages not moved onto threads');
-    }
-  }
   const claimed = await deps.store.accountantMessages.claimDue({ now: deps.now, staleBefore: new Date(deps.now.getTime() - STALE_SEND_MS), limit: SENDS_PER_RUN });
   for (const send of claimed) {
     try {
@@ -84,7 +64,8 @@ export async function runDispatch(deps: DispatchDeps): Promise<DispatchSummary> 
       summary.sends += 1;
       if (result.kind === 'materialized') {
         summary.messages += result.messages;
-        if (deps.threads) await writeThrough(deps, send.id, result.deferred);
+        // MUT-1711: the server event `accountant_thread_message`, one per client book.
+        for (const waits of result.deferred.values()) deps.threadEvents?.message({ from: 'broadcast', deferred: waits });
       }
       if (result.kind === 'capped') {
         summary.capped += 1;
@@ -121,42 +102,28 @@ async function materializeSend(deps: DispatchDeps, send: AccountantMessageSendRe
   const accountantName = (await store.users.getById(send.accountantUserId))?.displayName ?? '';
   // MUT-1814: an owner who is also on the book's accountant side (the sender, another accountant) gets the app row only.
   const staffOf = new Map(await Promise.all(books.map(async (book) => [book.profileId, (await accountantStaffOf({ store }, book.profileId)).add(send.accountantUserId)] as const)));
-  const messages: NewAccountantMessage[] = books.flatMap((book) =>
-    book.owners
-      .filter((owner) => owner.text !== null && owner.text.length > 0)
-      .map((owner) => ({
-        id: randomUUID(),
+  const messages: NewAccountantThreadMessage[] = books.flatMap((book) => {
+    const owners = book.owners.filter((owner) => owner.text !== null && owner.text.length > 0);
+    const first = owners[0];
+    if (!first) return [];
+    return [
+      {
         organizationId: book.profileId,
-        recipientUserId: owner.userId,
         accountantName: accountantName.slice(0, 120),
-        locale: owner.locale,
-        body: owner.text!.slice(0, BODY_MAX),
-        missingVars: owner.missing,
-        deliveries: clientChannelsOnly(owner.channels, staffOf.get(book.profileId)!.has(owner.userId)),
-      })),
-  );
+        locale: first.locale,
+        body: first.text!.slice(0, BODY_MAX),
+        recipients: owners.map((owner) => ({ recipientUserId: owner.userId, deliveries: clientChannelsOnly(owner.channels, staffOf.get(book.profileId)!.has(owner.userId)) })),
+      },
+    ];
+  });
   const counted = [...new Set(messages.map((m) => m.organizationId))];
   const plan = await personPlanOf(store, send.accountantUserId, now);
   const limits = await limitsOf(store, now);
   const stamp: UsageStamp = { subjectKey: userSubjectKey(send.accountantUserId), plan, door: 'JOB', actorUserId: send.accountantUserId, limits };
   const result = await store.accountantMessages.materialize({ sendId: send.id, messages, usage: { stamp, cap: hardCapOf(plan, 'ACCT_MESSAGES', null, limits), organizationIds: counted }, at: now });
   // MUT-1711: which books' push and email wait for the morning (the server event's `deferred`).
-  const deferred = new Map(counted.map((id) => [id, messages.some((m) => m.organizationId === id && m.deliveries.some((d) => d.status === 'PENDING' && d.notBefore !== null))]));
+  const deferred = new Map(counted.map((id) => [id, messages.some((m) => m.organizationId === id && m.recipients.some((r) => r.deliveries.some((d) => d.status === 'PENDING' && d.notBefore !== null)))]));
   return result.kind === 'materialized' ? { ...result, deferred } : result;
-}
-
-/**
- * MUT-1711: the send's rows onto the threads, at once (the backfill function for this send: one thread message per book,
- * the first owner's row keeps its id, the other owners' deliveries point at it). A failure leaves the per-owner rows,
- * which still deliver, and the next process's catch-up moves them.
- */
-async function writeThrough(deps: DispatchDeps, sendId: string, deferred: ReadonlyMap<string, boolean>): Promise<void> {
-  try {
-    await deps.store.accountantMessages.toThreads({ sendId });
-    for (const waits of deferred.values()) deps.threadEvents?.message({ from: 'broadcast', deferred: waits });
-  } catch (err) {
-    deps.logger.error({ err, event: 'accountant_thread_write_through_failed', sendId }, 'accountant send not moved onto threads');
-  }
 }
 
 interface Outcome {
@@ -165,7 +132,20 @@ interface Outcome {
   providerRef: string | null;
 }
 
-async function deliver(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
+/**
+ * MUT-1715 (MUT-1189): an accountant's test to themself, pushed or mailed at once (it is stored nowhere, so nothing waits
+ * for the dispatcher); the same push and mail a client gets. Never throws: a failure is an outcome.
+ */
+export async function deliverTest(deps: Omit<DispatchDeps, 'threadEvents' | 'accountantPlan'>, d: Omit<ClaimedAccountantMessageDelivery, 'attempts' | 'leaseUntil' | 'fromClient' | 'threadId' | 'sendId'>): Promise<Outcome> {
+  try {
+    return await deliver(deps, { ...d, attempts: 1, leaseUntil: deps.now, fromClient: false, threadId: null, sendId: null });
+  } catch (err) {
+    deps.logger.error({ err, event: 'accountant_message_test_delivery_threw', channel: d.channel }, 'accountant message test not delivered');
+    return { status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null };
+  }
+}
+
+async function deliver(deps: Omit<DispatchDeps, 'threadEvents'>, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
   if (d.channel === 'PUSH') return deliverPush(deps, d);
   if (d.channel === 'EMAIL') return deliverEmail(deps, d);
   // WhatsApp arrives with MUT-988; until then a row never reaches here as PENDING.
@@ -193,11 +173,11 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   if (d.attempts > 1) return { status: 'FAILED', reason: 'INTERRUPTED', providerRef: null };
   if (!deps.push.enabled) return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
   if (d.fromClient) return deliverClientPush(deps, d);
-  // MUT-1711: a client who blocked the accountant gets nothing outside the app (a block exists only with ACCOUNTANT_THREADS).
+  // MUT-1711: a client who blocked the accountant gets nothing outside the app.
   if (d.accountantUserId && (await deps.store.accountantMessages.blockedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
   // MUT-1712: a mute made after the send stops the push too.
   if (d.accountantUserId && (await deps.store.accountantMessages.mutedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
-  // `contentId`: the reader's own row while one exists (MUT-1711). MUT-1732: the data also names the profile and, once moved
+  // `contentId`: the thread message (MUT-1715; a delivery from before S5a still names the reader's own row). MUT-1732: the data also names the profile and, once moved
   // onto a thread, the conversation. MUT-1815: the office or accountant by name.
   const sender = d.accountantUserId ? await accountantSenderName(deps.store, d.accountantUserId, d.organizationId) : '';
   const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
@@ -258,11 +238,20 @@ async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDeliv
     template: 'accountant-message',
     locale: d.locale,
     vars: { accountantName: await accountantSenderName(store, d.accountantUserId, d.organizationId), lines: linesOf(d.body), link: `${origin}/messages/${d.contentId}`, offLink },
-    idempotencyKey: `acct-msg:${d.contentId}:EMAIL`,
+    idempotencyKey: emailKeyOf(d),
     headers,
     ...(accountant?.email ? { replyTo: accountant.email } : {}),
   });
   return mailOutcome(result);
+}
+
+/**
+ * The mail's idempotency key. A per-owner row from before S5a is one reader's: its key stays as it was, so a mail sent
+ * just before the deploy is never sent twice. MUT-1715: a thread message reaches every owner of the book, so its key
+ * names the reader too (with the message id alone, a co-owner's mail was taken for a duplicate and never sent).
+ */
+function emailKeyOf(d: ClaimedAccountantMessageDelivery): string {
+  return d.contentId !== d.messageId ? `acct-msg:${d.contentId}:EMAIL` : `acct-msg:${d.contentId}:${d.recipientUserId}:EMAIL`;
 }
 
 function mailOutcome(result: Awaited<ReturnType<Mailer['send']>>): Outcome {

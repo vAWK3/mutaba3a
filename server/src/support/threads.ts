@@ -216,10 +216,9 @@ async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRec
   deps.events.message({ from: input.side, deferred: input.deferred });
 }
 
-/** The caller read the thread up to now. A client's read also stamps their per-owner rows (the accountant's send view). */
-export async function markThreadSeen(deps: ThreadDeps, thread: ConversationThreadRecord, access: ThreadAccess, userId: string, now: Date): Promise<void> {
+/** The caller read the thread up to now (MUT-1715: the accountant's send view reads the same thread read). */
+export async function markThreadSeen(deps: ThreadDeps, thread: ConversationThreadRecord, userId: string, now: Date): Promise<void> {
   await deps.store.support.markRead({ threadId: thread.id, userId, at: now });
-  if (access.side === 'client') await deps.store.accountantMessages.markReadUpTo({ recipientUserId: userId, organizationId: thread.organizationId, accountantUserId: thread.counterpartyUserId, at: now });
 }
 
 async function audit(deps: ThreadDeps, thread: ConversationThreadRecord, input: { action: string; actorId: string; requestId: string | null; metadata: Record<string, string> }): Promise<void> {

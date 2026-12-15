@@ -963,9 +963,8 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    // MUT-1711, MUT-1715: and accountant-client conversations, on with accountant messages, whose routes otherwise answer 404 first.
     accountantMessages: true,
-    // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
-    accountantThreads: true,
     // MUT-2001: and accountant client requests (ACCOUNTANT_REQUESTS), whose routes otherwise answer 404 first.
     accountantRequests: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.

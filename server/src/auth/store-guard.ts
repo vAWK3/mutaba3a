@@ -1063,8 +1063,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-981 (epic MUT-977): accountant messages. The accountant's sends and the client's own messages and mutes go through
   // their own session, each call keyed by the caller's id (someone else's reads as not found). The dispatcher (a job)
-  // and the retention prune run on the store beneath the guard. GET /v1/me reads the unread count for any principal
-  // that may read /v1/me, keyed by the person's own id.
+  // and the retention prune run on the store beneath the guard. MUT-1715: GET /v1/me's unread count reads the threads.
   accountantMessages: {
     createSend: 'sessionOnly',
     getSend: 'sessionOnly',
@@ -1073,31 +1072,23 @@ export const STORE_ACCESS: StoreAccess = {
     cancel: 'sessionOnly',
     cadenceOf: 'sessionOnly',
     pendingOf: 'sessionOnly',
-    createTest: 'sessionOnly',
+    recordTest: 'sessionOnly',
     claimDue: 'operator',
     materialize: 'operator',
     claimDeliveries: 'operator',
     finishDelivery: 'operator',
     retry: 'sessionOnly',
-    listReceived: 'sessionOnly',
-    getReceived: 'sessionOnly',
-    markRead: 'sessionOnly',
-    unreadCount: 'read',
     listMutes: 'sessionOnly',
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
     pendingPushTimes: 'sessionOnly',
     prune: 'operator',
-    // MUT-1711: the move onto threads is the dispatcher's (a job); a thread write records its deliveries and reads blocks
-    // on the writer's own session; the old client routes read through the same session.
-    toThreads: 'operator',
+    // MUT-1711: a thread write records its deliveries and reads blocks on the writer's own session; the old client routes
+    // map an old id through the same session (MUT-1715).
     recordDeliveries: 'sessionOnly',
     coveredNotices: 'sessionOnly',
     blockedAmong: 'sessionOnly',
     setBlock: 'sessionOnly',
-    markReadUpTo: 'sessionOnly',
-    // /v1/me's unread count reads the accountant's own tests for any principal that may read /v1/me (keyed by their id).
-    listOwnTests: 'read',
     threadMessageIdOf: 'sessionOnly',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the

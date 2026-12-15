@@ -26,6 +26,8 @@ export const USAGE_KINDS = [
   'EMAIL_RECEIPT',
   // MUT-981 (epic MUT-977): one client book an accountant's message went to (counted at dispatch; capped).
   'ACCOUNTANT_MESSAGE',
+  // MUT-1715 (MUT-1189): a test an accountant sent to themself; stored nowhere else. On no meter; the daily test cap counts these.
+  'ACCOUNTANT_MESSAGE_TEST',
   // MUT-992 (epic MUT-989): a file on an employee's checklist; MUT-994's payslips (reserved here). Metered, never capped.
   'EMPLOYEE_DOCUMENT_UPLOADED',
   'PAYSLIP_UPLOADED',
@@ -83,6 +85,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   // MUT-1072: MANUAL = forwarded by the person; AUTO = a Gmail filter forward (MUT-1088).
   EMAIL_RECEIPT: ['MANUAL', 'AUTO'],
   ACCOUNTANT_MESSAGE: null,
+  ACCOUNTANT_MESSAGE_TEST: null,
   // MUT-992: who uploaded: the owner, the accountant, or the employee through an upload link (MUT-993).
   EMPLOYEE_DOCUMENT_UPLOADED: ['OWNER', 'ACCOUNTANT', 'LINK'],
   // MUT-994/997: one payslip, or one of a bulk upload.

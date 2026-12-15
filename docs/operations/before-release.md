@@ -144,6 +144,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Waiting on someone else
 
+- [ ] MUT-1997 (MUT-1427 S5b, ADR-508 amendment MUT-1715): drops `accountant_messages`, its old client routes and the `ACCOUNTANT_THREADS` Terraform variable. It may ship **only in a release after the one that carries MUT-1715 (S5a)**, and only after the phone floor has moved to build 40 (phones on builds 31 to 39 still call `/v1/me/accountant-messages*`). Until then keep `accountant_threads` in `production.tfvars` as it is; the API reads it nowhere since MUT-1715.
 - [ ] Barmajiyat's Israeli VAT file open, before the first Israeli charge (MUT-749).
 - [x] Barmajiyat opens the AWS account for the Israeli backup (decided by Basel 2026-12-06; MUT-1174, MUT-1211).
 - [ ] The Tax Authority's registration number → `uniform_file_registration_number` (MUT-567, the MUT-569 item).

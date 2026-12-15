@@ -62,12 +62,12 @@ import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
-import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
 import { parseConsentSearch } from './pages/connect/consentSearch';
+import { ConversationsRedirect } from './conversations/ConversationsRedirect';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
@@ -654,14 +654,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ),
   });
 
-  /** MUT-984: the client's "From your accountant": the list at `/messages`, one message at `/messages/<id>` (the email's link). Person level, no profile. */
+  /**
+   * MUT-984's "From your accountant" addresses (`/messages`, and `/messages/<id>` in the mails sent before). MUT-1712,
+   * MUT-1715: the page is gone; both land on the conversation door.
+   */
   const messagesRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/messages',
     component: () => (
       <HostedShell profile={null}>
-        <AccountantMessagesPage id={null} />
+        <ConversationsRedirect />
       </HostedShell>
     ),
   });
@@ -669,13 +672,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/messages/$id',
-    component: function MessageOne() {
-      return (
-        <HostedShell profile={null}>
-          <AccountantMessagesPage id={messageRoute.useParams().id} />
-        </HostedShell>
-      );
-    },
+    component: () => (
+      <HostedShell profile={null}>
+        <ConversationsRedirect />
+      </HostedShell>
+    ),
   });
 
   /**

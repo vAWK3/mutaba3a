@@ -10782,19 +10782,21 @@ export type CreateAccountantMessageSendResult =
   /** Client books that another send already fills for that day or week (raced since the preview). */
   | { kind: 'cadence'; profileIds: string[] };
 
-/** One message the dispatcher writes: what one owner of one client book reads, with its channels decided. */
-export interface NewAccountantMessage {
-  id: string;
+/**
+ * MUT-1715 (ADR-508 S5a): what the dispatcher writes for one client book: one message in the book's thread with this
+ * accountant (the first owner's filled text: co-owners read the same thread), and each owner's channels, decided.
+ */
+export interface NewAccountantThreadMessage {
   organizationId: string;
-  recipientUserId: string;
   accountantName: string;
+  /** The thread's language when this send opens it (the first owner's). */
   locale: AccountantMessageLocale;
   body: string;
-  missingVars: string[];
-  deliveries: { channel: AccountantMessageChannel; status: AccountantMessageDeliveryStatus; reason: AccountantMessageDeliveryReason | null; notBefore: Date | null }[];
+  recipients: { recipientUserId: string; deliveries: { channel: AccountantMessageChannel; status: AccountantMessageDeliveryStatus; reason: AccountantMessageDeliveryReason | null; notBefore: Date | null }[] }[];
 }
 
 export type MaterializeAccountantMessagesResult =
+  /** `messages`: the thread messages written (one per client book). */
   | { kind: 'materialized'; messages: number; pending: number }
   /** Written by an earlier run: nothing new. */
   | { kind: 'already' }
@@ -10805,8 +10807,9 @@ export type MaterializeAccountantMessagesResult =
 
 /**
  * A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body).
- * MUT-1711: `messageId` + `recipientUserId` + `channel` is the row's key; `contentId` is the id the push and the mail name
- * (the reader's own accountant_messages row while one exists, so they stay byte for byte as before; else the thread message).
+ * MUT-1711: `messageId` + `recipientUserId` + `channel` is the row's key; `contentId` is the id the push and the mail name:
+ * the thread message, or (MUT-1715, read-only until MUT-1997) the reader's own accountant_messages row for a delivery
+ * written before S5a and still PENDING.
  */
 export interface ClaimedAccountantMessageDelivery {
   messageId: string;
@@ -10836,7 +10839,10 @@ export interface AccountantMessageDeliveryRecord {
   updatedAt: Date;
 }
 
-/** One client book's row in the accountant's view of a send. */
+/**
+ * One client book's row in the accountant's view of a send, per owner. MUT-1715: `messageId` is the book's thread message
+ * (co-owners share it), `locale` the owner's account language, `missingVars` empty (not kept on a thread message).
+ */
 export interface AccountantMessageSendRow {
   messageId: string;
   organizationId: string;
@@ -10876,15 +10882,16 @@ export interface NewThreadDelivery {
   notBefore: Date | null;
 }
 
-/** MUT-1189: a test the accountant sends to themself: one message with no send behind it. */
+/** MUT-1189: a test the accountant sends to themself. MUT-1715: stored nowhere but its usage event (ACCOUNTANT_MESSAGE_TEST). */
 export type CreateAccountantMessageTestResult = { kind: 'created' } | { kind: 'daily_cap'; testsToday: number };
 
 export interface AccountantMessageRepository {
   /**
-   * MUT-1189: writes one test message (`sendId` null, the accountant as author and reader) with its deliveries, under the
-   * accountant's lock, unless `dailyTests` of them were already written in [dayFrom, dayTo). No usage is counted.
+   * MUT-1189, MUT-1715: records one test (its ACCOUNTANT_MESSAGE_TEST usage event, on no meter) under the accountant's lock,
+   * unless `dailyTests` of them were already recorded in [dayFrom, dayTo). The test itself is pushed or mailed at once and
+   * stored nowhere.
    */
-  createTest(input: { accountantUserId: string; message: NewAccountantMessage; dailyTests: number; dayFrom: Date; dayTo: Date; at: Date }): Promise<CreateAccountantMessageTestResult>;
+  recordTest(input: { accountantUserId: string; event: UsageEventInput; dailyTests: number; dayFrom: Date; dayTo: Date }): Promise<CreateAccountantMessageTestResult>;
   /**
    * Writes a SCHEDULED send under the accountant's lock, after checking (in this order) the Idempotency-Key digest, the
    * daily send cap, the cadence of each client book, and the monthly cap: `used + scheduled this month + n <= cap`.
@@ -10893,7 +10900,7 @@ export interface AccountantMessageRepository {
   getSend(accountantUserId: string, id: string): Promise<AccountantMessageSendRecord | null>;
   /** The accountant's sends: `scheduled` = SCHEDULED, soonest first; `sent` = everything else, newest first. Keyset by id. */
   listSends(input: { accountantUserId: string; state: 'scheduled' | 'sent'; limit: number; after: string | null }): Promise<{ items: AccountantMessageSendRecord[]; nextAfter: string | null }>;
-  /** The rows of one send (one per client book and owner), with their deliveries. */
+  /** The rows of one send (one per client book and owner), from its thread messages and their deliveries. */
   rowsOf(sendId: string): Promise<AccountantMessageSendRow[]>;
   /** SCHEDULED -> CANCELLED, guarded. */
   cancel(input: { accountantUserId: string; id: string; at: Date }): Promise<'cancelled' | 'not_found' | 'not_scheduled'>;
@@ -10908,22 +10915,18 @@ export interface AccountantMessageRepository {
   claimDue(input: { now: Date; staleBefore: Date; limit: number }): Promise<AccountantMessageSendRecord[]>;
   /**
    * Once per send, in one transaction: the usage events (one per client book, `entityKey` = `<send>:<book>`) and the
-   * counter's conditional `count + n <= cap`, the messages and their deliveries. A send whose messages were written
-   * already answers `already`; one with nothing PENDING goes to SENT.
+   * counter's conditional `count + n <= cap`, then (MUT-1715) per book the pair thread (opened if new), one thread message
+   * with the send's id, and each owner's deliveries keyed on it (`legacyMessageId` null). One message per (send, thread):
+   * a re-run writes nothing twice. A send whose messages were written already answers `already`; one with nothing
+   * PENDING goes to SENT. Nothing is written to accountant_messages.
    */
-  materialize(input: { sendId: string; messages: NewAccountantMessage[]; usage: { stamp: UsageStamp; cap: number | null; organizationIds: string[] }; at: Date }): Promise<MaterializeAccountantMessagesResult>;
+  materialize(input: { sendId: string; messages: NewAccountantThreadMessage[]; usage: { stamp: UsageStamp; cap: number | null; organizationIds: string[] }; at: Date }): Promise<MaterializeAccountantMessagesResult>;
   /** PENDING deliveries due by `now` whose hold is free, held until `leaseUntil` (attempts + 1). Two dispatchers never hold the same one. */
   claimDeliveries(input: { now: Date; leaseUntil: Date; limit: number }): Promise<ClaimedAccountantMessageDelivery[]>;
   /** Ends a held delivery (only while this hold is still its own); then a send with nothing PENDING goes to SENT. */
   finishDelivery(input: { messageId: string; recipientUserId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
-  /** FAILED (retryable) deliveries of one message of the accountant's send back to PENDING. */
+  /** FAILED (retryable) deliveries of one thread message of the accountant's send back to PENDING (every owner of that book). */
   retry(input: { accountantUserId: string; sendId: string; messageId: string; notBefore: Date | null; at: Date }): Promise<'retried' | 'not_found' | 'nothing_to_retry'>;
-  /** The reader's own messages, newest first, keyset by (createdAt, id). */
-  listReceived(input: { recipientUserId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]>;
-  getReceived(recipientUserId: string, id: string): Promise<ReceivedAccountantMessage | null>;
-  /** True when it is the reader's; the first read stamps `readAt`, a repeat keeps it. */
-  markRead(input: { recipientUserId: string; id: string; at: Date }): Promise<boolean>;
-  unreadCount(recipientUserId: string): Promise<number>;
   listMutes(recipientUserId: string): Promise<AccountantMessageMuteRecord[]>;
   setMute(input: { recipientUserId: string; accountantUserId: string; muted: boolean; source: AccountantMessageMuteSource; at: Date }): Promise<void>;
   /**
@@ -10938,13 +10941,6 @@ export interface AccountantMessageRepository {
 
   // ---- MUT-1711 (ADR-508): accountant threads ----
 
-  /**
-   * Moves the messages onto accountant threads (the backfill migration's function, mut1711_backfill_accountant_threads):
-   * one thread per (profile, accountant), one thread message per send and profile (the first owner's row keeps its id),
-   * each owner's read, and the deliveries repointed. `sendId` = only that send's rows (the dispatcher's write-through);
-   * null = everything not moved yet. Idempotent. Returns the thread messages written.
-   */
-  toThreads(input: { sendId: string | null }): Promise<number>;
   /** The delivery rows of a message written in a thread. */
   recordDeliveries(rows: readonly NewThreadDelivery[], at: Date): Promise<void>;
   /**
@@ -10956,11 +10952,10 @@ export interface AccountantMessageRepository {
   blockedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Blocks or unblocks one accountant for one client: a block on a muted row keeps the mute; an unblock removes a row the block made. */
   setBlock(input: { recipientUserId: string; accountantUserId: string; blocked: boolean; at: Date }): Promise<void>;
-  /** Stamps `readAt` on the reader's rows from this accountant on this profile written up to `at` (the accountant's send view stays right). */
-  markReadUpTo(input: { recipientUserId: string; organizationId: string; accountantUserId: string | null; at: Date }): Promise<void>;
-  /** The accountant's own tests (no send, read by themself), newest first; keyset before (createdAt, id). */
-  listOwnTests(input: { accountantUserId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]>;
-  /** The reader's own row with this id, mapped to the thread message it became (its send's first owner's row id); null when none. */
+  /**
+   * MUT-1715: an id from a push or mail sent before S5a (the reader's own accountant_messages row) to the thread message
+   * it became, through the reader's deliveries (`legacyMessageId`); null when none.
+   */
   threadMessageIdOf(recipientUserId: string, legacyId: string): Promise<string | null>;
 }
 

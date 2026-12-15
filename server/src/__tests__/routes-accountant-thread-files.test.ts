@@ -1,6 +1,5 @@
 import pino from 'pino';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetThreadCatchUpForTests } from '../accountant-messages/dispatch.js';
+import { describe, expect, it } from 'vitest';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 import { EICAR, FakeScanner } from '../attachments/scan/scanner-client.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -32,7 +31,7 @@ async function desk(over: { grant?: boolean } = {}): Promise<Desk> {
   const store = new MemoryLedgerStore();
   const storage = new MemoryAttachmentStorage();
   const scanner = new FakeScanner();
-  const h = accountantHarness({ store, logger: pino({ level: 'silent' }), accountantMessages: true, accountantThreads: true, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner, attachmentScan: true });
+  const h = accountantHarness({ store, logger: pino({ level: 'silent' }), accountantMessages: true, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner, attachmentScan: true });
   const accountant = await person(h, { displayName: 'Hadi Khatib' });
   const owner = await person(h, { displayName: 'Nour' });
   const coOwner = await person(h, { displayName: 'Sami' });
@@ -69,7 +68,6 @@ async function uploaded(d: Desk, side: 'client' | 'accountant', bytes: Uint8Arra
   return body.file.id as string;
 }
 
-beforeEach(() => resetThreadCatchUpForTests());
 
 describe('starting an upload (AC2)', () => {
   it.each(['client', 'accountant'] as const)('the %s gets a signed PUT URL under the profile’s thread-files prefix, and the file shows as checking', async (side) => {
@@ -119,7 +117,7 @@ describe('starting an upload (AC2)', () => {
 
   it('answers 503 ATTACHMENTS_NOT_CONFIGURED without a bucket', async () => {
     const store = new MemoryLedgerStore();
-    const h = accountantHarness({ store, accountantMessages: true, accountantThreads: true });
+    const h = accountantHarness({ store, accountantMessages: true });
     const owner = await person(h, { displayName: 'Nour' });
     const accountant = await person(h, { displayName: 'Hadi' });
     const book = await businessOf(h, owner);
@@ -328,9 +326,9 @@ describe('Your data carries the files (AC7)', () => {
 });
 
 describe('the switch', () => {
-  it('off: every file route answers 404', async () => {
+  it('off (accountant messages off, MUT-1715): every file route answers 404', async () => {
     const store = new MemoryLedgerStore();
-    const h = accountantHarness({ store, accountantMessages: true, accountantThreads: false, attachments: new MemoryAttachmentStorage() });
+    const h = accountantHarness({ store, accountantMessages: false, attachments: new MemoryAttachmentStorage() });
     const owner = await person(h, { displayName: 'Nour' });
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [m, p] of [

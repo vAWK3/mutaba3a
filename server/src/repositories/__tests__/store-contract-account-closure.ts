@@ -172,9 +172,10 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
         const r = await store.accountantMessages.createSend({ id: randomUUID(), accountantUserId: accountantId, templateId: null, templateVersion: null, bodies: { en: 'x' }, filter: { kind: 'all' }, scheduledFor: T0, whatsapp: false, recipientProfileIds: [bookId], idempotencyKeyDigest: digest(), at: T0 }, msgLimits(accountantId));
         if (r.kind !== 'created') throw new Error(r.kind);
         await store.accountantMessages.claimDue({ now: T0, staleBefore: plus(-DAY), limit: 1000 });
-        const id = randomUUID();
-        await store.accountantMessages.materialize({ sendId: r.send.id, messages: [{ id, organizationId: bookId, recipientUserId: recipientId, accountantName: 'A', locale: 'en', body: 'Hello', missingVars: [], deliveries: [{ channel: 'APP', status: 'SENT', reason: null, notBefore: null }] }], usage: { stamp: { subjectKey: `user:${accountantId}`, plan: 'none', door: 'JOB', actorUserId: accountantId }, cap: null, organizationIds: [bookId] }, at: T0 });
-        return { sendId: r.send.id, messageId: id };
+        // MUT-1715: one thread message per book, its deliveries keyed on it.
+        await store.accountantMessages.materialize({ sendId: r.send.id, messages: [{ organizationId: bookId, accountantName: 'A', locale: 'en', body: 'Hello', recipients: [{ recipientUserId: recipientId, deliveries: [{ channel: 'APP', status: 'SENT', reason: null, notBefore: null }] }] }], usage: { stamp: { subjectKey: `user:${accountantId}`, plan: 'none', door: 'JOB', actorUserId: accountantId }, cap: null, organizationIds: [bookId] }, at: T0 });
+        const [row] = await store.accountantMessages.rowsOf(r.send.id);
+        return { sendId: r.send.id, messageId: row!.messageId };
       };
       const wrote = await msgSend(user.id, shared.id, partner.user.id);
       const received = await msgSend(partner.user.id, personalOrganization.id, user.id);
@@ -207,11 +208,12 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       expect(await store.accountantMessageTemplates.list(user.id)).toEqual([]);
       expect(await store.accountantMessageTemplates.getOfficeName(user.id)).toBeNull();
       // MUT-981: their sends and mutes go; what they wrote stays with its reader, without them; what they received goes.
+      // MUT-1715: the messages are thread messages: the one on the passed-on profile stays, its author gone; the one on their deleted profile goes.
       expect(await store.accountantMessages.getSend(user.id, wrote.sendId)).toBeNull();
-      expect(await store.accountantMessages.getReceived(partner.user.id, wrote.messageId)).toMatchObject({ body: 'Hello', accountantUserId: null });
-      expect(await store.accountantMessages.getReceived(user.id, received.messageId)).toBeNull();
+      expect((await store.support.getConversationMessage(wrote.messageId))?.message).toMatchObject({ body: 'Hello', authorUserId: null });
+      expect(await store.support.getConversationMessage(received.messageId)).toBeNull();
       expect(await store.accountantMessages.listMutes(partner.user.id)).toEqual([]);
-      expect(await store.accountantMessages.unreadCount(user.id)).toBe(0);
+      expect(await store.accountantMessages.threadMessageIdOf(user.id, received.messageId)).toBeNull();
 
       // Their own profiles, with everything in them, and their bucket prefixes queued.
       expect(await store.organizations.getById(personalOrganization.id)).toBeNull();
