@@ -1,3 +1,10 @@
+## 2026-12-15 - MUT-2071 (desk): Receivables follow the books; transaction-invoice money apart (ADR-620, epic MUT-2025)
+- Why: Basel's option A (2026-12-15): an accountant's Receivables start at the tax invoice.
+- Server: `GET /v1/summaries/books` (`summaries/books-balance.ts`, `books-balance-load.ts`); the VAT summary's loader moved to `summaries/vat-load.ts` and both read it. API 1.444.0-mut2071.
+- Portal: `ClientBooksBalance` band in the client's book under `business_terms` (business clients); `ClientPayables` `overdueOnly`; keys `hosted.clientBooks.totals.{receivables,payables,billedWithoutTaxInvoice,outputVat,inputVat}` (ar/en/he, accountant register).
+- QA: `qa/features/portal/client-books.yaml` accountant-terms, receivables-follow-books; specs in `qa/specs/portal/client-books.spec.ts` (not run, sprint mode).
+- Found: bug MUT-2076 (a 300's Owed in output VAT).
+
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
 - Status lines and inline notes on ~300 ADRs (old text kept; each note names the ADR or ruling that replaced it), "pending Basel" and stale "renumber at merge" notes closed by his rulings D1-D19 (2026-12-15).

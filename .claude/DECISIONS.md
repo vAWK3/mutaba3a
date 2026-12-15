@@ -11494,3 +11494,18 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Amendment 2026-12-15 (MUT-2035, Basel):** the `business_terms` flag is the one switch for the state words in the portal and the phone (`BUSINESS_TERMS`, default off, `/v1/me` names it); it goes ON in the next release together with MUT-2030's screens, because pilot users and the accountant found the old wording confusing. Words live in an overlay per profile kind (PATTERNS: a context's words as an overlay); the shared rows (Remaining, Document for a scan of unknown kind) change in the base dictionaries for everyone.
 
+
+---
+
+## ADR-620 (renumber at merge): The desk's Receivables follow the books; transaction-invoice money is its own line (MUT-2071, epic MUT-2025; builds on ADR-245, ADR-496, ADR-570), 2026-12-15
+
+**Status:** Active behind `business_terms` on the portal; the read (API 1.444.0-mut2071) is additive.
+
+**Context.** Basel, 2026-12-15, option A: on the accountant's desk, Receivables are what the books carry, from the tax invoice onward. Money billed only with a transaction invoice (300) is not a receivable.
+
+**Decision.**
+1. `GET /v1/summaries/books?from=&to=` (business profiles only, 409 NOT_A_BUSINESS; session-only; an accountant reads it under the grant) answers per currency: `receivables` (left on Owed a 305 or 320 bills), `billedWithoutTaxInvoice` (left on live unpaid or partly paid 300s, MUT-662 facts), `payables` (open bills), and the period's `outputVat`, `inputVat`, `inputVatWithTaxInvoice` from the VAT summary's own loader (`summaries/vat-load.ts`, extracted, not copied). `vatExempt` from the issuer's dealer type. Pure rule in `summaries/books-balance.ts`.
+2. Balances are the ledger as it stands now for entries dated through `to`, as every summary reads it (no point-in-time `asOf`; the plan's `asOf` parameter is dropped).
+3. Portal: the band adds the lines under Spent / Received only with `business_terms` and a business client; Billed without a tax invoice only when not zero; no VAT lines for an exempt dealer. Payables moves into the band, so the We owe strip keeps only a late amount. Words in the accountant register (glossary S9).
+
+**Consequences.** One read per band: tax documents and transaction invoices dated through `to`, their Owed, open bills, and the period's VAT rows. Found on the way: the VAT summary counts a 300's Owed in output VAT (bug MUT-2076). **Reversible:** the flag hides the band; the read stores nothing.
