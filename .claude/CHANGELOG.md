@@ -94,6 +94,9 @@
 - Why: the door at intake (MUT-1297 decision 9) ran only in the job, so mail to a closed inbox was accepted and then dropped silently. Now the webhook refuses it.
 - `copiesRecipient` runs `doorOwner` (owner or co-owner of the profile, `invoice_inbox_off`, the `invoice_inbox` grant unless INVOICE_INBOX_FOR_ALL) and answers `refuse` (410 ADDRESS_NOT_ACCEPTING, SMTP 550) when the inbox is closed. The job keeps its own check for mail stored before this change. No analytics, no OpenAPI change.
 - Files: `server/src/email/inbound/invoice-copies.ts`, `server/src/routes/receipt-email-inbound.ts`, `server/src/__tests__/routes-invoice-copies-inbound.test.ts`, `docs/operations/before-release.md`.
+## 2026-12-15 - MUT-1539: Sentry `$user.geo.**` scrub rule: steps for Basel (epic MUT-1372)
+- Why: `make sentry-check` reports the rule missing on all four projects. The check's token cannot write project settings (PUT answers 403) and the Sentry MCP has no scrubbing tool, so nothing was changed in Sentry; the four Settings steps are in `docs/operations/before-release.md`.
+- Files: `docs/operations/before-release.md`.
 
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
