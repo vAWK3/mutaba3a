@@ -11,15 +11,15 @@
 }
 .hp-xdoc-list--no-vat .hp-xdoc-head,
 .hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: minmax(8rem, 1.2fr) minmax(9rem, 1.6fr) 7rem 7rem 9rem; }
-.hp-xdoc-head { color: var(--text-muted); font-size: var(--text-xs, 0.75rem); border-block-end: 1px solid var(--border); }
+.hp-xdoc-head { color: var(--muted); font-size: var(--text-micro); border-block-end: 1px solid var(--border); }
 .hp-xdoc-item { border-block-end: 1px solid var(--border); }
 .hp-xdoc-row { width: 100%; background: none; border: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 .hp-xdoc-row:hover { background: var(--surface-hover); }
 .hp-xdoc-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
 .hp-xdoc-supplier { display: flex; flex-direction: column; min-inline-size: 0; }
-.hp-xdoc-what { color: var(--text-muted); font-size: var(--text-sm, 0.875rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hp-xdoc-state { color: var(--text-muted); }
-.hp-xdoc-vat, .hp-xdoc-amount { text-align: end; font-variant-numeric: tabular-nums; }
+.hp-xdoc-what { color: var(--muted); font-size: var(--text-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-xdoc-state { color: var(--muted); }
+.hp-xdoc-vat, .hp-xdoc-amount { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-xdoc-left { display: inline-flex; flex-wrap: wrap; gap: 0.25em; justify-content: flex-end; }
 .hp-xdoc-head span:last-child, .hp-xdoc-head span:nth-last-child(2) { text-align: end; }
 .hp-xdoc-section { margin-block-start: var(--space-4); }

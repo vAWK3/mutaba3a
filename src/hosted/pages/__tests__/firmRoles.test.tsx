@@ -54,10 +54,10 @@ describe('a firm submitter', () => {
     expect(api.count('GET /v1/summaries/organization')).toBe(0);
   });
 
-  it('has a ✦ More corner with Reports only (no Groups, no Currency exchange)', async () => {
+  it('has a ✦ More corner with the Expense tile (MUT-1935) and Reports only (no Groups, no Currency exchange)', async () => {
     const { user } = portal(`/p/${ORG_A}/expenses`, SUBMITTER);
     await user.click(await screen.findByRole('button', { name: 'Special features' }));
-    expect((await screen.findAllByRole('menuitem')).map((row) => row.textContent)).toEqual(['Reports']);
+    expect((await screen.findAllByRole('menuitem')).map((row) => row.textContent)).toEqual(['Expense', 'Reports']);
   });
 });
 
