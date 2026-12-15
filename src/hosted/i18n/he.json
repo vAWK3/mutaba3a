@@ -4950,8 +4950,46 @@
       }
     },
     "issue": {
+      "quote": {
+        "notTax": "אינו מסמך מס.",
+        "validUntil": "בתוקף עד",
+        "convert": "המרה",
+        "fromQuote": "מהצעת מחיר {number}",
+        "remaining": "נותר {amount}",
+        "howMuch": "כמה",
+        "share": {
+          "FULL": "הכול",
+          "PERCENT": "אחוז",
+          "AMOUNT": "סכום"
+        },
+        "remainingAfter": "נותר אחרי ההמרה {amount}",
+        "why": "למה השתנה?",
+        "outcome": {
+          "AS_QUOTED": "כפי שהוצע",
+          "NEGOTIATED": "לאחר משא ומתן",
+          "COUNTER_OFFER": "הצעה נגדית של הלקוח"
+        },
+        "note": "הערה (לא חובה)",
+        "conversions": "המרות",
+        "returned": "הוחזר",
+        "cancel": "ביטול הצעת המחיר…",
+        "cancelTitle": "לבטל את {number}?",
+        "cancelBody": "{number} תבוטל; היתרה לא תומר.",
+        "cancelAction": "ביטול הצעת המחיר",
+        "cancelled": "{number} בוטלה",
+        "edited": "שונה"
+      },
       "list": {
+        "quoteChip": {
+          "group": "סינון הצעות מחיר",
+          "open": "פתוחות",
+          "partly": "הומרו חלקית",
+          "converted": "הומרו",
+          "expired": "פג תוקפן",
+          "cancelled": "בוטלו"
+        },
         "chip": {
+          "quotes": "הצעות מחיר",
           "all": "הכל",
           "unpaid": "לא שולם",
           "overdue": "באיחור",
@@ -5142,6 +5180,16 @@
         "countryAbroad": "מדינה"
       },
       "refusals": {
+        "VALID_UNTIL_INVALID": "בחרו תאריך עד שנה מתאריך ההצעה.",
+        "NOT_A_QUOTE": "זו אינה הצעת מחיר.",
+        "QUOTE_FULLY_CONVERTED": "הומרה במלואה.",
+        "QUOTE_CANCELLED": "הצעת המחיר בוטלה.",
+        "QUOTE_TARGET_NOT_ALLOWED": "אי אפשר להפיק סוג זה מהצעת מחיר.",
+        "QUOTE_MISMATCH": "הצעת המחיר השתנתה. פתחו אותה מחדש.",
+        "QUOTE_CHANGED": "הצעת המחיר השתנתה, והשורות עודכנו.",
+        "SHARE_INVALID": "הזינו אחוז עד 100 או סכום גדול מ-0.",
+        "SHARE_EXCEEDS_REMAINING": "יותר מהיתרה ({amount}).",
+        "CONVERT_OUTCOME_REQUIRED": "בחרו למה השתנה.",
         "ZERO_RATED_NEEDS_FOREIGN_CUSTOMER": "מע״מ בשיעור אפס רק ללקוח בחו״ל.",
         "DATE_BEFORE_LAST_DOCUMENT": "כבר הופק מסמך מסוג זה עם תאריך מאוחר יותר. בחרו את התאריך הזה או תאריך מאוחר ממנו.",
         "ORIGINAL_PAID": "הלקוח כבר שילם חלק מזה. בחרו אם הסכום הוחזר או נשמר כזיכוי שלו.",
@@ -5306,6 +5354,11 @@
         }
       },
       "state": {
+        "QUOTE_OPEN": "עד {date}",
+        "QUOTE_PARTLY": "הומרו {percent}%",
+        "QUOTE_CONVERTED": "הומרה",
+        "QUOTE_EXPIRED": "פג תוקף",
+        "QUOTE_CANCELLED": "בוטלה",
         "UNPAID": "לא שולם",
         "PARTLY_PAID": "שולם חלקית",
         "PAID": "שולם",

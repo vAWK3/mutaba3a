@@ -111,4 +111,10 @@ describe('the issue path refusal map (MUT-1952)', () => {
     expect(issueRefusalGroup('ALLOCATION_HELD')).toBe('allocation_held');
     expect(issueRefusalGroup('ENTRY_MISMATCH')).toBe('other');
   });
+
+  it('MUT-1975: every quote code has its own line, no longer the not-issued one', () => {
+    for (const code of ['VALID_UNTIL_INVALID', 'NOT_A_QUOTE', 'QUOTE_FULLY_CONVERTED', 'QUOTE_CANCELLED', 'QUOTE_TARGET_NOT_ALLOWED', 'QUOTE_MISMATCH', 'QUOTE_CHANGED', 'SHARE_INVALID', 'SHARE_EXCEEDS_REMAINING', 'CONVERT_OUTCOME_REQUIRED']) {
+      expect(ISSUE_REFUSALS[code]!.key, code).toBe(`hosted.issue.refusals.${code}`);
+    }
+  });
 });

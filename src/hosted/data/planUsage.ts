@@ -158,6 +158,8 @@ export function planLimitFromDetails(raw: unknown): PlanLimit | null {
  */
 export function documentRefusedNow(usage: StarterUsage | null, docType: IssuedDocType, appliesToDocumentId: string | null | undefined): boolean {
   if (!usage || usage.documents.level !== 'at_cap') return false;
+  // MUT-1975 (D-B3): a quote never counts toward the documents cap; converting one is an ordinary issue.
+  if (docType === 'QUOTE') return false;
   return !(docType === 'RECEIPT' && appliesToDocumentId);
 }
 
