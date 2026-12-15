@@ -1392,13 +1392,14 @@
   {
     "id": "due-date",
     "en": "Due date",
-    "ar": "تاريخ الاستحقاق",
+    "ar": "موعد الدفع",
     "he": "לתשלום עד",
     "register": "common",
     "official": "none: market word",
     "replaces": {
       "en": [],
       "ar": [
+        "تاريخ الاستحقاق",
         "موعد الاستحقاق",
         "الاستحقاق (alone)"
       ],
@@ -1417,7 +1418,11 @@
     "heGlossaryTerms": [
       "Due date"
     ],
-    "note": "The one place مستحق stays (S6). Cheques keep their own date (cheque-due-date)."
+    "note": "Second research pass: Kol Zchut «موعد دفع» (T2 derived). مستحق leaves the owner screens entirely (it reads both ways). تاريخ الاستحقاق stays only on accountant exports. Cheques keep their own date (cheque-due-date).",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "overdue",
@@ -1450,7 +1455,11 @@
     "heGlossaryTerms": [
       "Overdue"
     ],
-    "note": "Shown only when it is the case."
+    "note": "Shown only when it is the case.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "not-yet-due",
@@ -1548,7 +1557,11 @@
     "heGlossaryTerms": [
       "Owed"
     ],
-    "note": "Arabic مستحق means owed and due both ways. The pair names the direction. Personal profiles keep Owed (MUT-2031)."
+    "note": "Arabic مستحق means owed and due both ways. The pair names the direction. Personal profiles keep Owed (MUT-2031).",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "collected",
@@ -1604,7 +1617,11 @@
       "Money in",
       "Settled"
     ],
-    "note": "One word for the state, the tab and the page. Arabic agrees with its noun (فاتورة محصَّلة). Chips use the masculine."
+    "note": "One word for the state, the tab and the page. Arabic agrees with its noun (فاتورة محصَّلة). Chips use the masculine.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "partly-collected",
@@ -1927,7 +1944,11 @@
       "he": []
     },
     "section": "Expenses and bills (S8)",
-    "note": "Something to pay. The paper behind it carries its own official name. Bills page: فواتير الموردين / חשבוניות ספקים / Bills."
+    "note": "Something to pay. The paper behind it carries its own official name. Bills page: فواتير الموردين / חשבוניות ספקים / Bills.",
+    "arSource": {
+      "tier": "T4 (gov.il T1 extract: فاتورة المزود)",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "to-pay",
@@ -1955,7 +1976,11 @@
       "ar": [],
       "he": []
     },
-    "section": "Expenses and bills (S8)"
+    "section": "Expenses and bills (S8)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "paid",
@@ -1979,7 +2004,11 @@
       "he": []
     },
     "section": "Expenses and bills (S8)",
-    "note": "Money out only. Chips masculine. Sentences agree with their noun."
+    "note": "Money out only. Chips masculine. Sentences agree with their noun.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "partly-paid",
@@ -2239,7 +2268,11 @@
       "he": []
     },
     "section": "Documents (official names: S1 to S5)",
-    "note": "Never counted in To collect. Same as MUT-1975."
+    "note": "Never counted in To collect. Same as MUT-1975.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "transaction-invoice",
@@ -2279,7 +2312,11 @@
     "heGlossaryTerms": [
       "Payment request"
     ],
-    "note": "The law's name for code 300. חשבון עסקה is vendor usage. Code keeps PAYMENT_REQUEST."
+    "note": "The law's name for code 300. חשבון עסקה is vendor usage. Code keeps PAYMENT_REQUEST.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "transaction-account-legacy",
@@ -2308,7 +2345,11 @@
     "heGlossaryTerms": [
       "Transaction account"
     ],
-    "note": "Same document as transaction-invoice. Kept so the he-glossary row maps (MUT-694)."
+    "note": "Same document as transaction-invoice. Kept so the he-glossary row maps (MUT-694).",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "not-a-tax-invoice",
@@ -2388,7 +2429,11 @@
     "heGlossaryTerms": [
       "Tax invoice"
     ],
-    "note": "Bare Invoice / فاتورة / חשבונית only where the type is already on screen (S4)."
+    "note": "Bare Invoice / فاتورة / חשבונית only where the type is already on screen (S4).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "tax-invoice-receipt",
@@ -2426,7 +2471,12 @@
     "heGlossaryTerms": [
       "Tax invoice-receipt"
     ],
-    "note": "One document. Slash as the Tax Authority writes it. No spaces, as Kol Zchut. Reverses MUT-683's no-slash rule (S2)."
+    "note": "One document. Slash as the Tax Authority writes it. No spaces, as Kol Zchut. Reverses MUT-683's no-slash rule (S2).",
+    "arSource": {
+      "tier": "T2 (adjective T1)",
+      "needsBrowserCheck": true
+    },
+    "officialDocumentName": true
   },
   {
     "id": "receipt",
@@ -2456,7 +2506,11 @@
     "heGlossaryTerms": [
       "Receipt"
     ],
-    "note": "Proof that money was paid, issued or received. A scan of unknown kind is a document."
+    "note": "Proof that money was paid, issued or received. A scan of unknown kind is a document.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "credit-note",
@@ -2491,7 +2545,11 @@
     "heGlossaryTerms": [
       "Credit note"
     ],
-    "note": "Arabic always in full: bare إشعار is a notification. Plural إشعارات دائنة. זיכוי stays the amount (S3)."
+    "note": "Arabic always in full: bare إشعار is a notification. Plural إشعارات دائنة. זיכוי stays the amount (S3).",
+    "arSource": {
+      "tier": "T3",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "invoice-generic",
@@ -2512,6 +2570,30 @@
     },
     "section": "Documents (official names: S1 to S5)",
     "note": "Only where the type is already shown (a column of tax invoices, the Invoices tab)."
+  },
+  {
+    "id": "delivery-note",
+    "en": "Delivery note",
+    "ar": "شهادة إرسال",
+    "he": "תעודת משלוח",
+    "register": "common",
+    "official": "uniform file code 200 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut ar «شهادة الإرسال»",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Not issued by MTB3A yet. The Arabic is Kol Zchut's literal form, unconfirmed as natural usage.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "allocation-number",
@@ -2536,7 +2618,11 @@
     "section": "Documents (official names: S1 to S5)",
     "heGlossaryTerms": [
       "Allocation number"
-    ]
+    ],
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "israel-invoices",
@@ -2851,7 +2937,11 @@
     "heGlossaryTerms": [
       "VAT"
     ],
-    "note": "Inside a VAT block the short «الضريبة» is fine (شامل الضريبة, الضريبة 18٪)."
+    "note": "Inside a VAT block the short «الضريبة» is fine (شامل الضريبة, الضريبة 18٪).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "vat-included",
@@ -2873,7 +2963,11 @@
       "he": []
     },
     "section": "VAT and tax",
-    "note": "One of the two VAT modes on an amount (S10)."
+    "note": "One of the two VAT modes on an amount (S10).",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "before-vat",
@@ -2903,7 +2997,11 @@
       "he": []
     },
     "section": "VAT and tax",
-    "note": "The net amount and the second VAT mode: one wording (official), instead of S10's \"Plus VAT\"."
+    "note": "The net amount and the second VAT mode: one wording (official), instead of S10's \"Plus VAT\".",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "vat-rate-line",
@@ -3015,13 +3113,16 @@
   {
     "id": "vat-period",
     "en": "VAT period",
-    "ar": "فترة الضريبة",
+    "ar": "فترة التقرير",
     "he": "תקופת מע״מ",
     "register": "common",
     "official": "official: תקופת הדוח (VAT Law s.67) / فترة التقديم https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
     "replaces": {
       "en": [],
-      "ar": [],
+      "ar": [
+        "فترة الضريبة",
+        "فترة التقديم"
+      ],
       "he": []
     },
     "avoid": {
@@ -3030,18 +3131,24 @@
       "he": []
     },
     "section": "VAT and tax",
-    "note": "Owner word. The official name is for accountant exports."
+    "note": "gov.il Arabic «فترة التقرير» (T1 extract).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "vat-report",
     "en": "VAT report",
-    "ar": "تقرير الضريبة الدوري",
+    "ar": "تقرير دوري",
     "he": "דוח מע״מ תקופתי",
     "register": "common",
     "official": "VAT Law s.67 ; https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
     "replaces": {
       "en": [],
-      "ar": [],
+      "ar": [
+        "تقرير الضريبة الدوري"
+      ],
       "he": []
     },
     "avoid": {
@@ -3052,7 +3159,11 @@
       "he": []
     },
     "section": "VAT and tax",
-    "note": "gov.il Arabic: تقرير دوري. إقرار is for income-tax forms."
+    "note": "gov.il Arabic «تقرير دوري» (T1 extract). The detailed report is «تقرير مفصل». إقرار is for income-tax forms.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "period",
@@ -3283,7 +3394,11 @@
     "section": "Business types",
     "heGlossaryTerms": [
       "Licensed dealer"
-    ]
+    ],
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "exempt-dealer",
@@ -3308,12 +3423,16 @@
     "heGlossaryTerms": [
       "Exempt dealer"
     ],
-    "note": "Issues receipts only. Never sees VAT or tax-invoice words."
+    "note": "Issues receipts only. Never sees VAT or tax-invoice words.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "company",
     "en": "Company",
-    "ar": "شركة",
+    "ar": "شركة محدودة الضمان",
     "he": "תאגיד",
     "register": "common",
     "official": "VAT Law s.1 \"חבר בני אדם\" (Companies Law: חברה)",
@@ -3330,7 +3449,11 @@
       "he": []
     },
     "section": "Business types",
-    "note": "The lint rules חברה out as \"business\". תאגיד as the Tax Authority form field."
+    "note": "The lint rules חברה out as \"business\". תאגיד as the Tax Authority form field. Arabic (Basel, 2026-12-14): «شركة محدودة الضمان», short form «م.ض.» after a company name, the common Israeli usage. Jordan's Companies Law says «شركة ذات مسؤولية محدودة». Not used.",
+    "arSource": {
+      "tier": "Basel 2026-12-14 (common Israeli usage)",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "nonprofit",
@@ -3392,7 +3515,11 @@
       "accountant"
     ],
     "section": "Accountant register (accountant surfaces only: S9)",
-    "note": "Lint allows חייבים on accountant surfaces only."
+    "note": "Lint allows חייבים on accountant surfaces only.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "acct-payables",
@@ -3414,7 +3541,11 @@
     "surfaces": [
       "accountant"
     ],
-    "section": "Accountant register (accountant surfaces only: S9)"
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "acct-output-vat",
@@ -3439,7 +3570,11 @@
       "accountant"
     ],
     "section": "Accountant register (accountant surfaces only: S9)",
-    "note": "gov.il Arabic says ضريبة الصفقات. Overrides S9's ضريبة المخرجات."
+    "note": "gov.il Arabic says ضريبة الصفقات. Overrides S9's ضريبة المخرجات.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "acct-input-vat",
@@ -3463,7 +3598,11 @@
     "surfaces": [
       "accountant"
     ],
-    "section": "Accountant register (accountant surfaces only: S9)"
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "acct-debit",
@@ -3485,7 +3624,11 @@
     "surfaces": [
       "accountant"
     ],
-    "section": "Accountant register (accountant surfaces only: S9)"
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "acct-credit",
@@ -3507,7 +3650,11 @@
     "surfaces": [
       "accountant"
     ],
-    "section": "Accountant register (accountant surfaces only: S9)"
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "acct-revenue",
@@ -4016,7 +4163,11 @@
     },
     "section": "Cheques",
     "personal": "shared",
-    "note": "The law's spelling. Plural شيكات / שיקים / Cheques."
+    "note": "The law's spelling. Plural شيكات / שיקים / Cheques.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "post-dated-cheque",
@@ -4278,13 +4429,15 @@
   {
     "id": "payslip",
     "en": "Payslip",
-    "ar": "قسيمة راتب",
+    "ar": "قسيمة الراتب",
     "he": "תלוש שכר",
     "register": "common",
     "official": "he: wage-protection law (Kol Zchut); ar none",
     "replaces": {
       "en": [],
       "ar": [
+        "قسيمة راتب",
+        "تلوش",
         "قسيمة (alone, outside a payslip column)"
       ],
       "he": [
@@ -4297,7 +4450,11 @@
       "he": []
     },
     "section": "Payroll",
-    "note": "Plural قسائم الرواتب / תלושי שכר."
+    "note": "Plural قسائم الرواتب / תלושי שכר.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "salary",
@@ -4339,7 +4496,11 @@
       "he": []
     },
     "section": "Payroll",
-    "note": "Western digits."
+    "note": "Western digits.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
   },
   {
     "id": "form-106",
@@ -4359,7 +4520,11 @@
       "he": []
     },
     "section": "Payroll",
-    "note": "Not shipped yet."
+    "note": "Not shipped yet.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
   },
   {
     "id": "position",
