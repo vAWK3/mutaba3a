@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.442.0-mut2029
+  version: 1.443.0-mut2069
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19705,8 +19705,30 @@ components:
       allOf:
         - $ref: "#/components/schemas/IssuedDocument"
         - type: object
-          properties: {}
+          properties:
+            paidBy:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssuedDocumentPaidBy"
+              description: "MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.443.0-mut2069."
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    IssuedDocumentPaidBy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        displayNumber:
+          type: string
+      required:
+        - id
+        - docType
+        - number
+        - displayNumber
     IssuedDocumentCounts:
       type: object
       properties:
@@ -58132,6 +58154,15 @@ paths:
           in: query
         - schema:
             type: string
+            enum:
+              - "true"
+            description: "MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069."
+          required: false
+          description: "MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069."
+          name: billing
+          in: query
+        - schema:
+            type: string
             minLength: 1
             maxLength: 100
             description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
@@ -58309,6 +58340,15 @@ paths:
           required: false
           description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           name: notSent
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+            description: "MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069."
+          required: false
+          description: "MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069."
+          name: billing
           in: query
         - schema:
             type: string

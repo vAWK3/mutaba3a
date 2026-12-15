@@ -8355,7 +8355,16 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
-export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
+/** MUT-2069: a document that paid a listed one (`billing=true`): a receipt or tax invoice/receipt, by title only, never an amount. */
+export const IssuedDocumentPaidBySchema = z
+  .object({ id: uuid, docType: IssuedDocTypeSchema, number: z.number().int(), displayNumber: z.string() })
+  .openapi('IssuedDocumentPaidBy');
+export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({
+  paidBy: z
+    .array(IssuedDocumentPaidBySchema)
+    .optional()
+    .openapi({ description: 'MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one\'s list. Absent without `billing`. Since 1.443.0-mut2069.' }),
+}).openapi('IssuedDocumentListItem');
 export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocumentListItemSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('IssuedDocumentPage');
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
@@ -8368,6 +8377,13 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
+  billing: z
+    .enum(['true'])
+    .optional()
+    .openapi({
+      description:
+        'MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document\'s `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.443.0-mut2069.',
+    }),
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1635: search. Matches the customer\'s name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635.' }),
   ...amountRangeQuery,
   count: countOnlyQuery,

@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-2069 (epic MUT-2025, layout C): money_list_viewed, money_bucket_opened, bill_suggestion_acted; income_view_opened documents on the phone. Renumber at merge.
+  '2.163.0': '62eeb284719bed36d7ca792feb8c11c5249804de92dfed0a442472edccf1f72e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -688,6 +690,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
+      // MUT-2069 (contract 2.163.0): layout C's document-first lists, their bucket rows and the To pay offer.
+      money_list_viewed: ['portal', 'ios', 'android'],
+      money_bucket_opened: ['portal', 'ios', 'android'],
+      bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
       list_filtered: ['ios', 'android'],
