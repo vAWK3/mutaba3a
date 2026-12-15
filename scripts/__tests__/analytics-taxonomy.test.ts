@@ -335,6 +335,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
+  // MUT-2028 (epic MUT-2025): income_recorded gains vat_mode (included | plus_vat) on an Owed where the VAT choice was shown. Renumber at merge (MUT-1647 has 2.160.0, MUT-1975 follows).
+  '2.162.0': '8e9914e08e47a6e4355b390cc97debee486b439b30ca478cd009358e1fdd2a31',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { owedVatRateOf } from '../income/owed-vat.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -68,6 +69,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const nextOf = (paymentId: string) => nextStepFor(store, c, { paymentId, customerId: links.customerId, skipCustomer: body.skipCustomer === true, attempt: { status: 'none' }, ...(body.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });
       const metadata = { amount: body.amount, currency: body.currency, customerId: links.customerId, projectId: links.projectId, ...(body.kind === 'received' ? { origin: 'CAPTURE' } : {}), ...(body.captureSource ? { captureSource: body.captureSource } : {}) };
 
+      if (body.kind === 'received' && body.pricesIncludeVat !== undefined) throw validationError('VAT_MODE_ON_RECEIVED', 'pricesIncludeVat applies to Owed only', { field: 'pricesIncludeVat' });
       if (body.kind === 'received') {
         // MUT-709: an earlier attempt of this request recorded it and then failed (a 5xx releases the key): answer with
         // that payment and record nothing. receivedCount is left out: it is the count right after a new capture.
@@ -111,7 +113,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.paymentAccountId) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
       if (!links.customerId) throw new ApiError('INTERNAL', 'resolveIncomeLinks guarantees a customerId for owed');
       const dueDate = owedDueDate(body.dueDate, occurredOn, today);
-      const vat = owedVatFields(amountMinor);
+      // MUT-2028 (ADR-571): VAT included or Plus VAT, on a profile that charges VAT; otherwise today's Owed (no VAT).
+      const vatRate = body.pricesIncludeVat === undefined ? null : await owedVatRateOf(store, organization, occurredOn);
+      const vat = owedVatFields(amountMinor, { vatRateBasisPoints: vatRate, ...(body.pricesIncludeVat !== undefined ? { pricesIncludeVat: body.pricesIncludeVat } : {}) });
       const created = await store.receivables.createAdjustment(
         {
           organizationId: organization.id,
@@ -123,6 +127,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           grossMinor: vat.grossMinor,
           vatTreatment: vat.vatTreatment,
           vatRateBasisPoints: vat.vatRateBasisPoints,
+          pricesIncludeVat: vat.pricesIncludeVat,
           title: body.title ?? null,
           dueDate,
           postingDate: occurredOn,

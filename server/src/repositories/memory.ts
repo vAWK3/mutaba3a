@@ -3144,7 +3144,7 @@ export class MemoryLedgerStore implements LedgerStore {
     if (plan.receivable && fromReceivable) {
       // I1-a: the recorded Owed becomes the document's, with the document's VAT split.
       const { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate } = plan.receivable;
-      Object.assign(fromReceivable, { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: id, version: fromReceivable.version + 1 });
+      Object.assign(fromReceivable, { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: id, pricesIncludeVat: null, version: fromReceivable.version + 1 });
       receivableId = fromReceivable.id;
     } else if (plan.receivable) {
       const { title, ...rest } = plan.receivable;
@@ -5616,7 +5616,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((c) => c.organizationId === organizationId && c.effectiveDate >= from && c.effectiveDate <= to && c.vatMinor > 0n)
         .flatMap((c) => {
           const r = this.recs.get(c.receivableId);
-          return r && !r.deletedAt ? [{ credit: { ...c }, receivable: { id: r.id, currency: r.currency, title: r.title, customerId: r.customerId, projectId: r.projectId } }] : [];
+          return r && !r.deletedAt ? [{ credit: { ...c }, receivable: { id: r.id, currency: r.currency, title: r.title, customerId: r.customerId, projectId: r.projectId, pricesIncludeVat: r.pricesIncludeVat ?? null } }] : [];
         })
         .sort((a, b) => (a.credit.effectiveDate < b.credit.effectiveDate ? -1 : a.credit.effectiveDate > b.credit.effectiveDate ? 1 : a.credit.id < b.credit.id ? -1 : 1)),
     statementSources: async (organizationId, customerId, currency) => {
@@ -5664,6 +5664,16 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     countOutstandingByProject: async (organizationId, projectId) =>
       [...this.recs.values()].filter((r) => r.organizationId === organizationId && r.projectId === projectId && r.status === 'OPEN' && !r.deletedAt && outstanding(r) > 0n).length,
+    lastOwedVatModes: async (organizationIds) => {
+      const wanted = new Set(organizationIds);
+      const out = new Map<string, { at: Date; id: string; mode: boolean }>();
+      for (const r of this.recs.values()) {
+        if (!wanted.has(r.organizationId) || r.origin !== 'ADJUSTMENT' || r.pricesIncludeVat == null || r.deletedAt) continue;
+        const cur = out.get(r.organizationId);
+        if (!cur || r.createdAt > cur.at || (r.createdAt.getTime() === cur.at.getTime() && r.id > cur.id)) out.set(r.organizationId, { at: r.createdAt, id: r.id, mode: r.pricesIncludeVat });
+      }
+      return new Map([...out].map(([k, v]) => [k, v.mode]));
+    },
     createAdjustment: async (input: CreateAdjustmentReceivableInput) => {
       if (!this.custs.has(input.customerId)) throw new ForeignKeyViolation('receivables.customerId');
       if (input.projectId && !this.projs.has(input.projectId)) throw new ForeignKeyViolation('receivables.projectId');
@@ -5686,6 +5696,7 @@ export class MemoryLedgerStore implements LedgerStore {
           postedAt: input.postedAt,
           title: input.title,
           createdByUserId: input.createdByUserId,
+          ...(input.pricesIncludeVat !== undefined ? { pricesIncludeVat: input.pricesIncludeVat } : {}),
         }),
       };
     },
@@ -5985,6 +5996,8 @@ export class MemoryLedgerStore implements LedgerStore {
       status: 'OPEN',
       deletedAt: null,
       notForInvoice: false,
+      // MUT-2028: null unless the person made a VAT choice (the Postgres column's null).
+      pricesIncludeVat: input.pricesIncludeVat ?? null,
       version: 1,
       createdAt: input.postedAt,
     };

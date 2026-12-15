@@ -1477,6 +1477,11 @@ export interface ReceivableRecord {
   createdAt: Date;
   /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
   bouncedChequeId?: string | null;
+  /**
+   * MUT-2028: an Owed the person recorded with a VAT choice: typed VAT included (true) or with VAT on top (false); the
+   * document issued from it follows. Null (or absent) on every other receivable: no choice was made.
+   */
+  pricesIncludeVat?: boolean | null;
   /** MUT-1662: the unpaid rest written off (outstanding = gross − paid − credited − written off); absent reads 0. */
   writtenOffMinor?: bigint;
   /** MUT-1662: the day the write-off is dated; null or absent with none. */
@@ -1815,6 +1820,8 @@ export interface CreateAdjustmentReceivableInput {
   postedAt: Date;
   createdByUserId: string;
   requestId: string | null;
+  /** MUT-2028: how the amount was typed (see `ReceivableRecord.pricesIncludeVat`); absent or null: no VAT choice. */
+  pricesIncludeVat?: boolean | null;
 }
 
 /** MUT-478: what `receivables.statementSources` returns; `statements/build.ts` reads it. */
@@ -1855,7 +1862,8 @@ export type LedgerRefundRow = Pick<RefundRecord, 'id' | 'customerId' | 'currency
 /** MUT-1199: a credit with the fields of its receivable the VAT summary lists. */
 export interface CreditInPeriod {
   credit: CreditRecord;
-  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId'>;
+  /** MUT-2028: `pricesIncludeVat` too, so a credit on an Owed with a person's VAT split (no tax event) stays out of output VAT. */
+  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId' | 'pricesIncludeVat'>;
 }
 
 export interface ReceivableRepository {
@@ -1895,6 +1903,11 @@ export interface ReceivableRepository {
   undoWriteOff(organizationId: string, receivableId: string, input: UndoWriteOffInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; reopenedMinor: bigint }) => AuditEventInput[] }): Promise<UndoWriteOffResult>;
   /** MUT-1662: every live receivable with something written off, newest write-off first (the Written off view and the Reports line). */
   listWrittenOff(organizationId: string): Promise<ReceivableRecord[]>;
+  /**
+   * MUT-2028: per profile, how its latest live Owed recorded with a VAT choice (`pricesIncludeVat` not null) was typed:
+   * true VAT included, false Plus VAT. A profile with none is absent. One read for all the profiles.
+   */
+  lastOwedVatModes(organizationIds: readonly string[]): Promise<Map<string, boolean>>;
   /**
    * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
    * (`vatMinor` above zero) they take off, oldest first by (effectiveDate, id). One query; the VAT summary nets them

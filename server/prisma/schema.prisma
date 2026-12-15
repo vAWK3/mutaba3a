@@ -1562,6 +1562,10 @@ model Receivable {
   deletedAt          DateTime?
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
   notForInvoice      Boolean             @default(false)
+  /// MUT-2028: an Owed the person recorded with a VAT choice: the typed amount included VAT (true) or VAT came on top
+  /// (false). Null on every other receivable (every row before, an Owed with no choice, a document's; a tax invoice
+  /// taking the Owed over clears it): the mark that its VAT is the person's split, not a tax event (the VAT summary).
+  pricesIncludeVat   Boolean?
   /// MUT-478: CHG-YYYY-NNNN, gap-free per organization and year of postingDate (receivable_counters).
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.

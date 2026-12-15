@@ -4,7 +4,7 @@ import { compareIsoDates, dueDateFor, type IsoDate } from '../dates.js';
 import { mayRecordMoney, moneyRulesOf } from '../auth/money-roles.js';
 import { ownsProfile } from '../personal-profile.js';
 import type { LedgerStore, MembershipRole, Organization, PaymentRecord } from '../repositories/ports.js';
-import type { VatTreatment } from '../vat.js';
+import { roundHalfUpDiv, type VatTreatment } from '../vat.js';
 
 /**
  * Income capture rules shared by routes/income.ts and routes/receivables.ts's
@@ -141,13 +141,59 @@ export interface OwedVatFields {
 }
 
 /**
- * A captured "Owed" is always OUT_OF_SCOPE VAT at a zero rate (deliberate
- * simplification, brief §4.1) — regardless of any VatRate configured on the
- * organization. A future, VAT-aware capture is an explicit follow-up, not
- * this ticket; this function exists so that never happens by accident.
+ * MUT-2028 (epic MUT-2025, ADR-571): what the Owed capture knows about the profile's VAT. `vatRateBasisPoints` is the
+ * profile's standard rate on the posting date (its jurisdiction pack); null when the profile charges no VAT (a personal
+ * profile, an exempt dealer, a business with no dealer type yet).
  */
-export function owedVatFields(amountMinor: bigint): OwedVatFields {
-  return { vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, netMinor: amountMinor, vatMinor: 0n, grossMinor: amountMinor };
+export interface OwedVatContext {
+  vatRateBasisPoints: number | null;
+  /** The person's choice; absent = not asked (an older client), which keeps today's behaviour. */
+  pricesIncludeVat?: boolean;
+}
+
+const BP = 10_000n;
+
+/**
+ * A captured "Owed" is OUT_OF_SCOPE at a zero rate, net = gross = the typed amount (brief §4.1), unless the person
+ * chose VAT included or Plus VAT on a profile that charges VAT (MUT-2028). Then it is STANDARD_RATED at the profile's
+ * rate: included → gross = typed, net and VAT split out with the issuing rounding (`toNet`, issuing/compose.ts), so the
+ * tax invoice issued from it lands on the same agorot; plus → net = typed, VAT = net × rate (half up), gross = net + VAT.
+ * Old clients send nothing and get today's answer.
+ */
+export function owedVatFields(amountMinor: bigint, ctx: OwedVatContext = { vatRateBasisPoints: null }): OwedVatFields & { pricesIncludeVat: boolean | null } {
+  const rate = ctx.vatRateBasisPoints;
+  if (ctx.pricesIncludeVat === undefined || rate === null || rate <= 0) {
+    return { vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, netMinor: amountMinor, vatMinor: 0n, grossMinor: amountMinor, pricesIncludeVat: null };
+  }
+  const r = BigInt(rate);
+  if (ctx.pricesIncludeVat) {
+    const netMinor = roundHalfUpDiv(amountMinor * BP, BP + r);
+    return { vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: rate, netMinor, vatMinor: amountMinor - netMinor, grossMinor: amountMinor, pricesIncludeVat: true };
+  }
+  const vatMinor = roundHalfUpDiv(amountMinor * r, BP);
+  return { vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: rate, netMinor: amountMinor, vatMinor, grossMinor: amountMinor + vatMinor, pricesIncludeVat: false };
+}
+
+/**
+ * MUT-2028 (ADR-571): the one line a document issued from an Owed carries for `amountMinor` of it (its gross less
+ * credits). An Owed typed Plus VAT sends its net share with VAT on top, so the document's gross equals the Owed's (the
+ * $4,250 + VAT case); every other Owed sends the amount VAT included, as before (an Owed typed VAT included was split
+ * with the same rounding, so its document lands on the same net and VAT). A partly credited Owed sends its net pro rata.
+ */
+export function owedIssueLine(owed: { vatTreatment: VatTreatment; pricesIncludeVat?: boolean | null; netMinor: bigint; grossMinor: bigint }, amountMinor: bigint): { unitPriceMinor: bigint; pricesIncludeVat: boolean } {
+  if (owed.vatTreatment !== 'STANDARD_RATED' || owed.pricesIncludeVat !== false || owed.grossMinor <= 0n) return { unitPriceMinor: amountMinor, pricesIncludeVat: true };
+  if (amountMinor === owed.grossMinor) return { unitPriceMinor: owed.netMinor, pricesIncludeVat: false };
+  return { unitPriceMinor: roundHalfUpDiv(owed.netMinor * amountMinor, owed.grossMinor), pricesIncludeVat: false };
+}
+
+/**
+ * MUT-2028 (D2, recommended, pending Basel): the VAT choice the Owed capture opens on. Null = don't ask (the profile
+ * charges no VAT: personal, an exempt dealer, no dealer type). Else the profile's last choice; the first time, VAT
+ * included (today's meaning of a typed amount). One seam: a different answer from Basel changes only this function.
+ */
+export function owedVatDefaultOf(chargesVat: boolean, lastChoice: boolean | null): boolean | null {
+  if (!chargesVat) return null;
+  return lastChoice ?? true;
 }
 
 /**

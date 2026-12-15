@@ -1,5 +1,5 @@
 {
-  "version": "2.159.0",
+  "version": "2.162.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -106,7 +106,8 @@
         "currency": { "type": "currency", "description": "The entry's currency code. Never the amount." },
         "paid": { "type": "boolean", "description": "Whether it was saved as already paid." },
         "method": { "type": "enum", "values": ["cash", "card", "cheque", "bank"], "description": "MUT-1414 (contract 2.70.0): how received money came in; sent only when it was saved as paid, absent on Owed. Portal first; the phone adds it with its own method row." },
-        "next_state": { "type": "enum", "values": ["none", "needs_customer", "issued", "offer", "waits"], "description": "MUT-1957 (contract 2.154.0, ADR-558): the `next.state` the API answered for the saved Received (the apps send it when they have the answer; a phone entry saved offline sends none). Absent on Owed." }
+        "next_state": { "type": "enum", "values": ["none", "needs_customer", "issued", "offer", "waits"], "description": "MUT-1957 (contract 2.154.0, ADR-558): the `next.state` the API answered for the saved Received (the apps send it when they have the answer; a phone entry saved offline sends none). Absent on Owed." },
+        "vat_mode": { "type": "enum", "values": ["included", "plus_vat"], "description": "MUT-2028 (contract 2.162.0, epic MUT-2025): how an Owed was recorded on a profile that charges VAT: included (the amount includes VAT) or plus_vat (VAT on top). Sent only on Owed where the choice was shown; absent on Received, on personal profiles and for an exempt dealer. The portal and the phone (MUT-2033) send it once their choice ships." }
       }
     },
     "money_next_step_shown": {

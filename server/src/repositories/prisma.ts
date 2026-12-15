@@ -4825,7 +4825,7 @@ export class PrismaLedgerStore implements LedgerStore {
     creditsIn: async (organizationId, from, to) => {
       const rows = await this.prisma.receivableCredit.findMany({
         where: { organizationId, effectiveDate: { gte: from, lte: to }, vatMinor: { gt: 0n }, receivable: { deletedAt: null } },
-        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true } } },
+        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true, pricesIncludeVat: true } } },
         orderBy: [{ effectiveDate: 'asc' }, { id: 'asc' }],
       });
       return rows.map(({ receivable, ...credit }) => ({ credit, receivable }));
@@ -4914,6 +4914,15 @@ export class PrismaLedgerStore implements LedgerStore {
       return rows.filter((r) => r.grossMinor - r.paidMinor - r.creditedMinor > 0n).length;
     },
     // MUT-65: "Owed", written directly, not through an Agreement/Installment.
+    lastOwedVatModes: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Map();
+      const rows = await this.prisma.$queryRaw<Array<{ organizationId: string; pricesIncludeVat: boolean }>>`
+        SELECT DISTINCT ON ("organizationId") "organizationId"::text AS "organizationId", "pricesIncludeVat"
+        FROM "receivables"
+        WHERE "organizationId" = ANY(${[...organizationIds]}::uuid[]) AND "origin" = 'ADJUSTMENT' AND "pricesIncludeVat" IS NOT NULL AND "deletedAt" IS NULL
+        ORDER BY "organizationId", "createdAt" DESC, "id" DESC`;
+      return new Map(rows.map((r) => [r.organizationId, r.pricesIncludeVat]));
+    },
     createAdjustment: (input: CreateAdjustmentReceivableInput, at) => this.prisma.$transaction((tx) => createAdjustmentTx(tx, input, at)),
     // The money guard is re-asserted in the WHERE, not trusted from the caller's earlier read: a settle
     // landing in between would otherwise hide a row a POSTED payment is allocated to. Same shape as
@@ -9270,6 +9279,7 @@ async function createAdjustmentTx(tx: Tx, input: CreateAdjustmentReceivableInput
       postedAt: input.postedAt,
       title: input.title,
       createdByUserId: input.createdByUserId,
+      ...(input.pricesIncludeVat !== undefined ? { pricesIncludeVat: input.pricesIncludeVat } : {}),
       createdAt: at,
     },
   });
@@ -10321,7 +10331,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     // I1-a: the recorded Owed becomes the document's: its money is now the document's VAT split, read-only from here.
     // Review fix 3: it also takes the document's dates, so its VAT falls in the invoice's month.
     const { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate } = plan.receivable;
-    await tx.receivable.update({ where: { id: from.id }, data: { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: documentId, version: { increment: 1 } } });
+    await tx.receivable.update({ where: { id: from.id }, data: { netMinor, vatMinor, grossMinor, vatTreatment, vatRateBasisPoints, title, dueDate, postingDate, origin: 'ISSUED_DOCUMENT', originId: documentId, pricesIncludeVat: null, version: { increment: 1 } } });
     receivableId = from.id;
   } else if (plan.receivable) {
     const receivable = await tx.receivable.create({
