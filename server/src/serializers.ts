@@ -733,6 +733,8 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
     allocationNumberMissing: defaultPack().expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
+    // MUT-574 phase 2 (ADR-622): the last check; a device's records never carry one.
+    allocationCheck: storedAllocationCheck(e),
     // MUT-307: a device's record (and every row from before approval) is APPROVED.
     approval: e.approval ?? 'APPROVED',
     rejectionReason: e.rejectionReason ?? null,
@@ -747,6 +749,21 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     version: e.version,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
+  };
+}
+
+type CheckStatus = 'checked' | 'mismatch' | 'couldnt_check';
+type CheckReason = 'unknown' | 'unavailable' | 'reconnect' | 'needs_supplier';
+type CheckField = 'issuer' | 'amount' | 'vat' | 'date';
+
+/** MUT-574 phase 2 (ADR-622): the stored columns as the API's `allocationCheck`; null when never checked. */
+function storedAllocationCheck(e: ExpenseRecord) {
+  if (!e.allocationCheckStatus || !e.allocationCheckedAt) return null;
+  return {
+    status: e.allocationCheckStatus as CheckStatus,
+    reason: (e.allocationCheckReason ?? null) as CheckReason | null,
+    fields: (e.allocationCheckFields ?? []) as CheckField[],
+    checkedAt: e.allocationCheckedAt.toISOString(),
   };
 }
 

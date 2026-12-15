@@ -121,7 +121,7 @@ describe('POST /v1/allocation-numbers/check (MUT-574)', () => {
 });
 
 describe('POST /v1/expenses/{expenseId}/allocation-check (MUT-574)', () => {
-  it('compares the saved expense (vendor number, date, amounts) and writes nothing to it', async () => {
+  it('compares the saved expense (vendor number, date, amounts) and keeps only the outcome (phase 2, ADR-622)', async () => {
     const { h } = harness();
     const w = await profile(h);
     const created = await read(
@@ -134,7 +134,64 @@ describe('POST /v1/expenses/{expenseId}/allocation-check (MUT-574)', () => {
     const res = await h.app.request(`/v1/expenses/${created.id}/allocation-check`, json({ entry: 'review' }, w.on));
     expect(res.status).toBe(200);
     expect(await read(res)).toMatchObject({ status: 'checked', mismatches: [] });
-    expect(await h.store.expenses.getById(w.profileId, created.id)).toEqual(before);
+    const after = await h.store.expenses.getById(w.profileId, created.id);
+    // Not an edit: same version, same updatedAt, every other column as it was.
+    const { allocationCheckStatus, allocationCheckReason, allocationCheckFields, allocationCheckedAt, ...rest } = after!;
+    expect(rest).toEqual(Object.fromEntries(Object.entries(before!).filter(([k]) => !k.startsWith('allocationCheck'))));
+    expect({ allocationCheckStatus, allocationCheckReason, allocationCheckFields }).toEqual({ allocationCheckStatus: 'checked', allocationCheckReason: null, allocationCheckFields: [] });
+    expect(allocationCheckedAt).toBeInstanceOf(Date);
+  });
+
+  const saved = async (h: AccountantHarness, on: Record<string, string>, amount = '6500.00') =>
+    read(
+      await h.app.request(
+        '/v1/expenses',
+        json({ occurredOn: '2026-11-05', amount, currency: 'ILS', vendor: 'Acme Digital', vendorDetails: { registrationNo: SUPPLIER }, allocationNumber: '245024664' }, { ...on, ...idem() }),
+      ),
+    );
+
+  it('phase 2: a mismatch is kept on the expense and read back on GET and the list, fields only, never the number or an amount', async () => {
+    const { h } = harness();
+    const w = await profile(h);
+    const created = await saved(h, w.on);
+    expect(created.allocationCheck).toBeNull();
+    expect(await read(await h.app.request(`/v1/expenses/${created.id}/allocation-check`, { method: 'POST', headers: w.on }))).toMatchObject({ status: 'mismatch' });
+    const one = await read(await h.app.request(`/v1/expenses/${created.id}`, { headers: w.on }));
+    expect(one.allocationCheck).toEqual({ status: 'mismatch', reason: null, fields: ['amount'], checkedAt: expect.any(String) });
+    expect(one.version).toBe(created.version);
+    const list = await read(await h.app.request('/v1/expenses', { headers: w.on }));
+    expect(list.items.find((e: { id: string }) => e.id === created.id).allocationCheck).toMatchObject({ status: 'mismatch', fields: ['amount'] });
+    expect(JSON.stringify(one.allocationCheck)).not.toMatch(/245024664|6500|7080/);
+  });
+
+  it('phase 2: couldnt_check keeps its reason; the next check replaces the last', async () => {
+    const { h, client } = harness();
+    const w = await profile(h);
+    const created = await saved(h, w.on, '7080.00');
+    client.detailAnswers.push({ kind: 'unavailable', status: 503, message: null });
+    await h.app.request(`/v1/expenses/${created.id}/allocation-check`, { method: 'POST', headers: w.on });
+    expect((await read(await h.app.request(`/v1/expenses/${created.id}`, { headers: w.on }))).allocationCheck).toMatchObject({ status: 'couldnt_check', reason: 'unavailable', fields: [] });
+    await h.app.request(`/v1/expenses/${created.id}/allocation-check`, { method: 'POST', headers: w.on });
+    expect((await read(await h.app.request(`/v1/expenses/${created.id}`, { headers: w.on }))).allocationCheck).toMatchObject({ status: 'checked', reason: null, fields: [] });
+  });
+
+  it('phase 2: editing the amount (a compared field) clears the kept check; editing the notes keeps it', async () => {
+    const { h } = harness();
+    const w = await profile(h);
+    const created = await saved(h, w.on);
+    await h.app.request(`/v1/expenses/${created.id}/allocation-check`, { method: 'POST', headers: w.on });
+    const notes = await read(await h.app.request(`/v1/expenses/${created.id}`, json({ notes: 'kept' }, { ...w.on, 'if-match': String(created.version) }, 'PATCH')));
+    expect(notes.allocationCheck).toMatchObject({ status: 'mismatch' });
+    const amount = await read(await h.app.request(`/v1/expenses/${created.id}`, json({ amount: '7080.00', currency: 'ILS' }, { ...w.on, 'if-match': String(notes.version) }, 'PATCH')));
+    expect(amount.allocationCheck).toBeNull();
+  });
+
+  it('phase 2: a draft check (no expense) keeps nothing anywhere', async () => {
+    const { h } = harness();
+    const w = await profile(h);
+    const created = await saved(h, w.on);
+    await check(h, w.on, { allocationNumber: '245024664', entry: 'expense', expected: { amountMinor: '650000', currency: 'ILS' } });
+    expect((await read(await h.app.request(`/v1/expenses/${created.id}`, { headers: w.on }))).allocationCheck).toBeNull();
   });
 
   it('422 ALLOCATION_NUMBER_MISSING when the expense has none', async () => {

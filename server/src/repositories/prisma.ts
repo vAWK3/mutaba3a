@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
@@ -5294,6 +5295,8 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.$transaction(async (tx) => {
           const data: Prisma.ExpenseUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
           for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
+          // MUT-574 phase 2 (ADR-622): an edit of the number or a compared field drops the stored check.
+          if (clearsAllocationCheck(patch)) Object.assign(data, allocationCheckColumns(null));
           // MUT-312 (§9.2): the old date and the new one must both be open (an approval decision is an update too, O6).
           // A date changed meanwhile also changed the version, so the version check below refuses that write.
           const current = await tx.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) }, select: { occurredOn: true } });
@@ -5308,6 +5311,11 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'updated' as const, record };
         }),
       ),
+    // MUT-574 phase 2 (ADR-622): not an edit (no version, no updatedAt, no month-close check: it changes no money).
+    recordAllocationCheck: async (organizationId, id, check) => {
+      const { count } = await this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null }, data: allocationCheckColumns(check) });
+      return count === 1 ? this.prisma.expense.findFirst({ where: { id, organizationId, deletedAt: null } }) : null;
+    },
     // MUT-1468: no month-close check (a paid answer changes no money); the version check is the update's own.
     setPaidWith: (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) =>
       translate(() =>
@@ -5366,7 +5374,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const wanted = Object.keys(params.receiptKeys).sort();
           if (onExpense.length !== wanted.length || onExpense.map((r) => r.id).sort().some((id, i) => id !== wanted[i])) return { kind: 'receipts_changed' as const, currentVersion: version };
 
-          const data: Prisma.ExpenseUncheckedUpdateInput = { organizationId: targetOrganizationId, version: { increment: 1 }, updatedAt: params.at };
+          // MUT-574 phase 2: the check was against the source profile's own VAT number; the target checks again.
+          const data: Prisma.ExpenseUncheckedUpdateInput = { organizationId: targetOrganizationId, ...allocationCheckColumns(null), version: { increment: 1 }, updatedAt: params.at };
           for (const [k, v] of Object.entries(params.patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
           const expense = await tx.expense.update({ where: { id: expenseId }, data });
           const receipts: ExpenseReceiptRecord[] = [];
