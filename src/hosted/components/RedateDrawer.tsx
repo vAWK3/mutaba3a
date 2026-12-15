@@ -12,6 +12,8 @@ import { usePayment, usePaymentsForEntry, useReceivable, useReceivableCredits, u
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay, formatInstant, moneyDateCeiling, moneyDateFloor, owedDefaultDueDate, todayInZone } from '../format/dates';
+import { backingLine } from '../data/incomeBacking';
+import { useBusinessTerms } from '../i18n/BusinessTerms';
 import { profileKey } from '../session/me';
 import { CorrectionPane, type CorrectionMode } from './CorrectionPane';
 import { Drawer } from './Drawer';
@@ -186,6 +188,9 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const money = (value: string) => isolateAmount(formatDecimal(value, record.currency, language));
   const amount = receivable ? receivable.gross : pay!.amount;
   const saving = redateOwed.isPending || redatePayment.isPending;
+  // MUT-2077: the two facts (the amount's document, where its money stands), on a business profile with the business words.
+  const businessTerms = useBusinessTerms(profile);
+  const backing = businessTerms ? backingLine(receivable ? receivable.backing : pay!.backing, t) : null;
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -276,6 +281,11 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           </div>
         ) : (
           <p className="hp-settle-context">{context.join(' · ')}</p>
+        )}
+        {backing && (
+          <p className="hp-settle-note" data-testid="backing-line">
+            {backing}
+          </p>
         )}
         {/* MUT-1777: «Added by ‹office›» for a row the accountant's office wrote or amended */}
         <OfficeWriterLine createdBy={record.createdBy} createdByUserId={receivable ? receivable.capturedByUserId : (pay!.capturedBy?.userId ?? null)} meUserId={meUserId} officeView={officeView} at={pay?.createdAt} />

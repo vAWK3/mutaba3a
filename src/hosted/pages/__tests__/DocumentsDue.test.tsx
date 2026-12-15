@@ -355,3 +355,20 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     expect(screen.queryByTestId('client-documents-preference')).toBeNull();
   });
 });
+
+describe('Documents › To issue on layout C (MUT-2077)', () => {
+  const BUSINESS = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', business: true, access: { payments: 'read-write', capture: 'read-write', expenses: 'read-write' }, income: { received: true, owed: true, customer: 'optional' } } as never);
+  const termsMe = ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing', 'business_terms'] } }))(me([BUSINESS]));
+
+  it('says where each amount stands beside its document: an Owed To collect, a Received Collected', async () => {
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(termsMe) });
+    expect(await screen.findByTestId(`due-state-${E1}`)).toHaveTextContent('To collect');
+    expect(screen.getByTestId(`due-state-${E2}`)).toHaveTextContent('Collected');
+  });
+
+  it('adds nothing on a profile without the business words', async () => {
+    portal(TO_ISSUE);
+    await screen.findByTestId(`due-row-${E1}`);
+    expect(screen.queryByTestId(`due-state-${E1}`)).toBeNull();
+  });
+});
