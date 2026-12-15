@@ -6672,6 +6672,17 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map((r) => ({ id: r.id, expenseId: r.expenseId, billId: r.billId, kind: (r.documentKind as ReceiptDocumentKind | null) ?? null }));
     },
+    billKindsOfExpenses: async (organizationId, expenseIds) => {
+      if (expenseIds.length === 0) return [];
+      const allocations = await this.prisma.billAllocation.findMany({ where: { organizationId, expenseId: { in: [...expenseIds] } }, select: { expenseId: true, billId: true } });
+      if (allocations.length === 0) return [];
+      const receipts = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId, status: 'READY', deletedAt: null, billId: { in: [...new Set(allocations.map((a) => a.billId))] } },
+        select: { id: true, billId: true, documentKind: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      return allocations.flatMap((a) => receipts.filter((r) => r.billId === a.billId).map((r) => ({ expenseId: a.expenseId as string, id: r.id, kind: (r.documentKind as ReceiptDocumentKind | null) ?? null })));
+    },
     firstReadyByExpenseIds: async (organizationId, expenseIds) => {
       if (expenseIds.length === 0) return new Map();
       const rows = await this.prisma.expenseReceipt.findMany({
@@ -8858,7 +8869,8 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     ...(f.vendorId ? { vendorId: f.vendorId } : {}),
     ...(f.amountRange ? { amountMinor: { ...(f.amountRange.minMinor !== undefined ? { gte: f.amountRange.minMinor } : {}), ...(f.amountRange.maxMinor !== undefined ? { lte: f.amountRange.maxMinor } : {}) } } : {}),
     // One AND array: the group clause and the search each need their own OR.
-    ...(f.group || f.search ? { AND: [...(f.group ? [expenseGroupWhere(f.group)] : []), ...(f.search ? [expenseSearchWhere(f.search)] : [])] } : {}),
+    // MUT-2069: `withDocument` is an OR of its own too (its receipts, or its bill's).
+    ...(f.group || f.search || f.withDocument ? { AND: [...(f.group ? [expenseGroupWhere(f.group)] : []), ...(f.search ? [expenseSearchWhere(f.search)] : []), ...(f.withDocument ? [{ OR: [{ receipts: { some: READY_RECEIPT } }, { billAllocations: { some: { bill: { receipts: { some: READY_RECEIPT } } } } }] }] : [])] } : {}),
     ...(f.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}),
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),

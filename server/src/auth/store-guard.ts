@@ -604,6 +604,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1664: the receipt each list row shows.
     firstReadyByExpenseIds: { read: 'expenses' },
     kindsOf: { read: 'expenses' },
+    billKindsOfExpenses: { read: 'expenses' },
     // MUT-255: the receipts library.
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },

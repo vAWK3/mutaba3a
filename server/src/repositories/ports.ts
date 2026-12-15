@@ -6047,6 +6047,11 @@ export interface ExpenseFilter {
    * (store-guard.ts `accountantExpenseView`): an expense with no receipt is not a book entry they can use.
    */
   withReceipt?: boolean;
+  /**
+   * MUT-2069 (layout C, `receipt=with`): `withReceipt`, or a READY live receipt on the bill this expense paid (a bill
+   * payment's posted expense), so a paid bill lists once, as Paid, with its supplier document.
+   */
+  withDocument?: boolean;
   /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
   createdByUserId?: string;
   /**
@@ -7377,6 +7382,11 @@ export interface ExpenseReceiptRepository {
    * oldest upload first. Each row names its expense or its bill.
    */
   kindsOf(organizationId: string, owners: { expenseIds: readonly string[]; billIds: readonly string[] }): Promise<ReceiptKindRow[]>;
+  /**
+   * MUT-2069: the READY live receipts filed to the bills these expenses paid (through their bill allocations), one row
+   * per expense and receipt, oldest upload first. A bill payment's expense reads its bill's supplier documents.
+   */
+  billKindsOfExpenses(organizationId: string, expenseIds: readonly string[]): Promise<Array<{ expenseId: string; id: string; kind: ReceiptDocumentKind | null }>>;
   /**
    * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.

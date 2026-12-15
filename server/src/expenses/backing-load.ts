@@ -17,7 +17,10 @@ export async function expenseBackingFor(store: Pick<LedgerStore, 'expenseReceipt
   const expenseIds = (rows.expenses ?? []).map((e) => e.id);
   const billIds = (rows.bills ?? []).map((b) => b.id);
   if (!isBusinessProfile(organization) || expenseIds.length + billIds.length === 0) return NONE;
-  const kinds = await store.expenseReceipts.kindsOf(organization.id, { expenseIds, billIds });
+  const [kinds, billKinds] = await Promise.all([store.expenseReceipts.kindsOf(organization.id, { expenseIds, billIds }), store.expenseReceipts.billKindsOfExpenses(organization.id, expenseIds)]);
+  // MUT-2069: a bill payment's expense also reads the documents on the bill it paid.
+  const ofBillPaid = new Map<string, BackingReceipt[]>();
+  for (const r of billKinds) ofBillPaid.set(r.expenseId, [...(ofBillPaid.get(r.expenseId) ?? []), { id: r.id, kind: r.kind }]);
   const byExpense = new Map<string, BackingReceipt[]>();
   const byBill = new Map<string, BackingReceipt[]>();
   for (const r of kinds) {
@@ -25,7 +28,7 @@ export async function expenseBackingFor(store: Pick<LedgerStore, 'expenseReceipt
     if (r.billId) byBill.set(r.billId, [...(byBill.get(r.billId) ?? []), { id: r.id, kind: r.kind }]);
   }
   return {
-    expense: (e) => ({ backing: expenseBackingOf(e, byExpense.get(e.id) ?? []) }),
+    expense: (e) => ({ backing: expenseBackingOf(e, byExpense.get(e.id) ?? [], ofBillPaid.get(e.id) ?? []) }),
     bill: (b) => ({ backing: billBackingOf(b, byBill.get(b.id) ?? []) }),
   };
 }

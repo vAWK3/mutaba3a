@@ -7616,6 +7616,8 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort(compareByCreatedAtThenId)
         .map((r) => ({ id: r.id, expenseId: r.expenseId, billId: r.billId ?? null, kind: r.documentKind ?? null }));
     },
+    billKindsOfExpenses: async (organizationId, expenseIds) =>
+      expenseIds.flatMap((expenseId) => this.billReceiptsOfExpense(expenseId).filter((r) => r.organizationId === organizationId).map((r) => ({ expenseId, id: r.id, kind: r.documentKind ?? null }))),
     firstReadyByExpenseIds: async (organizationId, expenseIds) => {
       const wanted = new Set(expenseIds);
       return pickFirstReceipts(
@@ -9763,7 +9765,14 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   private inReceiptFilter(e: ExpenseRecord, filter: ExpenseFilter): boolean {
-    return !filter.withReceipt || this.hasReadyReceipt(e.id);
+    return (!filter.withReceipt || this.hasReadyReceipt(e.id)) && (!filter.withDocument || this.hasReadyReceipt(e.id) || this.billReceiptsOfExpense(e.id).length > 0);
+  }
+
+  /** MUT-2069: the READY live receipts on the bills this expense paid (Prisma: through `billAllocations`), oldest first. */
+  private billReceiptsOfExpense(expenseId: string): ExpenseReceiptRecord[] {
+    const bills = new Set([...this.billAllocMap.values()].filter((a) => a.expenseId === expenseId).map((a) => a.billId));
+    if (bills.size === 0) return [];
+    return [...this.expReceipts.values()].filter((r) => !!r.billId && bills.has(r.billId) && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt).sort(compareByCreatedAtThenId);
   }
 
   /** MUT-464: another category that is the same preset entry as `name`, in either language (Prisma's refusePresetTwin). */
