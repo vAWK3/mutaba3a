@@ -10611,3 +10611,20 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Held answers carry `heldKey` (Issue all, settle batch and payment apply `issues[]`).
 
 **Consequences.** Three nullable columns and one index; one extra read per documents-due list and per Issue all. **Reversible:** the columns can stay; drop the skip and the cancel in the routes. **Migration:** `20261214190000_mut2004_hold_entry`.
+
+---
+
+## ADR-571 (renumber at merge): An Owed may carry the person's VAT split, and the document issued from it follows (MUT-2028, epic MUT-2025; amends ADR-270's "Owed is gross"), 2026-12-14
+
+**Context.** Every Owed was stored OUT_OF_SCOPE, net = gross = typed, and issuing from it sent the amount VAT included. An Owed of $4,250 meant before VAT therefore issued a $4,250 invoice (release QA, portal.issuing.foreign-currency-invoice). Basel, 2026-12-14: an owed amount can be registered with or without VAT.
+
+**Decision.**
+1. `POST /v1/income` (owed) takes `pricesIncludeVat`. On a business profile that charges VAT (a dealer type that isn't exempt: tax identity first, issuer details after, ADR-474), the Owed is STANDARD_RATED at the pack's rate on its posting date. VAT included: gross = typed, net split out with the issuing rounding. Plus VAT: net = typed, VAT = net × rate (half up), gross = net + VAT. Anywhere else, or with nothing sent, the Owed is stored as before. `pricesIncludeVat` on Received is 422 VAT_MODE_ON_RECEIVED.
+2. New nullable column `receivables.pricesIncludeVat`: true or false only on an Owed recorded with a VAT choice, null on every other row. A tax invoice taking the Owed over clears it (both stores). The column is the mark that this VAT is the person's split, not a tax event: the VAT summary leaves such an Owed, and its credits, out of output VAT until its tax invoice.
+3. Issuing from an Owed (`requestFor`, documents due / Issue all / settle-and-issue's owed item): a Plus VAT Owed sends its net (pro rata when partly credited) with VAT on top, so the document's gross equals the Owed's. Every other Owed sends the amount VAT included, as before. An Owed typed VAT included was split with the same rounding, so its document lands on the same net and VAT. A test sweeps the gross values from 0.01 to 50.00 both ways.
+4. `GET /v1/me` profiles: `income.owedVatDefault`. Null means don't ask (personal, exempt, no dealer type). Otherwise it is the profile's last choice (its latest Owed with a choice), and true the first time. That is D2's recommended answer, pending Basel, and lives in one seam: `owedVatDefaultOf`.
+5. Totals keep reading `grossMinor` (`outstandingOf` unchanged). The Owed's answer gains `vat { pricesIncludeVat, rateBasisPoints, net, vat, gross }`. Analytics 2.162.0: `income_recorded.vat_mode`.
+
+**Deviations from the plan.** The column is nullable rather than `@default(true)`, so that it can mark the person's split for the VAT summary (with a default, an Owed typed VAT included could not be told from a payment request's Owed, which posts as ADJUSTMENT with VAT). There is no "last choice" profile pref: the choice is read from the latest Owed (`receivables.lastOwedVatModes`), so nothing new is stored. The Owed edit (`PATCH /v1/income/{id}`) is date-only and gets no VAT field: changing the choice is undo and record again, and a redate keeps the split. Inbox filing records an Owed as before. A VAT included Owed is issued VAT included rather than from its net (same figures, exact).
+
+**Consequences.** Payment-request Owed rows still count in output VAT as before (an existing gap, not changed here). If the VAT rate changes between the Owed's date and the document's date, the document follows its own date and takes the Owed over at its own figures. **Reversible:** stop sending the field; the column can stay.

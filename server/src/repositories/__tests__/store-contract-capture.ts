@@ -239,10 +239,10 @@ export function describeLedgerStoreCaptureContract(name: string, makeStore: () =
       expect(plain.pricesIncludeVat ?? null).toBeNull();
       expect(await store.receivables.lastOwedVatModes([a.id, b.id])).toEqual(new Map());
       const split = { netMinor: 100_00n, vatMinor: 18_00n, grossMinor: 118_00n, vatTreatment: 'STANDARD_RATED' as const, vatRateBasisPoints: 1800 };
-      const plus = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, pricesIncludeVat: false }, at(21));
+      const plus = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, postedAt: at(21), pricesIncludeVat: false }, at(21));
       expect(await store.receivables.getById(a.id, plus.id)).toMatchObject({ ...split, pricesIncludeVat: false });
       expect(await store.receivables.lastOwedVatModes([a.id, b.id])).toEqual(new Map([[a.id, false]]));
-      const included = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, pricesIncludeVat: true }, at(22));
+      const included = await store.receivables.createAdjustment({ ...owed(a.id, c.id, u.id), ...split, postedAt: at(22), pricesIncludeVat: true }, at(22));
       expect(await store.receivables.lastOwedVatModes([a.id])).toEqual(new Map([[a.id, true]]));
       // A voided one no longer counts.
       await store.receivables.softDeleteAdjustment(a.id, included.id, at(23));
