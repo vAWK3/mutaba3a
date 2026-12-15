@@ -9,7 +9,7 @@
   },
   "lead": {
     "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
-    "en": "Record what you owe a vendor, then record each payment and its receipt.",
+    "en": "Record what you owe a supplier, then record each payment and its receipt.",
     "he": "רשמו מה שאתם חייבים לספק, ואז רשמו כל תשלום והקבלה שלו."
   },
   "hero": "guide-bill-hero",
@@ -26,7 +26,7 @@
     {
       "text": {
         "ar": "املأ «المورّد» و«المبلغ» و«تاريخ الاستحقاق»، ثم اضغط «حفظ الفاتورة».",
-        "en": "Fill in Vendor, Amount and Due date, then press Save bill.",
+        "en": "Fill in Supplier, Amount and Due date, then press Save bill.",
         "he": "מלאו «ספק», «סכום» ו«לתשלום עד», ואז לחצו «שמירת חשבון»."
       },
       "scene": "guide-bill-2"

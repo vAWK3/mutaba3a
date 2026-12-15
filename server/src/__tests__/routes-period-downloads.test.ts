@@ -195,7 +195,7 @@ describe('6 + 7. the receipts zip matches the report (MUT-314, AC2)', () => {
     expect(files['receipts/E0001-1.png']).toEqual(PNG);
     expect(files['receipts/E0001-2.pdf']).toEqual(PDF);
     const index = indexOf(files);
-    expect(index[0]).toEqual(['File', 'Ref', 'Date', 'Vendor', 'Currency', 'Amount', 'Status', 'Row id']);
+    expect(index[0]).toEqual(['File', 'Ref', 'Date', 'Supplier', 'Currency', 'Amount', 'Status', 'Row id']);
     expect(index.slice(1)).toEqual([
       ['receipts/E0001-1.png', 'E0001', '2026-10-03', "'=cmd", 'ILS', '12.00', 'ok', a.id],
       ['receipts/E0001-2.pdf', 'E0001', '2026-10-03', "'=cmd", 'ILS', '12.00', 'ok', a.id],
@@ -665,14 +665,14 @@ describe('review fixes (MUT-314)', () => {
     const viewer = await viewerOf(h, link.token);
     const report = await read(await linkMint(h, { viewerToken: viewer, type: 'report', lang: 'en' }));
     const wb = await workbookOf(await streamRequest(h, { ticket: report.ticket, viewerToken: viewer }));
-    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at', 'Receipt time']);
+    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Supplier', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at', 'Receipt time']);
     expect(rowsOf(wb.getWorksheet('Revenue')!)[0]).toEqual(['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged at']);
     const bytes = new Uint8Array(await (await streamRequest(h, { ticket: (await read(await linkMint(h, { viewerToken: viewer, type: 'report' }))).ticket, viewerToken: viewer })).arrayBuffer());
     expect(new TextDecoder().decode(bytes)).not.toContain(a.id);
     const zip = await read(await linkMint(h, { viewerToken: viewer, type: 'receipts', lang: 'en' }));
     const index = indexOf(await zipOf(await streamRequest(h, { ticket: zip.ticket, viewerToken: viewer })));
     expect(index).toEqual([
-      ['File', 'Ref', 'Date', 'Vendor', 'Currency', 'Amount', 'Status'],
+      ['File', 'Ref', 'Date', 'Supplier', 'Currency', 'Amount', 'Status'],
       ['receipts/E0001-1.png', 'E0001', '2026-10-05', '', 'ILS', '12.00', 'ok'],
     ]);
     const owners = await workbookOf(await download(h, p, profileId));

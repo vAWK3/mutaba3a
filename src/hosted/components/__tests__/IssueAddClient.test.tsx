@@ -102,10 +102,10 @@ describe('adding a client while issuing opens the full form (MUT-1967)', () => {
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('issue_client_form_opened', { opened_from: 'new', prefill: 'number' }));
   });
 
-  it('a payment request starts the new client on Person (today’s default)', async () => {
+  it('a transaction invoice starts the new client on Person (today’s default)', async () => {
     const { user } = portal();
     const drawer = await open(user);
-    await user.click(drawer.getByRole('radio', { name: /Payment request/ }));
+    await user.click(drawer.getByRole('radio', { name: /Transaction invoice/ }));
     await user.type(drawer.getByLabelText('Client'), 'Nour Haddad');
     await user.click(await drawer.findByRole('option', { name: /Nour Haddad/ }));
     const view = within(await screen.findByTestId('issue-client-view'));
