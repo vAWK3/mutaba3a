@@ -6737,3 +6737,13 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `incomeViews.test.ts`: layout C chips, legacy Owed/Received to Documents, segment kept in the address.
 - `IncomeDocuments.test.tsx`: To collect / Collected / All from old links, `billing=true` sent, chips instead of words, left line, segment in URL + `money_list_viewed`, buckets on All only + `money_bucket_opened`, empty words, client page, flag off unchanged.
 - QA: `qa/specs/portal/income-documents.spec.ts` (5 features), written, not run (sprint mode).
+- **MUT-2029 (ADR-620).** `expenses/__tests__/backing.test.ts`: each kind's proof and deductibility, no receipt / waived / rejected, a tax invoice alone, several kinds, bills TO_PAY/PARTLY_PAID/PAID with credits, the To review suggestion (business only). `summaries/__tests__/vat-summary.test.ts`: the split adds up to input, unrecorded and sales never count. `routes-bills-business.test.ts`: expense backing and Needs receipt agree, bill states, VAT summary split and rows, To-review `suggest`, personal profile has no backing. `store-contract-document-first.ts`: a tax invoice alone stays on Needs receipt; `kindsOf` (memory + Postgres). Release-QA: none here (MUT-2030 records `portal.expenses.backing-*`).
+
+- **MUT-2035 (ADR-567): business state words.** `BusinessTerms.test.tsx` (business + flag, personal, no flag, ar/he words); `glossary-lint.test.mjs` (overlay holds no replaced word and only dictionary keys); `routes-list-search-filters.test.ts` (`business_terms` in features); qa `portal.business-terms.business-words` (written, not run: sprint mode). Phone: `test/presentation/l10n/business_terms_test.dart`, `test/l10n/glossary_test.dart`.
+
+## Desk books band (MUT-2071)
+- `summaries/__tests__/books-balance.test.ts`: TI only, PR only, PR partly then fully covered, cancelled PR, credits and write-offs, an Owed once, two currencies, VAT blocks.
+- `routes-books-balance.test.ts`: TI + PR, 320s on the PR, receipt on the TI, a period before the documents, VAT lines equal `/v1/summaries/vat`, accountant under the grant, personal 409, exempt dealer.
+- `ClientBooksBalance.test.tsx`: `booksLines`, the band per currency, exempt, flag off and personal client unchanged with no read, We owe strip overdue-only, error leaves it out.
+- Release-QA: `portal.client-books.accountant-terms`, `portal.client-books.receivables-follow-books`.
+

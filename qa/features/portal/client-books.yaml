@@ -126,6 +126,34 @@ features:
     expect:
       - The side pane shows We owe and Overdue per currency, each in its own digits, never summed; the payables are asked with the client's profile header and nothing is written
       - A client the server answers 409 for has no We owe block and no error; the desk rows carry no amounts
+  - id: accountant-terms
+    title: A business client's book reads the accountant's terms, in Arabic and in Hebrew (MUT-2071)
+    tier: secondary
+    tickets: [MUT-2071]
+    paths:
+      - src/hosted/pages/client-books/ClientBooksBalance.tsx
+      - src/hosted/pages/client-books/clientBooksBalanceRules.ts
+      - src/hosted/pages/client-books/ClientPayables.tsx
+      - server/src/summaries/books-balance.ts
+      - server/src/summaries/books-balance-load.ts
+    steps:
+      - Open a business client's book in Arabic
+      - Open it in Hebrew
+      - Without business terms the band is as before
+    expect:
+      - The band reads ذمم مدينة, ذمم دائنة, ضريبة الصفقات, ضريبة المدخلات, right to left, read with the client's profile header
+      - In Hebrew it reads חייבים, זכאים, מע״מ עסקאות, מע״מ תשומות
+      - Without business_terms there is no books band, the We owe strip is unchanged and /v1/summaries/books is never read
+  - id: receivables-follow-books
+    title: 'Receivables follow the books: a transaction invoice shows on its own line (MUT-2071)'
+    tier: secondary
+    tickets: [MUT-2071]
+    steps:
+      - Open a client with one tax invoice and one transaction invoice
+      - Open it at 375 px
+    expect:
+      - Receivables shows only the tax invoice's 1,180.00; Billed without a tax invoice shows the 590.00 on its own line
+      - The band fits at 375 px with no horizontal overflow
   - id: invoices
     title: A client's issued invoices are read in an Invoices part, read-only
     tier: secondary

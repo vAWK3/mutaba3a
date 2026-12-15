@@ -3950,7 +3950,12 @@
         "label": "Totals for {period}",
         "spent": "Spent",
         "received": "Received",
-        "none": "Nothing in this period."
+        "none": "Nothing in this period.",
+        "receivables": "Receivables",
+        "payables": "Payables",
+        "billedWithoutTaxInvoice": "Billed without a tax invoice",
+        "outputVat": "Output VAT",
+        "inputVat": "Input VAT"
       },
       "table": {
         "label": "Entries",

@@ -4039,7 +4039,12 @@
         "label": "סיכום ל-{period}",
         "spent": "הוצאות",
         "received": "התקבל",
-        "none": "אין רשומות בתקופה הזו."
+        "none": "אין רשומות בתקופה הזו.",
+        "receivables": "חייבים",
+        "payables": "זכאים",
+        "billedWithoutTaxInvoice": "חויב ללא חשבונית מס",
+        "outputVat": "מע״מ עסקאות",
+        "inputVat": "מע״מ תשומות"
       },
       "table": {
         "label": "רשומות",

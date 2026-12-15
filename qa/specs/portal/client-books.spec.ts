@@ -258,6 +258,60 @@ test('A firm client\'s We owe is read in the book, per currency, read-only', { t
   });
 });
 
+/** MUT-2071 (epic MUT-2025): a business client with one tax invoice (1,180.00) and one transaction invoice (590.00) open. */
+const BOOKS_CLIENT: StubClient = {
+  ...RANA,
+  payables: [{ currency: 'ILS', outstanding: '234.00', overdue: '0.00' }],
+  books: { currencies: [{ currency: 'ILS', receivables: '1180.00', billedWithoutTaxInvoice: '590.00', payables: '234.00', outputVat: '180.00', inputVat: '34.00', inputVatWithTaxInvoice: '17.00' }] },
+};
+
+test('A business client\'s book reads the accountant\'s terms, in Arabic and in Hebrew', { tag: '@portal.client-books.accountant-terms' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+
+  await step('Open a business client\'s book in Arabic', async () => {
+    await api.open(page, `/client-books/${STUDIO}`, 'ar');
+    const band = page.getByTestId('client-books-balance');
+    for (const word of ['ذمم مدينة', 'ذمم دائنة', 'ضريبة الصفقات', 'ضريبة المدخلات']) await expect(band).toContainText(word);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(api.calls('GET', '/v1/summaries/books').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Open it in Hebrew', async () => {
+    const hebrew = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+    await hebrew.open(page, `/client-books/${STUDIO}`, 'he');
+    const band = page.getByTestId('client-books-balance');
+    for (const word of ['חייבים', 'זכאים', 'מע״מ עסקאות', 'מע״מ תשומות']) await expect(band).toContainText(word);
+  });
+
+  await step('Without business terms the band is as before', async () => {
+    const before = new ClientBooksApi({ clients: [BOOKS_CLIENT] });
+    await before.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByTestId('client-payables')).toContainText('We owe');
+    await expect(page.getByTestId('client-books-balance')).toHaveCount(0);
+    expect(before.calls('GET', '/v1/summaries/books')).toHaveLength(0);
+  });
+});
+
+test('Receivables follow the books: a transaction invoice shows on its own line', { tag: '@portal.client-books.receivables-follow-books' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+
+  await step('Open a client with one tax invoice and one transaction invoice', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const receivables = page.locator('[data-line="receivables"]');
+    await expect(receivables).toContainText('Receivables');
+    await expect(receivables).toContainText('1,180.00');
+    const apart = page.locator('[data-line="billedWithoutTaxInvoice"]');
+    await expect(apart).toContainText('Billed without a tax invoice');
+    await expect(apart).toContainText('590.00');
+  });
+
+  await step('Open it at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    await expect(page.getByTestId('client-books-balance')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Client book books band, 375');
+  });
+});
+
 /** MUT-1451: a client with two dated receipts, one undated and unfiled, one invoice issued here and one elsewhere. */
 const DOC_CLIENT: StubClient = {
   ...RANA,

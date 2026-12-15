@@ -1,14 +1,16 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import { isTaxInvoiceKind } from '../expenses/backing.js';
 import { assertIsoDate, validationError } from '../agreements/compose.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { COUNTED } from '../expenses/approval.js';
 import { daysBetween } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
 import { listAll } from '../repositories/list-all.js';
-import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor } from '../repositories/ports.js';
+import type { ExpenseCursor, LedgerStore } from '../repositories/ports.js';
 import { AmountSchema, CurrencySchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
-import { compareVatRows, pageVatRows, periodClosed, vatBlocks, vatRowsOf, type VatRow, type VatSources } from '../summaries/vat-summary.js';
+import { compareVatRows, pageVatRows, periodClosed, vatBlocks } from '../summaries/vat-summary.js';
+import { vatSourcesOf } from '../summaries/vat-load.js';
+import { booksBalanceOf } from '../summaries/books-balance-load.js';
+import { isBusinessProfile } from '../personal-profile.js';
+import { ApiError } from '../errors.js';
 import { PERSON } from './security.js';
 
 /**
@@ -77,6 +79,28 @@ const VatRowSchema = z
 
 const VatRowsSchema = z.object({ items: z.array(VatRowSchema), nextCursor: z.string().nullable() }).openapi('VatSummaryRows');
 
+/** MUT-2071: a business client's balances as the books read them, per currency (the desk's band). */
+const BooksBalanceBlockSchema = z
+  .object({
+    currency: CurrencySchema,
+    receivables: AmountSchema.openapi({ description: 'What is left on the Owed a tax invoice or tax invoice/receipt bills (after payments, credits and write-offs), dated through `to`. An amount billed only by a transaction invoice is never here.' }),
+    billedWithoutTaxInvoice: AmountSchema.openapi({ description: 'What is left on live transaction invoices that are unpaid or partly paid, dated through `to`: their gross less what their tax invoice/receipts and receipts cover (MUT-662). Leaves once a tax invoice/receipt covers it.' }),
+    payables: AmountSchema.openapi({ description: 'What is left on open bills issued through `to`.' }),
+    outputVat: AmountSchema.openapi({ description: 'The period\'s VAT on sales, as GET /v1/summaries/vat.' }),
+    inputVat: AmountSchema.openapi({ description: 'The period\'s VAT on purchases, as GET /v1/summaries/vat.' }),
+    inputVatWithTaxInvoice: AmountSchema.openapi({ description: 'The part of inputVat with a tax invoice filed (MUT-2029), as GET /v1/summaries/vat.' }),
+  })
+  .openapi('BooksBalanceBlock');
+
+const BooksBalanceSchema = z
+  .object({
+    from: IsoDateSchema,
+    to: IsoDateSchema,
+    vatExempt: z.boolean().openapi({ description: 'The profile is an exempt dealer (issuer details): its VAT lines are not shown.' }),
+    currencies: z.array(BooksBalanceBlockSchema).openapi({ description: 'One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-4).' }),
+  })
+  .openapi('BooksBalance');
+
 const errors = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
 export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
@@ -90,20 +114,7 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return { from, to };
   }
 
-  /** The period's rows on the invoice basis; the stores' filters keep deleted, PENDING and REJECTED rows out. */
-  async function sources(organizationId: string, from: string, to: string): Promise<{ rows: VatRow[]; sources: VatSources }> {
-    const [receivables, credits, bills, expenses] = await Promise.all([
-      listAll((cursor: PageCursor | null) => store.receivables.list(organizationId, { postedFrom: from, postedTo: to }, { limit: 200, cursor })),
-      store.receivables.creditsIn(organizationId, from, to),
-      listAll((cursor: BillCursor | null) => store.bills.list(organizationId, { issuedFrom: from, issuedTo: to }, { limit: 200, cursor })),
-      listAll((cursor: ExpenseCursor | null) => store.expenses.list(organizationId, { from, to, ...COUNTED }, { limit: 200, cursor })),
-    ]);
-    // MUT-2029: which bills and expenses carry a tax invoice, one read for the period.
-    const kinds = await store.expenseReceipts.kindsOf(organizationId, { expenseIds: expenses.map((e) => e.id), billIds: bills.map((b) => b.id) });
-    const taxInvoiceIds = new Set(kinds.filter((k) => isTaxInvoiceKind(k.kind)).flatMap((k) => [k.expenseId, k.billId].filter((id): id is string => id !== null)));
-    const all: VatSources = { receivables, credits, bills, expenses, taxInvoiceIds };
-    return { rows: vatRowsOf(all), sources: all };
-  }
+  const sources = (organizationId: string, from: string, to: string) => vatSourcesOf(store, organizationId, from, to);
 
   app.openapi(
     createRoute({
@@ -180,6 +191,45 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             taxInvoice: r.taxInvoice,
           })),
           nextCursor: page.nextCursor,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/summaries/books',
+      tags: ['Summaries'],
+      summary: 'A business profile\'s balances as the books read them, per currency (MUT-2071)',
+      description:
+        'MUT-2071 (Basel 2026-12-15, option A): Receivables follow the books, from the tax invoice onward; money billed only with a transaction invoice is `billedWithoutTaxInvoice`, never a receivable. Balances are the ledger as it stands now for entries dated through `to`; the VAT lines are the period `from`–`to` of GET /v1/summaries/vat. One block per currency, never summed. Read-only; an accountant reads it under the grant (the desk band). Business profiles only: 409 CONFLICT, details.reason NOT_A_BUSINESS. Since 1.446.0-mut2071.',
+      security: PERSON,
+      middleware: [requireScope('summaries:read'), requireScope('bills:read')] as const,
+      request: { query: VatQuerySchema },
+      responses: { 200: { description: 'The balances', content: { 'application/json': { schema: BooksBalanceSchema } } }, 409: errors('Not a business profile'), 422: errors('Invalid period') },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      if (!isBusinessProfile(organization)) throw new ApiError('CONFLICT', 'Books balances are for business profiles', { reason: 'NOT_A_BUSINESS' });
+      const { from, to } = period(c.req.valid('query'));
+      const [blocks, issuer] = await Promise.all([booksBalanceOf(store, organization.id, from, to), store.issuing.getIssuer(organization.id)]);
+      const money = (currency: string, minor: bigint) => formatMoney({ currency: currency as Currency, minor });
+      return c.json(
+        {
+          from,
+          to,
+          vatExempt: issuer?.dealerType === 'EXEMPT',
+          currencies: blocks.map((b) => ({
+            currency: b.currency as z.infer<typeof CurrencySchema>,
+            receivables: money(b.currency, b.receivablesMinor),
+            billedWithoutTaxInvoice: money(b.currency, b.billedWithoutTaxInvoiceMinor),
+            payables: money(b.currency, b.payablesMinor),
+            outputVat: money(b.currency, b.outputVatMinor),
+            inputVat: money(b.currency, b.inputVatMinor),
+            inputVatWithTaxInvoice: money(b.currency, b.inputVatWithTaxInvoiceMinor),
+          })),
         },
         200,
       );

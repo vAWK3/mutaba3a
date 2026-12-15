@@ -182,6 +182,8 @@ const BILL_OPERATIONS = [
   // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
+  // MUT-2071: the books band reads bills too, so it is session-only.
+  'GET /v1/summaries/books',
 ];
 /** MUT-642: the company/nonprofit lookup — session-only, hosted only. */
 const BUSINESS_LOOKUP_OPERATIONS = ['GET /v1/business-lookup'];

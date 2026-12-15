@@ -48,6 +48,12 @@
 - `GET /v1/expenses?receipt=with` keeps a bill payment's expense whose bill has a READY document; its `backing` reads the bill's documents (`expenseReceipts.billKindsOfExpenses`, `ExpenseFilter.withDocument`).
 - Analytics contract 2.164.0: `money_list_viewed`, `money_bucket_opened`, `bill_suggestion_acted`; `income_view_opened` documents on the phone. API 1.444.0-mut2069.
 - Files: `server/src/issuing/billing-documents.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{issuing,expenses}.ts`, `expenses/{backing,backing-load}.ts`, `schemas.ts`, `app.ts`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`, tests.
+## 2026-12-15 - MUT-2071 (desk): Receivables follow the books; transaction-invoice money apart (ADR-623, epic MUT-2025)
+- Why: Basel's option A (2026-12-15): an accountant's Receivables start at the tax invoice.
+- Server: `GET /v1/summaries/books` (`summaries/books-balance.ts`, `books-balance-load.ts`); the VAT summary's loader moved to `summaries/vat-load.ts` and both read it. API 1.446.0-mut2071.
+- Portal: `ClientBooksBalance` band in the client's book under `business_terms` (business clients); `ClientPayables` `overdueOnly`; keys `hosted.clientBooks.totals.{receivables,payables,billedWithoutTaxInvoice,outputVat,inputVat}` (ar/en/he, accountant register).
+- QA: `qa/features/portal/client-books.yaml` accountant-terms, receivables-follow-books; specs in `qa/specs/portal/client-books.spec.ts` (not run, sprint mode).
+- Found: bug MUT-2076 (a 300's Owed in output VAT).
 
 ## 2026-12-15 - DECISIONS.md cleanup: every ADR states what still holds; generated index; Basel's rulings recorded (ADR-600..618)
 - Why: Basel asked to clean up contradicting ADRs and make sure his decisions are recorded. A full read (ADR-001..566, review page https://claude.ai/artifact/VgasLXcWdMM4q1ufa1Jo2Z) found ~130 ADRs overridden without their Status saying so, duplicate numbers, an index listing 82 of 435 ADRs, ~75 ADRs with no Status line and 20 of his decisions with no ADR. Docs and one script; no app code.
@@ -57,6 +63,18 @@
 - `npm run decisions:index` (`scripts/decisions-index{,-core}.ts`, test `scripts/__tests__/decisions-index.test.ts`) writes the Decision Index from each ADR's heading and Status line; `-- --check` fails on a stale index, a duplicate number or a missing Status.
 - Files: `.claude/DECISIONS.md`, `.claude/SYSTEM_OVERVIEW.md`, `.claude/INFRA.md`, `.claude/PATTERNS.md`, `.claude/TEST_PLAN.md`, `package.json`, `scripts/decisions-index.ts`, `scripts/decisions-index-core.ts`, `scripts/__tests__/decisions-index.test.ts`.
 
+## 2026-12-14 - MUT-2027 (server): business income rows carry their backing document and a derived state (ADR-619, epic MUT-2025)
+- Why: on a business profile every amount should say which document stands behind it and what that makes it (epic MUT-2025). Server only; the words a person reads wait for the glossary (MUT-2026) and the screens for MUT-2030/2034. API 1.441.0-mut2027 (renumber at merge), additive, no migration, no flag.
+- `server/src/income/amount-backing.ts` (pure) + `amount-backing-load.ts` (batched loader); `issuing.linkedDocuments` (memory + Postgres, store guard `read`); `backing` on `/v1/receivables`, `/v1/receivables/{id}`, `/v1/payments`, `/v1/payments/{id}`, `/v1/entries` and `/v1/profile-entries` Owed/Received rows; `IncomeBacking` schema; read-only `npm run report:income-backing -- --org <uuid>`.
+- Personal profiles and Malafat keys: unchanged (no `backing` key).
+- Files: `server/src/income/{amount-backing,amount-backing-load}.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{receivables,payments,entries,profile-entries}.ts`, `entries/feed-page.ts`, `schemas.ts`, `scripts/report-income-backing.ts`, `app.ts`, `package.json`, openapi, `src/hosted/api/schema.d.ts`, tests.
+## 2026-12-14 - MUT-2029 (server): business expenses and bills carry their supplier documents; deductible VAT only from a tax invoice (ADR-620, epic MUT-2025)
+- Why: on a business profile the supplier's document should set To pay or Paid, and only a tax invoice makes VAT deductible (epic MUT-2025). Server only; words wait for MUT-2026, screens for MUT-2030/2034. API 1.442.0-mut2029 (renumber at merge), additive, no migration, no flag.
+- `server/src/expenses/backing.ts` (pure: `expenseBackingOf`, `billBackingOf`, `reviewSuggestionOf`, `isProofKind`, `isTaxInvoiceKind`, `NON_PROOF_KINDS`, `TAX_INVOICE_PROVES_PAYMENT`) + `backing-load.ts`; store read `expenseReceipts.kindsOf` (memory + Postgres, guard `read: expenses`); Needs receipt SQL and the memory store read `NON_PROOF_KINDS`.
+- `backing` on `/v1/expenses`, `/v1/expenses/{id}`, Needs receipt, the entries feeds, `/v1/bills`, `/v1/bills/{id}`; `/v1/summaries/vat` gains `inputVatWithTaxInvoice` / `inputVatWithoutTaxInvoice`, its rows `taxInvoice`; To-review receipts gain `suggest` (business only).
+- Behaviour change (recommended answer, pending Basel): an expense whose only document is a supplier tax invoice now stays on Needs receipt (a tax invoice is not proof of payment). One constant flips it.
+- Tech debt: MUT-2040 (Books check proof kinds differ on OTHER and unread).
+- Files: `server/src/expenses/{backing,backing-load}.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `routes/{expenses,needs-receipt,bills,receipts,vat-summary}.ts`, `summaries/vat-summary.ts`, `entries/feed-page.ts`, `schemas.ts`, `app.ts`, openapi, `src/hosted/api/schema.d.ts`, tests.
 ## 2026-12-15 - MUT-2035 / MUT-2036 (epic MUT-2025): business state words behind `business_terms`; "Document" for a scan of unknown kind
 - Why: Basel, 2026-12-15: the next release ships with all business terms on, because pilot users and the accountant found the wording confusing. Business profiles read To collect / Collected / Partly collected and To pay / Paid / Partly paid (glossary S6, S8); personal profiles keep today's words (MUT-2031).
 - Flag `BUSINESS_TERMS` (Terraform `business_terms`, default false; local dev and QA on): `/v1/me` names `business_terms`. Tests in `routes-list-search-filters.test.ts`; before-release.md has the line; `.env.next-release-flags` loads it for QA.

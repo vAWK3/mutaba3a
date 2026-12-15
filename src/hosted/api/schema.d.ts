@@ -39671,6 +39671,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/summaries/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A business profile's balances as the books read them, per currency (MUT-2071)
+         * @description MUT-2071 (Basel 2026-12-15, option A): Receivables follow the books, from the tax invoice onward; money billed only with a transaction invoice is `billedWithoutTaxInvoice`, never a receivable. Balances are the ledger as it stands now for entries dated through `to`; the VAT lines are the period `from`–`to` of GET /v1/summaries/vat. One block per currency, never summed. Read-only; an accountant reads it under the grant (the desk band). Business profiles only: 409 CONFLICT, details.reason NOT_A_BUSINESS. Since 1.446.0-mut2071.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description First day of the period, inclusive */
+                    from: string;
+                    /** @description Last day of the period, inclusive; at most 366 days after from */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The balances */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksBalance"];
+                    };
+                };
+                /** @description Not a business profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipts/uploads": {
         parameters: {
             query?: never;
@@ -74566,6 +74628,31 @@ export interface components {
             projectId: string | null;
             /** @description MUT-2029: an input row whose bill or expense has a tax invoice filed to it; false on every other row. Since 1.440.0-mut2029. */
             taxInvoice: boolean;
+        };
+        BooksBalance: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            /** @description The profile is an exempt dealer (issuer details): its VAT lines are not shown. */
+            vatExempt: boolean;
+            /** @description One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-4). */
+            currencies: components["schemas"]["BooksBalanceBlock"][];
+        };
+        BooksBalanceBlock: {
+            currency: components["schemas"]["Currency"];
+            /** @description What is left on the Owed a tax invoice or tax invoice/receipt bills (after payments, credits and write-offs), dated through `to`. An amount billed only by a transaction invoice is never here. */
+            receivables: string;
+            /** @description What is left on live transaction invoices that are unpaid or partly paid, dated through `to`: their gross less what their tax invoice/receipts and receipts cover (MUT-662). Leaves once a tax invoice/receipt covers it. */
+            billedWithoutTaxInvoice: string;
+            /** @description What is left on open bills issued through `to`. */
+            payables: string;
+            /** @description The period's VAT on sales, as GET /v1/summaries/vat. */
+            outputVat: string;
+            /** @description The period's VAT on purchases, as GET /v1/summaries/vat. */
+            inputVat: string;
+            /** @description The part of inputVat with a tax invoice filed (MUT-2029), as GET /v1/summaries/vat. */
+            inputVatWithTaxInvoice: string;
         };
         CreateLibraryReceiptUploadRequest: {
             filename: string;

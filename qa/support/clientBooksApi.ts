@@ -110,6 +110,8 @@ export interface StubClient {
   canWrite?: boolean;
   /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
   payables?: { currency: string; outstanding: string; overdue: string }[];
+  /** MUT-2071: the books band as GET /v1/summaries/books answers (`business_terms` on); absent = 409 (not a business). */
+  books?: { vatExempt?: boolean; currencies: { currency: string; receivables: string; billedWithoutTaxInvoice: string; payables: string; outputVat: string; inputVat: string; inputVatWithTaxInvoice: string }[] };
   /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
   customerId?: string | null;
   officeOwed?: { currency: string; balance: string }[] | null;
@@ -282,7 +284,7 @@ export class ClientBooksApi {
     return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
   }
 
-  private me(language: 'en' | 'ar') {
+  private me(language: 'en' | 'ar' | 'he') {
     const plan = { state: this.planActive ? 'ACTIVE' : 'NONE', source: this.planActive ? 'STRIPE' : null, until: null, cancelAtPeriodEnd: false };
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
@@ -325,12 +327,12 @@ export class ClientBooksApi {
     return { profileId: c.profileId, name: c.name, ownerName: c.ownerName, sharedSince: ago(25), profileType: 'business', status: c.status, endedReason: ended ? 'revoked' : null, endedAt: ended ? ago(5) : null, ...(c.canWrite === undefined ? {} : { canWrite: c.canWrite }) };
   }
 
-  async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en') {
     await page.context().route(`${STORAGE}/**`, (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: PNG_1PX }));
     return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: this.signedIn ? 'remote' : null, handle: (route, request, url) => this.handle(route, request, url, language) });
   }
 
-  private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar'): Promise<boolean> {
+  private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar' | 'he'): Promise<boolean> {
     const method = request.method();
     const path = url.pathname;
     let body: Record<string, unknown> | null = null;
@@ -347,7 +349,7 @@ export class ClientBooksApi {
     return true;
   }
 
-  private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar') {
+  private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar' | 'he') {
     const key = `${method} ${path}`;
     if (key !== 'GET /v1/me') {
       const extended = this.options.extend?.(method, path, url, body);
@@ -457,6 +459,12 @@ export class ClientBooksApi {
       if (!client?.payables) return error(409, 'CONFLICT');
       const zero = (currency: string) => (currency === 'JOD' ? '0.000' : '0.00');
       return json({ asOf: thisMonthDay(28), currencies: client.payables.map((b) => ({ ...b, openBills: 1, overdueBills: b.overdue === zero(b.currency) ? 0 : 1, aging: { notDue: zero(b.currency), days1To30: b.overdue, days31To60: zero(b.currency), days60Plus: zero(b.currency) } })) });
+    }
+    // MUT-2071: a business client's books band, read through that client's profile; 409 where it is not a business
+    if (method === 'GET' && path === '/v1/summaries/books' && headers['x-mutaba3a-profile'] !== OFFICE_A) {
+      const client = this.clients.find((c) => c.profileId === headers['x-mutaba3a-profile']);
+      if (!client?.books) return error(409, 'CONFLICT');
+      return json({ from: thisMonthDay(1), to: thisMonthDay(28), vatExempt: client.books.vatExempt ?? false, currencies: client.books.currencies });
     }
     if (method === 'DELETE' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);

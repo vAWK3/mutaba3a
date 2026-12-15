@@ -56,6 +56,22 @@ export function useClientTotals(profileId: string, period: Period) {
   });
 }
 
+/**
+ * MUT-2071: a business client's Receivables, Payables, Billed without a tax invoice and the period's VAT, per currency
+ * (`/v1/summaries/books`, whole months). Only asked for where the band shows it (`business_terms`, a business client).
+ */
+export function useClientBooksBalance(profileId: string, period: Period, enabled: boolean) {
+  const from = firstDay(period.from);
+  const to = lastDay(period.to);
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBooks', 'books', from, to),
+    queryFn: ({ signal }) => api.booksBalance(profileId, { from, to }, signal),
+    enabled,
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
 /** Category names (archived too), in the portal's language, for the table's Category column. */
 export function useClientCategories(profileId: string) {
   const { language } = useLanguage();

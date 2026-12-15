@@ -1496,6 +1496,8 @@ export const api = {
   monthClose: (profileId: string, signal?: AbortSignal) => request<Schemas['MonthClose']>('GET', '/v1/close', { profileId, signal }),
   /** MUT-313: the VAT summary for the accountant, per currency, for one period (D9, invoice basis). */
   vatSummary: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['VatSummary']>('GET', '/v1/summaries/vat', { profileId, query, signal }),
+  // MUT-2071: a business profile's balances as the books read them (the desk band).
+  booksBalance: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['BooksBalance']>('GET', '/v1/summaries/books', { profileId, query, signal }),
   /** MUT-313: the rows behind one side of the summary, in one currency, newest first. */
   vatSummaryRows: (profileId: string, query: { from: string; to: string; currency: Schemas['Currency']; side: 'output' | 'input' | 'unrecorded'; cursor?: string }, signal?: AbortSignal) =>
     request<Schemas['VatSummaryRows']>('GET', '/v1/summaries/vat/rows', { profileId, query, signal }),
