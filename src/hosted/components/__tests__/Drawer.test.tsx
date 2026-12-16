@@ -42,9 +42,10 @@ describe('hosted Drawer', () => {
     // MUT-628: the save confirmation is a full-screen modal over the drawer, not a drawer.
     // MUT-1615: the letterhead preview opens full screen on a phone, a view of the page, not a drawer.
     // MUT-1868: the rate override is a popover under its button on the issue drawer, not a drawer.
+    // MUT-2084: the notification bell's list is a popover under the bell (a sheet on a phone), like the profile chip's, not a drawer.
     // MUT-1728: ClientBookBand only asks whether a dialog is open (document.querySelector('[role="dialog"]')); reading one is not building one.
     const QUERY_READS = /querySelector(?:All)?\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`)\s*\)/g;
-    const own = files('src/hosted').filter((path) => !path.endsWith('PartnerQrOverlay.tsx') && !path.endsWith('SaveMoment.tsx') && !path.endsWith('ProfileSheet.tsx') && !path.endsWith('LetterheadPreview.tsx') && !path.endsWith('RateOverridePopover.tsx') && /role=["']dialog["']|aria-modal/.test(readFileSync(path, 'utf8').replace(QUERY_READS, '')));
+    const own = files('src/hosted').filter((path) => !path.endsWith('PartnerQrOverlay.tsx') && !path.endsWith('SaveMoment.tsx') && !path.endsWith('ProfileSheet.tsx') && !path.endsWith('NotificationBell.tsx') && !path.endsWith('LetterheadPreview.tsx') && !path.endsWith('RateOverridePopover.tsx') && /role=["']dialog["']|aria-modal/.test(readFileSync(path, 'utf8').replace(QUERY_READS, '')));
     expect(own).toEqual([]);
     expect(readFileSync('src/hosted/components/Drawer.tsx', 'utf8')).toMatch(/from '\.\.\/\.\.\/components\/ui\/drawer\/DrawerFrame'/);
   });
