@@ -347,6 +347,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-chrome { position: fixed; inset: 0; z-index: 15; pointer-events: none; view-transition-name: hp-chrome; }
 /* The glass itself takes the click too, so a press in the pill's padding never lands on the page beneath */
 .hp-chrome a, .hp-chrome .hp-glass { pointer-events: auto; }
+/* A sheet layer (the chip's sheet, the ✦ menu, the bell's list) takes every press, its buttons and its scrim too; links alone were not enough: the ✦ menu's Add tiles are buttons */
+.hp-chrome .hp-sheet-layer { pointer-events: auto; }
 /* The fade where content meets the chrome: the document scrolls, so a band, not a mask (eng S1: the page's --bg). */
 .hp-fade { position: absolute; inset-inline: 0; pointer-events: none; }
 .hp-fade-top { top: 0; height: var(--hp-chrome-top); background: linear-gradient(to bottom, var(--bg), transparent); }
@@ -482,8 +484,6 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 @keyframes hp-bell-dot-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hp-bell-dot-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hp-bell-dot-in, .hp-bell-dot-out { animation: none; } .hp-bell-dot-out { display: none; } }
-/* The chrome passes presses through; the list and its scrim take them */
-.hp-chrome .hp-bell-layer { pointer-events: auto; }
 .hp-bell-panel {
   position: absolute;
   inset-block-start: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
