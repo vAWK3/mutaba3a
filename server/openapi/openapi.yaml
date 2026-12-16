@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.456.0-mut1647
+  version: 1.457.0-mut1883
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write, people:read, people:write, business:read, business:write.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1337,6 +1337,7 @@ components:
                 - SETUP_LINK_UNUSABLE
                 - GONE_USE_PROJECTS
                 - ADDRESS_NOT_ACCEPTING
+                - GONE
                 - VALIDATION_FAILED
                 - NOT_AVAILABLE
                 - PRODUCT_NEWS_INCOMPLETE
@@ -6625,7 +6626,6 @@ components:
         - summaries:read
         - audit:read
         - expenses:read
-        - firm:write
         - people:read
         - people:write
         - business:read
@@ -6774,165 +6774,6 @@ components:
           description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
       required:
         - jwk
-    BrandPackResponse:
-      type: object
-      properties:
-        applied:
-          type: boolean
-          description: false when the push was not newer than the kept pack (nothing changed)
-        fields:
-          type: array
-          items:
-            type: string
-          description: What changed
-      required:
-        - applied
-        - fields
-    BrandPackRequest:
-      type: object
-      properties:
-        version:
-          type: string
-          format: date-time
-          description: "Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)"
-        firmName:
-          type: string
-          minLength: 1
-          maxLength: 200
-        address:
-          type: string
-          nullable: true
-          maxLength: 300
-        locales:
-          type: object
-          properties:
-            ar:
-              type: object
-              properties:
-                firmName:
-                  type: string
-                  nullable: true
-                  maxLength: 200
-                address:
-                  type: string
-                  nullable: true
-                  maxLength: 300
-            he:
-              type: object
-              properties:
-                firmName:
-                  type: string
-                  nullable: true
-                  maxLength: 200
-                address:
-                  type: string
-                  nullable: true
-                  maxLength: 300
-            en:
-              type: object
-              properties:
-                firmName:
-                  type: string
-                  nullable: true
-                  maxLength: 200
-                address:
-                  type: string
-                  nullable: true
-                  maxLength: 300
-          description: The name and address per document language; a language left out prints the defaults
-        phone:
-          type: string
-          nullable: true
-          maxLength: 40
-        email:
-          type: string
-          nullable: true
-          maxLength: 254
-          format: email
-        website:
-          type: string
-          nullable: true
-          maxLength: 200
-        logo:
-          type: object
-          nullable: true
-          properties:
-            png:
-              type: string
-              maxLength: 1000000
-              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
-            sha256:
-              type: string
-              pattern: ^[0-9a-f]{64}$
-              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
-          required:
-            - png
-            - sha256
-          description: "Absent or null: no logo"
-        signature:
-          type: object
-          nullable: true
-          properties:
-            png:
-              type: string
-              maxLength: 1000000
-              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
-            sha256:
-              type: string
-              pattern: ^[0-9a-f]{64}$
-              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
-            signatoryName:
-              type: string
-              nullable: true
-              maxLength: 120
-          required:
-            - png
-            - sha256
-          description: "Only when Malafat has the signature on; absent or null: none"
-        stamp:
-          type: object
-          nullable: true
-          properties:
-            png:
-              type: string
-              maxLength: 1000000
-              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
-            sha256:
-              type: string
-              pattern: ^[0-9a-f]{64}$
-              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
-          required:
-            - png
-            - sha256
-        disclaimer:
-          type: string
-          nullable: true
-          maxLength: 5000
-          description: Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)
-        letterheadStyle:
-          type: string
-          nullable: true
-          maxLength: 32
-          description: classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own
-        links:
-          type: object
-          properties:
-            brand:
-              type: string
-              maxLength: 500
-              format: uri
-            invoicing:
-              type: string
-              maxLength: 500
-              format: uri
-          required:
-            - brand
-            - invoicing
-          description: https templates with `{tab}` and `{field}`, for "Fix in Malafat"
-      required:
-        - version
-        - firmName
-        - links
     DisconnectIntegrationResponse:
       type: object
       properties:
@@ -18896,28 +18737,36 @@ components:
           enum:
             - firmName
             - address
+            - contact
             - vatId
             - dealerType
             - numbering
             - footer
             - taxIdentity
-          description: "MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`."
+          description: "MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = none of phone, email and website is set (one is required to issue)."
         source:
           type: string
           enum:
             - brand
             - invoicing
-          description: brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
+          description: brand = the business’s branding (edited in MTB3A since MUT-1883); invoicing = Malafat’s invoicing section
         required:
           type: boolean
           description: false for what does not stop issuing (a footer too long to print)
+        fixIn:
+          type: string
+          enum:
+            - MTB3A
+            - MALAFAT
+          description: "MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity) or Malafat (its invoicing items: vatId, dealerType, numbering). Show the MTB3A label for MTB3A."
         fixUrl:
           type: string
-          description: Malafat’s page for it; for a Partner only, when Malafat sent its link templates
+          description: "Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, while Malafat’s link templates are kept."
       required:
         - item
         - source
         - required
+        - fixIn
     IssuingIdentity:
       type: object
       properties:
@@ -31124,6 +30973,8 @@ components:
             withholdingFileNumber:
               type: string
               nullable: true
+            brand:
+              $ref: "#/components/schemas/PartnerBrand"
           required:
             - profileId
             - version
@@ -31132,7 +30983,234 @@ components:
             - companyNumber
             - vatFileNumber
             - withholdingFileNumber
+            - brand
       description: "A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
+    PartnerBrand:
+      type: object
+      properties:
+        contacts:
+          $ref: "#/components/schemas/BrandContacts"
+        letterhead:
+          $ref: "#/components/schemas/BrandLetterhead"
+        brandColor:
+          type: string
+          nullable: true
+        documentLanguages:
+          type: array
+          items:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+        locales:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessBrandLocale"
+        socialLinks:
+          $ref: "#/components/schemas/BrandSocialLinks"
+        replyToEmail:
+          type: string
+          nullable: true
+        disclaimer:
+          type: string
+          nullable: true
+        pageLayout:
+          $ref: "#/components/schemas/BrandPageLayout"
+        images:
+          type: object
+          properties:
+            logo:
+              $ref: "#/components/schemas/BrandImageRef"
+            signature:
+              $ref: "#/components/schemas/BrandImageRef"
+            stamp:
+              $ref: "#/components/schemas/BrandImageRef"
+          required:
+            - logo
+            - signature
+            - stamp
+      required:
+        - contacts
+        - letterhead
+        - brandColor
+        - documentLanguages
+        - locales
+        - socialLinks
+        - replyToEmail
+        - disclaimer
+        - pageLayout
+        - images
+      description: "MUT-1883 (ADR-542): the business’s branding. Since 1.457.0-mut1883."
+    BrandContacts:
+      type: object
+      properties:
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        website:
+          type: string
+          nullable: true
+      required:
+        - phone
+        - email
+        - website
+      description: "The issuer details’ contacts (PUT /v1/issuer sets them). D4: one is required to issue."
+    BrandLetterhead:
+      type: object
+      nullable: true
+      properties:
+        documentStyle:
+          type: string
+          enum:
+            - PROFESSIONAL
+            - MODERN
+            - MINIMAL
+        ink:
+          type: string
+          enum:
+            - BLACK
+            - BLUE
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+        signerName:
+          type: string
+          nullable: true
+        signLine:
+          type: boolean
+        footerNote:
+          type: string
+          nullable: true
+      required:
+        - documentStyle
+        - ink
+        - accent
+        - signerName
+        - signLine
+        - footerNote
+      description: The issuer details’ letterhead (PUT /v1/issuer/defaults sets it).
+    BusinessBrandLocale:
+      type: object
+      properties:
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        firmName:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        tagline:
+          type: string
+          nullable: true
+      required:
+        - locale
+        - firmName
+        - address
+        - tagline
+    BrandSocialLinks:
+      type: object
+      properties:
+        linkedin:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        facebook:
+          type: string
+          nullable: true
+        x:
+          type: string
+          nullable: true
+      required:
+        - linkedin
+        - instagram
+        - facebook
+        - x
+      description: https links, or null. MUT-1883 (ADR-542). Since 1.457.0-mut1883.
+    BrandPageLayout:
+      type: object
+      properties:
+        pageSize:
+          type: string
+          enum:
+            - A4
+            - LETTER
+        marginTop:
+          type: number
+          description: cm
+        marginBottom:
+          type: number
+          description: cm
+        marginLeft:
+          type: number
+          description: cm
+        marginRight:
+          type: number
+          description: cm
+        bodyFont:
+          type: string
+        headingFont:
+          type: string
+        baseFontSize:
+          type: number
+          description: pt
+        lineHeight:
+          type: number
+        headingScale:
+          type: string
+          enum:
+            - COMPACT
+            - STANDARD
+            - FORMAL
+      required:
+        - pageSize
+        - marginTop
+        - marginBottom
+        - marginLeft
+        - marginRight
+        - bodyFont
+        - headingFont
+        - baseFontSize
+        - lineHeight
+        - headingScale
+      description: "D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+    BrandImageRef:
+      type: object
+      nullable: true
+      properties:
+        sha256:
+          type: string
+          description: "Hex SHA-256 of the image: re-fetch only when it changes."
+        contentType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+        url:
+          type: string
+          description: The image route on this server (GET, the same credentials and `business:read` as the business identity read).
+      required:
+        - sha256
+        - contentType
+        - url
     PartnerBusinessIdentityWritten:
       allOf:
         - $ref: "#/components/schemas/PartnerBusinessIdentity"
@@ -39715,6 +39793,286 @@ components:
         - remindedAt
         - sent
       description: MUT-1853 (ADR-541). Since 1.419.0-mut1853.
+    BusinessBrand:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: Send it as If-Match on PUT /v1/business-brand. 0 until the first save.
+        identity:
+          type: object
+          properties:
+            legalName:
+              type: string
+              nullable: true
+            tradeName:
+              type: string
+              nullable: true
+            businessType:
+              $ref: "#/components/schemas/BusinessType"
+            number:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - companyNumber
+                    - vatFileNumber
+                    - idNumber
+                last4:
+                  type: string
+              required:
+                - kind
+                - last4
+            address:
+              type: object
+              nullable: true
+              properties:
+                line1:
+                  type: string
+                city:
+                  type: string
+              required:
+                - line1
+                - city
+          required:
+            - legalName
+            - tradeName
+            - businessType
+            - number
+            - address
+          description: "Business details (ADR-554), read-only here: edited on the profile’s Business details page."
+        contacts:
+          $ref: "#/components/schemas/BrandContacts"
+        images:
+          type: object
+          properties:
+            logo:
+              type: boolean
+            signature:
+              type: boolean
+            stamp:
+              type: boolean
+          required:
+            - logo
+            - signature
+            - stamp
+          description: Which images are set (PUT /v1/issuer/logo, /signature, /stamp).
+        letterhead:
+          allOf:
+            - $ref: "#/components/schemas/BrandLetterhead"
+            - description: Null until the business details are saved.
+        brandColor:
+          type: string
+          nullable: true
+          description: "`#rrggbb`; null = the letterhead’s accent."
+        documentLanguages:
+          type: array
+          items:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+          description: The languages documents are issued in; before the first save, the default document language (else ar).
+        locales:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessBrandLocale"
+          description: The name, address and tagline per language.
+        socialLinks:
+          $ref: "#/components/schemas/BrandSocialLinks"
+        replyToEmail:
+          type: string
+          nullable: true
+          description: Where replies to the business’s mail go.
+        disclaimer:
+          type: string
+          nullable: true
+          description: At most 5000 characters.
+        pageLayout:
+          $ref: "#/components/schemas/BrandPageLayout"
+        issuerVersion:
+          type: integer
+          nullable: true
+          description: The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist.
+        importPending:
+          type: boolean
+          description: "A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes)."
+        tiers:
+          $ref: "#/components/schemas/BusinessBrandTiers"
+      required:
+        - profileId
+        - version
+        - identity
+        - contacts
+        - images
+        - letterhead
+        - brandColor
+        - documentLanguages
+        - locales
+        - socialLinks
+        - replyToEmail
+        - disclaimer
+        - pageLayout
+        - issuerVersion
+        - importPending
+        - tiers
+      description: "The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+    BusinessBrandTiers:
+      type: object
+      properties:
+        essential:
+          type: array
+          items:
+            type: string
+            enum:
+              - legalName
+              - businessType
+              - number
+              - address
+              - contact
+          description: Required to issue, still missing, in order. `contact` = none of phone, email, website.
+        recommended:
+          type: array
+          items:
+            type: string
+            enum:
+              - logo
+              - brandColor
+              - languages
+              - signature
+              - stamp
+              - letterhead
+          description: "Recommended, still missing, in order: logo, brandColor, languages (name and address in each document language), signature (image and signer), stamp, letterhead (style chosen)."
+        next:
+          type: string
+          nullable: true
+          enum:
+            - logo
+            - brandColor
+            - languages
+            - signature
+            - stamp
+            - letterhead
+            - null
+          description: "The one suggestion to show: the first recommended item missing."
+      required:
+        - essential
+        - recommended
+        - next
+    UpdateBusinessBrandRequest:
+      type: object
+      properties:
+        brandColor:
+          type: string
+          nullable: true
+          pattern: ^#[0-9a-fA-F]{6}$
+        documentLanguages:
+          type: array
+          items:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+          minItems: 1
+        locales:
+          type: object
+          properties:
+            ar:
+              type: object
+              nullable: true
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+                tagline:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+              additionalProperties: false
+            he:
+              type: object
+              nullable: true
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+                tagline:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+              additionalProperties: false
+            en:
+              type: object
+              nullable: true
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+                tagline:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+              additionalProperties: false
+          additionalProperties: false
+          description: "Per language: a field left out keeps its value, null clears it; the language as null removes all three."
+        socialLinks:
+          type: object
+          properties:
+            linkedin:
+              type: string
+              nullable: true
+              maxLength: 500
+              format: uri
+            instagram:
+              type: string
+              nullable: true
+              maxLength: 500
+              format: uri
+            facebook:
+              type: string
+              nullable: true
+              maxLength: 500
+              format: uri
+            x:
+              type: string
+              nullable: true
+              maxLength: 500
+              format: uri
+          additionalProperties: false
+        replyToEmail:
+          type: string
+          nullable: true
+          maxLength: 254
+          format: email
+        disclaimer:
+          type: string
+          nullable: true
+          maxLength: 5000
+      additionalProperties: false
+      description: A field left out keeps its value; null clears it. `pageLayout` is not taken (D3). MUT-1883 (ADR-542). Since 1.457.0-mut1883.
     ClientNumbering:
       type: object
       properties:
@@ -48403,23 +48761,11 @@ paths:
     put:
       tags:
         - Integration
-      summary: Push the firm’s brand pack from Malafat (MUT-1740)
-      description: "ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740."
+      summary: "Retired: Malafat’s brand-pack push (MUT-1883)"
+      description: "MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740."
       security:
         - apiKey: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BrandPackRequest"
       responses:
-        "200":
-          description: Kept
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BrandPackResponse"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -48432,14 +48778,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: This organization is not connected to Malafat
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field)
+        "410":
+          description: GONE, details.reason BRAND_PACK_RETIRED
           content:
             application/json:
               schema:
@@ -72261,7 +72601,7 @@ paths:
       tags:
         - Partner apps
       summary: A connected profile’s business identity (MUT-1970, ADR-557)
-      description: "The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
+      description: "The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, the full address, and (MUT-1883) the `brand` block: contacts, letterhead, colour, document languages and their names, social links, reply-to, disclaimer, page layout and the images (each `sha256`, `contentType` and `url`). Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off."
       security:
         - serviceToken: []
         - apiKey: []
@@ -72382,6 +72722,76 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/business-identity/images/{slot}:
+    get:
+      tags:
+        - Partner apps
+      summary: A connected profile’s logo, signature or stamp (MUT-1883)
+      description: "The image the business identity’s `brand.images[slot]` names (its `url`): what the next document prints. The same credentials and scope (`business:read`) as the business identity read, on a profile connected to this app (anything else is 404); 404 when the slot is empty. Compare `sha256` before fetching again. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.457.0-mut1883."
+      security:
+        - serviceToken: []
+        - apiKey: []
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - logo
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE (business:read)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such image, not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -82393,6 +82803,79 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: CONFLICT, details.reason NOTHING_MISSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-brand:
+    get:
+      tags:
+        - Issuing
+      summary: The business profile as one record (MUT-1883)
+      description: "Business details (read-only here), the contacts, the images, the letterhead and the brand (colour, document languages with the name, address and tagline per language, social links, reply-to, disclaimer, page layout), with `tiers`: what is still missing to issue (essential) and what is recommended, and the one `next` suggestion. On a business profile only (404 otherwise). Since 1.457.0-mut1883."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The business profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessBrand"
+        "403":
+          description: INSUFFICIENT_SCOPE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a business profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Issuing
+      summary: Change the business profile’s brand (MUT-1883)
+      description: "A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBusinessBrandRequest"
+      responses:
+        "200":
+          description: Saved; the whole record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessBrand"
+        "403":
+          description: READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a business profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: VERSION_MISMATCH (details.currentVersion), BRAND_IMPORT_PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: If-Match, or a field (details.field)"
           content:
             application/json:
               schema:
