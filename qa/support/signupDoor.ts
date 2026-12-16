@@ -32,11 +32,11 @@ const PLANS_PATH = '/v1/plans';
 const CHOOSE_PATH = '/choose-plan';
 const LAUNCH_ENDS_AT = '2027-02-21T21:59:00.000Z';
 
-const LIMITS = { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0, employees: 1_000_000 };
+const LIMITS = { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0, employees: 1_000_000 };
 /** The catalog's amounts as `billing:plans` makes them (ADR-288): a year is ten months. */
 const MONTHLY = { solo: { ILS: 3900, USD: 1200 }, business: { ILS: 8900, USD: 2700 }, firm: { ILS: 24900, USD: 7500 } } as const;
 const PLAN_LIMITS = {
-  starter: { ...LIMITS, businesses: 1, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100 },
+  starter: { ...LIMITS, businesses: 1, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 18, aiReadsPerWeek: 3, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100 },
   solo: LIMITS,
   business: { ...LIMITS, businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 },
   firm: { ...LIMITS, businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, members: 5 },

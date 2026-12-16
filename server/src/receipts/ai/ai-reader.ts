@@ -7,6 +7,7 @@ import { fillAbsent } from '../extract/merge.js';
 import type { OcrClient } from '../ocr-client.js';
 import type { ReadDispatcher } from '../reading/dispatcher.js';
 import type { ReadJobStatus, SweepSummary } from '../reading/reader.js';
+import type { AiLimitEvents } from './limit-reached.js';
 import { aiContentOf, createAiReadPhase, endedOf, type AiEnded, type AiEndOutcome, type AiEndResult, type AiReadPort } from './ai-phase.js';
 import { meterAiCategory } from './meter.js';
 import { AI_MAX_CATEGORIES, AI_MAX_RECEIPT_TEXT, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type ReceiptAiModel } from './model.js';
@@ -67,6 +68,8 @@ export interface ReceiptAiReaderOptions {
   /** RECEIPT_AI. */
   flagOn: boolean;
   events?: ReceiptAiEvents;
+  /** MUT-1647: where `ai_read_limit_reached` goes (once per payer per window). */
+  limitEvents?: AiLimitEvents;
   /** Tests only; RECEIPT_AI_RECHECK_THRESHOLD otherwise. */
   threshold?: number;
 }
@@ -154,6 +157,7 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
     releaseAiRead: (id) => receipts.releaseAiRead(id),
     endAiRead,
     listAiPendingForSweep: (at, limit) => receipts.listAiPendingForSweep(at, limit),
+    marksLimit: true,
   };
 
   function eventOf(ended: AiEnded): ReceiptAiReadEvent {
@@ -161,7 +165,7 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
     return { outcome, reason: outcome === 'done' ? null : (ended.code ?? null), model: ended.model ?? null, filled_count: ended.filled ?? 0, recheck: ended.recheck ?? null };
   }
 
-  const phase = createAiReadPhase({ store, dispatcher: options.dispatcher, logger, now, model, flagOn, port, onEnded: (ended) => events.receiptAiRead(eventOf(ended)) });
+  const phase = createAiReadPhase({ store, dispatcher: options.dispatcher, logger, now, model, flagOn, port, onEnded: (ended) => events.receiptAiRead(eventOf(ended)), ...(options.limitEvents ? { limitEvents: options.limitEvents } : {}) });
 
   async function requestAiReads(receiptIds: readonly string[], at: Date): Promise<string[]> {
     const taken: string[] = [];

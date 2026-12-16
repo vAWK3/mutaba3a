@@ -731,3 +731,44 @@ test('Add cheque details on an older expense paid by cheque saves the cheque aga
   expect(post?.body).toMatchObject({ expenseId: id, number: '4820', bankCode: '12' });
   expect(post?.headers['if-match']).toBe('1');
 });
+
+/**
+ * MUT-1647 approach (b) on a cheque (option C's place): the reader left the cheque number empty and AI reading is off,
+ * so nothing went to the AI; the line offers the read. Read: reading on from the review, then the same photo is read
+ * again and the empty number fills.
+ */
+test('AI reading off, a cheque photo read without its number: the review line asks, and Read fills the number from the same photo', { tag: '@portal.cheques.ai-ask-review' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receiptAi: { ask: 'review', agreed: true, cap: { used: 0, limit: 3, resetsOn: '2026-12-20', window: 'week' } },
+    cheques: { reads: [read(1, { number: null }), read(1)] },
+  });
+  const ask = page.getByTestId('receipt-ai-review-line');
+  let drawer: Awaited<ReturnType<typeof openCheque>>;
+
+  await step('Open Add income, choose Cheque and upload a photo the reader cannot read the number from', async () => {
+    drawer = await openCheque(page, api);
+    await drawer.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(drawer.getByTestId('cheque-line-0')).toBeVisible();
+    await expect(drawer.getByTestId('cheque-line-0').getByLabel(/Cheque no\./)).toHaveValue('');
+  });
+
+  await step('The line «Fill the gaps with AI» shows under the cheque, with Read and Not now; nothing was read by AI', async () => {
+    await expect(ask).toContainText('Fill the gaps with AI');
+    await expect(ask.getByRole('button', { name: 'Not now' })).toBeVisible();
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+    expect(api.calls('POST', /^\/v1\/cheques\/read$/)).toHaveLength(1);
+  });
+
+  await step('Press Read: reading turns on from the review, and the same photo is read again', async () => {
+    await ask.getByRole('button', { name: 'Read' }).click();
+    await expect(ask).toHaveCount(0);
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, at: 'prompt', approach: 'review' });
+    await expect.poll(() => api.calls('POST', /^\/v1\/cheques\/read$/).length).toBe(2);
+  });
+
+  await step('The cheque number fills', async () => {
+    await expect(drawer.getByTestId('cheque-line-0').getByLabel(/Cheque no\./)).toHaveValue('004811');
+  });
+});

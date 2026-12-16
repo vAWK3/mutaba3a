@@ -30,7 +30,10 @@ export function receiptAiOn(state: Pick<ReceiptAiState, 'consentAt' | 'consentVe
   return state !== null && state.consentAt !== null && state.consentVersion === current;
 }
 
-/** The offer was answered "Not now" under the current version. A new version shows it again. */
+/**
+ * The offer was answered "Not now" under the current version. MUT-1647: no longer read (the offer is approach (b) of
+ * the `receiptAi` ask, whose own state counts its Not now); the column stays, unread.
+ */
 export function receiptAiOfferDismissed(state: Pick<ReceiptAiState, 'offerDismissedVersion'> | null, current: string = RECEIPT_AI_CONSENT_VERSION): boolean {
   return state !== null && state.offerDismissedVersion === current;
 }

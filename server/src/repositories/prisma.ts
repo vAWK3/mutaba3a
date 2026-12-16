@@ -1921,11 +1921,11 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { prompts: true } }))?.prompts ?? null,
     profilePromptsOf: async (organizationId) => (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { prompts: true } }))?.prompts ?? null,
-    answerUserPrompt: ({ userId, key, policy, answer, at }) =>
+    answerUserPrompt: ({ userId, key, policy, answer, at, approach }) =>
       this.prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
         if (!locked) return null;
-        const applied = applyPromptAnswer(locked.prompts, key, policy, answer, at);
+        const applied = applyPromptAnswer(locked.prompts, key, policy, answer, at, approach);
         if (applied.kind !== 'ok') return null;
         await tx.user.update({ where: { id: userId }, data: { prompts: applied.stored as Prisma.InputJsonValue } });
         return applied.state;
@@ -6758,6 +6758,15 @@ export class PrismaLedgerStore implements LedgerStore {
         })
       ).map(toExpenseReceipt),
     getUploadedBy: async (userId, id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findFirst({ where: { id, uploadedByUserId: userId, deletedAt: null } })),
+    uploadedSuggestionsSince: async (userId, since, limit) =>
+      (
+        await this.prisma.expenseReceipt.findMany({
+          where: { uploadedByUserId: userId, status: 'READY', deletedAt: null, createdAt: { gte: since } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          select: { suggested: true },
+          take: limit,
+        })
+      ).map((r) => (r.suggested ?? null) as unknown as ReceiptSuggestion | null),
     listAiBackfillCandidates: async (userId, since) =>
       (
         await this.prisma.expenseReceipt.findMany({
@@ -7889,6 +7898,7 @@ export class PrismaLedgerStore implements LedgerStore {
         // MUT-735 (ADR-281): the person's usage, as the payer, goes (their actorUserId elsewhere was nulled above).
         await tx.usageEvent.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
         await tx.usageCounter.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
+        await tx.usageWeekCounter.deleteMany({ where: { subjectKey: userSubjectKey(userId) } });
         // R3: a stored replay or an audit row that names the person loses that detail; the action and time stay.
         const needle = `%${userId}%`;
         await tx.$executeRaw`DELETE FROM idempotency_keys WHERE "responseBody"::text LIKE ${needle}`;

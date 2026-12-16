@@ -361,6 +361,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.171.0': '38edf75711001358c2bd664b8772d899c444034f1327308d5e71f052a006b46a',
   // MUT-2043 (epic MUT-2041): the business Home's events (app_opened, home_*, record_sheet_*, bell_*); expense_recorded.source, nav_bar_opened.destination home, more_item_opened.item messages. MUT-2083 (the 2044 phone builder's ask, still unreleased): page_profile_switched.page gains home, record_sheet_opened.source gains check_in, expense_recorded.source gains siri and share (the phone builders' asks).
   '2.172.0': '6a9d3d7547948cf7235b09e7f17589d0083d0ff7000ff94ae86fb566b6b38eb4',
+  // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window); ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
+  '2.173.0': 'c4481b3a9a72bdb55c7001c006c5b1ddb6ce99cd417222c638b4fc2b52e28071',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -824,6 +826,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       prompt_answered: ['portal', 'ios', 'android'],
       moment_shown: ['portal', 'ios', 'android'],
       moment_answered: ['portal', 'ios', 'android'],
+      // MUT-1647: the AI reading ask's answers (the phone sends it with its own slice).
+      ai_consent_answered: ['portal', 'ios', 'android'],
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
@@ -989,6 +993,23 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});
     for (const event of ['document_history_opened', 'document_note_added', 'document_note_edited', 'document_note_deleted']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
+  });
+
+  it('2.173.0: ai_read_limit_reached is a server event with plan and window only, no free text (MUT-1647)', () => {
+    const properties = (contract as unknown as { serverEvents: Record<string, { properties: Record<string, { type: string; values?: string[] }> }> }).serverEvents.ai_read_limit_reached?.properties ?? {};
+    expect(Object.keys(properties).sort()).toEqual(['environment', 'plan', 'window']);
+    expect(properties.window?.values).toEqual(['week', 'month']);
+    for (const property of Object.values(properties)) expect(property.type).toBe('enum');
+  });
+
+  it('2.173.0: ai_consent_answered carries three enums and nothing else (MUT-1647)', () => {
+    const properties = contract.events?.ai_consent_answered?.properties ?? {};
+    expect(Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, (p as { values?: string[] }).values]))).toEqual({
+      answer: ['yes', 'later', 'no'],
+      at: ['onboarding', 'prompt', 'settings'],
+      approach: ['start', 'review', 'home', 'none'],
+    });
+    expect(contract.events?.ai_consent_answered?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

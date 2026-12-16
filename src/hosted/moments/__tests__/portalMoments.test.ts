@@ -11,7 +11,7 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
   moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
 };
 
-const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotRecapDue: false, pilotStarterDue: false, pilotQueued: false, saving: false };
+const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotRecapDue: false, pilotStarterDue: false, pilotQueued: false, saving: false, receiptAiStart: false, receiptAiHome: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
 /** MUT-1209: every feature tip the portal draws, in catalog order. */
 const TIPS = ['tip.scan', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing'];
@@ -136,11 +136,27 @@ describe('AC5: nothing a person already answered or hid is offered again', () =>
     ['first-run trial step answered on any device', { trialWelcomeDue: false }, 'notice.trial'],
     ['the business type is answered or put off (the server says not MISSING)', { businessTypeDue: false }, 'ask.business_type'],
     ['no pilot milestone waiting', { pilotQueued: false }, 'celebration.pilot_milestone'],
+    ['MUT-1647: the AI reading ask is not the start screen now', { receiptAiStart: false }, 'ask.receipt_ai_start'],
+    ['MUT-1647: the AI reading ask is not the Home drawer now', { receiptAiHome: false }, 'ask.receipt_ai_home'],
   ];
   it.each(answered)('%s: not renderable, so excluded and never named', (_label, state, id) => {
     const renderable = renderableNow(facts(state));
     expect(renderable.has(id)).toBe(false);
     expect(candidatesOf(renderable)).not.toContain(id);
     expect(exclusionsOf(renderable)).toContain(id);
+  });
+});
+
+describe('MUT-1647: the AI reading ask over Home (PT6, PT11)', () => {
+  it('draws the start screen or the Home drawer only on Home with nothing open, and never names them (the server decides)', () => {
+    expect(renderableNow(facts({ receiptAiStart: true })).has('ask.receipt_ai_start')).toBe(true);
+    expect(renderableNow(facts({ receiptAiHome: true })).has('ask.receipt_ai_home')).toBe(true);
+    expect(renderableNow(facts({ receiptAiHome: true, onHome: false })).has('ask.receipt_ai_home')).toBe(false);
+    expect(renderableNow(facts({ receiptAiHome: true, drawerOpen: true })).has('ask.receipt_ai_home')).toBe(false);
+    expect(candidatesOf(renderableNow(facts({ receiptAiStart: true, receiptAiHome: true })))).toEqual([]);
+  });
+
+  it('the inline review ask is not an arbiter moment on the portal', () => {
+    expect(PORTAL_SURFACE_MOMENT_IDS as readonly string[]).not.toContain('ask.receipt_ai_review');
   });
 });

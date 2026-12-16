@@ -5,6 +5,7 @@ import { FakeStatementAiModel } from '../bank-statements/ai-model.js';
 import type { StatementAiReadEvent } from '../bank-statements/ai-step.js';
 import { englishBankText } from '../bank-statements/__tests__/fixtures.js';
 import { RECEIPT_AI_CONSENT_VERSION } from '../receipts/ai/consent.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { AiReadError } from '../receipts/ai/model.js';
 import type { OcrClient, OcrResult } from '../receipts/ocr-client.js';
 import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
@@ -26,12 +27,15 @@ class TextOcr implements OcrClient {
 
 const CLEAN = 'Corner Roasters';
 
-function harness(options: { receiptAi?: boolean; answer?: (user: string) => unknown } = {}) {
+function harness(options: { receiptAi?: boolean; answer?: (user: string) => unknown; starter?: boolean } = {}) {
+  const limitEvents: Array<{ plan: string; window: string }> = [];
   const dispatcher = new InlineDispatcher();
   const model = new FakeStatementAiModel(options.answer ?? (() => ({ rows: [{ row: 'r1', vendor: CLEAN, category_ref: 'c1', confidence: 0.9 }] })));
   const events: StatementAiReadEvent[] = [];
   const lines: string[] = [];
   const h = issuingHarness({
+    ...(options.starter ? { store: new MemoryLedgerStore({ starterPlan: true }) } : {}),
+    aiLimitEvents: { aiReadLimitReached: (e) => void limitEvents.push(e) },
     attachments: new MemoryAttachmentStorage(),
     attachmentUrlTtlSeconds: 600,
     receiptReading: { ocr: new TextOcr(), dispatcher: { enqueue: async () => undefined } },
@@ -40,14 +44,14 @@ function harness(options: { receiptAi?: boolean; answer?: (user: string) => unkn
     receiptAi: options.receiptAi ?? true,
     statementAi: { model, events: { statementAiRead: (e) => void events.push(e) } },
   });
-  return { h, dispatcher, model, events, lines };
+  return { h, dispatcher, model, events, lines, limitEvents };
 }
 
 /** A person on Solo (unless `tier: null`), opted in to AI reading unless told not to, uploading on their own profile. */
-async function setup(options: { receiptAi?: boolean; tier?: 'SOLO' | null; optIn?: boolean; answer?: (user: string) => unknown } = {}) {
+async function setup(options: { receiptAi?: boolean; tier?: 'SOLO' | null; optIn?: boolean; answer?: (user: string) => unknown; starter?: boolean } = {}) {
   const t = harness(options);
   const owner = await person(t.h);
-  if (options.tier !== null) expect((await t.h.app.request('/admin/v1/billing/grants', json({ userId: owner.userId, tier: options.tier ?? 'SOLO', reason: 'MUT-1361 test' }, ADMIN))).status).toBe(201);
+  if (options.tier !== null && !options.starter) expect((await t.h.app.request('/admin/v1/billing/grants', json({ userId: owner.userId, tier: options.tier ?? 'SOLO', reason: 'MUT-1361 test' }, ADMIN))).status).toBe(201);
   if (options.optIn !== false) await t.h.store.users.setReceiptAi(owner.userId, { version: RECEIPT_AI_CONSENT_VERSION }, t.h.now(), []);
   const on = owner.on(owner.personalId);
   const category = await t.h.app.request('/v1/expense-categories', json({ name: 'Coffee and snacks' }, { ...on, ...idem() }));
@@ -112,6 +116,29 @@ describe('statement AI (MUT-1361)', () => {
       expect(coffee(doc).suggestion.ai).toBeUndefined();
       expect(await aiReads(h)).toBe(0);
     }
+  });
+
+  it('MUT-1647 S1: a Starter person who opted in gets the AI step: one AI read, counted in the month and the week', async () => {
+    const { h, dispatcher, model, on, owner } = await setup({ starter: true });
+    const { doc } = await uploaded(h, dispatcher, on);
+    expect(model.calls).toHaveLength(1);
+    expect(coffee(doc).suggestion).toMatchObject({ vendor: CLEAN });
+    expect(await aiReads(h)).toBe(1);
+    expect(await h.store.usage.weekCountOf(`user:${owner.userId}`, '2026-11-01', 'AI_READS')).toBe(1);
+  });
+
+  it('MUT-1647 S2: a Starter payer at the weekly cap: the step is skipped with reason cap, nothing sent, the event goes once', async () => {
+    const { h, dispatcher, model, events, limitEvents, on, owner } = await setup({ starter: true });
+    for (let i = 0; i < 3; i += 1) {
+      await h.store.usage.record({ occurredAt: h.now(), month: T0.toISOString().slice(0, 7), subjectKey: `user:${owner.userId}`, actorUserId: null, organizationId: null, kind: 'AI_READ', detail: 'FILL', plan: 'starter', door: 'JOB', entityKey: `seed-${i}` }, 18, 3);
+    }
+    const { doc } = await uploaded(h, dispatcher, on);
+    expect(model.calls).toHaveLength(0);
+    expect(coffee(doc).suggestion.vendor).toBeUndefined();
+    expect(events).toEqual([{ outcome: 'skipped', reason: 'cap', model: null, rows_sent: 0, filled_count: 0 }]);
+    expect(limitEvents).toEqual([{ plan: 'starter', window: 'week' }]);
+    await uploaded(h, dispatcher, on, 'again');
+    expect(limitEvents).toHaveLength(1);
   });
 
   it('AC6: a failed call or an answer of the wrong shape counts nothing and the read is DONE as the rules read it', async () => {

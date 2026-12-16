@@ -36,6 +36,7 @@ import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
+import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
@@ -337,6 +338,7 @@ const app = createApp({
     ? { statementAi: { model: statementAiModel, ...(posthogEnabled && posthogKey ? { events: posthogStatementAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}) } }
     : {}),
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { aiLimitEvents: posthogAiLimitEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.

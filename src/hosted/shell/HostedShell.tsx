@@ -7,6 +7,7 @@ import { USAGE_CONSENT_ID } from '../consent/catalog';
 import { useUsageAskShown } from '../consent/useUsageAsk';
 import { MomentsProvider } from '../moments/MomentsProvider';
 import { UsageAskMoment } from '../moments/UsageAskMoment';
+import { ReceiptAiAskMoment } from '../moments/ReceiptAiAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
@@ -175,6 +176,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
           chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
       {askUsage && <UsageAskMoment />}
+      {/* MUT-1647: the AI reading ask over Home, the start screen (people who signed up before) or the Home drawer; nothing unless the arbiter chose it. */}
+      {profile && !local && <ReceiptAiAskMoment approach="start" />}
+      {profile && !local && <ReceiptAiAskMoment approach="home" />}
       {/* MUT-183: New profile / Manage profiles, opened by URL from the chip's sheet or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-1389: the profile chip's sheet (`?profiles=1`). */}

@@ -57,6 +57,8 @@ export const GOAL_RULES: Readonly<Record<string, GoalRule>> = Object.fromEntries
   // Only the phone knows these, or the answer is the act (the rhythm and the check-in are set by accepting).
   ledger('rhythm_set', 'accepted'),
   ledger('checkin_on', 'accepted'),
+  // MUT-1647: AI reading turned on from one of the three asks (the yes is the act).
+  ledger('receipt_ai_on', 'accepted'),
   ledger('app_lock_on', 'accepted'),
   ledger('moment_accepted', 'accepted'),
   ledger('moment_opened', 'opened'),

@@ -11677,3 +11677,32 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **`GET /v1/me/notifications`** (newest first, at most 50, last 30 days), **`POST /v1/me/notifications/{id}/read`**, and **`notificationsUnread`** on `/v1/me`: all behind `BUSINESS_HOME` (404 off; the field is absent off and in a delegated Me). The dot checks the cheap indexed read first, then requests and the per-profile thread reads in parallel (no feed is built unless a reminder row is unread).
 
 **Consequences.** Migration `20261216150000_mut2083_notification_events` (a new table; purge catalog). The phone (MUT-2061) and portal (MUT-2084) read the list and the dot. Known limits: receipts_ready has no profile (its push carries none), inquiries show only while unread (no inquiry builder exists yet, MUT-1561), a person addressed by a request who owns no profile sees it too (it is theirs).
+
+## ADR-632: AI reads have a weekly hard cap beside the monthly one; Starter reads 3 a week; AI needs the person's consent on every document (MUT-1647; amends MUT-1013 "Starter 0", ADR-536 gate), 2026-12-14
+
+**Override log.** *What is replaced:* MUT-1013's rule that Starter's AI-read limit is 0 and the validator keeps it there (`starter-ai-reads`). *Why:* Basel, 2026-12-10 and 2026-12-14: AI runs whenever a person agrees, metered, with a small taste for Starter. *What replaces it:* the weekly limit below. ADR-464 (Anthropic API) and ADR-536 (statement AI) stand.
+
+1. **Window.** A calendar week from Sunday 00:00 Asia/Jerusalem (`usage/week.ts`), not a rolling 7 days: one race-free counter like the month's and one reset day to show.
+2. **Plan data (MUT-949).** `aiReadsPerWeek` is a plan limit like any other: Starter 3 (monthly ceiling 18, so the week is the number a person sees), paid plans' weekly equals their monthly. The operator edits it with MUT-950's rules (increase now, decrease on the 1st of next month). Rule `ai-week-over-month`: a week never exceeds its month.
+3. **Atomic check.** `usage_week_counters` + `record(event, cap, weekCap)`: month and week are upserted in one transaction, week first; either refusing rolls back, and the refusal names the window (`week` when both are full). Two reads at 2 of 3 can't both pass.
+4. **Starter gets the same second look (Sonnet) as paid plans**; the first turn-on backfill on any plan is capped by the smaller of the month's and the week's room.
+5. **Consent on every document.** The gate (flag, uploader consent, plan, both windows) is the only way to the AI for receipts, cheques and statements. The cheque reader checked the cap alone before; a person who never agreed had cheque photos sent. Fixed in its own commit.
+6. **Limit is never an error.** The read finishes with OCR only. Receipts and cheque reads say `aiSkipped: 'limit'` (never "not opted in": the client knows from `receiptAi.on`); `/v1/me.receiptAi.cap.window` says which window the numbers are of.
+7. **Telemetry.** `ai_read_limit_reached {plan, window}` from the API, once per payer per window, deduped by the usage ledger (`AI_LIMIT_HIT`, unique `<subjectKey>:<window>:<period>`), production API only (ADR-236).
+8. **No permanent "never ask".** The ask design is being redone; no migration marks people.
+
+**Consequences.** One additive table, one new usage kind, no new flag (RECEIPT_AI still gates). Cost per active Starter person about $0.60 a year (brief §11). **Reversible:** set Starter's week and month to 0 in the plan-limits editor; the table can stay. **Migration:** `20261216160000_mut1647_usage_week_counters`.
+
+## ADR-633: The AI reading ask is three approaches on one counter, at most 3 in 12 months, and nobody is marked "never ask" (MUT-1647; extends ADR-383 and ADR-441; folds MUT-1011's review offer into it), 2026-12-14
+
+**Override log.** *What is replaced:* MUT-1011's review offer as its own ask (`receiptAiOfferDismissedVersion` "Not now under this version" exempts a person). *Why:* Basel, 2026-12-14 (answers 4, 5; decisions 12-16 at their defaults): one ask system, asked at the start, in the review and on Home, 3 times a year at most. *What replaces it:* below. The column stays, unread.
+
+1. **One ADR-383 key, `receiptAi`,** with a new generic policy field `windowDays` (365): shows are counted in a window that starts at the first show; the first show after it ends starts a new one. Each approach (start, review, home) is spent at most once a window; `turn_off` (Settings) spends nothing and records `offAt`. No answer stops it for good.
+2. **Order and gaps (server-decided, `prompts/receipt-ai-ask.ts`):** start (at once in a window, else 14 days after the last show) → review (3 days, and only while the person's own reads have room) → home (14 days). When review has been due 30 days without a document to show it on, home goes first and review stays third. Nothing while AI is on, unavailable, or within 30 days of Settings off.
+3. **Three catalog moments on the one key** (`ask.receipt_ai_start`, `.._review` inline and named by the review, `.._home`), goal `receipt_ai_on`. A windowed prompt key may back several moments; eligibility makes exactly the due one eligible.
+4. **Answers:** a yes goes through PUT /v1/me/receipt-ai with `approach` (accept recorded only when it is the due one; a stale approach still turns on). Not now: POST /v1/me/prompts/receiptAi/answer `{later, approach}`, 409 `ASK_NOT_DUE` for a stale one; a moment's answered event applies it with the moment's approach. The old offer-dismissed route is later on review while review is due.
+5. **`/v1/me.receiptAi`:** `ask` and `missedCount` (Home's count, only for home); `offer` = `ask === 'review'` for old clients.
+6. **Telemetry:** `ai_consent_answered {answer, at, approach}` (decision 16), contract 2.173.0.
+
+**Consequences.** No migration; existing `prompts` keys untouched; everyone without AI on starts a fresh window at their first ask. Old phones read `offer` and keep working. The phone needs its own slice (catalog 1.12.0 copy, the three approaches). **Reversible:** RECEIPT_AI off hides every approach; the key can be ignored.
+

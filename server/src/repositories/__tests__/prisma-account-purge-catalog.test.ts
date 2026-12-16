@@ -60,7 +60,7 @@ if (!url) {
     // MUT-710: a person's two-step sign-in, recovery codes and challenges go with them (PURGE_USER_COLUMNS).
     'two_factor', 'two_factor_recovery_codes', 'two_factor_challenges',
     // MUT-735 (ADR-281): a payer's counters go by subjectKey in the purge; route statistics name no person.
-    'usage_counters', 'route_usage_daily',
+    'usage_counters', 'usage_week_counters', 'route_usage_daily',
     // MUT-532: a person's pauses, stay offer and cancels go with them (PURGE_USER_COLUMNS).
     'billing_retention_events',
     // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).

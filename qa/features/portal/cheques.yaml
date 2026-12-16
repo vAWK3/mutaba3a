@@ -367,3 +367,22 @@ features:
       - Open Owed
     expect:
       - Only the Owed raised for the bounced cheque carries the tag "Cheque bounced · date"
+  - id: ai-ask-review
+    title: With AI reading off, a cheque photo the reader left the number empty on gets the review line; Read turns reading on from the review and fills the number from the same photo (MUT-1647, approach b)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/components/cheques/ChequeBlock.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+      - src/hosted/components/ReceiptAiOffer.tsx
+      - src/hosted/components/ReceiptAiLimitLine.tsx
+      - src/hosted/consent/useReceiptAiAgreement.tsx
+      - server/src/cheques/read/reader.ts
+    steps:
+      - As a person who agreed before but has AI reading off, with the review ask due, open Add income, choose Cheque and upload a photo whose number the reader misses
+      - See the line under the cheque
+      - Press Read
+    expect:
+      - The number stays empty and «Fill the gaps with AI» shows with Read and Not now; nothing was sent to the AI
+      - PUT /v1/me/receipt-ai {on:true, at:prompt, approach:review}; the photo is read a second time
+      - The number fills from the second reading

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { reachHome, address, liveSession, liveState, mailTo, requestSignupLink, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, liveSession, liveState, mailTo, passSetupAiStep, requestSignupLink, setupLinkIn, skipSetupPasskey, SETUP_AI_STEP } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -237,6 +237,7 @@ test('A person chooses for their own expenses and walks the three receipt screen
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
     await expect(page.getByText(c.count, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: c.scanCta }).click();
+    await passSetupAiStep(page, 'en');
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
   });
   await step('The account has no business role, and its Get started steps have no client or expense step', async () => {
@@ -368,5 +369,56 @@ test('Hiding the Get started card on one device hides it on every device of the 
     // the Hide press is a write the page sends as it removes the card, so the read waits a moment for it
     await expect.poll(async () => (await read()).dismissed, { message: 'the dismissal reaches the server' }).toBe(true);
     expect((await read()).steps.map((s) => s.id).slice(0, 2)).toEqual(['client', 'expense']);
+  });
+});
+
+/**
+ * MUT-1647 approach (a): with RECEIPT_AI on (the env runs the OCR sidecar, the fake model), both paths end on the AI
+ * reading agreement while the server says the start ask is due. The server's own state is read back through the page's
+ * session: `receiptAi.on` and the ask that comes next.
+ */
+const aiOf = async (page: Page) => ((await (await page.request.get('/v1/me')).json()) as { receiptAi: { on: boolean; ask: string | null } | null }).receiptAi;
+
+test('A person on the private path sees the AI reading agreement after the third receipt screen; Agree turns reading on, then the camera opens', { tag: '@portal-selfservice.signup-path.signup-ai-agree' }, async ({ page, step }) => {
+  expect(liveState().receiptAi, 'the env runs the receipt-ocr sidecar, which turns RECEIPT_AI on (brew install tesseract)').toBe(true);
+  const email = address('mut1647-ai-agree');
+  const c = COPY.en;
+  const ai = SETUP_AI_STEP.en;
+  await step('Open the link, press "For my own expenses", set the password, skip the passkey', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'private');
+  });
+  await step('Go through the three receipt screens and press "Scan a receipt"', async () => {
+    await page.getByRole('button', { name: c.scanNext }).click();
+    await page.getByRole('button', { name: c.scanNext }).click();
+    await page.getByRole('button', { name: c.scanCta }).click();
+  });
+  await step('The AI reading agreement shows with its three points', async () => {
+    await expect(page.getByRole('heading', { level: 2, name: ai.title })).toBeVisible();
+    await expect(page.getByTestId('signup-ai-step').getByRole('listitem')).toHaveCount(3);
+  });
+  await step('Press «Agree and turn on»: the camera opens and AI reading is on', async () => {
+    await page.getByRole('button', { name: ai.agree }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
+    expect(await aiOf(page)).toMatchObject({ on: true, ask: null });
+  });
+});
+
+test('A person on the business path presses Not now on the AI reading agreement: Home opens, reading stays off, and the start ask is spent', { tag: '@portal-selfservice.signup-path.signup-ai-later' }, async ({ page, step }) => {
+  expect(liveState().receiptAi, 'the env runs the receipt-ocr sidecar, which turns RECEIPT_AI on (brew install tesseract)').toBe(true);
+  const email = address('mut1647-ai-later');
+  const ai = SETUP_AI_STEP.en;
+  await step('Open the link, press "For a business", set the password, skip the passkey, fill the business screen', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'business');
+    await fillBusiness(page, 'en');
+  });
+  await step('The AI reading agreement is the last step', async () => {
+    await expect(page.getByRole('heading', { level: 2, name: ai.title })).toBeVisible();
+  });
+  await step('Press «Not now»: Home opens, AI reading is off and no ask is due now', async () => {
+    await page.getByRole('button', { name: ai.notNow }).click();
+    await reachHome(page);
+    expect(await aiOf(page)).toMatchObject({ on: false, ask: null });
   });
 });

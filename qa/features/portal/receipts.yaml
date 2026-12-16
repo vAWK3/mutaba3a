@@ -272,7 +272,7 @@ features:
       - See the "Fill the gaps with AI" offer, press Read
       - Check the filled fields, then Approve and file
     expect:
-      - PUT /v1/me/receipt-ai carries on:true and the receipt's id as readFirst
+      - PUT /v1/me/receipt-ai carries on:true, at prompt, approach review (MUT-1647) and the receipt's id as readFirst
       - Vendor, amount and currency fill and say "From the document — check it"; the category is picked; the offer is gone
       - Approve sends the vendor, amount and category the person saw
   - id: ai-switch
@@ -288,8 +288,8 @@ features:
       - Open You › App and see the switch off
       - Turn it on
     expect:
-      - POST /v1/me/receipt-ai/offer-dismissed is sent once; no read is made
-      - The switch turns on (PUT /v1/me/receipt-ai {on:true}) and the row says "3 of 100 this month"
+      - POST /v1/me/prompts/receiptAi/answer {later, review} is sent once (MUT-1647, the offer is approach b); no read is made
+      - The switch turns on (PUT /v1/me/receipt-ai {on:true, at:settings}) and the row says "3 of 100 this month"
   - id: ai-agreement
     title: Turning AI reading on asks the agreement first (v2 names Anthropic and its regions); Agree and turn on records it with the account, then turns it on (MUT-1253, MUT-1319)
     tier: secondary
@@ -305,7 +305,7 @@ features:
       - Press Agree and turn on
     expect:
       - The agreement shows the title "Read receipts with AI?" and its three points, the first naming Anthropic's AI in whatever region Anthropic uses; nothing is turned on before the answer
-      - PUT /v1/me/consents/receipt_ai carries version 2, yes, source settings, surface portal; then PUT /v1/me/receipt-ai {on:true}
+      - PUT /v1/me/consents/receipt_ai carries version 2, yes, source settings, surface portal; then PUT /v1/me/receipt-ai {on:true, at:settings}
       - The switch is on
   - id: ai-agreement-not-now
     title: Not now on the AI reading agreement leaves it off and sends nothing (MUT-1253)
@@ -463,3 +463,21 @@ features:
       - Tap two cards, then تحميل (zip)
     expect:
       - Cards show checkboxes and a tap picks without opening; the bar reads «إيصالان محدّدان» inside the screen with no sideways scroll; the zip holds the two
+  - id: ai-starter-limit
+    title: On Starter the week's AI reads ran out; the receipt's empty fields stay for the person to type, under one quiet line with the reset day and See plans, and the switch says the week (MUT-1647)
+    tier: secondary
+    tickets: [MUT-1647]
+    paths:
+      - src/hosted/components/ReceiptAiLimitLine.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/data/receiptAi.ts
+      - src/hosted/format/dates.ts
+      - src/hosted/components/ReceiptAiSwitchRow.tsx
+    steps:
+      - As a Starter person with AI reading on and the week's 3 reads used, open a receipt the reader read only a date from
+      - Read the line under the fields, press See plans
+      - Open Settings › Privacy & data
+    expect:
+      - The vendor and amount stay empty; one muted line reads "This week's AI reads are used · Resets Sunday, December 20" with See plans; no review ask shows
+      - See plans opens Billing on Subscribe
+      - The switch is on and its line says the week's reads are used and the reset weekday

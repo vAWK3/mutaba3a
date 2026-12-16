@@ -13,6 +13,7 @@ import { ApiError, apiErrorReason, type ChequeInput, type ExpenseReceipt, type H
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
+import { ReceiptAiLimitLine } from '../../components/ReceiptAiLimitLine';
 import { OriginalEmailPreview } from '../../components/OriginalEmailPreview';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { useToast } from '../../components/Toast';
@@ -419,6 +420,8 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
           </div>
         </ReadOnlyFields>
       </form>
+      {/* MUT-1647 (option A): the AI was not asked, the reads are used up: one quiet line under the fields. */}
+      {receipt.aiSkipped === 'limit' && <ReceiptAiLimitLine profile={profile} />}
       <div className="hp-receipt-actions">
         {writable && (
           <Button type="submit" form={FORM_ID} disabled={approve.isPending || picks.pending}>

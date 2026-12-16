@@ -99,3 +99,70 @@ describe('emptyGuide keys', () => {
     expect(applyPromptAnswer(null, 'notifications', promptPolicy('notifications')!, 'undo', T0)).toEqual({ kind: 'invalid_answer' });
   });
 });
+
+/** MUT-1647 (ADR-383 extended): a soft ask may count its shows per rolling window and spend each approach once in it. */
+describe('windowed keys (receiptAi)', () => {
+  const key = 'receiptAi';
+  const policy = promptPolicy(key)!;
+  const at = (days: number) => new Date(T0.getTime() + days * DAY);
+  const spend = (stored: unknown, a: PromptAnswer, approach: string | undefined, when: Date) => {
+    const result = applyPromptAnswer(stored, key, policy, a, when, approach);
+    if (result.kind !== 'ok') throw new Error('invalid');
+    return result.stored;
+  };
+  const raw = (stored: unknown) => (stored as Record<string, Record<string, unknown>>)[key]!;
+
+  it('P1: a person key, 3 shows in a 365-day window, later/accept/turn_off, nothing stops it for good', () => {
+    expect(policy).toMatchObject({ scope: 'user', hideDays: 3, maxShows: 3, windowDays: 365, answers: ['later', 'accept', 'turn_off'], stops: [] });
+  });
+
+  it('a show starts the window, spends one and records the approach and when', () => {
+    const stored = spend(null, 'later', 'start', T0);
+    expect(raw(stored)).toMatchObject({ timesShown: 1, windowStartedAt: T0.toISOString(), lastShownAt: T0.toISOString(), used: ['start'], lastAnswer: 'later', stoppedAt: null });
+    expect(resolvePrompt(stored, key).windowStartedAt).toBe(T0.toISOString());
+  });
+
+  it('each approach spends once a window: a second answer for the same approach changes nothing', () => {
+    const once = spend(null, 'later', 'start', T0);
+    expect(spend(once, 'accept', 'start', at(1))).toEqual(once);
+  });
+
+  it('P7: three shows, whatever the answers, and nothing more is spent in the window', () => {
+    let stored = spend(null, 'later', 'start', T0);
+    stored = spend(stored, 'accept', 'review', at(3));
+    stored = spend(stored, 'later', 'home', at(17));
+    expect(raw(stored).timesShown).toBe(3);
+    expect(promptView(resolvePrompt(stored, key), policy, at(30)).due).toBe(false);
+    expect(spend(stored, 'later', 'other', at(40))).toEqual(stored);
+  });
+
+  it('P2: the first show after the window ends starts a new one, its count and approaches cleared', () => {
+    let stored = spend(null, 'later', 'start', T0);
+    stored = spend(stored, 'later', 'review', at(3));
+    stored = spend(stored, 'later', 'home', at(17));
+    expect(promptView(resolvePrompt(stored, key), policy, at(365)).due).toBe(true);
+    expect(promptView(resolvePrompt(stored, key), policy, at(365)).timesShown).toBe(0);
+    stored = spend(stored, 'later', 'start', at(366));
+    expect(raw(stored)).toMatchObject({ timesShown: 1, windowStartedAt: at(366).toISOString(), used: ['start'] });
+  });
+
+  it('P9: turn_off spends no show, records when, and is taken even with the shows spent', () => {
+    let stored = spend(null, 'accept', 'start', T0);
+    stored = spend(stored, 'turn_off', undefined, at(2));
+    expect(raw(stored)).toMatchObject({ timesShown: 1, offAt: at(2).toISOString(), lastAnswer: 'turn_off', used: ['start'] });
+    stored = spend(stored, 'later', 'review', at(40));
+    stored = spend(stored, 'later', 'home', at(60));
+    stored = spend(stored, 'turn_off', undefined, at(70));
+    expect(raw(stored)).toMatchObject({ timesShown: 3, offAt: at(70).toISOString() });
+  });
+
+  it('later hides it the key’s 3 days', () => {
+    const stored = spend(null, 'later', 'start', T0);
+    expect(raw(stored).hiddenUntil).toBe(at(3).toISOString());
+  });
+
+  it('a key without a window reads no window field (the wire shape of the other asks is unchanged)', () => {
+    const stored = answer(null, 'notifications', 'later');
+    expect('windowStartedAt' in resolvePrompt(stored, 'notifications')).toBe(false);
+  });
+});

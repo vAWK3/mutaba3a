@@ -75,3 +75,64 @@ test('Two asks are due: one shows, the other waits for the next tab; an answer h
     await third.close();
   });
 });
+
+/**
+ * MUT-1647 (approaches a and c over Home): the AI reading ask the server says is due, drawn when the arbiter chose it.
+ * Which approach comes when (the gaps, the 3 a year, the quiet after Settings) is the server's, route-tested in
+ * server/src/__tests__/receipt-ai-ask.route.test.ts; this is the portal's look and what it writes back.
+ */
+const AI_ASK = 'Read receipts with AI?';
+function aiWorld(ask: 'start' | 'home', options: { agreed?: boolean; missedCount?: number } = {}) {
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    starter: {},
+    moments: true,
+    receiptAi: { ask, agreed: options.agreed ?? false, missedCount: options.missedCount ?? 0, cap: { used: 0, limit: 3, resetsOn: '2026-12-20', window: 'week' } },
+  });
+}
+
+test('A person who signed up before opens the app: the start screen is the AI reading agreement, once; Not now spends it', { tag: '@portal.moments.ai-ask-start' }, async ({ page, step }) => {
+  const api = aiWorld('start');
+  const ask = page.getByRole('complementary', { name: AI_ASK });
+
+  await step('Open Home: the agreement shows, its title first, with Agree and turn on and Not now', async () => {
+    await api.open(page, HOME);
+    await expect(ask).toBeVisible();
+    await expect(ask.locator('.hp-consent-lead')).toHaveCount(0);
+    await expect(ask.getByRole('listitem')).toHaveCount(3);
+    await expect(ask.getByRole('button', { name: 'Agree and turn on' })).toBeVisible();
+  });
+
+  await step('Press Not now: the ask closes, nothing is agreed or turned on, and the moment is answered later', async () => {
+    await ask.getByRole('button', { name: 'Not now' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.receipt_ai_start' && e.kind === 'answered' && e.answer === 'later').length).toBe(1);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+  });
+
+  await step('Open Home again: the start screen does not come back', async () => {
+    await api.open(page, HOME);
+    await page.waitForTimeout(SETTLE_MS);
+    await expect(ask).toHaveCount(0);
+  });
+});
+
+test('The Home drawer leads with the person\'s count of documents with missing fields; Agree and turn on turns reading on from Home', { tag: '@portal.moments.ai-ask-home' }, async ({ page, step }) => {
+  const api = aiWorld('home', { agreed: true, missedCount: 3 });
+  const ask = page.getByRole('complementary', { name: AI_ASK });
+
+  await step('Open Home: the drawer shows with "3 documents were missing fields in the last 30 days" above its title', async () => {
+    await api.open(page, HOME);
+    await expect(ask).toBeVisible();
+    await expect(ask.locator('.hp-consent-lead')).toHaveText('3 documents were missing fields in the last 30 days');
+  });
+
+  await step('Press Agree and turn on: reading turns on from the Home ask, the agreement already given is not asked again', async () => {
+    await ask.getByRole('button', { name: 'Agree and turn on' }).click();
+    await expect(ask).toHaveCount(0);
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, at: 'prompt', approach: 'home' });
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.receipt_ai_home' && e.answer === 'accept').length).toBe(1);
+  });
+});

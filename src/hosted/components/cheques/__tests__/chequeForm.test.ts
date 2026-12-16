@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChequeRead } from '../../../api/client';
-import { anyOtherBank, anyPostDated, bankNameOfCode, isUnlistedBank, chequeReasonKey, chequesTotal, draftErrors, draftFromRead, emptyDraft, fieldsEdited, fieldsRead, hasErrors, isSameCheque, nextDraft, nextMonth, nextNumber, toBundleRequest, toChequeInput, withField } from '../chequeForm';
+import { anyOtherBank, anyPostDated, bankNameOfCode, isUnlistedBank, chequeReadGap, chequeReasonKey, chequesTotal, draftErrors, draftFromRead, emptyDraft, fieldsEdited, fieldsRead, fillFromReread, hasErrors, isSameCheque, nextDraft, nextMonth, nextNumber, toBundleRequest, toChequeInput, withField } from '../chequeForm';
 
 /** MUT-1415 (AC2, AC4, AC8): the cheque block's pure rules. */
 
@@ -148,5 +148,28 @@ describe('MUT-1825: Other bank', () => {
     expect(nextDraft(named, 'k2').bankName).toBe('  Bank of Palestine ');
     expect(anyOtherBank([draft])).toBe(false);
     expect(anyOtherBank([draft, named])).toBe(true);
+  });
+});
+
+/** MUT-1647 (b): a photo reading with a gap, and the same photo read again once AI reading is on. */
+describe('chequeReadGap and fillFromReread', () => {
+  const noNumber = () => draftFromRead({ ...READ, fields: { ...READ.fields, number: null }, confidence: { ...READ.confidence, number: undefined } }, 'k1', null);
+
+  it('a read that left a required field empty has a gap; a full read, a typed line or a failed photo has none', () => {
+    expect(chequeReadGap(noNumber())).toBe(true);
+    expect(chequeReadGap(draftFromRead(READ, 'k1', null))).toBe(false);
+    expect(chequeReadGap(emptyDraft('k2'))).toBe(false);
+    expect(chequeReadGap({ ...noNumber(), failed: true })).toBe(false);
+    expect(chequeReadGap(withField(noNumber(), 'number', '0004812'))).toBe(false);
+  });
+
+  it('fills only what is still empty, marks it read, and keeps what the person changed', () => {
+    const current = withField(noNumber(), 'branch', '601');
+    const fresh = draftFromRead({ ...READ, fields: { ...READ.fields, branch: '999' } }, 'k1', null);
+    const merged = fillFromReread(current, fresh);
+    expect(merged.number).toBe(READ.fields.number);
+    expect(merged.read).toContain('number');
+    expect(merged.branch).toBe('601');
+    expect(chequeReadGap(merged)).toBe(false);
   });
 });

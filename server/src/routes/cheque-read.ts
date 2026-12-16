@@ -6,6 +6,7 @@ import { MAX_ATTACHMENT_BYTES } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { chequeFileType, readChequePhoto, wireOf } from '../cheques/read/reader.js';
 import { ApiError } from '../errors.js';
+import type { AiLimitEvents } from '../receipts/ai/limit-reached.js';
 import type { ReceiptAiModel } from '../receipts/ai/model.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -28,6 +29,8 @@ export interface ChequeReadRouteDeps {
   storage: AttachmentStorage | null;
   ocr: OcrClient;
   model: ReceiptAiModel | null;
+  /** MUT-1647: where `ai_read_limit_reached` goes. */
+  limitEvents?: AiLimitEvents;
 }
 
 const FILE_BODY = { required: true as const, content: { 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) }, 'image/png': { schema: z.string().openapi({ format: 'binary' }) } } };
@@ -53,7 +56,7 @@ export function chequeReadRoutes(deps: ChequeReadRouteDeps): OpenAPIHono<AppEnv>
       tags: ['Cheques'],
       summary: 'Read a cheque from a photo',
       description:
-        'MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.',
+        'MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it, only for a person who turned AI reading on (since 1.456.0-mut1647: the same consent as receipts) and while the payer has AI reads left this week and month (`aiSkipped: limit` when not; never an error). Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.',
       security: PERSON,
       middleware: [requireScope('payments:write')] as const,
       request: { body: FILE_BODY },
@@ -68,12 +71,12 @@ export function chequeReadRoutes(deps: ChequeReadRouteDeps): OpenAPIHono<AppEnv>
       const mimeType = chequeFileType(bytes);
       if (!mimeType) throw new ApiError('VALIDATION_FAILED', 'A cheque photo is a JPEG or a PNG', { field: 'body', reason: 'CHEQUE_FILE_TYPE' });
       const result = await readChequePhoto(
-        { store: deps.store, attachments: deps.rawStore.attachments, storage: deps.storage, ocr: deps.ocr, model: deps.model, now: c.get('now') },
+        { store: deps.store, attachments: deps.rawStore.attachments, storage: deps.storage, ocr: deps.ocr, model: deps.model, now: c.get('now'), ...(deps.limitEvents ? { limitEvents: deps.limitEvents } : {}) },
         { organization, userId: user.id, bytes, mimeType, requestId: c.get('requestId'), usage: requestUsage(deps.store, c, organization), canUpgrade: c.get('planCheckout') },
       );
       const { values, confidence } = wireOf(result.fields);
       return c.json(
-        { readId: result.readId, imageFileId: result.imageFileId, fields: values, confidence, aiRead: result.aiRead, notCheque: result.notCheque, direction: result.direction, directionConfidence: result.directionConfidence, paymentAccountId: result.paymentAccountId, match: result.match },
+        { readId: result.readId, imageFileId: result.imageFileId, fields: values, confidence, aiRead: result.aiRead, aiSkipped: result.aiSkipped, notCheque: result.notCheque, direction: result.direction, directionConfidence: result.directionConfidence, paymentAccountId: result.paymentAccountId, match: result.match },
         200,
       );
     },

@@ -2,8 +2,9 @@ import type { Logger } from '../logger.js';
 import { POSTHOG_CAPTURE_URL } from '../receipts/ai/posthog-events.js';
 import { aiErrorOf } from '../receipts/ai/model.js';
 import { loadReceiptAiGate, receiptAiGate } from '../receipts/ai/gate.js';
+import { noteAiLimitReached, type AiLimitEvents } from '../receipts/ai/limit-reached.js';
 import type { BankStatementReadRecord, LedgerStore } from '../repositories/ports.js';
-import { hardCapOf } from '../usage/caps.js';
+import { hardCapOf, weekCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { usageStampFor } from '../usage/plan-of.js';
 import { buildStatementAiPrompt, filledCount, parseStatementAi, rowsForAi, type StatementAiSuggestions } from './ai.js';
@@ -16,8 +17,9 @@ import type { StatementReading } from './types.js';
  * MUT-1361 (ADR-536): the AI step of a statement read, run once by the read job when the rows are read and before the
  * read is DONE. Never fails the read: any failure is the rules-only read of today, and nothing is counted.
  *
- * 1. Gates (the receipts', receipts/ai/gate.ts): STATEMENT_AI and RECEIPT_AI on, the uploader opted in, a paid plan on
- *    the payer of the upload's profile, AI reads left this month. Any no: no call.
+ * 1. Gates (the receipts', receipts/ai/gate.ts): STATEMENT_AI and RECEIPT_AI on, the uploader opted in, a plan with AI
+ *    reads on the payer of the upload's profile (Starter too, MUT-1647), AI reads left this week and this month. Any no:
+ *    no call.
  * 2. The rules for the upload's profile; the rows they left open go (rowsForAi). None: no call.
  * 3. One call. An answer that parses is counted as one AI_READ (detail STATEMENT) on that payer, keyed by the read, so
  *    a retried job counts nothing more; `cap` then (a race at the last read) drops the answer.
@@ -45,6 +47,8 @@ export interface StatementAiStepOptions {
   flagOn: boolean;
   logger: Logger;
   events?: StatementAiEvents;
+  /** MUT-1647: where `ai_read_limit_reached` goes (once per payer per window). */
+  limitEvents?: AiLimitEvents;
 }
 
 /** The entity key of a statement's one AI read: a read is counted once, ever. */
@@ -64,7 +68,10 @@ export async function statementAiStep(options: StatementAiStepOptions, record: B
     if (!organization) return null;
     const gate = await loadReceiptAiGate(store, { organization, uploaderUserId: record.uploadedByUserId }, now, true);
     const verdict = receiptAiGate(gate);
-    if (!verdict.ok) return end({ outcome: 'skipped', reason: verdict.reason, model: null, rows_sent: 0, filled_count: 0 }, null);
+    if (!verdict.ok) {
+      if (verdict.reason === 'cap') await noteAiLimitReached({ store, events: options.limitEvents }, { organization, window: verdict.window, now });
+      return end({ outcome: 'skipped', reason: verdict.reason, model: null, rows_sent: 0, filled_count: 0 }, null);
+    }
     const context = await loadProfileContext(store, organization, record.id, reading);
     const results = suggest(reading, context.suggest);
     const byKey = new Map([...results.transactions, ...results.undecided].map((r) => [r.rowKey, r] as const));
@@ -82,8 +89,11 @@ export async function statementAiStep(options: StatementAiStepOptions, record: B
     if (parsed === null) return failed('invalid');
     const stamp = await usageStampFor(store, { organization, principal: { kind: 'job' }, actorUserId: null }, now);
     const cap = hardCapOf(stamp.plan, 'AI_READS', stamp.caps, stamp.limits) ?? 0;
-    const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'STATEMENT', entityKey: statementAiEntityKey(record.id), organizationId: organization.id }, now), cap);
-    if (counted.kind === 'cap_reached') return failed('cap');
+    const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'STATEMENT', entityKey: statementAiEntityKey(record.id), organizationId: organization.id }, now), cap, weekCapOf(stamp.plan, 'AI_READS', stamp.limits));
+    if (counted.kind === 'cap_reached') {
+      await noteAiLimitReached({ store, events: options.limitEvents }, { organization, window: counted.window, now });
+      return failed('cap');
+    }
     const value: StatementAiSuggestions = { v: 1, profileId: organization.id, model: model.model, rows: parsed };
     return end({ outcome: 'done', reason: null, model: model.model, rows_sent: rows.length, filled_count: filledCount(parsed) }, value);
   } catch {

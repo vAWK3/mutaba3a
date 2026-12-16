@@ -103,7 +103,7 @@ describe('starterDropsOf (limits from the plan-limits store, here Starter’s de
   it('lists only what was used beyond a limit, the busiest month for the meters', () => {
     const drops = starterDropsOf({
       ...base,
-      months: [{ documents: 2, scans: 40, aiReads: 0 }, { documents: 9, scans: 5, aiReads: 3 }],
+      months: [{ documents: 2, scans: 40, aiReads: 0 }, { documents: 9, scans: 5, aiReads: 25 }],
       businesses: 2,
       partners: 1,
       allocationApi: 4,
@@ -113,7 +113,7 @@ describe('starterDropsOf (limits from the plan-limits store, here Starter’s de
       { key: 'partners', used: 1, starterCap: 0 },
       { key: 'documents', used: 9, starterCap: 3 },
       { key: 'scans', used: 40, starterCap: 12 },
-      { key: 'ai_reads', used: 3, starterCap: 0 },
+      { key: 'ai_reads', used: 25, starterCap: 18 },
       { key: 'allocation_api', used: 4, starterCap: 0 },
     ]);
   });

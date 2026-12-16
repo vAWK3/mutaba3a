@@ -35,6 +35,9 @@ export const USAGE_KINDS = [
   'DOCUMENT_SENT_EMAIL',
   // MUT-1436: an issued document sent by SMS. Counted on DOC_SMS, a hard cap per plan.
   'DOCUMENT_SENT_SMS',
+  // MUT-1647: a payer's first AI-read refusal in a window; its unique entity key makes the next one a duplicate, which
+  // is how `ai_read_limit_reached` goes out once per payer per window. Metered nowhere, never capped.
+  'AI_LIMIT_HIT',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -92,6 +95,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   PAYSLIP_UPLOADED: ['SINGLE', 'BULK'],
   DOCUMENT_SENT_EMAIL: null,
   DOCUMENT_SENT_SMS: null,
+  AI_LIMIT_HIT: ['WEEK', 'MONTH'],
 };
 
 /** Throws on a detail outside the kind's vocabulary (a programming error, never a person's input). */

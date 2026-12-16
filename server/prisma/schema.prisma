@@ -4265,6 +4265,24 @@ model UsageCounter {
   @@map("usage_counters")
 }
 
+/// MUT-1647 (Basel 2026-12-14): the weekly beside the monthly counter, for a meter with a weekly hard cap (AI reads:
+/// Starter 3 a week). `week` is the Sunday (Asia/Jerusalem) that starts the calendar week, YYYY-MM-DD. Written in the
+/// same transaction as the event and the month's counter, so both windows are checked at once (PATTERNS "A hard cap
+/// is a conditional upsert"). Kept 8 weeks.
+model UsageWeekCounter {
+  subjectKey String   @db.VarChar(64)
+  week       String   @db.Char(10)
+  /// AI_READS
+  meter      String   @db.VarChar(16)
+  count      Int
+  plan       String   @db.VarChar(16)
+  updatedAt  DateTime
+
+  @@id([subjectKey, week, meter])
+  @@index([week, meter])
+  @@map("usage_week_counters")
+}
+
 /// MUT-735 (ADR-281): requests per day, route template, payer plan and status class, with a duration histogram. No
 /// person, no raw path (never an id). Flushed from the access log's in-memory aggregate. Kept 90 days.
 model RouteUsageDaily {

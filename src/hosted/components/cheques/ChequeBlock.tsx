@@ -7,7 +7,11 @@ import type { ChequeDirection, Currency } from '../../api/client';
 import { useReadCheque } from '../../data/chequeQueries';
 import { ChequeDropZone } from './ChequeDropZone';
 import { ChequeLine, type ChequeCompare } from './ChequeLine';
-import { MAX_CHEQUES, draftFromRead, emptyDraft, nextDraft, type ChequeDraft, type ChequeErrors } from './chequeForm';
+import { MAX_CHEQUES, chequeReadGap, draftFromRead, emptyDraft, fillFromReread, nextDraft, type ChequeDraft, type ChequeErrors } from './chequeForm';
+import { ReceiptAiLimitLine } from '../ReceiptAiLimitLine';
+import { ReceiptAiReviewLine, type ReviewTurnOn } from '../ReceiptAiOffer';
+import { receiptAiAskIs } from '../../data/receiptAi';
+import { useMeOrNull, useOptionalProfile } from '../../session/me';
 import './cheques.css';
 
 export interface ChequeMatch {
@@ -73,6 +77,22 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
   const [suggested, setSuggested] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const urls = useRef<string[]>([]);
+  // MUT-1647: each read photo by its draft, so the review line can read it again once AI reading is on; and the drafts
+  // whose AI fallback was not asked because the reads ran out (`aiSkipped: 'limit'`).
+  const [photos, setPhotos] = useState<ReadonlyMap<string, File>>(new Map());
+  const [limited, setLimited] = useState<ReadonlySet<string>>(new Set());
+  const me = useMeOrNull();
+  const profile = useOptionalProfile();
+  const reviewAsk = receiptAiAskIs(me, 'review');
+  const askOn = reviewAsk ? drafts.find((d) => photos.has(d.key) && chequeReadGap(d))?.key : undefined;
+  const rereadWithAi = (key: string) => async (turnOn: ReviewTurnOn) => {
+    await turnOn();
+    const file = photos.get(key);
+    if (!file) return;
+    const result = await read.mutateAsync(file);
+    const fresh = draftFromRead(result, key, null, direction);
+    onChange((current) => current.map((d) => (d.key === key ? fillFromReread(d, fresh) : d)));
+  };
 
   useEffect(() => {
     urls.current = drafts.map((d) => d.photoUrl).filter((u): u is string => !!u);
@@ -98,6 +118,8 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
           continue;
         }
         const draft = draftFromRead(result, newKey(), photoUrl, direction);
+        setPhotos((all) => new Map(all).set(draft.key, file));
+        if (result.aiSkipped === 'limit') setLimited((keys) => new Set(keys).add(draft.key));
         onChange((current) => [...current, draft]);
         if (result.match.customerId || result.fields.drawerName || result.match.receivableId) onMatch?.({ customerId: result.match.customerId, drawerName: result.fields.drawerName, receivableId: result.match.receivableId });
         if (!result.match.customerId && result.fields.drawerName) setSuggested((name) => name ?? result.fields.drawerName);
@@ -149,6 +171,17 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
                 </li>
               )}
               <ChequeLine draft={draft} index={index} profileId={profileId} currency={currency} direction={direction} errors={errors[draft.key]} onChange={update(draft.key)} onRemove={remove(draft.key)} {...(onOpenDuplicate ? { onOpenDuplicate } : {})} {...(compare ? { compare } : {})} />
+              {/* MUT-1647 (b): the AI reading ask on the first cheque the reader left a required field empty on. */}
+              {askOn === draft.key && (
+                <li style={{ listStyle: 'none' }}>
+                  <ReceiptAiReviewLine onRead={rereadWithAi(draft.key)} label={t('hosted.receiptAi.offer')} />
+                </li>
+              )}
+              {limited.has(draft.key) && chequeReadGap(draft) && (
+                <li style={{ listStyle: 'none' }}>
+                  <ReceiptAiLimitLine profile={profile} />
+                </li>
+              )}
             </Fragment>
           ))}
         </ul>

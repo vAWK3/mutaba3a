@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { UsageKind, UsagePlan } from '../../usage/kinds.js';
+import { usageWeekOf } from '../../usage/week.js';
 import type { LedgerStore, RouteUsageDelta, UsageEventInput } from '../ports.js';
 
 /**
@@ -35,7 +36,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
   });
   const record = (store: LedgerStore, month: string, subjectKey: string, n: number, over: Partial<UsageEventInput> = {}) =>
     Promise.all(Array.from({ length: n }, () => store.usage.record(event({ month, subjectKey, ...over }), null)));
-  const countOf = async (store: LedgerStore, subjectKey: string, month: string, meter: 'DOCUMENTS' | 'SCANS' = 'DOCUMENTS') =>
+  const countOf = async (store: LedgerStore, subjectKey: string, month: string, meter: 'DOCUMENTS' | 'SCANS' | 'AI_READS' = 'DOCUMENTS') =>
     (await store.usage.countersFor(subjectKey, [month])).find((c) => c.meter === meter)!.count;
 
   describe(`${name} LedgerStore usage contract (MUT-735)`, () => {
@@ -72,7 +73,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
       expect(await store.usage.record(event({ month, subjectKey: payer }), 2)).toEqual({ kind: 'recorded', count: 1 });
       expect(await store.usage.record(event({ month, subjectKey: payer }), 2)).toEqual({ kind: 'recorded', count: 2 });
       const refused = randomUUID();
-      expect(await store.usage.record(event({ month, subjectKey: payer, entityKey: refused }), 2)).toEqual({ kind: 'cap_reached', used: 2, cap: 2 });
+      expect(await store.usage.record(event({ month, subjectKey: payer, entityKey: refused }), 2)).toEqual({ kind: 'cap_reached', used: 2, cap: 2, window: 'month' });
       // Nothing was written for the refused one: recording it later (after an upgrade) counts it.
       expect(await store.usage.record(event({ month, subjectKey: payer, entityKey: refused }), null)).toEqual({ kind: 'recorded', count: 3 });
       expect((await store.usage.rollup(month)).reduce((n, r) => n + r.events, 0)).toBe(3);
@@ -82,7 +83,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
       const store = await makeStore();
       const month = ownMonth();
       const payer = subject();
-      expect(await store.usage.record(event({ month, subjectKey: payer, kind: 'SCAN', detail: 'LIBRARY' }), 0)).toEqual({ kind: 'cap_reached', used: 0, cap: 0 });
+      expect(await store.usage.record(event({ month, subjectKey: payer, kind: 'SCAN', detail: 'LIBRARY' }), 0)).toEqual({ kind: 'cap_reached', used: 0, cap: 0, window: 'month' });
       expect(await countOf(store, payer, month, 'SCANS')).toBe(0);
     });
 
@@ -236,7 +237,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
         { day: '1801-01-01', routeKey, plan: 'solo', statusClass: '2xx', count: 1, durationMsSum: 1, buckets },
         { day: '1850-01-01', routeKey, plan: 'solo', statusClass: '2xx', count: 1, durationMsSum: 1, buckets },
       ]);
-      const removed = await store.usage.prune({ eventsMonth: '1849-12', countersMonth: '1849-12', routesDay: '1850-01-01' });
+      const removed = await store.usage.prune({ eventsMonth: '1849-12', countersMonth: '1849-12', routesDay: '1850-01-01', weeksBefore: '1849-12-01' });
       expect(removed.events).toBeGreaterThanOrEqual(1);
       expect(removed.counters).toBeGreaterThanOrEqual(1);
       expect(removed.routes).toBeGreaterThanOrEqual(1);
@@ -244,6 +245,111 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
       expect(await countOf(store, payer, '1801-01')).toBe(0);
       expect(await countOf(store, payer, '1849-12')).toBe(1);
       expect((await store.usage.routeTotals('1800-01-01', '1851-01-01')).filter((t) => t.routeKey === routeKey).map((t) => t.count)).toEqual([1]);
+    });
+
+    describe('MUT-1647: a weekly hard cap beside the monthly one', () => {
+      const aiRead = (month: string, subjectKey: string, day = 15) =>
+        event({ month, subjectKey, kind: 'AI_READ', detail: 'FILL', occurredAt: new Date(`${month}-${String(day).padStart(2, '0')}T10:00:00Z`) });
+      const weekOf = (month: string, day = 15) => usageWeekOf(new Date(`${month}-${String(day).padStart(2, '0')}T10:00:00Z`));
+
+      it('counts the event, the month and the week once while both have room', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        expect(await store.usage.record(aiRead(month, payer), 18, 3)).toEqual({ kind: 'recorded', count: 1 });
+        expect(await countOf(store, payer, month, 'AI_READS')).toBe(1);
+        expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(1);
+        expect((await store.usage.rollup(month)).find((r) => r.kind === 'AI_READ')?.events).toBeGreaterThanOrEqual(1);
+      });
+
+      it('a full week refuses with window week while the month has room, and writes nothing (event, month, week)', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        for (let i = 0; i < 3; i += 1) expect((await store.usage.record(aiRead(month, payer), 18, 3)).kind).toBe('recorded');
+        const refused = aiRead(month, payer);
+        expect(await store.usage.record(refused, 18, 3)).toEqual({ kind: 'cap_reached', window: 'week', used: 3, cap: 3 });
+        expect(await countOf(store, payer, month, 'AI_READS')).toBe(3);
+        expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(3);
+        // Nothing was written for the refused event: the same entity key is still new, and counts the next week.
+        expect(await store.usage.record({ ...refused, occurredAt: new Date(`${month}-22T10:00:00Z`) }, 18, 3)).toEqual({ kind: 'recorded', count: 4 });
+        expect(await store.usage.weekCountOf(payer, weekOf(month, 22), 'AI_READS')).toBe(1);
+      });
+
+      it('a full month refuses with window month while the week has room, and writes nothing', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        for (let i = 0; i < 2; i += 1) await store.usage.record(aiRead(month, payer, 1 + i * 7), 2, 3);
+        expect(await store.usage.record(aiRead(month, payer, 25), 2, 3)).toEqual({ kind: 'cap_reached', window: 'month', used: 2, cap: 2 });
+        expect(await store.usage.weekCountOf(payer, weekOf(month, 25), 'AI_READS')).toBe(0);
+        expect(await countOf(store, payer, month, 'AI_READS')).toBe(2);
+      });
+
+      it('with no weekly cap it behaves as before: no week row at all', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        expect(await store.usage.record(aiRead(month, payer), 5)).toEqual({ kind: 'recorded', count: 1 });
+        expect(await store.usage.record(aiRead(month, payer), 5, null)).toEqual({ kind: 'recorded', count: 2 });
+        expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(0);
+      });
+
+      it('the same receipt twice is a duplicate and counts nothing in either window', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        const first = aiRead(month, payer);
+        await store.usage.record(first, 18, 3);
+        expect(await store.usage.record(first, 18, 3)).toEqual({ kind: 'duplicate' });
+        expect(await countOf(store, payer, month, 'AI_READS')).toBe(1);
+        expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(1);
+      });
+
+      it('a weekly cap of 0 admits nothing', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        expect(await store.usage.record(aiRead(month, payer), 18, 0)).toMatchObject({ kind: 'cap_reached', window: 'week', cap: 0 });
+        expect(await countOf(store, payer, month, 'AI_READS')).toBe(0);
+      });
+
+      it('a kind with no meter never touches the week', async () => {
+        const store = await makeStore();
+        const month = ownMonth();
+        const payer = subject();
+        expect(await store.usage.record(event({ month, subjectKey: payer, kind: 'EXTERNAL_INVOICE_READ', detail: null }), null, 3)).toEqual({ kind: 'recorded', count: null });
+        expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(0);
+      });
+
+      if (options.concurrent) {
+        it('two reads racing at 2 of 3 in the week: exactly one is counted, one refused', async () => {
+          const store = await makeStore();
+          const month = ownMonth();
+          const payer = subject();
+          for (let i = 0; i < 2; i += 1) await store.usage.record(aiRead(month, payer), 18, 3);
+          const raced = await Promise.all(Array.from({ length: 4 }, () => store.usage.record(aiRead(month, payer), 18, 3)));
+          expect(raced.filter((r) => r.kind === 'recorded')).toHaveLength(1);
+          expect(raced.filter((r) => r.kind === 'cap_reached')).toHaveLength(3);
+          expect(await store.usage.weekCountOf(payer, weekOf(month), 'AI_READS')).toBe(3);
+          expect(await countOf(store, payer, month, 'AI_READS')).toBe(3);
+        });
+      }
+
+      it('prune keeps the 8 weeks retention keeps and deletes the older ones; purgeSubject takes the payer’s weeks', async () => {
+        const store = await makeStore();
+        const payer = subject();
+        const old = event({ month: '1801-01', subjectKey: payer, kind: 'AI_READ', detail: 'FILL', occurredAt: new Date('1801-01-10T10:00:00Z') });
+        const kept = event({ month: '1849-12', subjectKey: payer, kind: 'AI_READ', detail: 'FILL', occurredAt: new Date('1849-12-31T10:00:00Z') });
+        await store.usage.record(old, null, 3);
+        await store.usage.record(kept, null, 3);
+        const removed = await store.usage.prune({ eventsMonth: '1801-02', countersMonth: '1801-02', routesDay: '1801-02-01', weeksBefore: '1849-12-01' });
+        expect(removed.weeks).toBeGreaterThanOrEqual(1);
+        expect(await store.usage.weekCountOf(payer, usageWeekOf(old.occurredAt), 'AI_READS')).toBe(0);
+        expect(await store.usage.weekCountOf(payer, usageWeekOf(kept.occurredAt), 'AI_READS')).toBe(1);
+        await store.usage.purgeSubject(payer);
+        expect(await store.usage.weekCountOf(payer, usageWeekOf(kept.occurredAt), 'AI_READS')).toBe(0);
+      });
     });
 
     it('purgeSubject (account closure) deletes the payer’s events and counters, nobody else’s', async () => {

@@ -651,7 +651,8 @@ const BillingAccountantPlanSchema = z
 const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ description: 'Null: no limit on this plan (Malafat, no plan, legacy Freelancer, or Starter until MUT-731).' });
 
 /** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
-const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
+const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 18 since MUT-1647 (was 0). Additive since 1.232.0-mut1013.' });
+const AiReadsWeekLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1647: AI reads per calendar week (Sunday 00:00 Asia/Jerusalem), a hard cap beside the monthly one; Starter 3, a paid plan its monthly value. Additive since MUT-1647.' });
 
 /** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
@@ -666,13 +667,13 @@ const DocumentSmsLimitSchema = z.number().int().optional().openapi({ description
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -778,7 +779,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
       }),
     ),
   })
@@ -2015,10 +2016,10 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
 
 /**
  * MUT-1013 (epic MUT-1006): the person's AI receipt reading. `available`: this server reads with AI and one of the
- * person's profiles is on Solo, Business or Firm (else no switch and no offer). `on`: they agreed under the current
- * consent version. `offer`: the review may show the one-line offer (available, off, "Not now" not answered under this
- * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
- * cap; null without a paid plan of their own.
+ * person's profiles is on Starter, Solo, Business or Firm (else no switch and no offer; Starter since MUT-1647). `on`: they
+ * agreed under the current consent version. `offer`: the review may show the one-line offer (available, off, "Not now"
+ * not answered under this consent version, own cap not reached). `cap`: their own AI reads against their own plan's
+ * cap, in the window with less room left (MUT-1647: `window`; the week for Starter); null without a plan of their own.
  */
 /**
  * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
@@ -2082,13 +2083,22 @@ export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
     available: z.boolean(),
-    offer: z.boolean(),
+    offer: z.boolean().openapi({ description: 'The review may show its one-line offer. Since 1.456.0-mut1647 exactly when `ask` is `review` (the old offer is approach (b) of the ask); kept for older clients.' }),
+    ask: z
+      .enum(['start', 'review', 'home'])
+      .nullable()
+      .openapi({
+        description:
+          'MUT-1647: the AI reading ask due now, one of three approaches on one counter (at most 3 asks in 12 months from the first): `start` (the last step of signup, or a one-time start screen), `review` (one line in the review of a receipt or cheque whose reader left a field empty), `home` (the agreement drawer on Home). Null while AI reading is on, not available, spent, or within 30 days of turning it off in Settings. Answer it with POST /v1/me/prompts/receiptAi/answer (later) or PUT /v1/me/receipt-ai (on, with `approach`). Additive since 1.456.0-mut1647.',
+      }),
+    missedCount: z.number().int().nonnegative().openapi({ description: 'MUT-1647: your own receipts of the last 30 days the reader left a date, total or vendor out of; counted only while `ask` is `home` (0 otherwise). Additive since 1.456.0-mut1647.' }),
     cap: z
       .object({
         used: z.number().int().nonnegative(),
         limit: z.number().int().nonnegative(),
         level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
-        resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The 1st of the next Asia/Jerusalem month.' }),
+        resetsOn: z.string().openapi({ example: '2027-01-01', description: 'When this window starts again: the 1st of the next Asia/Jerusalem month, or the next Sunday for the week.' }),
+        window: z.enum(['week', 'month']).openapi({ description: 'MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.456.0-mut1647.' }),
       })
       .nullable(),
   })
@@ -2099,6 +2109,11 @@ export const SetReceiptAiRequestSchema = z
   .object({
     on: z.boolean(),
     readFirst: z.string().uuid().optional().openapi({ description: 'Your own To-review receipt to read first (the review offer); 404 otherwise.' }),
+    at: z.enum(['onboarding', 'prompt', 'settings']).optional().openapi({ description: 'MUT-1647: where the person answered (the audit row’s metadata): the signup step, an ask, or the Settings switch. Default settings. Additive since 1.456.0-mut1647.' }),
+    approach: z
+      .enum(['start', 'review', 'home'])
+      .optional()
+      .openapi({ description: 'MUT-1647: the ask the yes came from; when it is the one due, turning on records `accept` on it (one show). A stale one still turns on and spends nothing. Additive since 1.456.0-mut1647.' }),
   })
   .strict()
   .openapi('SetReceiptAiRequest');
@@ -5191,6 +5206,7 @@ export const ChequeReadResponseSchema = z
     fields: z.object(ChequeReadFieldsShape),
     confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
     aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    aiSkipped: z.enum(['limit']).nullable().optional().openapi({ description: "MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.456.0-mut1647." }),
     notCheque: z.boolean().openapi({ description: 'MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827.' }),
     direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
     directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
@@ -6141,6 +6157,7 @@ export const ExpenseReceiptSchema = z
     source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.' }),
     documentKindSource: z.enum(['READER', 'PERSON']).nullable().openapi({ description: 'MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.' }),
+    aiSkipped: z.enum(['limit']).nullable().optional().openapi({ description: "MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.456.0-mut1647." }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -9260,7 +9277,13 @@ export const NextPromptResponseSchema = z
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
-  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']) })
+  .object({
+    answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']),
+    approach: z
+      .enum(['start', 'review', 'home'])
+      .optional()
+      .openapi({ description: 'MUT-1647, receiptAi only (required there): which of the three AI reading asks was answered; it must be the one `GET /v1/me` `receiptAi.ask` says is due (409 ASK_NOT_DUE otherwise). Additive since 1.456.0-mut1647.' }),
+  })
   .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. undo (MUT-1432, emptyGuide.<page> only): clears that key\'s stop.' });
 
 const PeriodCountsSchema = z.object({

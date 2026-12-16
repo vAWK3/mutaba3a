@@ -6,6 +6,7 @@ import { capOf, NEAR_SHARE } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { meterOf, USAGE_METERS, USAGE_PLANS, type UsageKind, type UsageMeter, type UsagePlan } from '../usage/kinds.js';
 import { BUCKET_COUNT, type StatusClass } from '../usage/route-buckets.js';
+import { usageWeekOf } from '../usage/week.js';
 import type {
   RouteUsageTotal,
   UsageCounterRecord,
@@ -30,8 +31,10 @@ export { UsageCapReached };
 /**
  * The event, then (for a metered kind) the conditional increment. A duplicate (kind, entityKey) answers `duplicate`
  * having written nothing. At the cap it throws UsageCapReached (the caller's transaction rolls the event back).
+ * MUT-1647: with a `weekCap`, the week's counter (usage/week.ts) moves in the same transaction by a second conditional
+ * upsert, taken before the month's so every writer locks the rows in the same order; the week refusing says `week`.
  */
-export async function recordUsageTx(tx: Tx, event: UsageEventInput, cap: number | null): Promise<Exclude<UsageRecordResult, { kind: 'cap_reached' }>> {
+export async function recordUsageTx(tx: Tx, event: UsageEventInput, cap: number | null, weekCap: number | null = null): Promise<Exclude<UsageRecordResult, { kind: 'cap_reached' }>> {
   const inserted = await tx.$queryRaw<Array<{ id: string }>>`
     INSERT INTO "usage_events" ("id", "occurredAt", "month", "subjectKey", "actorUserId", "organizationId", "kind", "detail", "plan", "door", "entityKey")
     VALUES (${randomUUID()}::uuid, ${event.occurredAt}, ${event.month}, ${event.subjectKey}, ${event.actorUserId}::uuid, ${event.organizationId}::uuid,
@@ -42,7 +45,22 @@ export async function recordUsageTx(tx: Tx, event: UsageEventInput, cap: number 
   const meter = meterOf(event.kind, event.detail);
   if (!meter) return { kind: 'recorded', count: null };
   // A cap of 0 (or less) admits nothing, not even the first row, which the INSERT below would write unchecked.
+  if (weekCap !== null && weekCap <= 0) throw new UsageCapReached(0, weekCap, 'week');
   if (cap !== null && cap <= 0) throw new UsageCapReached(0, cap);
+  if (weekCap !== null) {
+    const week = usageWeekOf(event.occurredAt);
+    const weekCounted = await tx.$queryRaw<Array<{ count: number }>>`
+      INSERT INTO "usage_week_counters" ("subjectKey", "week", "meter", "count", "plan", "updatedAt")
+      VALUES (${event.subjectKey}, ${week}, ${meter}, 1, ${event.plan}, ${event.occurredAt})
+      ON CONFLICT ("subjectKey", "week", "meter") DO UPDATE
+        SET "count" = "usage_week_counters"."count" + 1, "plan" = EXCLUDED."plan", "updatedAt" = EXCLUDED."updatedAt"
+        WHERE "usage_week_counters"."count" < ${weekCap}::int
+      RETURNING "count"`;
+    if (weekCounted.length === 0) {
+      const [current] = await tx.$queryRaw<Array<{ count: number }>>`SELECT "count" FROM "usage_week_counters" WHERE "subjectKey" = ${event.subjectKey} AND "week" = ${week} AND "meter" = ${meter}`;
+      throw new UsageCapReached(current?.count ?? 0, weekCap, 'week');
+    }
+  }
   // Postgres re-checks the WHERE on the conflicting row after locking it: two writers at cap − 1 can't both pass.
   const counted = await tx.$queryRaw<Array<{ count: number }>>`
     INSERT INTO "usage_counters" ("subjectKey", "month", "meter", "count", "plan", "updatedAt")
@@ -130,14 +148,15 @@ function filterSql(filter: UsagePeopleQuery['filter']): Prisma.Sql {
 /** `limits` (MUT-950): the limits in force, for the operator's near-cap lists. Default: the code values. */
 export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<LimitsTable> = async () => PLAN_LIMITS): UsageRepository {
   return {
-    record: async (event, cap) => {
+    record: async (event, cap, weekCap = null) => {
       try {
-        return await prisma().$transaction((tx) => recordUsageTx(tx, event, cap));
+        return await prisma().$transaction((tx) => recordUsageTx(tx, event, cap, weekCap));
       } catch (err) {
-        if (err instanceof UsageCapReached) return { kind: 'cap_reached', used: err.used, cap: err.cap };
+        if (err instanceof UsageCapReached) return { kind: 'cap_reached', used: err.used, cap: err.cap, window: err.window };
         throw err;
       }
     },
+    weekCountOf: async (subjectKey, week, meter) => (await prisma().usageWeekCounter.findUnique({ where: { subjectKey_week_meter: { subjectKey, week, meter } } }))?.count ?? 0,
     countersFor: async (subjectKey, months) => {
       const rows = await prisma().usageCounter.findMany({ where: { subjectKey, month: { in: [...months] } } });
       const found = new Map(rows.map((r) => [`${r.month}:${r.meter}`, toCounter(r)]));
@@ -230,15 +249,16 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
       );
     },
     prune: async (before) => {
-      const [events, counters, routes] = await prisma().$transaction([
+      const [events, counters, routes, weeks] = await prisma().$transaction([
         prisma().usageEvent.deleteMany({ where: { month: { lt: before.eventsMonth } } }),
         prisma().usageCounter.deleteMany({ where: { month: { lt: before.countersMonth } } }),
         prisma().routeUsageDaily.deleteMany({ where: { day: { lt: before.routesDay } } }),
+        prisma().usageWeekCounter.deleteMany({ where: { week: { lt: before.weeksBefore } } }),
       ]);
-      return { events: events.count, counters: counters.count, routes: routes.count };
+      return { events: events.count, counters: counters.count, routes: routes.count, weeks: weeks.count };
     },
     purgeSubject: async (subjectKey) => {
-      const [events, counters] = await prisma().$transaction([prisma().usageEvent.deleteMany({ where: { subjectKey } }), prisma().usageCounter.deleteMany({ where: { subjectKey } })]);
+      const [events, counters] = await prisma().$transaction([prisma().usageEvent.deleteMany({ where: { subjectKey } }), prisma().usageCounter.deleteMany({ where: { subjectKey } }), prisma().usageWeekCounter.deleteMany({ where: { subjectKey } })]);
       return { events: events.count, counters: counters.count };
     },
   };

@@ -41,6 +41,17 @@ export function capOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = P
 }
 
 /**
+ * MUT-1647 (Basel 2026-12-14): the weekly hard cap of a meter, beside `hardCapOf`'s monthly one (usage/week.ts is the
+ * window): only AI reads have one. Null where the plan has no row (none, legacy Freelancer) or the meter has no weekly
+ * field; Malafat reads Firm's.
+ */
+export function weekCapOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = PLAN_LIMITS): number | null {
+  if (meter !== 'AI_READS') return null;
+  const limited = limitsPlanOf(plan);
+  return hasLimits(limited) ? table[limited].aiReadsPerWeek : null;
+}
+
+/**
  * MUT-1722 (ADR-512 B7, amends ADR-160 rule 1): a Malafat-covered profile is limited by the Firm row, on every meter and
  * stock (replaces Basel 2026-12-06's Business row for emailed receipts). The usage plan stays `malafat`: it names no
  * person's plan (`currentPlanOf` ignores it) and refuses at the cap only where Firm does.

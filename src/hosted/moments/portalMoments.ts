@@ -14,6 +14,8 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'gate.terms',
   'gate.closing',
   'consent.usage_analytics',
+  'ask.receipt_ai_start',
+  'ask.receipt_ai_home',
   'ask.rhythm',
   'ask.daily_checkin',
   'notice.plan_limit',
@@ -69,6 +71,9 @@ export const PORTAL_MOMENTS: readonly PortalMomentDef[] = [
   { id: 'notice.pilot_recap', source: 'client', overlayOk: true },
   { id: 'notice.pilot_starter', source: 'client', overlayOk: true },
   { id: 'celebration.pilot_milestone', source: 'client', overlayOk: false },
+  // MUT-1647: the AI reading ask's start screen and Home drawer; the server decides which approach is due (one counter).
+  { id: 'ask.receipt_ai_start', source: 'prompt', overlayOk: true, named: false },
+  { id: 'ask.receipt_ai_home', source: 'prompt', overlayOk: true, named: false },
 ];
 
 /** Every feature tip the portal draws: wherever a tip can draw, any of them can (the server offers at most one). */
@@ -100,6 +105,9 @@ export interface RenderFacts {
   pilotStarterDue: boolean;
   /** A pilot milestone is waiting to be celebrated. */
   pilotQueued: boolean;
+  /** MUT-1647: `/v1/me` says the AI reading ask due now is the start screen, or the Home drawer (signed in, not local). */
+  receiptAiStart: boolean;
+  receiptAiHome: boolean;
   /** The save confirmation is on screen: a celebration waits for its Done. */
   saving: boolean;
 }
@@ -121,6 +129,8 @@ export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: bool
   // MUT-609: the offer takes the same two places a tip does, on a page under a profile.
   if (facts.profileId !== null && free && (options.afterSave === true || facts.onHome)) out.add(INVITE_ACCOUNTANT_ID);
   if (facts.onHome && free) {
+    if (facts.receiptAiStart) out.add('ask.receipt_ai_start');
+    if (facts.receiptAiHome) out.add('ask.receipt_ai_home');
     for (const id of PORTAL_TIP_IDS) out.add(id);
     if (facts.passkeyDue) out.add('ask.passkey');
     if (facts.businessTypeDue) out.add('ask.business_type');

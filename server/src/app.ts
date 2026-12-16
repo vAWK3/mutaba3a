@@ -268,6 +268,7 @@ import type { RenderInWorker } from './receipts/thumbnails/sandbox.js';
 import { createReceiptAiReader } from './receipts/ai/ai-reader.js';
 import type { ReceiptAiModel } from './receipts/ai/model.js';
 import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
+import { loggedAiLimitEvents, type AiLimitEvents } from './receipts/ai/limit-reached.js';
 import { loggedStatementAiEvents, type StatementAiEvents } from './bank-statements/ai-step.js';
 import type { StatementAiModel } from './bank-statements/ai-model.js';
 import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents, type TrialEvents } from './billing/trial-events.js';
@@ -420,6 +421,8 @@ export interface AppDependencies {
   receiptAiModel?: ReceiptAiModel | null;
   /** MUT-1009: where `receipt_ai_read` goes. Absent = a structured log line (the API has no PostHog client). */
   receiptAiEvents?: ReceiptAiEvents;
+  /** MUT-1647: where `ai_read_limit_reached` goes (once per payer per window). Absent = a structured log line; PostHog in a production API (index.ts). */
+  aiLimitEvents?: AiLimitEvents;
   /** MUT-1721: where `trial_started` goes. Absent = a structured log line. */
   trialEvents?: TrialEvents;
   /** MUT-1356: `card_trial_mail_sent`; PostHog in a production API (index.ts), a log line otherwise. */
@@ -889,7 +892,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.455.0-mut2043';
+export const API_VERSION = '1.456.0-mut1647';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1505,6 +1508,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.
+  const aiLimitEvents = deps.aiLimitEvents ?? loggedAiLimitEvents(deps.logger);
   const receiptAiReader =
     deps.receiptReading && deps.attachments && deps.receiptAi && deps.receiptAiModel
       ? createReceiptAiReader({
@@ -1517,6 +1521,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           model: deps.receiptAiModel,
           flagOn: true,
           ...(deps.receiptAiEvents ? { events: deps.receiptAiEvents } : {}),
+          limitEvents: aiLimitEvents,
         })
       : null;
   // MUT-1061 (BOOKS_CHECK): a batch's books check runs once its reads have ended, in its own job, beneath the guard.
@@ -1615,7 +1620,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
-    const statementAi = deps.statementAi ? { model: deps.statementAi.model, flagOn: deps.receiptAi === true, events: deps.statementAi.events ?? loggedStatementAiEvents(deps.logger) } : null;
+    const statementAi = deps.statementAi ? { model: deps.statementAi.model, flagOn: deps.receiptAi === true, events: deps.statementAi.events ?? loggedStatementAiEvents(deps.logger), limitEvents: aiLimitEvents } : null;
     const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now, ...(statementAi ? { ai: statementAi } : {}) });
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
     app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null }));
@@ -1672,7 +1677,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     );
   }
   // MUT-1478 (CHEQUES): reading a cheque from a photo. Hosted only (signed-out local mode has no reader), outside PORTAL_ROUTES; 404 before authentication while CHEQUES is off (the dark-launch table).
-  if (deps.receiptReading && deps.attachments) app.route('/', chequeReadRoutes({ store, rawStore: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, model: deps.receiptAi ? (deps.receiptAiModel ?? null) : null }));
+  if (deps.receiptReading && deps.attachments) app.route('/', chequeReadRoutes({ store, rawStore: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, model: deps.receiptAi ? (deps.receiptAiModel ?? null) : null, limitEvents: aiLimitEvents }));
   // Outside PORTAL_ROUTES on purpose: the signed-out portal's backend fetches it over the network, and must never serve it itself.
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));

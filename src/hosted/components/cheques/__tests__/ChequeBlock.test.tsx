@@ -7,6 +7,9 @@ import { ChequeBlock, type ChequeBlockProps } from '../ChequeBlock';
 import type { ChequeDraft } from '../chequeForm';
 import { ToastProvider } from '../../Toast';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import { MeProvider } from '../../../session/me';
+import { me } from '../../../__tests__/harness';
+import type { Me } from '../../../api/client';
 
 /** MUT-1415 (AC1, AC2, AC3): photo first, read in place, only the unsure field open; typed lines last, and signed out only. */
 
@@ -35,14 +38,13 @@ function Host(props: Partial<ChequeBlockProps>) {
   return <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={drafts} onChange={setDrafts} reader {...props} />;
 }
 
-function mount(props: Partial<ChequeBlockProps> = {}) {
+function mount(props: Partial<ChequeBlockProps> = {}, person: Me | null = null) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const host = <Host {...props} />;
   render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>
-        <ToastProvider>
-          <Host {...props} />
-        </ToastProvider>
+        <ToastProvider>{person ? <MeProvider me={person}>{host}</MeProvider> : host}</ToastProvider>
       </HostedLanguageProvider>
     </QueryClientProvider>,
   );
@@ -189,5 +191,52 @@ describe('ChequeBlock', () => {
     mount();
     await user.upload(screen.getByTestId('cheque-input'), photo());
     expect(await screen.findByTestId('cheque-duplicate')).toHaveTextContent('Already recorded');
+  });
+});
+
+/** MUT-1647 (PT10): the AI reading ask's review line on a cheque the reader left a required field empty on, and the limit line. */
+describe('ChequeBlock and the AI reading ask', () => {
+  const AGREED = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+  const person = (ask: 'review' | null, cap: unknown = null) => ({ ...me(), consents: [AGREED], receiptAi: { on: false, available: true, offer: ask === 'review', ask, missedCount: 0, cap } }) as unknown as Me;
+  const NO_NUMBER = { ...READ, fields: { ...READ.fields, number: null }, confidence: { ...READ.confidence, number: undefined } };
+
+  it('shows the line on a cheque missing its number; Read turns AI on from the review and reads the same photo again, filling the number', async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    const bodies: unknown[] = [];
+    fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url.includes('/v1/cheques/read')) return Promise.resolve(json((reads += 1) === 1 ? NO_NUMBER : READ));
+      if (url.includes('/v1/me/receipt-ai')) {
+        bodies.push(JSON.parse(String(init.body)));
+        return Promise.resolve(json({ on: true, available: true, offer: false, ask: null, missedCount: 0, cap: null }));
+      }
+      return Promise.resolve(json({ items: [], nextCursor: null }));
+    });
+    mount({}, person('review'));
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    const line = await screen.findByTestId('receipt-ai-review-line');
+    expect(line).toHaveTextContent('Fill the gaps with AI');
+    await user.click(screen.getByRole('button', { name: 'Read' }));
+    await waitFor(() => expect(bodies).toEqual([{ on: true, at: 'prompt', approach: 'review' }]));
+    await waitFor(() => expect(seen.drafts[0]?.number).toBe('004812'));
+    expect(reads).toBe(2);
+  });
+
+  it('no line while the ask due is not review, or on a cheque read in full', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL) => Promise.resolve(String(input).includes('/v1/cheques/read') ? json(NO_NUMBER) : json({ items: [], nextCursor: null })));
+    mount({}, person(null));
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    await waitFor(() => expect(screen.getByTestId('cheque-line-0')).toBeInTheDocument());
+    expect(screen.queryByTestId('receipt-ai-review-line')).toBeNull();
+  });
+
+  it('the reads ran out (aiSkipped limit): the quiet line with the reset day', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL) => Promise.resolve(String(input).includes('/v1/cheques/read') ? json({ ...NO_NUMBER, aiSkipped: 'limit' }) : json({ items: [], nextCursor: null })));
+    mount({}, person(null, { used: 3, limit: 3, level: 'at_cap', resetsOn: '2026-12-20', window: 'week' }));
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    expect(await screen.findByTestId('receipt-ai-limit')).toHaveTextContent(/This week's AI reads are used · Resets Sunday/);
   });
 });

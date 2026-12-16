@@ -74,10 +74,16 @@ export interface PlanLimits {
   scansPerMonth: number;
   /**
    * MUT-1013 (epic MUT-1006): receipts read by the AI fallback a month (an image read or a totals re-check). Always a
-   * hard cap on every plan (usage/caps.ts `hardCapOf`), never lifted by the over-cap gift. Starter 0: no AI reading.
-   * Provisional = the plan's scans until MUT-1007's spike sets them.
+   * hard cap on every plan (usage/caps.ts `hardCapOf`), never lifted by the over-cap gift. MUT-1647 (Basel 2026-12-14):
+   * Starter 18 (6 weeks of 3). Provisional = the plan's scans until MUT-1007's spike sets them.
    */
   aiReadsPerMonth: number;
+  /**
+   * MUT-1647 (Basel 2026-12-14): AI reads per calendar week (Sunday 00:00 Asia/Jerusalem, usage/week.ts), a hard cap
+   * checked with the month's in one transaction. Starter 3; a paid plan's equals its monthly value, so it never binds
+   * until the operator sets one lower (never above the month's, `ai-week-over-month`).
+   */
+  aiReadsPerWeek: number;
   /**
    * MUT-306 (Basel, 2026-11-22: "owner + 5 staff" on the Firm plan): staff seats on a firm, bookkeepers and submitters
    * plus their pending invitations. Owners and co-owners never count (they are `partners`).
@@ -122,11 +128,11 @@ export type AccountantLimitsPlan = typeof ACCOUNTANT_LIMITS_PLAN;
 
 /** MUT-959 (B4): members / co-owners are Starter 0/0, Solo 0/0, Business 2/2, Firm 5/3, Accountant 5/3. */
 export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName | AccountantLimitsPlan, Readonly<PlanLimits>>> = {
-  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
-  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 2, employees: EMPLOYEES_OPEN },
-  firm: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
-  accountant: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
+  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 18, aiReadsPerWeek: 3, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
+  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, aiReadsPerWeek: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, aiReadsPerWeek: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 2, employees: EMPLOYEES_OPEN },
+  firm: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
+  accountant: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, aiReadsPerWeek: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
 };
 
 /** What a plan includes beyond its limits. */

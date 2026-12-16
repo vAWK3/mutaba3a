@@ -2143,9 +2143,9 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (this.people.has(userId) ? (this.userPrompts.get(userId) ?? null) : null),
     profilePromptsOf: async (organizationId) => (this.orgs.has(organizationId) ? (this.profilePrompts.get(organizationId) ?? null) : null),
-    answerUserPrompt: async ({ userId, key, policy, answer, at }) => {
+    answerUserPrompt: async ({ userId, key, policy, answer, at, approach }) => {
       if (!this.people.has(userId)) return null;
-      const applied = applyPromptAnswer(this.userPrompts.get(userId), key, policy, answer, at);
+      const applied = applyPromptAnswer(this.userPrompts.get(userId), key, policy, answer, at, approach);
       if (applied.kind !== 'ok') return null;
       this.userPrompts.set(userId, applied.stored);
       return applied.state;
@@ -7879,6 +7879,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       return r && !r.deletedAt && r.uploadedByUserId === userId ? { ...r } : null;
     },
+    uploadedSuggestionsSince: async (userId, since, limit) =>
+      [...this.expReceipts.values()]
+        .filter((r) => r.uploadedByUserId === userId && r.status === 'READY' && !r.deletedAt && r.createdAt >= since)
+        .sort((a, b) => compareByCreatedAtThenId(b, a))
+        .slice(0, limit)
+        .map((r) => r.suggested ?? null),
     listAiBackfillCandidates: async (userId, since) =>
       [...this.expReceipts.values()]
         .filter((r) => r.uploadedByUserId === userId && r.status === 'READY' && !r.deletedAt && r.filingStatus === 'TO_REVIEW' && r.approved === null && r.readStatus !== 'PENDING' && r.createdAt >= since)

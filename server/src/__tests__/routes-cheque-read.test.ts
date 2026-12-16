@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { createApp } from '../app.js';
+import { RECEIPT_AI_CONSENT_VERSION } from '../receipts/ai/consent.js';
 import { FakeReceiptAiModel } from '../receipts/ai/fake-model.js';
 import type { ChequeFields } from '../cheques/read/extract.js';
 import { OcrReadError, type OcrClient, type OcrReadInput, type OcrResult } from '../receipts/ocr-client.js';
@@ -59,8 +60,9 @@ class CountingModel extends FakeReceiptAiModel {
   }
 }
 
-async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boolean } = {}) {
-  const store = new MemoryLedgerStore();
+async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boolean; optIn?: boolean; starter?: boolean } = {}) {
+  const store = new MemoryLedgerStore(options.starter ? { starterPlan: true } : {});
+  const limitEvents: Array<{ plan: string; window: string }> = [];
   const logs: string[] = [];
   const ocr = new FakeOcr();
   const model = new CountingModel();
@@ -79,12 +81,15 @@ async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boole
     receiptReading: { ocr, dispatcher: new InlineDispatcher() },
     receiptAi: options.ai ?? true,
     receiptAiModel: model,
+    aiLimitEvents: { aiReadLimitReached: (e) => void limitEvents.push(e) },
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
   });
   const email = `chequeread${++seq}@studio.example`;
   const created = await provisionUser(app, { email, displayName: 'Rana Saleh', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
   // The payer's plan: Solo, which has AI reads.
-  expect((await app.request('/admin/v1/billing/grants', json({ userId: created.user.id, tier: 'SOLO', reason: 'MUT-1478 test' }, admin))).status).toBe(201);
+  if (!options.starter) expect((await app.request('/admin/v1/billing/grants', json({ userId: created.user.id, tier: 'SOLO', reason: 'MUT-1478 test' }, admin))).status).toBe(201);
+  // MUT-1647: the AI reads a cheque only for a person who turned AI reading on (the receipts' consent).
+  if (options.optIn !== false) await store.users.setReceiptAi(created.user.id, { version: RECEIPT_AI_CONSENT_VERSION }, clock.now, []);
   const res = await app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
   const [membership] = await store.memberships.listByUser(created.user.id);
@@ -92,7 +97,13 @@ async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boole
   const as = { cookie: `${COOKIE}=${token}`, ...SAME_ORIGIN, 'x-mutaba3a-profile': firm.id };
   const post = (path: string, body: unknown) => app.request(path, json(body, { ...as, ...idem() }));
   const scan = (bytes: Uint8Array = JPEG, headers: Record<string, string> = {}) => app.request('/v1/cheques/read', { method: 'POST', headers: { ...as, 'content-type': 'image/jpeg', ...headers }, body: bytes as unknown as NonNullable<RequestInit['body']> });
-  return { app, store, logs, ocr, model, attachments, as, post, scan, firm };
+  /** MUT-1647: `n` AI reads already counted this week and month for the payer (a Starter week holds 3). */
+  const usedAiReads = async (n: number) => {
+    for (let i = 0; i < n; i += 1) {
+      await store.usage.record({ occurredAt: clock.now, month: '2026-12', subjectKey: `user:${firm.userId}`, actorUserId: null, organizationId: null, kind: 'AI_READ', detail: 'FILL', plan: 'starter', door: 'JOB', entityKey: `seed-${i}-${firm.userId}` }, 18, 3);
+    }
+  };
+  return { app, store, logs, ocr, model, attachments, as, post, scan, firm, limitEvents, usedAiReads };
 }
 
 describe('MUT-1478: POST /v1/cheques/read', () => {
@@ -132,6 +143,59 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
     expect(body.aiRead).toBe(true);
     // From the AI: the MICR fields and the amount; from OCR: the date it did read.
     expect(body.fields).toMatchObject({ number: '00000042', bankCode: '12', amount: '42.00', date: '2027-01-15', payeeName: 'Rana Saleh' });
+  });
+
+  it('MUT-1647: a person who never turned AI reading on has nothing sent to the AI and no AI read counted', async () => {
+    const { scan, ocr, model, store, firm } = await setup({ optIn: false });
+    ocr.lines = [line('Haddad Trading', 30), line('15/01/2027', 60), line('לפקודת Rana Saleh', 90)];
+    const res = await scan();
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(model.cheques).toBe(0);
+    expect(body.aiRead).toBe(false);
+    expect(ocr.calls.some((c) => c.aiImage === 'only')).toBe(false);
+    const counters = await store.usage.countersFor(`user:${firm.userId}`, ['2026-12']);
+    expect(counters.find((c) => c.meter === 'AI_READS')?.count ?? 0).toBe(0);
+  });
+
+  const HALF = [line('Haddad Trading', 30), line('15/01/2027', 60), line('לפקודת Rana Saleh', 90)];
+
+  it('MUT-1647 Q2: a Starter person who turned AI on reads a cheque with the AI while the week has room', async () => {
+    const { scan, ocr, model, store, firm, usedAiReads } = await setup({ starter: true });
+    ocr.lines = HALF;
+    await usedAiReads(2);
+    const body = await read(await scan());
+    expect(model.cheques).toBe(1);
+    expect(body).toMatchObject({ aiRead: true, aiSkipped: null });
+    const counters = await store.usage.countersFor(`user:${firm.userId}`, ['2026-12']);
+    expect(counters.find((c) => c.meter === 'AI_READS')?.count).toBe(3);
+  });
+
+  it('MUT-1647 Q3: with the week used up the fields stay empty, aiSkipped says limit, nothing is an error, and the event goes once', async () => {
+    const { scan, ocr, model, limitEvents, usedAiReads } = await setup({ starter: true });
+    ocr.lines = HALF;
+    await usedAiReads(3);
+    const res = await scan();
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(model.cheques).toBe(0);
+    expect(body).toMatchObject({ aiRead: false, aiSkipped: 'limit' });
+    expect(body.fields.number).toBeNull();
+    expect(body.fields.date).toBe('2027-01-15');
+    await scan();
+    expect(limitEvents).toEqual([{ plan: 'starter', window: 'week' }]);
+  });
+
+  it('MUT-1647 Q1/Q4: not opted in says nothing about a limit; a complete OCR read asks for nothing and counts nothing', async () => {
+    const off = await setup({ starter: true, optIn: false });
+    off.ocr.lines = HALF;
+    await off.usedAiReads(3);
+    expect((await read(await off.scan())).aiSkipped).toBeNull();
+    expect(off.limitEvents).toEqual([]);
+    const whole = await setup({ starter: true });
+    const body = await read(await whole.scan());
+    expect(body).toMatchObject({ aiRead: false, aiSkipped: null });
+    expect(whole.model.cheques).toBe(0);
   });
 
   it('MUT-1827: says notCheque when no printed line was read, even after the AI fallback; a partial read is still a cheque', async () => {

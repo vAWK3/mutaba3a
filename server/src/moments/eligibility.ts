@@ -5,6 +5,8 @@ import { getStartedSteps } from '../get-started/steps.js';
 import { eligibleFeaturePrompts, FEATURE_CATALOG, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
 import { featureCountsOf, ladderOf } from '../prompts/feature-facts.js';
 import { promptPolicy, promptView, resolvePrompt } from '../prompts/policy.js';
+import { approachOfMoment, RECEIPT_AI_ASK_KEY, receiptAiAskClosed } from '../prompts/receipt-ai-ask.js';
+import { receiptAiAskFor } from '../receipts/ai/view.js';
 import type { LedgerStore, ProfileType } from '../repositories/ports.js';
 import { MOMENTS_CATALOG, serverDecides, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import type { MomentCandidate } from './choose.js';
@@ -28,6 +30,9 @@ import { unreadFromThreads } from '../accountant-messages/received-from-threads.
  * MUT-609: `ask.invite_accountant` is decided here (`inviteAccountantEligible`), not named by a client.
  *
  * MUT-1233: a feature tip whose feature the last sent product-news issue covers is not eligible for its `newsHoldDays` (catalog) after `sentAt`.
+ *
+ * MUT-1647: the AI reading ask's three moments share the `receiptAi` key; exactly the one whose approach
+ * `prompts/receipt-ai-ask.ts` says is due is eligible (the review one is not interrupting, so never here).
  */
 export interface EligibilityInput {
   store: LedgerStore;
@@ -48,6 +53,8 @@ export interface EligibilityInput {
   taxEnvironment: string | null;
   /** MUT-1209: co-owner invites are on on this server (OWNER_INVITES): the co-owner tip needs them. Absent = off. */
   ownerInvites?: boolean;
+  /** MUT-1647: RECEIPT_AI is on here: the AI reading ask's moments need it. Absent = off. */
+  receiptAi?: boolean;
   now: Date;
   catalog?: MomentsCatalog;
   /** MUT-1229: the feature ladder (catalog + MOMENTS_LADDER_OVERRIDE); absent = the catalog's own. */
@@ -155,6 +162,9 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
     needs((m) => m.source.kind === 'server' && m.source.detector === 'accountant_message') ? unreadFromThreads(store, userId).then((u) => u.total) : 0,
     input.discoveryPossible && needs((m) => m.source.kind === 'prompt' && m.source.key.startsWith('feature.')) ? featurePromptsFor(input) : [],
   ]);
+  // MUT-1647: which AI reading approach is due, read only when one of its moments is on this surface and its state is open.
+  const receiptAiAsk =
+    input.receiptAi && needs((m) => m.source.kind === 'prompt' && m.source.key === RECEIPT_AI_ASK_KEY) && !receiptAiAskClosed(input.userPrompts, now) ? await receiptAiAskFor(store, userId, now, true) : null;
   // MUT-1233: only read when a feature tip could be offered at all.
   const heldByNews = features.length > 0 ? await heldByNewsOf(store, now, catalog) : new Set<string>();
   const consentAsk = new Map(consentStatesOf(answers).map((s) => [s.id, s.ask]));
@@ -194,6 +204,10 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
         // A profile that was never asked reads null too (the column is NULL until the first answer); the route has checked the person owns it.
         const stored = source.scope === 'user' ? input.userPrompts : profilePrompts;
         if (PROMPT_DETECTORS[source.key] && source.scope === 'profile' && !detected.has(entry.id)) break;
+        if (source.key === RECEIPT_AI_ASK_KEY) {
+          if (receiptAiAsk !== null && approachOfMoment(entry.id) === receiptAiAsk) eligible.push(entry);
+          break;
+        }
         if (!promptView(resolvePrompt(stored, source.key), policy, now).due) break;
         if (source.key.startsWith('feature.')) {
           const prompt = featureByKey.get(source.key);

@@ -4,8 +4,9 @@ import { fillAbsent } from '../extract/merge.js';
 import { OcrReadError, type OcrClient, type OcrReadInput } from '../ocr-client.js';
 import type { ReadDispatcher } from '../reading/dispatcher.js';
 import type { ReadJobStatus, SweepSummary } from '../reading/reader.js';
-import { loadReceiptAiGate, receiptAiGate, type ReceiptAiRefusal } from './gate.js';
-import { meterAiRead } from './meter.js';
+import { loadReceiptAiGate, receiptAiGate, type AiLimitWindow, type ReceiptAiRefusal } from './gate.js';
+import { noteAiLimitReached, type AiLimitEvents } from './limit-reached.js';
+import { meterAiReadIn } from './meter.js';
 import { AI_MAX_RECEIPT_TEXT, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiTier, type ReceiptAiModel } from './model.js';
 import type { AiRead } from './schema.js';
 
@@ -87,6 +88,11 @@ export interface AiReadPort<R extends AiReadItem> {
   releaseAiRead(id: string): Promise<void>;
   endAiRead(record: R, outcome: AiEndOutcome): Promise<AiEndResult>;
   listAiPendingForSweep(at: Date, limit: number): Promise<R[]>;
+  /**
+   * MUT-1647: an item refused for the AI-read limit is marked SKIPPED `cap` (so its wire says `aiSkipped: 'limit'` and
+   * the review shows the reset day) instead of being left untouched. Only the receipts do; absent = left untouched.
+   */
+  marksLimit?: boolean;
 }
 
 export interface AiReadPhaseOptions<R extends AiReadItem> {
@@ -101,9 +107,11 @@ export interface AiReadPhaseOptions<R extends AiReadItem> {
   port: AiReadPort<R>;
   /** One call per read that reached an end (the receipts' `receipt_ai_read` event). */
   onEnded?: (ended: AiEnded) => void;
+  /** MUT-1647: where `ai_read_limit_reached` goes (once per payer per window); absent = not noted. */
+  limitEvents?: AiLimitEvents;
 }
 
-export type AiGateOutcome = { ok: true; organization: Organization } | { ok: false; reason: ReceiptAiRefusal | 'profile_gone' };
+export type AiGateOutcome = { ok: true; organization: Organization } | { ok: false; reason: ReceiptAiRefusal | 'profile_gone'; window?: AiLimitWindow; organization?: Organization };
 
 export interface AiReadPhase<R extends AiReadItem> {
   /** After the OCR read ended: ask for the AI read when the gate passes and the item needs it. Never throws. */
@@ -155,15 +163,29 @@ export function createAiReadPhase<R extends AiReadItem>(options: AiReadPhaseOpti
     const organization = await store.organizations.getById(record.organizationId);
     if (!organization) return { ok: false, reason: 'profile_gone' };
     const verdict = receiptAiGate(await loadReceiptAiGate(store, { organization, uploaderUserId: record.uploadedByUserId }, at, flagOn));
-    return verdict.ok ? { ok: true, organization } : verdict;
+    return verdict.ok ? { ok: true, organization } : { ...verdict, organization };
+  }
+
+  /** MUT-1647: the limit refused this item: say so once per payer per window, and mark the receipt skipped for it. */
+  async function limitReached(organization: Organization | undefined, window: AiLimitWindow | undefined, at: Date): Promise<void> {
+    if (organization && window) await noteAiLimitReached({ store, events: options.limitEvents }, { organization, window, now: at });
   }
 
   async function afterOcr(record: R): Promise<boolean> {
     if (!flagOn || !port.askable(record) || (record.aiReadStatus ?? 'NONE') !== 'NONE' || !port.needsAi(record)) return false;
     try {
       const at = now();
-      // Not opted in, not on a paid plan or past the cap: nothing is marked, nothing is sent.
-      if (!(await gateOf(record, at)).ok) return false;
+      // Not opted in, no plan with AI reads or past the cap: nothing is sent. Past the cap a receipt is marked SKIPPED `cap`
+      // (MUT-1647) so the review can say so; the rest are left untouched.
+      const gate = await gateOf(record, at);
+      if (!gate.ok) {
+        if (gate.reason === 'cap') {
+          await limitReached(gate.organization, gate.window, at);
+          const marked = port.marksLimit ? await port.markAiPending(record.id, at) : null;
+          if (marked) await port.endAiRead(marked, { status: 'SKIPPED', failReason: 'cap' });
+        }
+        return false;
+      }
       const marked = await port.markAiPending(record.id, at);
       if (!marked) return false;
       await enqueue(record.id, marked.aiReadAttempts ?? 0);
@@ -209,11 +231,17 @@ export function createAiReadPhase<R extends AiReadItem>(options: AiReadPhaseOpti
     if (record.uploadedByUserId === null) return skip('uploader_gone');
     // Consent may have been withdrawn, the plan changed or the cap reached since it was asked for: nothing is sent.
     const gate = await gateOf(record, at);
-    if (!gate.ok) return skip(gate.reason);
+    if (!gate.ok) {
+      if (gate.reason === 'cap') await limitReached(gate.organization, gate.window, at);
+      return skip(gate.reason);
+    }
     if (!port.needsAi(record)) return skip('complete');
-    const counted = await aiScrubbed('store_failed', () => meterAiRead(store, { organization: gate.organization, receiptId: record.id, detail: port.meterDetail(record) }, at));
+    const counted = await aiScrubbed('store_failed', () => meterAiReadIn(store, { organization: gate.organization, receiptId: record.id, detail: port.meterDetail(record) }, at));
     // 'duplicate': counted on an earlier attempt of this same read.
-    if (counted === 'cap') return skip('cap');
+    if (counted.result === 'cap') {
+      await limitReached(gate.organization, counted.window, at);
+      return skip('cap');
+    }
 
     let used: string | null = null;
     try {
