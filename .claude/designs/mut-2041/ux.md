@@ -1,5 +1,7 @@
 # MUT-2041 Business Home: UX, IA and flows (ux-architect, 2026-12-16)
 
+**Status: Basel picked A · Stream on 2026-12-16 10:30 (Epic Inbox) and settled the Record name, the Keypad bar and the overdue 3-day hide. This file is the refined A. B and C stay in `wireframes.html` under a "rejected" note.**
+
 Epic MUT-2041 (children 2042 wireframes, 2043 server Home cards, 2044 bar + Home tab, 2045 Home sections, 2046 Record sheet, 2047 copy, 2061 Messages in More + bell). Flag `business_home`.
 Inputs: `shape.md`, `research.md`, `usage.md`, `code-today-phone.md`, ADR-601 / 532 / 487, DESIGN.md, glossary (repo draft + housekeeper notes, Confluence 43253762), Basel's memory rules. Wireframes: `wireframes.html` (A/B/C) in this folder. `code-today-server.md` was not written yet when this was drafted; the card sources below name the phone providers and the planner maps them to the MUT-2043 endpoint.
 
@@ -13,7 +15,7 @@ The housekeeper's glossary pass (Confluence 43253762) changes four working names
 
 | Working name (epic, ADR-601) | Name used here | Why |
 |---|---|---|
-| Log sheet | **Record sheet** · ar «تسجيل» · he «רישום» | Glossary G18: one verb per action is **Record / تسجيل / רישום**; "Log" is on G18's replaced list. Settings › «طرق التسجيل» / "Ways to log" already uses تسجيل in Arabic. **Keeping "Log" in English is Basel's call** (the planner asks him); the code may still say `log_sheet_*` in events, which nobody reads. |
+| Log sheet | **Record sheet** · ar «تسجيل» · he «רישום» | Glossary G18: one verb per action is **Record / تسجيل / רישום**; "Log" is on G18's replaced list. Settings › «طرق التسجيل» / "Ways to log" already uses تسجيل in Arabic. **Settled by Basel 2026-12-16: Record everywhere** (ar تسجيل, he רישום). Events say `record_sheet_*` (plan.md). |
 | Needs you | **Needs you** · ar «يحتاجك» · he «לטיפולך» (proposed glossary row) | No glossary row exists; "Waiting" (portal Home's Waiting lane) and "To-dos" are taken or avoided. New row proposed for MUT-2047, below. |
 | Recent documents | **Documents** · ar «المستندات» · he «מסמכים» | "Recent" collides with Recent / «الأخيرة», the phone's entries page. Documents is already the product word (Income › Documents) and the section's "All" goes there, so the name predicts the destination. "Latest" adds nothing: the list is newest first anyway. |
 | Home (he) | **ראשי** | Glossary row `home (P)` wins. The phone help label says בית: flag for MUT-2047 to align it. |
@@ -63,7 +65,7 @@ Today (ADR-532, live): business/firm bar = Income · Expenses · keypad · Messa
 | Bell | none | Home header, beside the profile chip |
 | Portal | no bell | bell in the floating chrome, before the You island |
 
-Unchanged: personal, signed-out, firm submitter, accountant bar (Clients · Expenses · keypad · Messages · More; a person who is both gets the accountant bar, ADR-532). A business owner who picks **Opens on: Keypad** gets today's bar back (Income · Expenses · keypad · Messages · More) and no Home; recommended rather than a hybrid bar (Q3 below).
+Unchanged: personal, signed-out, firm submitter, accountant bar (Clients · Expenses · keypad · Messages · More; a person who is both gets the accountant bar, ADR-532). A business owner who picks **Opens on: Keypad** gets **exactly today's ADR-532 bar** (Income · Expenses · keypad · Messages · More; settled by Basel 2026-12-16), no Home and no bell, with **Notifications as a row in More** carrying the dot. Because no Home cards carry the Open queues in that mode, More's Open block shows as today (a consequence, not a new choice).
 
 ### Entry points
 
@@ -131,7 +133,7 @@ Opens on is **per device** (same storage pattern as the default capture profile)
 - Reset (R): Home opened from the bar starts on Capture's profile every time.
 
 ### 3.9 Home ↔ Keypad preference
-Settings › Ways to log › Opens on: Home (default for business/firm) / Keypad. Shown only when the person has at least one business or firm profile they own. Changing it takes effect at once; event `home_page_changed {to}`. Keypad = today's ADR-532 bar for business/firm, Messages back in the bar, no bell on phone (the bell lives in Home's header; recommended: with Keypad the bell's list is still reachable from More › Notifications row — Q4).
+Settings › Ways to log › Opens on: Home (default for business/firm) / Keypad. Shown only when the person has at least one business or firm profile they own. Changing it takes effect at once; event `home_page_changed {to}`. **Settled (Basel, 2026-12-16):** Keypad = exactly today's ADR-532 bar (Income · Expenses · keypad · Messages · More), Messages back in the bar with its count badge, no Home and no bell; the Notifications list is a **row in More** with the unread dot, and More's ✦ dot lights for it. More's Open block shows as today in this mode.
 
 ### 3.10 Deep links and push landing
 - Push and bell rows deep-link to the object, on the profile they name (ADR-487 point 3).
@@ -140,7 +142,7 @@ Settings › Ways to log › Opens on: Home (default for business/firm) / Keypad
 - `mutaba3a://capture?type=expense&source=widget` (existing widgets) → Home + Record sheet up on business/firm; unchanged keypad on personal.
 
 ### 3.11 Undo and card exit
-A card handled in place (e.g. Deposited) leaves with a short exit (collapse + fade, `MMotion.settleDuration`; reduced motion: fade) and a toast with Undo for 5 s where the action is reversible (Deposited, Mark paid). Card actions that open a flow (Issue, Answer) remove the card only when the flow completes. No "are you sure?" (principle 3).
+A card handled in place (Cleared on a cheque to clear) folds away: opacity 200 ms, height and the cards below settle with `MMotion.spring` over `settleDuration` (350 ms); Reduce Motion: opacity only, then the gap closes without animation. A toast «سُجّل الشيك مصروفًا · تراجع» / "Cheque marked cleared · Undo" sits above the bar for 5 s (bottom end, above the bar, never over the (+)). Undo reverses from the card's current position, also mid-exit (interruptible). The server write is sent at once and reverted on Undo. A light success haptic on the same frame the card starts to leave. A Remind action sends the reminder from its sheet; the overdue card then hides for 3 days (server rule, §9) with no toast beyond the sheet's own confirmation. Card actions that open a flow (Issue, Answer) remove the card only when the flow completes. No "are you sure?" (principle 3).
 
 ---
 
@@ -166,10 +168,11 @@ A card handled in place (e.g. Deposited) leaves with a short exit (collapse + fa
 | Acting (in-place action) | button shows inline progress; card stays |
 | Done in place | exits, toast with Undo |
 
-Inquiries and messages appear in the Accountant section (rows with an unread dot), not as cards; the Accountant section's rows follow `accountant.latest` / `openInquiries` / `unreadThreads` in the payload.
 | Action failed | toast "Couldn't … · Try again"; card stays |
 | Offline + server action | button disabled; tap → "Offline" chip flash |
 | Stale (source changed) | removed on next refresh; push-triggered refresh for payments/messages (QuickBooks stale-card lesson) |
+
+Inquiries and messages appear in the Accountant section (rows with an unread dot), not as cards; the Accountant section's rows follow `accountant.latest` / `openInquiries` / `unreadThreads` in the payload.
 
 ### Record sheet (per page)
 | Page | Row (MUT-1987 set) | Keypad |
@@ -186,12 +189,12 @@ States: open (keypad focused, amount 0), typing, saving (confirm sheet MUT-629 t
 | Open block | hidden |
 | Messages (new row, after Customers) | unread dot on the row's trailing edge; More's bar icon dot when unread on any profile |
 | Customers, Reports, Exchange, Groups | unchanged |
-| Notifications (only when Opens on = Keypad, Q4) | dot when unread |
+| Notifications (only when Opens on = Keypad; settled) | dot when unread; the Messages row is absent (Messages is in the bar) and the Open block shows as today |
 
 ### Settings › Ways to log
 Default profile radios (existing) · **Opens on: Home / Keypad** (segmented, new) · Shortcuts · Receipts by email. Hidden when the person owns no business/firm profile.
 
-### Bell list (phone sheet, iPad popover)
+### Notifications list (phone: a page pushed from the bell; iPad: a popover from the bell)
 | State | Shows |
 |---|---|
 | Unread present | dot on bell; rows newest first, unread rows with a dot and medium weight |
@@ -315,7 +318,7 @@ Payload rules (plan.md, MUT-2043): cards are **per item** (a customer, a documen
 | vat_period_due | `reminders/period-view.ts` (lifted from period-status) | VAT report {period} due {date} | Open → VAT period page | due ≤ 7 days, overdue after; hidden for exempt dealers | filed / confirmed |
 | business_details_missing | `detailsGaps` / `taxIdentityGaps` (where `canIssueOn`) | Business details missing | Add → profile settings › invoicing | open (overdue if an issue was refused) | details complete |
 | to_issue | `toIssueListOf` (where `canIssueOn`) | {customer}: payment without document | Issue → issue flow prefilled | open | issued or marked Without document |
-| overdue_owed | overdue receivables (OVERDUE_SHOWN rules) | {customer}: {document} overdue | Remind → reminder sheet (MUT-602) | overdue, most days late first | collected |
+| overdue_owed | overdue receivables (OVERDUE_SHOWN rules); **the server skips a customer reminded in the last 3 days** (last reminder sent, any channel) | {customer}: {document} overdue | Remind → reminder sheet (MUT-602) | overdue, most days late first | collected; hidden 3 days after a reminder (settled by Basel 2026-12-16), back on day 4 if still unpaid |
 | needs_receipt | `needsReceiptCounts` (+ VAT period end) | {n} expenses need a receipt by {date} | Scan → Expenses › Needs receipt | due when the period closes ≤ 7 days, else open | n = 0 |
 | cheque_to_clear | `cheques/service.ts` | Cheque to {supplier} clears {date} | Cleared (in place, Undo) | due / overdue by date | cleared or bounced recorded |
 | bill_due | `bills` + `billRules` | Bill from {supplier} due {date} | Record payment → payment sheet | due / overdue by date | paid |
@@ -339,19 +342,94 @@ Documents section: `HomeDocument.problem` drives the only chip (`not_sent`, `fai
 | **B · Focus** | The top-ranked item is one large Focus card with a filled button; the next 3 sit under it as compact one-line rows with text-button actions. | The 30-second morning glance: one obvious next step (principle 3). Nudges read as a guided start on day one. | Two card styles to build and test; when two items are equally urgent the Focus card overstates one; the focus jumps when it is handled. | Shopify Home (one guide card with next task) + Things/Reminders "Today". |
 | **C · Shelves** | Each section is a labelled shelf; Needs you is a horizontal carousel of square cards (peek next), quick actions a 2×2 tile grid with art, documents a list. | Most "app home" feel; quick actions very visible; room for illustration (moments pass). | Cards off-screen are missed (carousel); RTL swipe direction and VoiceOver are harder; tallest Home; more art to order. | Shopify grouped cards + Morning's tile grid (steal the speed, avoid the grid-as-home). |
 
-**Recommendation: A.** It fits Basel's standing rules best (no clutter, status only when wrong, minimal copy), holds at the largest text sizes, and does not hide work behind a swipe. B's Focus card is a good later refinement if `home_card_tapped` shows people act mostly on the first card.
+**Basel picked A (2026-12-16). B and C are rejected.** Original recommendation: A. It fits Basel's standing rules best (no clutter, status only when wrong, minimal copy), holds at the largest text sizes, and does not hide work behind a swipe. B's Focus card is a good later refinement if `home_card_tapped` shows people act mostly on the first card.
 
 ---
 
-## 11. Open product questions (each with a recommended answer)
+## 11. Product questions
 
-1. **"Log" or "Record"?** Glossary says Record / تسجيل / רישום. *Recommended: Record.* Basel's call.
-2. *(settled)* What the bell lists: MUT-2061 D4, §7.
-3. **Opens on = Keypad on a business profile: today's bar, or Home's bar with Keypad first?** *Recommended: today's ADR-532 bar exactly* (one fewer bar variant to learn and test).
-4. **Where is the bell when Opens on = Keypad?** *Recommended: a Notifications row in More with its own dot* (the bar has no Home header then).
-5. **Bell on personal profiles.** *Recommended: no in v1* (shape Q2).
-6. **Handled card exit.** *Recommended: short exit in place + Undo toast where reversible; otherwise gone on return* (shape Q3).
-7. **Overdue card after a reminder.** *Recommended: hidden 3 days, then back if still overdue.*
-8. **Show all destination.** *Recommended: a sheet with every card in the same style, not a new page* (drawer-first spirit).
-9. **More's dot meaning on business/firm** (Open queues hidden). *Recommended: unread messages only.*
-10. **`accountant_request` is last in the tie order.** An accountant waiting on receipts blocks their VAT work. *Recommended: put it right after `vat_period_due` in the tie order* (it stays `open`, so overdue and due items still come first).
+Settled by Basel on 2026-12-16:
+1. The (+) sheet is the **Record** sheet everywhere (تسجيل / רישום).
+2. What the bell lists: MUT-2061 D4 (§7).
+3. Opens on = Keypad on a business profile gets **exactly today's ADR-532 bar**.
+4. In that mode, **Notifications is a row in More** with the dot.
+5. After Remind, the overdue card **hides for 3 days** and comes back if still unpaid (server rule, §9).
+
+Taken as recommended (no answer needed unless Basel objects; the wireframe shows them):
+6. No bell on personal profiles in v1 (shape Q2).
+7. A card handled in place folds away with Undo for 5 s; a card handled through a flow is gone when the flow finishes (§3.11).
+8. Show all opens a sheet with every card in the same style, without a number.
+9. On business/firm with Opens on = Home, More's dot means unread messages only.
+
+Still open:
+10. **`accountant_request` is last in the tie order.** An accountant waiting on receipts blocks their VAT work. *Recommended: put it right after `vat_period_due`* (it stays `open`, so overdue and due items still come first).
+
+---
+
+## 12. Final state inventory for A (adds to §4)
+
+| Screen | State | A shows |
+|---|---|---|
+| Home | Data | Header: title «الرئيسية», bell (dot when new), chip trailing. Needs you: up to 4 full-width cards (icon, one line, one tonal action 44 pt), Show all link in the section header. Quick actions: 4 tiles in one row. Documents: 5 rows, chip only for a problem. Accountant: thread and inquiry rows with unread dots, or the Invite card. A fade where content meets the floating bar. |
+| Home | Handled in place | Card folds away, toast with Undo above the bar for 5 s |
+| Home | All clear | One quiet line «لا شيء ينتظرك» in place of cards; no Show all; other sections as Data |
+| Home | Empty | Up to 3 nudges (lavender, dashed), Quick actions, no Documents, Invite card |
+| Home | Loading | Real header and quick actions; skeleton cards, documents and accountant after 400 ms |
+| Home | Section failed | That section shows one row «تعذّر التحميل» with «حاول مجددًا»; Needs you `partial` shows no error |
+| Home | Offline | Butter chip «غير متصل · 08:40» under the header; server actions disabled; Scan and Record live |
+| Home | Largest text | Action drops under the line (indented to the text); quick actions become full-width rows |
+| Show all | Open | Bottom sheet from the link, every card (≤ 8) in the same style; in-place actions work there too |
+| Record sheet | Home / Income / Expenses | Rows per §4; keypad on Expense; Save |
+| More | Opens on = Home | Add tiles; no Open block; Customers; **Messages** with dot; Reports, Exchange, Groups |
+| More | Opens on = Keypad | Add tiles; Open block with counts as today; Customers; **Notifications** with dot; Reports… (Messages is in the bar) |
+| Notifications | Phone | Page pushed from the bell, Back «‹ الرئيسية»; rows newest first, unread bold with a dot, profile name on line two |
+| Notifications | iPad | 400 pt popover anchored under the bell |
+| Notifications | Portal | 380 px popover under the bell; bottom sheet under 760 px |
+| Ways to log | — | Default profile radios, **Opens on: Home / Keypad**, Shortcuts, Receipts by email |
+| iPad | Portrait / landscape | Two columns; Needs you up to 6 cards |
+
+---
+
+## 13. Apple-design pass on A (each finding fixed in `wireframes.html`)
+
+| # | Finding | Principle (apple-design) | Fix |
+|---|---|---|---|
+| F1 | Unread dots were rose, the colour DESIGN.md keeps for problems; an unread message is not a problem | Craft · Basel's status-only-when-wrong | Dots on the bell, More and the Messages row use the accent (`primary`) |
+| F2 | Card actions (36 pt) and Show all (32 pt) were under the 44 pt target | Flexibility / accessibility | All actions and links ≥ 44 pt |
+| F3 | No press feedback | Response (§1): feedback on touch-down | 0.96 scale on press (`MMotion.pressScale`, 120 ms); Reduce Motion: a dim instead of the scale |
+| F4 | The Notifications list rose from the bottom though the bell sits at the top | Spatial consistency (§7): a surface comes from and returns to its trigger | Phone: a page pushed from the bell, with Back. iPad: a popover anchored to the bell |
+| F5 | Content ran hard into the floating glass bar | Materials (§12): scroll edge effects instead of hard cuts | A fade where content meets the bar; Reduce Transparency: a solid bar |
+| F6 | A card handled in place just vanished; nothing showed what happened and there was no way back | Agency: forgiveness, undo not "are you sure?"; Interruptibility (§3) | Fold-away exit + Undo toast for 5 s; Undo reverses from the live position, also mid-exit |
+| F7 | All clear, largest text and the Show all sheet were described but not drawn | Process: a prototype beats a static description | Drawn as frames |
+| F8 | At the largest Dynamic Type sizes, the line and the action fought for one row | Typography (§15): scale the layout with the text | Action wraps under the line; quick actions become rows |
+| F9 | The Record sheet and the card exit had no motion spec | Behaviour over animation (§4): springs, critically damped unless a flick precedes | Sheet: `MMotion.sheetOpen` / `sheetClose` springs, follows the finger on drag-down and keeps the release velocity; card exit: `MMotion.spring`, no overshoot; haptic on the same frame (§13) |
+
+Not changed, on purpose: cards stay one style (A's thesis); no swipe-to-dismiss in v1 (shape "Later"), so there is no gesture that needs rubber-banding on Home.
+
+---
+
+## 14. What the refinement changed from what Basel saw
+
+1. The unread dots changed from rose to the accent (F1).
+2. Card buttons and links are taller: 44 pt (F2).
+3. **Notifications on the phone is a page pushed from the bell, not a bottom sheet** (F4). The content is unchanged. It is the only change to a flow he saw.
+4. New frames: handled with Undo, All clear, largest text, Show all, Opens on = Keypad (with the Open block back in More in that mode).
+5. The alternative switch defaults to A; B and C carry a "rejected" note.
+
+---
+
+## 15. Moments candidates (for the moments-designer)
+
+| Moment | Where (wireframe placeholder) | Candidate | Note |
+|---|---|---|---|
+| A card handled in place leaves | `p-handled`, caption `[D? motion: card exit]` | motion + light success haptic | Fold, cards below settle; Undo reverses. Calm, no celebration |
+| All clear | `p-clear`, `[D? still: all clear, optional]` | still (small), or none | Basel's rule: no praise sentence. Recommend no art unless it is tiny and quiet |
+| Nudges (empty profile) | `p-empty`, `[D? still: nudge art]` | 3 small stills, one per nudge | Must fit the custom icon/illustration set; could reuse Get started scenes (DESIGN.md Scenes) |
+| Record sheet opens from (+) | `r-home`, `r-inc`, `r-exp` | motion (sheet spring from the (+)), selection haptic on open | Existing Capture save moment (MUT-627) stays the commit moment, unchanged |
+| (+) first-run hint | §3.1 `[D? motion: + first-run pulse]` | one press-feedback pulse, once | Reduce Motion: none |
+| Record save | Record sheet → confirm sheet → save moment | existing MUT-627 motion and haptic | Reuse, do not redesign |
+| Bell dot appears | header bell, More dot | none, or a single soft fade-in | Calm: no badge bounce, no sound |
+| Notifications page push | `b-bell` | standard push transition | Platform default; nothing custom |
+| Show all sheet | `s-all` | sheet spring from the link | Platform default sheet |
+| Quick action tiles | `[icon: …]` placeholders | icons only from the set | No VAT-period glyph or customer glyph exists; order through Claude Design if cards need them |
+| Home first open after the flag | §3.1 | none | No "what's new" sheet (minimal copy) |
