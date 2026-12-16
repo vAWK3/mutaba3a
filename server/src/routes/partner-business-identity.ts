@@ -5,6 +5,7 @@ import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
 import { partnerHoldsScope, type KeyScope } from '../auth/scopes.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
+import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
 import { writeBusinessIdentity, type BusinessIdentityPatch } from '../business-identity/write.js';
 import { ApiError } from '../errors.js';
@@ -23,19 +24,23 @@ import type { PartnerServiceTokens } from './partner-provisioning.js';
  *   GET   /partner/v1/{provider}/profiles/{profileId}/business-identity   business:read   service token, org API key or delegated token
  *   PATCH /partner/v1/{provider}/profiles/{profileId}/business-identity   business:write  the owner's delegated token (+ If-Match)
  *   GET   /partner/v1/{provider}/events?after=                            business:read   service token
+ *   GET   …/business-identity/images/{slot}                               business:read   as the read (MUT-1883: the brand's logo, signature, stamp)
  *
  * The profile must be CONNECTED to the app in the path (anything else is 404). ONE_BUSINESS_IDENTITY off (or no ID
  * vault): every route is 404, before any credential is read.
  */
 export const PARTNER_BUSINESS_IDENTITY_PATH = '/partner/v1/{provider}/profiles/{profileId}/business-identity';
+/** MUT-1883: the brand block's images, one route per slot, read with the business identity's credentials. */
+export const PARTNER_BRAND_IMAGE_PATH = '/partner/v1/{provider}/profiles/{profileId}/business-identity/images/{slot}';
 export const PARTNER_EVENTS_PATH = '/partner/v1/{provider}/events';
 /** The paths whose credentials the routes check themselves (app.ts keeps the plain service-token door off them). */
-export const PARTNER_BUSINESS_IDENTITY_PATTERN = /^\/partner\/v1\/[^/]+\/profiles\/[^/]+\/business-identity$/;
+export const PARTNER_BUSINESS_IDENTITY_PATTERN = /^\/partner\/v1\/[^/]+\/profiles\/[^/]+\/business-identity(\/images\/[a-z]+)?$/;
 
 const Params = z.object({
   provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }),
   profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' }, description: 'The MTB3A profile the app maps its tenant to.' }),
 });
+const ImageParams = Params.extend({ slot: z.enum(BRAND_IMAGE_SLOTS).openapi({ param: { name: 'slot', in: 'path' } }) });
 const ProviderParam = z.object({ provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }) });
 const IfMatch = z.object({ 'if-match': z.string().openapi({ description: 'The business identity `version` you read.' }) });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -101,6 +106,14 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     return organization;
   }
 
+  /** MUT-1883: the business identity with its `brand` block; image links on this request's origin. */
+  async function identityWithBrand(c: Context<AppEnv>, vault: SealedIdVault, provider: IntegrationProvider, organization: Organization) {
+    const origin = new URL(c.req.url).origin;
+    const imageUrl = (slot: string) => `${origin}/partner/v1/${provider}/profiles/${organization.id}/business-identity/images/${slot}`;
+    const [identity, brand] = await Promise.all([partnerBusinessIdentityOf(store, vault, organization), partnerBrandOf(store, organization, c.get('oneBusinessIdentity'), imageUrl)]);
+    return { ...identity, brand };
+  }
+
   app.openapi(
     createRoute({
       method: 'get',
@@ -108,7 +121,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       tags,
       summary: 'A connected profile’s business identity (MUT-1970, ADR-557)',
       description:
-        'The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.',
+        'The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, the full address, and (MUT-1883) the `brand` block: contacts, letterhead, colour, document languages and their names, social links, reply-to, disclaimer, page layout and the images (each `sha256`, `contentType` and `url`). Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.',
       security: [{ serviceToken: [] }, { apiKey: [] }, { delegated: [] }],
       request: { params: Params },
       responses: {
@@ -123,7 +136,35 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       const vault = assertOn(c);
       const { provider, profileId } = c.req.valid('param');
       const organization = await profileFor(await callerOf(c, provider), provider, profileId, 'business:read');
-      return c.json(await partnerBusinessIdentityOf(store, vault, organization), 200);
+      return c.json(await identityWithBrand(c, vault, provider, organization), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: PARTNER_BRAND_IMAGE_PATH,
+      tags,
+      summary: 'A connected profile’s logo, signature or stamp (MUT-1883)',
+      description:
+        'The image the business identity’s `brand.images[slot]` names (its `url`): what the next document prints. The same credentials and scope (`business:read`) as the business identity read, on a profile connected to this app (anything else is 404); 404 when the slot is empty. Compare `sha256` before fetching again. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.457.0-mut1883.',
+      security: [{ serviceToken: [] }, { apiKey: [] }, { delegated: [] }],
+      request: { params: ImageParams },
+      responses: {
+        200: { description: 'The image', content: { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
+        401: errorResponse('UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify'),
+        403: errorResponse('INSUFFICIENT_SCOPE (business:read)'),
+        404: errorResponse('No such image, not connected to this app, not a business profile, or off on this server'),
+        503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED'),
+      },
+    }),
+    async (c) => {
+      assertOn(c);
+      const { provider, profileId, slot } = c.req.valid('param');
+      const organization = await profileFor(await callerOf(c, provider), provider, profileId, 'business:read');
+      const image = await brandImageOf(store, organization.id, slot);
+      if (!image) throw notFound();
+      return c.body(image.bytes as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': image.contentType, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', ETag: `"${image.sha256}"` });
     },
   );
 
@@ -167,7 +208,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
         requestId: c.get('requestId') ?? null,
       });
       const fresh = (await store.organizations.getById(profileId)) ?? organization;
-      return c.json({ ...(await partnerBusinessIdentityOf(store, vault, fresh)), warnings: written.warnings }, 200);
+      return c.json({ ...(await identityWithBrand(c, vault, provider, fresh)), warnings: written.warnings }, 200);
     },
   );
 

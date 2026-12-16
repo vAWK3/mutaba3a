@@ -117,3 +117,27 @@ export const UpdateBusinessBrandRequestSchema = z
   .openapi('UpdateBusinessBrandRequest', { description: `A field left out keeps its value; null clears it. \`pageLayout\` is not taken (D3).${SINCE}` });
 
 export type UpdateBusinessBrandRequest = z.infer<typeof UpdateBusinessBrandRequestSchema>;
+
+export const BrandImageRefSchema = z
+  .object({
+    sha256: z.string().openapi({ description: 'Hex SHA-256 of the image: re-fetch only when it changes.' }),
+    contentType: z.enum(['image/png', 'image/jpeg']),
+    url: z.string().openapi({ description: 'The image route on this server (GET, the same credentials and `business:read` as the business identity read).' }),
+  })
+  .openapi('BrandImageRef');
+
+/** MUT-1883: the partner door's `brand` block: what an app prints and mails with, as MTB3A holds it. */
+export const PartnerBrandSchema = z
+  .object({
+    contacts: BrandContactsSchema,
+    letterhead: BrandLetterheadSchema.nullable(),
+    brandColor: z.string().nullable(),
+    documentLanguages: z.array(BrandLocaleSchema),
+    locales: z.array(BusinessBrandLocaleSchema),
+    socialLinks: BrandSocialLinksSchema,
+    replyToEmail: z.string().nullable(),
+    disclaimer: z.string().nullable(),
+    pageLayout: BrandPageLayoutSchema,
+    images: z.object({ logo: BrandImageRefSchema.nullable(), signature: BrandImageRefSchema.nullable(), stamp: BrandImageRefSchema.nullable() }),
+  })
+  .openapi('PartnerBrand', { description: `The business’s branding, edited in MTB3A only (ADR-542): contacts, letterhead, colour, document languages with the name, address and tagline per language, social links, mail reply-to, disclaimer, page layout and the images. A change moves the business identity \`version\` and sends \`business_identity.changed\`.${SINCE}` });
