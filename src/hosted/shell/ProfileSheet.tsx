@@ -10,6 +10,7 @@ import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
+import { keepTabInside } from './focusLoop';
 import { switchTarget } from './profileSwitch';
 import { profilePagePath } from './youRoutes';
 import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics';
@@ -113,17 +114,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
       return;
     }
     if (event.key === 'Tab') {
-      const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      keepTabInside(event, panel);
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

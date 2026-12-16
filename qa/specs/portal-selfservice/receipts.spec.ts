@@ -123,7 +123,7 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
   await step('The amount, date and vendor are filled in from the receipt', async () => {
     await expect(page.getByLabel('Currency')).toHaveValue('USD');
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('09/11/2026');
-    const vendor = page.getByLabel('Vendor', { exact: true });
+    const vendor = page.getByLabel('Supplier', { exact: true });
     await expect(vendor).toHaveValue('Studio Shubak Ltd');
     for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     // The vendor picker's mark sits on its wrapper.
@@ -165,7 +165,7 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
   await step('The amount, currency, date and vendor come from the QR, not from the printed lines', async () => {
     await expect(page.getByLabel('Currency')).toHaveValue('JOD');
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('20/11/2026');
-    const vendor = page.getByLabel('Vendor', { exact: true });
+    const vendor = page.getByLabel('Supplier', { exact: true });
     await expect(vendor).toHaveValue('Al Noor Pharmacy');
     for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByLabel('Amount')).not.toHaveValue('22.40');
@@ -268,7 +268,7 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
     await expect(page.getByRole('status').filter({ hasText: 'Reading the document…' })).toBeVisible();
   });
   await step('Wait while it reads: the vendor fills in as AI Test Vendor', async () => {
-    await expect(page.getByLabel('Vendor', { exact: true })).toHaveValue(FAKE_AI_VENDOR, { timeout: AI_READ_TIMEOUT_MS });
+    await expect(page.getByLabel('Supplier', { exact: true })).toHaveValue(FAKE_AI_VENDOR, { timeout: AI_READ_TIMEOUT_MS });
     await expect(page.getByText('Reading the document…')).toHaveCount(0);
   });
   await step('GET /v1/receipts/{id} answered reading "pending", then "done"; the vendor and date are the AI\'s', async () => {
@@ -321,7 +321,7 @@ test('With AI reading on, a receipt read completely gets a category from my own 
   await step('Upload the design studio\'s invoice PDF, open it and wait for the reading to finish', async () => {
     const id = await uploadAndOpen(page, me.profileId, { name: STUDIO_PDF_NAME, mimeType: 'application/pdf', buffer: fs.readFileSync(VENDOR_PDF) });
     await expect(page.getByLabel('Amount')).toHaveValue('200.00', { timeout: AI_READ_TIMEOUT_MS });
-    await expect(page.getByLabel('Vendor', { exact: true })).toHaveValue('Studio Shubak Ltd');
+    await expect(page.getByLabel('Supplier', { exact: true })).toHaveValue('Studio Shubak Ltd');
     await expect
       .poll(async () => (await receiptOf(page, me.profileId, id)).suggested?.categoryId?.source, { message: 'the AI\'s category pick', timeout: 30_000 })
       .toBe('ai');

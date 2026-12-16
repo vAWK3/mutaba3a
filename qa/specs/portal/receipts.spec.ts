@@ -195,7 +195,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
   const api = world();
   const first = libraryReceipt(1).id;
   const second = libraryReceipt(2).id;
-  const vendor = page.getByLabel('Vendor');
+  const vendor = page.getByLabel('Supplier');
 
   await step('AC3: open a To-review receipt the phone read', async () => {
     await api.open(page, `${BASE}/receipts`);
@@ -520,7 +520,7 @@ test('On a firm, a receipt that read a known vendor opens in its currency and VA
   await step('AC1: open the receipt that read only the vendor', async () => {
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open bezeq.jpg' }).click();
-    await expect(page.getByLabel('Vendor')).toHaveValue('Bezeq');
+    await expect(page.getByLabel('Supplier')).toHaveValue('Bezeq');
   });
 
   await step('Currency EUR and VAT 16% come from Bezeq', async () => {
@@ -594,7 +594,7 @@ test('A receipt in a currency MTB3A doesn\'t take says so, and Approve is refuse
   await step('Open a receipt the reader read in GBP', async () => {
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open pret.jpg' }).click();
-    await expect(page.getByLabel('Vendor')).toHaveValue('Pret');
+    await expect(page.getByLabel('Supplier')).toHaveValue('Pret');
   });
 
   await step('The amount says what the receipt read and asks for a currency', async () => {
@@ -649,7 +649,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
     await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('24/10/2026');
-    await expect(page.getByLabel('Vendor')).toHaveValue('');
+    await expect(page.getByLabel('Supplier')).toHaveValue('');
   });
 
   await step('The review offers "Fill the gaps with AI"', async () => {
@@ -662,7 +662,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
   });
 
   await step('The vendor, amount and currency fill, each marked to check, and the category is picked', async () => {
-    await expect(page.getByLabel('Vendor')).toHaveValue('Cafe Yafa');
+    await expect(page.getByLabel('Supplier')).toHaveValue('Cafe Yafa');
     await expect(page.getByLabel('Amount')).toHaveValue('42.00');
     await expect(page.getByLabel(/^Currency/)).toHaveValue('ILS');
     await expect(page.getByLabel('Category')).toHaveValue(groceries.id);
@@ -765,7 +765,7 @@ test('AI reading: Not now on the agreement leaves it off and sends nothing', { t
     expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(0);
     expect(api.calls('POST', /^\/v1\/me\/prompts\/receiptAi\/answer$/)).toHaveLength(0);
     await expect(offer).toBeVisible();
-    await expect(page.getByLabel('Vendor')).toHaveValue('');
+    await expect(page.getByLabel('Supplier')).toHaveValue('');
   });
 });
 
@@ -803,7 +803,7 @@ test('AI reading: on Starter, the week\'s reads ran out: the fields stay empty, 
   await step('Open the receipt the reader read only a date from', async () => {
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
-    await expect(page.getByLabel('Vendor')).toHaveValue('');
+    await expect(page.getByLabel('Supplier')).toHaveValue('');
   });
 
   await step('One quiet line under the fields says the week\'s reads are used and when they come back, with See plans', async () => {
@@ -1015,7 +1015,7 @@ test('Desktop width shows the list, tablet width the grid, and there is no toggl
   await step('AC4: at 1280 px the receipts are a table with its columns, the added time on a 24-hour clock', async () => {
     await api.open(page, `${BASE}/receipts`);
     await expect(page.getByRole('table', { name: 'Documents' })).toBeVisible();
-    for (const name of ['Invoice date', 'Added', 'Vendor', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
+    for (const name of ['Invoice date', 'Added', 'Supplier', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Documents' })).toHaveCount(0);
     await expect(page.locator('tbody tr').first()).not.toContainText(/\b(AM|PM)\b/);
   });
