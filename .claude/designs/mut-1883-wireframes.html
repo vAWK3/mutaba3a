@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Profile Wireframes</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#1c1c1a;--mute:#6b6b66;--line:#e3e2dd;--acc:#1e3a8a;--ok:#2f7d4f;--warn:#a5621b;--warnbg:#fbf1e4;--okbg:#e8f3ec;--soft:#eef1f8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#211f1e;--ink:#eceae5;--mute:#9b9a94;--line:#363431;--acc:#8fa8ef;--ok:#6cc08f;--warn:#e2a25c;--warnbg:#3a2c1c;--okbg:#1d3326;--soft:#232a3d}}
+:root[data-theme="dark"]{--bg:#161615;--card:#211f1e;--ink:#eceae5;--mute:#9b9a94;--line:#363431;--acc:#8fa8ef;--ok:#6cc08f;--warn:#e2a25c;--warnbg:#3a2c1c;--okbg:#1d3326;--soft:#232a3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,"Noto Sans Arabic",sans-serif;padding:24px 16px 80px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 20px;direction:ltr;text-align:left}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 28px}
+.opt>header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px}
+.opt>header h2{margin:0;font-size:18px}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mute)}
+.why{direction:ltr;text-align:left;color:var(--mute);font-size:13px;margin:0 0 14px}
+.frames{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:900px){.frames{grid-template-columns:1fr}}
+.frame{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.frame .bar{font-size:11px;color:var(--mute);padding:6px 10px;border-bottom:1px solid var(--line);direction:ltr;text-align:left}
+.desk{display:grid;grid-template-columns:200px minmax(0,1fr)}
+.side{border-inline-end:1px solid var(--line);padding:12px;font-size:13px}
+.side div{padding:7px 8px;border-radius:8px;color:var(--mute)}
+.side .on{background:var(--soft);color:var(--ink);font-weight:600}
+.pane{padding:16px;min-width:0}
+.pane h3{margin:0 0 10px;font-size:16px}
+.next{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.grp{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:12px}
+.grp>.h{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-weight:600}
+.grp.closed>.h{border-bottom:0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.row:last-child{border-bottom:0}
+.row .v{color:var(--mute);text-align:start;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miss{background:var(--warnbg);color:var(--warn);border-radius:99px;padding:0 8px;font-size:12px}
+.done{color:var(--ok);font-size:12px}
+.count{font-size:12px;color:var(--mute);font-weight:400}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.tabs span{padding:7px 12px;font-size:13px;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs .on{color:var(--ink);border-color:var(--acc);font-weight:600}
+.tabs .dot::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-inline-start:6px;vertical-align:middle}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+.inp{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:7px 10px;font-size:13px;min-height:34px}
+.inp.req{border-color:var(--warn)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.cardx{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:13px}
+.cardx b{display:block;margin-bottom:4px}
+.cardx.nx{outline:2px solid var(--acc)}
+.steps{display:flex;gap:6px;margin-bottom:12px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+.paper{border:1px solid var(--line);background:#fff;color:#222;border-radius:6px;padding:10px;font-size:11px;min-height:130px}
+.paper .lh{display:flex;justify-content:space-between;border-bottom:3px solid var(--acc);padding-bottom:6px;margin-bottom:8px}
+.logo{width:42px;height:22px;border:1px dashed #aaa;border-radius:4px;display:grid;place-items:center;font-size:9px;color:#888}
+.phone{padding:12px;background:var(--bg)}
+.phone .pane{padding:0}
+.drawer{border:1px solid var(--line);border-radius:12px 12px 0 0;background:var(--card);padding:12px;margin-top:10px;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+.legend{direction:ltr;text-align:left;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:24px}
+.legend table{border-collapse:collapse;width:100%;font-size:12.5px}
+.legend td,.legend th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.legend th{color:var(--mute);font-weight:600}
+.tierE{color:var(--warn);font-weight:600}.tierR{color:var(--acc);font-weight:600}.tierX{color:var(--mute);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MUT-1883 · ملف المصلحة الكامل</h1>
+<p class="lead">One business profile in MTB3A that holds everything Malafat's brand pack holds, read by both apps for PDFs and mail. Essentials first, the rest offered one step at a time. Draft Arabic labels; final copy goes through arabic-copy-pass. Pick A, B or C.</p>
+
+<div class="legend">
+<b>The record (same in all three options)</b>
+<table>
+<tr><th>Tier</th><th>Fields</th><th>Rule</th></tr>
+<tr><td class="tierE">1 · Essential</td><td>Legal name, business type, number (Business details, exists) · address (exists) · at least one of phone / email / website</td><td>Required before a document is issued. Shown as missing until filled.</td></tr>
+<tr><td class="tierR">2 · Recommended</td><td>Logo · brand colour · name and address in each document language (ar / he / en) · signature + signer name · stamp · letterhead style</td><td>Never blocks. One "next" suggestion at a time, in this order.</td></tr>
+<tr><td class="tierX">3 · Extras</td><td>Trade name (exists) · tagline per language · LinkedIn / Instagram / Facebook / X · reply-to email · footer (300) · long disclaimer (5000) · page: size, margins, font, size, line height</td><td>Collapsed. No nudges.</td></tr>
+</table>
+<p style="margin:8px 0 0">Not here: Malafat's own credit line (stays in Malafat, ADR-290), bank details, numbering and the Tax Authority (stay in invoicing).</p>
+</div>
+
+<!-- ===================== A ===================== -->
+<section class="opt">
+<header><h2>A · صفحة واحدة بثلاث طبقات</h2><span class="tag">one page, three tiers</span></header>
+<p class="why">A new profile section "Business profile" replaces the read-only Malafat view. Three stacked groups; the card on top always names the one next step. Each row opens a drawer. Least new UI; closest to today's settings.</p>
+<div class="frames">
+ <div class="frame"><div class="bar">Desktop · /p/:id/profiles/:id/brand</div>
+  <div class="desk">
+   <div class="side"><div>التفاصيل</div><div>تفاصيل المصلحة</div><div class="on">ملف المصلحة</div><div>الفوترة</div><div>الفريق</div></div>
+   <div class="pane">
+    <h3>ملف المصلحة</h3>
+    <div class="next"><span>التالي: الشعار</span><button class="btn">إضافة</button></div>
+    <div class="grp"><div class="h">الأساس <span class="count">2 من 3</span></div>
+     <div class="row"><span>الاسم والنوع والرقم</span><span class="done">✓ مكتب صادر للمحاماة · شركة</span></div>
+     <div class="row"><span>العنوان</span><span class="done">✓ الناصرة، شارع 6090</span></div>
+     <div class="row"><span>هاتف، بريد أو موقع</span><span class="miss">ناقص</span></div>
+    </div>
+    <div class="grp"><div class="h">المظهر <span class="count">1 من 6</span></div>
+     <div class="row"><span>الشعار</span><span class="v">—</span></div>
+     <div class="row"><span>لون العلامة</span><span class="v">—</span></div>
+     <div class="row"><span>الاسم والعنوان بكل لغة</span><span class="v">العربية ✓ · العبرية — · الإنجليزية —</span></div>
+     <div class="row"><span>التوقيع واسم الموقّع</span><span class="v">—</span></div>
+     <div class="row"><span>الختم</span><span class="v">—</span></div>
+     <div class="row"><span>نمط الترويسة</span><span class="done">✓ مهني</span></div>
+    </div>
+    <div class="grp closed"><div class="h">إضافات <span class="count">▾</span></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="frame"><div class="bar">Narrow web</div>
+  <div class="phone"><div class="pane">
+   <h3>ملف المصلحة</h3>
+   <div class="next"><span>التالي: الشعار</span><button class="btn">إضافة</button></div>
+   <div class="grp"><div class="h">الأساس <span class="count">2 من 3</span></div>
+    <div class="row"><span>هاتف، بريد أو موقع</span><span class="miss">ناقص</span></div></div>
+   <div class="grp closed"><div class="h">المظهر <span class="count">1 من 6</span></div></div>
+   <div class="grp closed"><div class="h">إضافات</div></div>
+   <div class="drawer"><b>الشعار</b><div class="field" style="margin-top:8px"><div class="inp">PNG أو JPEG · حتى 256 KB</div></div><button class="btn">حفظ</button></div>
+  </div></div>
+ </div>
+</div>
+</section>
+
+<!-- ===================== B ===================== -->
+<section class="opt">
+<header><h2>B · تبويبات مثل ملفات</h2><span class="tag">Malafat's tabs</span></header>
+<p class="why">Mirrors Malafat's firm-branding page: Identity, Documents, Mail, Invoicing. A dot marks a tab with something missing. Identity holds the essentials and the per-language block; the letterhead preview sits beside Documents. Familiar to Malafat users; more screen per field.</p>
+<div class="frames">
+ <div class="frame"><div class="bar">Desktop · Identity tab</div>
+  <div class="desk">
+   <div class="side"><div>التفاصيل</div><div>تفاصيل المصلحة</div><div class="on">ملف المصلحة</div><div>الفريق</div></div>
+   <div class="pane">
+    <h3>ملف المصلحة</h3>
+    <div class="tabs"><span class="on dot">الهوية</span><span>المستندات</span><span>البريد</span><span>الفوترة</span></div>
+    <div class="two">
+     <div>
+      <div class="field"><label>الشعار</label><div class="inp">رفع</div></div>
+      <div class="field"><label>الهاتف *</label><div class="inp req"></div></div>
+      <div class="field"><label>البريد</label><div class="inp"></div></div>
+      <div class="field"><label>الموقع</label><div class="inp"></div></div>
+      <div class="field"><label>لون العلامة</label><div class="inp">● #1e3a8a</div></div>
+     </div>
+     <div>
+      <div class="field"><label>لغات المستندات</label><div class="inp">العربية · العبرية · الإنجليزية</div></div>
+      <div class="grp"><div class="h">العبرية</div>
+       <div style="padding:8px 12px"><div class="field"><label>الاسم *</label><div class="inp req"></div></div><div class="field"><label>العنوان *</label><div class="inp req"></div></div><div class="field"><label>شعار نصي</label><div class="inp"></div></div></div></div>
+     </div>
+    </div>
+    <button class="btn">حفظ</button>
+   </div>
+  </div>
+ </div>
+ <div class="frame"><div class="bar">Narrow web · Documents tab</div>
+  <div class="phone"><div class="pane">
+   <div class="tabs"><span class="dot">الهوية</span><span class="on">المستندات</span><span>البريد</span></div>
+   <div class="paper"><div class="lh"><b>مكتب صادر</b><span class="logo">شعار</span></div>فاتورة ضريبية 1024</div>
+   <div class="field" style="margin-top:10px"><label>نمط الترويسة</label><div class="inp">مهني · عصري · بسيط</div></div>
+   <div class="field"><label>التوقيع</label><div class="inp">رفع · اسم الموقّع</div></div>
+   <div class="field"><label>الختم</label><div class="inp">رفع</div></div>
+  </div></div>
+ </div>
+</div>
+</section>
+
+<!-- ===================== C ===================== -->
+<section class="opt">
+<header><h2>C · الأساس أولًا، ثم بطاقات</h2><span class="tag">essentials stepper, then a hub</span></header>
+<p class="why">First visit: a three-screen stepper for the essentials only (identity check, address, one contact). After that the page is a hub of cards, one per group; the next suggested card is outlined; each opens a drawer with the live letterhead. Most guided; the stepper is new UI.</p>
+<div class="frames">
+ <div class="frame"><div class="bar">Desktop · hub after the essentials</div>
+  <div class="desk">
+   <div class="side"><div>التفاصيل</div><div>تفاصيل المصلحة</div><div class="on">ملف المصلحة</div><div>الفوترة</div></div>
+   <div class="pane">
+    <h3>ملف المصلحة</h3>
+    <div class="cards">
+     <div class="cardx"><b>الأساس</b><span class="done">✓ مكتمل</span></div>
+     <div class="cardx nx"><b>الشعار واللون</b><span class="v">التالي</span></div>
+     <div class="cardx"><b>اللغات</b><span class="v">1 من 3</span></div>
+     <div class="cardx"><b>التوقيع والختم</b><span class="v">—</span></div>
+     <div class="cardx"><b>الترويسة</b><span class="done">✓ مهني</span></div>
+     <div class="cardx"><b>البريد والشبكات</b><span class="v">—</span></div>
+     <div class="cardx"><b>التذييل والإخلاء</b><span class="v">—</span></div>
+     <div class="cardx"><b>الصفحة والخط</b><span class="v">افتراضي</span></div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="frame"><div class="bar">Narrow web · stepper, screen 3 of 3</div>
+  <div class="phone"><div class="pane">
+   <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+   <h3>كيف يصل إليك الزبائن؟</h3>
+   <div class="field"><label>الهاتف</label><div class="inp req"></div></div>
+   <div class="field"><label>البريد</label><div class="inp"></div></div>
+   <div class="field"><label>الموقع</label><div class="inp"></div></div>
+   <button class="btn">التالي</button>
+  </div></div>
+ </div>
+</div>
+</section>
+
+<section class="opt">
+<header><h2>Phone app (all options)</h2><span class="tag">Flutter: no editor</span></header>
+<p class="why">The phone keeps its read-only firm screen. A missing item's button opens the portal page above in the browser and names MTB3A instead of Malafat.</p>
+<div class="frames"><div class="frame"><div class="bar">Phone · firm invoicing</div><div class="phone"><div class="grp"><div class="h">ناقص للإصدار</div><div class="row"><span>هاتف، بريد أو موقع</span><button class="btn ghost">إكمال في متابعة</button></div></div></div></div></div>
+</section>
+</div>
+</body>
+</html>
