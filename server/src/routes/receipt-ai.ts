@@ -49,7 +49,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
         'Needs a plan with AI reads (Starter, Solo, Business or Firm) on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current ' +
         '`receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts ' +
         'from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, ' +
-        '`readFirst` names your own To-review receipt to read first (404 otherwise). Since 1.440.0-mut1647, `at` and `approach` go in the audit row; a yes whose `approach` is the ask due now (`receiptAi.ask`) records it answered, and off from Settings keeps the ask quiet 30 days. Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. ' +
+        '`readFirst` names your own To-review receipt to read first (404 otherwise). Since 1.456.0-mut1647, `at` and `approach` go in the audit row; a yes whose `approach` is the ask due now (`receiptAi.ask`) records it answered, and off from Settings keeps the ask quiet 30 days. Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. ' +
         'Additive since 1.232.0-mut1013.',
       security: PERSON,
       request: { body: { required: true, content: { 'application/json': { schema: SetReceiptAiRequestSchema } } } },
@@ -79,7 +79,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
       tags: ['Sessions'],
       summary: 'Answer the review’s AI offer "Not now" (MUT-1013)',
       description:
-        'Since 1.440.0-mut1647 the offer is approach (b) of the AI reading ask: this records Not now on it while `review` is the ask due (one of the 3 asks a year), and changes nothing otherwise. The switch under You still turns it on. ' +
+        'Since 1.456.0-mut1647 the offer is approach (b) of the AI reading ask: this records Not now on it while `review` is the ask due (one of the 3 asks a year), and changes nothing otherwise. The switch under You still turns it on. ' +
         'Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.',
       security: PERSON,
       responses: {

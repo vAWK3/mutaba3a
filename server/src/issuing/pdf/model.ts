@@ -2,8 +2,8 @@ import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
-import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
-import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
+import { CANCELLED_MARK, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, QUOTE_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
+import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
 
@@ -23,8 +23,12 @@ export interface PdfRenderOptions {
   /** MUT-1618: the signature and stamp images the document's own snapshot names (loaded by the caller, like the logo). */
   signatureImage?: Uint8Array | null;
   stampImage?: Uint8Array | null;
-  /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). */
+  /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). MUT-1975: a quote's too. */
   cancelledAs?: number | null;
+  /** MUT-1975: a quote's copy produced after its valid-until date (the profile's day) prints the expired mark. */
+  expired?: boolean;
+  /** MUT-1975: a document issued from a quote prints which (QT-0007) and, for a percent share, the percent. */
+  fromQuote?: { number: string; percent: string | null } | null;
 }
 
 export interface LabelValue {
@@ -225,10 +229,14 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
+  // MUT-1975 (ADR-627): until when a quote stands.
+  if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);
   if (matter) meta.push({ label: l.matter, value: matter });
+  // MUT-1975: «עפ״י הצעת מחיר QT-0007 · 50%»; never the outcome or the note (N7).
+  if (options.fromQuote) meta.push({ label: l.perQuote, value: options.fromQuote.percent ? `${options.fromQuote.number} · ${options.fromQuote.percent}%` : options.fromQuote.number });
   if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
   const typed = doc.lines.map((line) => roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, 1000n) - line.discountMinor);
@@ -249,10 +257,14 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const grandKind = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
+  const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
+  // MUT-1975 (ADR-627): a quote's notice; a copy after its valid-until date adds the expired mark. Never its conversions (N7).
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
-      ? [PAYMENT_REQUEST_NOTICE[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
-      : null;
+      ? [(packBefore(doc.jurisdictionPackVersion, TITLES_RENAMED_IN_PACK) ? LEGACY_PAYMENT_REQUEST_NOTICE : PAYMENT_REQUEST_NOTICE)[language], ...cancelled].join(' · ')
+      : doc.docType === 'QUOTE'
+        ? [QUOTE_NOTICE[language], ...(options.expired ? [EXPIRED_MARK[language]] : []), ...cancelled].join(' · ')
+        : null;
   const payment = paymentRows(doc, l, money);
   return {
     language,
@@ -260,8 +272,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     labels: l,
     ink,
     accent: accentOf(issuer['accent'], doc.ink, doc.style),
-    title: DOC_TYPE_TITLES[language][doc.docType],
-    legalTitle: language === 'he' ? null : DOC_TYPE_TITLES.he[doc.docType],
+    title: docTypeTitle(language, doc.docType, doc.jurisdictionPackVersion),
+    legalTitle: language === 'he' ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),
     notice,
     mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,

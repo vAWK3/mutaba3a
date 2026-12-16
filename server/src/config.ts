@@ -522,6 +522,17 @@ const envSchema = z.object({
    */
   SECTION_TOOLS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): business profiles read the amount state as To collect / Collected / To pay / Paid
+   * (glossary S6, S8). On, /v1/me names `business_terms` and the portal and the phone switch together. Off (the default):
+   * every profile keeps today's words. Personal profiles keep them either way (MUT-2031).
+   */
+  BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): the phone's business Home. On, /v1/me names `business_home` and
+   * GET /v1/profiles/{profileId}/home answers; off (the default), that route is 404 and the apps keep today's bar.
+   */
+  BUSINESS_HOME: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the
@@ -548,6 +559,12 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1975 (ADR-627): quotes (הצעת מחיר): the QUOTE document type, its convert and `quotes` in /v1/me features. Off
+   * (the default, D-B5: until the phone build that knows quotes is in the stores): issuing or converting a quote is 422
+   * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.
+   */
+  QUOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.
@@ -564,6 +581,12 @@ const envSchema = z.object({
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
    */
   SUPPORT_AI_DRAFTS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1512: why sending a person's support messages to the model is allowed. `policy` = the published privacy policy
+   * covers support messages and Anthropic; `consent` = drafts only for requesters who agreed to AI processing. Empty =
+   * neither is in place, so SUPPORT_AI_DRAFTS_ENABLED=true is refused at startup.
+   */
+  SUPPORT_AI_DRAFTS_PRIVACY_BASIS: z.enum(['', 'policy', 'consent']).default(''),
   /** MUT-1244: the model that writes support drafts. Sonnet: refusal correctness matters more than the cents. */
   SUPPORT_AI_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
@@ -607,8 +630,9 @@ const envSchema = z.object({
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations on the support thread model (needs ACCOUNTANT_MESSAGES).
-   * Off: every thread route answers 404 before auth, and accountant messages work exactly as before.
+   * MUT-1711 (MUT-1427 S1, ADR-508): was the switch for accountant-client conversations. MUT-1715: read nowhere (the
+   * conversations are on with ACCOUNTANT_MESSAGES); still parsed so the deployed Terraform variable stays valid until
+   * MUT-1997 removes both.
    */
   ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -621,6 +645,14 @@ const envSchema = z.object({
    * through the profile routes (an allowlist of areas). Off: an accountant only reads, exactly as before.
    */
   ACCOUNTANT_WRITE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2001 (MUT-1425 R1, ADR-626): an approved accountant asks any address to share profiles; the person accepts per
+   * profile; the desk's Invites list. Ships dark: only "true" turns it on. Off: every request route 404 and Add client
+   * answers `exists` as before.
+   */
+  ACCOUNTANT_REQUESTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2001: an accepted request's note becomes the first message of the pair's conversation (with ACCOUNTANT_THREADS). */
+  ACCOUNTANT_REQUEST_NOTE_TO_THREAD: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /**
    * MUT-1727 (epic MUT-1368, ADR-512): an accountant office bills its clients' fees and one-off services as owed income
    * on its own books (needs ACCOUNTANT_OFFICE). Ships dark: only "true" turns it on. Off: every client-fee route 404.
@@ -1120,6 +1152,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   // MUT-1244: support drafts call the same provider with its own model.
   if (config.SUPPORT_AI_DRAFTS_ENABLED && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'SUPPORT_AI_DRAFTS_ENABLED with RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key; or set SUPPORT_AI_DRAFTS_ENABLED=false');
   if (config.SUPPORT_AI_DRAFTS_ENABLED && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'SUPPORT_AI_DRAFTS_ENABLED needs the Vertex AI project to call');
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && !config.SUPPORT_AI_DRAFTS_PRIVACY_BASIS) refuse('SUPPORT_AI_DRAFTS_PRIVACY_BASIS', 'SUPPORT_AI_DRAFTS_ENABLED needs the privacy basis in place (policy or consent, MUT-1512); or set SUPPORT_AI_DRAFTS_ENABLED=false');
   if (deployedEnv && onVertex && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);

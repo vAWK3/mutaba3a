@@ -36,6 +36,17 @@ export function describeThreadFileStoreContract(name: string, makeStore: () => P
     store.support.appendConversationMessage({ threadId, message: { authorKind: 'person', authorUserId: writer, kind: 'message', body: fileId ? '' : 'Hello', draftUsed: false, authorName: null, sendId: null, createdAt: at(10) }, writerUserId: writer, fileId });
 
   describe(`${name} thread files (MUT-1714)`, () => {
+    it('MUT-1999: a copied file starts READY and CLEAN with the source verdict, attaches to a message, and never waits for a scan', async () => {
+      const store = await makeStore();
+      const { client, thread } = await seed(store);
+      const copied = await store.support.startThreadFile({ ...file(thread.id, client.org.id, client.user.id), copied: { generation: '4', scannedAt: at(1), scanEngine: 'clamav' } });
+      expect(copied).toMatchObject({ status: 'READY', scanStatus: 'CLEAN', objectGeneration: '4', scannedAt: at(1), scanEngine: 'clamav', completedAt: at(2), scanQueuedAt: null });
+      expect(await store.support.getThreadFile(copied.id)).toMatchObject({ status: 'READY', scanStatus: 'CLEAN', objectGeneration: '4' });
+      const sent = await send(store, thread.id, client.user.id, copied.id);
+      expect(sent).not.toBeNull();
+      expect((await store.support.threadFilesOf(thread.id)).get(sent!.message.id)).toMatchObject({ id: copied.id, scanStatus: 'CLEAN' });
+    });
+
     it('starts PENDING_UPLOAD, completes once to READY with the generation and the scan clock, and reads back', async () => {
       const store = await makeStore();
       const { client, thread } = await seed(store);

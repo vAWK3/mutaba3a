@@ -370,7 +370,10 @@ describe('POST /v1/inbox/{id}/file-as-income on a personal profile', () => {
     const s = await setup();
     const c = await customer(s, s.p.id);
     const entry = await s.capture({ ...INCOME_ENTRY, captureSource: undefined });
-    const filedId = (await read(await s.fileIncome(entry.id, { kind: 'received', customerId: c.id }))).id;
+    const filed = await read(await s.fileIncome(entry.id, { kind: 'received', customerId: c.id }));
+    const filedId = filed.id;
+    // MUT-1957: a filed Received answers with its next step, like POST /v1/income
+    expect((filed.next as Record<string, unknown> | undefined)?.state).toEqual(expect.any(String));
     const directId = (await read(await s.h.app.request('/v1/income', json({ kind: 'received', amount: '250.00', currency: 'ILS', occurredOn: '2026-10-08', customerId: c.id }, s.as(s.p.id, idem()))))).id;
 
     const events = await s.h.store.audit.listByOrganization(s.p.id, 50);

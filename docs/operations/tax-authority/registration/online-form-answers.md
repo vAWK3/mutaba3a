@@ -129,8 +129,9 @@ Tick exactly these five, and tick "מאפשרת משלוח מסמך ממוחשב
 
 Leave every other row empty. MTB3A doesn't issue orders, delivery or return notes, summary, reservation or agent
 invoices, donation receipts, cash-out, bank deposit, purchase, opening-balance or inventory documents. Expenses are
-recorded from suppliers' documents. When MUT-671 (quote, order) or MUT-670 (delivery, return) ships, update the
-registration. Which types to add next: MUT-1325.
+recorded from suppliers' documents. Quotes (MUT-1975) have no row here: the uniform file has no quote type, so they
+change nothing. When an order (100) or MUT-670 (delivery, return) ships, update the registration. Which types to add
+next: MUT-1325.
 
 ## Attachments (from Form 511 section ד, see `form-511-draft.md`)
 

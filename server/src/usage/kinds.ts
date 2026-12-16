@@ -26,6 +26,8 @@ export const USAGE_KINDS = [
   'EMAIL_RECEIPT',
   // MUT-981 (epic MUT-977): one client book an accountant's message went to (counted at dispatch; capped).
   'ACCOUNTANT_MESSAGE',
+  // MUT-1715 (MUT-1189): a test an accountant sent to themself; stored nowhere else. On no meter; the daily test cap counts these.
+  'ACCOUNTANT_MESSAGE_TEST',
   // MUT-992 (epic MUT-989): a file on an employee's checklist; MUT-994's payslips (reserved here). Metered, never capped.
   'EMPLOYEE_DOCUMENT_UPLOADED',
   'PAYSLIP_UPLOADED',
@@ -62,7 +64,7 @@ export type UsageDoor = (typeof USAGE_DOORS)[number];
 export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none'] as const;
 export type UsagePlan = (typeof USAGE_PLANS)[number];
 
-const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'] as const;
+const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'] as const;
 
 /** Each kind's `detail` codes; null = the kind carries no detail. */
 export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | null>> = {
@@ -86,6 +88,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   // MUT-1072: MANUAL = forwarded by the person; AUTO = a Gmail filter forward (MUT-1088).
   EMAIL_RECEIPT: ['MANUAL', 'AUTO'],
   ACCOUNTANT_MESSAGE: null,
+  ACCOUNTANT_MESSAGE_TEST: null,
   // MUT-992: who uploaded: the owner, the accountant, or the employee through an upload link (MUT-993).
   EMPLOYEE_DOCUMENT_UPLOADED: ['OWNER', 'ACCOUNTANT', 'LINK'],
   // MUT-994/997: one payslip, or one of a bulk upload.
@@ -105,9 +108,10 @@ export function assertDetail(kind: UsageKind, detail: string | null): void {
 /**
  * The counter a kind moves. Basel (2026-11-25, brief §11a): every issued document type counts toward `DOCUMENTS`;
  * MUT-731's cap check, not the meter, lets a receipt for a payment on an already-issued document through.
+ * MUT-1975 (D-B3, ADR-627): a quote is recorded (detail QUOTE) and never metered, so it never counts toward any cap.
  */
-export function meterOf(kind: UsageKind): UsageMeter | null {
-  if (kind === 'DOCUMENT_ISSUED') return 'DOCUMENTS';
+export function meterOf(kind: UsageKind, detail: string | null = null): UsageMeter | null {
+  if (kind === 'DOCUMENT_ISSUED') return detail === 'QUOTE' ? null : 'DOCUMENTS';
   if (kind === 'SCAN') return 'SCANS';
   if (kind === 'AI_READ') return 'AI_READS';
   if (kind === 'EMAIL_RECEIPT') return 'EMAIL_RECEIPTS';

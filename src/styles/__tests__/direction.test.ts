@@ -53,7 +53,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/messages/SendLists.tsx': { auto: 2 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplateEditor.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplatesPanel.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
-  'src/hosted/pages/you/AccountantMessagesPage.tsx': { auto: 4 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/members/VatSummaryPage.tsx': { auto: 2 }, // MUT-313: a client's or vendor's name on a row (D)
   'src/hosted/pages/settings/SettingsPanes.tsx': { ltr: 2 }, // MUT-762: the person's own phone on the Phone row; MUT-1577: the app version (B)
   'src/hosted/pages/settings/SettingsPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)
@@ -118,7 +117,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
 
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 6, auto: 2 },
+  // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 8, auto: 3 },
+  'src/hosted/pages/views/issued/QuoteBlock.tsx': { auto: 2 }, // MUT-1975: a conversion's note and the cancel reason, typed in any script (D)
   'src/hosted/components/issuing/IssueHelpPane.tsx': { auto: 3 }, // MUT-1952: the accountant's name and the person's own text (D)
   'src/hosted/components/issuing/IssueRefusalBanner.tsx': { auto: 1, ltr: 1 }, // MUT-1952: the Tax Authority's own text (D); the request id is a Latin token
   'src/hosted/components/issuing/RateOverridePopover.tsx': { ltr: 1 }, // MUT-1868: the rate is typed digits
@@ -161,7 +162,21 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/TransferLine.tsx': { ltr: 3 }, // MUT-1580: the printed account's digits and last 4 run left to right
   'src/hosted/components/TransferGroup.tsx': { ltr: 2, auto: 1 }, // MUT-1578: the printed account's digits and the last-4 field run left to right; an other bank's name follows the text
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
-  'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1 }, // MUT-660: the client's name heading a group
+  'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1, ltr: 1 }, // MUT-660: the client's name heading a group (D); the client's tax number input (B)
+  // MUT-1650: document-first rows: the client's and supplier's names and what was bought, in any script (D)
+  'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 1 },
+  'src/hosted/pages/views/ExpenseDocumentRow.tsx': { auto: 2 },
+  // MUT-864 / MUT-2004: a held item's client name (D)
+  'src/hosted/components/HeldItemsPanel.tsx': { auto: 1 },
+  // MUT-574: the allocation number to check is a code (B)
+  'src/hosted/components/AllocationCheckDrawer.tsx': { ltr: 1 },
+  // MUT-1714: a file's caption, typed in any script (D)
+  'src/hosted/conversations/FilePreviewStep.tsx': { auto: 1 },
+  // MUT-2001 / MUT-2002: accountant client requests. The email address (B); names, the sent-to heading and the note in any script (D)
+  'src/hosted/pages/client-books/InvitesTab.tsx': { auto: 2 },
+  'src/hosted/pages/client-books/SendInviteDrawer.tsx': { auto: 2, ltr: 1 },
+  'src/hosted/pages/home/AcceptRequestDrawer.tsx': { auto: 3 },
+  'src/hosted/pages/home/AccountantRequestCards.tsx': { auto: 2 },
   'src/hosted/pages/home/PeriodCard.tsx': { auto: 1 }, // MUT-604: a profile's name
   'src/hosted/pages/employees/ClientPayroll.tsx': { auto: 1 }, // MUT-996: an employee's name
   'src/hosted/pages/upload-link/UploadLinkPage.tsx': { auto: 2 }, // MUT-998: the employee's name and the file name
@@ -256,6 +271,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/employees/Form101Part.tsx': { auto: 2, ltr: 1 },
   'src/hosted/pages/employees/Form101ReviewDrawer.tsx': { auto: 2 },
   'src/hosted/pages/employees/Form101Waiting.tsx': { auto: 1 },
+  'src/hosted/pages/employees/SalaryStep.tsx': { ltr: 1 }, // MUT-1575: the salary amount input (C)
   'src/hosted/pages/form-101/ResultScreen.tsx': { auto: 3, rtl: 1 },
   'src/hosted/pages/form-101/SignIn.tsx': { auto: 2, ltr: 4 },
   'src/hosted/pages/form-101/steps/AttachmentRows.tsx': { auto: 1 },

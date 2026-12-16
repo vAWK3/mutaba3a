@@ -3,6 +3,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
 import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 import { OfficeWritesStub } from '../../support/officeWritesStub';
+import { RequestsStub, inviteRow } from '../../support/requestsStub';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -255,6 +256,60 @@ test('A firm client\'s We owe is read in the book, per currency, read-only', { t
     await api.open(page, `/client-books/${BAKERY}`);
     await expect(page.getByTestId('client-payables')).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
+/** MUT-2071 (epic MUT-2025): a business client with one tax invoice (1,180.00) and one transaction invoice (590.00) open. */
+const BOOKS_CLIENT: StubClient = {
+  ...RANA,
+  payables: [{ currency: 'ILS', outstanding: '234.00', overdue: '0.00' }],
+  books: { currencies: [{ currency: 'ILS', receivables: '1180.00', billedWithoutTaxInvoice: '590.00', payables: '234.00', outputVat: '180.00', inputVat: '34.00', inputVatWithTaxInvoice: '17.00' }] },
+};
+
+test('A business client\'s book reads the accountant\'s terms, in Arabic and in Hebrew', { tag: '@portal.client-books.accountant-terms' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+
+  await step('Open a business client\'s book in Arabic', async () => {
+    await api.open(page, `/client-books/${STUDIO}`, 'ar');
+    const band = page.getByTestId('client-books-balance');
+    for (const word of ['ذمم مدينة', 'ذمم دائنة', 'ضريبة الصفقات', 'ضريبة المدخلات']) await expect(band).toContainText(word);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(api.calls('GET', '/v1/summaries/books').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Open it in Hebrew', async () => {
+    const hebrew = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+    await hebrew.open(page, `/client-books/${STUDIO}`, 'he');
+    const band = page.getByTestId('client-books-balance');
+    for (const word of ['חייבים', 'זכאים', 'מע״מ עסקאות', 'מע״מ תשומות']) await expect(band).toContainText(word);
+  });
+
+  await step('Without business terms the band is as before', async () => {
+    const before = new ClientBooksApi({ clients: [BOOKS_CLIENT] });
+    await before.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByTestId('client-payables')).toContainText('We owe');
+    await expect(page.getByTestId('client-books-balance')).toHaveCount(0);
+    expect(before.calls('GET', '/v1/summaries/books')).toHaveLength(0);
+  });
+});
+
+test('Receivables follow the books: a transaction invoice shows on its own line', { tag: '@portal.client-books.receivables-follow-books' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [BOOKS_CLIENT], features: ['business_terms'] });
+
+  await step('Open a client with one tax invoice and one transaction invoice', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const receivables = page.locator('[data-line="receivables"]');
+    await expect(receivables).toContainText('Receivables');
+    await expect(receivables).toContainText('1,180.00');
+    const apart = page.locator('[data-line="billedWithoutTaxInvoice"]');
+    await expect(apart).toContainText('Billed without a tax invoice');
+    await expect(apart).toContainText('590.00');
+  });
+
+  await step('Open it at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    await expect(page.getByTestId('client-books-balance')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Client book books band, 375');
   });
 });
 
@@ -732,5 +787,89 @@ test("An accountant downloads a client's detailed VAT report for its ended VAT p
     await page.getByRole('button', { name: 'Download' }).click();
     await expect(page.getByRole('button', { name: 'Excel report' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Detailed VAT report (PCN874)' })).toHaveCount(0);
+  });
+});
+
+/**
+ * MUT-2002 (MUT-1425 R2, wireframe B): the Invites tab and Invite a client over MUT-2001's routes
+ * (qa/support/requestsStub.ts). The approval gate and the limits' rules are server tests.
+ */
+const requestsDesk = (stub: RequestsStub) => new ClientBooksApi({ clients: [], customers: [], features: ['accountant_requests'], requests: stub });
+
+test('An approved accountant invites any address, sees where it went, and takes a typo back', { tag: '@portal.client-books.request-existing-client' }, async ({ page, step }) => {
+  const stub = new RequestsStub();
+  const api = requestsDesk(stub);
+
+  await step('Open Client books: Invite a client sits beside Add client', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('button', { name: 'Add client' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Invite a client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await expect(dialog.getByLabel('Email')).toBeVisible();
+    await expect(dialog.getByLabel('Message (optional)')).toBeVisible();
+  });
+
+  await step('Type an address and a note and press Send: the pane says where it went', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await dialog.getByLabel('Email').fill('amal@example.ps');
+    await dialog.getByLabel('Message (optional)').fill('Hello Amal');
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(dialog.getByRole('heading', { name: /Sent to/ })).toContainText('amal@example.ps');
+    expect(stub.sent).toEqual([{ email: 'amal@example.ps', note: 'Hello Amal' }]);
+  });
+
+  await step('Press Cancel invite on the pane: the invite is cancelled and the drawer closes', async () => {
+    await page.getByRole('dialog', { name: 'Invite a client' }).getByRole('button', { name: 'Cancel invite' }).click();
+    await expect(page.getByRole('dialog', { name: 'Invite a client' })).toHaveCount(0);
+    expect(stub.invites[0]!.status).toBe('cancelled');
+  });
+
+  await step('Send again while the limit is reached: a banner names when to try again and the address stays', async () => {
+    stub.limitAfter = 1;
+    await page.getByRole('button', { name: 'Invite a client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a client' });
+    await dialog.getByLabel('Email').fill('sami@example.ps');
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Try again after');
+    await expect(dialog.getByLabel('Email')).toHaveValue('sami@example.ps');
+  });
+});
+
+test('The Invites tab shows both directions, filters them, and answers or cancels from the row', { tag: '@portal.client-books.invites-list' }, async ({ page, step }) => {
+  const waiting = inviteRow({ direction: 'incoming', name: 'Noa Levi', email: 'noa@studio.il', profileNames: ['Noa Studio'] }, 2);
+  const sent = inviteRow({ name: 'hiba@example.ps', email: 'hiba@example.ps' }, 1);
+  const expired = inviteRow({ name: 'sami@example.ps', email: 'sami@example.ps', status: 'expired' }, 20);
+  const stub = new RequestsStub({ invites: [waiting, sent, expired] });
+  const api = requestsDesk(stub);
+  const table = () => page.getByRole('table', { name: 'Invites' });
+  const rowOf = (text: string) => table().getByRole('row').filter({ hasText: text });
+
+  await step('Open Client books › Invites: the tab counts what waits and one table lists both directions, the invite to answer first', async () => {
+    await api.open(page, '/client-books?view=invites');
+    await expect(page.getByRole('tab', { name: /Invites/ })).toContainText('Invites · 2');
+    await expect(table().getByRole('row').nth(1)).toContainText('Noa Levi');
+    await expect(table()).toContainText('hiba@example.ps');
+  });
+
+  await step('Choose For you, then All', async () => {
+    await page.getByRole('button', { name: /For you/ }).click();
+    await expect(table().getByRole('row')).toHaveCount(2);
+    await page.getByRole('button', { name: /^All/ }).click();
+    await expect(table().getByRole('row')).toHaveCount(4);
+  });
+
+  await step('Press Accept on the invite that waits: its row reads Accepted', async () => {
+    await rowOf('Noa Levi').getByRole('button', { name: /Accept/ }).click();
+    await expect(rowOf('Noa Levi')).toContainText('Accepted');
+  });
+
+  await step('Press Cancel invite on the request that was sent: it leaves the list', async () => {
+    await rowOf('hiba@example.ps').getByRole('button', { name: /Cancel invite/ }).click();
+    await expect(rowOf('hiba@example.ps')).toHaveCount(0);
+  });
+
+  await step('Press Send again on the expired one: it reads Pending', async () => {
+    await rowOf('sami@example.ps').getByRole('button', { name: /Send again/ }).click();
+    await expect(rowOf('sami@example.ps')).toContainText('Pending');
   });
 });

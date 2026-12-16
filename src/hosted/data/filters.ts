@@ -155,6 +155,8 @@ export interface ExpenseDrawerSearch {
   moveExpense?: string;
   /** MUT-1652 (MUT-1650 D8): `?withoutReceipt=1` opens the Without receipt drawer over the list. */
   withoutReceipt?: true;
+  /** MUT-574: `?allocationCheck=1` opens the Check an allocation number drawer over the list (the ✦ row). */
+  allocationCheck?: true;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
   compact({
@@ -162,6 +164,7 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
     newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined,
     moveExpense: id(raw.moveExpense),
     withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
+    allocationCheck: raw.allocationCheck === '1' || raw.allocationCheck === true ? true : undefined,
   });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */
@@ -173,11 +176,15 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs', 'clear'] as const;
+export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 
-export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid' } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+/** MUT-2070 (layout C): Documents' segment, `?state=`; no key is All. */
+export const EXPENSE_DOC_STATES = ['all', 'to-pay', 'paid'] as const;
+export type ExpenseDocState = (typeof EXPENSE_DOC_STATES)[number];
+
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
 export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
   const view = oneOf(raw.view, EXPENSE_VIEWS);
   const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
@@ -188,8 +195,11 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
         ? parseReceiptsPage(raw)
         : view === 'needs'
           ? parseSupplierDate(raw)
-          : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw) };
-  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, ...own }) as ExpensesViewSearch;
+          : view === 'documents'
+            ? { ...parseExpensesPage(raw), ...pickBillDrawer(parseBillsPage(raw)) }
+            : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw), ...(view === undefined ? pickBillDrawer(parseBillsPage(raw)) : {}) };
+  const state = view === 'documents' || view === undefined || view === 'bills' || view === 'receipts' ? oneOf(raw.state, EXPENSE_DOC_STATES) : undefined;
+  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
 }
 
 export interface ConversionFilters {
@@ -330,10 +340,11 @@ export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;
-  as?: 'bill';
+  /** MUT-2070: `expense` is the person's choice to keep an expense where the review offered To pay (MUT-2029). */
+  as?: 'bill' | 'expense';
 }
 export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
-  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' ? ('bill' as const) : undefined });
+  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' || raw.as === 'expense' ? raw.as : undefined });
 
 /**
  * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`
@@ -348,6 +359,8 @@ export interface BillsPageSearch extends SupplierDateFilters {
   billPane?: BillPane;
   newBill?: true;
 }
+/** MUT-2070: the bill drawer's own keys, for a list that opens bills without being the Bills list. */
+export const pickBillDrawer = ({ bill, billPane, newBill }: BillsPageSearch): Pick<BillsPageSearch, 'bill' | 'billPane' | 'newBill'> => compact({ bill, billPane, newBill });
 export const parseBillsPage = (raw: Raw): BillsPageSearch =>
   compact({
     status: oneOf(raw.status, BILL_FILTERS),
@@ -421,8 +434,19 @@ export type DocState = (typeof DOC_STATES)[number];
 export const DOC_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
 export type DocSort = (typeof DOC_SORTS)[number];
 export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
+/** MUT-2030 (layout C): Income's Documents segment on a business profile, `?state=`; no key is All. */
+export const INCOME_DOC_STATES = ['all', 'to-collect', 'collected'] as const;
+export type IncomeDocState = (typeof INCOME_DOC_STATES)[number];
+/** MUT-1975: a quote's states, as the list's `quoteState` names them. */
+export const QUOTE_STATES = ['open', 'partly', 'converted', 'expired', 'cancelled'] as const;
+export type QuoteState = (typeof QUOTE_STATES)[number];
+
 export interface DocumentsListSearch {
-  state?: DocState;
+  /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
+  state?: DocState | Exclude<IncomeDocState, 'all'>;
+  /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
+  quotes?: true;
+  quoteState?: QuoteState;
   notSent?: true;
   q?: string;
   sort?: Exclude<DocSort, 'date_desc'>;
@@ -434,7 +458,9 @@ export interface DocumentsListSearch {
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
-    state: oneOf(raw.state, DOC_STATES),
+    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
+    quotes: flag(raw.quotes),
+    quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),
@@ -548,6 +574,8 @@ export interface ProfileDrawerSearch {
   profiles?: true | 1;
   /** MUT-1430: the ✦ Special corner's menu (`?special=1`), so Back closes it. The menu is not a page. */
   special?: true | 1;
+  /** MUT-1935: the issue drawer over any page of a profile (`?issueDocument=1`), the ✦ corner's Issue document tile. */
+  issueDocument?: true;
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
@@ -606,6 +634,8 @@ export interface ProfileDrawerSearch {
   talk?: string;
   /** MUT-1712: the client's conversations on one profile (`?talks=<profileId>`), the list when there are 2+ accountants. */
   talks?: string;
+  /** MUT-2002 (MUT-1425 R2): an accountant's connection request in its accept drawer (`?request=<id>`), over any page; the push and the mail land here. */
+  request?: string;
   /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
@@ -625,7 +655,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'request'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -654,7 +684,13 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner' | 'messages' | 'fees';
+  view?: 'partner' | 'messages' | 'fees' | 'invites';
+  /** MUT-2002 (MUT-1425 R2): the Invites tab's row a mail link opens (`?view=invites&invite=<id>`). */
+  invite?: string;
+  /** MUT-2002: the send drawer, Invite a client (`?inviteClient=true`), over the Clients or Invites tab. */
+  inviteClient?: true;
+  /** MUT-2002: an accountant's connection request in its accept drawer (`?request=<id>`); a person's, over any page. */
+  request?: string;
   /** MUT-1730: a client's fee drawer on the Fees tab (the client's profile id). */
   fee?: string;
   /** MUT-982 (epic MUT-977): the Messages tab's part. */
@@ -671,10 +707,13 @@ export interface DeskSearch {
 }
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
-  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : undefined;
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : raw.view === 'invites' ? ('invites' as const) : undefined;
   const tab = MESSAGE_TABS.find((key) => key === raw.tab);
   return compact({
     newCustomer: flag(raw.newCustomer),
+    invite: view === 'invites' ? id(raw.invite) : undefined,
+    inviteClient: flag(raw.inviteClient),
+    request: id(raw.request),
     customer: id(raw.customer),
     pane: raw.pane === 'card' ? ('card' as const) : undefined,
     vat: id(raw.vat),
@@ -701,6 +740,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
     special: flag(raw.special),
+    issueDocument: flag(raw.issueDocument),
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
@@ -730,6 +770,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     thread: id(raw.thread),
     talk: id(raw.talk),
     talks: id(raw.talks),
+    request: id(raw.request),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,

@@ -3,6 +3,7 @@ import { composeDocument } from '../../issuing/compose.js';
 import type { DeliveryState } from '../../issuing/delivery.js';
 import { ISSUED_STATE_FILTERS, type IssuedStateFilter } from '../../issuing/document-states.js';
 import type { Settlement } from '../../issuing/settlement.js';
+import { QUOTE_STATE_FILTERS, QUOTE_STATUS_OF_FILTER, type QuoteStatus } from '../../issuing/quote.js';
 import { compareIssued, ISSUED_SORTS } from '../../issuing/list-filter.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 import type { IssueDocumentInput, IssuedDocumentFilter, LedgerStore, Organization } from '../ports.js';
@@ -18,6 +19,8 @@ export interface StatusFixture {
   overdue: boolean;
   delivery: DeliveryState;
   sendCount: number;
+  /** MUT-1975: a quote's status on each of the two days the contract reads (expired from the day after valid-until). */
+  quoteStatus?: Record<'2026-12-09' | '2026-12-10', QuoteStatus>;
 }
 
 /**
@@ -147,6 +150,18 @@ export async function seedStatusFixtures(store: LedgerStore): Promise<{ org: Org
   if (cancelled.kind !== 'cancelled') throw new Error('not cancelled');
   docs.prCancelled = fixture(prCancelled.id, 'CANCELLED');
 
+  // MUT-1975: quotes: one open until the 9th (expired on the 10th), one open past both days, one cancelled. No settlement.
+  const quote = (validUntil: string) => issue({ docType: 'QUOTE', dueDate: null, validUntil });
+  const qExpiring = await quote('2026-12-09');
+  docs.quoteExpiring = fixture(qExpiring.id, null, 'NOT_SENT', { quoteStatus: { '2026-12-09': 'OPEN', '2026-12-10': 'EXPIRED' } });
+  const qOpen = await quote('2026-12-31');
+  await copy(qOpen.id, 'SHARE');
+  docs.quoteOpen = fixture(qOpen.id, null, 'SHARED', { quoteStatus: { '2026-12-09': 'OPEN', '2026-12-10': 'OPEN' } });
+  const qCancelled = await quote('2026-12-31');
+  const cancelledQuote = await store.issuing.cancelPaymentRequest(org.id, qCancelled.id, { reason: 'Lost', requestKey: `cx-${unique()}`, userId: user.id }, tick());
+  if (cancelledQuote.kind !== 'cancelled') throw new Error('quote not cancelled');
+  docs.quoteCancelled = fixture(qCancelled.id, null, 'NOT_SENT', { quoteStatus: { '2026-12-09': 'CANCELLED', '2026-12-10': 'CANCELLED' } });
+
   // Another profile's document never counts here.
   await issue({ organizationId: other.id, docType: 'RECEIPT' });
   return { org, other, userId: user.id, customerId: customer.id, docs };
@@ -193,6 +208,19 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       }
     });
 
+    it('MUT-1975: filters quotes by status, in the profile’s day, and never shows one under a settlement state', async () => {
+      const store = await makeStore();
+      const { org, docs } = await seedStatusFixtures(store);
+      for (const today of ['2026-12-09', '2026-12-10'] as const) {
+        for (const quoteState of QUOTE_STATE_FILTERS) {
+          const got = await all(store, org.id, { status: { today, quoteState } });
+          expect(got.sort(), `${quoteState} ${today}`).toEqual(expected(docs, (f) => f.quoteStatus?.[today] === QUOTE_STATUS_OF_FILTER[quoteState]));
+        }
+        for (const state of ISSUED_STATE_FILTERS) expect(await all(store, org.id, { status: { today, state } })).not.toContain(docs.quoteOpen!.id);
+      }
+      expect(await store.issuing.counts(org.id, { docType: 'QUOTE' }, { today: '2026-12-10', withNotSent: true })).toMatchObject({ all: 3, unpaid: 0, paid: 0, cancelled: 0, quotes: { open: 1, partly: 0, converted: 0, expired: 1, cancelled: 1 } });
+    });
+
     it('keeps the list newest first and combines with the other filters', async () => {
       const store = await makeStore();
       const { org, docs } = await seedStatusFixtures(store);
@@ -205,17 +233,19 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
     it('counts equal the list totals for every combination, and never carry money', async () => {
       const store = await makeStore();
       const { org, other } = await seedStatusFixtures(store);
-      for (const filter of [{}, { docType: 'TAX_INVOICE' as const }, { docType: 'PAYMENT_REQUEST' as const }]) {
+      for (const filter of [{}, { docType: 'TAX_INVOICE' as const }, { docType: 'PAYMENT_REQUEST' as const }, { docType: 'QUOTE' as const }]) {
         for (const notSent of [false, true]) {
           const counts = await store.issuing.counts(org.id, filter, { today: '2026-12-10', notSent, withNotSent: true });
           const totals = { all: (await all(store, org.id, { ...filter, status: { today: '2026-12-10', notSent } }, 50)).length } as Record<string, number>;
           for (const state of ISSUED_STATE_FILTERS) totals[state] = (await all(store, org.id, { ...filter, status: { today: '2026-12-10', state, notSent } }, 50)).length;
           totals.notSent = (await all(store, org.id, { ...filter, status: { today: '2026-12-10', notSent: true } }, 50)).length;
-          expect(counts, JSON.stringify({ filter, notSent })).toEqual(totals);
+          const quotes = {} as Record<string, number>;
+          for (const quoteState of QUOTE_STATE_FILTERS) quotes[quoteState] = (await all(store, org.id, { ...filter, status: { today: '2026-12-10', quoteState, notSent } }, 50)).length;
+          expect(counts, JSON.stringify({ filter, notSent })).toEqual({ ...totals, quotes });
         }
       }
-      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 20, notSent: null });
-      expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1 });
+      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 23, notSent: null });
+      expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 } });
     });
 
     it('keeps the documents whose gross is in an amount range, in the list and in the counts (MUT-1988)', async () => {
@@ -268,7 +298,9 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
         const totals: Record<string, number> = { all: (await all(store, org.id, { q }, 50)).length };
         for (const state of ISSUED_STATE_FILTERS) totals[state] = (await all(store, org.id, { q, status: { today: '2026-12-10', state } }, 50)).length;
         totals.notSent = (await all(store, org.id, { q, status: { today: '2026-12-10', notSent: true } }, 50)).length;
-        expect(counts, q).toEqual(totals);
+        const quotes = {} as Record<string, number>;
+        for (const quoteState of QUOTE_STATE_FILTERS) quotes[quoteState] = (await all(store, org.id, { q, status: { today: '2026-12-10', quoteState } }, 50)).length;
+        expect(counts, q).toEqual({ ...totals, quotes });
       }
     });
 
@@ -285,7 +317,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
         } while (cursor);
         return [...out].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
       };
-      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 20 }]);
+      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 23 }]);
       for (const q of ['acme', '680', 'zzz']) expect(await store.issuing.months(org.id, { q }, { today: '2026-12-10', notSent: false }), q).toEqual(await byMonth({ q }));
       expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: true })).toEqual(await byMonth({ status: { today: '2026-12-10', notSent: true } }));
       expect(await store.issuing.months(org.id, { docType: 'PAYMENT_REQUEST' }, { today: '2026-12-10', notSent: false })).toEqual(await byMonth({ docType: 'PAYMENT_REQUEST' }));

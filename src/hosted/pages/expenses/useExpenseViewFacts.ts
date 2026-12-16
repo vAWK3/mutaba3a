@@ -4,6 +4,7 @@ import { useNeedsReceipt } from '../../data/bankStatementQueries';
 import { needsCountOf, needsCountText, needsCountsByCurrency } from '../../data/needsReceiptCounts';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useChequesOn, useToClear } from '../../data/chequeQueries';
+import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import type { ExpenseViewFacts } from './expensesViews';
@@ -20,7 +21,10 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   // MUT-1424: the cheques paid with that are still to clear (CHEQUES on, signed in); null otherwise.
   const chequesOn = useChequesOn() && !local;
   const toClear = useToClear(profile.id, 'ISSUED', chequesOn);
+  // MUT-2070: layout C needs the bills (To pay), so only where this profile reads them.
+  const businessTerms = useBusinessTerms(profile);
   return {
+    documents: businessTerms && billsVisible(profile, local),
     toClear: chequesOn ? (toClear.data?.length ?? 0) : null,
     library: receipts.availability === 'on',
     toReview: receipts.toReview ?? 0,

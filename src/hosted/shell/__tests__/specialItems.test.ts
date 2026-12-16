@@ -4,13 +4,14 @@ import { specialItems, specialPath } from '../specialItems';
 
 const P = '11111111-1111-4111-8111-111111111111';
 
-/** MUT-1430 (ADR-486), MUT-1661: which rows the ✦ More menu has for a profile; Reports is first for everyone. The menu is never a page. */
+/** MUT-1430 (ADR-486), MUT-1661: which rows the ✦ More menu has for a profile; Reports is first for everyone. The menu is never a page. MUT-1935: the allocation check is a tile now (`quickEntries.test.ts`). */
 describe('specialItems', () => {
-  it('gives a profile without roles Reports, Currency exchange and Groups, in that order', () => {
+  it('gives a business and a personal profile Reports, Currency exchange and Groups, in that order', () => {
     expect(specialItems(profile()).map((item) => item.id)).toEqual(['reports', 'exchange', 'groups']);
+    expect(specialItems(profile({ type: 'PERSONAL' })).map((item) => item.id)).toEqual(['reports', 'exchange', 'groups']);
   });
 
-  it('gives an owner and a bookkeeper both rows', () => {
+  it('gives an owner and a bookkeeper every row', () => {
     for (const role of ['OWNER', 'BOOKKEEPER'] as const) expect(specialItems(profile({ firm: true, role })).map((item) => item.id)).toEqual(['reports', 'exchange', 'groups']);
   });
 

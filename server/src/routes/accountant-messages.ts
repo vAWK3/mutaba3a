@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { channelPlanFor, channelsUsed, retryable } from '../accountant-messages/channels.js';
-import { runDispatch } from '../accountant-messages/dispatch.js';
+import { deliverTest, runDispatch } from '../accountant-messages/dispatch.js';
 import { verifyMuteToken } from '../accountant-messages/mute-token.js';
 import { readableBooksOf, resolveBooks, resolveRecipients, type ResolverDeps } from '../accountant-messages/recipients.js';
 import { CADENCE_PER_DAY, CADENCE_PER_WEEK, DAILY_SEND_CAP, dayWindow, isSchedulable, monthWindow, nextSendableAt, PAST_GRACE_MS, weekWindow } from '../accountant-messages/rules.js';
@@ -52,6 +52,8 @@ import {
 import { hardCapOf } from '../usage/caps.js';
 import { resetsOn } from '../usage/month.js';
 import { personPlanOf } from '../usage/plan-of.js';
+import { usageEvent } from '../usage/event.js';
+import { doorOf } from '../usage/kinds.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { checkedBodies } from './accountant-message-templates.js';
 import { getReceivedFromThreads, listReceivedFromThreads, markReadFromThreads, unreadFromThreads } from '../accountant-messages/received-from-threads.js';
@@ -62,7 +64,7 @@ import type { ThreadEvents } from '../support/kinds/events.js';
  *
  * The accountant (session-only, under /v1/clients, an ACTIVE grant needed; anyone else gets 404):
  *   POST /v1/clients/messages/recipients               Check: the one resolver's list, cadence and the monthly cap
- *   POST /v1/clients/messages/test                     MUT-1189: the filled message to the accountant themself (20 a day, no cap use)
+ *   POST /v1/clients/messages/test                     MUT-1189: the filled message pushed or mailed to the accountant at once (20 a day, no cap use; MUT-1715: stored nowhere)
  *   POST /v1/clients/messages                          Send now or schedule (Idempotency-Key)
  *   GET  /v1/clients/messages?state=scheduled|sent     Scheduled and Sent
  *   GET  /v1/clients/messages/{id}                     one send, a row per client book with its channels
@@ -112,8 +114,7 @@ export interface AccountantMessageRouteOptions {
   /** The public mute doors share the sign-in IP budget under their own key. */
   ipLimiter: RateLimiter;
   enabled: boolean;
-  /** MUT-1711 (ACCOUNTANT_THREADS): sends also land in threads, and the client's routes here answer from the threads. */
-  threads?: boolean;
+  /** MUT-1711: the server event `accountant_thread_message` for each client book a send writes to. */
   threadEvents?: ThreadEvents;
 }
 
@@ -168,8 +169,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
   const { store, baseStore, settings } = options;
   const app = new OpenAPIHono<AppEnv>();
   const resolverDeps: ResolverDeps = { store: baseStore, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), pushEnabled: options.push.enabled };
-  // MUT-1711: the dispatcher's write-through and catch-up while ACCOUNTANT_THREADS is on.
-  const threadDispatch = options.threads ? { threads: true, ...(options.threadEvents ? { threadEvents: options.threadEvents } : {}) } : {};
+  const threadDispatch = options.threadEvents ? { threadEvents: options.threadEvents } : {};
 
   /** The caller must be an accountant: at least one ACTIVE grant. Anyone else gets one 404, as if the routes did not exist. */
   async function accountantId(c: Context<AppEnv>): Promise<string> {
@@ -345,11 +345,11 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       tags: ['Accountant messages'],
       summary: 'Send yourself a test of a message',
       description:
-        'MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan\'s monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.',
+        'MUT-1189. The message filled for one of your readable client books, delivered to you only, at once: push with a phone, else email (unless you turned accountant mail off). MUT-1715: it is stored nowhere (no list shows it). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan\'s monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: MessageTestRequestSchema } } } },
       responses: {
-        201: { description: 'The test was written; push or email follow within moments', content: { 'application/json': { schema: MessageTestResponseSchema } } },
+        201: { description: 'The test was pushed or mailed', content: { 'application/json': { schema: MessageTestResponseSchema } } },
         404: errorResponse('Not an accountant with an active client, not your template, not your client book, or accountant messages are off on this server'),
         422: errorResponse('VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED'),
         429: errorResponse('RATE_LIMITED: 20 tests a day'),
@@ -370,18 +370,19 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       const hasPush = options.push.enabled && (await baseStore.pushDevices.countLive(userId, now)) > 0;
       const channels = channelPlanFor({ active: me.status === 'ACTIVE', hasPush, claimed: true, muted: false, mailWanted: mailWanted(me.mailPrefs, 'accountantNotices'), hasEmail: me.email.length > 0 }, now, now);
       const messageId = randomUUID();
-      const written = await store.accountantMessages.createTest({
-        accountantUserId: userId,
-        message: { id: messageId, organizationId: book.profileId, recipientUserId: userId, accountantName: (me.displayName ?? '').slice(0, 120), locale: owner.locale, body: owner.text.slice(0, 1200), missingVars: owner.missing, deliveries: channels },
-        dailyTests: DAILY_SEND_CAP,
-        ...dayBounds(now),
-        at: now,
-      });
+      // MUT-1715: the test is its usage event (the daily cap counts those) and the push or mail; nothing else is stored.
+      const { session, via } = c.get('identity');
+      const door = doorOf({ kind: 'session', sessionKind: session?.kind ?? null, delegated: via != null });
+      const event = usageEvent({ subjectKey: userSubjectKey(userId), plan: await personPlanOf(baseStore, userId, now), door, actorUserId: userId }, { kind: 'ACCOUNTANT_MESSAGE_TEST', detail: null, entityKey: messageId, organizationId: book.profileId }, now);
+      const written = await store.accountantMessages.recordTest({ accountantUserId: userId, event, dailyTests: DAILY_SEND_CAP, ...dayBounds(now) });
       if (written.kind === 'daily_cap') throw new ApiError('RATE_LIMITED', 'You can send 20 tests a day', { reason: 'DAILY_TESTS', max: DAILY_SEND_CAP });
-      await store.audit.append({ organizationId: book.profileId, actorType: 'USER', actorId: userId, action: 'accountant_message.test_sent', entityType: 'accountant_message', entityId: messageId, metadata: { channels: channelsUsed(channels).join(',') }, requestId: c.get('requestId') });
-      options.logger.info({ event: 'accountant_message_test_sent', messageId }, 'accountant message test written');
-      dispatchSoon(c);
-      return c.json({ messageId, locale: owner.locale, missing: owner.missing, channels: channelsUsed(channels) }, 201);
+      const test = { contentId: messageId, organizationId: book.profileId, recipientUserId: userId, accountantUserId: userId, accountantName: (me.displayName ?? '').slice(0, 120), locale: owner.locale, body: owner.text.slice(0, 1200) };
+      const deps = { store: baseStore, push: options.push, mailer: options.mailer, logger: options.logger, origin: setupLinkOrigin(settings.portalOrigin, c.req.url), pepper: settings.pepper, now };
+      for (const ch of channels) if (ch.status === 'PENDING' && ch.channel !== 'APP') await deliverTest(deps, { ...test, messageId, channel: ch.channel === 'PUSH' ? 'PUSH' : 'EMAIL' });
+      await store.audit.append({ organizationId: book.profileId, actorType: 'USER', actorId: userId, action: 'accountant_message.test_sent', entityType: 'accountant_message', entityId: messageId, metadata: { channels: channelsUsed(channels).filter((ch) => ch !== 'app').join(',') }, requestId: c.get('requestId') });
+      options.logger.info({ event: 'accountant_message_test_sent', messageId }, 'accountant message test sent');
+      // MUT-1715: no list shows a test any more, so `app` is never among its channels.
+      return c.json({ messageId, locale: owner.locale, missing: owner.missing, channels: channelsUsed(channels).filter((ch) => ch !== 'app') }, 201);
     },
   );
 
@@ -521,10 +522,8 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       const { user } = c.get('identity');
       const q = c.req.valid('query');
       const before = parseCursor(q.cursor);
-      // MUT-1711: from the threads while ACCOUNTANT_THREADS is on (same shape; the installed phone builds read it).
-      const [items, unread] = options.threads
-        ? await Promise.all([listReceivedFromThreads(store, { userId: user.id, limit: q.limit + 1, before }), unreadFromThreads(store, user.id).then((u) => u.total)])
-        : await Promise.all([store.accountantMessages.listReceived({ recipientUserId: user.id, limit: q.limit + 1, before }), store.accountantMessages.unreadCount(user.id)]);
+      // MUT-1711, MUT-1715: from the threads only (same shape; the installed phone builds 31-39 read it until MUT-1997).
+      const [items, unread] = await Promise.all([listReceivedFromThreads(store, { userId: user.id, limit: q.limit + 1, before }), unreadFromThreads(store, user.id).then((u) => u.total)]);
       const page = items.slice(0, q.limit);
       return c.json({ items: page.map(receivedView), nextCursor: items.length > q.limit && page.length > 0 ? cursorOf(page.at(-1)!) : null, unread }, 200);
     },
@@ -547,7 +546,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
     async (c) => {
       const userId = c.get('identity').user.id;
       const { id } = c.req.valid('param');
-      const found = options.threads ? await getReceivedFromThreads(store, userId, id) : await store.accountantMessages.getReceived(userId, id);
+      const found = await getReceivedFromThreads(store, userId, id);
       if (!found) throw NOT_FOUND();
       return c.json(receivedView(found), 200);
     },
@@ -569,7 +568,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
     }),
     async (c) => {
       const input = { userId: c.get('identity').user.id, id: c.req.valid('param').id, at: c.get('now')() };
-      const marked = options.threads ? await markReadFromThreads(store, input) : await store.accountantMessages.markRead({ recipientUserId: input.userId, id: input.id, at: input.at });
+      const marked = await markReadFromThreads(store, input);
       if (!marked) throw NOT_FOUND();
       return c.body(null, 204);
     },

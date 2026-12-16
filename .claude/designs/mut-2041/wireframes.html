@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Home Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--muted:#746C86;
+  --primary:#795DBA;--onPrimary:#FDF8F0;--focus:#866EC5;--lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;
+  --rose:#FFCED5;--roseInk:#742B35;--roseStrong:#D16B7A;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;
+  --glass:rgba(255,252,247,.82);--scrim:rgba(57,47,75,.35);--page:#EFE9DF;--frame:#1d1726;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--roseStrong:#E58491;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.85);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;}
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--roseStrong:#E58491;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.85);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px;line-height:1.5;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"IBM Plex Mono",monospace}
+/* page chrome */
+.top{position:sticky;top:0;z-index:50;background:var(--page);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:17px;margin:0 0 0 auto;font-weight:700}
+[dir=ltr] .top h1{margin:0 auto 0 0}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--primary);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main{padding:16px;max-width:1500px;margin:0 auto}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:18px}
+.thesis h2{margin:0 0 6px;font-size:18px}
+.thesis p{margin:4px 0;color:var(--ink2);font-size:14px}
+.thesis .rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.sec{margin:26px 0 8px}
+.sec h3{font-size:16px;margin:0 0 4px}
+.sec p{margin:0;color:var(--muted);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.cap{font-size:12px;color:var(--muted);margin:6px 2px 0;max-width:340px}
+.fit{position:relative;overflow:hidden}
+.fit>.inner{transform-origin:top left;position:absolute;top:0;left:0}
+/* phone */
+.phone{width:375px;height:780px;border-radius:44px;background:var(--frame);padding:10px;flex:none}
+.scr{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--canvas);display:flex;flex-direction:column}
+.status{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;flex:none}
+.hdr{display:flex;align-items:center;gap:8px;padding:2px 16px 8px;flex:none}
+.hdr .ttl{font-size:26px;font-weight:700;margin-inline-end:auto}
+.iconbtn{position:relative;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;padding:0}
+.dot{position:absolute;top:8px;inset-inline-end:9px;width:9px;height:9px;border-radius:50%;background:var(--primary);border:2px solid var(--surface)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:13px;font-weight:500;max-width:150px;white-space:nowrap;overflow:hidden}
+.chip .pd{width:10px;height:10px;border-radius:50%;background:#F5AB77;flex:none}
+.ph{display:inline-grid;place-items:center;border:1px dashed var(--muted);border-radius:7px;color:var(--muted);font-size:7.5px;line-height:1;text-align:center;font-family:"IBM Plex Mono",monospace;overflow:hidden;flex:none;word-break:break-all;padding:1px}
+.ph20{width:22px;height:22px}.ph28{width:30px;height:30px}.ph36{width:36px;height:36px}
+.art{display:grid;place-items:center;border:1px dashed var(--focus);border-radius:12px;color:var(--lavInk);background:color-mix(in srgb,var(--lav) 45%,transparent);font-size:10px;text-align:center;padding:4px}
+.body{flex:1;overflow-y:auto;padding:0 16px 110px;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+.offline{align-self:flex-start;margin:0 16px 8px;background:var(--butter);color:var(--butterInk);border-radius:999px;padding:2px 10px;font-size:12px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 8px}
+.sh h4{margin:0;font-size:15px;font-weight:600;color:var(--ink2)}
+.link{background:none;border:0;color:var(--primary);font-size:13px;font-weight:600;padding:6px 4px;min-height:44px}
+/* cards A */
+.cA{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin-bottom:8px;min-height:60px}
+.cA .ln{flex:1;font-size:14px;line-height:1.35}
+.btn{border:0;border-radius:999px;background:var(--lav);color:var(--lavInk);font-weight:600;font-size:13px;padding:0 16px;min-height:44px;white-space:nowrap}
+.btn.fill{background:var(--primary);color:var(--onPrimary)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.nudge{background:color-mix(in srgb,var(--lav) 55%,var(--surface));border-style:dashed}
+.allclear{color:var(--muted);font-size:14px;padding:6px 2px}
+/* B */
+.focus{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:10px}
+.focus .ln{font-size:19px;font-weight:600;line-height:1.35;margin:10px 0 14px}
+.focus .btn{width:100%;min-height:46px;font-size:15px}
+.mini{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line);min-height:48px}
+.mini .ln{flex:1;font-size:14px}
+.mini .tbtn{background:none;border:0;color:var(--primary);font-weight:600;font-size:13px;min-height:36px;padding:0 4px}
+.mini .tbtn[disabled]{opacity:.45}
+/* C */
+.car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
+.car::-webkit-scrollbar{display:none}
+.cC{flex:none;width:210px;height:170px;scroll-snap-align:start;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.cC .ln{flex:1;font-size:15px;font-weight:500;line-height:1.35}
+.cC .btn{align-self:flex-start}
+.pager{display:flex;gap:5px;justify-content:center;margin-top:8px}
+.pager i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.pager i.on{background:var(--primary);width:16px;border-radius:3px}
+/* quick actions */
+.qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qt{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;text-align:center;min-height:84px;line-height:1.25}
+.qchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.qchips::-webkit-scrollbar{display:none}
+.qc{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:0 12px 0 6px;min-height:44px;font-size:13px;white-space:nowrap}
+[dir=rtl] .qc{padding:0 6px 0 12px}
+.qa22{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qg{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500}
+.qg .art{height:56px}
+/* lists */
+.list{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);min-height:56px}
+.li:last-child{border-bottom:0}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t span{display:block;font-size:12px;color:var(--muted)}
+.li .t span span{display:inline;font-size:inherit}
+.li .when{font-size:12px;color:var(--muted)}
+.st{border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;background:var(--rose);color:var(--roseInk);white-space:nowrap}
+.ud{width:8px;height:8px;border-radius:50%;background:var(--primary);flex:none}
+.av{width:34px;height:34px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.err{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 12px;font-size:14px;color:var(--ink2)}
+.invite{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px}
+.invite .ln{flex:1;font-size:14px;font-weight:500}
+/* skeleton */
+.sk{background:linear-gradient(90deg,var(--field),var(--line),var(--field));background-size:200% 100%;border-radius:14px;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* bar */
+.bar{position:absolute;bottom:18px;left:12px;right:12px;height:64px;border-radius:32px;background:var(--glass);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;padding:0 6px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:5}
+.bi{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;background:none;border:0;min-height:54px;justify-content:center;color:var(--ink2)}
+.bi.on{color:var(--primary);font-weight:600}
+.bi .dot{top:6px;inset-inline-end:calc(50% - 16px)}
+.plus{flex:none;width:58px;height:48px;border-radius:24px;background:var(--primary);color:var(--onPrimary);border:0;display:grid;place-items:center;margin:0 4px}
+.plus .ph{border-color:var(--onPrimary);color:var(--onPrimary)}
+/* sheets inside phones */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20;display:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;z-index:21;padding:8px 16px 24px;display:none;max-height:88%;overflow-y:auto;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.scr.open-sheet .scrim,.scr.open-sheet .sheet.on{display:block}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h5{font-size:18px;margin:0 0 10px;font-weight:700}
+.entries{display:flex;gap:8px;margin-bottom:12px}
+.entry{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--canvas);border-radius:16px;padding:0 12px;min-height:52px;font-size:14px;font-weight:500}
+.kind{display:flex;justify-content:center;margin-bottom:6px}
+.amt{text-align:center;font-size:44px;font-family:"IBM Plex Mono",monospace;margin:4px 0 8px;direction:ltr}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;direction:ltr}
+.pad button{border:0;background:var(--field);border-radius:14px;height:50px;font-size:20px;font-family:"IBM Plex Mono",monospace}
+.save{width:100%;margin-top:10px;min-height:50px;border:0;border-radius:999px;background:var(--primary);color:var(--onPrimary);font-weight:600;font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--canvas);border:1px solid var(--line);border-radius:16px;padding:8px 2px;font-size:11px;text-align:center;min-height:76px;line-height:1.2}
+.mrow{position:relative;display:flex;align-items:center;gap:10px;padding:0 4px;min-height:52px;border-bottom:1px solid var(--line);font-size:15px}
+.mrow:last-child{border-bottom:0}
+.mrow .grow{flex:1}
+.mrow .ud{background:var(--primary)}
+.gone{font-size:11px;color:var(--muted);border:1px dashed var(--muted);border-radius:10px;padding:6px 10px;margin:6px 0 12px;text-decoration:line-through}
+.back{display:flex;align-items:center;gap:6px;padding:0 16px 6px;color:var(--primary);font-size:15px}
+.grp{background:var(--surface);border:1px solid var(--line);border-radius:18px;margin:0 0 14px;overflow:hidden}
+.grp .gh{font-size:12px;color:var(--muted);padding:10px 14px 0}
+.grp .r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;min-height:52px;border-bottom:1px solid var(--line);font-size:15px}
+.grp .r:last-child{border-bottom:0}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.radio.on{border:6px solid var(--primary)}
+.new{outline:2px solid var(--focus);outline-offset:-2px;border-radius:12px}
+.tag{font-size:11px;color:var(--muted)}
+/* bar compare */
+.cmp{display:flex;flex-direction:column;gap:12px;max-width:520px;width:100%}
+.cmp .lbl{font-size:12px;color:var(--muted);margin-bottom:4px}
+.cmp .barS{position:relative;height:64px;border-radius:32px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;padding:0 6px}
+/* tablet */
+.ipad{border-radius:30px;background:var(--frame);padding:12px;flex:none}
+.ipad .scr{border-radius:20px}
+.cols{display:flex;gap:20px;padding:0 24px 110px;flex:1;overflow:hidden}
+.cols>div{flex:1;min-width:0}
+.ipad .bar{left:50%;right:auto;width:440px;transform:translateX(-50%)}
+/* portal */
+.desk{width:1280px;height:720px;border-radius:14px;background:var(--canvas);border:1px solid var(--line);position:relative;overflow:hidden;flex:none}
+.chrome{position:absolute;top:16px;left:24px;right:24px;display:flex;align-items:center;gap:10px}
+.pill{display:flex;gap:2px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px;backdrop-filter:blur(14px)}
+.pill span{padding:0 16px;height:36px;display:grid;place-items:center;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.special{width:44px;height:44px;border-radius:999px;background:var(--butter);display:grid;place-items:center}
+.you{width:44px;height:44px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-weight:600}
+.spacer{flex:1}
+.pbody{position:absolute;top:84px;left:24px;right:24px;bottom:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px;opacity:.5}
+.pbody>div{border:1px dashed var(--line);border-radius:24px;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.pop{position:absolute;top:70px;width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.18);padding:12px;z-index:3}
+.bellOn{outline:2px solid var(--primary);outline-offset:2px}
+.note{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px;max-width:520px}
+.cA,.btn,.qt,.bi,.plus,.iconbtn,.chip,.entry,.tile,.qc,.qg,.link,.mrow,.save,.pad button{transition:transform 120ms ease-out}
+.btn:active,.qt:active,.bi:active,.plus:active,.iconbtn:active,.chip:active,.entry:active,.tile:active,.qc:active,.qg:active,.save:active,.pad button:active,.cA:active{transform:scale(.96)}
+.cA{max-height:220px;transition:transform 120ms ease-out,opacity 200ms ease,max-height 350ms cubic-bezier(.32,.72,0,1),margin 350ms cubic-bezier(.32,.72,0,1),padding 350ms cubic-bezier(.32,.72,0,1)}
+.cA.leaving{opacity:0;max-height:0;margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0}
+.edge{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(to top,var(--canvas) 45%,color-mix(in srgb,var(--canvas) 0%,transparent));pointer-events:none;z-index:4}
+.toast{position:absolute;left:16px;right:16px;bottom:96px;z-index:6;background:var(--ink);color:var(--canvas);border-radius:16px;padding:0 6px 0 16px;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+[dir=rtl] .toast{padding:0 16px 0 6px}
+.toast button{background:none;border:0;color:var(--lav);font-weight:700;min-height:44px;padding:0 12px}
+.pushpage{position:absolute;inset:0;background:var(--canvas);z-index:22;display:none;flex-direction:column}
+.scr.open-page .pushpage{display:flex}
+.ipad .pushpage{inset:auto;top:96px;inset-inline-end:24px;width:400px;max-height:70%;border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.22);padding-top:8px}
+.ipad .pushpage .status,.ipad .pushpage .back{display:none}
+.lt .cA{flex-wrap:wrap}.lt .cA .ln{flex-basis:calc(100% - 42px);font-size:21px}.lt .cA .btn{margin-inline-start:40px;font-size:18px;min-height:48px}
+.lt .sh h4{font-size:20px}.lt .link{font-size:18px}.lt .qa4{grid-template-columns:1fr}.lt .qt{flex-direction:row;min-height:56px;font-size:19px;padding:0 12px;gap:12px}
+.lt .hdr .ttl{font-size:32px}.lt .chip{max-width:120px;font-size:16px}
+.reject{background:var(--rose);color:var(--roseInk);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.changes{margin:6px 0 0;padding-inline-start:20px;color:var(--ink2);font-size:13px}
+.cap-today .plus{background:var(--field);color:var(--ink)}
+.capture{flex:1;display:flex;flex-direction:column;padding:0 16px 100px}
+.capture .amt{font-size:56px;margin:40px 0 10px}
+@media (prefers-reduced-motion:reduce){.cA{transition:opacity 200ms ease}.cA.leaving{max-height:none}.btn:active,.qt:active,.bi:active,.plus:active,.iconbtn:active,.chip:active,.entry:active,.tile:active,.qc:active,.qg:active,.save:active,.pad button:active,.cA:active{transform:none;opacity:.7}}
+@media (prefers-reduced-transparency:reduce){.bar{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+</style>
+</head>
+<body>
+<div class="top" id="top">
+  <h1 id="pageTitle"></h1>
+  <div class="seg" id="altSeg" role="group" aria-label="Alternative"></div>
+  <div class="seg" id="langSeg" role="group" aria-label="Language"></div>
+  <div class="seg" id="themeSeg" role="group" aria-label="Theme"></div>
+</div>
+<main id="main"></main>
+<script>
+(function(){
+  'use strict';
+  var store={get:function(k){try{return window.localStorage.getItem(k);}catch(e){return null;}},set:function(k,v){try{window.localStorage.setItem(k,v);}catch(e){}}};
+  var S={alt:'A',lang:store.get('mut2041.lang')||'ar',theme:store.get('mut2041.theme')||'auto'};
+  if(['A','B','C'].indexOf(S.alt)<0)S.alt='A';
+  if(['ar','en'].indexOf(S.lang)<0)S.lang='ar';
+  if(['auto','light','dark'].indexOf(S.theme)<0)S.theme='auto';
+
+  var T={
+    ar:{undo:'تراجع',page:'الرئيسية للأعمال · MUT-2041 · A المختار',home:'الرئيسية',income:'الدخل',expenses:'المصاريف',more:'المزيد',record:'تسجيل',keypad:'لوحة الأرقام',messages:'الرسائل',
+      needsYou:'يحتاجك',showAll:'عرض الكل',quick:'إجراءات سريعة',docs:'المستندات',all:'الكل',acct:'محاسبك',invite:'ادعُ محاسبك',inviteBtn:'دعوة',
+      loadFailed:'تعذّر التحميل',tryAgain:'حاول مجددًا',offline:'غير متصل · 08:40',notif:'الإشعارات',nothingNew:'لا جديد',allClear:'لا شيء ينتظرك',
+      profile:'منجرة حداد',profile2:'مطابخ الناصرة',expense:'مصروف',incomeK:'دخل',save:'حفظ',
+      issueDoc:'إصدار مستند',scan:'امسح إيصالًا',chequeIn:'شيك وارد',chequeOut:'شيك صادر',statement:'كشف حساب',invoice:'فاتورة',expenseQ:'مصروف',shortcuts:'الاختصارات',
+      customers:'الزبائن',reports:'التقارير',exchange:'تحويل العملات',groups:'المجموعات',openGone:'قسم «مفتوح» مخفي على الملفات التجارية',
+      ways:'طرق التسجيل',defProfile:'الملف الافتراضي للتسجيل',opensOn:'يفتح على',personal:'شخصي',receiptsEmail:'الإيصالات بالبريد',settingsBack:'الإعدادات',
+      now:'09:41',yesterday:'أمس',today:'اليوم'},
+    en:{undo:'Undo',page:'Business Home · MUT-2041 · A picked',home:'Home',income:'Income',expenses:'Expenses',more:'More',record:'Record',keypad:'Keypad',messages:'Messages',
+      needsYou:'Needs you',showAll:'Show all',quick:'Quick actions',docs:'Documents',all:'All',acct:'Your accountant',invite:'Invite your accountant',inviteBtn:'Invite',
+      loadFailed:"Couldn't load",tryAgain:'Try again',offline:'Offline · 08:40',notif:'Notifications',nothingNew:'Nothing new',allClear:'All clear',
+      profile:'Haddad Carpentry',profile2:'Nazareth Kitchens',expense:'Expense',incomeK:'Income',save:'Save',
+      issueDoc:'Issue a document',scan:'Scan a receipt',chequeIn:'Cheque in',chequeOut:'Cheque out',statement:'Statement',invoice:'Invoice',expenseQ:'Expense',shortcuts:'Shortcuts',
+      customers:'Customers',reports:'Reports',exchange:'Exchange',groups:'Groups',openGone:'Open block hidden on business profiles',
+      ways:'Ways to log',defProfile:'Default profile for recording',opensOn:'Opens on',personal:'Personal',receiptsEmail:'Receipts by email',settingsBack:'Settings',
+      now:'09:41',yesterday:'Yesterday',today:'Today'}
+  };
+  // cards: ranked (T1..T4). srv = action needs the server
+  var CARDS={
+    ar:[
+      {ic:'MTaxInvoiceIcon',ln:'مطعم الزيتونة: الفاتورة الضريبية 1036 متأخرة',a:'تذكير',srv:1},
+      {ic:'MChequeIcon',ln:'شيك إلى إلكايام للأخشاب يُصرف 18 كانون الأول',a:'صُرف',srv:1,inplace:'سُجّل الشيك مصروفًا'},
+      {ic:'MFileIcon',ln:'فاتورة من بيزك، موعد الدفع 19 كانون الأول',a:'تسجيل دفعة',srv:1},
+      {ic:'MTaxInvoiceIcon',ln:'سامر خوري: دفعة بلا مستند',a:'إصدار',srv:1},
+      {ic:'MScanIcon',ln:'4 مصاريف ينقصها إيصال قبل 15 كانون الثاني',a:'مسح',srv:0},
+      {ic:'MBooksCheckIcon',ln:'فحص الدفاتر: 1 للتصحيح',a:'تصحيح',srv:0},
+      {ic:'MReceiptIcon',ln:'عبير ناصر طلبت 3 إيصالات',a:'إرسال',srv:0}
+    ],
+    en:[
+      {ic:'MTaxInvoiceIcon',ln:'Al-Zaytouna Restaurant: Tax invoice 1036 overdue',a:'Remind',srv:1},
+      {ic:'MChequeIcon',ln:'Cheque to Elkayam Wood clears 18 Dec',a:'Cleared',srv:1,inplace:'Cheque marked cleared'},
+      {ic:'MFileIcon',ln:'Bill from Bezeq due 19 Dec',a:'Record payment',srv:1},
+      {ic:'MTaxInvoiceIcon',ln:'Samer Khoury: payment without document',a:'Issue',srv:1},
+      {ic:'MScanIcon',ln:'4 expenses need a receipt by 15 Jan',a:'Scan',srv:0},
+      {ic:'MBooksCheckIcon',ln:'Books check: 1 to fix',a:'Fix',srv:0},
+      {ic:'MReceiptIcon',ln:'Abeer Nasser asked for 3 receipts',a:'Send',srv:0}
+    ]
+  };
+  var NUDGES={
+    ar:[{ic:'MTaxInvoiceIcon',ln:'تفاصيل العمل ناقصة',a:'إضافة'},{ic:'MFileIcon',ln:'أصدر أول مستند',a:'إصدار'},{ic:'MScanIcon',ln:'امسح أول إيصال',a:'مسح'}],
+    en:[{ic:'MTaxInvoiceIcon',ln:'Business details missing',a:'Add'},{ic:'MFileIcon',ln:'Issue your first document',a:'Issue'},{ic:'MScanIcon',ln:'Scan your first receipt',a:'Scan'}]
+  };
+  var DOCS={
+    ar:[{n:'فاتورة ضريبية/إيصال 1043',c:'ليلى عودة',d:'15 كانون الأول'},{n:'فاتورة ضريبية 1042',c:'شركة النور للبناء',d:'14 كانون الأول'},{n:'إيصال 1041',c:'ليلى عودة',d:'12 كانون الأول'},{n:'فاتورة صفقة 1040',c:'رامي شحادة',d:'10 كانون الأول',st:'لم تُرسَل'},{n:'فاتورة ضريبية 1036',c:'مطعم الزيتونة',d:'20 تشرين الثاني'}],
+    en:[{n:'Tax invoice/receipt 1043',c:'Layla Odeh',d:'15 Dec'},{n:'Tax invoice 1042',c:'Al-Nour Construction',d:'14 Dec'},{n:'Receipt 1041',c:'Layla Odeh',d:'12 Dec'},{n:'Transaction invoice 1040',c:'Rami Shehadeh',d:'10 Dec',st:'Not sent'},{n:'Tax invoice 1036',c:'Al-Zaytouna Restaurant',d:'20 Nov'}]
+  };
+  var ACCT={
+    ar:[{av:'ع',n:'عبير ناصر',s:'رسالة جديدة',w:'09:12',u:1},{av:'ع',n:'سؤال عن الفاتورة الضريبية 1042',s:'عبير ناصر',w:'08:47',u:1}],
+    en:[{av:'A',n:'Abeer Nasser',s:'New message',w:'09:12',u:1},{av:'A',n:'Question about Tax invoice 1042',s:'Abeer Nasser',w:'08:47',u:1}]
+  };
+  var BELL={
+    ar:[{ic:'MMessagesIcon',t:'عبير ناصر · رسالة جديدة',w:'09:12',p:0,u:1},{ic:'MMessagesIcon',t:'عبير ناصر سألت عن الفاتورة الضريبية 1042',w:'08:47',p:0,u:1},{ic:'MReceiptIcon',t:'عبير ناصر طلبت 3 إيصالات',w:'أمس 17:30',p:0},{ic:'MInboxIcon',t:'تشرين الثاني–كانون الأول: الإيصالات جاهزة للإرسال',w:'14 كانون الأول 08:00',p:0},{ic:'MMessagesIcon',t:'عبير ناصر قبلت دعوتك',w:'12 كانون الأول 21:05',p:1}],
+    en:[{ic:'MMessagesIcon',t:'Abeer Nasser · New message',w:'09:12',p:0,u:1},{ic:'MMessagesIcon',t:'Abeer Nasser asked about Tax invoice 1042',w:'08:47',p:0,u:1},{ic:'MReceiptIcon',t:'Abeer Nasser asked for 3 receipts',w:'Yesterday 17:30',p:0},{ic:'MInboxIcon',t:'Nov–Dec: receipts ready to send',w:'14 Dec 08:00',p:0},{ic:'MMessagesIcon',t:'Abeer Nasser accepted your invite',w:'12 Dec 21:05',p:1}]
+  };
+  var ALTS={
+    A:{ar:{n:'A · سيل واحد',th:'عمود واحد مرتّب: كل بطاقة سطر واحد وزر واحد، أول 4 ثم «عرض الكل»؛ الأقسام بعدها قوائم بسيطة.',best:'الأهدأ والأوضح ترتيبًا، يصمد مع أكبر حجم خط وقارئ الشاشة، الأرخص بناءً.',cost:'لا تمييز كبير بين البطاقة الأولى والرابعة.',learn:'QuickBooks «Needs Attention»: قائمة مرتّبة، أول أربع، زر واحد.'},
+       en:{n:'A · Stream',th:'One ranked column: each card is one line + one action, top 4 then Show all; the sections below are plain lists.',best:'Calmest and most predictable; holds at the largest text and with VoiceOver; cheapest to build.',cost:'Little hierarchy between the first and the fourth card.',learn:'QuickBooks Needs Attention: ranked list, top four, one CTA.'}},
+    B:{ar:{n:'B · بطاقة التركيز',th:'الأهم في بطاقة كبيرة بزر ممتلئ، والثلاثة التالية أسطر قصيرة تحتها.',best:'نظرة الصباح في 30 ثانية: خطوة واحدة واضحة.',cost:'نوعان من البطاقات؛ قد تبالغ بأهمية بند واحد؛ التركيز يقفز عند الإنجاز.',learn:'Shopify Home (بطاقة دليل بالمهمة التالية) و«اليوم» في Things.'},
+       en:{n:'B · Focus',th:'The top item is one large Focus card with a filled button; the next three are compact one-line rows under it.',best:'The 30-second morning glance: one obvious next step.',cost:'Two card styles; overstates one item when two are equal; the focus jumps when handled.',learn:'Shopify Home guide card + Things "Today".'}},
+    C:{ar:{n:'C · رفوف',th:'كل قسم رفّ بعنوان؛ «يحتاجك» شريط أفقي من بطاقات مربعة، والإجراءات السريعة شبكة 2×2 برسوم.',best:'أقرب لشكل «الرئيسية» في التطبيقات، الإجراءات بارزة، مساحة للرسوم.',cost:'بطاقات خارج الشاشة تُنسى؛ السحب في RTL وقارئ الشاشة أصعب؛ أطول صفحة؛ رسوم أكثر للطلب.',learn:'بطاقات Shopify المجمّعة وشبكة Morning (نأخذ السرعة ونتجنب الشبكة كصفحة رئيسية).'},
+       en:{n:'C · Shelves',th:'Each section is a labelled shelf; Needs you is a horizontal carousel of square cards; quick actions a 2×2 grid with art.',best:'Most "app home" feel; quick actions very visible; room for illustration.',cost:'Off-screen cards get missed; RTL swipe and VoiceOver harder; tallest Home; more art to order.',learn:'Shopify grouped cards + Morning tile grid (take the speed, avoid grid-as-home).'}}
+  };
+  var REC={ar:'التوصية: A',en:'Recommended: A'};
+
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function ph(name,size){return '<span class="ph ph'+(size||20)+'" title="[icon: '+name+']" aria-label="[icon: '+name+']">'+esc(name.replace(/^M|Icon$/g,''))+'</span>';}
+  function t(k){return T[S.lang][k];}
+
+  /* ---------- Home sections per alternative ---------- */
+  function needsYou(alt,mode,ipad){
+    var cards=mode==='empty'?NUDGES[S.lang]:CARDS[S.lang];
+    var off=mode==='offline';
+    var nud=mode==='empty';
+    var max=ipad?6:4;
+    var shown=cards.slice(0,max);
+    var more=cards.length>max && !nud;
+    var h='<div class="sh"><h4>'+t('needsYou')+'</h4>'+(more?'<button class="link" data-open="all">'+t('showAll')+'</button>':'')+'</div>';
+    if(mode==='clear')return h+'<div class="allclear">'+t('allClear')+'</div>';
+    function btnAttr(c){return off&&c.srv?' disabled aria-disabled="true"':'';}
+    if(alt==='A'){
+      shown.forEach(function(c){if(mode==='handled'&&c.inplace)return;h+='<div class="cA'+(nud?' nudge':'')+'" role="group" aria-label="'+esc(c.ln)+'">'+ph(c.ic,28)+'<div class="ln">'+esc(c.ln)+'</div><button class="btn"'+btnAttr(c)+(c.inplace&&!off?' data-inplace="'+esc(c.inplace)+'"':'')+'>'+esc(c.a)+'</button></div>';});
+    }else if(alt==='B'){
+      var f=shown[0];
+      h+='<div class="focus'+(nud?' nudge':'')+'">'+ph(f.ic,36)+'<div class="ln">'+esc(f.ln)+'</div><button class="btn fill"'+btnAttr(f)+'>'+esc(f.a)+'</button></div>';
+      h+='<div>';
+      shown.slice(1).forEach(function(c){h+='<div class="mini">'+ph(c.ic,20)+'<div class="ln">'+esc(c.ln)+'</div><button class="tbtn"'+btnAttr(c)+'>'+esc(c.a)+'</button></div>';});
+      h+='</div>';
+    }else{
+      h+='<div class="car">';
+      shown.forEach(function(c){h+='<div class="cC'+(nud?' nudge':'')+'">'+ph(c.ic,28)+'<div class="ln">'+esc(c.ln)+'</div><button class="btn"'+btnAttr(c)+'>'+esc(c.a)+'</button></div>';});
+      h+='</div><div class="pager">';
+      shown.forEach(function(c,i){h+='<i class="'+(i===0?'on':'')+'"></i>';});
+      h+='</div>';
+    }
+    return h;
+  }
+  function quick(alt){
+    var q=[['MTaxInvoiceIcon',t('issueDoc')],['MScanIcon',t('scan')],['MChequeIcon',t('chequeIn')],['MChequeIcon',t('chequeOut')]];
+    var h='<div class="sh"><h4>'+t('quick')+'</h4></div>';
+    if(alt==='A'){h+='<div class="qa4">';q.forEach(function(x){h+='<button class="qt">'+ph(x[0],28)+'<span>'+esc(x[1])+'</span></button>';});return h+'</div>';}
+    if(alt==='B'){h+='<div class="qchips">';q.forEach(function(x){h+='<button class="qc">'+ph(x[0],28)+esc(x[1])+'</button>';});return h+'</div>';}
+    h+='<div class="qa22">';q.forEach(function(x){h+='<button class="qg"><span class="art">[D? still: '+esc(x[1])+']</span>'+esc(x[1])+'</button>';});return h+'</div>';
+  }
+  function docs(mode,n){
+    var h='<div class="sh"><h4>'+t('docs')+'</h4><button class="link">'+t('all')+'</button></div>';
+    if(mode==='error')return h+'<div class="err"><span>'+t('loadFailed')+'</span><button class="btn">'+t('tryAgain')+'</button></div>';
+    h+='<div class="list">';
+    DOCS[S.lang].slice(0,n||5).forEach(function(d){h+='<div class="li">'+ph('MFileIcon',20)+'<div class="t"><b>'+esc(d.n)+'</b><span>'+esc(d.c)+'</span></div>'+(d.st?'<span class="st">'+esc(d.st)+'</span>':'')+'<span class="when">'+esc(d.d)+'</span></div>';});
+    return h+'</div>';
+  }
+  function acct(mode){
+    var h='<div class="sh"><h4>'+t('acct')+'</h4></div>';
+    if(mode==='empty')return h+'<div class="invite">'+ph('MMessagesIcon',28)+'<div class="ln">'+t('invite')+'</div><button class="btn fill">'+t('inviteBtn')+'</button></div>';
+    h+='<div class="list">';
+    ACCT[S.lang].forEach(function(a){h+='<div class="li"><span class="av">'+esc(a.av)+'</span><div class="t"><b>'+esc(a.n)+'</b><span>'+esc(a.s)+'</span></div><span class="when mono">'+esc(a.w)+'</span>'+(a.u?'<span class="ud" aria-label="unread"></span>':'')+'</div>';});
+    return h+'</div>';
+  }
+  function skeleton(){
+    var h='<div class="sh"><h4>'+t('needsYou')+'</h4></div>';
+    for(var i=0;i<3;i++)h+='<div class="sk" style="height:60px;margin-bottom:8px"></div>';
+    h+=quick(S.alt);
+    h+='<div class="sh"><h4>'+t('docs')+'</h4></div><div class="sk" style="height:170px"></div>';
+    h+='<div class="sh"><h4>'+t('acct')+'</h4></div><div class="sk" style="height:56px"></div>';
+    return h;
+  }
+  function homeBody(mode){
+    if(mode==='loading')return skeleton();
+    var h=needsYou(S.alt,mode,false)+quick(S.alt);
+    if(mode!=='empty')h+=docs(mode);
+    h+=acct(mode);
+    return h;
+  }
+
+  /* ---------- phone shell ---------- */
+  function statusBar(){return '<div class="status"><span class="mono">'+t('now')+'</span><span class="mono">5G ▮▮▮</span></div>';}
+  function homeHeader(bellDot){
+    return '<div class="hdr"><div class="ttl">'+t('home')+'</div>'+
+      '<button class="iconbtn" data-open="bell" aria-label="'+t('notif')+'">'+ph('MBellIcon',20)+(bellDot?'<span class="dot"></span>':'')+'</button>'+
+      '<button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button></div>';
+  }
+  function bar(active,moreDot){
+    function it(k,ic,label,dot){return '<button class="bi'+(active===k?' on':'')+'"'+(k==='more'?' data-open="more"':'')+'>'+ph(ic,22)+'<span>'+label+'</span>'+(dot?'<span class="dot"></span>':'')+'</button>';}
+    return '<nav class="bar" aria-label="bar">'+it('home','MHomeIcon',t('home'))+it('income','MTaxInvoiceIcon',t('income'))+
+      '<button class="plus" data-open="record" aria-label="'+t('record')+'">'+ph('MAddIcon',22)+'</button>'+
+      it('expenses','MReceiptIcon',t('expenses'))+it('more','MSpecialIcon',t('more'),moreDot)+'</nav>';
+  }
+  function sheetRecord(page){
+    var rows={home:[['MScanIcon',t('scan')],['MTaxInvoiceIcon',t('issueDoc')]],income:[['MTaxInvoiceIcon',t('issueDoc')],['MChequeIcon',t('chequeIn')]],expenses:[['MScanIcon',t('scan')],['MChequeIcon',t('chequeOut')]]}[page];
+    var h='<div class="sheet" data-sheet="record"><div class="grab"></div><h5>'+t('record')+'</h5><div class="entries">';
+    rows.forEach(function(r){h+='<button class="entry">'+ph(r[0],28)+esc(r[1])+'</button>';});
+    h+='</div><div class="kind"><div class="seg"><button aria-pressed="true">'+t('expense')+'</button><button aria-pressed="false">'+t('incomeK')+'</button></div></div>';
+    h+='<div class="amt">0 <span style="font-size:24px">₪</span></div><div class="pad">';
+    ['1','2','3','4','5','6','7','8','9','.','0','⌫'].forEach(function(k){h+='<button>'+k+'</button>';});
+    return h+'</div><button class="save">'+t('save')+'</button></div>';
+  }
+  function bellRows(){
+    var h='<div class="list">';
+    BELL[S.lang].forEach(function(b){h+='<div class="li">'+ph(b.ic,28)+'<div class="t"><b style="white-space:normal;font-weight:'+(b.u?600:400)+'">'+esc(b.t)+'</b><span><span class="mono">'+esc(b.w)+'</span> · '+esc(b.p?t('profile2'):t('profile'))+'</span></div>'+(b.u?'<span class="ud"></span>':'')+'</div>';});
+    return h+'</div>';
+  }
+  function sheetBell(){return '<div class="pushpage" data-page="bell" role="dialog" aria-label="'+t('notif')+'">'+statusBar()+'<button class="back link" data-closepage="1">‹ '+t('home')+'</button><div class="hdr"><div class="ttl">'+t('notif')+'</div></div><div class="body">'+bellRows()+'</div></div>';}
+  function moreContent(){
+    var h='<div class="tiles">';
+    [['MTaxInvoiceIcon',t('issueDoc')],['MFileIcon',t('invoice')],['MChequeIcon',t('chequeIn')],['MChequeIcon',t('chequeOut')],['MReceiptIcon',t('expenseQ')],['MInboxIcon',t('statement')],['MKeypadIcon',t('shortcuts')]].forEach(function(x){h+='<div class="tile">'+ph(x[0],28)+esc(x[1])+'</div>';});
+    h+='</div><div class="gone">'+t('openGone')+'</div>';
+    h+='<div class="mrow">'+ph('MInboxIcon',22)+'<span class="grow">'+t('customers')+'</span></div>';
+    h+='<div class="mrow new">'+ph('MMessagesIcon',22)+'<span class="grow">'+t('messages')+'</span><span class="ud" aria-label="unread"></span></div>';
+    h+='<div class="mrow">'+ph('MBooksCheckIcon',22)+'<span class="grow">'+t('reports')+'</span></div>';
+    h+='<div class="mrow">'+ph('MChequeIcon',22)+'<span class="grow">'+t('exchange')+'</span></div>';
+    h+='<div class="mrow">'+ph('MFileIcon',22)+'<span class="grow">'+t('groups')+'</span></div>';
+    return h;
+  }
+  function sheetMore(){return '<div class="sheet" data-sheet="more"><div class="grab"></div><h5>'+t('more')+'</h5>'+moreContent()+'</div>';}
+  function sheetAll(){
+    var h='<div class="sheet" data-sheet="all"><div class="grab"></div><h5>'+t('needsYou')+'</h5>';
+    CARDS[S.lang].forEach(function(c){h+='<div class="cA">'+ph(c.ic,28)+'<div class="ln">'+esc(c.ln)+'</div><button class="btn"'+(c.inplace?' data-inplace="'+esc(c.inplace)+'"':'')+'>'+esc(c.a)+'</button></div>';});
+    return h+'</div>';
+  }
+  function phone(id,inner,opts){
+    opts=opts||{};
+    var sheets='<div class="scrim" data-close="1"></div>'+sheetRecord(opts.page||'home')+sheetBell()+sheetMore()+sheetAll();
+    var b=opts.barHtml||bar(opts.active||'home',opts.moreDot!==false);
+    return '<div><div class="fit" data-w="375" data-h="780"><div class="inner"><div class="phone"><div class="scr'+(opts.cls?' '+opts.cls:'')+'" id="'+id+'"'+(opts.start?' data-start="'+opts.start+'"':'')+'>'+statusBar()+inner+'<div class="edge"></div>'+b+(opts.extra||'')+sheets+'</div></div></div></div><div class="cap">'+(opts.cap||'')+'</div></div>';
+  }
+  function homePhone(id,mode,cap,opts){
+    opts=opts||{};
+    var inner=homeHeader(true)+(mode==='offline'?'<div class="offline">'+t('offline')+'</div>':'')+'<div class="body">'+homeBody(mode)+'</div>';
+    opts.cap=cap;
+    if(mode==='handled')opts.extra=toast(CARDS[S.lang][1].inplace);
+    return phone(id,inner,opts);
+  }
+  function toast(text){return '<div class="toast" role="status"><span>'+esc(text)+'</span><button data-undo="1">'+t('undo')+'</button></div>';}
+  function barToday(){
+    function it(ic,label,extra){return '<button class="bi"'+(extra||'')+'>'+ph(ic,22)+'<span>'+label+'</span></button>';}
+    return '<nav class="bar cap-today" aria-label="bar">'+it('MTaxInvoiceIcon',t('income'))+it('MReceiptIcon',t('expenses'))+
+      '<button class="plus" aria-label="'+t('keypad')+'" style="background:var(--primary)">'+ph('MKeypadIcon',22)+'</button>'+
+      '<button class="bi">'+ph('MMessagesIcon',22)+'<span>'+t('messages')+'</span><span class="st" style="position:absolute;top:2px;inset-inline-end:calc(50% - 22px);background:var(--primary);color:var(--onPrimary)">2</span></button>'+
+      '<button class="bi on" data-open="moreK">'+ph('MSpecialIcon',22)+'<span>'+t('more')+'</span><span class="dot"></span></button></nav>';
+  }
+  function keypadPhone(id,cap){
+    var ar=S.lang==='ar';
+    var inner='<div class="hdr"><div class="ttl" style="font-size:18px;color:var(--ink2)">'+t('expense')+'</div><button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button></div><div class="capture"><div class="amt">0 <span style="font-size:28px">₪</span></div></div>';
+    var openRows=ar?[['فحص الدفاتر','1'],['ينقصها إيصال','4'],['شيكات للصرف','1'],['فواتير للدفع','1']]:[['Books check','1'],['Needs receipt','4'],['Cheques to clear','1'],['Bills','1']];
+    var m='<div class="sheet" data-sheet="moreK"><div class="grab"></div><h5>'+t('more')+'</h5><div class="tiles">';
+    [['MTaxInvoiceIcon',t('issueDoc')],['MFileIcon',t('invoice')],['MChequeIcon',t('chequeIn')],['MChequeIcon',t('chequeOut')]].forEach(function(x){m+='<div class="tile">'+ph(x[0],28)+esc(x[1])+'</div>';});
+    m+='</div>';
+    openRows.forEach(function(r){m+='<div class="mrow">'+ph('MBooksCheckIcon',22)+'<span class="grow">'+esc(r[0])+'</span><span class="mono" style="color:var(--muted)">'+r[1]+'</span></div>';});
+    m+='<div class="mrow">'+ph('MInboxIcon',22)+'<span class="grow">'+t('customers')+'</span></div>';
+    m+='<div class="mrow new">'+ph('MBellIcon',22)+'<span class="grow">'+t('notif')+'</span><span class="ud" aria-label="new"></span></div>';
+    m+='<div class="mrow">'+ph('MBooksCheckIcon',22)+'<span class="grow">'+t('reports')+'</span></div></div>';
+    return phone(id,inner,{cap:cap,barHtml:barToday(),extra:m,start:'moreK'});
+  }
+  function pagePhone(id,title,page,cap){
+    var inner='<div class="hdr"><div class="ttl">'+title+'</div><button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button></div><div class="body">'+docs('data',4)+'</div>';
+    return phone(id,inner,{page:page,active:page,cap:cap});
+  }
+  function waysPhone(id,cap){
+    var L=S.lang;
+    var inner='<div class="back">‹ '+t('settingsBack')+'</div><div class="hdr"><div class="ttl" style="font-size:22px">'+t('ways')+'</div></div><div class="body">'+
+      '<div class="grp"><div class="gh">'+t('defProfile')+'</div>'+
+      '<div class="r"><span>'+t('profile')+'</span><span class="radio on"></span></div><div class="r"><span>'+t('profile2')+'</span><span class="radio"></span></div><div class="r"><span>'+t('personal')+'</span><span class="radio"></span></div></div>'+
+      '<div class="grp new"><div class="r"><span>'+t('opensOn')+'</span><div class="seg"><button aria-pressed="true">'+t('home')+'</button><button aria-pressed="false">'+t('keypad')+'</button></div></div></div>'+
+      '<div class="grp"><div class="r"><span>'+t('shortcuts')+'</span><span>›</span></div><div class="r"><span>'+t('receiptsEmail')+'</span><span>›</span></div></div></div>';
+    return phone(id,inner,{active:'more',cap:cap});
+  }
+  function openPhone(id,inner,sheet,cap,page,active){
+    return phone(id,inner,{cap:cap,page:page,active:active,start:sheet});
+  }
+
+  /* ---------- iPad ---------- */
+  function ipad(id,w,h,cap){
+    var left=needsYou(S.alt,'data',true);
+    var right=quick(S.alt)+docs('data',5)+acct('data');
+    if(w>h){left=needsYou(S.alt,'data',true)+quick(S.alt);right=docs('data',5)+acct('data');}
+    var inner=statusBar()+homeHeader(true)+'<div class="cols"><div>'+left+'</div><div>'+right+'</div></div>'+bar('home',true)+
+      '<div class="scrim" data-close="1"></div>'+sheetBell()+sheetRecord('home')+sheetMore()+sheetAll();
+    return '<div><div class="fit" data-w="'+(w+24)+'" data-h="'+(h+24)+'"><div class="inner"><div class="ipad" style="width:'+(w+24)+'px;height:'+(h+24)+'px"><div class="scr" id="'+id+'">'+inner+'</div></div></div></div><div class="cap">'+cap+'</div></div>';
+  }
+  /* ---------- portal ---------- */
+  function portal(){
+    var L=S.lang, rtl=L==='ar';
+    var pill='<div class="pill"><span class="on">'+t('home')+'</span><span>'+t('income')+'</span><span>'+t('expenses')+'</span><span>'+t('customers')+'</span></div>';
+    var chrome='<div class="chrome"><div class="special">'+ph('MSpecialIcon',20)+'</div><button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button>'+pill+'<div class="spacer"></div>'+
+      '<button class="iconbtn bellOn" aria-label="'+t('notif')+'">'+ph('MBellIcon',20)+'<span class="dot"></span></button><div class="you">ب</div></div>';
+    var popSide=rtl?'left:24px':'right:24px';
+    var pop='<div class="pop" style="'+popSide+'"><h5 style="margin:2px 4px 10px;font-size:17px">'+t('notif')+'</h5>'+bellRows()+'</div>';
+    var body='<div class="pbody"><div>[existing portal Home, MUT-657, unchanged]</div><div>[Waiting lane]</div></div>';
+    return '<div style="width:100%"><div class="fit" data-w="1280" data-h="720"><div class="inner"><div class="desk" dir="'+(rtl?'rtl':'ltr')+'">'+chrome+body+pop+'</div></div></div><div class="cap">'+(rtl?'سطح المكتب 1280: الجرس بين «المزيد ✦» وجزيرة «أنت»، نقطة بلا رقم، القائمة نافذة منبثقة من الجرس (?notifications=1).':'Desktop 1280: bell between the ✦ corner and the You island; a dot, no count; the list pops from the bell (?notifications=1).')+'</div></div>';
+  }
+  function barCompare(){
+    function slot(ic,l,on,dot){return '<div class="bi'+(on?' on':'')+'" style="position:relative">'+ph(ic,22)+'<span>'+l+'</span>'+(dot?'<span class="dot"></span>':'')+'</div>';}
+    var before='<div class="barS">'+slot('MTaxInvoiceIcon',t('income'))+slot('MReceiptIcon',t('expenses'))+'<div class="plus">'+ph('MKeypadIcon',22)+'</div>'+slot('MMessagesIcon',t('messages')+' 2')+slot('MSpecialIcon',t('more'))+'</div>';
+    var after='<div class="barS">'+slot('MHomeIcon',t('home'),true)+slot('MTaxInvoiceIcon',t('income'))+'<div class="plus">'+ph('MAddIcon',22)+'</div>'+slot('MReceiptIcon',t('expenses'))+slot('MSpecialIcon',t('more'),false,true)+'</div>';
+    var ar=S.lang==='ar';
+    return '<div class="cmp"><div><div class="lbl">'+(ar?'اليوم (ADR-532): يفتح على لوحة الأرقام، الرسائل في الشريط بعدّاد':'Today (ADR-532): opens on the keypad, Messages in the bar with a count')+'</div>'+before+'</div>'+
+      '<div><div class="lbl">'+(ar?'بعد (ADR-601، تجاري/مكتب): يفتح على الرئيسية، (+) يفتح «تسجيل»، نقطة على «المزيد» للرسائل غير المقروءة':'After (ADR-601, business/firm): opens on Home, (+) opens Record, a dot on More for unread messages')+'</div>'+after+'</div>'+
+      '<div class="note">'+(ar?'شخصي، غير مسجّل، مقدّم في مكتب، والمحاسب: بلا تغيير.':'Personal, signed out, firm submitter and the accountant bar: unchanged.')+'</div></div>';
+  }
+
+  /* ---------- page ---------- */
+  function sec(title,sub){return '<div class="sec"><h3>'+title+'</h3>'+(sub?'<p>'+sub+'</p>':'')+'</div>';}
+  function render(){
+    var ar=S.lang==='ar', A=ALTS[S.alt][S.lang];
+    document.documentElement.lang=S.lang;
+    document.documentElement.dir=ar?'rtl':'ltr';
+    if(S.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',S.theme);
+    document.getElementById('pageTitle').textContent=t('page');
+    var h='';
+    var CH=ar?['النقاط (الجرس، المزيد، صف الرسائل) بلون التمييز لا بالوردي: الوردي للمشاكل فقط.','كل الأزرار والروابط بارتفاع 44 نقطة على الأقل، بما فيها «عرض الكل».','ضغط فوري (تصغير 0.96 عند اللمس)، وتلاشٍ فقط مع تقليل الحركة.','الإشعارات صفحة تُدفع من الجرس وتعود إليه (لا ورقة من الأسفل)؛ على iPad نافذة منبثقة من الجرس.','تلاشٍ عند حافة الشريط بدل أن يقطع المحتوى تحته.','بطاقة تُنجَز في مكانها تنطوي وتظهر «تراجع» لـ5 ثوانٍ؛ «تراجع» يعكس الحركة من موضعها الحالي.','حالات جديدة: لا شيء ينتظرك، أكبر حجم خط، ورقة «عرض الكل»، ويفتح على لوحة الأرقام.']
+      :['Dots (bell, More, Messages row) use the accent, not rose: rose means a problem.','Every button and link is at least 44 pt, Show all included.','Instant press feedback (0.96 on touch-down); opacity only under Reduce Motion.','Notifications is a page pushed from the bell and back to it (not a bottom sheet); on iPad a popover from the bell.','A scroll-edge fade where content meets the floating bar.','A card handled in place collapses and shows Undo for 5 s; Undo reverses from where it is.','New states drawn: All clear, largest text, the Show all sheet, Opens on = Keypad.'];
+    h+='<div class="thesis">'+(S.alt!=='A'?'<div class="reject">'+(ar?'مرفوض بقرار باسل 2026-12-16. اختار A.':'Rejected by Basel on 2026-12-16. He picked A.')+'</div>':'')+
+      '<h2>'+esc(A.n)+(S.alt==='A'?' <span class="rec">'+(ar?'اختيار باسل 2026-12-16':'Basel\'s pick, 2026-12-16')+'</span>':'')+'</h2><p><b>'+(ar?'الفكرة: ':'Thesis: ')+'</b>'+esc(A.th)+'</p>'+
+      (S.alt==='A'?'<p><b>'+(ar?'ما تغيّر عمّا رآه باسل (مراجعة apple-design):':'Changed from what Basel saw (apple-design pass):')+'</b></p><ul class="changes">'+CH.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'<p><b>'+(ar?'الكلفة: ':'Costs: ')+'</b>'+esc(A.cost)+'</p>')+
+      '<p>'+(ar?'لا مبالغ ولا مجاميع على الرئيسية. الأيقونات عناصر نائبة من مجموعتنا؛ [D? …] مكان رسم أو حركة يقرّره مصمم اللحظات. النص مسودة لـ MUT-2047. جرّب (+) والجرس و«المزيد» و«عرض الكل» و«صُرف» في أي هاتف.':'No amounts or totals on Home. Icons are placeholders from our set; [D? …] marks art or motion for the moments pass. Copy is DRAFT for MUT-2047. Try (+), the bell, More, Show all and Cleared in any phone.')+'</p></div>';
+    h+=sec(ar?'1 · الرئيسية على الهاتف: كل الحالات':'1 · Phone Home: every state',ar?'مع بيانات · أُنجزت بطاقة (تراجع) · لا شيء ينتظرك · ملف فارغ · تحميل · قسم فشل · دون اتصال · أكبر خط':'With data · card handled (Undo) · all clear · empty profile · loading · section failed · offline · largest text');
+    h+='<div class="row">'+homePhone('p-data','data',ar?'مع بيانات: «يحتاجك» مرتّب، أول 4 ثم «عرض الكل». اضغط «صُرف».':'With data: Needs you ranked, top 4 then Show all. Tap Cleared.')+
+      homePhone('p-handled','handled',ar?'أُنجزت بطاقة في مكانها: تنطوي، و«تراجع» 5 ثوانٍ. [D? motion: خروج البطاقة]':'Handled in place: the card folds away; Undo for 5 s. [D? motion: card exit]')+
+      homePhone('p-clear','clear',ar?'لا شيء ينتظرك: سطر هادئ واحد، بلا رسم ولا مديح. [D? still: لا شيء ينتظرك، اختياري]':'All clear: one quiet line, no art, no praise. [D? still: all clear, optional]')+
+      homePhone('p-empty','empty',ar?'ملف فارغ: اقتراحات فقط (حتى 3)، لا قسم مستندات، «ادعُ محاسبك». [D? still: فن الاقتراحات]':'Empty profile: nudges only (up to 3), no Documents, Invite your accountant. [D? still: nudge art]')+
+      homePhone('p-load','loading',ar?'تحميل: هياكل بعد 400 ms فقط؛ الإجراءات السريعة محلية فتظهر فورًا.':'Loading: skeletons only after 400 ms; quick actions are local, shown at once.')+
+      homePhone('p-err','error',ar?'قسم المستندات فشل: سطر واحد و«حاول مجددًا»، والباقي يعمل.':'Documents failed: one row with Try again; the rest renders.')+
+      homePhone('p-off','offline',ar?'دون اتصال: النسخة المحفوظة، الأزرار التي تحتاج الخادم معطّلة، المسح والتسجيل يعملان.':'Offline: cached Home; server actions disabled; Scan and Record still work.')+
+      homePhone('p-lt','data',ar?'أكبر حجم خط: الزر ينزل تحت السطر، والإجراءات السريعة صفوف (قاعدة MUT-1929).':'Largest text: the action drops under the line; quick actions become rows (MUT-1929 rule).',{cls:'lt'})+'</div>';
+    h+=sec(ar?'2 · الشريط: قبل وبعد':'2 · The bar: before and after');
+    h+='<div class="row">'+barCompare()+'</div>';
+    h+=sec(ar?'3 · ورقة «تسجيل» من الرئيسية والدخل والمصاريف':'3 · Record sheet from Home, Income and Expenses',ar?'لوحة الأرقام على «مصروف» وصف مدخلات يتغيّر بالصفحة (مجموعة MUT-1987). الاختصارات والودجت تفتح الورقة نفسها فوق الرئيسية.':'Keypad on Expense plus a row that changes by page (the MUT-1987 set). Quick actions and widgets open the same sheet over Home.');
+    h+='<div class="row">'+openPhone('r-home',homeHeader(true)+'<div class="body">'+homeBody('data')+'</div>','record',ar?'من الرئيسية: امسح إيصالًا · إصدار مستند':'From Home: Scan a receipt · Issue a document','home','home')+
+      openPhone('r-inc','<div class="hdr"><div class="ttl">'+t('income')+'</div><button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button></div><div class="body">'+docs('data',4)+'</div>','record',ar?'من الدخل: إصدار مستند · شيك وارد':'From Income: Issue a document · Cheque in','income','income')+
+      openPhone('r-exp','<div class="hdr"><div class="ttl">'+t('expenses')+'</div><button class="chip"><span class="pd"></span>'+t('profile')+' ▾</button></div><div class="body"></div>','record',ar?'من المصاريف: امسح إيصالًا · شيك صادر':'From Expenses: Scan a receipt · Cheque out','expenses','expenses')+'</div>';
+    h+=sec(ar?'4 · المزيد، طرق التسجيل، الإشعارات':'4 · More, Ways to log, Notifications');
+    h+='<div class="row">'+openPhone('m-more',homeHeader(true)+'<div class="body">'+homeBody('data')+'</div>','more',ar?'المزيد: «الرسائل» صف جديد بنقطة؛ الزبائن صف كما اليوم؛ قسم «مفتوح» مخفي (صار بطاقات).':'More: Messages is a new row with a dot; Customers as today; the Open block is hidden (now cards).','home','more')+
+      waysPhone('w-ways',ar?'الإعدادات › طرق التسجيل: «يفتح على: الرئيسية / لوحة الأرقام»، لكل جهاز.':'Settings › Ways to log: "Opens on: Home / Keypad", per device.')+
+      openPhone('s-all',homeHeader(true)+'<div class="body">'+homeBody('data')+'</div>','all',ar?'عرض الكل: كل البطاقات (حتى 8) بالشكل نفسه، بلا رقم.':'Show all: every card (up to 8) in the same style, no number.','home','home')+
+      openPhone('b-bell',homeHeader(true)+'<div class="body">'+homeBody('data')+'</div>','bell',ar?'الإشعارات: كل ملفات الشخص، الأحدث أولًا، نقطة لغير المقروء، اسم الملف في السطر الثاني.':'Notifications: all the person\'s profiles, newest first, a dot per unread row, the profile name on line two.','home','home')+'</div>';
+    h+=sec(ar?'5 · يفتح على: لوحة الأرقام (ملف تجاري)':'5 · Opens on: Keypad (business profile)',ar?'قرار باسل: شريط اليوم (ADR-532) كما هو، والرسائل في الشريط بعدّادها، و«الإشعارات» صف في «المزيد» بنقطة.':'Basel\'s answer: exactly today\'s ADR-532 bar, Messages in the bar with its count, and Notifications as a row in More with the dot.');
+    h+='<div class="row">'+keypadPhone('k-more',ar?'لا رئيسية ولا جرس. قسم «مفتوح» يعود كما اليوم لأن لا بطاقات تحمله.':'No Home, no bell. The Open block comes back as today, since no cards carry those queues.')+'</div>';
+    h+=sec(ar?'6 · iPad: عمودان':'6 · iPad: two columns',ar?'عمودي: «يحتاجك» يسارًا (حتى 6)، والباقي في العمود الآخر. أفقي: «يحتاجك» + الإجراءات | المستندات + المحاسب.':'Portrait: Needs you (up to 6) in one column, the rest in the other. Landscape: Needs you + quick actions | Documents + accountant.');
+    h+='<div class="row">'+ipad('i-port',820,1180,ar?'iPad Air 11 عمودي':'iPad Air 11 portrait')+ipad('i-land',1180,820,ar?'iPad Air 11 أفقي':'iPad Air 11 landscape')+'</div>';
+    h+=sec(ar?'7 · البوابة: الجرس في الرأس فقط':'7 · Portal: the header bell only');
+    h+='<div class="row">'+portal()+'</div>';
+    document.getElementById('main').innerHTML=h;
+    // start-open sheets
+    Array.prototype.forEach.call(document.querySelectorAll('[data-start]'),function(scr){openSheet(scr,scr.getAttribute('data-start'));});
+    drawControls();
+    fitAll();
+  }
+  function openSheet(scr,name){
+    if(name==='bell'){scr.classList.add('open-page');return;}
+    Array.prototype.forEach.call(scr.querySelectorAll('.sheet'),function(s){s.classList.toggle('on',s.getAttribute('data-sheet')===name);});
+    scr.classList.add('open-sheet');
+  }
+  function closeSheet(scr){scr.classList.remove('open-sheet');Array.prototype.forEach.call(scr.querySelectorAll('.sheet'),function(s){s.classList.remove('on');});}
+  document.addEventListener('click',function(e){
+    var el=e.target;
+    var opener=el.closest?el.closest('[data-open]'):null;
+    var scr=el.closest?el.closest('.scr'):null;
+    if(opener&&scr){openSheet(scr,opener.getAttribute('data-open'));return;}
+    if(el.getAttribute&&el.getAttribute('data-close')&&scr){closeSheet(scr);return;}
+    var cp=el.closest?el.closest('[data-closepage]'):null;
+    if(cp&&scr){scr.classList.remove('open-page');return;}
+    var ip=el.closest?el.closest('[data-inplace]'):null;
+    if(ip&&scr){var card=ip.closest('.cA');if(card)card.classList.add('leaving');
+      var old=scr.querySelector('.toast');if(old)old.parentNode.removeChild(old);
+      var tw=document.createElement('div');tw.innerHTML=toast(ip.getAttribute('data-inplace'));var tnode=tw.firstChild;tnode._card=card;scr.appendChild(tnode);
+      setTimeout(function(){if(tnode.parentNode)tnode.parentNode.removeChild(tnode);},5000);return;}
+    var u=el.closest?el.closest('[data-undo]'):null;
+    if(u&&scr){var tn=u.closest('.toast');if(tn&&tn._card)tn._card.classList.remove('leaving');if(tn&&tn.parentNode)tn.parentNode.removeChild(tn);}
+  });
+  function fitAll(){
+    Array.prototype.forEach.call(document.querySelectorAll('.fit'),function(f){
+      var w=+f.getAttribute('data-w'),hh=+f.getAttribute('data-h'),h0=hh;
+      var parentW=(f.parentElement&&f.parentElement.parentElement?f.parentElement.parentElement.clientWidth:w)||w;
+      var maxW=Math.min(parentW,window.innerWidth-32);
+      var target=w>1250?maxW:(w>500?Math.min(maxW,w>h0?620:400):Math.min(maxW,w*0.86));
+      var s=Math.min(1,target/w);
+      f.style.width=(w*s)+'px';f.style.height=(hh*s)+'px';
+      var inner=f.firstElementChild;if(inner)inner.style.transform='scale('+s+')';
+    });
+  }
+  function drawControls(){
+    function seg(id,key,opts){
+      var el=document.getElementById(id);el.innerHTML='';
+      opts.forEach(function(o){var b=document.createElement('button');b.type='button';b.textContent=o[1];b.setAttribute('aria-pressed',String(S[key]===o[0]));
+        b.addEventListener('click',function(){S[key]=o[0];store.set('mut2041.'+key,o[0]);render();});el.appendChild(b);});
+    }
+    var ar=S.lang==='ar';
+    seg('altSeg','alt',[['A','A ✓'],['B',ar?'B مرفوض':'B rejected'],['C',ar?'C مرفوض':'C rejected']]);
+    seg('langSeg','lang',[['ar','عربي'],['en','EN']]);
+    seg('themeSeg','theme',[['auto',ar?'تلقائي':'Auto'],['light',ar?'فاتح':'Light'],['dark',ar?'داكن':'Dark']]);
+  }
+  var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(fitAll,100);});
+  render();
+})();
+</script>
+</body>
+</html>

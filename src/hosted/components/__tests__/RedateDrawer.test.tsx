@@ -8,6 +8,9 @@ import { profile, type StubRequest } from '../../__tests__/harness';
 import { CUSTOMERS, PROJECTS, payment, receivable } from '../../pages/__tests__/fixtures';
 import { ToastProvider } from '../Toast';
 import { RedateDrawer } from '../RedateDrawer';
+import { BusinessTermsOverlay } from '../../i18n/BusinessTerms';
+import { MeProvider } from '../../session/me';
+import type { Me } from '../../api/client';
 
 /** MUT-224: the ?income= / ?payment= drawers change one date, at the version they loaded. */
 
@@ -83,6 +86,24 @@ function renderDrawer(kind: 'owed' | 'payment', id = kind === 'owed' ? R : P) {
     </QueryClientProvider>,
   );
   return { ...props, user: userEvent.setup(), queryClient, unmount: view.unmount };
+}
+
+function renderBusinessDrawer(kind: 'owed' | 'payment', features: string[]) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const business = { ...PERSONAL, business: true, type: 'BUSINESS' as const, isPersonalDefault: false };
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <HostedLanguageProvider>
+        <MeProvider me={{ user: { features } } as unknown as Me}>
+          <BusinessTermsOverlay profile={business}>
+            <ToastProvider>
+              <RedateDrawer kind={kind} profile={business} id={kind === 'owed' ? R : P} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} />
+            </ToastProvider>
+          </BusinessTermsOverlay>
+        </MeProvider>
+      </HostedLanguageProvider>
+    </QueryClientProvider>,
+  );
 }
 
 const dateInput = () => screen.findByLabelText<HTMLInputElement>(/^(Date|Received on)$/);
@@ -505,14 +526,14 @@ describe('RedateDrawer — corrections, review fixes (MUT-453 qa-reconcile)', ()
     expect(first!.headers.get('idempotency-key')).not.toBe(second!.headers.get('idempotency-key'));
   });
 
-  it('Cancel that left something owed (it grew meanwhile) says what is still owed, not "cancelled"', async () => {
+  it('Cancel that left something owed (it grew meanwhile) says what is left, not "cancelled"', async () => {
     stub({ post: () => json({ receivable: owed({ outstanding: '200.00', credited: '500.00', status: 'DUE' }), credit: {} }, 201) });
     const { user, onClose } = renderDrawer('owed');
     await user.click(await screen.findByRole('button', { name: 'Cancel amount owed' }));
     await user.type(screen.getByLabelText('Reason'), 'Client dropped the job');
     await user.click(screen.getByRole('button', { name: 'Cancel amount owed' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(await screen.findByText(/200\.00.* is still owed/)).toBeInTheDocument();
+    expect(await screen.findByText(/200\.00.* is left/)).toBeInTheDocument();
     expect(screen.queryByText('Amount owed cancelled')).toBeNull();
   });
 
@@ -577,5 +598,29 @@ describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
     await setDate(user, '2026-09-30');
     expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull();
     expect(save()).toBeInTheDocument();
+  });
+});
+
+describe('RedateDrawer — the two facts (MUT-2077)', () => {
+  const owedBacking = { state: 'PARTLY_COLLECTED', overdue: false, documents: [{ id: 'd1', docType: 'TAX_INVOICE', number: 141, roles: ['BILLS'] }], awaiting: null };
+  const paymentBacking = { state: 'COLLECTED', overdue: false, documents: [{ id: 'd2', docType: 'RECEIPT', number: 93, roles: ['PROVES_PAYMENT'] }], awaiting: null };
+
+  it('an Owed drawer says its document and where the money stands, in the business words', async () => {
+    stub({ getOwed: () => json(owed({ backing: owedBacking } as never)) });
+    renderBusinessDrawer('owed', ['business_terms']);
+    expect(await screen.findByTestId('backing-line')).toHaveTextContent('Tax invoice 141 · Partly collected');
+  });
+
+  it('a Received drawer says the document that proves it', async () => {
+    stub({ getPayment: () => json(mine({ backing: paymentBacking } as never)) });
+    renderBusinessDrawer('payment', ['business_terms']);
+    expect(await screen.findByTestId('backing-line')).toHaveTextContent('Receipt 93 · Collected');
+  });
+
+  it('shows nothing without the business words', async () => {
+    stub({ getOwed: () => json(owed({ backing: owedBacking } as never)) });
+    renderBusinessDrawer('owed', []);
+    await dateInput();
+    expect(screen.queryByTestId('backing-line')).toBeNull();
   });
 });

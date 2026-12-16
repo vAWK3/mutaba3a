@@ -384,10 +384,11 @@ const app = createApp({
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   vatDetailedReport: config.VAT_DETAILED_REPORT,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
-  accountantThreads: config.ACCOUNTANT_THREADS,
   accountantOffice: config.ACCOUNTANT_OFFICE,
   clientFees: config.CLIENT_FEES,
   accountantWrite: config.ACCOUNTANT_WRITE,
+  accountantRequests: config.ACCOUNTANT_REQUESTS,
+  accountantRequestNoteToThread: config.ACCOUNTANT_REQUEST_NOTE_TO_THREAD,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
   // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
   booksCheck: config.BOOKS_CHECK
@@ -449,6 +450,10 @@ const app = createApp({
   taxDetailsRequired: config.TAX_DETAILS_REQUIRED,
   // MUT-1988 (ADR-562): the phone's section tools, dark unless SECTION_TOOLS.
   sectionTools: config.SECTION_TOOLS,
+  // MUT-2035 (ADR-567): business profiles' state words, dark unless BUSINESS_TERMS.
+  businessTerms: config.BUSINESS_TERMS,
+  // MUT-2043 (ADR-630): the phone's business Home, dark unless BUSINESS_HOME.
+  businessHome: config.BUSINESS_HOME,
   // MUT-1962 (ADR-554): one business identity, dark unless ONE_BUSINESS_IDENTITY (needs CLIENT_IDENTITY).
   oneBusinessIdentity: config.ONE_BUSINESS_IDENTITY,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
@@ -456,6 +461,8 @@ const app = createApp({
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
   // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
   supplierCredits: config.SUPPLIER_CREDITS,
+  // MUT-1975 (ADR-627): quotes, dark unless QUOTES (D-B5: on once the phone build is in the stores).
+  quotes: config.QUOTES,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

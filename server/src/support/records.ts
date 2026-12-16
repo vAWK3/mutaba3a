@@ -126,6 +126,11 @@ export interface NewSupportMessageFile {
   sizeBytes: number;
   storageKey: string;
   at: Date;
+  /**
+   * MUT-1999: set when the object was copied from a stored file the scan already found clean (a document already in
+   * MTB3A): the row starts READY and CLEAN with the source's verdict, so no scan runs again. Absent: PENDING_UPLOAD.
+   */
+  copied?: { generation: string | null; scannedAt: Date | null; scanEngine: string | null };
 }
 
 /** MUT-1714: the file named on a message is not one this person uploaded to this thread and left unsent (the write is rolled back). */
@@ -137,6 +142,15 @@ export class ThreadFileUnavailable extends Error {
 }
 
 /** MUT-1711: a conversation message with its thread (the old client routes read these: GET /v1/me/accountant-messages). */
+/** MUT-2043: a thread with unread messages, for the business Home (no message text). */
+export interface UnreadThreadRow {
+  threadId: string;
+  kind: ConversationKind;
+  unread: number;
+  latestAt: Date;
+  latestAuthorName: string | null;
+}
+
 export interface ConversationMessageRow {
   message: SupportMessageRecord;
   thread: ConversationThreadRecord;
@@ -345,6 +359,11 @@ export interface SupportRepository {
   readsOf(userId: string, threadIds: readonly string[]): Promise<Map<string, Date>>;
   /** Per profile, the messages by `authorKinds` in its `accountant` threads after this person's read (0s left out). */
   unreadByProfile(input: { userId: string; organizationIds: readonly string[]; authorKinds: readonly SupportAuthorKind[] }): Promise<Array<{ organizationId: string; count: number }>>;
+  /**
+   * MUT-2043 (ADR-630): the threads of `kinds` on one profile with messages by `authorKinds` after this person's read,
+   * newest unread first: how many, when the newest came and who wrote it. The business Home's Accountant section.
+   */
+  unreadThreadsOf(input: { userId: string; organizationId: string; kinds: readonly ConversationKind[]; authorKinds: readonly SupportAuthorKind[] }): Promise<UnreadThreadRow[]>;
   /** The accountant-written messages of these profiles' `accountant` threads, newest first; keyset before (createdAt, id). */
   accountantMessagesOf(input: { organizationIds: readonly string[]; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ConversationMessageRow[]>;
   /** One conversation message with its thread; null for a support message or none. */

@@ -167,3 +167,21 @@ features:
     expect:
       - The usage ask shows
       - No tip follows and the portal writes nothing for the tip
+  - id: accept-request
+    title: A client sees an accountant's connection request at the top of Home and accepts it for the profiles they tick (MUT-2002, MUT-1425 R2)
+    tier: secondary
+    tickets: [MUT-2002]
+    paths:
+      - src/hosted/pages/home/AccountantRequestCards.tsx
+      - src/hosted/pages/home/AcceptRequestDrawer.tsx
+      - src/hosted/pages/home/acceptRequestRules.ts
+      - src/hosted/shell/AccountDrawers.tsx
+      - src/hosted/data/accountantRequestQueries.ts
+    steps:
+      - Open Home with a connection request waiting
+      - Press View on the card
+      - Tick a profile and press Accept
+    expect:
+      - One card at the top of Home names who asks, with their address and when it ends
+      - The drawer opens over Home with the accountant's note and the person's own profiles, none ticked beyond the one choice
+      - The request is accepted for the ticked profile, a toast says what is shared, and the card is gone

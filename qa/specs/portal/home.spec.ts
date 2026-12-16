@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
+import { RequestsStub } from '../../support/requestsStub';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
 
 /**
@@ -56,8 +57,8 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
   });
 
   await step('The Add lane: drop zone, Add receipt and Add income', async () => {
-    await expect(addLane(page).getByText('Drop receipts here')).toBeVisible();
-    await expect(addLane(page).getByRole('button', { name: 'Add receipt' })).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
     await expect(addLane(page).getByRole('button', { name: 'Add income' })).toBeVisible();
     // A desktop has a fine pointer: no camera button
     await expect(addLane(page).getByRole('button', { name: 'Take a photo' })).toBeHidden();
@@ -66,10 +67,10 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
   await step('At a phone’s width the drop zone gives way to the buttons', async () => {
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(addLane(page).getByText('Drop receipts here')).toBeHidden();
-    await expect(addLane(page).getByRole('button', { name: 'Add receipt' })).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeHidden();
+    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
     if (desktop) await page.setViewportSize(desktop);
-    await expect(addLane(page).getByText('Drop receipts here')).toBeVisible();
+    await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
   });
 
   await step('The Waiting lane: receipts to review as cards, overdue clients by name, most late first', async () => {
@@ -150,7 +151,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
       data.items.add(new File(['%PDF-1.4'], 'hotel.pdf', { type: 'application/pdf' }));
       return data;
     });
-    const zone = addLane(page).getByText('Drop receipts here');
+    const zone = addLane(page).getByText('Drop documents here');
     await zone.dispatchEvent('dragover', { dataTransfer: files });
     await zone.dispatchEvent('drop', { dataTransfer: files });
     await expect(toReview(page).getByText('3 receipts to review')).toBeAttached();
@@ -194,7 +195,7 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
-    await expect(page.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Documents & to-dos' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   await step('Open the monthly summary mail’s link: In & out, with the ways on', async () => {
@@ -261,7 +262,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
-    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' }).click(); // it opens on To review while receipts wait
+    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Documents' }).click(); // it opens on To review while receipts wait
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });
@@ -362,5 +363,38 @@ test('Tips Off: no tip shows, and an ask that is not a tip (the usage consent) s
     await page.waitForTimeout(SETTLE_MS);
     await expect(page.getByRole('region', { name: TIP })).toHaveCount(0);
     expect(api.momentEvents.filter((e) => e.momentId === 'tip.scan')).toEqual([]);
+  });
+});
+
+/**
+ * MUT-2002 (MUT-1425 R2, wireframe B): an accountant's connection request, from the client's side, over
+ * qa/support/requestsStub.ts. One card at the top of Home; View opens the accept drawer over Home.
+ */
+test("A client sees an accountant's request at the top of Home and accepts it for the profile they tick", { tag: '@portal.home.accept-request' }, async ({ page, step }) => {
+  const requests = new RequestsStub({
+    received: [{ id: '99999999-9999-4999-8999-999999999999', accountant: { name: 'Nassar Accounting', email: 'rana@nassar.ps' }, note: 'Hello, this is our office.', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString() }],
+  });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 0, categories: [], extraFeatures: ['accountant_requests'], requests });
+
+  await step('Open Home with a connection request waiting: one card at the top names who asks', async () => {
+    await api.open(page, HOME);
+    const card = page.getByTestId('accountant-request-card');
+    await expect(card).toContainText('Nassar Accounting');
+    await expect(card).toContainText('rana@nassar.ps');
+    await expect(card).toContainText('Ends');
+  });
+
+  await step("Press View: the drawer opens over Home with the note and the person's profile", async () => {
+    await page.getByTestId('accountant-request-card').getByRole('button', { name: 'View' }).click();
+    const dialog = page.getByRole('dialog', { name: /Connection request from/ });
+    await expect(dialog).toContainText('Hello, this is our office.');
+    await expect(dialog.getByRole('checkbox', { name: /Nour Studio/ })).toBeChecked();
+  });
+
+  await step('Press Accept: the request is accepted for that profile, a toast says so and the card is gone', async () => {
+    await page.getByRole('dialog', { name: /Connection request from/ }).getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText(/is shared with/)).toBeVisible();
+    await expect(page.getByTestId('accountant-request-card')).toHaveCount(0);
+    expect(requests.accepted).toEqual([{ id: '99999999-9999-4999-8999-999999999999', profileIds: [OFFICE_A] }]);
   });
 });

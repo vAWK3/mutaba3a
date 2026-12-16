@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessagesClient } from '../../../receipts/ai/claude-messages.js';
-import { ClaudeSupportDraftModel, DRAFT_TOOL, draftReply, draftUserContent, guidesFor, threadText, type DraftRequest, type SupportDraftModel } from '../draft.js';
+import { ClaudeSupportDraftModel, DRAFT_TOOL, draftReply, draftUserContent, guidesFor, maskSensitive, threadText, type DraftRequest, type SupportDraftModel } from '../draft.js';
 import { PUBLISHED_GUIDES } from '../guides.generated.js';
 
 /** MUT-1244: the draft's input holds the thread, the allow-listed context and guides only; refusals have no text. */
@@ -92,5 +92,19 @@ describe('ClaudeSupportDraftModel (MUT-1244)', () => {
   it('a model refusal reason passes through', async () => {
     const { c } = client({ content: [{ type: 'tool_use', name: DRAFT_TOOL, input: { refused: 'legal', text: '', sources: [] } }] });
     expect(await new ClaudeSupportDraftModel(c, 'm').write({ system: 's', user: 'u', guideIds: [] })).toMatchObject({ refused: 'legal', text: null });
+  });
+});
+
+describe('maskSensitive (MUT-1512)', () => {
+  it('masks emails, IBANs and long digit runs, keeps the question', () => {
+    expect(maskSensitive('mail me at dana.k@example.co.il')).toBe('mail me at [email]');
+    expect(maskSensitive('IBAN GB82 WEST 1234 5698 7654 32 please')).toBe('IBAN [iban] please');
+    expect(maskSensitive('card 4111 1111 1111 1111 and phone 0501234567')).toBe('card [number] and phone [number]');
+    expect(maskSensitive('I have 3 invoices from 2026-12-01, how do I send them?')).toBe('I have 3 invoices from 2026-12-01, how do I send them?');
+  });
+
+  it('threadText masks before the model reads it', () => {
+    const text = threadText([{ authorKind: 'person', kind: 'message', body: 'wrong IBAN DE89370400440532013000 for a@b.com' }]);
+    expect(text).not.toMatch(/DE89|a@b\.com/);
   });
 });

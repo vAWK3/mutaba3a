@@ -752,6 +752,34 @@ const accountantInvite: Copy<'accountant-invite'> = {
 };
 
 /**
+ * MUT-2001: an accountant's connection request. The subject names the office, never the note. One line (the last day to answer)
+ * and one button: open the request, or, for an address with no account yet, create the account that answers it.
+ */
+const accountantRequest: Copy<'accountant-request'> = {
+  ar: ({ officeName, link, expiresOn, newAccount }) => ({
+    subject: `طلب ربط من ${officeName} في متابعة`,
+    preheader: `آخر يوم للرد: ${mailDay(expiresOn, 'ar')}`,
+    headline: `طلب ربط من ${officeName}`,
+    intro: [[`آخر يوم للرد: ${mailDay(expiresOn, 'ar')}.`]],
+    action: { label: newAccount ? 'إنشاء حساب للرد' : 'فتح الطلب', href: link },
+  }),
+  en: ({ officeName, link, expiresOn, newAccount }) => ({
+    subject: `Connection request from ${officeName}`,
+    preheader: `Answer by ${mailDay(expiresOn, 'en')}`,
+    headline: `Connection request from ${officeName}`,
+    intro: [[`Answer by ${mailDay(expiresOn, 'en')}.`]],
+    action: { label: newAccount ? 'Create your account to answer' : 'Open the request', href: link },
+  }),
+  he: ({ officeName, link, expiresOn, newAccount }) => ({
+    subject: `בקשת חיבור מ-${officeName} במתאבעה`,
+    preheader: `ניתן לענות עד ${mailDay(expiresOn, 'he')}`,
+    headline: `בקשת חיבור מ-${officeName}`,
+    intro: [[`ניתן לענות עד ${mailDay(expiresOn, 'he')}.`]],
+    action: { label: newAccount ? 'יצירת חשבון כדי לענות' : 'פתיחת הבקשה', href: link },
+  }),
+};
+
+/**
  * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. Subject, one line, one button
  * (ux.md §8); the line names the last day the link works (ADR-387 override log: a calendar day, never a money date).
  */
@@ -2492,7 +2520,7 @@ export const EARLIER_FEATURE = {
   guideId: 'scan-a-receipt',
   title: { en: 'Scan a receipt', ar: 'مسح إيصال', he: 'סריקת קבלה' },
   lead: {
-    en: 'Photograph a receipt and MTB3A reads the vendor, total, currency and date.',
+    en: 'Photograph a receipt and MTB3A reads the supplier, total, currency and date.',
     ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
     he: 'צלמו קבלה, ו-MTB3A תקרא את הספק, הסכום, המטבע והתאריך.',
   },
@@ -2663,6 +2691,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
   'accountant-invite': accountantInvite,
+  'accountant-request': accountantRequest,
   'firm-invite': firmInvite,
   'owner-invite': ownerInvite,
   'owner-invite-accepted': ownerInviteAccepted,

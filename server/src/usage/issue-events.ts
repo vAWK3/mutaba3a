@@ -20,6 +20,8 @@ export function issueUsageEvents(stamp: UsageStamp, input: Pick<IssueDocumentInp
  * documents stop at the cap. Null = counted, never refused (no hard cap on the payer's plan).
  */
 export function documentCapOf(stamp: UsageStamp, input: Pick<IssueDocumentInput, 'docType' | 'appliesToDocumentId'>): number | null {
+  // MUT-1975 (D-B3): a quote is never capped, on any plan (its meter is none, kinds.ts).
+  if (input.docType === 'QUOTE') return null;
   if (input.docType === 'RECEIPT' && input.appliesToDocumentId) return null;
   return hardCapOf(stamp.plan, 'DOCUMENTS', stamp.caps, stamp.limits);
 }

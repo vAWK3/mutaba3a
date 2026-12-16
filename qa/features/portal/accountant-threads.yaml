@@ -15,7 +15,6 @@ paths:
   - src/hosted/pages/client-books/messages/MessagesTab.tsx
   - src/hosted/pages/client-books/ClientDrawer.tsx
   - src/hosted/pages/profile/ProfilePage.tsx
-  - src/hosted/pages/you/AccountantMessagesPage.tsx
 features:
   - id: reply-reaches-accountant
     title: A client's reply shows unread in the accountant's Conversations; opening it clears the dot
@@ -104,3 +103,53 @@ features:
       - Open You › Help › Your questions with an accountant conversation present
     expect:
       - Only support questions are listed (server test: the desk's queries ignore the accountant kind)
+  - id: attach-file-from-computer
+    title: A file from the computer goes to a large preview with one line for a message; Send makes one message with the file
+    tier: secondary
+    tickets: [MUT-1999]
+    steps:
+      - The client opens the conversation, presses the plus (Add) and File from this computer, and picks a PDF
+      - The preview step shows the file large with Add a message; the client types a line and presses Send
+    expect:
+      - The conversation shows the client's bubble with the line and the file row (name, type, size) and Checking this file…
+      - The accountant opens the same conversation and sees the file row; once it is checked the row opens it large
+  - id: attach-document-from-mtb3a
+    title: A document already in MTB3A is picked from a list, previewed and sent without uploading anything
+    tier: secondary
+    tickets: [MUT-1999]
+    steps:
+      - The client presses the plus (Add) and Document in MTB3A
+      - The client presses a document in the list, adds no text and presses Send
+    expect:
+      - The list names each document with its type, day and size
+      - The conversation shows a bubble with only the file row, and nothing was uploaded to the bucket
+  - id: attach-several-files
+    title: Several files at once go as one message each, the text on the first; five at most
+    tier: secondary
+    tickets: [MUT-1999]
+    steps:
+      - The client presses the plus (Add), File from this computer, and picks three files
+      - The client types a line and presses Send
+    expect:
+      - Three bubbles in order, the line on the first only, each with its own file row
+  - id: attach-file-refused
+    title: A file over 10 MB or of another type is refused with its name and nothing opens
+    tier: secondary
+    tickets: [MUT-1999]
+    steps:
+      - The client presses the plus (Add), File from this computer, and picks a file over 10 MB
+      - The client picks a text file
+    expect:
+      - A line names the file and says it is larger than 10 MB, then that a PDF, JPEG or PNG is needed
+      - The conversation stays as it was, with no preview step
+  - id: accountant-attaches-file
+    title: The accountant attaches a file in a client's conversation; the client reads it
+    tier: secondary
+    tickets: [MUT-1999]
+    steps:
+      - The accountant opens the client's conversation, presses the plus (Add) and File from this computer, and picks a PDF
+      - The accountant presses Send in the preview step
+      - The client opens the conversation
+    expect:
+      - The accountant's bubble carries the file row
+      - The client reads the same bubble with the file row

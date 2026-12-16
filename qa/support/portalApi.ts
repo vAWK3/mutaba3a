@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import { IdentityStub, type StubIdentity } from './identityStub';
 import { ChequesStub, type ChequesSeed } from './chequesStub';
+import type { RequestsStub } from './requestsStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -91,6 +92,10 @@ export type OnceAnswer = { status: number; body?: unknown } | 'abort';
 /** Two-decimal currencies only (ILS/USD/EUR), which is all these fixtures use. */
 const toMinor = (decimal: string) => Math.round(Number(decimal) * 100);
 const toDecimal = (minor: number) => (minor / 100).toFixed(2);
+/** MUT-1975: a calendar date `days` later. */
+const addDaysIso = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** MUT-1975: a quote's status as the list's `quoteState` names it. */
+const QUOTE_STATE_OF: Record<string, string> = { OPEN: 'open', PARTLY_CONVERTED: 'partly', CONVERTED: 'converted', EXPIRED: 'expired', CANCELLED: 'cancelled' };
 /** What the live statement route answers: amounts grouped as the PDF prints them, dates as day/month/year. */
 const shown = (minor: number) => (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
@@ -281,6 +286,8 @@ export interface StubLibraryReceipt {
   profileId?: string;
   /** MUT-309: the bill it was filed on (B308-13). */
   billId?: string | null;
+  /** MUT-2029/2070: a business profile's scan read as a supplier bill or tax invoice with no proof of payment. */
+  suggest?: 'BILL' | null;
   /** MUT-1073: how it arrived; absent = upload. */
   source?: 'upload' | 'email';
   /** MUT-1332: the server made its thumbnail (served as a real 1×1 image at its own URL). */
@@ -334,6 +341,8 @@ export function expense(n: number, e: { amount: string; currency?: Currency; tit
     vat: null as StubExpenseVat | null,
     allocationNumber: null as string | null,
     allocationNumberMissing: false,
+    /** MUT-574 (ADR-629): the last Tax Authority check, kept by POST /v1/expenses/{id}/allocation-check. */
+    allocationCheck: null as { status: 'checked' | 'mismatch' | 'couldnt_check'; reason: string | null; fields: string[]; checkedAt: string } | null,
     version: 1,
     createdAt: STAMP,
     updatedAt: STAMP,
@@ -354,6 +363,13 @@ export function stampAllocationNumber(e: StubExpense): void {
   e.allocationNumberMissing = e.currency === 'ILS' && net >= threshold && !e.allocationNumber;
 }
 export type StubExpense = ReturnType<typeof expense>;
+
+/** MUT-574: the one invoice the fake Tax Authority knows (amounts in agorot). */
+const ALLOCATION_FIXTURE = { allocationNumber: '245024664', supplierTaxId: '516123452', supplierName: 'Acme Digital Ltd.', invoiceDate: '2026-09-02', amountMinor: '708000', netMinor: '600000', vatMinor: '108000' };
+interface AllocationCheckBody {
+  allocationNumber?: string;
+  expected?: { supplierTaxId?: string; occurredOn?: string; currency?: string; amountMinor?: string; netMinor?: string; vatMinor?: string };
+}
 
 /** MUT-302: an expense's VAT as the server answers it. */
 export interface StubExpenseVat { treatment: string; rateBasisPoints: number; net: string; vat: string; gross: string }
@@ -549,6 +565,10 @@ export interface FakeApiSeed {
   cheques?: ChequesSeed;
   /** MUT-1662: WRITE_OFF is off (`/v1/me` features leaves out `write_off`). Default on, as the server. */
   writeOffOff?: boolean;
+  /** MUT-2002: the accountant-request routes a client answers (qa/support/requestsStub.ts); pair with `extraFeatures: ['accountant_requests']`. */
+  requests?: RequestsStub;
+  /** MUT-2084 (BUSINESS_HOME on): `/v1/me` names `business_home` and sends `notificationsUnread`; the bell's list and read mark answer with these rows (read: false until opened). */
+  notifications?: StubNotification[];
   /** Further `/v1/me` features this world names (`accountant_threads`, ...), for a flag a spec needs and no seed field covers. */
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
@@ -570,7 +590,7 @@ export interface FakeApiSeed {
   clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
-  /** MUT-1957: Owed entries (ids) that have an open payment request: payment request first then issues the invoice-receipt that names it. */
+  /** MUT-1957: Owed entries (ids) that have an open transaction invoice: transaction invoice first then issues the tax invoice/receipt that names it. */
   openRequests?: string[];
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
@@ -821,7 +841,11 @@ interface StubIssuedOwed {
 
 /** MUT-1585: one issued document a spec seeds on the Documents list. Money in decimals, dates as YYYY-MM-DD. */
 export interface StubIssuedSeed {
-  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST';
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST' | 'QUOTE';
+  /** MUT-1975: a quote's lines (prices before VAT); its gross is theirs plus 18%. */
+  lines?: Array<{ description: string; unitPrice: string }>;
+  /** MUT-1975: a quote's valid-until (default: its date + 30 days). */
+  validUntil?: string;
   number: number;
   customerId?: string;
   customerName: string;
@@ -1168,6 +1192,19 @@ const BILLING_OFF: Json = {
   currentPlan: null,
 };
 
+/** MUT-2084: a row of GET /v1/me/notifications as the QA fake serves it. */
+export interface StubNotification {
+  id: string;
+  kind: 'message' | 'inquiry' | 'request' | 'reminder';
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | null;
+  profileId: string | null;
+  profileName: string | null;
+  subject: string | null;
+  at: string;
+  read: boolean;
+  target: { type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant'; threadId?: string; requestId?: string; profileId?: string; periodKey?: string };
+}
+
 export class FakeApi {
   readonly log: Logged[] = [];
   /** Requests that reached the storage bucket (receipt PUTs, signed-URL downloads). */
@@ -1297,6 +1334,8 @@ export class FakeApi {
   private readonly approvedSends = new Set<string>();
   /** MUT-660: what is due, and what was marked not for invoice. */
   private readonly due: { items: DueSeed[]; marked: DueSeed[] };
+  /** MUT-864: the entry ids whose allocation number the Tax Authority is holding (set when Issue all answers held). */
+  private readonly heldEntries = new Set<string>();
   private readonly invoiceSplit: FakeApiSeed['invoiceSplit'] | null;
 
   /** MUT-783: the owner's VAT period; "Done" moves it to CLIENT_DONE. */
@@ -1308,6 +1347,8 @@ export class FakeApi {
   private readonly businessDetails: boolean;
   private readonly writeOffOff: boolean;
   private readonly extraFeatures: string[];
+  private notifications: StubNotification[] | null;
+  private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
@@ -1338,6 +1379,8 @@ export class FakeApi {
     this.businessDetails = seed.businessDetails === true;
     this.writeOffOff = seed.writeOffOff === true;
     this.extraFeatures = seed.extraFeatures ?? [];
+    this.notifications = seed.notifications ?? null;
+    this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
@@ -1507,7 +1550,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -1529,7 +1572,10 @@ export class FakeApi {
         const d = this.due.items.find((x) => same(x, r));
         const waits = (why: string, reason: string) => ({ state: 'WAITS', document: null, offers: [], place: 'TO_ISSUE', why, reason, canSkip: null });
         if (!d || d.issuable === false) return { entry: r, status: 'refused', reason: d ? (d.reason ?? 'NOT_ISSUABLE') : 'NOT_DUE', document: null, ...(d ? { next: waits('NOT_ISSUABLE', d.reason ?? 'NOT_ISSUABLE') } : {}) };
-        if (d.held) return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, next: waits('HELD', 'ALLOCATION_HELD') };
+        if (d.held) {
+          this.heldEntries.add(d.entry.id);
+          return { entry: r, status: 'held', reason: 'ALLOCATION_HELD', document: null, heldKey: `hold-${d.entry.id}`, next: waits('HELD', 'ALLOCATION_HELD') };
+        }
         this.due.items = this.due.items.filter((x) => x !== d);
         const document = { id: `doc-${d.entry.id}`, docType: d.kind, number: this.due.items.length + 1, gross: d.amount };
         // MUT-1957: each item carries its own next step, as the server answers it
@@ -1669,9 +1715,11 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
+      // MUT-2083: present (true or false) only while BUSINESS_HOME is on
+      ...(this.notifications ? { notificationsUnread: this.notifications.some((n) => !n.read) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
@@ -2067,6 +2115,8 @@ export class FakeApi {
     const capped = (kind: 'documents' | 'scans') => p.plan !== 'firm' && p.gift?.running !== kind && p[kind] >= caps[kind];
     if (resource === 'issued-documents' && e.method === 'POST' && !id) {
       const body = (e.body ?? {}) as { docType?: string; appliesToDocumentId?: string };
+      // MUT-1975 (D-B3): a quote is recorded but never metered or capped.
+      if (body.docType === 'QUOTE') return null;
       const exempt = body.docType === 'RECEIPT' && Boolean(body.appliesToDocumentId);
       if (!exempt && capped('documents')) return limit('documents');
       p.documents += 1;
@@ -2089,6 +2139,8 @@ export class FakeApi {
       json({ error: { code: 'PLAN_LIMIT', message: 'limit', details: { limit: kind, plan: 'starter', nextPlan: 'solo', canUpgrade: s.sellable !== false, ...(kind === 'businesses' ? { used: 1, cap: 1 } : { used: s[kind], cap: STARTER_CAPS[kind], resetsOn: nextMonthStart() }) } } }, 409);
     if (resource === 'issued-documents' && e.method === 'POST' && !id) {
       const body = (e.body ?? {}) as { docType?: string; appliesToDocumentId?: string };
+      // MUT-1975 (D-B3): a quote is recorded but never metered or capped.
+      if (body.docType === 'QUOTE') return null;
       const exempt = body.docType === 'RECEIPT' && Boolean(body.appliesToDocumentId);
       if (!exempt && s.documents >= STARTER_CAPS.documents) return limit('documents');
       s.documents += 1;
@@ -2200,6 +2252,19 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-2084: the bell's list and its read mark; 404 without a seed (BUSINESS_HOME off)
+    if (resource === 'me' && id === 'notifications') {
+      if (!this.notifications) return notFound();
+      if (method === 'GET' && !sub) return json({ items: this.notifications });
+      const item = this.notifications.find((n) => n.id === decodeURIComponent(sub ?? ''));
+      if (method === 'POST' && subId === 'read' && item) {
+        item.read = true;
+        return { status: 204, body: '' };
+      }
+      return notFound();
+    }
+    // MUT-2002: the client's side of an accountant's connection request; 404 without a stub (ACCOUNTANT_REQUESTS off)
+    if (resource === 'me' && id === 'accountant-requests') return this.requests?.answer(method, path, e.body) ?? notFound();
     if (resource === 'me' && id === 'books-check-window' && method === 'PATCH' && this.booksCheck) return this.booksCheck.setWindow(e.body);
     if (resource === 'support' && id === 'threads') return this.supportAnswer(method, sub, subId, e.body);
     // MUT-676: the Get started steps and the person's Hide.
@@ -2371,6 +2436,7 @@ export class FakeApi {
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
+    if (resource === 'allocation-numbers' && id === 'check' && method === 'POST') return this.allocationCheckAnswer(e.headers['x-mutaba3a-profile'], (e.body ?? {}) as AllocationCheckBody);
     if (resource === 'business-lookup' && method === 'GET') {
       const found = this.registry.get(q('number') ?? '');
       return found ? json(found) : json({ error: { code: 'NOT_FOUND', message: 'Not in the registry', details: { reason: 'NOT_IN_REGISTRY' } } }, 404);
@@ -2625,8 +2691,24 @@ export class FakeApi {
       const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
       this.booksCheck?.noteUpload(b.batchId);
       const made = libraryReceipt(0, { id: this.nextId(0xb), filename: b.filename, mimeType: b.mimeType, sizeBytes: b.sizeBytes, status: 'PENDING_UPLOAD', receivedOn: this.today, completedAt: null });
+      // MUT-574: the stand-in reader. A file named like invoice-245024664.pdf is read with that allocation number, its total
+      // and its date; "-short" reads a lower total (the scan differs); a file with no nine digits in its name reads none.
+      const named = /(\d{9})/.exec(b.filename)?.[1];
+      if (named) {
+        const short = /-short/.test(b.filename);
+        made.suggested = { readerVersion: 'ocr-1', allocationNumber: { value: named, source: 'ocr', confidence: 0.9 }, totalMinor: { value: short ? '700000' : '708000', source: 'ocr', confidence: 0.9 }, currency: { value: 'ILS', source: 'ocr', confidence: 0.9 }, date: { value: '2026-09-02', source: 'ocr', confidence: 0.9 }, vendorName: { value: 'Acme Digital Ltd.', source: 'ocr', confidence: 0.9 }, registrationNo: { value: '516123452', source: 'ocr', confidence: 0.9 } };
+      }
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
+    }
+    if (e.method === 'POST' && sub === 'file' && id) {
+      // MUT-574: a To-review receipt onto an expense that exists (MUT-389).
+      const target = library.find((r) => r.id === id && mine(r));
+      const onto = this.expenses.find((x) => x.id === (e.body as { expenseId: string }).expenseId);
+      if (!target || !onto) return notFound();
+      target.filingStatus = 'FILED';
+      target.expenseId = onto.id;
+      return json({ expense: listed(onto), receipt: target });
     }
     if (e.method === 'POST' && sub === 'refile' && id) return this.refileAnswer(id, (e.body as { expenseId: string | null }).expenseId);
     const found = library.find((r) => r.id === id && mine(r));
@@ -2893,6 +2975,18 @@ export class FakeApi {
         const id = uid(0xd0, 500 + i);
         if (d.noEmail) this.noEmailDocs.add(id);
         const settled = d.settlement ?? 'PAID';
+        // MUT-1975: a seeded quote carries its own lines (before VAT), owes nothing and stands until its valid-until.
+        if (d.docType === 'QUOTE') {
+          const totals = this.composeDoc({ docType: 'QUOTE', pricesIncludeVat: false, lines: (d.lines ?? [{ description: 'Services', unitPrice: d.gross }]).map((l) => ({ description: l.description, kind: 'SERVICE', quantity: '1', unitPrice: l.unitPrice, discount: '' })) });
+          state.docs.push({
+            ...totals, style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
+            id, docType: 'QUOTE', number: d.number, documentDate: d.documentDate, issuedAt: `${d.documentDate}T10:00:00.000Z`, currency: 'ILS', language: 'en',
+            customerId: d.customerId ?? null, customer: { name: d.customerName }, allocationNumber: null, allocationSource: null, receivableId: null, originalId: null, paymentDetails: null, coreVersion: '1.0.0',
+            validUntil: d.validUntil ?? addDaysIso(d.documentDate, 30),
+            delivery: { state: d.delivery ?? 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
+          });
+          return;
+        }
         state.docs.push({
           ...this.composeDoc({ docType: d.docType, pricesIncludeVat: true, lines: [{ description: 'Services', kind: 'SERVICE', quantity: '1', unitPrice: d.gross, discount: '' }] }),
           style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
@@ -2964,7 +3058,16 @@ export class FakeApi {
       }
       if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
-      if (id === 'rules' && method === 'GET') return this.foreign ? json(this.foreignRules()) : notFound();
+      // MUT-864: the owner's one choice on a held number: Cancel the invoice. The item is an ordinary row again.
+      if (id === 'allocation-decisions' && method === 'POST') {
+        const heldKey = String((body as { heldKey?: unknown }).heldKey ?? '');
+        const entryId = heldKey.replace(/^hold-/, '');
+        this.heldEntries.delete(entryId);
+        const seed = this.due.items.find((d) => d.entry.id === entryId);
+        if (seed) seed.held = false;
+        return { status: 204, body: '' };
+      }
+      if (id === 'rules' && method === 'GET') return this.foreign || this.quotesOn() ? json(this.foreignRules()) : notFound();
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
@@ -3028,7 +3131,7 @@ export class FakeApi {
   private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
-    // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
+    // MUT-662: a transaction invoice carries its derived status and its PR-0007 number, as the server's serializer does.
     // MUT-1605 / MUT-1641: every issued document carries its state (settlement, outstanding, due date, delivery),
     // as the server's serializer does; a seed that sets any of them keeps its own value.
     const stateOf = (d: Record<string, Json>): Record<string, Json> => {
@@ -3044,15 +3147,20 @@ export class FakeApi {
         delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
       };
     };
-    const withFacts = (raw: Record<string, Json>) => {
+    const withFacts = (raw: Record<string, Json>): Record<string, Json> => {
       const d = { ...stateOf(raw), ...raw };
-      const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number);
-      if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null };
+      const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : d.docType === 'QUOTE' ? `QT-${String(d.number).padStart(4, '0')}` : String(d.number);
+      // MUT-1975: a quote owes nothing and carries its facts; a converted document names its quote.
+      const quoteFacts = d.docType === 'QUOTE' ? { settlement: null, settled: null, outstanding: null, dueDate: null, overdue: false, quote: this.quoteFactsOf(state, d) } : { quote: null };
+      const from = d.fromQuote as Record<string, Json> | undefined;
+      const fromQuote = { fromQuote: from ? { id: from.id, number: from.number, displayNumber: from.displayNumber, mode: from.mode, percent: from.percent, covers: from.covers, outcome: from.outcome, note: from.note } : null };
+      const validUntil = { validUntil: (d.validUntil as string | undefined) ?? null };
+      if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null, ...quoteFacts, ...fromQuote, ...validUntil };
       const linked = state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).reverse();
       const covered = linked.reduce((sum, x) => sum + toMinor(String(x.gross)), 0);
       const cancellation = (d.cancellation as Record<string, Json> | undefined) ?? null;
       const status = cancellation ? 'CANCELLED' : covered >= toMinor(String(d.gross)) ? 'PAID' : covered > 0 ? 'PARTLY_PAID' : 'UNPAID';
-      return { ...d, displayNumber, paymentRequest: { status, covered: toDecimal(covered), linked: linked.map((x) => ({ id: x.id, docType: x.docType, number: x.number, gross: x.gross })), cancellation } };
+      return { ...d, displayNumber, paymentRequest: { status, covered: toDecimal(covered), linked: linked.map((x) => ({ id: x.id, docType: x.docType, number: x.number, gross: x.gross })), cancellation }, quote: null, ...fromQuote, ...validUntil };
     };
     // MUT-1594/1596: the list's filters (state chip, Not sent, search, month range, sort), as the server applies them.
     const matching = (q: (key: string) => string | null | undefined, withState: boolean) => {
@@ -3065,8 +3173,10 @@ export class FakeApi {
           && (!q('to') || String(d.documentDate) <= q('to')!)
           && (!text || `${d.displayNumber} ${customer}`.toLowerCase().includes(text))
           && (q('notSent') !== 'true' || (d.delivery as { state: string }).state === 'NOT_SENT')
-          && (!withState || this.issuedStateMatches(d, q('state')));
-      });
+          && (!withState || this.issuedStateMatches(d, q('state')))
+          && (q('billing') !== 'true' || this.standsForAmount(d))
+          && (!withState || !q('quoteState') || QUOTE_STATE_OF[String((d.quote as { status?: string } | null)?.status)] === q('quoteState'));
+      }).map((d) => (q('billing') === 'true' ? { ...d, paidBy: state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).map((x) => ({ id: x.id, docType: x.docType, number: x.number, displayNumber: String(x.number) })) } : d));
     };
     const sorted = (rows: Record<string, Json>[], sort: string | null | undefined) => {
       const key = (d: Record<string, Json>) => (sort?.startsWith('amount') ? toMinor(String(d.gross)) : String(d.documentDate));
@@ -3089,24 +3199,38 @@ export class FakeApi {
     if (method === 'POST' && id && sub === 'cancel') {
       const d = state.docs.find((x) => x.id === id);
       if (!d) return notFound();
-      if (d.docType !== 'PAYMENT_REQUEST') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
+      // MUT-1975 (N5): an open or partly converted quote is cancelled the same way; a converted one has nothing left.
+      if (d.docType === 'QUOTE' && (this.quoteFactsOf(state, d) as { status: string }).status === 'CONVERTED') return json({ error: { code: 'CONFLICT', message: 'converted', details: { reason: 'QUOTE_CONVERTED' } } }, 409);
+      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
       if (d.cancellation) return json({ error: { code: 'CONFLICT', message: 'cancelled', details: { reason: 'ALREADY_CANCELLED' } } }, 409);
-      if ((withFacts(d).paymentRequest as { linked: unknown[] }).linked.length > 0) return json({ error: { code: 'CONFLICT', message: 'has documents', details: { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' } } }, 409);
+      if (d.docType === 'PAYMENT_REQUEST' && (withFacts(d).paymentRequest as { linked: unknown[] }).linked.length > 0) return json({ error: { code: 'CONFLICT', message: 'has documents', details: { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' } } }, 409);
       const number = state.docs.filter((x) => x.cancellation).length + 1;
       d.cancellation = { number, displayNumber: `CX-${String(number).padStart(4, '0')}`, cancelledAt: '2026-11-22T11:00:00.000Z', reason: ((e.body as Record<string, Json> | null)?.reason as string | null) ?? null };
       return json(withFacts(d));
+    }
+    if (method === 'GET' && id && sub === 'convert-start') {
+      const quote = state.docs.find((x) => x.id === id);
+      if (!quote) return notFound();
+      const conv = this.conversionOf(state, quote, { mode: e.query.get('mode'), percent: e.query.get('percent'), amount: e.query.get('amount') }, String(e.query.get('docType')));
+      if ('error' in conv) return conv.error;
+      return json({ covers: toDecimal(conv.covers), remainingAfter: toDecimal(conv.remaining - conv.covers), start: conv.start });
     }
     if (id === 'preview' && method === 'POST') {
       if (sub === 'pdf') return pdf;
       const body = e.body as Record<string, Json>;
       const totals = this.composeDoc(body);
+      const from = body.fromQuote as { id: string; share: Record<string, string> } | undefined;
+      const quoted = from ? state.docs.find((x) => x.id === from.id) : undefined;
+      const conv = from && quoted ? this.conversionOf(state, quoted, from.share, String(body.docType)) : null;
+      if (conv && 'error' in conv) return conv.error;
+      const fromQuote = conv ? { covers: toDecimal(conv.covers), remainingAfter: toDecimal(conv.remaining - conv.covers), amended: this.amended(conv.start, body), deltaPercent: (((toMinor(totals.gross) - conv.covers) / conv.covers) * 100).toFixed(1) } : null;
       const facts = body.docType === 'CREDIT_NOTE' ? this.creditFacts(state, body.originalId as string | undefined, toMinor(totals.gross)) : null;
       const creditNote = facts ? { outstanding: toDecimal(facts.outstanding), paid: toDecimal(facts.paid), maximum: toDecimal(facts.maximum) } : null;
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
       const skipped = this.allocationSkippedFor(body, totals.net);
-      return json({ ...totals, ...foreignFacts.facts, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3118,7 +3242,8 @@ export class FakeApi {
         perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
       }
       const months = [...perMonth].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
-      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
+      const quoteCount = (v: string) => all.filter((d) => d.docType === 'QUOTE' && QUOTE_STATE_OF[String((d.quote as { status?: string }).status)] === v).length;
+      return json({ quotes: { open: quoteCount('open'), partly: quoteCount('partly'), converted: quoteCount('converted'), expired: quoteCount('expired'), cancelled: quoteCount('cancelled') }, all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
@@ -3138,6 +3263,18 @@ export class FakeApi {
       }
       const docType = String(body.docType);
       const totals = this.composeDoc(body);
+      // MUT-1975: a conversion: the share is checked, a changed document needs its outcome, and the record is kept.
+      const from = body.fromQuote as { id: string; share: Record<string, string>; outcome?: string; note?: string } | undefined;
+      let conversion: Record<string, Json> | null = null;
+      if (from) {
+        const quoted = state.docs.find((x) => x.id === from.id);
+        if (!quoted) return notFound();
+        const conv = this.conversionOf(state, quoted, from.share, docType);
+        if ('error' in conv) return conv.error;
+        const amended = this.amended(conv.start, body);
+        if (amended && from.outcome !== 'NEGOTIATED' && from.outcome !== 'COUNTER_OFFER') return json({ error: { code: 'VALIDATION_FAILED', message: 'outcome', details: { reason: 'CONVERT_OUTCOME_REQUIRED', field: 'fromQuote.outcome' } } }, 422);
+        conversion = { id: from.id, number: Number(quoted.number), displayNumber: `QT-${String(quoted.number).padStart(4, '0')}`, mode: from.share.mode!, percent: from.share.mode === 'PERCENT' ? from.share.percent! : null, covers: toDecimal(conv.covers), outcome: amended ? from.outcome! : 'AS_QUOTED', note: amended ? (from.note ?? null) : null, issued: totals.gross, amended, at: new Date().toISOString() };
+      }
       const number = this.nextNumber(state, docType);
       // MUT-711 (ADR-273): the number is only a preview; a manual allocation number must be for the number this one takes.
       let allocationNumber: string | null = null;
@@ -3159,7 +3296,7 @@ export class FakeApi {
       const docId = uid(0xd0, state.docs.length + 1);
       const gross = toMinor(totals.gross);
       let receivableId: string | null = null;
-      // MUT-643: an invoice-receipt posts its own Owed too, paid in full on issue.
+      // MUT-643: an tax invoice/receipt posts its own Owed too, paid in full on issue.
       if (docType === 'TAX_INVOICE' || docType === 'PAYMENT_REQUEST' || docType === 'TAX_INVOICE_RECEIPT') {
         receivableId = uid(0xe0, state.docs.length + 1);
         state.owed.set(receivableId, { gross, outstanding: docType === 'TAX_INVOICE_RECEIPT' ? 0 : gross, credited: 0, customerId: (body.customerId as string) ?? null, docId, postingDate: String(body.documentDate) });
@@ -3191,11 +3328,60 @@ export class FakeApi {
       }
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0' };
+      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
     }
     return notFound();
+  }
+
+  /** MUT-1975: a quote's facts as server/src/issuing/quote.ts derives them: live conversions cover, the rest remains. */
+  private quoteFactsOf(state: StubIssuing, quote: Record<string, Json>): Record<string, Json> {
+    const quoted = toMinor(String(quote.gross));
+    const conversions = state.docs
+      .filter((d) => (d.fromQuote as { id?: string } | undefined)?.id === quote.id)
+      .reverse()
+      .map((d) => {
+        const f = d.fromQuote as Record<string, Json>;
+        return { documentId: d.id, docType: d.docType, number: d.number, displayNumber: d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number), mode: f.mode, percent: f.percent, covers: f.covers, issued: f.issued, amended: f.amended, outcome: f.outcome, note: f.note, live: !d.cancellation, at: f.at };
+      });
+    const converted = conversions.filter((c) => c.live).reduce((sum, c) => sum + toMinor(String(c.covers)), 0);
+    const remaining = Math.max(0, quoted - converted);
+    const validUntil = String(quote.validUntil);
+    const expired = todayInJerusalem() > validUntil;
+    const cancellation = (quote.cancellation as Json) ?? null;
+    const status = cancellation ? 'CANCELLED' : remaining === 0 ? 'CONVERTED' : converted > 0 ? 'PARTLY_CONVERTED' : expired ? 'EXPIRED' : 'OPEN';
+    return { status, expired, validUntil, quoted: toDecimal(quoted), converted: toDecimal(converted), remaining: toDecimal(remaining), conversions, cancellation };
+  }
+
+  /** MUT-1975: a conversion's share and starting lines (N1, N2), or the server's refusal. */
+  private conversionOf(state: StubIssuing, quote: Record<string, Json>, share: Record<string, string | null | undefined>, docType: string): { covers: number; remaining: number; start: { lines: Record<string, Json>[]; discount: string; pricesIncludeVat: boolean } } | { error: ReturnType<typeof json> } {
+    const refuse = (status: number, code: string, details: Record<string, Json>) => ({ error: json({ error: { code, message: code, details } }, status) });
+    if (quote.docType !== 'QUOTE') return refuse(422, 'VALIDATION_FAILED', { reason: 'NOT_A_QUOTE' });
+    const facts = this.quoteFactsOf(state, quote) as { status: string; remaining: string; converted: string };
+    if (facts.status === 'CANCELLED') return refuse(409, 'CONFLICT', { reason: 'QUOTE_CANCELLED' });
+    const remaining = toMinor(facts.remaining);
+    if (remaining === 0) return refuse(409, 'CONFLICT', { reason: 'QUOTE_FULLY_CONVERTED' });
+    const dealer = (state.issuer as { dealerType?: string } | null)?.dealerType ?? 'COMPANY';
+    const targets = dealer === 'EXEMPT' ? ['PAYMENT_REQUEST', 'RECEIPT'] : ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];
+    if (!targets.includes(docType)) return refuse(422, 'VALIDATION_FAILED', { reason: 'QUOTE_TARGET_NOT_ALLOWED' });
+    const quoted = toMinor(String(quote.gross));
+    const covers = share.mode === 'FULL' ? remaining : share.mode === 'PERCENT' ? Math.round((quoted * Number(share.percent)) / 100) : toMinor(String(share.amount));
+    if (!(covers > 0) || (share.mode === 'PERCENT' && Number(share.percent) > 100)) return refuse(422, 'VALIDATION_FAILED', { reason: 'SHARE_INVALID' });
+    if (covers > remaining) return refuse(422, 'VALIDATION_FAILED', { reason: 'SHARE_EXCEEDS_REMAINING', remaining: toDecimal(remaining) });
+    const number = `QT-${String(quote.number).padStart(4, '0')}`;
+    const untouched = toMinor(facts.converted) === 0;
+    const lines =
+      share.mode === 'FULL' && untouched
+        ? (quote.lines as Record<string, Json>[]).map((l) => ({ description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice, discount: '0.00', pricesIncludeVat: false, vatExempt: false }))
+        : [{ description: share.mode === 'PERCENT' ? `${share.percent}% of quote ${number}` : share.mode === 'FULL' ? `Remaining balance of quote ${number}` : `Part of quote ${number}`, kind: 'SERVICE', quantity: '1', unitPrice: toDecimal(covers), discount: '0.00', pricesIncludeVat: true, vatExempt: false }];
+    return { covers, remaining, start: { lines, discount: '0.00', pricesIncludeVat: !(share.mode === 'FULL' && untouched) } };
+  }
+
+  /** MUT-1975: the request's lines differ from the conversion's start (description, quantity, price, discount). */
+  private amended(start: { lines: Record<string, Json>[] }, body: Record<string, Json>): boolean {
+    const lines = (body.lines ?? []) as Record<string, string>[];
+    return lines.length !== start.lines.length || lines.some((l, i) => { const s = start.lines[i]!; return l.description !== s.description || Number(l.quantity) !== Number(s.quantity) || toMinor(l.unitPrice) !== toMinor(String(s.unitPrice)) || toMinor(l.discount ?? '0') !== 0; });
   }
 
   /** MUT-1909: a seeded log entry as the server's serializer writes it. */
@@ -3257,6 +3443,14 @@ export class FakeApi {
   }
 
   /** MUT-1594: a list state chip's rule (unpaid = open or partly paid; overdue is a subset of unpaid). */
+  /** MUT-2030 (MUT-2069's `billing=true`): the documents that stand for one amount; receipts and credit notes issued against another document do not. */
+  private standsForAmount(d: Record<string, Json>): boolean {
+    if (d.docType === 'CREDIT_NOTE') return false;
+    if (d.docType === 'PAYMENT_REQUEST') return !d.cancellation;
+    if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') return !d.originalId;
+    return true;
+  }
+
   private issuedStateMatches(d: Record<string, Json>, state: string | null | undefined): boolean {
     if (!state) return true;
     if (state === 'unpaid') return d.settlement === 'OPEN' || d.settlement === 'PARTLY_PAID';
@@ -3358,6 +3552,31 @@ export class FakeApi {
     this.approvedSends.add(profileId);
   }
 
+  /** MUT-574: the registration number of the vendor an expense names, when the fake knows it (the registry's names). */
+  private vendorRegistration(name: string | null): string | null {
+    return name && /acme/i.test(name) ? ALLOCATION_FIXTURE.supplierTaxId : null;
+  }
+
+  /**
+   * MUT-574: POST /v1/allocation-numbers/check. 245024664 is a known invoice (Acme Digital Ltd.), anything else is
+   * unknown to the Tax Authority; a profile that is not connected is refused with 409, nothing sent.
+   */
+  private allocationCheckAnswer(profileId: string | undefined, body: AllocationCheckBody) {
+    if (!this.taxAuthority) return json({ error: { code: 'NOT_FOUND', message: 'Not found', details: { reason: 'TAX_AUTHORITY_OFF' } } }, 404);
+    if (!profileId || !this.isConnected(profileId)) return json({ error: { code: 'CONFLICT', message: 'Connect this profile to the Tax Authority first', details: { reason: 'TAX_AUTHORITY_NOT_CONNECTED' } } }, 409);
+    const digits = String(body.allocationNumber ?? '').replace(/[\s-]/g, '').slice(-9);
+    if (!/^\d{9}$/.test(digits)) return json({ error: { code: 'VALIDATION_FAILED', message: 'nine digits', details: { reason: 'ALLOCATION_NUMBER_INVALID' } } }, 422);
+    if (digits !== ALLOCATION_FIXTURE.allocationNumber) return json({ status: 'couldnt_check', reason: 'unknown', mismatches: [], invoice: null });
+    const f = ALLOCATION_FIXTURE;
+    const x = body.expected ?? {};
+    const mismatches: { field: string; expected: string; reported: string }[] = [];
+    if (x.supplierTaxId && x.supplierTaxId !== f.supplierTaxId) mismatches.push({ field: 'issuer', expected: x.supplierTaxId, reported: f.supplierTaxId });
+    if (x.currency === 'ILS' && x.amountMinor && x.amountMinor !== f.amountMinor) mismatches.push({ field: 'amount', expected: x.amountMinor, reported: f.amountMinor });
+    if (x.currency === 'ILS' && x.vatMinor && x.vatMinor !== f.vatMinor) mismatches.push({ field: 'vat', expected: x.vatMinor, reported: f.vatMinor });
+    if (x.occurredOn && x.occurredOn !== f.invoiceDate) mismatches.push({ field: 'date', expected: x.occurredOn, reported: f.invoiceDate });
+    return json({ status: mismatches.length > 0 ? 'mismatch' : 'checked', reason: null, mismatches, invoice: { ...f, vendorId: null, invoiceType: 305, referenceNumber: null, currency: 'ILS' } });
+  }
+
   /** MUT-571 + MUT-736: the Tax Authority step's routes. 404 where the Tax Authority isn't on here (no seed). */
   private taxAuthorityAnswer(e: Logged, profileId: string, sub: string | undefined) {
     const ta = this.taxAuthority;
@@ -3405,7 +3624,12 @@ export class FakeApi {
     return undefined;
   }
 
-  /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on. */
+  /** MUT-1975: `/v1/me` names quotes (the world's `extraFeatures`), so the rules list QUOTE and the quote routes answer. */
+  private quotesOn(): boolean {
+    return this.extraFeatures.includes('quotes');
+  }
+
+  /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on (MUT-1975: or quotes are). */
   private foreignRules() {
     const foreign = Object.keys(this.foreign?.rates ?? {});
     return {
@@ -3417,8 +3641,14 @@ export class FakeApi {
         languages: { available: ['he', 'ar', 'en'], default: 'he' },
         taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
         vat: { perLineExemption: true },
-        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', needsCustomer: type !== 'RECEIPT' })),
-        dealerTypes: [],
+        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', ...(this.quotesOn() ? ['QUOTE'] : [])].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', hasValidUntil: type === 'QUOTE', needsCustomer: type !== 'RECEIPT' })),
+        // MUT-1975 (ADR-627): while quotes are on, each business type issues them and converts them into its quoteTargets (the server's il/dealers.ts).
+        dealerTypes: this.quotesOn()
+          ? [
+              ...(['LICENSED', 'COMPANY', 'NONPROFIT'] as const).map((value) => ({ value, labelKey: `IL.${value}`, issues: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: false, defaultType: 'TAX_INVOICE', entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] }, quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] })),
+              { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
+            ]
+          : [],
         clearance: null,
         vatTreatments: [
           { value: 'STANDARD', legendKey: null },
@@ -3760,7 +3990,7 @@ export class FakeApi {
       const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
       if (sub === 'settle-and-issue') {
         const preference = this.preferenceOf(found.customerId);
-        // MUT-1957: the rule's default (no `issue` sent) issues, except payment request first with no request, which offers.
+        // MUT-1957: the rule's default (no `issue` sent) issues, except transaction invoice first with no request, which offers.
         const issues = body.issue === true || (body.issue === undefined && (preference !== 'PAYMENT_REQUEST_FIRST' || this.openRequests.has(found.id)));
         const issue = !issues ? { status: 'not_requested', reason: null, document: null } : { status: 'issued', reason: null, document: { id: uid(0xd, this.serial++), number: 1, docType: 'TAX_INVOICE_RECEIPT', gross: body.amount } };
         const next = this.nextAfter(found.customerId, { issued: issues ? (issue.document as Json) : null, notAsked: body.issue === false, offerAfterSaving });
@@ -4099,7 +4329,7 @@ export class FakeApi {
     const q = (key: string) => e.query.get(key) ?? undefined;
     // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
     if (id === 'needs-receipt' && e.method === 'GET') {
-      const items = this.expenses.filter((x) => x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY'));
+      const items = this.expenses.filter((x) => (x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY')) || (x as { backing?: { awaiting?: string } }).backing?.awaiting === 'NEEDS_RECEIPT');
       const groups = items.length > 0 ? [{ statementMonth: items[0]!.occurredOn.slice(0, 7), items: items.map(listed) }] : [];
       // MUT-1402: the server's real totals, per currency, beside the first page (`counts`).
       const byCurrency = [...items.reduce((m, x) => m.set(x.currency, (m.get(x.currency) ?? 0) + 1), new Map<string, number>())]
@@ -4139,6 +4369,17 @@ export class FakeApi {
     }
     const found = this.expenses.find((x) => x.id === id && (!x.profileId || x.profileId === e.headers['x-mutaba3a-profile']));
     if (!found) return notFound();
+    if (sub === 'allocation-check' && e.method === 'POST') {
+      // MUT-574 phase 2: the same check from the expense's own supplier number, date, amount and VAT; the expense keeps the answer.
+      if (!found.allocationNumber) return json({ error: { code: 'VALIDATION_FAILED', message: 'No number', details: { reason: 'ALLOCATION_NUMBER_MISSING' } } }, 422);
+      const registered = this.vendorRegistration(found.vendor);
+      const expected: AllocationCheckBody['expected'] = { ...(registered ? { supplierTaxId: registered } : {}), occurredOn: found.occurredOn, currency: found.currency, ...(found.currency === 'ILS' ? { amountMinor: String(toMinor(found.amount)), ...(found.vat ? { netMinor: String(toMinor(found.vat.net)), vatMinor: String(toMinor(found.vat.vat)) } : {}) } : {}) };
+      const answered = this.allocationCheckAnswer(e.headers['x-mutaba3a-profile'], { allocationNumber: found.allocationNumber, expected });
+      if (answered.status !== 200) return answered;
+      const result = JSON.parse(answered.body) as { status: 'checked' | 'mismatch' | 'couldnt_check'; reason: string | null; mismatches: { field: string }[] };
+      found.allocationCheck = { status: result.status, reason: result.reason, fields: result.mismatches.map((m) => m.field), checkedAt: STAMP };
+      return answered;
+    }
     if (sub === 'make-bill' && e.method === 'POST') {
       if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
       const b = this.billsFake.makeBill(found, String((e.body as { dueDate: string }).dueDate));
@@ -4159,6 +4400,8 @@ export class FakeApi {
         Object.assign(found, e.body, { version: found.version + 1 });
         found.vat = splitExpenseVat(found.amount, found.currency as Currency, sentVat === undefined ? keptVat : sentVat);
         stampAllocationNumber(found);
+        // MUT-574: an edit of the number, supplier, date, amount or VAT clears the kept check.
+        if (['allocationNumber', 'vendor', 'occurredOn', 'amount', 'vat'].some((k) => k in (e.body as object))) found.allocationCheck = null;
         const patch = e.body as { vendor?: string | null; categoryId?: string | null };
         if (patch.vendor !== undefined || patch.categoryId !== undefined) found.vendorId = this.linkVendor(found.vendor, found.categoryId);
         return json(listed(found));

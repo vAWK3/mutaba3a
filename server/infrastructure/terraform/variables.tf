@@ -766,6 +766,18 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "business_terms" {
+  description = "MUT-2035 (epic MUT-2025, ADR-567): sets BUSINESS_TERMS=true: `business_terms` in /v1/me features; business profiles read the amount state as To collect / Collected / Partly collected and To pay / Paid / Partly paid in the portal and the phone. No migration. false (default) = every profile keeps today's words. Turn on with the web build that has MUT-2035 and the phone build that has MUT-2036 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "business_home" {
+  description = "MUT-2043 (epic MUT-2041, ADR-630): sets BUSINESS_HOME=true: `business_home` in /v1/me features and GET /v1/profiles/{profileId}/home; business and firm profiles open the phone on Home. No migration. false (default) = the route is 404 and the apps keep today's bar. Turn on with the phone build that has the Home tab (MUT-2044/2045, docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "section_tools" {
   description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
   type        = bool
@@ -792,6 +804,12 @@ variable "cheques" {
 
 variable "supplier_credits" {
   description = "MUT-1800 (epic MUT-1402, ADR-529): sets SUPPLIER_CREDITS=true: supplier credits set against bills and expenses (/v1/supplier-credits*, credits on bill and expense detail, `supplier_credits` in /v1/me features). Needs the mut1800 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1809)."
+  type        = bool
+  default     = false
+}
+
+variable "quotes" {
+  description = "MUT-1975 (epic MUT-1588, ADR-627): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
   type        = bool
   default     = false
 }
@@ -824,6 +842,16 @@ variable "support_ai_drafts" {
   description = "MUT-1244 (epic MUT-1238, ADR-471): sets SUPPORT_AI_DRAFTS_ENABLED=true: staff can ask for an AI draft of a support reply (POST /v1/operator/support/threads/{id}/draft), written by Claude through receipt_ai_provider (the Anthropic key secret, or Vertex in the EU). false (default) = 404. Turn on only after `npm --prefix server run eval:support` passes (must-refuse 10/10, must-answer at least 16/20)."
   type        = bool
   default     = false
+}
+
+variable "support_ai_drafts_privacy_basis" {
+  description = "MUT-1512: why support messages may go to the model: policy (the published privacy policy covers support messages and Anthropic) or consent (drafts only for requesters who agreed to AI processing). Required when support_ai_drafts is true; the API refuses to start without it."
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "policy", "consent"], var.support_ai_drafts_privacy_basis)
+    error_message = "support_ai_drafts_privacy_basis must be empty, policy or consent."
+  }
 }
 
 variable "support_ai_model" {
@@ -878,6 +906,18 @@ variable "accountant_write" {
   description = "MUT-1725 (epic MUT-1368, ADR-512 d5): sets ACCOUNTANT_WRITE=true: an office with a writing grant (accountant_grants.canWrite, on by default) records and amends a client's expenses, receipts, income, payments, owed, customers, vendors and categories through the profile routes; issuing, sharing, members, billing, settings and tax identity stay refused. Needs the MUT-1725 migration applied. false (default) = an accountant only reads, exactly as before. Turn on only on Basel's command, with the one notice to client owners (docs/operations/before-release.md)."
   type        = bool
   default     = false
+}
+
+variable "accountant_requests" {
+  description = "MUT-2001 (MUT-1425 R1, ADR-626): sets ACCOUNTANT_REQUESTS=true: an approved accountant asks any address to share profiles (the same answer whether or not it has an account), the person accepts per profile, and the desk lists invites both ways; Add client on an address with an account sends a request. Needs the MUT-2001 migration applied and accountant access on. false (default) = every request route 404 and Add client answers exists as before. Turn on with the portal and phone tickets (MUT-2002, MUT-2003), on Basel's command."
+  type        = bool
+  default     = false
+}
+
+variable "accountant_request_note_to_thread" {
+  description = "MUT-2001 (Basel, 2026-12-15, option A): when a client accepts an accountant's request, the accountant's note becomes the first message of each shared profile's conversation (needs conversations on). false sets ACCOUNTANT_REQUEST_NOTE_TO_THREAD=false. Default true, matching the API."
+  type        = bool
+  default     = true
 }
 
 variable "client_fees" {

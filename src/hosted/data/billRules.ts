@@ -1,3 +1,4 @@
+import { DUE_SOON_DAYS } from '../../lib/homeRules';
 import { currencyExponent } from '../../lib/utils';
 import type { Bill, CreateBillPaymentRequest, Currency, HostedProfile, PayablesBlock, PayablesSummary } from '../api/client';
 import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
@@ -8,8 +9,8 @@ import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
  * amount check and Home's due list (AC9). Money is string and BigInt only (the portal's money lint).
  */
 
-/** D6: "due soon" is the next seven days (MUT-310's "due this week"). */
-export const DUE_SOON_DAYS = 7;
+/** D6: "due soon" is the next seven days (MUT-310's "due this week"); one definition with the phone's Home (MUT-2043). */
+export { DUE_SOON_DAYS };
 /** D5: a new bill is due this many days after its bill date unless changed. */
 export const DEFAULT_TERM_DAYS = 30;
 /** The profile's "Bills due after N days" is a whole number of days from 0 to 365 (MUT-1468, `billTermDays`). */

@@ -93,7 +93,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
 const invoicingApi = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready' });
 const issuedBody = (api: FakeApi) => api.last('POST', /^\/v1\/issued-documents$/)?.body;
 
-test('Issue a document first from Income: a tax invoice-receipt for a client names no recorded entry and carries the payment', { tag: '@portal.income.issue-document-first' }, async ({ page, step }) => {
+test('Issue a document first from Income: a tax invoice/receipt for a client names no recorded entry and carries the payment', { tag: '@portal.income.issue-document-first' }, async ({ page, step }) => {
   const api = invoicingApi();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
@@ -102,14 +102,14 @@ test('Issue a document first from Income: a tax invoice-receipt for a client nam
     await page.getByTestId('issue-open').click();
     await expect(drawer).toBeVisible();
   });
-  await step('Pick a tax invoice-receipt for Client 1, 1,180, and issue it', async () => {
-    await drawer.getByRole('radio', { name: 'Tax invoice-receipt' }).click();
+  await step('Pick a tax invoice/receipt for Client 1, 1,180, and issue it', async () => {
+    await drawer.getByRole('radio', { name: 'Tax invoice/receipt' }).click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Work');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1180');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice-receipt 1');
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice/receipt 1');
   });
   await step('The document carried its own payment and named no recorded entry, so nothing else was recorded', async () => {
     expect(issuedBody(api)).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: expect.any(String) } });
@@ -136,7 +136,7 @@ test('Record income first, then issue its document from the offer: the document 
     await expect(toast).toHaveCount(1);
   });
   await step('Issue its document from the offer', async () => {
-    await income.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
+    await income.getByRole('button', { name: 'Issue a tax invoice/receipt' }).click();
     await expect(issue).toBeVisible();
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toBeVisible();
@@ -685,11 +685,21 @@ test('Add income for a client that isn\'t there yet, with Add client in the pick
     await expect(drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ })).toBeVisible();
   });
 
-  await step('Choose Add client: Ramallah Bakery, type 900, and save', async () => {
+  await step('Choose Add client: Ramallah Bakery: the full Add client form opens with the name, and nothing is created yet', async () => {
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    const form = page.getByRole('dialog', { name: 'Add a client' });
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel('Name')).toHaveValue('Ramallah Bakery');
+    expect(api.last('POST', /^\/v1\/customers$/)).toBeUndefined();
+  });
+
+  await step('Save the form: the client is created with its type, picked in the drawer with the draft kept; type 900 and save', async () => {
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add a client' })).toHaveCount(0);
     await expect(drawer.getByLabel('Client')).toHaveValue('Ramallah Bakery');
+    await expect(drawer.getByRole('radio', { name: 'Owed' })).toBeChecked();
     const created = api.last('POST', /^\/v1\/customers$/);
-    expect(created?.body).toEqual({ name: 'Ramallah Bakery' });
+    expect(created?.body).toMatchObject({ name: 'Ramallah Bakery', kind: 'PERSON' });
     expect(created?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
     expect(created?.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
     await drawer.getByLabel('Amount').fill('900');
@@ -883,7 +893,7 @@ test('A payment a receipt was issued for can\'t be reversed; the portal says to 
     const settle = page.getByRole('dialog', { name: /Record payment/ });
     await settle.getByRole('button', { name: 'Record payment' }).click();
     await expect(settle).toHaveCount(0);
-    // MUT-709: the server refuses to reverse a payment an issued receipt or invoice-receipt stands on.
+    // MUT-709: the server refuses to reverse a payment an issued receipt or tax invoice/receipt stands on.
     api.once('POST', /^\/v1\/payments\/[^/]+\/reverse$/, apiError(409, 'CONFLICT', { reason: 'HAS_DOCUMENT' }));
   });
 
@@ -1265,4 +1275,50 @@ test('Income is one page: Owed, Received, To issue and Documents are its views, 
     await page.getByTestId(`issue-from-${owed.id}`).click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
+});
+
+test('Owed on a profile that charges VAT: Before VAT first, the total shown as typed, the choice sent', { tag: '@portal.income.owed-vat-choice' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), owedVat: { owedVatDefault: false, owedVatRateBasisPoints: 1800 } }], clients: 2 });
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Add income, choose Owed and type 1,000', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByLabel('Amount').fill('1000');
+    await expect(drawer.getByRole('checkbox', { name: 'VAT included' })).not.toBeChecked();
+    await expect(drawer.getByTestId('owed-vat-preview')).toContainText('1,180.00');
+  });
+
+  await step('Tick VAT included, then untick it, and save', async () => {
+    await drawer.getByRole('checkbox', { name: 'VAT included' }).check();
+    await expect(drawer.getByTestId('owed-vat-preview')).toContainText('847.46');
+    await drawer.getByRole('checkbox', { name: 'VAT included' }).uncheck();
+    await pickClient(page, /^Client/, 'Client 1');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+  });
+
+  expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ kind: 'owed', amount: '1000.00', pricesIncludeVat: false });
+});
+
+test('Owed on an exempt dealer: no VAT choice is shown or sent', { tag: '@portal.income.owed-exempt-no-vat' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), owedVat: { owedVatDefault: null, owedVatRateBasisPoints: null } }], clients: 2 });
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Add income and choose Owed', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByLabel('Amount').fill('1000');
+    await expect(drawer.getByRole('checkbox', { name: 'VAT included' })).toHaveCount(0);
+  });
+
+  await step('Save', async () => {
+    await pickClient(page, /^Client/, 'Client 1');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+  });
+
+  expect(api.last('POST', /^\/v1\/income$/)?.body).not.toHaveProperty('pricesIncludeVat');
 });

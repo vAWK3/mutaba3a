@@ -36,12 +36,12 @@ test('A finished receipt upload counts one scan this month, against Solo’s 100
   await step('Upload a receipt photo in Expenses › Receipts', async () => {
     await page.goto(`/p/${me.profileId}/expenses/receipts`);
     await page.getByTestId('receipts-upload-input').setInputFiles({ name: FILE_NAME, mimeType: 'image/jpeg', buffer: fs.readFileSync(FIXTURE) });
-    await expect(page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${FILE_NAME}` })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${FILE_NAME}` })).toBeVisible();
   });
   await step('Billing now reports one scan of 100; reloading the page counts nothing more', async () => {
     await expect.poll(async () => (await billing()).meters[1]).toEqual({ meter: 'scans', used: 1, limit: 100, level: 'ok' });
     await page.reload();
-    await expect(page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${FILE_NAME}` })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${FILE_NAME}` })).toBeVisible();
     expect((await billing()).meters).toEqual([
       { meter: 'documents', used: 0, limit: 50, level: 'ok' },
       { meter: 'scans', used: 1, limit: 100, level: 'ok' },

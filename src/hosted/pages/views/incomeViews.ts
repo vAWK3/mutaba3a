@@ -1,5 +1,6 @@
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
-import type { IncomeView } from '../../data/filters';
+import type { IncomeDocState, IncomeView } from '../../data/filters';
+import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../../data/issuingQueries';
 import { useReviewInbox } from '../../data/reviewQueries';
 import { useProfile } from '../../session/me';
@@ -16,6 +17,12 @@ export interface IncomeViewFacts {
   invoices: { toReview: number | null } | null;
   issuing: boolean;
   issuesElsewhere: boolean;
+  /**
+   * MUT-2030 (layout C): a business profile with `business_terms` that issues its invoices here. Income is then Documents (one
+   * list of the documents that stand for an amount, a state word each) and Invoices where the inbox is on; Owed and Received
+   * are no chips, and their old links open Documents on To collect / Collected.
+   */
+  documents?: boolean;
 }
 
 /** A chip is one of the page's views, or Invoices, which is the inbox's own page. */
@@ -29,6 +36,10 @@ export interface IncomeChipOption {
 }
 
 export function incomeChipsFor(facts: IncomeViewFacts): IncomeChipOption[] {
+  if (facts.documents) {
+    const inbox: IncomeChipOption[] = facts.invoices ? [facts.invoices.toReview ? { value: 'invoices', key: 'invoicesCount', count: facts.invoices.toReview } : { value: 'invoices', key: 'invoices' }] : [];
+    return [{ value: 'documents', key: 'documents' }, ...inbox];
+  }
   const owed: IncomeChipOption = { value: 'owed', key: 'owed' };
   const invoices: IncomeChipOption | null = facts.invoices
     ? facts.invoices.toReview
@@ -56,13 +67,29 @@ export function incomeViewAvailable(view: IncomeView, facts: Pick<IncomeViewFact
   return view === 'to-issue' && !facts.issuing ? 'documents' : view;
 }
 
+/**
+ * MUT-2030: on layout C the view an old Owed or Received address names is Documents, and the segment it opens on. Owed (the
+ * bare page and `?view=owed`) is To collect, Received is Collected; Documents without a segment is All.
+ */
+export function incomeDocumentState(requested: IncomeView, state: IncomeDocState | undefined): IncomeDocState {
+  if (state) return state;
+  return requested === 'owed' ? 'to-collect' : requested === 'received' ? 'collected' : 'all';
+}
+
+/** Layout C reads Owed and Received as Documents; every other view stays itself. */
+export function incomeViewForDocuments(requested: IncomeView, facts: Pick<IncomeViewFacts, 'documents'>): IncomeView {
+  return facts.documents && (requested === 'owed' || requested === 'received') ? 'documents' : requested;
+}
+
 export function useIncomeViewFacts(): IncomeViewFacts & { ready: boolean } {
   const profile = useProfile();
+  const businessTerms = useBusinessTerms(profile);
   const { availability, toReview } = useInvoiceInboxAvailability(profile);
   const setup = useIssuingSetup(profile.id, useInvoicingWorthAsking(profile));
   // MUT-1630: with To review the Invoices chip goes: copies waiting are To review's Income, registered ones are in Documents.
   const reviewOn = useReviewInbox();
-  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: issuesElsewhere(profile), ready: !setup.isLoading };
+  const elsewhere = issuesElsewhere(profile);
+  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: elsewhere, documents: businessTerms && !!setup.data && !elsewhere, ready: !setup.isLoading };
 }
 
 /** Old Income addresses and the view each one is now (ADR-192 E1: no old link breaks). */

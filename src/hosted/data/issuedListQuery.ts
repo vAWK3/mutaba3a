@@ -1,5 +1,5 @@
 import type { IssuedDocumentsQuery } from '../api/client';
-import { monthBounds, type DocumentsListSearch } from './filters';
+import { DOC_STATES, monthBounds, type DocumentsListSearch } from './filters';
 
 /** MUT-1594: the list query the filters name: the chip, Not sent (only while sending exists), search, sort and the month. */
 export function listQueryOf(search: DocumentsListSearch, canSend: boolean, customerId: string | undefined, base: IssuedDocumentsQuery = {}): Omit<IssuedDocumentsQuery, 'cursor'> {
@@ -7,7 +7,8 @@ export function listQueryOf(search: DocumentsListSearch, canSend: boolean, custo
     ...(customerId ? { customerId } : {}),
     ...base,
     ...(search.month ? monthBounds(search.month) : {}),
-    ...(search.state ? { state: search.state } : {}),
+    // MUT-1975: the Quotes chip is the type QUOTE (and a quote state); the payment chips never apply to a quote.
+    ...(search.quotes ? { docType: 'QUOTE' as const, ...(search.quoteState ? { quoteState: search.quoteState } : {}) } : search.state && (DOC_STATES as readonly string[]).includes(search.state) ? { state: search.state as (typeof DOC_STATES)[number] } : {}),
     ...(canSend && search.notSent ? { notSent: 'true' as const } : {}),
     ...(search.q ? { q: search.q } : {}),
     ...(search.sort ? { sort: search.sort } : {}),
@@ -29,4 +30,9 @@ export function countFiltersOf(query: Omit<IssuedDocumentsQuery, 'cursor'>): Omi
 export function menuMonths(months: readonly { month: string }[] | undefined, chosen: string | undefined): string[] {
   const values = (months ?? []).map((m) => m.month);
   return chosen && !values.includes(chosen) ? [chosen, ...values].sort((a, b) => b.localeCompare(a)) : values;
+}
+
+/** MUT-1975: the chips' counts: the list's filters without any chip (payment or Quotes), so every chip keeps its number. */
+export function countQueryOf(search: DocumentsListSearch, canSend: boolean, customerId: string | undefined, base: IssuedDocumentsQuery = {}): Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'> {
+  return countFiltersOf(listQueryOf({ ...search, quotes: undefined, quoteState: undefined }, canSend, customerId, base));
 }

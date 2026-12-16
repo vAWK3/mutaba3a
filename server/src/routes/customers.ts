@@ -3,7 +3,7 @@ import { isCountryCode } from '../countries.js';
 import { isForeignCustomer } from '../issuing/export.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
+import { actorOf, keyAuth, lazyPostingOf, requireFirmRecordsWriter, requireScope, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { buildStatement, decodeStatementCursor } from '../statements/build.js';
@@ -35,7 +35,8 @@ import {
   ListCustomersQuerySchema,
   UpdateCustomerRequestSchema,
 } from '../schemas.js';
-import { serializeCustomer } from '../serializers.js';
+import { percentOfBasisPoints, serializeCustomer } from '../serializers.js';
+import { documentNumberLabel } from '../issuing/labels.js';
 import { issuingProfileOf } from './issuing.js';
 import {
   conflictResponse,
@@ -119,7 +120,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       description:
         'With `externalReference`, creation is idempotent on that reference: a known reference returns the existing customer with 200 and changes nothing. Requires a CONNECTED integration for the provider. A session may create a customer on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there.',
       security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
-      middleware: [requireScope('customers:write'), idempotent(store, 'customers.create')] as const,
+      middleware: [requireScope('customers:write'), requireFirmRecordsWriter('customers'), idempotent(store, 'customers.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: CreateCustomerRequestSchema } } } },
       responses: {
         200: { description: 'Already exists for this external reference', ...customerJson },
@@ -233,7 +234,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Update a customer (optimistic, If-Match)',
       description: 'MUT-642: a session may update a customer on a profile it writes (its own, not a Malafat-fed one), e.g. to add the VAT number and address an issued document needs.',
       security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
-      middleware: [requireScope('customers:write'), ifMatch()] as const,
+      middleware: [requireScope('customers:write'), requireFirmRecordsWriter('customers'), ifMatch()] as const,
       request: { params: CustomerIdParamSchema, headers: IfMatchHeaderSchema, body: { required: true, content: { 'application/json': { schema: UpdateCustomerRequestSchema } } } },
       responses: { 200: { description: 'Updated', ...customerJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -423,7 +424,10 @@ export async function tagsFor(store: LedgerStore, organization: Organization, cu
     documentsDueOf(store, organization),
   ]);
   const due = all.filter((i) => i.customerId === customerId);
-  return statementTags(lines, { issued, external: [...owed, ...received], due });
+  // MUT-1975 (N2): each share's document names its quote on the card.
+  const converted = await store.issuing.fromQuoteOf(organization.id, issued.filter((d) => d.docType !== 'QUOTE' && d.docType !== 'CREDIT_NOTE').map((d) => d.id));
+  const fromQuotes = new Map([...converted].map(([id, f]) => [id, { id: f.conversion.quoteId, number: documentNumberLabel('QUOTE', f.quoteNumber), percent: percentOfBasisPoints(f.conversion.percentBasisPoints) }]));
+  return statementTags(lines, { issued, external: [...owed, ...received], due, fromQuotes });
 }
 
 async function mustGet(store: LedgerStore, organizationId: string, id: string): Promise<CustomerRecord> {

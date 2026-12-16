@@ -36,6 +36,7 @@ import { ProfileSheet } from './ProfileSheet';
 import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
 import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
+import { NotificationBell } from './NotificationBell';
 import { isProfilePagePath, isYouPath } from './youRoutes';
 
 /**
@@ -163,6 +164,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
             </div>
           )}
           {/* MUT-1389: the You island is the person only (Account, Notifications, App, Help); the profile is the chip's */}
+          <NotificationBell />
           <YouIsland profile={profile} />
         </div>
       </nav>

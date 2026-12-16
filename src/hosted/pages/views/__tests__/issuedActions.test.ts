@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mainActionOf, menuOf, type ActionContext } from '../issuedActions';
 
 type Doc = Parameters<typeof mainActionOf>[0];
-const doc = (o: Partial<Doc> = {}): Doc => ({ docType: 'TAX_INVOICE', settlement: 'OPEN', outstanding: '1000.00', delivery: { state: 'SHARED', at: null, channel: null, to: null }, paymentRequest: null, ...o }) as Doc;
-const ctx = (o: Partial<ActionContext> = {}): ActionContext => ({ canIssue: true, canSend: false, online: true, canRecordPayment: true, canCredit: true, ...o });
+const doc = (o: Partial<Doc> = {}): Doc => ({ docType: 'TAX_INVOICE', settlement: 'OPEN', outstanding: '1000.00', delivery: { state: 'SHARED', at: null, channel: null, to: null }, paymentRequest: null, quote: null, ...o }) as Doc;
+const ctx = (o: Partial<ActionContext> = {}): ActionContext => ({ canIssue: true, canSend: false, online: true, canRecordPayment: true, canCredit: true, canConvert: true, ...o });
 const NOT_SENT = { state: 'NOT_SENT' as const, at: null, channel: null, to: null };
 
 /** MUT-1590, ux.md §5: one case per row of the main-button rule, first match wins. */
@@ -56,5 +56,38 @@ describe('menuOf', () => {
   });
   it('an accountant gets View the PDF, and Download as the main button', () => {
     expect(menuOf(doc(), ctx({ canIssue: false }))).toEqual(['view_pdf']);
+  });
+});
+
+/** MUT-1975: a quote's main button and menu; the phone mirrors the same cases. */
+describe('a quote (MUT-1975)', () => {
+  type Quote = NonNullable<Doc['quote']>;
+  const quote = (status: Quote['status'], remaining = status === 'CONVERTED' ? '0.00' : '1000.00', delivery = { state: 'SHARED' as const, at: null, channel: null, to: null }) =>
+    doc({ docType: 'QUOTE', settlement: null, outstanding: null, delivery, quote: { status, expired: status === 'EXPIRED', validUntil: '2027-01-13', quoted: '1000.00', converted: '0.00', remaining, conversions: [], cancellation: null } });
+  it('while something remains the main button is Convert, open, partly converted or expired', () => {
+    for (const status of ['OPEN', 'PARTLY_CONVERTED', 'EXPIRED'] as const) expect(mainActionOf(quote(status), ctx()), status).toBe('convert');
+  });
+  it('Send comes first while it is not sent', () => {
+    expect(mainActionOf(quote('OPEN', '1000.00', NOT_SENT), ctx({ canSend: true }))).toBe('send');
+    expect(menuOf(quote('OPEN', '1000.00', NOT_SENT), ctx({ canSend: true }))).toEqual(['convert', 'view_pdf', 'download', 'print', 'similar', 'cancel_quote']);
+  });
+  it('the menu: the PDF, Download, Print, Similar and Cancel quote last; no payment or credit note', () => {
+    expect(menuOf(quote('OPEN'), ctx())).toEqual(['view_pdf', 'download', 'print', 'similar', 'cancel_quote']);
+  });
+  it('converted: Download is the main, nothing converts or cancels', () => {
+    expect(mainActionOf(quote('CONVERTED'), ctx())).toBe('download');
+    expect(menuOf(quote('CONVERTED'), ctx())).toEqual(['view_pdf', 'print', 'similar']);
+  });
+  it('cancelled: no Convert and no Cancel', () => {
+    expect(mainActionOf(quote('CANCELLED'), ctx())).toBe('download');
+    expect(menuOf(quote('CANCELLED'), ctx())).toEqual(['view_pdf', 'print', 'similar']);
+  });
+  it('a profile that may not convert here (issues elsewhere) keeps Cancel but has no Convert', () => {
+    expect(mainActionOf(quote('OPEN'), ctx({ canConvert: false }))).toBe('download');
+    expect(menuOf(quote('OPEN'), ctx({ canConvert: false }))).toEqual(['view_pdf', 'print', 'similar', 'cancel_quote']);
+  });
+  it('an accountant gets View and Download only', () => {
+    expect(mainActionOf(quote('OPEN'), ctx({ canIssue: false, canConvert: false }))).toBe('download');
+    expect(menuOf(quote('OPEN'), ctx({ canIssue: false, canConvert: false }))).toEqual(['view_pdf']);
   });
 });

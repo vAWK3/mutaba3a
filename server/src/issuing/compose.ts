@@ -137,7 +137,8 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   if (netMinor <= 0n) throw validationError('TOTAL_NOT_POSITIVE', 'a document must be for more than zero');
   const vatMinor = lineVat.reduce((sum, v) => sum + v, 0n);
   const vatBearingNet = nets.reduce((sum, n, i) => (lines[i]!.vatExempt || rate === 0 ? sum : sum + n), 0n);
-  const fx = input.fx ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
+  // MUT-1975: nothing is reported from a quote, so it freezes no base-currency figures (its conversions take their own rate).
+  const fx = input.fx && input.docType !== 'QUOTE' ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
   return {
     lines: lines.map((l, i) => ({
       ...l.line,

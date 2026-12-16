@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import pino from 'pino';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetThreadCatchUpForTests } from '../accountant-messages/dispatch.js';
+import { describe, expect, it } from 'vitest';
+import { eligibleMoments } from '../moments/eligibility.js';
 import { FakePushSender } from '../push/fake-sender.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -11,8 +11,9 @@ import { accountantHarness, businessOf, idem, JOB, json, person, read, shared, T
  * MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations on the support thread model, through the API.
  * The flag, who reads and writes (owners, co-owners, the accountant while the grant is ACTIVE, nobody else), block, the
  * rate limits and the cadence of conversation-starting messages, quiet hours, the deliveries each side gets (S1: the
- * app row only for a client's message), the old client routes answering from the threads, and the accountant's push and
- * mail byte for byte as with the switch off. T0 is Friday 6 November 2026, 11:00 in Jerusalem (09:00Z).
+ * app row only for a client's message), the old client routes answering from the threads, and (MUT-1715, S5a) a send
+ * written only to the threads: one thread message per book, which the push and the mail name.
+ * T0 is Friday 6 November 2026, 11:00 in Jerusalem (09:00Z).
  */
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -29,13 +30,13 @@ interface Desk {
   book: string;
 }
 
-async function desk(over: { threads?: boolean } = {}): Promise<Desk> {
+async function desk(over: { messages?: boolean } = {}): Promise<Desk> {
   const store = new MemoryLedgerStore();
   const logs: string[] = [];
   const logger = pino({ level: 'info' }, { write: (line: string) => void logs.push(line) });
   const sender = new FakePushSender();
   const push = createPushService({ store, sender, logger });
-  const h = accountantHarness({ store, logger, push, accountantMessages: true, accountantThreads: over.threads ?? true });
+  const h = accountantHarness({ store, logger, push, accountantMessages: over.messages ?? true });
   const accountant = await person(h, { displayName: 'Hadi Khatib' });
   const owner = await person(h, { displayName: 'Nour' });
   const coOwner = await person(h, { displayName: 'Sami' });
@@ -60,11 +61,9 @@ async function drain(d: Desk): Promise<void> {
   }
 }
 
-beforeEach(() => resetThreadCatchUpForTests());
-
-describe('the switch (AC10)', () => {
-  it('off: every thread route answers 404 before auth, and /v1/me names no accountant_threads', async () => {
-    const d = await desk({ threads: false });
+describe('the switch (AC10; MUT-1715: on with accountant messages)', () => {
+  it('accountant messages off: every thread route answers 404 before auth, and /v1/me names no accountant_threads', async () => {
+    const d = await desk({ messages: false });
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [m, p] of [
       ['GET', `/v1/threads?profileId=${d.book}`],
@@ -263,85 +262,161 @@ describe('quiet hours and deliveries (AC6, comments 17064 and 17066)', () => {
   });
 });
 
-/** Every id in a string replaced by its role, and signed tokens by TOKEN, so two runs on different ids compare. */
-function normalizer(roles: Record<string, string>) {
-  return (s: string): string => {
-    let out = s;
-    for (const [id, role] of Object.entries(roles)) out = out.split(id).join(role);
-    return out.replace(/[A-Za-z0-9_-]{24,}/g, 'TOKEN');
-  };
-}
-
-describe('the accountant\'s push and mail stay byte for byte (AC8, comment 17064)', () => {
-  async function broadcast(threads: boolean) {
-    const d = await desk({ threads });
-    await call(d, 'POST', '/v1/push-devices', d.owner, { platform: 'ios', token: 'owner-phone' });
-    const check = await read(await call(d, 'POST', '/v1/clients/messages/recipients', d.accountant, { filter: { kind: 'all' }, message: { bodies: { en: TEXT } } }));
-    const res = await call(d, 'POST', '/v1/clients/messages', d.accountant, { message: { bodies: { en: TEXT } }, filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) }, idem());
+describe('MUT-1715 (S5a): a send is written to the threads only', () => {
+  async function broadcast(d: Desk, bodies: Record<string, string> = { en: TEXT }) {
+    const check = await read(await call(d, 'POST', '/v1/clients/messages/recipients', d.accountant, { filter: { kind: 'all' }, message: { bodies } }));
+    const res = await call(d, 'POST', '/v1/clients/messages', d.accountant, { message: { bodies }, filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) }, idem());
     expect(res.status).toBe(201);
     const sendId = (await read(res)).id as string;
     await drain(d);
-    const rows = await d.store.accountantMessages.rowsOf(sendId);
-    const own = (userId: string) => rows.find((r) => r.recipientUserId === userId)!.messageId;
-    const roles = normalizer({ [own(d.owner.userId)]: 'OWNER_MESSAGE', [own(d.coOwner.userId)]: 'CO_OWNER_MESSAGE', [d.owner.userId]: 'OWNER', [d.coOwner.userId]: 'CO_OWNER', [d.accountant.userId]: 'ACCOUNTANT', [d.book]: 'BOOK', [sendId]: 'SEND', [d.accountant.email]: 'ACCOUNTANT_EMAIL', [d.coOwner.email]: 'CO_OWNER_EMAIL', [d.owner.email]: 'OWNER_EMAIL' });
-    // MUT-1732: the data also names the profile and (once on a thread) the conversation; the words are compared as before.
-    const push = d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => ({ ...p, data: Object.fromEntries(Object.entries(p.data).filter(([k]) => k !== 'threadId' && k !== 'profileId').map(([k, v]) => [k, roles(v)])) }));
-    const mail = d.h.transport.list({ to: d.coOwner.email }).filter((m) => m.template === 'accountant-message');
-    expect(mail).toHaveLength(1);
-    expect(mail[0]!.idempotencyKey).toBe(createHash('sha256').update(`acct-msg:${own(d.coOwner.userId)}:EMAIL`).digest('hex'));
-    const rest: Record<string, unknown> = { ...mail[0]! };
-    for (const k of ['id', 'at', 'idempotencyKey', 'to']) delete rest[k];
-    return { d, push, mail: JSON.parse(roles(JSON.stringify(rest))), rows };
+    return sendId;
   }
 
-  it('with ACCOUNTANT_THREADS on, a send pushes and mails exactly what it did with it off, each owner naming their own row', async () => {
-    const off = await broadcast(false);
-    const on = await broadcast(true);
-    expect(on.push).toEqual(off.push);
-    expect(on.push).toHaveLength(1);
-    expect(on.push[0]!.data.messageId).toBe('OWNER_MESSAGE');
-    expect(on.mail).toEqual(off.mail);
-    // And with it on, the send is one thread message in the profile's conversation, which both owners read.
-    for (const who of [on.d.owner, on.d.coOwner]) {
-      const list = await read(await call(on.d, 'GET', `/v1/threads?profileId=${on.d.book}`, who));
+  it('one thread message for the book, both owners read it; the push and the mail name it; the send view keeps a row per owner', async () => {
+    const d = await desk();
+    await call(d, 'POST', '/v1/push-devices', d.owner, { platform: 'ios', token: 'owner-phone' });
+    const sendId = await broadcast(d);
+    const detail = await read(await call(d, 'GET', `/v1/clients/messages/${sendId}`, d.accountant));
+    // Same shape: one row per owner, each with its channels; both name the book's one thread message.
+    expect(detail.rows).toHaveLength(2);
+    for (const row of detail.rows) expect(Object.keys(row).sort()).toEqual(['deliveries', 'locale', 'messageId', 'missing', 'name', 'profileId', 'read', 'retryable']);
+    const [messageId] = [...new Set(detail.rows.map((r: Loose) => r.messageId))];
+    expect(new Set(detail.rows.map((r: Loose) => r.messageId)).size).toBe(1);
+    for (const who of [d.owner, d.coOwner]) {
+      const list = await read(await call(d, 'GET', `/v1/threads?profileId=${d.book}`, who));
       expect(list.threads).toHaveLength(1);
-      expect((await read(await call(on.d, 'GET', `/v1/threads/${list.threads[0].id}`, who))).messages).toHaveLength(1);
+      const messages = (await read(await call(d, 'GET', `/v1/threads/${list.threads[0].id}`, who))).messages;
+      expect(messages.map((m: Loose) => m.id)).toEqual([messageId]);
     }
-    // The accountant's send view still has one row per owner, its deliveries and its read state.
-    expect(on.rows.map((r) => r.deliveries.map((x) => x.channel))).toEqual(off.rows.map((r) => r.deliveries.map((x) => x.channel)));
+    const push = d.sender.deliveries.filter((p) => p.token === 'owner-phone');
+    expect(push).toHaveLength(1);
+    expect(push[0]!.data).toMatchObject({ kind: 'accountant_message', messageId, profileId: d.book });
+    const mail = d.h.transport.list({ to: d.coOwner.email }).filter((m) => m.template === 'accountant-message');
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.idempotencyKey).toBe(createHash('sha256').update(`acct-msg:${messageId}:${d.coOwner.userId}:EMAIL`).digest('hex'));
+    expect(mail[0]!.text).toContain(`/messages/${messageId}`);
+    expect(d.store.accountantMessages.legacyRowCountForTests()).toBe(0);
+  });
+
+  it("every owner's mail carries the thread's text (the first owner's), the text they read in the app", async () => {
+    const d = await desk();
+    const sendId = await broadcast(d, { en: 'Hello {{clientName}}' });
+    const thread = (await read(await call(d, 'GET', `/v1/threads?profileId=${d.book}`, d.coOwner))).threads[0];
+    const [message] = (await read(await call(d, 'GET', `/v1/threads/${thread.id}`, d.coOwner))).messages;
+    // Filled once, for the book's first owner: the other owner reads (and is mailed) that same text.
+    const named = message.body.includes('Nour') ? 'Nour' : 'Sami';
+    const other = named === 'Nour' ? 'Sami' : 'Nour';
+    // Both owners are mailed (a shared thread message once made the second owner's mail a duplicate: the key names the reader).
+    const mail = [d.owner, d.coOwner].flatMap((who) => d.h.transport.list({ to: who.email }).filter((m) => m.template === 'accountant-message'));
+    expect(mail).toHaveLength(2);
+    expect(new Set(mail.map((m) => m.idempotencyKey)).size).toBe(2);
+    for (const m of mail) {
+      expect(m.text).toContain(named);
+      expect(m.text).not.toContain(other);
+    }
+    expect((await d.store.accountantMessages.rowsOf(sendId)).map((r) => r.recipientUserId).sort()).toEqual([d.owner.userId, d.coOwner.userId].sort());
+  });
+
+  it('retry: a book\'s failed push goes again from its thread message', async () => {
+    const d = await desk();
+    const sendId = await broadcast(d);
+    const rows = await d.store.accountantMessages.rowsOf(sendId);
+    const messageId = rows[0]!.messageId;
+    // Nothing failed yet: 409; a stranger's send or an unknown message: 404.
+    expect((await call(d, 'POST', `/v1/clients/messages/${sendId}/messages/${messageId}/retry`, d.accountant, {})).status).toBe(409);
+    expect((await call(d, 'POST', `/v1/clients/messages/${sendId}/messages/${randomUUID()}/retry`, d.accountant, {})).status).toBe(404);
+    expect((await call(d, 'POST', `/v1/clients/messages/${sendId}/messages/${messageId}/retry`, d.owner, {})).status).toBe(404);
   });
 });
 
-describe('the old client routes answer from the threads (AC9)', () => {
-  it('same shape; a read marks the thread; an id from an older mail still opens it; /v1/me counts the same', async () => {
+describe('a delivery written before S5a and still PENDING (MUT-1715, read only until MUT-1997)', () => {
+  it('the dispatcher still sends it from its old per-owner row: that row\'s text, id and language', async () => {
     const d = await desk();
     const check = await read(await call(d, 'POST', '/v1/clients/messages/recipients', d.accountant, { filter: { kind: 'all' }, message: { bodies: { en: TEXT } } }));
     const res = await call(d, 'POST', '/v1/clients/messages', d.accountant, { message: { bodies: { en: TEXT } }, filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) }, idem());
     const sendId = (await read(res)).id as string;
     await drain(d);
-    const rows = await d.store.accountantMessages.rowsOf(sendId);
+    const messageId = (await d.store.accountantMessages.rowsOf(sendId))[0]!.messageId;
+    // A reader whose old row (written while the old table was still filled) waits with its mail PENDING at deploy.
+    const reader = await person(d.h, { displayName: 'Rami' });
+    const oldId = randomUUID();
+    d.store.accountantMessages.seedLegacyForTests({ id: oldId, sendId, organizationId: d.book, recipientUserId: reader.userId, accountantUserId: d.accountant.userId, accountantName: 'Hadi Khatib', locale: 'en', body: 'The old row text', missingVars: [], createdAt: T0 }, messageId, [{ messageId, recipientUserId: reader.userId, channel: 'EMAIL', status: 'PENDING', reason: null, notBefore: null }], T0);
+    const summary = await dispatch(d);
+    expect(summary.delivered.sent).toBe(1);
+    const mail = d.h.transport.list({ to: reader.email }).filter((m) => m.template === 'accountant-message');
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.text).toContain('The old row text');
+    expect(mail[0]!.text).toContain(`/messages/${oldId}`);
+    expect(mail[0]!.idempotencyKey).toBe(createHash('sha256').update(`acct-msg:${oldId}:EMAIL`).digest('hex'));
+    expect(await dispatch(d)).toMatchObject({ delivered: { sent: 0, failed: 0, skipped: 0 } });
+  });
+});
+
+describe('the accountant.message moment reads the thread unread count (MUT-1715)', () => {
+  it('eligible while an owner has an unread accountant message in a thread; not once their read reaches it', async () => {
+    const d = await desk();
+    const ask = async (who: Person) =>
+      (await eligibleMoments({ store: d.store, userId: who.userId, surface: 'phone', clientCandidates: new Set(), profileId: null, userPrompts: null, discoveryPossible: false, periodReviewedOnPhone: false, invoicingForAll: false, taxEnvironment: null, now: d.h.now() })).candidates.map((c) => c.entry.id);
+    expect(await ask(d.owner)).not.toContain('accountant.message');
+    const thread = await open(d);
+    expect((await accountantWrites(d, thread.id)).status).toBe(201);
+    expect(await ask(d.owner)).toContain('accountant.message');
+    expect(await ask(d.coOwner)).toContain('accountant.message');
+    expect((await call(d, 'POST', `/v1/threads/${thread.id}/seen`, d.owner)).status).toBe(204);
+    expect(await ask(d.owner)).not.toContain('accountant.message');
+    expect(await ask(d.coOwner)).toContain('accountant.message');
+    expect(d.store.accountantMessages.legacyRowCountForTests()).toBe(0);
+  });
+});
+
+describe('the old client routes answer from the threads (AC9; MUT-1715: only from them)', () => {
+  it('same shape; a read marks the thread; /v1/me counts the same; the accountant\'s send view reads the thread read', async () => {
+    const d = await desk();
+    const check = await read(await call(d, 'POST', '/v1/clients/messages/recipients', d.accountant, { filter: { kind: 'all' }, message: { bodies: { en: TEXT } } }));
+    const res = await call(d, 'POST', '/v1/clients/messages', d.accountant, { message: { bodies: { en: TEXT } }, filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) }, idem());
+    const sendId = (await read(res)).id as string;
+    await drain(d);
+    const messageId = (await d.store.accountantMessages.rowsOf(sendId))[0]!.messageId;
     for (const who of [d.owner, d.coOwner]) {
       const list = await read(await call(d, 'GET', '/v1/me/accountant-messages', who));
       expect(list).toMatchObject({ nextCursor: null, unread: 1 });
       expect(list.items).toHaveLength(1);
       expect(Object.keys(list.items[0]).sort()).toEqual(['accountantName', 'body', 'createdAt', 'id', 'readAt']);
-      expect(list.items[0]).toMatchObject({ accountantName: 'Hadi Khatib', readAt: null });
+      expect(list.items[0]).toMatchObject({ id: messageId, accountantName: 'Hadi Khatib', readAt: null });
       expect((await read(await call(d, 'GET', '/v1/me', who))).unreadAccountantMessages).toBe(1);
     }
-    // Each owner's own row id (what their mail and push named) opens the message.
-    const coOwnRow = rows.find((r) => r.recipientUserId === d.coOwner.userId)!.messageId;
-    const opened = await call(d, 'GET', `/v1/me/accountant-messages/${coOwnRow}`, d.coOwner);
-    expect(opened.status).toBe(200);
-    // The other owner reaches it only by the thread message's id (the first owner's row keeps it), never by another's row.
-    const survivor = rows.map((r) => r.messageId).sort()[0]!;
-    expect((await call(d, 'GET', `/v1/me/accountant-messages/${coOwnRow}`, d.owner)).status).toBe(coOwnRow === survivor ? 200 : 404);
-    expect((await call(d, 'POST', `/v1/me/accountant-messages/${coOwnRow}/read`, d.coOwner)).status).toBe(204);
+    expect((await call(d, 'GET', `/v1/me/accountant-messages/${messageId}`, d.coOwner)).status).toBe(200);
+    expect((await call(d, 'POST', `/v1/me/accountant-messages/${messageId}/read`, d.coOwner)).status).toBe(204);
     expect((await read(await call(d, 'GET', '/v1/me', d.coOwner))).unreadAccountantMessages).toBeUndefined();
     expect((await read(await call(d, 'GET', '/v1/me', d.owner))).unreadAccountantMessages).toBe(1);
     const thread = (await read(await call(d, 'GET', `/v1/threads?profileId=${d.book}`, d.coOwner))).threads[0];
     expect(thread.unread).toBe(false);
-    // The accountant's send view sees the co-owner's read.
-    expect((await d.store.accountantMessages.rowsOf(sendId)).find((r) => r.recipientUserId === d.coOwner.userId)!.readAt).not.toBeNull();
+    const detail = await read(await call(d, 'GET', `/v1/clients/messages/${sendId}`, d.accountant));
+    expect(detail.rows.find((r: Loose) => r.read)).toBeDefined();
+    expect(detail.rows.filter((r: Loose) => r.read)).toHaveLength(1);
+  });
+
+  it('an id from a mail or push sent before S5a (the owner\'s own row) opens and reads its thread message, for that owner only', async () => {
+    const d = await desk();
+    const check = await read(await call(d, 'POST', '/v1/clients/messages/recipients', d.accountant, { filter: { kind: 'all' }, message: { bodies: { en: TEXT } } }));
+    const res = await call(d, 'POST', '/v1/clients/messages', d.accountant, { message: { bodies: { en: TEXT } }, filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) }, idem());
+    const sendId = (await read(res)).id as string;
+    await drain(d);
+    const messageId = (await d.store.accountantMessages.rowsOf(sendId))[0]!.messageId;
+    // The co-owner's old per-owner row, as S1's backfill left it: its delivery names the thread message and the old id.
+    const oldId = randomUUID();
+    d.store.accountantMessages.seedLegacyForTests({ id: oldId, sendId, organizationId: d.book, recipientUserId: d.coOwner.userId, accountantUserId: d.accountant.userId, accountantName: 'Hadi Khatib', locale: 'en', body: 'old text', missingVars: [], createdAt: T0 }, messageId, [{ messageId, recipientUserId: d.coOwner.userId, channel: 'WHATSAPP', status: 'SKIPPED', reason: null, notBefore: null }], T0);
+    const opened = await call(d, 'GET', `/v1/me/accountant-messages/${oldId}`, d.coOwner);
+    expect(opened.status).toBe(200);
+    // The id it was asked by, the thread message's text.
+    const body = await read(opened);
+    expect(body).toMatchObject({ id: oldId, readAt: null, accountantName: 'Hadi Khatib' });
+    expect(body.body).not.toBe('old text');
+    expect((await call(d, 'GET', `/v1/me/accountant-messages/${oldId}`, d.owner)).status).toBe(404);
+    expect((await call(d, 'POST', `/v1/me/accountant-messages/${oldId}/read`, d.owner)).status).toBe(404);
+    expect((await call(d, 'POST', `/v1/me/accountant-messages/${oldId}/read`, d.coOwner)).status).toBe(204);
+    expect((await read(await call(d, 'GET', '/v1/me', d.coOwner))).unreadAccountantMessages).toBeUndefined();
+    expect((await call(d, 'GET', `/v1/me/accountant-messages/${randomUUID()}`, d.coOwner)).status).toBe(404);
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.33.0",
+  "version": "0.34.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -94,6 +94,7 @@
     "billing:plans": "tsx src/scripts/stripe-plans.ts",
     "accounts:purge": "tsx src/scripts/users.ts accounts-purge",
     "issuing:retained": "tsx src/scripts/issuing-retained.ts",
+    "report:income-backing": "tsx src/scripts/report-income-backing.ts",
     "smoke": "tsx src/scripts/smoke.ts",
     "sentry:smoke": "tsx src/scripts/sentry-smoke.ts",
     "seed:demo-account": "tsx src/scripts/seed-demo-account.ts",

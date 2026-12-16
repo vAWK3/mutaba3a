@@ -4,43 +4,27 @@ import { ClientBooksApi, LINA, RANA } from '../../support/clientBooksApi';
 import { MessagesStub } from '../../support/messagesStub';
 
 /**
- * MUT-984 (epic MUT-977): the client's "From your accountant" over the in-memory API (qa/support/messagesStub.ts).
- * The signed-in person is also the accountant of the stub's clients; the two sides share nothing but the messages.
+ * MUT-984 (epic MUT-977): the client's side over the in-memory API (qa/support/messagesStub.ts). The signed-in person is
+ * also the accountant of the stub's clients; the two sides share nothing but the messages. MUT-1715: the old page went;
+ * its links land on the conversation door.
  */
 
 const LINA_ACTIVE = { ...LINA, status: 'active' as const, ownerName: 'Lina Sabbagh', entriesThisMonth: 4 };
 
-test('The Settings row opens the list and an unread message opens and is marked read', { tag: '@portal.client-messages.read-from-list' }, async ({ page, step }) => {
-  const messages = new MessagesStub();
-  messages.received.push({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', accountantUserId: 'x', accountantName: 'Sami Khoury', body: 'Office closed', createdAt: new Date(Date.now() - 86_400_000).toISOString(), readAt: new Date().toISOString() });
-  const unread = messages.receive('Please send receipts.\nThank you.');
-  const api = new ClientBooksApi({ messages });
-
-  await step('Open Settings: the row after Notifications shows one unread; the list shows the dot on the newest', async () => {
-    await api.open(page, `/p/${OFFICE_A}/settings`);
-    await expect(page.getByRole('link', { name: /From your accountant/ })).toContainText('Unread · 1');
-    await page.getByRole('link', { name: /From your accountant/ }).click();
-    await expect(page.getByTestId('unread-dot')).toHaveCount(1);
-  });
-
-  await step('Press the unread message: its text shows with its break, there is no reply box and the dot is gone', async () => {
-    await page.getByTestId('client-message-row').first().getByRole('button').click();
-    await expect(page.getByTestId('client-message')).toContainText('Please send receipts.');
-    await expect(page.getByRole('textbox')).toHaveCount(0);
-    await expect(page.getByTestId('unread-dot')).toHaveCount(0);
-    expect(messages.received.find((m) => m.id === unread.id)?.readAt).not.toBeNull();
-  });
-});
-
-test('A message opens from its own link', { tag: '@portal.client-messages.email-deep-link' }, async ({ page, step }) => {
+test('An old mail\'s message link lands on the profile\'s conversation', { tag: '@portal.client-messages.email-deep-link' }, async ({ page, step }) => {
   const messages = new MessagesStub();
   const message = messages.receive('Office closed on the 25th.');
   const api = new ClientBooksApi({ messages });
 
-  await step('Open /messages/<id>: that message is shown beside the list', async () => {
+  await step('Open /messages/<id> as a mail sent before MUT-1715 links it: the profile opens with its conversation', async () => {
     await api.open(page, `/messages/${message.id}`);
-    await expect(page.getByTestId('client-message')).toContainText('Office closed on the 25th.');
-    await expect(page.getByTestId('client-message-row')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/p\/[^/?]+\?.*talks=/);
+  });
+
+  await step('Settings shows no From your accountant row', async () => {
+    await api.open(page, `/p/${OFFICE_A}/settings`);
+    await expect(page.getByRole('link', { name: /Notifications/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /From your accountant/ })).toHaveCount(0);
   });
 });
 

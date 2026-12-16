@@ -27,6 +27,10 @@ import { DeskActivating } from './DeskActivating';
 import { DeskBadge, ViaLinkBadge } from './DeskBadge';
 import { TrialBadge } from './DeskTrial';
 import { PartnerTab } from './PartnerTab';
+import { InvitesTab } from './InvitesTab';
+import { SendInviteDrawer } from './SendInviteDrawer';
+import { waitingCount } from './invitesRules';
+import { invitesOf, useAccountantRequestsOn, useDeskInvites } from '../../data/accountantRequestQueries';
 import { MessagesPage } from './messages/MessagesPage';
 import { SendFlow } from './messages/SendFlow';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
@@ -55,7 +59,7 @@ import { OfficeSetupDrawer } from './OfficeSetupDrawer';
 import { useManagerChoices } from '../../data/clientManagerQueries';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
-import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
+import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
@@ -112,6 +116,11 @@ export function ClientBooksPage() {
   const customersQuery = useAccountantCustomers();
   const customers = customersQuery.data;
   const approved = customers?.approved === true;
+  // MUT-2002 (MUT-1425 R2, wireframe B): the Invites tab for an accountant (or an approved one) while the server's switch is on.
+  const requestsOn = useAccountantRequestsOn();
+  const invitesAllowed = requestsOn && (approved || isAccountantRole(me));
+  const deskInvites = useDeskInvites(invitesAllowed);
+  const invitesWaiting = deskInvites.data ? waitingCount(invitesOf(deskInvites.data.pages)) : null;
   // MUT-783: each client's VAT period; null while the switch is off, and then the desk has no VAT column.
   const vatItems = useClientVatPeriods().data?.items;
   // The chips show only while some client has a period; a filter must never outlive them (an empty table with no way back).
@@ -152,11 +161,24 @@ export function ClientBooksPage() {
   const billing = useClientBilling(office !== null);
   const feesOn = office !== null && billing.query.data != null;
   const feesView = feesOn && search.view === 'fees';
+  const invitesView = invitesAllowed && search.view === 'invites';
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
     </Button>
   ) : null;
+  // MUT-2002: with requests on, Invite a client is the primary and Add client (the sit-together setup) sits beside it.
+  const headerAddButton = approved ? (
+    <Button type="button" variant={requestsOn ? 'secondary' : 'primary'} onClick={() => goTo({ newCustomer: true })}>
+      {t('hosted.desk.add')}
+    </Button>
+  ) : null;
+  const inviteButton =
+    approved && requestsOn ? (
+      <Button type="button" onClick={() => goTo(invitesView ? { view: 'invites', inviteClient: true } : { inviteClient: true })} data-testid="invite-client-button">
+        {t('hosted.invites.send')}
+      </Button>
+    ) : null;
 
   const clientsView = (
     <>
@@ -263,19 +285,24 @@ export function ClientBooksPage() {
             {t('hosted.office.setup.cta')}
           </Button>
         )}
-        {!partnerView && addButton}
+        {!partnerView && headerAddButton}
+        {!partnerView && inviteButton}
       </PageHeader>
       {settingUpOffice && <OfficeSetupDrawer owned={ownedBusinesses(me.profiles)} onClose={() => setSettingUpOffice(false)} />}
-      {(isPartner || feesOn) && (
+      {(isPartner || feesOn || invitesAllowed) && (
         <ClientBooksTabs
-          view={partnerView ? 'partner' : feesView ? 'fees' : 'clients'}
+          view={partnerView ? 'partner' : feesView ? 'fees' : invitesView ? 'invites' : 'clients'}
           partner={isPartner}
           fees={feesOn}
+          invites={invitesAllowed}
+          invitesWaiting={invitesWaiting}
           clients={books.data ? rows.length : null}
-          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'fees' })}
+          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : view === 'invites' ? { view: 'invites' } : { view: 'fees' })}
         />
       )}
-      {feesView && office ? (
+      {invitesView ? (
+        <InvitesTab approved={approved} openId={search.invite} onSend={() => goTo({ view: 'invites', inviteClient: true })} />
+      ) : feesView && office ? (
         <FeesTab
           officeProfileId={office.profileId}
           officeCurrency={me.profiles.find((p) => p.id === office.profileId)?.defaultCurrency ?? 'ILS'}
@@ -285,6 +312,7 @@ export function ClientBooksPage() {
           numbers={new Map(rows.flatMap((row) => (row.client ? [[row.client.profileId, row.client.clientNumber ?? null] as const] : [])))}
         />
       ) : partnerView ? <PartnerTab /> : clientsView}
+      {search.inviteClient && approved && requestsOn && <SendInviteDrawer onClose={() => goTo(invitesView ? { view: 'invites' } : {}, true)} />}
       {messagesOn && search.send && (
         <SendFlow
           tpl={search.tpl}
@@ -304,14 +332,18 @@ function ClientBooksTabs({
   view,
   partner,
   fees,
+  invites,
+  invitesWaiting,
   clients,
   onPick,
 }: {
-  view: 'clients' | 'partner' | 'fees';
+  view: 'clients' | 'partner' | 'fees' | 'invites';
   partner: boolean;
   fees: boolean;
+  invites: boolean;
+  invitesWaiting: number | null;
   clients: number | null;
-  onPick: (view: 'clients' | 'partner' | 'fees') => void;
+  onPick: (view: 'clients' | 'partner' | 'fees' | 'invites') => void;
 }) {
   const { t } = useLanguage();
   return (
@@ -320,6 +352,12 @@ function ClientBooksTabs({
         {t('hosted.clientBooks.tabs.clients')}
         {clients !== null && <span className="hp-tab-count"> · {clients}</span>}
       </button>
+      {invites && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'invites'} onClick={() => onPick('invites')} data-testid="invites-tab-button">
+          {t('hosted.invites.tab')}
+          {invitesWaiting !== null && <span className="hp-tab-count"> · {invitesWaiting}</span>}
+        </button>
+      )}
       {fees && (
         <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'fees'} onClick={() => onPick('fees')} data-testid="fees-tab-button">
           {t('hosted.fees.title')}
@@ -781,6 +819,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                 return (
                   <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} search={{ view: 'payroll', month: payslips.month } as never} className="hp-desk-payslips" data-complete={count.done >= count.of || undefined}>
                     {t('hosted.employees.payroll.count', { n: String(count.done), total: String(count.of) })}
+                    {paidCount(payslips.by.get(row.client.profileId)) > 0 && ` · ${t('hosted.desk.paidCount', { n: String(paidCount(payslips.by.get(row.client.profileId))) })}`}
                   </Link>
                 );
               },

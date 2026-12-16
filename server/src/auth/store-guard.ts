@@ -270,6 +270,8 @@ export const STORE_ACCESS: StoreAccess = {
     markRead: 'sessionOnly',
     readsOf: 'sessionOnly',
     unreadByProfile: 'read',
+    // MUT-2043: the business Home's Accountant section; the route reads it for the profile's own owner only.
+    unreadThreadsOf: 'read',
     accountantMessagesOf: 'sessionOnly',
     getConversationMessage: 'sessionOnly',
     accountantConversationLog: 'sessionOnly',
@@ -381,6 +383,10 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
+  // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read' },
+  // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
+  notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
   projects: {
     create: { write: 'projects' },
@@ -517,6 +523,8 @@ export const STORE_ACCESS: StoreAccess = {
     waiveNeedsReceiptMonth: { write: 'expenses' },
     unwaiveReceipts: { write: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
+    // MUT-574 phase 2 (ADR-629): the last allocation check, written by the check of a saved expense.
+    recordAllocationCheck: { write: 'expenses' },
     // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
     setPaidWith: { write: 'expenses' },
     // MUT-1472: "As last time", a read of the vendor's newest payment answer.
@@ -603,6 +611,8 @@ export const STORE_ACCESS: StoreAccess = {
     listReadyByExpenseIds: { read: 'expenses' },
     // MUT-1664: the receipt each list row shows.
     firstReadyByExpenseIds: { read: 'expenses' },
+    kindsOf: { read: 'expenses' },
+    billKindsOfExpenses: { read: 'expenses' },
     // MUT-255: the receipts library.
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },
@@ -716,6 +726,8 @@ export const STORE_ACCESS: StoreAccess = {
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
+    quoteRows: { read: 'issuing' },
+    fromQuoteOf: { read: 'issuing' },
     // MUT-1641: the list's chip counts and a document's log.
     counts: { read: 'issuing' },
     months: { read: 'issuing' },
@@ -753,6 +765,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
+    linkedDocuments: 'read',
+    paidByOf: { read: 'issuing' },
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
     inRangePage: { read: 'issuing' },
@@ -944,6 +958,10 @@ export const STORE_ACCESS: StoreAccess = {
     findActiveViaOffice: 'sessionOnly',
     listForOffice: 'sessionOnly',
     officeMembershipOf: 'sessionOnly',
+    // MUT-2001: the accountant's own invites by their verified address, read and declined on the desk.
+    listInvitesToEmail: 'sessionOnly',
+    findInviteTo: 'sessionOnly',
+    declineInvite: 'sessionOnly',
   },
   /**
    * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
@@ -1031,6 +1049,19 @@ export const STORE_ACCESS: StoreAccess = {
     restore: 'sessionOnly',
     remove: 'sessionOnly',
   },
+  // MUT-2001 (ADR-626): an accountant's requests from their session (each call keyed by their id), and the person's
+  // answers from theirs (keyed by their id and verified address). Anonymising at closure runs beneath the guard.
+  accountantRequests: {
+    create: 'sessionOnly',
+    getForAccountant: 'sessionOnly',
+    listForAccountant: 'sessionOnly',
+    cancel: 'sessionOnly',
+    resend: 'sessionOnly',
+    listPendingForTarget: 'sessionOnly',
+    accept: 'sessionOnly',
+    decline: 'sessionOnly',
+    anonymiseForTarget: 'operator',
+  },
   // MUT-980 (epic MUT-977): an accountant's own templates, from their session on the /v1/clients routes; each call carries
   // the caller's own id, so someone else's template reads as not found.
   accountantMessageTemplates: {
@@ -1044,8 +1075,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-981 (epic MUT-977): accountant messages. The accountant's sends and the client's own messages and mutes go through
   // their own session, each call keyed by the caller's id (someone else's reads as not found). The dispatcher (a job)
-  // and the retention prune run on the store beneath the guard. GET /v1/me reads the unread count for any principal
-  // that may read /v1/me, keyed by the person's own id.
+  // and the retention prune run on the store beneath the guard. MUT-1715: GET /v1/me's unread count reads the threads.
   accountantMessages: {
     createSend: 'sessionOnly',
     getSend: 'sessionOnly',
@@ -1054,31 +1084,23 @@ export const STORE_ACCESS: StoreAccess = {
     cancel: 'sessionOnly',
     cadenceOf: 'sessionOnly',
     pendingOf: 'sessionOnly',
-    createTest: 'sessionOnly',
+    recordTest: 'sessionOnly',
     claimDue: 'operator',
     materialize: 'operator',
     claimDeliveries: 'operator',
     finishDelivery: 'operator',
     retry: 'sessionOnly',
-    listReceived: 'sessionOnly',
-    getReceived: 'sessionOnly',
-    markRead: 'sessionOnly',
-    unreadCount: 'read',
     listMutes: 'sessionOnly',
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
     pendingPushTimes: 'sessionOnly',
     prune: 'operator',
-    // MUT-1711: the move onto threads is the dispatcher's (a job); a thread write records its deliveries and reads blocks
-    // on the writer's own session; the old client routes read through the same session.
-    toThreads: 'operator',
+    // MUT-1711: a thread write records its deliveries and reads blocks on the writer's own session; the old client routes
+    // map an old id through the same session (MUT-1715).
     recordDeliveries: 'sessionOnly',
     coveredNotices: 'sessionOnly',
     blockedAmong: 'sessionOnly',
     setBlock: 'sessionOnly',
-    markReadUpTo: 'sessionOnly',
-    // /v1/me's unread count reads the accountant's own tests for any principal that may read /v1/me (keyed by their id).
-    listOwnTests: 'read',
     threadMessageIdOf: 'sessionOnly',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
@@ -1120,6 +1142,10 @@ export const STORE_ACCESS: StoreAccess = {
     listLivePayslips: 'sessionOnly',
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
+    // MUT-1575 (ADR-628): the payslip-to-salary-expense link, its candidates and Books check R16's read.
+    linkPayslipExpense: 'sessionOnly',
+    salaryCandidates: 'sessionOnly',
+    salariesWithoutPayslip: 'sessionOnly',
     employeesByIdDigest: 'sessionOnly',
     // MUT-1147: the retention sweep is a job on the store beneath the guard (no person), refused under every guard.
     listPurgeable: 'operator',

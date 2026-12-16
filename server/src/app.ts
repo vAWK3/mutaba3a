@@ -55,6 +55,8 @@ import type { Form101SignerKind } from './payroll/form101/signer.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
+import { NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, notificationRoutes } from './routes/notifications.js';
+import { PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, profileHomeRoutes } from './routes/profile-home.js';
 import { PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, promptRoutes } from './routes/prompts.js';
 import { ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, meReminderRoutes } from './routes/me-reminders.js';
 import type { ReminderServerSettings } from './reminders/settings.js';
@@ -106,6 +108,8 @@ import { loggedMcpTelemetry } from './mcp/telemetry.js';
 import { NOOP_REPORTER, type ErrorReporter } from './observability/reporter.js';
 import { SENTRY_INGEST_ORIGIN } from './observability/sentry-ingest.js';
 import { limiterFor, type RateLimiter } from './rate-limit.js';
+import { FileSourceRegistry, MTB3A_SOURCE, mtb3aDocumentsSource } from './support/file-sources.js';
+import { THREAD_FILE_SOURCE_PER_MINUTE } from './support/thread-files.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
@@ -192,6 +196,8 @@ import { TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, twoFactorRoutes } from './r
 import { TwoFactorFlow } from './auth/two-factor-flow.js';
 import { TwoFactorKeys } from './auth/two-factor.js';
 import { ACCOUNTANT_ENDPOINTS, ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, accountantRoutes } from './routes/accountants.js';
+import { ACCOUNTANT_REQUEST_ENDPOINTS, ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, accountantRequestKit } from './routes/accountant-requests.js';
+import { writeRequestNote } from './support/request-note.js';
 import { OWNER_INVITE_ENDPOINTS, OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ownerInviteRoutes } from './routes/owner-invites.js';
 import { OWNER_INVITE_POLICY } from './co-owner-invites.js';
 import { ACCOUNTANT_CUSTOMER_ENDPOINTS, ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, accountantCustomerRoutes, type AccountantTrialConfig } from './routes/accountant-customers.js';
@@ -221,7 +227,7 @@ import { agreementRoutes } from './routes/agreements.js';
 import { contingencyRoutes } from './routes/contingency.js';
 import { feeProposalRoutes } from './routes/fee-proposals.js';
 import { installmentRoutes } from './routes/installments.js';
-import { operationRoutes } from './routes/operations.js';
+import { OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, operationRoutes } from './routes/operations.js';
 import { PORTAL_ROUTES, type PortalRouteDependencies } from './routes/portal-routes.js';
 import { billRoutes } from './routes/bills.js';
 import { vatSummaryRoutes } from './routes/vat-summary.js';
@@ -555,13 +561,6 @@ export interface AppDependencies {
   /** MUT-980/981 (ACCOUNTANT_MESSAGES): accountant message templates, preview, sending, the client's messages and the dispatch job. Absent or false = every route answers 404. */
   accountantMessages?: boolean;
   /**
-   * MUT-1711 (ACCOUNTANT_THREADS, ADR-508): accountant-client conversations on the support thread model. On (with
-   * ACCOUNTANT_MESSAGES): the thread routes answer, /v1/me names `accountant_threads`, each send also lands in the client's
-   * thread, and the old client routes (/v1/me/accountant-messages*) answer from the threads in the same shape. Absent or
-   * false = every thread route answers 404 before auth and everything is exactly as before.
-   */
-  accountantThreads?: boolean;
-  /**
    * MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and numbering ranges are read and matched by
    * their office (their Business profile). Off or absent = by the accountant, exactly as before; both keys are written.
    */
@@ -571,6 +570,10 @@ export interface AppDependencies {
    * amends in the client's books through the profile routes. Off or absent = an accountant only reads, exactly as before.
    */
   accountantWrite?: boolean;
+  /** MUT-2001 (ACCOUNTANT_REQUESTS, ADR-626): accountant client requests and the desk's Invites list. Absent = off. */
+  accountantRequests?: boolean;
+  /** MUT-2001: an accepted request's note opens the pair's conversation (with the conversations on). Default on. */
+  accountantRequestNoteToThread?: boolean;
   /**
    * MUT-992 (PAYROLL, ADR-395, ADR-396): employees and their documents. Absent = off: every payroll route answers 404
    * before authentication and /v1/me never names `payroll` (the server deploys dark). `vault` seals ID numbers
@@ -660,6 +663,10 @@ export interface AppDependencies {
   taxDetailsRequired?: boolean;
   /** MUT-1988 (SECTION_TOOLS, ADR-562): `section_tools` in /v1/me features. Absent = off. */
   sectionTools?: boolean;
+  /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in /v1/me features. Absent = off. */
+  businessTerms?: boolean;
+  /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and the Home payload route. Absent = off. */
+  businessHome?: boolean;
   /**
    * MUT-1962 (ONE_BUSINESS_IDENTITY, ADR-554): Business details own the legal name, type, printed number and address;
    * the issuer details hold the server's copy. Absent = off. Inert without `clientIdentity`.
@@ -677,6 +684,8 @@ export interface AppDependencies {
    * `/v1/supplier-credits*` answer 404 before authentication, /v1/me never names `supplier_credits`.
    */
   supplierCredits?: boolean;
+  /** MUT-1975 (QUOTES, ADR-627): quotes. Absent = off: issuing or converting one is 422 FEATURE_OFF, /v1/me never names `quotes`. */
+  quotes?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document. Absent = off: one line only, /v1/me never names `payment_lines`. */
@@ -795,7 +804,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -883,7 +892,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.440.0-mut1647';
+export const API_VERSION = '1.456.0-mut1647';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -906,9 +915,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
   // MUT-1711 (ADR-508): conversations ride the accountant messages' deliveries, so they need both switches.
-  const accountantThreadsOn = Boolean(deps.accountantThreads && deps.accountantMessages);
+  // MUT-1711 (ADR-508), MUT-1715: accountant-client conversations are on whenever accountant messages are (ACCOUNTANT_THREADS
+  // is read nowhere; its Terraform variable goes with MUT-1997): the thread routes answer, /v1/me names `accountant_threads`,
+  // a send writes only to the threads, and the old client routes answer from them.
+  const accountantThreadsOn = Boolean(deps.accountantMessages);
   const threadEvents = loggedThreadEvents(deps.logger);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
+  const accountantRequestsOn = Boolean(deps.accountantRequests && accountantAccess);
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, businessHome: deps.businessHome ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -1040,11 +1053,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1098 (ADR-387): co-owner invites (OWNER_INVITES).
     { endpoints: OWNER_INVITE_ENDPOINTS, on: deps.ownerInvites ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_CUSTOMER_ENDPOINTS, on: deps.accountantProvisioning ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-2001 (ADR-626): accountant client requests (ACCOUNTANT_REQUESTS, and only with accountant access).
+    { endpoints: ACCOUNTANT_REQUEST_ENDPOINTS, on: accountantRequestsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: VAT_PERIOD_ENDPOINTS, on: deps.vatPeriodReminders ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_MESSAGE_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-981: sending, the client's messages and mutes, and the mail's mute doors (the dispatch job checks the flag itself).
     { endpoints: ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-1711 (ADR-508): accountant-client conversations (ACCOUNTANT_THREADS, and only with ACCOUNTANT_MESSAGES).
+    // MUT-1711 (ADR-508): accountant-client conversations (with ACCOUNTANT_MESSAGES, MUT-1715).
     { endpoints: ACCOUNTANT_THREAD_ENDPOINTS, on: accountantThreadsOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS, ...PEOPLE_ENDPOINTS, ...PEOPLE_PARTNER_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
@@ -1258,13 +1273,31 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       trialEvents,
     }),
   );
-  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null }));
+  // MUT-2001 (ADR-626): accountant client requests; Add client's existing-address branch sends one (Basel 2026-12-15, A).
+  const accountantRequestsKit = accountantRequestKit({
+    store,
+    baseStore: deps.store,
+    settings: sessions,
+    mailer,
+    logger: deps.logger,
+    eventPush,
+    maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT,
+    clientLinker,
+    ...(accountantThreadsOn && (deps.accountantRequestNoteToThread ?? true)
+      ? {
+          noteToThread: (input) =>
+            writeRequestNote({ store: deps.store, resolver: { store: deps.store, accountantPlan, pushEnabled: (deps.push ?? DISABLED_PUSH).enabled }, limiters: threadLimiters, events: threadEvents, logger: deps.logger }, { ...input, dispatchSoon: dispatchThreadsSoon }),
+        }
+      : {}),
+  });
+  app.route('/', accountantRequestsKit.routes);
+  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null, ...(accountantRequestsOn ? { requestSender: accountantRequestsKit.send } : {}) }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-1952 (ADR-560): the accountant decides on an issue the Tax Authority holds; the Tax Authority's token is read and refreshed beneath the guard.
   const threadLimiters = { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) };
   const dispatchThreadsSoon = (now: Date) =>
-    void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threads: accountantThreadsOn, threadEvents, now }).catch((err) =>
+    void runDispatch({ store: deps.store, push: deps.push ?? DISABLED_PUSH, mailer, logger: deps.logger, origin: sessions.portalOrigin ?? '', pepper: sessions.pepper, ...(accountantPlan ? { accountantPlan } : {}), threadEvents, now }).catch((err) =>
       deps.logger.error({ err, event: 'accountant_message_dispatch_failed' }, 'accountant message dispatch failed'),
     );
   app.route(
@@ -1293,11 +1326,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       ipLimiter: signInIpLimiter,
       enabled: deps.accountantMessages ?? false,
-      threads: accountantThreadsOn,
       threadEvents,
     }),
   );
-  // MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations; dark unless ACCOUNTANT_THREADS (and ACCOUNTANT_MESSAGES).
+  // MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations; dark unless ACCOUNTANT_MESSAGES (MUT-1715).
   app.route(
     '/',
     threadRoutes({
@@ -1312,10 +1344,16 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       storage: deps.attachments ?? null,
       urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
       scanning: scanOn,
+      sources: new FileSourceRegistry([mtb3aDocumentsSource(deps.store)], MTB3A_SOURCE),
+      sourceLimiter: limiterFor('threadFileSource', THREAD_FILE_SOURCE_PER_MINUTE),
     }),
   );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
+  // MUT-2043 (ADR-630): the phone's business Home (BUSINESS_HOME; the route answers 404 while it is off).
+  app.route('/', profileHomeRoutes({ store }));
+  // MUT-2083 (ADR-631): the bell's list and read mark (BUSINESS_HOME; 404 while it is off).
+  app.route('/', notificationRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, vatDetailed: deps.vatDetailedReport ?? false, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null, moments: momentSettings, momentSwitches }));
   // MUT-1224 (ADR-441, ADR-442): the moments arbiter, ledger and push plan.
@@ -1380,7 +1418,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', incomeWithoutDocumentRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll?.form101 ? { payroll: deps.store.payroll, form101: deps.store.form101 } : null }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger, threads: accountantThreadsOn }));
@@ -1490,7 +1528,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
   const booksCheckBatch: BooksCheckBatchDeps | null =
     deps.booksCheck && booksCheckDispatcher
-      ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll?.form101 ? { payroll: deps.store.payroll, form101: deps.store.form101 } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const chequeStorage = deps.attachments;
@@ -2146,7 +2184,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         '',
         'Writability (MUT-39): a session may read a hosted profile\'s ledger but not write it. A session calling an operation that writes customers, projects, agreements, payments or attachments gets 403 READ_ONLY_PROFILE with details { domain, writerOfRecord } (writerOfRecord is MALAFAT when the profile\'s Malafat integration is connected, otherwise null); other operations it may not use answer 403 PRINCIPAL_NOT_ACCEPTED.',
         '',
-        'Firm roles (MUT-305, ADR-099): on a profile with firm features on, or whose members Malafat syncs, the member\'s role (GET /v1/me `role`) narrows every session domain (firm-books.md §4.2), and GET /v1/me `access` reports the result. A SUBMITTER records expenses and receipts and reads, edits and deletes only their own (another person\'s answers 404, and lists, totals and GET /v1/entries hold only theirs); reads customers and projects; and has no payments, Owed, summaries, conversions, attachments, issuing or members. A BOOKKEEPER does everything an OWNER does, issuing documents and taking the records file included; only the OWNER will manage members. A SUBMITTER can\'t take the records file. Something the role takes away answers 403 ROLE_NOT_PERMITTED with details { domain, role } or { action, role }; a refusal the profile itself makes keeps READ_ONLY_PROFILE. Elsewhere roles change nothing. The operator sets a role with PUT /admin/v1/organizations/{organizationId}/members/{userId}/role.',
+        'Firm roles (MUT-305, ADR-099): on a profile with firm features on, or whose members Malafat syncs, the member\'s role (GET /v1/me `role`) narrows every session domain (firm-books.md §4.2), and GET /v1/me `access` reports the result. A SUBMITTER records expenses and receipts and reads, edits and deletes only their own (another person\'s answers 404, and lists, totals and GET /v1/entries hold only theirs); reads customers and projects; and has no payments, Owed, summaries, conversions, attachments, issuing or members. A BOOKKEEPER does everything an OWNER does, issuing documents and taking the records file included; only the OWNER will manage members. A SUBMITTER can\'t take the records file. Something the role takes away answers 403 ROLE_NOT_PERMITTED with details { domain, role } or { action, role }; a refusal the profile itself makes keeps READ_ONLY_PROFILE. Elsewhere roles change nothing. The operator sets a role with PUT /admin/v1/organizations/{organizationId}/members/{userId}/role. On a profile with no writer of record, a session writes customers and projects (create, change, archive, unarchive, delete) only as one of its owners or a member whose role is OWNER or BOOKKEEPER; any other member gets 403 ROLE_NOT_PERMITTED with details { reason: FIRM_ROLE, domain, role } (MUT-870).',
         '',
         'Expenses (MUT-42) are a hosted profile\'s own record, written by the signed-in person: /v1/expenses*, /v1/expense-categories* and /v1/summaries/expenses accept sessions only, never an API key, and nothing about them appears in any operation an API key can call (audit and operations included). Each expense keeps its original amount and currency; summaries are per currency. Receipts use the attachments bucket and signed-URL lifetime. The expenses:read / expenses:write scopes are session-only and cannot be issued to a key.',
         '',

@@ -65,6 +65,12 @@ const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/owner-invites/accept',
   '/v1/owner-invites/decline',
   '/v1/owner-invites/signup',
+  // MUT-2001 (ADR-626), deliberately: an accountant accepts or declines on the desk an owner's invite addressed to their own
+  // verified email (the same rules as /v1/accountant-invites/accept, with a session and no token). It creates no account.
+  '/v1/clients/invites/:grantId/accept',
+  '/v1/clients/invites/{grantId}/accept',
+  '/v1/clients/invites/:grantId/decline',
+  '/v1/clients/invites/{grantId}/decline',
   // MUT-1240: the signed-out Ask opens a support thread with an address; it creates no account.
   '/v1/support/public',
   // MUT-834: a handover request names an existing co-owner; it creates no account.

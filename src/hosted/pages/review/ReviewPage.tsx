@@ -10,6 +10,7 @@ import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
+import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
@@ -50,6 +51,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
   const list = useReview(profile.id, view);
   const counts = useReviewCounts(profile.id, true);
   const confirm = useConfirmItems(profile.id);
+  const checkAfterApprove = useCheckAfterApprove(profile);
   const route = useRouteItem(profile.id);
   const file = useFileEntry(profile.id);
   const setKind = useSetDocumentKind(profile.id);
@@ -91,6 +93,8 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
     confirm.mutate(rows, {
       onSuccess: (done) => {
         settle(done.results);
+        // MUT-574: a confirmed expense is checked with the Tax Authority after the fact (the answer never gates the confirm).
+        for (const result of done.results) if (result.status === 'confirmed' && result.entry?.kind === 'EXPENSE') checkAfterApprove(result.entry.id);
         if (opening && done.results.find((r) => r.id === open)?.status === 'confirmed') setOpen(next?.id);
         for (const row of rows) {
           const result = done.results.find((r) => r.id === row.id);

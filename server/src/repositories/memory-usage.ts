@@ -37,7 +37,7 @@ export class MemoryUsage implements UsageRepository {
   recordNow(event: UsageEventInput, cap: number | null, weekCap: number | null = null): UsageRecordResult {
     const eventKey = `${event.kind}:${event.entityKey}`;
     if (this.events.has(eventKey)) return { kind: 'duplicate' };
-    const meter = meterOf(event.kind);
+    const meter = meterOf(event.kind, event.detail);
     const counterKey = meter ? `${event.subjectKey}:${event.month}:${meter}` : null;
     const current = counterKey ? this.counters.get(counterKey) : undefined;
     const used = current?.count ?? 0;
@@ -62,7 +62,7 @@ export class MemoryUsage implements UsageRepository {
     const fresh = events.filter((e, i) => !this.events.has(`${e.kind}:${e.entityKey}`) && events.findIndex((o) => o.kind === e.kind && o.entityKey === e.entityKey) === i);
     const first = fresh[0];
     if (!first) return { kind: 'recorded', added: 0, count: null };
-    const meter = meterOf(first.kind);
+    const meter = meterOf(first.kind, first.detail);
     const counterKey = meter ? `${first.subjectKey}:${first.month}:${meter}` : null;
     const used = counterKey ? (this.counters.get(counterKey)?.count ?? 0) : 0;
     if (meter && cap !== null && used + fresh.length > cap) return { kind: 'cap_reached', used, cap };
@@ -151,6 +151,8 @@ export class MemoryUsage implements UsageRepository {
     const groups = new Map<string, { organizationId: string | null; month: string; kind: UsageEventInput['kind']; events: number }>();
     for (const e of this.events.values()) {
       if (e.subjectKey !== subjectKey || !months.includes(e.month)) continue;
+      // MUT-1975: a quote is never in the documents a profile used.
+      if (e.kind === 'DOCUMENT_ISSUED' && e.detail === 'QUOTE') continue;
       const key = `${e.organizationId}:${e.month}:${e.kind}`;
       const g = groups.get(key) ?? { organizationId: e.organizationId, month: e.month, kind: e.kind, events: 0 };
       g.events += 1;

@@ -1,4 +1,5 @@
 import type { DeliveryState } from './delivery.js';
+import { countQuotes, matchesQuoteState, type QuoteCounts, type QuoteStateFilter, type QuoteStatus } from './quote.js';
 import type { Settlement } from './settlement.js';
 
 /**
@@ -24,11 +25,15 @@ export interface StatusRow {
   /** MUT-1635: what is still owed (searched as an amount); null where the document has none. */
   outstandingMinor?: bigint | null;
   delivery: DeliveryState;
+  /** MUT-1975: a quote's status (quote.ts); null or absent on every other type. */
+  quoteStatus?: QuoteStatus | null;
 }
 
 export interface StatusFilter {
   state?: IssuedStateFilter;
   notSent?: boolean;
+  /** MUT-1975: keeps only quotes in this status. */
+  quoteState?: QuoteStateFilter;
 }
 
 /** Chip counts: numbers only, never money (ADR-004). `notSent` is null while sending is off. */
@@ -39,6 +44,8 @@ export interface IssuedDocumentCounts {
   paid: number;
   cancelled: number;
   notSent: number | null;
+  /** MUT-1975: quotes by status, under the same filters (and Not sent). */
+  quotes: QuoteCounts;
 }
 
 /** MUT-1700: one month of the documents list's month menu: `YYYY-MM` of the document date, and how many documents it holds. */
@@ -71,6 +78,7 @@ function matchesState(row: StatusRow, state: IssuedStateFilter): boolean {
 
 export function matchesStatus(row: StatusRow, filter: StatusFilter): boolean {
   if (filter.notSent && row.delivery !== 'NOT_SENT') return false;
+  if (filter.quoteState && !(row.quoteStatus && matchesQuoteState({ status: row.quoteStatus }, filter.quoteState))) return false;
   return !filter.state || matchesState(row, filter.state);
 }
 
@@ -85,5 +93,6 @@ export function countStates(rows: readonly StatusRow[], options: { notSent?: boo
     paid: count('paid'),
     cancelled: count('cancelled'),
     notSent: options.withNotSent ? kept.filter((r) => r.delivery === 'NOT_SENT').length : null,
+    quotes: countQuotes(kept.map((r) => r.quoteStatus)),
   };
 }

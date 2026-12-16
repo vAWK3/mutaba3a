@@ -93,3 +93,13 @@ describe('MUT-662: payment request ledger rows', () => {
     expect(postsNewOwed(issue({ docType: 'TAX_INVOICE_RECEIPT' }))).toBe(true);
   });
 });
+
+describe('MUT-1975: a quote posts nothing', () => {
+  const composed = { lines: [], subtotalMinor: 340_000n, discountMinor: 0n, netMinor: 340_000n, vatRateBasisPoints: 1800, vatMinor: 61_200n, grossMinor: 401_200n, pricesIncludeVat: false };
+  const quote = { docType: 'QUOTE', customerId: 'c1', currency: 'ILS', composed, titlePrefix: 'הצעת מחיר', documentDate: '2026-12-14', dueDate: null, payment: null, appliesToDocumentId: null, fromEntry: null } as unknown as IssueDocumentInput;
+
+  it('no Owed, no Received, no credit', () => {
+    expect(ledgerPlan(quote, 7)).toEqual({ receivable: null, payments: [], credit: null });
+    expect(postsNewOwed(quote)).toBe(false);
+  });
+});

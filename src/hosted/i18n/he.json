@@ -112,6 +112,47 @@
       "customer": "לקוח",
       "chip": "נמחק"
     },
+    "incomeDocuments": {
+      "label": "מסמכי הכנסה",
+      "table": "מסמכים",
+      "filter": {
+        "label": "המסמכים המוצגים",
+        "all": "הכל"
+      },
+      "columns": {
+        "state": "מצב"
+      },
+      "left": "נותרו {amount} · מתוך {gross}",
+      "empty": {
+        "toCollect": "אין מה לגבות",
+        "all": "אין הכנסות עדיין"
+      }
+    },
+    "expenseDocuments": {
+      "label": "מסמכי הוצאות",
+      "filter": {
+        "label": "המסמכים המוצגים",
+        "all": "הכל"
+      },
+      "columns": {
+        "document": "מסמך",
+        "supplier": "ספק",
+        "date": "תאריך",
+        "due": "לתשלום עד",
+        "state": "מצב",
+        "deductibleVat": "מע״מ לקיזוז",
+        "amount": "סכום"
+      },
+      "kindUnknown": "מסמך",
+      "left": "נותרו {amount} · מתוך {gross}",
+      "toPay": "לתשלום",
+      "overdue": "באיחור",
+      "empty": {
+        "toPay": "אין מה לשלם",
+        "all": "אין הוצאות עדיין"
+      },
+      "table": "מסמכי ספקים"
+    },
     "documentFirst": {
       "withoutReceipt": "ללא קבלה",
       "withoutDocument": "ללא מסמך",
@@ -627,7 +668,7 @@
         "default": "ברירת המחדל של הפרופיל ({choice})",
         "choices": {
           "TAX_INVOICE_FIRST": "קודם חשבונית מס",
-          "PAYMENT_REQUEST_FIRST": "קודם דרישת תשלום",
+          "PAYMENT_REQUEST_FIRST": "קודם חשבונית עסקה",
           "ON_PAYMENT": "בעת התשלום",
           "NO_DOCUMENT": "ללא מסמך"
         },
@@ -635,8 +676,8 @@
         "saved": "נשמר",
         "due": {
           "TAX_INVOICE_FIRST": "חשבונית מס כשמתחייב סכום, ואחר כך קבלה לכל תשלום.",
-          "PAYMENT_REQUEST_FIRST": "דרישת תשלום כשמתחייב סכום, ואחר כך חשבונית מס קבלה לכל תשלום.",
-          "ON_PAYMENT": "חשבונית מס קבלה לכל תשלום, כולל תשלומים חלקיים.",
+          "PAYMENT_REQUEST_FIRST": "חשבונית עסקה כשמתחייב סכום, ואחר כך חשבונית מס/קבלה לכל תשלום.",
+          "ON_PAYMENT": "חשבונית מס/קבלה לכל תשלום, כולל תשלומים חלקיים.",
           "NO_DOCUMENT": "כלום."
         }
       },
@@ -652,7 +693,7 @@
           "OPEN": "לא שולם",
           "PARTLY_PAID": "שולם חלקית",
           "PAID": "שולם",
-          "CANCELLED": "בוטל בחשבונית זיכוי"
+          "CANCELLED": "בוטל בחשבונית מס זיכוי"
         }
       }
     },
@@ -690,57 +731,57 @@
         "incomeOrExpense": "הכנסה או הוצאה?",
         "income": "הכנסה",
         "expense": "הוצאה",
-        "drawerTitle": "אישור הצ'ק",
+        "drawerTitle": "אישור השיק",
         "handedOn": "תאריך קבלה",
         "client": "לקוח",
-        "confirmed": "הצ'ק {number} נרשם",
+        "confirmed": "השיק {number} נרשם",
         "dismissed": "הוסר",
         "filedOut": "הועבר להוצאות",
         "resolved": "כבר טופל · רעננו"
       },
-      "cheque": "צ'ק",
-      "drop": "גררו לכאן את תמונות הצ'קים",
+      "cheque": "שיק",
+      "drop": "גררו לכאן את תמונות השיקים",
       "upload": "העלאה",
-      "input": "תמונות צ'קים",
+      "input": "תמונות שיקים",
       "forward": "או שלחו אל {address}",
       "typeIt": "הקלדה",
-      "addCheque": "הוספת צ'ק",
+      "addCheque": "הוספת שיק",
       "reading": {
-        "one": "קוראים צ'ק אחד",
-        "two": "קוראים שני צ'קים",
-        "other": "קוראים {count} צ'קים"
+        "one": "קוראים שיק אחד",
+        "two": "קוראים שני שיקים",
+        "other": "קוראים {count} שיקים"
       },
       "readFailed": "לא הצלחנו לקרוא · הקלידו את השדות",
-      "own": "הצ'ק שלך · {account}",
+      "own": "השיק שלך · {account}",
       "recordAsPayment": "לרשום כתשלום",
       "whatPays": "על מה התשלום?",
       "whatPaysBill": "חשבון {date} · נותר {amount}",
       "whatPaysExpense": "הוצאה",
       "itsReceived": "התקבל אצלי",
       "newCustomer": "לקוח חדש: {name}",
-      "next": "+ צ'ק נוסף",
-      "remove": "הסרת צ'ק {number}",
+      "next": "+ שיק נוסף",
+      "remove": "הסרת שיק {number}",
       "removeShort": "הסרה",
       "details": "פרטים",
       "checkThis": "לבדוק",
       "issueOne": {
         "one": "הפקת קבלה",
-        "two": "הפקת קבלה אחת · שני צ'קים",
-        "other": "הפקת קבלה אחת · {count} צ'קים"
+        "two": "הפקת קבלה אחת · שני שיקים",
+        "other": "הפקת קבלה אחת · {count} שיקים"
       },
       "otherBank": "בנק אחר",
-      "bounced": "צ'ק חוזר",
-      "fromBounce": "צ'ק חוזר · {date}",
+      "bounced": "שיק חוזר",
+      "fromBounce": "שיק חוזר · {date}",
       "pays": "משלם את",
       "oldestOpen": "הישן ביותר",
       "fromPhoto": "מהתמונה",
-      "fromCheques": "מהצ'קים",
-      "photoAlt": "תמונת הצ'ק",
+      "fromCheques": "מהשיקים",
+      "photoAlt": "תמונת השיק",
       "duplicate": "כבר נרשם · {date}",
       "open": "פתיחה",
       "undo": "ביטול",
       "fields": {
-        "number": "מספר צ'ק",
+        "number": "מספר שיק",
         "bankCode": "בנק",
         "branch": "סניף",
         "account": "חשבון",
@@ -751,22 +792,22 @@
         "payeeName": "מוטב"
       },
       "errors": {
-        "number": "מספר הצ'ק הוא 1 עד 10 ספרות",
+        "number": "מספר השיק הוא 1 עד 10 ספרות",
         "bankCode": "קוד הבנק הוא 1 עד 3 ספרות",
         "branch": "הסניף הוא 1 עד 5 ספרות",
         "account": "החשבון הוא 1 עד 15 ספרות",
         "maturity": "תאריך הפירעון לא תקין",
         "name": "השם ארוך מדי",
-        "image": "תמונת הצ'ק לא נמצאה",
-        "method": "פרטי צ'ק שייכים לאמצעי התשלום צ'ק",
-        "required": "פרטי הצ'ק נדרשים",
-        "none": "הוסיפו את הצ'ק",
-        "fileType": "תמונת צ'ק היא JPEG או PNG",
-        "fileTooLarge": "תמונת צ'ק היא עד 10 MB",
+        "image": "תמונת השיק לא נמצאה",
+        "method": "פרטי שיק שייכים לאמצעי התשלום שיק",
+        "required": "פרטי השיק נדרשים",
+        "none": "הוסיפו את השיק",
+        "fileType": "תמונת שיק היא JPEG או PNG",
+        "fileTooLarge": "תמונת שיק היא עד 10 MB",
         "periodClosed": "החודש הזה סגור",
-        "sumMismatch": "סכום הצ'קים שונה מהסכום",
-        "exists": "לתשלום הזה כבר יש צ'ק",
-        "changed": "הצ'ק השתנה · רעננו",
+        "sumMismatch": "סכום השיקים שונה מהסכום",
+        "exists": "לתשלום הזה כבר יש שיק",
+        "changed": "השיק השתנה · רעננו",
         "owedPaid": "החוב כבר שולם",
         "network": "לא הצלחנו להגיע לשרת",
         "failed": "לא הצלחנו לשמור"
@@ -775,17 +816,17 @@
       "toClearCount": "ממתין לפירעון · {count}",
       "from": "מ{account}",
       "newAccount": "חשבון חדש · {account}",
-      "amountDiffers": "בצ'ק כתוב {amount}",
+      "amountDiffers": "בשיק כתוב {amount}",
       "useAmount": "להשתמש ב-{amount}",
-      "payeeDiffers": "על הצ'ק: {name}",
+      "payeeDiffers": "על השיק: {name}",
       "notCheque": "נראה כמו קבלה",
       "useAsReceipt": "לצרף כקבלה",
       "dueOn": "לפירעון {date}",
       "postDated": "דחוי",
-      "returnedTag": "צ'ק חזר · {date}",
-      "addDetails": "הוספת פרטי צ'ק",
+      "returnedTag": "שיק חזר · {date}",
+      "addDetails": "הוספת פרטי שיק",
       "saveDetails": "שמירה",
-      "empty": "אין צ'קים לפירעון.",
+      "empty": "אין שיקים לפירעון.",
       "group": {
         "due": "לפירעון · באיחור",
         "later": "בהמשך"
@@ -814,17 +855,17 @@
         "return": "חזר"
       },
       "toast": {
-        "deposit": "הצ'ק {number} הופקד",
-        "clear": "הצ'ק נפרע",
-        "bounce": "הצ'ק חזר · {amount} חוב שוב",
-        "return": "הצ'ק חזר · החשבון פתוח שוב · {amount}",
-        "returnExpense": "הצ'ק חזר · נוצר חשבון · לתשלום {date}"
+        "deposit": "השיק {number} הופקד",
+        "clear": "השיק נפרע",
+        "bounce": "השיק חזר · {amount} חוב שוב",
+        "return": "השיק חזר · החשבון פתוח שוב · {amount}",
+        "returnExpense": "השיק חזר · נוצר חשבון · לתשלום {date}"
       },
       "saved": {
         "bundle": {
-          "one": "נרשם צ'ק",
-          "two": "נרשמו שני צ'קים",
-          "other": "נרשמו {count} צ'קים"
+          "one": "נרשם שיק",
+          "two": "נרשמו שני שיקים",
+          "other": "נרשמו {count} שיקים"
         }
       }
     },
@@ -1046,9 +1087,10 @@
       },
       "views": {
         "label": "תצוגות הוצאות",
+        "documents": "מסמכים",
         "review": "לבדיקה",
         "bills": "חשבונות",
-        "receipts": "קבלות",
+        "receipts": "מסמכים",
         "needs": "חסרה קבלה",
         "clear": "ממתין לפירעון"
       },
@@ -1108,6 +1150,8 @@
       "kind": "סוג",
       "kindReceived": "התקבל",
       "kindOwed": "חוב פתוח",
+      "vatIncluded": "כולל מע״מ",
+      "vatPreview": "{net} + {vat} מע״מ = {total}",
       "amount": "סכום",
       "amountPlaceholder": "0.00",
       "client": "לקוח",
@@ -1180,7 +1224,7 @@
       },
       "issue": {
         "RECEIPT": "הפקת קבלה לתשלום הזה",
-        "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס קבלה לתשלום הזה",
+        "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס/קבלה לתשלום הזה",
         "issued": "המסמך {number} הופק.",
         "held": "המסמך טרם הופק. הוא ממתין ב«להפקה».",
         "failed": "לא ניתן היה להפיק את המסמך, לכן הוא ממתין ב«להפקה».",
@@ -1235,7 +1279,7 @@
       "issueDocs": "הפקת מסמכים",
       "doc": {
         "issued": "{type} {number}",
-        "none": "אין מסמך",
+        "none": "ללא מסמך",
         "held": "ממתין ב«להפקה»"
       },
       "stale": {
@@ -1439,7 +1483,10 @@
         }
       },
       "shared": "משותף עם {names}",
-      "billTermDays": "חשבונות לתשלום אחרי (ימים)"
+      "billTermDays": "חשבונות לתשלום אחרי (ימים)",
+      "owedVat": "הסכום מוזן",
+      "owedVatBefore": "לפני מע״מ",
+      "owedVatIncluded": "כולל מע״מ"
     },
     "usage": {
       "toggle": "שיתוף נתוני שימוש"
@@ -1540,8 +1587,8 @@
     "groups": {
       "sectionsLabel": "דפי הוצאות",
       "tabExpenses": "הוצאות",
-      "tabReceipts": "קבלות",
-      "tabReceiptsCount": "קבלות · {count} לבדיקה",
+      "tabReceipts": "מסמכים",
+      "tabReceiptsCount": "מסמכים · {count} לבדיקה",
       "new": "קבוצה חדשה",
       "listLabel": "קבוצות הוצאות",
       "status": {
@@ -1719,7 +1766,7 @@
         "writtenoff": "נמחק ויש חשבונית מס",
         "billdue": "חשבונות שעבר מועדם",
         "paywith": "איך שולם?",
-        "cheque": "צ׳קים ללא תמונה",
+        "cheque": "שיקים ללא תמונה",
         "copy": "כפילויות",
         "profiles": "בשני פרופילים",
         "match": "קבלות להוצאות קיימות",
@@ -1744,10 +1791,11 @@
         "R7v": "ללא ספק",
         "R7vat": "מע״מ בקבלה בלבד",
         "R3": "אין הוצאה תואמת",
-        "R4": "אין קבלה",
+        "R4": "ללא קבלה",
         "same": "אותו סכום",
         "close": "סכום קרוב",
-        "R9": "סוג העסק לא הוגדר"
+        "R9": "סוג העסק לא הוגדר",
+        "R16": "ללא תלוש"
       },
       "act": {
         "R10": "מענה",
@@ -1764,7 +1812,8 @@
         "R7c": "בחירת קטגוריה",
         "R7v": "בחירת ספק",
         "R7vat": "הוספת מע״מ",
-        "R9": "הגדרה"
+        "R9": "הגדרה",
+        "R16": "הוספת תלוש"
       },
       "r8": {
         "here": "הפרופיל הזה",
@@ -1845,89 +1894,89 @@
       "kind": {
           "label": "סוג",
           "RECEIPT": "קבלה",
-          "BILL": "חשבון עסקה",
+          "BILL": "חשבונית עסקה",
           "TAX_INVOICE": "חשבונית מס",
-          "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+          "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
           "CARD_SLIP": "שובר אשראי",
-          "CREDIT_NOTE": "חשבונית זיכוי",
+          "CREDIT_NOTE": "חשבונית מס זיכוי",
           "OTHER": "אחר"
         },
-      "listLabel": "קבלות",
-      "upload": "העלאת קבלה",
+      "listLabel": "מסמכים",
+      "upload": "העלאת מסמך",
       "uploading": "מתבצעת העלאה…",
       "uploadingName": "מועלה {name}",
       "reading": "מתבצעת קריאה…",
       "status": {
         "to_review": "לבדיקה",
-        "filed": "נרשמה",
+        "filed": "נרשם",
         "all": "הכול"
       },
       "pdf": "PDF",
-      "received": "הועלתה {date}",
+      "received": "הועלה {date}",
       "open": "פתיחת {name}",
       "empty": {
         "to_review": {
           "title": "אין מה לבדוק"
         },
         "filed": {
-          "title": "אין עדיין קבלות שנרשמו"
+          "title": "אין עדיין מסמכים שנרשמו"
         },
         "all": {
-          "title": "אין עדיין קבלות",
-          "body": "שתפו קבלה מהטלפון, או העלו אותה כאן."
+          "title": "אין עדיין מסמכים",
+          "body": "שתפו מסמך מהטלפון, או העלו אותו כאן."
         }
       },
       "unavailable": {
-        "title": "קבלות אינן זמינות כאן"
+        "title": "מסמכים אינם זמינים כאן"
       },
       "uploaded": {
-        "one": "נוספה {count} קבלה ל«לבדיקה»",
-        "other": "נוספו {count} קבלות ל«לבדיקה»",
-        "two": "נוספו {count} קבלות ל«לבדיקה»"
+        "one": "נוסף {count} מסמך ל«לבדיקה»",
+        "other": "נוספו {count} מסמכים ל«לבדיקה»",
+        "two": "נוספו {count} מסמכים ל«לבדיקה»"
       },
       "errors": {
-        "invalidType": "{name}: קבלה חייבת להיות קובץ PDF, JPEG או PNG.",
+        "invalidType": "{name}: מסמך חייב להיות קובץ PDF, JPEG או PNG.",
         "empty": "{name}: הקובץ ריק.",
-        "tooLarge": "{name}: הגודל המרבי של קבלה הוא 10 MB.",
+        "tooLarge": "{name}: הגודל המרבי של מסמך הוא 10 MB.",
         "badName": "{name}: לא ניתן להשתמש בשם הקובץ הזה. שנו אותו (בלי לוכסנים, עד 200 תווים).",
         "tooManyPending": "יש יותר מדי העלאות שלא הושלמו. השלימו או הסירו אותן, ואז נסו שוב.",
         "rateLimited": "העלאות רבות בבת אחת. נסו שוב בעוד {seconds} שנ׳.",
-        "storage": "אחסון הקבלות אינו זמין כרגע. נסו שוב מאוחר יותר.",
-        "uploadFailed": "העלאת {name} נכשלה. נסו שוב.",
-        "notReady": "העלאת הקבלה טרם הושלמה, ולכן אי אפשר לרשום אותה עדיין. נסו שוב בעוד רגע.",
-        "previewFailed": "לא ניתן לטעון את הקבלה."
+        "storage": "אחסון המסמכים אינו זמין כרגע. נסו שוב מאוחר יותר.",
+        "uploadFailed": "העלאת {name} נכשל. נסו שוב.",
+        "notReady": "העלאת המסמך טרם הושלמה, ולכן אי אפשר לרשום אותו עדיין. נסו שוב בעוד רגע.",
+        "previewFailed": "לא ניתן לטעון את המסמך."
       },
       "review": {
-        "back": "קבלות",
-        "title": "בדיקת קבלה",
-        "filedTitle": "קבלה שנרשמה",
-        "fromReceipt": "מתוך הקבלה",
-        "fromReceiptUnsure": "מתוך הקבלה — בדקו אותה",
+        "back": "מסמכים",
+        "title": "בדיקת מסמך",
+        "filedTitle": "מסמך שנרשם",
+        "fromReceipt": "מתוך המסמך",
+        "fromReceiptUnsure": "מתוך המסמך — בדקו אותו",
         "dateNotRead": "התאריך לא נקרא",
-        "receiptSays": "הקבלה מציגה {currency} {amount}. בחרו את המטבע שלה.",
-        "receiptSaysCurrency": "הקבלה מציגה {currency}. בחרו את המטבע שלה.",
-        "pickCurrency": "בחרו את המטבע של הקבלה הזו",
-        "reading": "מתבצעת קריאה של הקבלה…",
+        "receiptSays": "המסמך מציג {currency} {amount}. בחרו את המטבע שלו.",
+        "receiptSaysCurrency": "המסמך מציג {currency}. בחרו את המטבע שלו.",
+        "pickCurrency": "בחרו את המטבע של המסמך הזה",
+        "reading": "מתבצעת קריאה של המסמך…",
         "approve": "אישור ורישום",
         "approving": "מתבצע רישום…",
-        "next": "הקבלה הבאה",
-        "filed": "נרשמה",
-        "alreadyFiled": "הקבלה הזו כבר נרשמה.",
+        "next": "המסמך הבא",
+        "filed": "נרשם",
+        "alreadyFiled": "המסמך הזה כבר נרשם.",
         "openExpense": "פתיחת הוצאה",
-        "onExpense": "נרשמה בהוצאה הזו",
+        "onExpense": "נרשם בהוצאה הזו",
         "notFound": {
-          "title": "הקבלה הזו לא נמצאת כאן",
-          "body": "ייתכן שנמחקה, או שהיא שייכת לפרופיל אחר."
+          "title": "המסמך הזה לא נמצא כאן",
+          "body": "ייתכן שנמחק, או שהוא שייך לפרופיל אחר."
         },
-        "vatRead": "הקבלה מציגה מע״מ בסך {amount}",
+        "vatRead": "המסמך מציג מע״מ בסך {amount}",
         "fromVendor": "הקטגוריה האחרונה של הספק הזה"
       },
       "preview": {
-        "label": "הקבלה {name}",
+        "label": "המסמך {name}",
         "fit": "התאמה למסך",
         "actual": "גודל אמיתי",
         "openFull": "פתיחה בגודל מלא",
-        "pdfTitle": "הקבלה {name} (PDF)",
+        "pdfTitle": "המסמך {name} (PDF)",
         "download": "הורדה",
         "preparing": "מכינים…",
         "downloadFailed": "לא ניתן להכין את ההורדה. נסו שוב."
@@ -1935,12 +1984,12 @@
       "moreActions": "פעולות נוספות עבור {name}",
       "move": {
         "action": "העברה לפרופיל…",
-        "title": "העברת קבלה",
+        "title": "העברת מסמך",
         "submit": "העברה",
         "moveTo": "העברה אל {name}",
         "lead": "התקבלה {day} · כעת בפרופיל {profile}",
-        "pick": "הפרופיל שאליו תועבר הקבלה",
-        "noneTitle": "אין פרופיל אחר שיכול לקבל אותה.",
+        "pick": "הפרופיל שאליו יועבר המסמך",
+        "noneTitle": "אין פרופיל אחר שיכול לקבל אותו.",
         "noneBody": "הפרופילים האחרים ניתנים לקריאה בלבד עד לתשלום.",
         "billing": "חיוב",
         "reason": {
@@ -1950,13 +1999,13 @@
         "moved": "הועברה אל {name}",
         "open": "פתיחה",
         "errors": {
-          "lapsed": "{name} לא יכול לקבל קבלות כרגע: הוא לקריאה בלבד עד לתשלום. הקבלה נשארת כאן.",
-          "noAccess": "אין עוד גישה אל {name}. הקבלה נשארת כאן.",
-          "alreadyFiled": "הקבלה נרשמה בינתיים, ולכן היא נשארת כאן.",
-          "fileMissing": "הקובץ של הקבלה חסר, ולכן אי אפשר להעביר אותה.",
-          "notReady": "העלאת הקבלה טרם הושלמה.",
-          "gone": "הקבלה כבר לא כאן. ייתכן שהועברה או נמחקה.",
-          "failed": "לא ניתן להעביר את הקבלה. בדקו את החיבור ונסו שוב."
+          "lapsed": "{name} לא יכול לקבל מסמכים כרגע: הוא לקריאה בלבד עד לתשלום. המסמך נשאר כאן.",
+          "noAccess": "אין עוד גישה אל {name}. המסמך נשאר כאן.",
+          "alreadyFiled": "המסמך נרשם בינתיים, ולכן הוא נשאר כאן.",
+          "fileMissing": "הקובץ של המסמך חסר, ולכן אי אפשר להעביר אותו.",
+          "notReady": "העלאת המסמך טרם הושלמה.",
+          "gone": "המסמך כבר לא כאן. ייתכן שהועבר או נמחק.",
+          "failed": "לא ניתן להעביר את המסמך. בדקו את החיבור ונסו שוב."
         }
       },
       "library": {
@@ -1979,9 +2028,9 @@
         },
         "done": "סיום",
         "count": {
-          "one": "קבלה אחת",
-          "two": "שתי קבלות",
-          "other": "{count} קבלות"
+          "one": "מסמך אחד",
+          "two": "שני מסמכים",
+          "other": "{count} מסמכים"
         },
         "clearFilters": "ניקוי מסננים",
         "downloadThese": "הורדת {count}",
@@ -1991,7 +2040,7 @@
           "invoiceAsc": "תאריך חשבונית, מהישן"
         },
         "col": {
-          "thumb": "קבלה",
+          "thumb": "מסמך",
           "invoice": "תאריך חשבונית",
           "added": "נוסף",
           "vendor": "ספק",
@@ -2004,17 +2053,17 @@
           "added": "נוסף {date}"
         },
         "empty": {
-          "noMatch": "אין קבלות מתאימות"
+          "noMatch": "אין מסמכים מתאימים"
         },
         "filtersLabel": "מסננים",
         "select": "בחירה",
         "selectOne": "בחירת {name}",
-        "selectLoaded": "בחירת הקבלות המוצגות",
+        "selectLoaded": "בחירת המסמכים המוצגים",
         "cancel": "ביטול",
-        "barLabel": "קבלות שנבחרו",
+        "barLabel": "מסמכים שנבחרו",
         "selected": {
-          "one": "נבחרה קבלה אחת",
-          "two": "נבחרו שתי קבלות",
+          "one": "נבחרה מסמך אחד",
+          "two": "נבחרו שני מסמכים",
           "other": "נבחרו {count}"
         },
         "selectAllMatching": "בחירת כל ה־{count}",
@@ -2023,9 +2072,9 @@
         "zip": {
           "download": "הורדה (zip)",
           "preparing": "בהכנה…",
-          "overCount": "עד 200 קבלות בקובץ",
+          "overCount": "עד 200 מסמכים בקובץ",
           "overSize": "מעל 500MB. בחרו פחות.",
-          "failed": "הכנת הקובץ נכשלה.",
+          "failed": "הכנת הקובץ נכשל.",
           "retry": "ניסיון חוזר"
         }
       }
@@ -3012,7 +3061,7 @@
       "steps": {
         "invoicing": "פרטי חשבוניות",
         "tax_authority": "חיבור רשות המסים",
-        "scan": "סריקת הקבלה הראשונה",
+        "scan": "סריקת המסמך הראשונה",
         "accountant": "שיתוף עם רואה החשבון",
         "claude": "חיבור Claude",
         "client": "הוספת לקוח",
@@ -3126,7 +3175,7 @@
         "exceedsNow": "זה יותר ממה שנותר כעת ({outstanding})",
         "nothingLeft": "על הרישום הזה כבר לא נותר דבר.",
         "alreadyReversed": "התשלום הזה כבר הופך. מוצגת הגרסה האחרונה.",
-        "hasDocument": "הופקה קבלה לתשלום הזה, ולכן לא ניתן להפוך אותו. יש להפיק קודם חשבונית זיכוי.",
+        "hasDocument": "הופקה קבלה לתשלום הזה, ולכן לא ניתן להפוך אותו. יש להפיק קודם חשבונית מס זיכוי.",
         "changed": "הרישום השתנה בזמן השמירה. מוצגת הגרסה האחרונה."
       },
       "owedTitle": "חוב פתוח",
@@ -3944,6 +3993,68 @@
       },
       "whatIs": "מה זה MTB3A?"
     },
+    "invites": {
+      "tab": "הזמנות",
+      "send": "הזמנת לקוח",
+      "filters": {
+        "all": "הכול",
+        "in": "ממתינות לך",
+        "out": "נשלחו"
+      },
+      "cols": {
+        "client": "לקוח",
+        "date": "תאריך",
+        "status": "סטטוס"
+      },
+      "dir": {
+        "in": "הוזמנת {date}",
+        "out": "נשלח {date}"
+      },
+      "state": {
+        "pending": "ממתין לאישור",
+        "ends": "בתוקף עד {date}",
+        "accepted": "אושר {date}",
+        "declined": "נדחה",
+        "expired": "פג תוקף",
+        "coolOff": "שליחה חוזרת אחרי {date}"
+      },
+      "actions": {
+        "accept": "אישור",
+        "decline": "דחייה",
+        "cancel": "ביטול ההזמנה",
+        "again": "שליחה חוזרת",
+        "aria": "{action}: {name}"
+      },
+      "empty": "אין הזמנות",
+      "cancelled": "ההזמנה בוטלה",
+      "offline": "אין חיבור",
+      "form": {
+        "note": "הודעה (אופציונלי)",
+        "submit": "שליחה",
+        "sending": "שולחים…",
+        "own": "זו הכתובת שלכם.",
+        "pending": "יש לכם הזמנה ממתינה לכתובת הזו"
+      },
+      "sentTo": "נשלחה אל {email}",
+      "errors": {
+        "limitedUntil": "הגעתם למגבלת ההזמנות. אפשר שוב אחרי {date}."
+      },
+      "request": {
+        "title": "בקשת חיבור מ{name}",
+        "profiles": "פרופילים",
+        "shared": "משותף",
+        "full": "מלא",
+        "view": "הצגה",
+        "sharedWith": "«{profile}» משותף עם {name}",
+        "sharedWithMany": {
+          "one": "{count} פרופיל משותף עם {name}",
+          "two": "{count} פרופילים משותפים עם {name}",
+          "other": "{count} פרופילים משותפים עם {name}"
+        },
+        "declined": "הבקשה נדחתה",
+        "gone": "הבקשה הסתיימה"
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "חשבוניות עצורות",
@@ -3996,7 +4107,12 @@
         "label": "סיכום ל-{period}",
         "spent": "הוצאות",
         "received": "התקבל",
-        "none": "אין רשומות בתקופה הזו."
+        "none": "אין רשומות בתקופה הזו.",
+        "receivables": "חייבים",
+        "payables": "זכאים",
+        "billedWithoutTaxInvoice": "חויב ללא חשבונית מס",
+        "outputVat": "מע״מ עסקאות",
+        "inputVat": "מע״מ תשומות"
       },
       "table": {
         "label": "רשומות",
@@ -4024,7 +4140,7 @@
         "title": "קבלה",
         "download": "הורדת קבלה",
         "close": "סגירה",
-        "none": "לרשומה הזו אין קבלה.",
+        "none": "לרשומה הזו ללא קבלה.",
         "failed": "לא ניתן לטעון את הקבלה. נסו שוב."
       },
       "download": {
@@ -4317,7 +4433,8 @@
           "active": "פעיל",
           "pending": "ממתין לאישור",
           "expired": "פג תוקף",
-          "left": "עזב"
+          "left": "עזב",
+          "declined": "דחה"
         },
         "stop": "הפסקה",
         "stopAria": "הפסקת הגישה של {name}",
@@ -4772,7 +4889,7 @@
         "whatTitle": "מה אפשר להפיק",
         "whatBody": "חשבוניות מס, חשבוניות מס קבלה, קבלות וחשבוניות זיכוי.",
         "finalTitle": "מסמכים שהופקו הם סופיים",
-        "finalBody": "לא ניתן לבצע עריכה או מחיקה במסמך שהופק. חשבונית מס מתוקנת על ידי הפקת חשבונית זיכוי.",
+        "finalBody": "לא ניתן לבצע עריכה או מחיקה במסמך שהופק. חשבונית מס מתוקנת על ידי הפקת חשבונית מס זיכוי.",
         "allocationTitle": "מספרי הקצאה",
         "begin": "התחלת ההגדרה"
       },
@@ -4893,7 +5010,7 @@
         "sample": {
           "inv": "חשבונית מס",
           "rcpt": "קבלה",
-          "req": "דרישת תשלום"
+          "req": "חשבונית עסקה"
         },
         "open": "פתיחת התצוגה המקדימה",
         "close": "סגירה"
@@ -4909,10 +5026,10 @@
       },
       "docTypes": {
         "TAX_INVOICE": "חשבונית מס",
-        "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+        "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
-        "CREDIT_NOTE": "חשבונית זיכוי",
-        "PAYMENT_REQUEST": "דרישת תשלום"
+        "CREDIT_NOTE": "חשבונית מס זיכוי",
+        "PAYMENT_REQUEST": "חשבונית עסקה"
       },
       "taxAuthority": {
         "status": "לפי הצורך",
@@ -4954,8 +5071,46 @@
       }
     },
     "issue": {
+      "quote": {
+        "notTax": "אינו מסמך מס.",
+        "validUntil": "בתוקף עד",
+        "convert": "המרה",
+        "fromQuote": "מהצעת מחיר {number}",
+        "remaining": "נותר {amount}",
+        "howMuch": "כמה",
+        "share": {
+          "FULL": "הכול",
+          "PERCENT": "אחוז",
+          "AMOUNT": "סכום"
+        },
+        "remainingAfter": "נותר אחרי ההמרה {amount}",
+        "why": "למה השתנה?",
+        "outcome": {
+          "AS_QUOTED": "כפי שהוצע",
+          "NEGOTIATED": "לאחר משא ומתן",
+          "COUNTER_OFFER": "הצעה נגדית של הלקוח"
+        },
+        "note": "הערה (לא חובה)",
+        "conversions": "המרות",
+        "returned": "הוחזר",
+        "cancel": "ביטול הצעת המחיר…",
+        "cancelTitle": "לבטל את {number}?",
+        "cancelBody": "{number} תבוטל; היתרה לא תומר.",
+        "cancelAction": "ביטול הצעת המחיר",
+        "cancelled": "{number} בוטלה",
+        "edited": "שונה"
+      },
       "list": {
+        "quoteChip": {
+          "group": "סינון הצעות מחיר",
+          "open": "פתוחות",
+          "partly": "הומרו חלקית",
+          "converted": "הומרו",
+          "expired": "פג תוקפן",
+          "cancelled": "בוטלו"
+        },
         "chip": {
+          "quotes": "הצעות מחיר",
           "all": "הכל",
           "unpaid": "לא שולם",
           "overdue": "באיחור",
@@ -5072,10 +5227,11 @@
       "colAmount": "סכום",
       "types": {
         "TAX_INVOICE": "חשבונית מס",
-        "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+        "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
-        "CREDIT_NOTE": "חשבונית זיכוי",
-        "PAYMENT_REQUEST": "דרישת תשלום"
+        "CREDIT_NOTE": "חשבונית מס זיכוי",
+        "PAYMENT_REQUEST": "חשבונית עסקה",
+        "QUOTE": "הצעת מחיר"
       },
       "client": "לקוח",
       "clientPlaceholder": "חיפוש לפי שם או מספר",
@@ -5113,7 +5269,7 @@
       "net": "סה״כ לפני מע״מ",
       "vat": "מע״מ {rate}%",
       "gross": "סה״כ",
-      "final": "מסמך שהופק אינו ניתן לעריכה; מתקנים אותו בחשבונית זיכוי.",
+      "final": "מסמך שהופק אינו ניתן לעריכה; מתקנים אותו בחשבונית מס זיכוי.",
       "draftPdf": "תצוגה מקדימה של PDF",
       "issueAs": "הפקת {type}",
       "failed": "אירעה תקלה אצלנו. ניסיון חוזר לא יפיק את המסמך פעמיים.",
@@ -5145,6 +5301,16 @@
         "countryAbroad": "מדינה"
       },
       "refusals": {
+        "VALID_UNTIL_INVALID": "בחרו תאריך עד שנה מתאריך ההצעה.",
+        "NOT_A_QUOTE": "זו אינה הצעת מחיר.",
+        "QUOTE_FULLY_CONVERTED": "הומרה במלואה.",
+        "QUOTE_CANCELLED": "הצעת המחיר בוטלה.",
+        "QUOTE_TARGET_NOT_ALLOWED": "אי אפשר להפיק סוג זה מהצעת מחיר.",
+        "QUOTE_MISMATCH": "הצעת המחיר השתנתה. פתחו אותה מחדש.",
+        "QUOTE_CHANGED": "הצעת המחיר השתנתה, והשורות עודכנו.",
+        "SHARE_INVALID": "הזינו אחוז עד 100 או סכום גדול מ-0.",
+        "SHARE_EXCEEDS_REMAINING": "יותר מהיתרה ({amount}).",
+        "CONVERT_OUTCOME_REQUIRED": "בחרו למה השתנה.",
         "ZERO_RATED_NEEDS_FOREIGN_CUSTOMER": "מע״מ בשיעור אפס רק ללקוח בחו״ל.",
         "DATE_BEFORE_LAST_DOCUMENT": "כבר הופק מסמך מסוג זה עם תאריך מאוחר יותר. בחרו את התאריך הזה או תאריך מאוחר ממנו.",
         "ORIGINAL_PAID": "הלקוח כבר שילם חלק מזה. בחרו אם הסכום הוחזר או נשמר כזיכוי שלו.",
@@ -5155,7 +5321,7 @@
         "MATTER_REQUIRED": "בחרו תיק.",
         "PROJECT_CUSTOMER_MISMATCH": "התיק שייך ללקוח אחר.",
         "ISSUING_SETUP_INCOMPLETE": "השלימו את הגדרת החשבוניות לפני ההפקה.",
-        "DATE_BEFORE_ORIGINAL": "חשבונית זיכוי לא יכולה להיות מתוארכת לפני חשבונית המס שלה.",
+        "DATE_BEFORE_ORIGINAL": "חשבונית מס זיכוי לא יכולה להיות מתוארכת לפני חשבונית המס שלה.",
         "QUANTITY_INVALID": "הזינו כמות גדולה מאפס.",
         "DISCOUNT_INVALID": "הנחה לא יכולה להיות גבוהה מסכום השורה.",
         "TOTAL_NOT_POSITIVE": "סה״כ המסמך חייב להיות גדול מאפס.",
@@ -5221,7 +5387,7 @@
       "downloadPdf": "הורדת המקור",
       "viewPdf": "הצגת ה-PDF",
       "recordPayment": "רישום תשלום והפקת קבלה",
-      "creditNote": "הפקת חשבונית זיכוי",
+      "creditNote": "הפקת חשבונית מס זיכוי",
       "similar": "הפקת מסמך דומה",
       "receiptLine": "תשלום עבור {document}",
       "pdfFailed": "לא ניתן היה להכין את ה-PDF. נסו שוב.",
@@ -5238,10 +5404,10 @@
       "offer": {
         "line": "שירותים",
         "TAX_INVOICE": "הפקת חשבונית מס",
-        "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס קבלה",
+        "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס/קבלה",
         "RECEIPT": "הפקת קבלה",
         "column": "מסמך",
-        "PAYMENT_REQUEST": "הפקת דרישת תשלום"
+        "PAYMENT_REQUEST": "הפקת חשבונית עסקה"
       },
       "setupHint": {
         "line": "השלימו את הגדרת החשבוניות כדי להפיק את המסמך.",
@@ -5261,13 +5427,13 @@
         "covered": "{covered} מתוך {gross}",
         "linkedTitle": "מסמכים עבור התשלומים שלה",
         "cancelledLine": "{number} בוטלה בתאריך {date}",
-        "cancel": "ביטול דרישת תשלום…",
+        "cancel": "ביטול חשבונית עסקה…",
         "cancelTitle": "ביטול {document}?",
         "cancelBody": "פעולה זו אינה הפיכה.",
         "reason": "סיבה (אופציונלי)",
-        "cancelConfirm": "ביטול דרישת תשלום",
+        "cancelConfirm": "ביטול חשבונית עסקה",
         "cancelled": "{number} בוטלה ({cancellation})",
-        "cancelBlocked": "קיימת חשבונית מס קבלה שמתייחסת לדרישה זו. בטלו קודם את חשבונית המס קבלה באמצעות חשבונית זיכוי."
+        "cancelBlocked": "קיימת חשבונית מס/קבלה שמתייחסת לחשבונית עסקה זו. בטלו קודם את חשבונית מס/קבלה באמצעות חשבונית מס זיכוי."
       },
       "allocationSkipped": {
         "noNumber": "לא יבוקש מספר הקצאה: אין ללקוח מספר.",
@@ -5303,18 +5469,23 @@
         "failed": "שמירת הבחירה נכשלה. נסו שוב.",
         "hint": {
           "TAX_INVOICE_FIRST": "חשבונית מס כשיש חוב פתוח, ואחריה קבלה לכל תשלום.",
-          "PAYMENT_REQUEST_FIRST": "דרישת תשלום כשיש חוב פתוח, ואחריה חשבונית מס קבלה לכל תשלום.",
-          "ON_PAYMENT": "חשבונית מס קבלה לכל תשלום.",
+          "PAYMENT_REQUEST_FIRST": "חשבונית עסקה כשיש חוב פתוח, ואחריה חשבונית מס/קבלה לכל תשלום.",
+          "ON_PAYMENT": "חשבונית מס/קבלה לכל תשלום.",
           "NO_DOCUMENT": "אין מסמכים ללקוח הזה."
         }
       },
       "state": {
+        "QUOTE_OPEN": "עד {date}",
+        "QUOTE_PARTLY": "הומרו {percent}%",
+        "QUOTE_CONVERTED": "הומרה",
+        "QUOTE_EXPIRED": "פג תוקף",
+        "QUOTE_CANCELLED": "בוטלה",
         "UNPAID": "לא שולם",
         "PARTLY_PAID": "שולם חלקית",
         "PAID": "שולם",
         "CANCELLED": "בוטל",
-        "CANCELLED_BY_CREDIT_NOTE": "בוטל בחשבונית זיכוי",
-        "CREDIT_NOTE": "חשבונית זיכוי",
+        "CANCELLED_BY_CREDIT_NOTE": "בוטל בחשבונית מס זיכוי",
+        "CREDIT_NOTE": "חשבונית מס זיכוי",
         "overdueOne": "באיחור של {days} יום",
         "overdueMany": "באיחור של {days} ימים",
         "overdueTwo": "באיחור של {days} ימים",
@@ -5357,8 +5528,10 @@
           "writtenOff": "נמחק {amount}",
           "writeOffUndone": "ביטול המחיקה {amount}",
           "writeOffUndoneByPayment": "ביטול המחיקה {amount} · בתשלום",
-          "credited": "חשבונית זיכוי {number} · {amount}",
-          "cancelled": "בוטל"
+          "credited": "חשבונית מס זיכוי {number} · {amount}",
+          "cancelled": "בוטל",
+          "converted": "הופק {document} על סך {amount}",
+          "fromQuote": "הופק על פי {document}"
         },
         "mark": {
           "original": "מקור",
@@ -5421,9 +5594,9 @@
     "home": {
       "add": {
         "title": "הוספה",
-        "dropTitle": "גררו קבלות לכאן",
+        "dropTitle": "גררו מסמכים לכאן",
         "dropHint": "PDF, JPEG או PNG, עד 10 MB",
-        "receipt": "הוספת קבלה",
+        "receipt": "הוספת מסמך",
         "photo": "צילום תמונה",
         "income": "הוספת הכנסה"
       },
@@ -5433,11 +5606,11 @@
       "seeAll": "הצגת הכול",
       "toReview": {
         "title": "לבדיקה",
-        "seeAll": "הצגת כל הקבלות לבדיקה",
+        "seeAll": "הצגת כל המסמכים לבדיקה",
         "count": {
-          "one": "{count} קבלה לבדיקה",
-          "other": "{count} קבלות לבדיקה",
-          "two": "{count} קבלות לבדיקה"
+          "one": "{count} מסמך לבדיקה",
+          "other": "{count} מסמכים לבדיקה",
+          "two": "{count} מסמכים לבדיקה"
         }
       },
       "overdue": {
@@ -5460,7 +5633,7 @@
       },
       "view": {
         "label": "תצוגה",
-        "todo": "קבלות ומשימות",
+        "todo": "מסמכים ומשימות",
         "inOut": "הכנסות והוצאות"
       },
       "inOut": {
@@ -5552,10 +5725,17 @@
         "other": "{count} מסמכים הופקו עבור {client}.",
         "two": "{count} מסמכים הופקו עבור {client}."
       },
+      "held": {
+        "title": "עצורים",
+        "position": "{index} מתוך {count}",
+        "next": "הבא",
+        "chip": "עצורים · {count}",
+        "waiting": "ממתין להחלטת רואה החשבון."
+      },
       "heldN": {
-        "one": "{count} מסמך הוחזק על ידי רשות המסים: הפיקו אותו בנפרד כדי לבחור.",
-        "other": "{count} מסמכים הוחזקו על ידי רשות המסים: הפיקו כל אחד בנפרד כדי לבחור.",
-        "two": "{count} מסמכים הוחזקו על ידי רשות המסים: הפיקו כל אחד בנפרד כדי לבחור."
+        "one": "רשות המסים עצרה מסמך אחד.",
+        "other": "רשות המסים עצרה {count} מסמכים.",
+        "two": "רשות המסים עצרה {count} מסמכים."
       },
       "refusedN": {
         "one": "לא ניתן להפיק {count} מסמך.",
@@ -5566,9 +5746,9 @@
       "issuedOne": "{document} הופק.",
       "kinds": {
         "TAX_INVOICE": "חשבונית מס",
-        "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+        "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
-        "PAYMENT_REQUEST": "דרישת תשלום"
+        "PAYMENT_REQUEST": "חשבונית עסקה"
       },
       "forOwed": "עבור חוב פתוח {number}",
       "forReceived": "עבור תשלום {number}",
@@ -5617,7 +5797,7 @@
         "other": "{count} הוחזרו להפקה",
         "two": "{count} הוחזרו להפקה"
       },
-      "creditNoteFirst": "לרשומה הזו יש חשבונית מס. הפיקו קודם חשבונית זיכוי, ואז סמנו אותה כלא להפקה.",
+      "creditNoteFirst": "לרשומה הזו יש חשבונית מס. הפיקו קודם חשבונית מס זיכוי, ואז סמנו אותה כלא להפקה.",
       "markFailed": "לא נשמר. בדקו את החיבור ונסו שוב.",
       "emptyTitle": "אין מה להפיק.",
       "emptyNfiTitle": "אין רשומות שסומנו כלא להפקה.",
@@ -5657,9 +5837,9 @@
       },
       "due": {
         "TAX_INVOICE": "חשבונית מס ממתינה",
-        "PAYMENT_REQUEST": "דרישת תשלום ממתינה",
+        "PAYMENT_REQUEST": "חשבונית עסקה ממתינה",
         "RECEIPT": "קבלה ממתינה",
-        "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה ממתינה"
+        "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה ממתינה"
       },
       "empty": {
         "title": "אין תנועות עדיין"
@@ -5907,12 +6087,12 @@
       "title": "ברוכים הבאים",
       "lead": "{plan}, חינם עד {date}",
       "steps": {
-        "scan": "סריקת קבלה",
+        "scan": "סריקת מסמך",
         "invoice": "הפקת חשבונית",
         "tell": "ספרו לנו מה לא ברור"
       },
       "later": "אחר כך",
-      "start": "התחלה עם קבלה",
+      "start": "התחלה עם מסמך",
       "consent": "מותר לצפות ולהקליט את הפעילות שלי בפיילוט הזה"
     },
     "pilot": {
@@ -6035,6 +6215,7 @@
       "required": "שדה חובה",
       "invalidEmail": "בדקו את האימייל",
       "addDrawer": {
+        "requestSent": "הבקשה נשלחה",
         "title": "הוספת לקוח",
         "name": "שם הלקוח",
         "business": "שם העסק",
@@ -6152,6 +6333,7 @@
       },
       "viaLink": "דרך הקישור שלכם",
       "payslipsLine": "תלושים {month}: {n} מתוך {total}",
+      "paidCount": "{n} שולמו",
       "trial": {
         "title": "ניסיון חינם",
         "titlePlan": "ניסיון חינם · {plan}",
@@ -7301,7 +7483,31 @@
       "notReachingChip": "לא מגיעות",
       "broadcast": "נשלחה לכמה לקוחות",
       "gone": "כבר אין לך גישה ל«{name}»",
-      "open": "שיחה"
+      "open": "שיחה",
+      "files": {
+        "add": "הוספה",
+        "fromComputer": "קובץ מהמחשב",
+        "fromDocuments": "מסמך במתאבעה",
+        "addMessage": "הוספת הודעה",
+        "back": "חזרה",
+        "documents": "מסמכים",
+        "documentsEmpty": "אין מסמכים",
+        "more": "עוד",
+        "remove": "הסרה",
+        "tooMany": "עד 5 קבצים בכל פעם.",
+        "previewFailed": "לא ניתן לטעון את הקובץ.",
+        "kind": {
+          "receipt": "קבלה",
+          "bill": "חשבונית ספק",
+          "invoice": "חשבונית מס",
+          "credit_note": "חשבונית מס זיכוי",
+          "document": "מסמך"
+        },
+        "size": {
+          "mb": "{value} מ״ב",
+          "kb": "{value} ק״ב"
+        }
+      }
     },
     "msg": {
       "title": "הודעות",
@@ -7683,7 +7889,21 @@
         "checking": "בודק את הקובץ",
         "upload": "העלאת תלוש",
         "withdraw": "משיכה",
-        "month": "חודש"
+        "month": "חודש",
+        "paid": "שולם",
+        "unpaid": "לא שולם",
+        "addSalary": "הוספת שכר"
+      },
+      "salary": {
+        "reading": "קורא",
+        "amount": "שכר נטו",
+        "check": "בדקו את החודש והשם",
+        "match": "הוצאת שכר",
+        "attach": "קישור להוצאה מ־{date}",
+        "create": "הוצאה חדשה",
+        "amountMissing": "הזינו סכום",
+        "confirm": "אישור",
+        "later": "אחר כך"
       },
       "payroll": {
         "tab": "שכר",
@@ -7894,9 +8114,9 @@
         "empty": "אין מה להשלים.",
         "invoiceTitle": "חסרה חשבונית",
         "attach": "צירוף",
-        "noReceipt": "אין קבלה",
+        "noReceipt": "ללא קבלה",
         "attached": "הקבלה צורפה",
-        "waived": "סומן «אין קבלה»",
+        "waived": "סומן «ללא קבלה»",
         "attachFailed": "לא ניתן לצרף את {name}",
         "listLabel": "רשומות מדפי חשבון",
         "fromStatement": "מדף החשבון",
@@ -7975,7 +8195,7 @@
         "TAX_INVOICE": "חשבונית מס",
         "INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
-        "CREDIT_NOTE": "חשבונית זיכוי",
+        "CREDIT_NOTE": "חשבונית מס זיכוי",
         "DAILY_SUMMARY": "דוח Z",
         "unknown": "מסמך"
       },
@@ -8192,16 +8412,53 @@
       },
       "item": "חשבונית {number}"
     },
+    "allocationCheck": {
+      "title": "בדיקת מספר הקצאה",
+      "check": "בדיקה",
+      "upload": "העלאת החשבונית",
+      "reading": "בקריאה…",
+      "noNumber": "לא נמצא מספר הקצאה",
+      "supplier": "ספק",
+      "dealer": "מספר עוסק או ח.פ.",
+      "date": "תאריך",
+      "amount": "סכום",
+      "vat": "מע״מ",
+      "add": "הוספה כהוצאה",
+      "couldnt": "לא ניתן היה לבדוק",
+      "unknown": "רשות המסים לא מכירה את המספר",
+      "reconnect": "חיבור מחדש לרשות המסים",
+      "mismatch": "לא תואם: {field}",
+      "onScan": "{amount} בסריקה",
+      "whichAmount": "איזה סכום?",
+      "fromScan": "מהסריקה: {amount}",
+      "fromTA": "מרשות המסים: {amount}",
+      "fill": "מילוי",
+      "reported": "רשות המסים: {value}",
+      "useIt": "שימוש בערך"
+    },
+    "notifications": {
+      "title": "התראות",
+      "empty": "אין חדש",
+      "bell": "התראות",
+      "bellUnread": "התראות, יש חדש",
+      "reminder": {
+        "receipts_ready": "הקבלות שלך נקראו ומוכנות לבדיקה",
+        "receipts_asked": "רואה החשבון שלך ביקש קבלות חסרות",
+        "period_ready": "לקוח שלח תקופה מוכנה לבדיקה",
+        "accountant_accepted": "רואה החשבון שלך אישר את ההזמנה"
+      }
+    },
     "special": {
       "label": "תכונות מיוחדות",
-      "exchange": {
-        "name": "החלפת מטבע",
-        "sub": "רישום החלפת מטבע לפי שער הבנק"
-      },
-      "groups": {
-        "name": "קבוצות",
-        "sub": "הוצאות של נסיעה או פרויקט במקום אחד"
-      }
+      "issueDocument": { "name": "הפקת מסמך" },
+      "invoice": { "name": "חשבונית" },
+      "chequeIn": { "name": "שיק נכנס" },
+      "chequeOut": { "name": "שיק יוצא" },
+      "expense": { "name": "הוצאה" },
+      "statement": { "name": "דף חשבון" },
+      "allocation": { "name": "מספר הקצאה" },
+      "exchange": { "name": "החלפת מטבע" },
+      "groups": { "name": "קבוצות" }
     },
     "support": {
       "team": "התמיכה של MTB3A",
@@ -8355,9 +8612,9 @@
           "RECEIPT": "קבלה",
           "BILL": "חשבון ספק",
           "TAX_INVOICE": "חשבונית מס",
-          "CREDIT_NOTE": "חשבונית זיכוי",
+          "CREDIT_NOTE": "חשבונית מס זיכוי",
           "INVOICE_COPY": "העתק חשבונית",
-          "CHEQUE": "צ׳ק",
+          "CHEQUE": "שיק",
           "STATEMENT": "דף חשבון",
           "BATCH": "אצווה",
           "ENTRY": "רשומה",

@@ -11,6 +11,7 @@ import { useWriteGate } from '../../session/me';
 import { canWriteStatements } from '../statements/rules';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
+import { AccountantRequestCards } from './AccountantRequestCards';
 import { CheckinOfferCard } from './CheckinOfferCard';
 import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
@@ -54,6 +55,8 @@ export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedPro
   const statements = useStatementsAvailability(profile.id).availability === 'on';
   return (
     <>
+      {/* MUT-2002 (MUT-1425 R2): an accountant's connection request waiting for this person, first */}
+      <AccountantRequestCards />
       {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
       <GetStartedCard onHidden={() => heading?.current?.focus()} />
       {/* MUT-1004: the daily check-in's one calm offer, when the server says it is due */}

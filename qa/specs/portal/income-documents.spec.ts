@@ -1,0 +1,113 @@
+import { test, expect } from '../../support/qa';
+import { OFFICE_A, customer, office } from '../../support/portal';
+import { FakeApi, receivable, type StubIssuedSeed } from '../../support/portalApi';
+
+/**
+ * MUT-2030 (epic MUT-2025, layout C, flag business_terms): Income reads the documents that stand for an amount. Written with
+ * the build (sprint mode), not run yet. The in-memory API applies `billing=true` and answers `paidBy` as the server does.
+ */
+const BUSINESS = { ...office(OFFICE_A, 'Nour Studio'), business: true };
+const [C1, C2] = [customer(0).id, customer(1).id];
+const INCOME = `/p/${OFFICE_A}/owed`;
+const DOCS: StubIssuedSeed[] = [
+  { docType: 'TAX_INVOICE', number: 1007, customerId: C1, customerName: 'Client 1', gross: '1180.00', documentDate: '2026-12-08', settlement: 'OPEN', dueDate: '2099-12-31' },
+  { docType: 'TAX_INVOICE', number: 1006, customerId: C2, customerName: 'Client 2', gross: '2360.00', documentDate: '2026-12-02', settlement: 'OPEN', dueDate: '2026-12-01', overdue: true },
+  { docType: 'TAX_INVOICE', number: 1005, customerId: C2, customerName: 'Client 2', gross: '590.00', documentDate: '2026-11-25', settlement: 'PARTLY_PAID', outstanding: '300.00', dueDate: '2099-12-20' },
+  { docType: 'TAX_INVOICE', number: 1004, customerId: C1, customerName: 'Client 1', gross: '826.00', documentDate: '2026-11-20', settlement: 'PAID' },
+];
+const world = (docs: StubIssuedSeed[] = DOCS, extra: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) =>
+  new FakeApi({ profiles: [BUSINESS], clients: 3, today: '2026-12-11', invoicing: 'ready', issuedDocs: { [OFFICE_A]: docs }, extraFeatures: ['business_terms'], ...extra });
+
+test('Income opens on To collect, each document with its state word', { tag: '@portal.income-documents.documents-states' }, async ({ page, step }) => {
+  const api = world();
+  await step('Open Income on a business profile with an unpaid tax invoice, an overdue one and a partly collected one', async () => {
+    await api.open(page, INCOME, 'ar');
+  });
+  await step('Read the rows in Arabic, then in English', async () => {
+    await expect(page.getByTestId('income-document-row')).toHaveCount(3);
+    await api.open(page, INCOME, 'en');
+    const rows = page.getByTestId('income-document-row');
+    await expect(page.getByRole('tab', { name: 'To collect' })).toHaveAttribute('aria-selected', 'true');
+    await expect(rows.nth(0).getByTestId('income-document-state')).toHaveText('To collect');
+    await expect(rows.nth(1).getByTestId('income-document-overdue')).toBeVisible();
+    await expect(rows.nth(1).getByTestId('income-document-state')).toHaveCount(0);
+    await expect(rows.nth(2).getByTestId('income-document-state')).toHaveText('Partly collected');
+    await expect(rows.nth(2)).toContainText(/300\.00.*left · of.*590\.00/);
+  });
+});
+
+test('All, To collect and Collected switch the list; the old Received link opens Collected', { tag: '@portal.income-documents.documents-segments' }, async ({ page, step }) => {
+  const api = world();
+  await step('Open the old Received address on a business profile with a collected tax invoice paid by a receipt', async () => {
+    await api.open(page, `${INCOME}?view=received`, 'en');
+    const rows = page.getByTestId('income-document-row');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0).getByTestId('income-document-state')).toHaveText('Collected');
+    await expect(page.getByRole('tab', { name: 'Collected' })).toHaveAttribute('aria-selected', 'true');
+  });
+  await step('Open All, then To collect', async () => {
+    await page.getByRole('tab', { name: 'All' }).click();
+    await expect(page.getByTestId('income-document-row')).toHaveCount(4);
+    await page.getByRole('tab', { name: 'To collect' }).click();
+    await expect(page.getByTestId('income-document-row')).toHaveCount(3);
+    await expect(page.getByRole('tab', { name: 'Owed' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Received' })).toHaveCount(0);
+  });
+});
+
+test('To issue is a bucket row after the list on All only', { tag: '@portal.income-documents.documents-buckets' }, async ({ page, step }) => {
+  const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: 'a0000000-0000-4000-8000-0000000000a1', number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }] });
+  await step('Open Documents on All with money waiting for a tax invoice', async () => {
+    await api.open(page, `${INCOME}?view=documents`, 'en');
+    await expect(page.getByTestId('income-document-row')).toHaveCount(4);
+    await expect(page.getByTestId('bucket-row-income').first()).toBeVisible();
+  });
+  await step('Open To collect', async () => {
+    await page.getByRole('tab', { name: 'To collect' }).click();
+    await expect(page.getByTestId('bucket-row-income')).toHaveCount(0);
+  });
+});
+
+test('A client page lists the client income documents with their state word', { tag: '@portal.income-documents.documents-client-page' }, async ({ page, step }) => {
+  const api = world();
+  await step("Open a client's Documents tab on a business profile", async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=documents`, 'en');
+    const rows = page.getByTestId('income-document-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0).getByTestId('income-document-state')).toBeVisible();
+    await expect(page.getByRole('columnheader')).toHaveCount(0);
+  });
+});
+
+test('A profile without business_terms keeps Owed, Received and the documents table', { tag: '@portal.income-documents.documents-personal-unchanged' }, async ({ page, step }) => {
+  const api = world(DOCS, { extraFeatures: [] });
+  await step('Open Income on a profile where the server does not name business_terms', async () => {
+    await api.open(page, `${INCOME}?view=documents`, 'en');
+    await expect(page.getByRole('tab', { name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Received' })).toBeVisible();
+    await expect(page.getByTestId('income-document-row')).toHaveCount(0);
+    await expect(page.getByTestId('issued-row').first()).toBeVisible();
+  });
+});
+
+/** MUT-2077: the two facts, the amount's document and where its money stands, on the Owed drawer and the To issue row (sprint mode, not run). */
+test('An Owed drawer says its document and where the money stands', { tag: '@portal.income-documents.backing-line' }, async ({ page, step }) => {
+  const owed = { ...receivable(1, { customerId: C1, gross: '1180.00' }), backing: { state: 'PARTLY_COLLECTED', overdue: false, documents: [{ id: 'd1', docType: 'TAX_INVOICE', number: 1007, roles: ['BILLS'] }], awaiting: null } };
+  const api = new FakeApi({ profiles: [BUSINESS], clients: 3, today: '2026-12-11', invoicing: 'ready', receivables: [owed], extraFeatures: ['business_terms'] });
+  await step('Open an Owed entry of a business profile whose tax invoice is partly collected', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables?income=${owed.id}`, 'en');
+    await expect(page.getByTestId('backing-line')).toHaveText('Tax invoice 1007 · Partly collected');
+  });
+});
+
+test('A To issue row says where its money stands beside the document to issue', { tag: '@portal.income-documents.to-issue-state' }, async ({ page, step }) => {
+  const ENTRY = 'a0000000-0000-4000-8000-0000000000a1';
+  const PARTLY = 'a0000000-0000-4000-8000-0000000000a2';
+  const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }, { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: PARTLY, number: 'CHG-2026-0044' }, customerId: C1, amount: '400.00', date: '2026-12-10', backing: { state: 'PARTLY_COLLECTED', remaining: '150.00', gross: '400.00' } }] });
+  await step('Open To issue with one Owed waiting for its tax invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`, 'en');
+    await expect(page.getByTestId(`due-state-${ENTRY}`)).toHaveText('· To collect');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('Partly collected');
+    await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('left');
+  });
+});

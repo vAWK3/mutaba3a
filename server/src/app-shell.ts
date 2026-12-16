@@ -60,12 +60,20 @@ export interface ApiShellDependencies {
   taxDetailsRequired?: boolean;
   /** MUT-1988 (SECTION_TOOLS, ADR-562): `section_tools` in /v1/me features: the phone's Expenses and Income search, filters and Add tiles. Absent = off. */
   sectionTools?: boolean;
+  /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in /v1/me features. Absent = off. */
+  businessTerms?: boolean;
+  /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
+  businessHome?: boolean;
+  /** MUT-2001 (ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
+  accountantRequests?: boolean;
   /** MUT-1962 (ONE_BUSINESS_IDENTITY, ADR-554): one business identity. Absent = off. */
   oneBusinessIdentity?: boolean;
   /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
   supplierCredits?: boolean;
+  /** MUT-1975 (QUOTES, ADR-627): quotes; off, issuing or converting one is 422 FEATURE_OFF and the rules hide it. Absent = off. */
+  quotes?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -168,9 +176,13 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('taxDetailsRequired', deps.taxDetailsRequired ?? false);
     c.set('sectionTools', deps.sectionTools ?? false);
+    c.set('businessTerms', deps.businessTerms ?? false);
+    c.set('businessHome', deps.businessHome ?? false);
+    c.set('accountantRequests', deps.accountantRequests ?? false);
     c.set('oneBusinessIdentity', deps.oneBusinessIdentity ?? false);
     c.set('cheques', deps.cheques ?? false);
     c.set('supplierCredits', deps.supplierCredits ?? false);
+    c.set('quotes', deps.quotes ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

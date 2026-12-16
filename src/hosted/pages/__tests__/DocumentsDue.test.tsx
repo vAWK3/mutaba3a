@@ -191,7 +191,7 @@ describe('the not-for-invoice mark on a Paid row (MUT-660, wireframe screen 3)',
   it('a marked row shows the No document chip and Needs a document (MUT-1652, MUT-1650 D14)', async () => {
     portal(`/p/${ORG_A}/payments`, { 'GET /v1/payments': () => ok(page([paid(true)])), 'GET /v1/issuing/external-invoices': () => ok({ items: [] }) });
     expect(await screen.findByTestId(`nfi-back-${PAY}`)).toHaveTextContent('Needs a document');
-    expect(screen.getByTestId(`no-document-${PAY}`)).toHaveTextContent('No document');
+    expect(screen.getByTestId(`no-document-${PAY}`)).toHaveTextContent('Without document');
   });
 });
 
@@ -208,7 +208,7 @@ describe('a client’s documents preference (MUT-660, AC1, wireframe screen 4)',
     const select = within(field).getByRole('combobox', { name: 'Documents' });
     expect(select).toHaveValue('DEFAULT');
     expect(within(field).getByRole('option', { name: 'Profile default (On payment)' })).toBeInTheDocument();
-    expect(field).toHaveTextContent('a tax invoice-receipt for each payment, partial ones included.');
+    expect(field).toHaveTextContent('a tax invoice/receipt for each payment, partial ones included.');
     await user.selectOptions(select, 'TAX_INVOICE_FIRST');
     await waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
     const patch = api.calls.find((c) => c.method === 'PATCH');
@@ -353,5 +353,30 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     portal(`/p/${ORG_A}/clients/${C1}?tab=details`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), [`GET /v1/customers/${C1}`]: () => ok(client) });
     expect(await screen.findByRole('heading', { name: 'Al-Quds Bakery' })).toBeInTheDocument();
     expect(screen.queryByTestId('client-documents-preference')).toBeNull();
+  });
+});
+
+describe('Documents › To issue on layout C (MUT-2077)', () => {
+  const BUSINESS = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', business: true, access: { payments: 'read-write', capture: 'read-write', expenses: 'read-write' }, income: { received: true, owed: true, customer: 'optional' } } as never);
+  const termsMe = ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing', 'business_terms'] } }))(me([BUSINESS]));
+
+  it('says where each amount stands beside its document: an Owed To collect, a Received Collected', async () => {
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(termsMe) });
+    expect(await screen.findByTestId(`due-state-${E1}`)).toHaveTextContent('To collect');
+    expect(screen.getByTestId(`due-state-${E2}`)).toHaveTextContent('Collected');
+  });
+
+  it('a partly collected Owed says what is left of its gross; an older server without backing keeps the old words', async () => {
+    const partly = item(E1, { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: E1, number: 'CHG-2026-0001' }, amount: '3400.00', backing: { state: 'PARTLY_COLLECTED', remaining: '2400.00', gross: '3400.00' } });
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(termsMe), 'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [{ customerId: C1, items: [partly, item(E2)] }], counts: { total: 2, byKind: {} } }) });
+    const line = await screen.findByTestId(`due-state-${E1}`);
+    expect(line).toHaveTextContent(/Partly collected · .*2,400\.00.* left · of .*3,400\.00/);
+    expect(screen.getByTestId(`due-state-${E2}`)).toHaveTextContent('Collected');
+  });
+
+  it('adds nothing on a profile without the business words', async () => {
+    portal(TO_ISSUE);
+    await screen.findByTestId(`due-row-${E1}`);
+    expect(screen.queryByTestId(`due-state-${E1}`)).toBeNull();
   });
 });

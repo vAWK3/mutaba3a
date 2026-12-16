@@ -51,7 +51,6 @@ export type MessageSend = Schemas['MessageSend'];
 export type MessageSendDetail = Schemas['MessageSendDetail'];
 export type MessageDelivery = Schemas['MessageDelivery'];
 export type CreateMessageSendRequest = Schemas['CreateMessageSendRequest'];
-export type ReceivedMessage = Schemas['ReceivedMessage'];
 export type MessageMute = Schemas['MessageMute'];
 export type VerifyReceiptEmailSenderResponse = Schemas['VerifyReceiptEmailSenderResponse'];
 /** MUT-324: Me.terms is null where no terms apply (signed out); the generated type must keep that null, or callers lose the check. */
@@ -73,6 +72,7 @@ export type ChecklistGroup = Schemas['ChecklistGroup'];
 export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest'];
 export type UpdateEmployeeRequest = Schemas['UpdateEmployeeRequest'];
 export type Payslip = Schemas['Payslip'];
+export type PayslipReading = Schemas['PayslipReading'];
 export type PayrollDownload = Schemas['PayrollDownload'];
 export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
 export type UploadLinkCreated = Schemas['UploadLinkCreated'];
@@ -151,6 +151,11 @@ export type ClientRowWithPlan = { needsPlan?: boolean };
 export type AccountantGrant = Schemas['AccountantGrant'];
 export type AccountantGrantList = Schemas['AccountantGrantList'];
 export type InviteAccountantRequest = Schemas['InviteAccountantRequest'];
+/** MUT-2002 (MUT-1425, ADR-626): the desk's Invites list (both directions) and the requests a client receives. */
+export type AccountantInviteRow = Schemas['AccountantInviteRow'];
+export type AccountantInviteList = Schemas['AccountantInviteList'];
+export type ReceivedAccountantRequest = Schemas['ReceivedAccountantRequest'];
+export type AcceptedAccountantRequest = Schemas['AcceptedAccountantRequest'];
 /** MUT-561 (MUT-560's routes): the owner's share links on one profile. */
 export type ShareLink = Schemas['ShareLink'];
 export type ShareLinkList = Schemas['ShareLinkList'];
@@ -197,13 +202,18 @@ export interface IssuedDocumentsQuery {
   from?: string;
   to?: string;
   state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
+  /** MUT-1975: with docType QUOTE, only quotes in this state. */
+  quoteState?: 'open' | 'partly' | 'converted' | 'expired' | 'cancelled';
   notSent?: 'true';
+  /** MUT-2069 (layout C): only the documents that each stand for one amount, with `paidBy`. */
+  billing?: 'true';
   q?: string;
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
   cursor?: string | null;
 }
 const countsQuery = (query: IssuedDocumentsQuery) => {
-  const { state, sort, cursor, ...rest } = query;
+  const { state, sort, cursor, quoteState, ...rest } = query;
+  void quoteState;
   void state;
   void sort;
   void cursor;
@@ -238,6 +248,7 @@ export type WrittenOffItem = Schemas['WrittenOffItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
+export type IssueDueRef = Schemas['IssueDueRef'];
 export type IssueDueResult = Schemas['IssueDueResult'];
 /** The component is nullable where a client has none of its own; a choice itself never is. */
 export type DocumentsPreference = NonNullable<Schemas['DocumentsPreference']>;
@@ -247,6 +258,13 @@ export type ExternalInvoice = Schemas['ExternalInvoice'];
 export type ExternalInvoiceReading = Schemas['ExternalInvoiceReading'];
 export type ExternalEntryKind = Schemas['ExternalEntryKind'];
 export type TaxAuthorityStatus = Schemas['TaxAuthorityStatus'];
+/** MUT-574: the Tax Authority's answer for an allocation number (the More tool, the expense drawer, To review). */
+export type AllocationCheck = Schemas['AllocationCheck'];
+export type AllocationCheckRequest = Schemas['AllocationCheckRequest'];
+export type AllocationCheckExpenseRequest = Schemas['AllocationCheckExpenseRequest'];
+export type AllocationMismatchField = AllocationCheck['mismatches'][number]['field'];
+/** MUT-574 phase 2 (ADR-629): the last check an expense keeps. */
+export type ExpenseAllocationCheck = NonNullable<Schemas['Expense']['allocationCheck']>;
 /** MUT-1321: one send of a period's unified files to the Tax Authority. */
 export type UniformFileTransmission = Schemas['UniformFileTransmission'];
 export type CreateProjectRequest = Schemas['CreateProjectRequest'];
@@ -307,7 +325,7 @@ export type ExpenseReceipt = Schemas['ExpenseReceipt'];
  * MUT-303: one receipt as GET returns it, with its vendor's defaults (D6). Optional here: the receipt query also
  * serves a cached list item, which carries none.
  */
-export type ReceiptDetail = ExpenseReceipt & Partial<Pick<Schemas['ReceiptDetail'], 'vendorDefaults' | 'allocationNumberExpected' | 'checks'>>;
+export type ReceiptDetail = ExpenseReceipt & Partial<Pick<Schemas['ReceiptDetail'], 'vendorDefaults' | 'allocationNumberExpected' | 'checks' | 'suggest'>>;
 export type ExpenseSummary = Schemas['ExpenseSummary'];
 export type CreateExpenseRequest = Schemas['CreateExpenseRequest'];
 export type UpdateExpenseRequest = Schemas['UpdateExpenseRequest'];
@@ -1316,6 +1334,11 @@ export const api = {
     (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
+  /** MUT-574: a draft check; keeps nothing. 409 TAX_AUTHORITY_NOT_CONNECTED, 422 ISSUER_DETAILS_REQUIRED / ALLOCATION_NUMBER_INVALID, 404 TAX_AUTHORITY_OFF. */
+  allocationCheck: (profileId: string, body: AllocationCheckRequest, signal?: AbortSignal) => request<AllocationCheck>('POST', '/v1/allocation-numbers/check', { profileId, body, signal }),
+  /** MUT-574 phase 2: the same check for a saved expense; the expense keeps the answer (`allocationCheck`). */
+  expenseAllocationCheck: (profileId: string, expenseId: string, body: AllocationCheckExpenseRequest = {}) =>
+    request<AllocationCheck>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/allocation-check`, { profileId, body }),
   taxAuthorityStatus: (profileId: string, signal?: AbortSignal) => request<TaxAuthorityStatus>('GET', '/v1/issuing/tax-authority', { profileId, signal }),
   /** The Tax Authority's sign-in address for this profile (state signed, 10 minutes). */
   taxAuthorityConnect: (profileId: string) => request<Schemas['TaxAuthorityConnect']>('POST', '/v1/issuing/tax-authority/connect', { profileId }),
@@ -1371,6 +1394,9 @@ export const api = {
   /** Undo of a delete: the note returns as it was. */
   restoreDocumentNote: (profileId: string, documentId: string, noteId: string) =>
     request<IssuedDocumentNote>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/notes/${encodeURIComponent(noteId)}/restore`, { profileId }),
+  /** MUT-1975 (ADR-627): what converting a quote into `docType` would cover and the lines it starts with; writes nothing. */
+  convertStart: (profileId: string, quoteId: string, query: { docType: IssuedDocType; mode: 'FULL' | 'PERCENT' | 'AMOUNT'; percent?: string; amount?: string }, signal?: AbortSignal) =>
+    request<Schemas['QuoteConvertStartAnswer']>('GET', `/v1/issued-documents/${encodeURIComponent(quoteId)}/convert-start`, { profileId, query, signal }),
   /** The totals a document would have; nothing is written and no number is taken. */
   previewDocument: (profileId: string, body: IssueDocumentRequest, signal?: AbortSignal) =>
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),
@@ -1384,7 +1410,7 @@ export const api = {
     request<DocumentsDue>('GET', '/v1/documents-due', { profileId, query, signal }),
   documentsDueCount: (profileId: string, signal?: AbortSignal) => request<{ total: number }>('GET', '/v1/documents-due/count', { profileId, signal }),
   /** Irreversible per item: one client's due documents, each issued in turn. */
-  issueDue: (profileId: string, body: { customerId: string | null; items: DueEntryRef[] }, idempotencyKey: string) =>
+  issueDue: (profileId: string, body: { customerId: string | null; items: IssueDueRef[] }, idempotencyKey: string) =>
     request<IssueDueResult>('POST', '/v1/documents-due/issue', { profileId, body, idempotencyKey }),
   markNotForInvoice: (profileId: string, body: { items: DueEntryRef[]; value: boolean }, idempotencyKey: string) =>
     request<{ changed: number }>('POST', '/v1/documents-due/not-for-invoice', { profileId, body, idempotencyKey }),
@@ -1496,6 +1522,8 @@ export const api = {
   monthClose: (profileId: string, signal?: AbortSignal) => request<Schemas['MonthClose']>('GET', '/v1/close', { profileId, signal }),
   /** MUT-313: the VAT summary for the accountant, per currency, for one period (D9, invoice basis). */
   vatSummary: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['VatSummary']>('GET', '/v1/summaries/vat', { profileId, query, signal }),
+  // MUT-2071: a business profile's balances as the books read them (the desk band).
+  booksBalance: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['BooksBalance']>('GET', '/v1/summaries/books', { profileId, query, signal }),
   /** MUT-313: the rows behind one side of the summary, in one currency, newest first. */
   vatSummaryRows: (profileId: string, query: { from: string; to: string; currency: Schemas['Currency']; side: 'output' | 'input' | 'unrecorded'; cursor?: string }, signal?: AbortSignal) =>
     request<Schemas['VatSummaryRows']>('GET', '/v1/summaries/vat/rows', { profileId, query, signal }),
@@ -1584,6 +1612,9 @@ export const api = {
   /** A4: the best-effort cleanup after a failed PUT or complete, so a PENDING row doesn't hold the pending cap. */
   deleteLibraryReceipt: (profileId: string, receiptId: string) =>
     request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
+  /** MUT-389: a To-review receipt onto an expense that already exists (nothing is approved, no field changes). */
+  fileReceipt: (profileId: string, receiptId: string, expenseId: string, idempotencyKey: string) =>
+    request<Schemas['FileReceiptResponse']>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/file`, { profileId, body: { expenseId }, idempotencyKey }),
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
   // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.
@@ -1913,10 +1944,7 @@ export const api = {
   cancelMessageSend: (id: string) => request<MessageSend>('POST', `/v1/clients/messages/${encodeURIComponent(id)}/cancel`, { body: {} }),
   retryMessage: (sendId: string, messageId: string) =>
     request<void>('POST', `/v1/clients/messages/${encodeURIComponent(sendId)}/messages/${encodeURIComponent(messageId)}/retry`, { body: {} }),
-  /** MUT-984 (MUT-981): what a client reads from their accountants, and the per-accountant mute. */
-  receivedMessages: (cursor?: string, signal?: AbortSignal) => request<Schemas['ReceivedMessageList']>('GET', '/v1/me/accountant-messages', { query: { cursor }, signal }),
-  receivedMessage: (id: string, signal?: AbortSignal) => request<ReceivedMessage>('GET', `/v1/me/accountant-messages/${encodeURIComponent(id)}`, { signal }),
-  markMessageRead: (id: string) => request<void>('POST', `/v1/me/accountant-messages/${encodeURIComponent(id)}/read`, { body: {} }),
+  /** MUT-984 (MUT-981): the per-accountant mute. MUT-1715: what a client reads is in the conversations (the old list's calls went). */
   messageMutes: (signal?: AbortSignal) => request<Schemas['MessageMuteList']>('GET', '/v1/me/accountant-message-mutes', { signal }),
   setMessageMute: (accountantUserId: string, muted: boolean) =>
     request<MessageMute>('PUT', `/v1/me/accountant-message-mutes/${encodeURIComponent(accountantUserId)}`, { body: { muted } }),
@@ -1934,7 +1962,7 @@ export const api = {
   // routes act on the person. 404 while the feature is off, 403 ACCOUNTANT_NOT_APPROVED until the operator approves.
   accountantCustomers: (signal?: AbortSignal) => request<Schemas['ProvisionedCustomers']>('GET', '/v1/accountant/customers', { query: { limit: 400 }, signal }),
   createAccountantCustomer: (body: Schemas['ProvisionCustomerRequest'], idempotencyKey: string) =>
-    request<Schemas['ProvisionedCustomer'] | Schemas['ProvisionExistingAddress']>('POST', '/v1/accountant/customers', { body, idempotencyKey }),
+    request<Schemas['ProvisionedCustomer'] | Schemas['ProvisionExistingAddress'] | Schemas['ProvisionRequested']>('POST', '/v1/accountant/customers', { body, idempotencyKey }),
   /** Resend the link and make a new code: one action on the server. A replay of the same key returns no code. */
   reissueCustomerLink: (userId: string, idempotencyKey: string) =>
     request<Schemas['ProvisionedLink']>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/link`, { idempotencyKey }),
@@ -1943,6 +1971,21 @@ export const api = {
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),
+  // MUT-2002 (MUT-1425, ADR-626): the accountant asks any address to share; the desk's one list of both directions; the
+  // client's answer. No profile header: they act on the person. 404 while ACCOUNTANT_REQUESTS is off.
+  sendAccountantRequest: (body: Schemas['AccountantRequestSend'], idempotencyKey: string) =>
+    request<Schemas['AccountantRequestSent']>('POST', '/v1/clients/requests', { body, idempotencyKey }),
+  accountantInvites: (cursor?: string, signal?: AbortSignal) =>
+    request<AccountantInviteList>('GET', '/v1/clients/requests', { query: { limit: 100, ...(cursor ? { cursor } : {}) }, signal }),
+  cancelAccountantRequest: (id: string) => request<AccountantInviteRow>('POST', `/v1/clients/requests/${encodeURIComponent(id)}/cancel`),
+  resendAccountantRequest: (id: string) => request<AccountantInviteRow>('POST', `/v1/clients/requests/${encodeURIComponent(id)}/resend`),
+  /** An owner's invite to the accountant's verified address, answered from the desk (the token-less accept). */
+  answerOwnerInvite: (grantId: string, answer: 'accept' | 'decline') =>
+    request<AccountantClient | void>('POST', `/v1/clients/invites/${encodeURIComponent(grantId)}/${answer}`),
+  receivedAccountantRequests: (signal?: AbortSignal) => request<{ items: ReceivedAccountantRequest[] }>('GET', '/v1/me/accountant-requests', { signal }),
+  acceptAccountantRequest: (id: string, profileIds: string[]) =>
+    request<AcceptedAccountantRequest>('POST', `/v1/me/accountant-requests/${encodeURIComponent(id)}/accept`, { body: { profileIds } }),
+  declineAccountantRequest: (id: string) => request<void>('POST', `/v1/me/accountant-requests/${encodeURIComponent(id)}/decline`),
   /** Stripe Checkout for the customer's plan, paid by the accountant in the room. Returns where to send the browser. */
   customerCheckout: (userId: string, body: Schemas['ActivationCheckoutRequest']) =>
     request<BillingRedirect>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/checkout-session`, { body }),
@@ -2032,6 +2075,10 @@ export const api = {
     request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
   completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
     request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
+  /** MUT-1575 (ADR-628): the payslip's proposed net pay (a proposal, nothing stored) and the Salaries expenses it could attach to. Either door. */
+  readPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<PayslipReading>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/read`),
+  linkPayslipExpense: (door: PayrollDoor, employeeId: string, payslipId: string, expenseId: string) =>
+    request<Payslip>('PUT', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/expense`, { body: { expenseId } }),
   withdrawPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}`),
   /** MUT-996: the desk's read: per readable client, the employees active in the month and how many have a payslip. No `month` = the server's (previous month until the 15th). */
   payrollMonthStatus: (month: string | undefined, signal?: AbortSignal) => request<PayrollMonthStatus>('GET', '/v1/clients/payroll/month-status', { query: { month }, signal }),

@@ -170,3 +170,37 @@ describe('Income > Documents list (MUT-1594)', () => {
     expect(back.getAttribute('href')).toMatch(/sort=amount_asc/);
   });
 });
+
+/** MUT-1975 (wireframe A, step 2): the Quotes chip and each quote's state, a chip only when it needs attention. */
+describe('Income > Documents: quotes (MUT-1975)', () => {
+  const QUOTE_COUNTS = { ...COUNTS, quotes: { open: 2, partly: 1, converted: 1, expired: 1, cancelled: 0 } };
+  const quote = (n: number, status: string, o: Record<string, unknown> = {}) =>
+    doc(n, { docType: 'QUOTE', displayNumber: `QT-000${n}`, settlement: null, outstanding: null, currency: 'ILS', gross: '12390.00', quote: { status, expired: status === 'EXPIRED', validUntil: '2027-01-13', quoted: '12390.00', converted: status === 'PARTLY_CONVERTED' ? '6195.00' : '0.00', remaining: '6195.00', conversions: [], cancellation: null }, ...o });
+
+  it('no Quotes chip while quotes are off', async () => {
+    setup([], () => ok({ items: [doc(1)], nextCursor: null }), () => ok(QUOTE_COUNTS));
+    await screen.findByTestId('issued-chip-unpaid');
+    expect(screen.queryByTestId('issued-chip-quotes')).toBeNull();
+  });
+
+  it('the Quotes chip counts every quote, asks for type QUOTE, and its states narrow by quoteState', async () => {
+    const { stub, router, user } = setup(['quotes'], () => ok({ items: [quote(8, 'OPEN'), quote(7, 'PARTLY_CONVERTED'), quote(6, 'EXPIRED')], nextCursor: null }), () => ok(QUOTE_COUNTS));
+    const chip = await screen.findByTestId('issued-chip-quotes');
+    await waitFor(() => expect(chip).toHaveTextContent('Quotes 5'));
+    await user.click(chip);
+    await waitFor(() => expect(locationOf(router)).toMatch(/quotes=(true|1)/));
+    const asked = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!;
+    expect(asked.url.searchParams.get('docType')).toBe('QUOTE');
+    expect(asked.url.searchParams.get('state')).toBeNull();
+    const counted = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents/counts').at(-1)!;
+    expect(counted.url.searchParams.get('docType')).toBeNull();
+    const rows = await screen.findAllByTestId('issued-row');
+    expect(rows[0]).toHaveTextContent('Quote QT-0008');
+    expect(within(rows[0]!).getByTestId('issued-status')).toHaveTextContent(/Until (13 January|January 13)/);
+    expect(within(rows[0]!).getByTestId('issued-status').className).not.toContain('badge');
+    expect(within(rows[1]!).getByTestId('issued-status')).toHaveTextContent('50% converted');
+    expect(within(rows[2]!).getByTestId('issued-status')).toHaveClass('badge-warning');
+    await user.click(screen.getByTestId('issued-quote-chip-expired'));
+    await waitFor(() => expect(stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!.url.searchParams.get('quoteState')).toBe('expired'));
+  });
+});

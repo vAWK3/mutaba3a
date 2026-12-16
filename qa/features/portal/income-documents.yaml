@@ -1,0 +1,89 @@
+app: portal
+area: income-documents
+title: Income reads the documents that stand for an amount on a business profile
+tier: secondary
+# MUT-2030 (epic MUT-2025, layout C, flag business_terms): Income opens on Documents, a list of the issued documents that each
+# stand for one amount (GET /v1/issued-documents?billing=true) with a state word per row, receipts inside their tax invoice's
+# row, and the To issue and Without document bucket rows after it. Old Owed and Received links open the right segment. The
+# client page lists the client's income the same way. Seeds: /v1/me naming `business_terms`, a business profile, issued documents.
+paths:
+  - src/hosted/pages/income/IncomePage.tsx
+  - src/hosted/pages/income/IncomeViewSwitch.tsx
+  - src/hosted/pages/views/incomeViews.ts
+  - src/hosted/pages/views/incomeDocumentRows.ts
+  - src/hosted/pages/views/IncomeDocumentsList.tsx
+  - src/hosted/pages/views/IncomeDocumentRow.tsx
+  - src/hosted/pages/views/incomeDocuments.css
+  - src/hosted/pages/views/ClientDetailPage.tsx
+  - src/hosted/data/issuedListQuery.ts
+  - src/hosted/analytics/moneyLists.ts
+  - src/hosted/data/incomeBacking.ts
+  - src/hosted/components/RedateDrawer.tsx
+  - src/hosted/pages/views/DocumentsDuePage.tsx
+features:
+  - id: documents-states
+    title: Income opens on To collect from the old Owed address, each document with its state word, Overdue as a chip instead of the word
+    tier: secondary
+    tickets: [MUT-2030]
+    steps:
+      - Open Income on a business profile with an unpaid tax invoice, an overdue one and a partly collected one
+      - Read the rows in Arabic, then in English
+    expect:
+      - The To collect segment is chosen and the server is asked for billing documents that are not paid
+      - The unpaid row shows the state word To collect, the overdue row shows the Overdue chip and no state word
+      - The partly collected row shows Partly collected with what is left and the gross
+  - id: documents-segments
+    title: All, To collect and Collected switch the list, a receipt sits inside the tax invoice it paid, and old Received links open Collected
+    tier: secondary
+    tickets: [MUT-2030]
+    steps:
+      - Open the old Received address on a business profile with a collected tax invoice paid by a receipt
+      - Open All, then To collect
+    expect:
+      - Collected lists the tax invoice with the state word Collected and the receipt number in its row, no row of its own for the receipt
+      - All lists every document; To collect only the unpaid ones
+      - The chips are Documents only, with no Owed or Received chip
+  - id: documents-buckets
+    title: To issue and Without document are bucket rows after the list on All only
+    tier: secondary
+    tickets: [MUT-2030]
+    steps:
+      - Open Documents on All with money waiting for a tax invoice
+      - Open To collect
+    expect:
+      - The To issue bucket row follows the list, and opens the To issue view
+      - To collect has no bucket row
+  - id: documents-client-page
+    title: A client's page lists the client's income documents with their state word
+    tier: secondary
+    tickets: [MUT-2030]
+    steps:
+      - Open a client's Documents tab on a business profile
+    expect:
+      - The rows are the client's documents with their state word and no client column
+      - The server is asked for this client's billing documents
+  - id: documents-personal-unchanged
+    title: A profile without business_terms keeps Owed, Received and the documents table as they were
+    tier: secondary
+    tickets: [MUT-2030]
+    steps:
+      - Open Income on a profile where the server does not name business_terms
+    expect:
+      - The chips are Owed, Received and Documents
+      - No layout C row is drawn
+  - id: backing-line
+    title: An Owed or Received drawer says the amount's document and where its money stands, in one line
+    tier: secondary
+    tickets: [MUT-2077]
+    steps:
+      - Open an Owed entry of a business profile whose tax invoice is partly collected
+    expect:
+      - The drawer shows «Tax invoice 1007 · Partly collected», the phone's wording
+  - id: to-issue-state
+    title: A To issue row says where its money stands beside the document to issue
+    tier: secondary
+    tickets: [MUT-2077]
+    steps:
+      - Open To issue with one Owed waiting for its tax invoice
+    expect:
+      - The row's line ends with To collect (Collected for a Received); a partly collected Owed reads «Partly collected · {amount} left · of {gross}»

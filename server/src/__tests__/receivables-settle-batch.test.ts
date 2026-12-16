@@ -300,8 +300,9 @@ describe('lump-sum settle: one document per entry (MUT-85, option C)', () => {
     const b = await w.owed('200.00', w.nour.id);
     const body = await read(await w.settle({ customerId: w.nour.id, currency: 'ILS', issue: false, allocations: [{ receivableId: a.id, amount: '300.00' }, { receivableId: b.id, amount: '200.00' }] }));
     expect(body.issues).toEqual([
-      { receivableId: a.id, status: 'not_requested', reason: null, document: null },
-      { receivableId: b.id, status: 'not_requested', reason: null, document: null },
+      // MUT-1957: each share carries its next step: it waits in To issue, issued later
+      { receivableId: a.id, status: 'not_requested', reason: null, document: null, next: expect.objectContaining({ state: 'WAITS', place: 'TO_ISSUE', why: 'LATER' }) },
+      { receivableId: b.id, status: 'not_requested', reason: null, document: null, next: expect.objectContaining({ state: 'WAITS', place: 'TO_ISSUE', why: 'LATER' }) },
     ]);
     const items = (await due(h, w)).filter((i) => i.entry.id === body.payment.id);
     expect(items).toMatchObject([

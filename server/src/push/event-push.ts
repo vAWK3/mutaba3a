@@ -10,7 +10,7 @@ import { DEFAULT_CHECKIN_TIMEZONE, resolveDailyCheckin } from '../reminders/dail
 import { localClock } from '../reminders/local-time.js';
 import { resolveReminderPrefs, type ReminderPrefs } from '../reminders/prefs.js';
 import { isQuietMinutes } from '../reminders/quiet-hours.js';
-import type { LedgerStore, MomentEventRecord } from '../repositories/ports.js';
+import { NOTIFICATION_REMINDER_KINDS, type LedgerStore, type MomentEventRecord, type NotificationReminderKind } from '../repositories/ports.js';
 import type { PushKind } from './ports.js';
 import type { PushService } from './service.js';
 
@@ -30,8 +30,11 @@ import type { PushService } from './service.js';
  * A held push would need a queue; there is none (no migration). A skipped event is not sent later: the phone's local
  * reminder, which the person still has, carries it. The phone drops its own reminder for the same thing only when this
  * push really went out (`data.replaces`, and `recentPushes` on GET /v1/me/reminders). Never throws; counts only in the logs.
+ *
+ * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
+ * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -47,6 +50,8 @@ interface EventSpec {
 export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   receipts_ready: { momentId: 'push.receipts_ready', replaces: 'receipts_read', nudge: true },
   accountant_accepted: { momentId: 'push.accountant_accepted', replaces: null, nudge: false },
+  accountant_request: { momentId: 'push.accountant_request', replaces: null, nudge: false },
+  accountant_request_accepted: { momentId: 'push.accountant_request_accepted', replaces: null, nudge: false },
   receipts_asked: { momentId: 'push.receipts_asked', replaces: null, nudge: false },
   period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
   form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },
@@ -115,8 +120,21 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     return budget.push.day >= budget.push.perDay ? 'budget' : null;
   }
 
+  /** The bell's row for a reminder event: the profile and period from the push's ids, never a name or an amount. Best effort. */
+  async function recordBell(userId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
+    if (!(NOTIFICATION_REMINDER_KINDS as readonly string[]).includes(kind)) return;
+    try {
+      const profileId = input.data?.profileId ?? null;
+      const subjectRef = input.data?.periodKey ?? null;
+      await store.notifications.record({ userId, profileId, kind: kind as NotificationReminderKind, eventKey: input.eventKey, subjectRef, at: now });
+    } catch (err) {
+      logger.warn({ err, event: 'notification_event_failed', kind }, 'bell event not stored');
+    }
+  }
+
   return {
     async send(userId, kind, input, now) {
+      await recordBell(userId, kind, input, now);
       try {
         const reason = await decide(userId, kind, now);
         if (reason) {

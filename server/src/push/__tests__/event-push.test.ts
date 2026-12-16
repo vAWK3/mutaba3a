@@ -145,6 +145,25 @@ describe('the four event push lines (MUT-617)', () => {
   });
 });
 
+describe('accountant request pushes (MUT-2001, ADR-548)', () => {
+  it('name the office to the client and the client to the accountant, never the note', () => {
+    expect(renderPush('accountant_request', {}, 'en', { office: 'Haddad & Co' }).body).toBe('Connection request from Haddad & Co');
+    expect(renderPush('accountant_request', {}, 'en').body).toBe('New connection request');
+    expect(renderPush('accountant_request', {}, 'ar', { office: 'Haddad' }).body).toBe('طلب ربط من \u2068Haddad\u2069');
+    expect(renderPush('accountant_request', {}, 'he', { office: 'Haddad' }).body).toBe('בקשת חיבור מ-\u2068Haddad\u2069');
+    expect(renderPush('accountant_request_accepted', {}, 'en', { client: 'Lina' }).body).toBe('Lina shared their books with you');
+    expect(renderPush('accountant_request_accepted', {}, 'ar', { client: 'Lina' }).body).toBe('شاركك \u2068Lina\u2069 دفاتره');
+    expect(renderPush('accountant_request_accepted', {}, 'he').body).toBe('לקוח שיתף איתך את הספרים');
+  });
+
+  it('send through the event path with the office as a name and the request id as data', async () => {
+    const { eventPush, sender, user } = await seeded();
+    const result = await eventPush.send(user.id, 'accountant_request', { eventKey: 'r1', data: { requestId: 'req1' }, names: { office: 'Haddad' } }, NOON);
+    expect(result).toEqual({ status: 'sent' });
+    expect(sender.deliveries[0]).toMatchObject({ body: 'Connection request from Haddad', data: { kind: 'accountant_request', requestId: 'req1' } });
+  });
+});
+
 describe('form101_sent copy (MUT-1995, ADR-563)', () => {
   it('prints the first name in each language, the generic line without one', () => {
     expect(renderPush('form101_sent', {}, 'en', { employee: 'Lina' }).body).toBe('Lina sent Form 101');
@@ -162,3 +181,28 @@ describe('form101_sent copy (MUT-1995, ADR-563)', () => {
     expect(Object.keys(sender.deliveries[0]!.data).sort()).toEqual(['employeeId', 'kind', 'profileId', 'versionId']);
   });
 });
+
+describe('EventPush stores the bell event (MUT-2083)', () => {
+  it('stores each reminder kind once per key with its profile and period, whatever the push does', async () => {
+    const { store, user, eventPush } = await seeded();
+    await eventPush.send(user.id, 'period_ready', { eventKey: 'pr1', data: { profileId: '5b7c0000-0000-4000-8000-000000000001', periodKey: '2026-10' } }, NOON);
+    await eventPush.send(user.id, 'period_ready', { eventKey: 'pr1', data: { profileId: '5b7c0000-0000-4000-8000-000000000001', periodKey: '2026-10' } }, NOON);
+    // Quiet hours: skipped as a push, still in the bell.
+    expect(await eventPush.send(user.id, 'receipts_asked', { eventKey: 'ra1' }, new Date('2026-12-13T19:30:00Z'))).toEqual({ status: 'skipped', reason: 'quiet_hours' });
+    const rows = await store.notifications.recentOf(user.id, new Date(NOON.getTime() - 864e5 * 2), 10);
+    expect(rows.map((r) => [r.kind, r.profileId, r.subjectRef]).sort()).toEqual([
+      ['period_ready', '5b7c0000-0000-4000-8000-000000000001', '2026-10'],
+      ['receipts_asked', null, null],
+    ]);
+  });
+
+  it('stores nothing for a kind the bell lists elsewhere, and still stores while push is off', async () => {
+    const { store, user, eventPush } = await seeded({ push: false });
+    await eventPush.send(user.id, 'accountant_request', { eventKey: 'q1' }, NOON);
+    await eventPush.send(user.id, 'form101_sent', { eventKey: 'f1' }, NOON);
+    expect(await store.notifications.hasUnread(user.id, new Date(NOON.getTime() - 864e5))).toBe(false);
+    await eventPush.send(user.id, 'accountant_accepted', { eventKey: 'g1', data: { profileId: 'p1' } }, NOON);
+    expect(await store.notifications.hasUnread(user.id, new Date(NOON.getTime() - 864e5))).toBe(true);
+  });
+});
+

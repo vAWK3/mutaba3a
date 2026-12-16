@@ -16,6 +16,7 @@ import { r12Findings } from './rules/r12-bill-no-receipt.js';
 import { r13Findings } from './rules/r13-cheque-no-image.js';
 import { r14Findings } from './rules/r14-written-off-invoiced.js';
 import { r15Findings } from './rules/r15-form101-missing.js';
+import { r16Findings } from './rules/r16-salary-no-payslip.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -74,7 +75,7 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const covered = new Set<string>([...copies.copyIds, ...grouped, ...r5.flatMap((f) => f.refs.receiptIds)]);
   const r3 = r3Findings(receipts, covered);
   const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));
-  const r4 = snapshot.business ? r4Findings(expenses, snapshot.needsReceiptIds, candidateIds) : [];
+  const r4 = snapshot.business ? r4Findings(expenses, snapshot.needsReceiptIds, new Set([...candidateIds, ...(snapshot.salaryNoPayslipIds ?? [])])) : [];
   const r6 = r6Findings(expenses);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
   // MUT-1364: R1's copies stay out (one pair is never raised twice); the other side's records join the fingerprint.
@@ -92,10 +93,12 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r14 = r14Findings([...snapshot.writtenOff].sort((a, b) => a.id.localeCompare(b.id)));
   // MUT-1903: employees with no accepted Form 101 for this tax year (FORM_101 on).
   const r15 = r15Findings(snapshot.form101Missing ?? []);
+  // MUT-1575: Salaries expenses with no payslip (PAYROLL on).
+  const r16 = r16Findings(expenses, snapshot.salaryNoPayslipIds ?? new Set());
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

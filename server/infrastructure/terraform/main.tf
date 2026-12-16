@@ -1019,6 +1019,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2001 (ADR-626): accountant client requests and the desk's Invites list; off = every request route 404.
+        dynamic "env" {
+          for_each = var.accountant_requests ? { ACCOUNTANT_REQUESTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2001 (Basel, 2026-12-15): an accepted request's note becomes the first message of the conversation; false turns it off.
+        dynamic "env" {
+          for_each = var.accountant_request_note_to_thread ? {} : { ACCOUNTANT_REQUEST_NOTE_TO_THREAD = "false" }
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
         dynamic "env" {
           for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}
@@ -1233,6 +1249,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2035 (ADR-567): business profiles' state words; off = every profile keeps today's words.
+        dynamic "env" {
+          for_each = var.business_terms ? { BUSINESS_TERMS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2043 (ADR-630): the phone's business Home; off = the Home route is 404 and the apps keep today's bar.
+        dynamic "env" {
+          for_each = var.business_home ? { BUSINESS_HOME = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1988 (ADR-562): the phone's section tools; off = nothing changes. On with the phone build that has them.
         dynamic "env" {
           for_each = var.section_tools ? { SECTION_TOOLS = "true" } : {}
@@ -1244,6 +1276,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1443 (ADR-493): cheques; off = their routes answer 404 and the cheque field is refused.
         dynamic "env" {
           for_each = var.cheques ? { CHEQUES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1975 (ADR-627): quotes; off = issuing or converting one is 422 FEATURE_OFF.
+        dynamic "env" {
+          for_each = var.quotes ? { QUOTES = "true" } : {}
           content {
             name  = env.key
             value = env.value

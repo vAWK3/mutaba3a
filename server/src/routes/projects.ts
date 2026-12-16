@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { actorOf, requireScope, type AppEnv } from '../auth/middleware.js';
+import { actorOf, requireFirmRecordsWriter, requireScope, type AppEnv } from '../auth/middleware.js';
 import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
@@ -66,7 +66,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         'With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there. ' +
         'MUT-1456 (ADR-475): a person may leave out the customer (422 CUSTOMER_REQUIRED with an API key or on a profile Malafat writes) and the currency (the fee currency; required with an API key), and add startOn, endOn (not before startOn, 422 END_BEFORE_START) and notes. A person\'s active project names are unique per customer, and among projects with no customer, case-insensitive (409 PROJECT_NAME_TAKEN); a profile holds at most 200 active projects with no customer (409 PROJECT_CAP).',
       security: KEY_OR_PERSON,
-      middleware: [requireScope('projects:write'), idempotent(store, 'projects.create')] as const,
+      middleware: [requireScope('projects:write'), requireFirmRecordsWriter('projects'), idempotent(store, 'projects.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: CreateProjectRequestSchema } } } },
       responses: {
         200: { description: 'Already exists for this external reference', ...projectJson },
@@ -193,7 +193,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       description:
         '`currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable. MUT-1456: a person may change it too (before, the key only); `startOn`, `endOn` and `notes` (null clears); a person\'s new name must be free (409 PROJECT_NAME_TAKEN).',
       security: KEY_OR_PERSON,
-      middleware: [requireScope('projects:write'), ifMatch()] as const,
+      middleware: [requireScope('projects:write'), requireFirmRecordsWriter('projects'), ifMatch()] as const,
       request: { params: ProjectIdParamSchema, headers: IfMatchHeaderSchema, body: { required: true, content: { 'application/json': { schema: UpdateProjectRequestSchema } } } },
       responses: { 200: { description: 'Updated', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -249,7 +249,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Archive a project',
       description: 'Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted. MUT-1456: a person may archive too.',
       security: KEY_OR_PERSON,
-      middleware: [requireScope('projects:write'), idempotent(store, 'projects.archive')] as const,
+      middleware: [requireScope('projects:write'), requireFirmRecordsWriter('projects'), idempotent(store, 'projects.archive')] as const,
       request: { params: ProjectIdParamSchema, headers: IdempotencyHeaderSchema },
       responses: { 200: { description: 'Archived (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -278,7 +278,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Bring an archived project back',
       description: 'MUT-1456. Idempotent. Its name must be free again (409 PROJECT_NAME_TAKEN), and a project with no customer counts toward the 200 (409 PROJECT_CAP).',
       security: PERSON_ONLY,
-      middleware: [requireScope('projects:write'), idempotent(store, 'projects.unarchive')] as const,
+      middleware: [requireScope('projects:write'), requireFirmRecordsWriter('projects'), idempotent(store, 'projects.unarchive')] as const,
       request: { params: ProjectIdParamSchema, headers: IdempotencyHeaderSchema },
       responses: { 200: { description: 'Active again (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -311,7 +311,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       description:
         'MUT-1456. Only while no live expense, Owed, Received, agreement, fee proposal or file is on it and Malafat does not name it (409 PROJECT_NOT_EMPTY, `details.counts`). A trashed expense loses the project. 404 for an id this profile does not have.',
       security: PERSON_ONLY,
-      middleware: [requireScope('projects:write')] as const,
+      middleware: [requireScope('projects:write'), requireFirmRecordsWriter('projects')] as const,
       request: { params: ProjectIdParamSchema },
       responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),

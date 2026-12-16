@@ -130,6 +130,8 @@ const ALLOWED_GETS = [
   // MUT-313: the VAT summary an owner hands the accountant (bills:read and summaries:read, both theirs).
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
+  // MUT-2071: the desk band's balances (summaries:read + bills:read, as the VAT summary).
+  'GET /v1/summaries/books',
   'GET /v1/vendors',
   // MUT-1990: the Suppliers list, counts of the expenses the accountant may see.
   'GET /v1/suppliers',
@@ -141,6 +143,7 @@ const ALLOWED_GETS = [
 const QUERIES: Record<string, string> = {
   'GET /v1/summaries/period': '?from=2026-11-01&to=2026-11-30&currency=ILS',
   'GET /v1/summaries/vat': '?from=2026-11-01&to=2026-11-30',
+  'GET /v1/summaries/books': '?from=2026-11-01&to=2026-11-30',
   'GET /v1/summaries/vat/rows': '?from=2026-11-01&to=2026-11-30&currency=ILS&side=output',
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',

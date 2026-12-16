@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
+import { problemLine } from '../../lib/allocationProblem';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
@@ -14,6 +15,7 @@ import { BillChip, ExpenseThumb } from '../../components/documentFirst/ExpenseDo
 import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
+import { AllocationCheckDrawer } from '../../components/AllocationCheckDrawer';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMovedToast';
@@ -57,6 +59,8 @@ interface ExpenseRow {
   amount: string;
   /** MUT-557: the server's flag (a Business ILS invoice with VAT above the threshold and no allocation number). */
   allocationNumberMissing: boolean;
+  /** MUT-574: the last Tax Authority check the expense keeps; a problem shows as a badge. */
+  allocationCheck: Expense['allocationCheck'];
   /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
   postedByBill: boolean;
   /** MUT-307 (DR7): waiting or rejected gets a pill; approved has none. */
@@ -87,6 +91,7 @@ function shape(
     currency: e.currency,
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
+    allocationCheck: e.allocationCheck ?? null,
     postedByBill: Boolean(e.postedBy),
     approval: e.approval ?? 'APPROVED',
     closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
@@ -138,7 +143,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
   const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
-  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined });
+  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined, allocationCheck: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
     isLoading: !rows && !queries.some((q) => q.isError),
     isFetching: queries.some((q) => q.isFetching),
@@ -174,6 +179,14 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
                 </Badge>
               </>
             )}
+            {problemLine(t, r.allocationCheck, language) && (
+              <>
+                {' '}
+                <Badge variant="warning" size="sm" data-testid="expense-allocation-check">
+                  {problemLine(t, r.allocationCheck, language)}
+                </Badge>
+              </>
+            )}
             {r.postedByBill && (
               <>
                 {' '}
@@ -206,7 +219,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },
       { key: 'amount', header: t('hosted.expenses.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
     ],
-    [t, profile.id],
+    [t, language, profile.id],
   );
 
   const patch = (change: Partial<ExpensesPageSearch>) => setFilters({ ...filters, ...change });
@@ -243,7 +256,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const nothingWaiting = useExpenseViewFacts().toReview === 0;
   const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openTyped} facts={ways} /> : recordButton;
   // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
-  const narrowed = isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined });
+  const narrowed = isNarrowed({ ...filters, withoutReceipt: undefined, allocationCheck: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined });
   const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
@@ -274,7 +287,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         data={anchored.staleAnchor ? undefined : rows}
         isEmpty={(r) => r.length === 0}
         empty={
-          isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
+          isNarrowed({ ...filters, withoutReceipt: undefined, allocationCheck: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
             <Empty title={t('hosted.expenses.empty.title')} action={emptyAction} />
@@ -322,6 +335,17 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}
           onMove={canMove ? openMove : undefined}
+        />
+      )}
+      {/* MUT-574: the ✦ row's Check an allocation number drawer; Add as expense swaps it for the new-expense drawer */}
+      {filters.allocationCheck && writable && (
+        <AllocationCheckDrawer
+          profile={profile}
+          onClose={() => setFilters({ ...filters, allocationCheck: undefined })}
+          onAddAsExpense={() => {
+            setTypedFromWays(true);
+            setFilters({ ...filters, allocationCheck: undefined, newExpense: true, expense: undefined });
+          }}
         />
       )}
       {filters.moveExpense && canMove && <MoveExpenseDrawer profile={profile} expenseId={filters.moveExpense} onClose={closeMove} onMoved={afterMove} />}

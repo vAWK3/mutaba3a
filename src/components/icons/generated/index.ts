@@ -1,6 +1,7 @@
 export { AccountantIcon } from './AccountantIcon';
 export { AddIcon } from './AddIcon';
 export { AllocationBadgeIcon } from './AllocationBadgeIcon';
+export { AllocationCheckIcon } from './AllocationCheckIcon';
 export { AttachIcon } from './AttachIcon';
 export { BackIcon } from './BackIcon';
 export { BackspaceIcon } from './BackspaceIcon';
@@ -95,5 +96,6 @@ export { TripIcon } from './TripIcon';
 export { UndoIcon } from './UndoIcon';
 export { UpdateIcon } from './UpdateIcon';
 export { UploadIcon } from './UploadIcon';
+export { VatPeriodIcon } from './VatPeriodIcon';
 export { VisibilityIcon } from './VisibilityIcon';
 export { VisibilityOffIcon } from './VisibilityOffIcon';

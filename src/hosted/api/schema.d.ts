@@ -5830,6 +5830,513 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Invites list: your requests and owners’ invites to you
+         * @description MUT-2001 (ADR-626). Newest first, keyset paged (`cursor` from `nextCursor`). Outgoing: your requests of the last 90 days in every state (expired is computed). Incoming: owners’ live invites addressed exactly to your verified address, and the ones you declined in the last 90 days. 404 while ACCOUNTANT_REQUESTS is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteList"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a malformed cursor */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask an address to share their books with you
+         * @description MUT-2001 (ADR-626). Approved accountants only (403 ACCOUNTANT_NOT_APPROVED). Always 202 `{id, status: "pending"}`, whether or not the address has an account: an account gets the request in the app, a push and a mail; an unknown address gets a mail with a sign-up link. The same 202 when a live request to the address is open (its id) or when the address already shares every profile with you (nothing written). Limits: 30 sends a day, 5 to one address a week, none for 7 days after the address declined: 429 RATE_LIMITED with details.retryAfterSeconds and Retry-After. Requires Idempotency-Key. 404 while ACCOUNTANT_REQUESTS is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountantRequestSend"];
+                };
+            };
+            responses: {
+                /** @description Sent (or nothing new was needed) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantRequestSent"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason ADDRESS_REFUSED: a disposable or relay address) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending request
+         * @description MUT-2001 (ADR-626). Only your own pending request; anything else is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteRow"];
+                    };
+                };
+                /** @description No such pending request of yours, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/requests/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a pending or expired request again
+         * @description MUT-2001 (ADR-626). A new 14-day expiry and a new notice. At most once a day per request, and counted in the send limits: 429 RATE_LIMITED with details.retryAfterSeconds. Answered or cancelled requests, and other people’s, are 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInviteRow"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such request of yours that can be sent again, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/invites/{grantId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an owner’s invite from the desk
+         * @description MUT-2001 (ADR-626). The rules of POST /v1/accountant-invites/accept without the token: only an invite addressed exactly to your verified address (a colleague on the same domain still uses the mailed link). 409 CONFLICT reason ALREADY_HAS_ACCESS when you already open the profile. Of two accepts, one wins; the other is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: the profile is now among your clients */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantClient"];
+                    };
+                };
+                /** @description No such live invite to your address, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/invites/{grantId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an owner’s invite from the desk
+         * @description MUT-2001 (ADR-626). The invite ends (its link stops working) and the owner’s Sharing shows it declined for 30 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such live invite to your address, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accountants asking you to share your books
+         * @description MUT-2001 (ADR-626). Live requests addressed to you (your verified address), newest first; requests from an accountant you blocked are not listed. For the whole account, not one profile.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The requests */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedAccountantRequestList"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share chosen profiles with the accountant who asked
+         * @description MUT-2001 (ADR-626). Each profile must be yours (404 when you can’t see it, 403 READ_ONLY_PROFILE reason NOT_OWNER when you only belong to it). Each gets the accountant’s ACTIVE grant at the owner invite’s default access; a profile already shared with them, or holding the most accountants, is skipped and listed. An invite you sent the same accountant is used instead of a new grant. Someone else’s request, or one answered, cancelled or expired, is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcceptAccountantRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AcceptedAccountantRequest"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such live request to you, a profile you can’t see, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an accountant’s request
+         * @description MUT-2001 (ADR-626). The accountant sees it declined and can’t ask your address again for 7 days. Someone else’s request, or one answered, cancelled or expired, is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such live request to you, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant/customers": {
         parameters: {
             query?: never;
@@ -5885,7 +6392,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer’s account and business profile (an approved accountant)
-         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
+         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: "requested" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
          */
         post: {
             parameters: {
@@ -5900,13 +6407,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The address already has an account; nothing was created */
+                /** @description The address already has an account; nothing was created (MUT-2001: with requests on, a connection request went to it) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProvisionExistingAddress"];
+                        "application/json": components["schemas"]["ProvisionExistingAddress"] | components["schemas"]["ProvisionRequested"];
                     };
                 };
                 /** @description Created; the claim code is in this answer only */
@@ -7447,7 +7954,7 @@ export interface paths {
         put?: never;
         /**
          * Send yourself a test of a message
-         * @description MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.
+         * @description MUT-1189. The message filled for one of your readable client books, delivered to you only, at once: push with a phone, else email (unless you turned accountant mail off). MUT-1715: it is stored nowhere (no list shows it). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.
          */
         post: {
             parameters: {
@@ -7462,7 +7969,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The test was written; push or email follow within moments */
+                /** @description The test was pushed or mailed */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -8717,6 +9224,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/threads/{id}/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+         * @description The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["FileSourceKind"];
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FileSourcePage"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/files/from-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A document already in MTB3A as a file ready to send (MUT-1999)
+         * @description Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileFromSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description READY */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/accountant-message-blocks/{accountantUserId}": {
         parameters: {
             query?: never;
@@ -9409,6 +10078,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/threads/{id}/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents already in MTB3A that can be sent in this conversation (MUT-1999)
+         * @description The thread's profile's stored receipts, bills, invoices, credit notes and unread scans (`document`) that are scanned clean (never another profile's; a file still being checked is not listed). Newest first; page with `cursor` = `nextCursor`; `kind` narrows. For someone who may write here: 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant). Send one with POST …/files/from-source. Since 1.449.0-mut1999.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: components["schemas"]["FileSourceKind"];
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FileSourcePage"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/files/from-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A document already in MTB3A as a file ready to send (MUT-1999)
+         * @description Copies the stored file inside the bucket to a thread file that is READY and already scanned clean (the verdict is carried; `state` is `ready`), then send it with `fileId` on a message like an upload. 404 for a `sourceId` that is not a clean file of this profile. 429 RATE_LIMITED (reason THREAD_FILE_SOURCE_RATE, Retry-After) past 20 a minute per person. 409 THREAD_ENDED, 403 THREAD_BLOCKED (accountant), 503 ATTACHMENTS_NOT_CONFIGURED. The file is removed after 24 hours if never sent. Since 1.449.0-mut1999.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadFileFromSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description READY */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadFile"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/reporting-rhythm": {
         parameters: {
             query?: never;
@@ -9484,6 +10335,258 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The Home */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HomePayload"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/reminded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The person reminded a customer to pay (MUT-2043)
+         * @description Records now as the customer’s last reminder: their overdue_owed card leaves Home for 3 days (the day of the reminder and the next two) and comes back if the Owed is still unpaid. The reminder itself goes out from the phone; only its time is kept. Same access as GET …/home. 404 for a customer not on the profile (or archived).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HomeRemindedRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, no such profile for you, or no such customer on it */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is new for you: messages, inquiries, requests and reminders (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Newest first, at most 50 from the last 30 days: an accountant’s messages and unread document inquiries on profiles you own or co-own, accountants’ requests waiting for your answer (ACCOUNTANT_REQUESTS), and the reminders the server pushed to you. Your own items only. Never an amount or a message’s text. `Cache-Control: private, no-store`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An item opened (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Marks a reminder, a request, or a thread’s messages read (the same mark Messages writes). 404 for an item that is not yours or has gone. Idempotent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, or no such item for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9672,7 +10775,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description receiptAi (MUT-1647, since 1.440.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         * @description receiptAi (MUT-1647, since 1.456.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -13849,7 +14952,7 @@ export interface paths {
         };
         /**
          * The stored outcome of an idempotent write
-         * @description COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed by this organization or was released after a server error — retrying with the same key is safe.
+         * @description COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed or was released after a server error — retrying with the same key is safe. An API key (payments:read) looks up its organization's keys. A session or device session (MUT-201) looks up only its own person's keys: those it sent on profiles it is a member of today or that are shared with it as an accountant, and its person-level writes (inbox, profiles); it needs no X-Mutaba3a-Profile (when sent, only that profile and the person-level writes are searched). Another person's or another profile's key answers the same 404, never 403.
          */
         get: {
             parameters: {
@@ -26264,7 +27367,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -26446,7 +27549,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -26463,8 +27566,12 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641. */
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
+                    /** @description MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. Since 1.450.0-mut1975. */
+                    quoteState?: "open" | "partly" | "converted" | "expired" | "cancelled";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.444.0-mut2069. */
+                    billing?: "true";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
                     /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
@@ -26646,7 +27753,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -26663,6 +27770,8 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.444.0-mut2069. */
+                    billing?: "true";
                     /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
                     q?: string;
                     /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
@@ -26705,6 +27814,108 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/convert-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What converting a quote would cover, and the lines it starts with (MUT-1975)
+         * @description MUT-1975 (ADR-627): for the convert drawer. The share (FULL, PERCENT with `percent`, AMOUNT with `amount`), what would remain, and the lines to start from: FULL on a quote with nothing converted yet starts from its own lines; anything else from one line naming the quote and the share (N1, N2). Owner or bookkeeper (it prepares an issue). Refused as the issue refuses: 404, 422 NOT_A_QUOTE, 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED, 422 QUOTE_TARGET_NOT_ALLOWED, 422 SHARE_INVALID, 422 SHARE_EXCEEDS_REMAINING, 422 FEATURE_OFF while QUOTES is off. Writes nothing. Since 1.450.0-mut1975.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    docType: components["schemas"]["IssuedDocType"];
+                    mode: "FULL" | "PERCENT" | "AMOUNT";
+                    percent?: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount?: string;
+                };
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The share and the starting lines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteConvertStartAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -26919,8 +28130,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a payment request (MUT-662)
-         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
+         * Cancel a payment request (MUT-662) or a quote (MUT-1975)
+         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
          */
         post: {
             parameters: {
@@ -28339,7 +29550,7 @@ export interface paths {
         put?: never;
         /**
          * Check a saved expense’s allocation number with the Tax Authority
-         * @description MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.
+         * @description MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Since 1.454.0-mut574 (ADR-629) the expense keeps the outcome as `allocationCheck` (status, reason, the fields that differ; never the number or an amount), without a version change; nothing else is written, and a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.
          */
         post: {
             parameters: {
@@ -39575,7 +40786,7 @@ export interface paths {
         };
         /**
          * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
-         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         * @description Invoice basis (D9). On sales (MUT-2076): the VAT of an Owed counts on its tax event, the date of the tax invoice (or of a receipt, when the payment came first), never from a transaction invoice; an Owed with no document counts on its posting date; a tax invoice or tax invoice/receipt that no Owed stands behind (MUT-1278, money received with no client) counts on its own date; less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
          */
         get: {
             parameters: {
@@ -39628,7 +40839,7 @@ export interface paths {
         };
         /**
          * The rows behind one side of the VAT summary, in one currency (MUT-313)
-         * @description Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         * @description Newest first, keyset-paged. `side` output lists the tax events of the Owed (a part-paid Owed may have two), the tax documents no Owed stands behind (`kind` document, MUT-1278) and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
          */
         get: {
             parameters: {
@@ -39655,6 +40866,68 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["VatSummaryRows"];
+                    };
+                };
+                /** @description Invalid period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/summaries/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A business profile's balances as the books read them, per currency (MUT-2071)
+         * @description MUT-2071 (Basel 2026-12-15, option A): Receivables follow the books, from the tax invoice onward; money billed only with a transaction invoice is `billedWithoutTaxInvoice`, never a receivable. Balances are the ledger as it stands now for entries dated through `to`; the VAT lines are the period `from`–`to` of GET /v1/summaries/vat. One block per currency, never summed. Read-only; an accountant reads it under the grant (the desk band). Business profiles only: 409 CONFLICT, details.reason NOT_A_BUSINESS. Since 1.446.0-mut2071.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description First day of the period, inclusive */
+                    from: string;
+                    /** @description Last day of the period, inclusive; at most 366 days after from */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The balances */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksBalance"];
+                    };
+                };
+                /** @description Not a business profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
                 /** @description Invalid period */
@@ -41264,7 +42537,7 @@ export interface paths {
         put?: never;
         /**
          * Read a cheque from a photo
-         * @description MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it, only for a person who turned AI reading on (since 1.439.0-mut1647: the same consent as receipts) and while the payer has AI reads left this week and month (`aiSkipped: limit` when not; never an error). Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.
+         * @description MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it, only for a person who turned AI reading on (since 1.456.0-mut1647: the same consent as receipts) and while the payer has AI reads left this week and month (`aiSkipped: limit` when not; never an error). Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -53918,7 +55191,7 @@ export interface paths {
         get?: never;
         /**
          * Turn AI receipt reading on or off (MUT-1013)
-         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs a plan with AI reads (Starter, Solo, Business or Firm) on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Since 1.440.0-mut1647, `at` and `approach` go in the audit row; a yes whose `approach` is the ask due now (`receiptAi.ask`) records it answered, and off from Settings keeps the ask quiet 30 days. Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs a plan with AI reads (Starter, Solo, Business or Firm) on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Since 1.456.0-mut1647, `at` and `approach` go in the audit row; a yes whose `approach` is the ask due now (`receiptAi.ask`) records it answered, and off from Settings keeps the ask quiet 30 days. Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
          */
         put: {
             parameters: {
@@ -54007,7 +55280,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the review’s AI offer "Not now" (MUT-1013)
-         * @description Since 1.440.0-mut1647 the offer is approach (b) of the AI reading ask: this records Not now on it while `review` is the ask due (one of the 3 asks a year), and changes nothing otherwise. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         * @description Since 1.456.0-mut1647 the offer is approach (b) of the AI reading ask: this records Not now on it while `review` is the ask due (one of the 3 asks a year), and changes nothing otherwise. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
          */
         post: {
             parameters: {
@@ -56788,7 +58061,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56870,7 +58143,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -56963,7 +58236,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -57082,6 +58355,159 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a payslip’s net pay and list the Salaries expenses it could attach to
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-628). Additive.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The proposal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipReading"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a live payslip to the salary expense it proves
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-628). Additive.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkPayslipExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason EXPENSE_ALREADY_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -57856,7 +59282,7 @@ export interface paths {
         put?: never;
         /**
          * Start filing a payslip for a month: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -57947,7 +59373,7 @@ export interface paths {
         put?: never;
         /**
          * Finish filing: the payslip is live for its month
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         post: {
             parameters: {
@@ -58040,7 +59466,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a live payslip
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-1575 (ADR-628): the owner files as the accountant does. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
          */
         delete: {
             parameters: {
@@ -58159,6 +59585,159 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a payslip’s net pay and list the Salaries expenses it could attach to
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only. MUT-1575 (ADR-628). Additive.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The proposal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipReading"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a live payslip to the salary expense it proves
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked. MUT-1575 (ADR-628). Additive.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkPayslipExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason EXPENSE_ALREADY_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -63627,6 +65206,7 @@ export interface components {
                 access: "full" | "counts";
             };
             supportUnread?: boolean;
+            notificationsUnread?: boolean;
             unreadAccountantMessages?: number;
             accountantUnread?: {
                 /** Format: uuid */
@@ -63767,6 +65347,10 @@ export interface components {
             /** @enum {string} */
             customer: "optional" | "linked-required" | "linked-or-none";
             owedNeedsMatter: boolean;
+            /** @description MUT-2028: on GET /v1/me, the VAT choice an Owed opens on: true VAT included, false Before VAT (the profile's own setting: Before VAT until its owner changes it with PATCH /v1/profiles/{id} `owedPricesIncludeVat`); null = don't ask (the profile charges no VAT: personal, an exempt dealer, no dealer type yet). Absent where profiles are answered without it (POST/PATCH /v1/profiles). Since 1.443.0-mut2028. */
+            owedVatDefault?: boolean | null;
+            /** @description MUT-2028: on GET /v1/me, the VAT rate (basis points) an Owed on this profile is split at today; null where `owedVatDefault` is null. For the amount preview. Since 1.443.0-mut2028. */
+            owedVatRateBasisPoints?: number | null;
         };
         ProfileOwner: {
             /** Format: uuid */
@@ -63856,14 +65440,14 @@ export interface components {
         ReceiptAi: {
             on: boolean;
             available: boolean;
-            /** @description The review may show its one-line offer. Since 1.440.0-mut1647 exactly when `ask` is `review` (the old offer is approach (b) of the ask); kept for older clients. */
+            /** @description The review may show its one-line offer. Since 1.456.0-mut1647 exactly when `ask` is `review` (the old offer is approach (b) of the ask); kept for older clients. */
             offer: boolean;
             /**
-             * @description MUT-1647: the AI reading ask due now, one of three approaches on one counter (at most 3 asks in 12 months from the first): `start` (the last step of signup, or a one-time start screen), `review` (one line in the review of a receipt or cheque whose reader left a field empty), `home` (the agreement drawer on Home). Null while AI reading is on, not available, spent, or within 30 days of turning it off in Settings. Answer it with POST /v1/me/prompts/receiptAi/answer (later) or PUT /v1/me/receipt-ai (on, with `approach`). Additive since 1.440.0-mut1647.
+             * @description MUT-1647: the AI reading ask due now, one of three approaches on one counter (at most 3 asks in 12 months from the first): `start` (the last step of signup, or a one-time start screen), `review` (one line in the review of a receipt or cheque whose reader left a field empty), `home` (the agreement drawer on Home). Null while AI reading is on, not available, spent, or within 30 days of turning it off in Settings. Answer it with POST /v1/me/prompts/receiptAi/answer (later) or PUT /v1/me/receipt-ai (on, with `approach`). Additive since 1.456.0-mut1647.
              * @enum {string|null}
              */
             ask: "start" | "review" | "home" | null;
-            /** @description MUT-1647: your own receipts of the last 30 days the reader left a date, total or vendor out of; counted only while `ask` is `home` (0 otherwise). Additive since 1.440.0-mut1647. */
+            /** @description MUT-1647: your own receipts of the last 30 days the reader left a date, total or vendor out of; counted only while `ask` is `home` (0 otherwise). Additive since 1.456.0-mut1647. */
             missedCount: number;
             cap: {
                 used: number;
@@ -63876,7 +65460,7 @@ export interface components {
                  */
                 resetsOn: string;
                 /**
-                 * @description MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.439.0-mut1647.
+                 * @description MUT-1647: which window `used`, `limit`, `level` and `resetsOn` are of: the one with less room left now (the calendar week, Sunday 00:00 Asia/Jerusalem, or the month; `month` on a tie). Additive since 1.456.0-mut1647.
                  * @enum {string}
                  */
                 window: "week" | "month";
@@ -64445,7 +66029,7 @@ export interface components {
             email: string;
             name: string | null;
             /** @enum {string} */
-            status: "pending" | "expired" | "active" | "left";
+            status: "pending" | "expired" | "active" | "left" | "declined";
             /** Format: date-time */
             invitedAt: string;
             /** Format: date-time */
@@ -64765,9 +66349,82 @@ export interface components {
             profileId: string;
             profileName: string;
         };
+        AccountantRequestSent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending";
+        };
+        AccountantRequestSend: {
+            /** Format: email */
+            email: string;
+            note?: string;
+        };
+        AccountantInviteList: {
+            items: components["schemas"]["AccountantInviteRow"][];
+            nextCursor: string | null;
+        };
+        AccountantInviteRow: {
+            /**
+             * Format: uuid
+             * @description The request id (outgoing) or the owner invite’s grant id (incoming)
+             */
+            id: string;
+            /** @enum {string} */
+            direction: "outgoing" | "incoming";
+            /** @description The client’s name when known to you (incoming invites, accepted requests); otherwise the address */
+            name: string;
+            email: string;
+            /** @description Incoming only: the profile the owner shares; empty for outgoing */
+            profileNames: string[];
+            /** @enum {string} */
+            status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            respondedAt: string | null;
+        };
+        ReceivedAccountantRequestList: {
+            items: components["schemas"]["ReceivedAccountantRequest"][];
+        };
+        ReceivedAccountantRequest: {
+            /** Format: uuid */
+            id: string;
+            accountant: {
+                /** @description The office, or the name the accountant set, or their own name */
+                name: string;
+                email: string;
+            };
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        AcceptedAccountantRequest: {
+            granted: {
+                /** Format: uuid */
+                profileId: string;
+            }[];
+            skipped: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                reason: "already" | "limit";
+            }[];
+        };
+        AcceptAccountantRequest: {
+            profileIds: string[];
+        };
         ProvisionExistingAddress: {
             /** @enum {string} */
             status: "exists";
+        };
+        ProvisionRequested: {
+            /** @enum {string} */
+            status: "requested";
         };
         ProvisionedCustomer: {
             /** @enum {string} */
@@ -65416,6 +67073,26 @@ export interface components {
             filename: string;
             mimeType: components["schemas"]["AttachmentMimeType"];
         };
+        FileSourcePage: {
+            items: components["schemas"]["FileSourceItem"][];
+            nextCursor: string | null;
+        };
+        FileSourceItem: {
+            /** @description Opaque; send it to POST …/files/from-source. */
+            sourceId: string;
+            kind: components["schemas"]["FileSourceKind"];
+            /** @description The vendor or the document's title; the file name when it has neither. */
+            title: string;
+            /** @description The document's own day (YYYY-MM-DD). */
+            date: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+        };
+        /** @enum {string} */
+        FileSourceKind: "receipt" | "bill" | "invoice" | "credit_note" | "document";
+        ThreadFileFromSourceRequest: {
+            sourceId: string;
+        };
         AccountantBlock: {
             /** Format: uuid */
             accountantUserId: string;
@@ -65466,6 +67143,145 @@ export interface components {
         SetReportingRhythmRequest: {
             kind: components["schemas"]["ReportingRhythmKind"];
             recordsDueDay?: number;
+        };
+        HomePayload: {
+            /** Format: uuid */
+            profileId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            needsYou: {
+                /**
+                 * @description partial: a source failed or ran late; its cards are missing from this read.
+                 * @enum {string}
+                 */
+                status: "ok" | "partial";
+                cards: components["schemas"]["HomeCard"][];
+                /** @description Per type, how many more there are than the cards show (the “All” link). */
+                overflow: {
+                    [key: string]: number;
+                };
+            };
+            documents: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeDocument"][];
+            };
+            accountant: components["schemas"]["HomeAccountant"];
+        };
+        HomeCard: {
+            /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
+            id: string;
+            /** @enum {string} */
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            rank: number;
+            /** @enum {string} */
+            urgency: "overdue" | "due" | "open" | "nudge";
+            /**
+             * Format: date
+             * @description The day it is (or was) due, in the profile’s zone.
+             */
+            dueOn?: string;
+            subject?: {
+                /** @enum {string} */
+                kind: "customer" | "document" | "expense" | "cheque" | "bill" | "period" | "entry";
+                id?: string;
+                /** @description A customer’s, supplier’s or accountant’s name. */
+                name?: string;
+                /** @description A document, entry or cheque number as printed. */
+                number?: string;
+                /**
+                 * @description Cheque cards: received from a customer, or issued to a supplier.
+                 * @enum {string}
+                 */
+                direction?: "received" | "issued";
+            };
+            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late). */
+            count?: number;
+            target: {
+                /** @enum {string} */
+                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan";
+                params: {
+                    [key: string]: string;
+                };
+            };
+        };
+        HomeDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            number: string;
+            customerName: string | null;
+            /** Format: date */
+            issuedOn: string;
+            /**
+             * @description The only chip the row carries; null when nothing is wrong. awaiting_allocation is reserved (v1 never sends it).
+             * @enum {string|null}
+             */
+            problem: "not_sent" | "failed" | "cancelled" | "awaiting_allocation" | null;
+        };
+        /** @description Owners and co-owners only; null for staff. */
+        HomeAccountant: {
+            /** @enum {string} */
+            status: "ok" | "error";
+            /**
+             * @description Null only with status error.
+             * @enum {string|null}
+             */
+            state: "none" | "connected" | null;
+            unreadThreads: number;
+            openInquiries: number;
+            pendingRequests: number;
+            latest: {
+                /**
+                 * Format: uuid
+                 * @description The thread’s id; for kind request, the request’s.
+                 */
+                threadId: string;
+                /** @enum {string} */
+                kind: "message" | "inquiry" | "request";
+                fromName: string | null;
+                /** Format: date-time */
+                at: string;
+            } | null;
+        } | null;
+        HomeRemindedRequest: {
+            /** Format: uuid */
+            customerId: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationItem: {
+            /** @description `<kind>:<sourceId>`; the id the read route takes. */
+            id: string;
+            /** @enum {string} */
+            kind: "message" | "inquiry" | "request" | "reminder";
+            /**
+             * @description For `reminder`: the push it came from, so the client words it.
+             * @enum {string|null}
+             */
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | null;
+            /** Format: uuid */
+            profileId: string | null;
+            profileName: string | null;
+            /** @description An accountant’s name or a period key. Never an amount. */
+            subject: string | null;
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+            target: components["schemas"]["NotificationTarget"];
+        };
+        NotificationTarget: {
+            /** @enum {string} */
+            type: "thread" | "request" | "receipts" | "period" | "accountant";
+            /** Format: uuid */
+            threadId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            profileId?: string;
+            periodKey?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */
@@ -65574,7 +67390,7 @@ export interface components {
             /** @enum {string} */
             answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | "undo";
             /**
-             * @description MUT-1647, receiptAi only (required there): which of the three AI reading asks was answered; it must be the one `GET /v1/me` `receiptAi.ask` says is due (409 ASK_NOT_DUE otherwise). Additive since 1.440.0-mut1647.
+             * @description MUT-1647, receiptAi only (required there): which of the three AI reading asks was answered; it must be the one `GET /v1/me` `receiptAi.ask` says is due (409 ASK_NOT_DUE otherwise). Additive since 1.456.0-mut1647.
              * @enum {string}
              */
             approach?: "start" | "review" | "home";
@@ -66809,6 +68625,9 @@ export interface components {
              * @example CHG-2026-0042
              */
             number: string;
+            backing?: components["schemas"]["IncomeBacking"];
+            /** @description MUT-2028: an Owed recorded with a VAT choice was typed VAT included (true) or Plus VAT (false); a document issued from it follows, and its VAT is no output VAT until that tax invoice. Null on every other receivable. Since 1.443.0-mut2028. */
+            pricesIncludeVat?: boolean | null;
             /**
              * Format: uuid
              * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
@@ -66826,6 +68645,31 @@ export interface components {
          * @enum {string}
          */
         MadeIn: "MALAFAT" | "MTB3A";
+        /** @description MUT-2027: business profiles only, read by a person (absent on a personal profile and for an API key, as issued documents are session-only). Since 1.439.0-mut2027. */
+        IncomeBacking: {
+            /**
+             * @description From the money: TO_COLLECT (nothing paid), PARTLY_COLLECTED, COLLECTED, CREDITED (credit notes cover the gross), WRITTEN_OFF (the unpaid rest written off, MUT-1662). A Received is COLLECTED, or REVERSED once reversed.
+             * @enum {string}
+             */
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "CREDITED" | "WRITTEN_OFF" | "REVERSED";
+            /** @description An Owed past its due date in the profile timezone with money still to collect (the overdue rule every figure reads). Always false on a Received. */
+            overdue: boolean;
+            /** @description The issued documents that stand behind it: its own, those of the money that paid it, and those referring to them (credit notes, receipts). Cancelled payment requests are left out. */
+            documents: {
+                /** Format: uuid */
+                id: string;
+                /** @description IssuedDocType. A type with no role (a quote) never appears. */
+                docType: string;
+                number: number;
+                /** @description BILLS: a tax invoice or payment request (no tax event) or invoice-receipt bills it. PROVES_PAYMENT: a receipt or invoice-receipt proves the money came in. CREDITS: a credit note. */
+                roles: ("BILLS" | "PROVES_PAYMENT" | "CREDITS")[];
+            }[];
+            /**
+             * @description What it waits for when no document bills an Owed or proves a Received: TO_ISSUE (on To issue), WITHOUT_DOCUMENT (marked not for invoice), ISSUED_ELSEWHERE (an invoice from another system is attached, or the business issues elsewhere, ADR-457); null when nothing is due.
+             * @enum {string|null}
+             */
+            awaiting: "TO_ISSUE" | "WITHOUT_DOCUMENT" | "ISSUED_ELSEWHERE" | null;
+        };
         CorrectAgreementRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
@@ -67190,6 +69034,20 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
+            /** @description MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (POST /v1/expenses/{expenseId}/allocation-check). Null = never checked, or cleared by an edit of the number, supplier, date, amount or VAT since. Clients show a line only for mismatch and couldnt_check. Since 1.454.0-mut574. */
+            allocationCheck?: {
+                /** @enum {string} */
+                status: "checked" | "mismatch" | "couldnt_check";
+                /**
+                 * @description Only with couldnt_check.
+                 * @enum {string|null}
+                 */
+                reason: "unknown" | "unavailable" | "reconnect" | "needs_supplier" | null;
+                /** @description Only with mismatch: the fields that differ. */
+                fields: ("issuer" | "amount" | "vat" | "date")[];
+                /** Format: date-time */
+                checkedAt: string;
+            } | null;
             approval: components["schemas"]["ExpenseApproval"];
             /** @description MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307. */
             rejectionReason: string | null;
@@ -67284,6 +69142,7 @@ export interface components {
                 createdAt: string;
             } | null;
             createdBy?: components["schemas"]["OfficeWriter"];
+            backing?: components["schemas"]["ExpenseBacking"];
         };
         /** @description MUT-302: net, VAT and gross (= amount) at the frozen rate; null = no VAT recorded, never a guessed split. Since 1.92.0-mut302. */
         ExpenseVat: {
@@ -67310,6 +69169,30 @@ export interface components {
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
         ChequeState: "IN_HAND" | "DEPOSITED" | "CLEARED" | "BOUNCED" | "ISSUED" | "RETURNED";
+        /** @description MUT-2029: business profiles only. Since 1.440.0-mut2029. */
+        ExpenseBacking: {
+            /**
+             * @description An expense is money already spent.
+             * @enum {string}
+             */
+            state: "PAID";
+            /** @description Every READY receipt filed to it, oldest first. */
+            documents: {
+                /** Format: uuid */
+                receiptId: string;
+                /** @enum {string|null} */
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            }[];
+            /** @description Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own. */
+            proof: boolean;
+            /** @description Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant's call. */
+            vatDeductible: boolean;
+            /**
+             * @description With no proof: NEEDS_RECEIPT (on Needs receipt), WITHOUT_RECEIPT (marked No receipt); null when proved, or rejected.
+             * @enum {string|null}
+             */
+            awaiting: "NEEDS_RECEIPT" | "WITHOUT_RECEIPT" | null;
+        };
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -67410,6 +69293,17 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
+            vat?: {
+                pricesIncludeVat: boolean;
+                rateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            };
         };
         /** @enum {string} */
         IncomeKind: "received" | "owed";
@@ -67471,6 +69365,7 @@ export interface components {
             /** Format: uuid */
             replacesPaymentId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "owed";
@@ -67482,6 +69377,7 @@ export interface components {
             /** Format: uuid */
             createdByUserId: string | null;
             income: components["schemas"]["IncomeResponse"];
+            backing?: components["schemas"]["IncomeBacking"];
         } | {
             /** @enum {string} */
             kind: "conversion";
@@ -67673,6 +69569,7 @@ export interface components {
             R13: number;
             R14: number;
             R15: number;
+            R16: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -67753,15 +69650,15 @@ export interface components {
             };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15" | "R16";
         /**
-         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`).
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`).
          * @enum {string}
          */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101" | "ADD_PAYSLIP";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -68157,8 +70054,16 @@ export interface components {
             /** @enum {string} */
             source: "ISSUED" | "EXTERNAL";
             /** @enum {string} */
-            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
             number: string;
+            /** @description MUT-1975 (N2): the quote this document was issued from, and the percent of a percent share; absent otherwise. Since 1.450.0-mut1975. */
+            fromQuote?: {
+                /** Format: uuid */
+                id: string;
+                /** @description As shown: QT-0007 */
+                number: string;
+                percent: string | null;
+            };
         };
         StatementChargeOrigin: {
             /** @enum {string} */
@@ -68455,6 +70360,7 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            backing?: components["schemas"]["IncomeBacking"];
         };
         /** @enum {string} */
         PaymentOrigin: "integration" | "capture" | "issued_document";
@@ -68488,7 +70394,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
                 number: number;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
@@ -68496,7 +70402,7 @@ export interface components {
             /** @description OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request). */
             offers: {
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
                 /** Format: uuid */
                 appliesToDocumentId: string | null;
                 skipCustomer: boolean;
@@ -69334,7 +71240,7 @@ export interface components {
              */
             documentKindSource: "READER" | "PERSON" | null;
             /**
-             * @description MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.439.0-mut1647.
+             * @description MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.456.0-mut1647.
              * @enum {string|null}
              */
             aiSkipped?: "limit" | null;
@@ -70307,6 +72213,8 @@ export interface components {
              */
             capturedAt?: string;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-2028: `owed` only. true: the amount includes VAT (gross = amount, net and VAT split out at the profile's rate on occurredOn); false: Before VAT (net = amount, gross = net + VAT). Applies only on a business profile that charges VAT (GET /v1/me `income.owedVatDefault` not null); elsewhere, or when absent, the Owed is stored as before (no VAT, net = gross = amount). On `received` it is 422 VAT_MODE_ON_RECEIVED. Since 1.443.0-mut2028. */
+            pricesIncludeVat?: boolean;
             /** @description MUT-1957 (ADR-558): `received` with no customer only: the person pressed Skip (a private sale). Without it a Received with no customer answers `next` NEEDS_CUSTOMER and no document is offered. With a customerId it is 422 SKIP_WITH_CUSTOMER. Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
@@ -70651,6 +72559,7 @@ export interface components {
                 CREDIT_NOTE?: number;
                 RECEIPT?: number;
                 PAYMENT_REQUEST?: number;
+                QUOTE?: number;
             };
         };
         IssuingStyles: {
@@ -70701,12 +72610,14 @@ export interface components {
                 vat: {
                     perLineExemption: boolean;
                 };
-                /** @description Each document type and what its form asks of the person. */
+                /** @description Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on. */
                 documentTypes: {
                     type: components["schemas"]["IssuedDocType"];
                     vatBearing: boolean;
                     takesPayment: boolean;
                     hasDueDate: boolean;
+                    /** @description MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975. */
+                    hasValidUntil: boolean;
                     needsCustomer: boolean;
                 }[];
                 /** @description The business types offered, in the order shown (a subset of the closed DealerType list). */
@@ -70723,6 +72634,8 @@ export interface components {
                         owed: components["schemas"]["IssuedDocType"][];
                         received: components["schemas"]["IssuedDocType"][];
                     };
+                    /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
+                    quoteTargets: components["schemas"]["IssuedDocType"][];
                 }[];
                 /** @description The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none. */
                 clearance: {
@@ -70737,10 +72650,10 @@ export interface components {
             } | null;
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
          * @enum {string}
          */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
             /**
@@ -70802,6 +72715,19 @@ export interface components {
             creditNote: components["schemas"]["CreditNoteFacts"];
             /** @description MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481. */
             warnings: components["schemas"]["IssueWarning"][];
+            /** @description MUT-1975: a quote's valid-until date as it would be issued (the default filled in); null for other types. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            /** @description MUT-1975: a conversion's facts; null when the request converts no quote. Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                remainingAfter: string;
+                /** @description The lines, prices, discount or VAT flags differ from what the convert started with: the issue needs an outcome. */
+                amended: boolean;
+                /** @description (issued − covers) / covers, in percent, one decimal ("-4.8"). */
+                deltaPercent: string;
+            } | null;
         };
         /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
         IssuedFx: {
@@ -71017,6 +72943,24 @@ export interface components {
                 /** @description The document number it was requested for: the preview's `allocation.nextNumber` at the time. */
                 forNumber: number;
             };
+            /** @description MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's `quoteTargets` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, `details.field`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (`details.remaining`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. Since 1.450.0-mut1975. */
+            fromQuote?: {
+                /**
+                 * Format: uuid
+                 * @description The quote this document converts (404 unknown; 422 NOT_A_QUOTE).
+                 */
+                id: string;
+                share: components["schemas"]["QuoteShare"];
+                /**
+                 * @description Why the document differs from what the convert started with. Required (NEGOTIATED or COUNTER_OFFER) when the lines, prices, discount or VAT flags differ (422 CONVERT_OUTCOME_REQUIRED); ignored when nothing differs (AS_QUOTED).
+                 * @enum {string}
+                 */
+                outcome?: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
+                note?: string | null;
+            };
+            /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
+            validUntil?: string;
             /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             lines: {
@@ -71074,6 +73018,21 @@ export interface components {
             cardIssuer?: string | null;
             /** @description CASH only: what was handed over; the change (tendered − amount) is printed and returned, never counted as money in */
             tendered?: string | null;
+        };
+        /** @description FULL: what remains, exactly. PERCENT: of the quoted gross. AMOUNT: as typed. Each counts the share chosen, whatever the issued total (N3). Since 1.450.0-mut1975. */
+        QuoteShare: {
+            /** @enum {string} */
+            mode: "FULL";
+        } | {
+            /** @enum {string} */
+            mode: "PERCENT";
+            /** @description Of the quote: above 0, at most 100, up to 2 decimals ("12.5"); the share is rounded half up to the minor unit. */
+            percent: string;
+        } | {
+            /** @enum {string} */
+            mode: "AMOUNT";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
@@ -71137,6 +73096,56 @@ export interface components {
                 number: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 gross: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
+        QuoteFacts: {
+            /**
+             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
+             * @enum {string}
+             */
+            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
+            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
+            expired: boolean;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            /** @description The quote's gross. */
+            quoted: string;
+            /** @description What the live conversions cover (each counts the share chosen, N3). */
+            converted: string;
+            /** @description Quoted less converted, never below 0. */
+            remaining: string;
+            /** @description Oldest first. */
+            conversions: {
+                /** Format: uuid */
+                documentId: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
+                percent: string | null;
+                /** @description The share of the quote this conversion covers. */
+                covers: string;
+                /** @description The gross the document was issued for (it may differ: negotiated). */
+                issued: string;
+                amended: boolean;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
+                note: string | null;
+                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
+                live: boolean;
+                /** Format: date-time */
+                at: string;
             }[];
             cancellation: {
                 number: number;
@@ -71287,6 +73296,24 @@ export interface components {
             /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
+            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                percent: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                note: string | null;
+            } | null;
         };
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
@@ -71295,7 +73322,17 @@ export interface components {
             count?: number;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & Record<string, never>;
+        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
+            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069. */
+            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
+        };
+        IssuedDocumentPaidBy: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+        };
         /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641. */
         IssuedDocumentCounts: {
             all: number;
@@ -71306,12 +73343,46 @@ export interface components {
             cancelled: number;
             /** @description Null while sending documents is off (no Not sent filter). */
             notSent: number | null;
+            /** @description MUT-1975: quotes in each status under the same filters. Counts only, never money. Since 1.450.0-mut1975. */
+            quotes: {
+                open: number;
+                partly: number;
+                converted: number;
+                expired: number;
+                cancelled: number;
+            };
             /** @description MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700. */
             months: {
                 /** @example 2026-11 */
                 month: string;
                 count: number;
             }[];
+        };
+        /** @description MUT-1975: what a conversion would cover, what would remain, and the lines it starts with. Since 1.450.0-mut1975. */
+        QuoteConvertStartAnswer: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            covers: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            remainingAfter: string;
+            start: components["schemas"]["QuoteConvertStart"];
+        };
+        /** @description MUT-1975 (N1, N2): FULL on a quote with no conversion yet: its own lines; anything else: one line naming the quote and the share (one per VAT treatment), VAT included. Since 1.450.0-mut1975. */
+        QuoteConvertStart: {
+            lines: {
+                description: string;
+                /** @enum {string} */
+                kind: "GOODS" | "SERVICE";
+                quantity: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                unitPrice: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                discount: string;
+                pricesIncludeVat: boolean;
+                vatExempt: boolean;
+            }[];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            discount: string;
+            pricesIncludeVat: boolean;
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
@@ -71321,7 +73392,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED";
+            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED" | "CONVERTED" | "FROM_QUOTE";
             /**
              * Format: uuid
              * @description Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment).
@@ -71779,6 +73850,15 @@ export interface components {
                 /** @enum {string} */
                 status: "HELD" | "REVIEW_REQUESTED" | "CONTINUE_APPROVED";
             } | null;
+            /** @description MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077. */
+            backing?: {
+                /** @enum {string} */
+                state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "CREDITED" | "WRITTEN_OFF" | "REVERSED";
+                /** @description An Owed: what is still to collect (gross − paid − credited − written off); null for a Received. */
+                remaining: string | null;
+                /** @description An Owed: its gross, for «{remaining} left · of {gross}»; null for a Received. */
+                gross: string | null;
+            };
         };
         /**
          * @description The document due; null in the not-for-invoice view
@@ -72111,6 +74191,7 @@ export interface components {
             issuesInvoicesElsewhere?: boolean;
             billTermDays?: number;
             customersPayByTransfer?: boolean | null;
+            owedPricesIncludeVat?: boolean;
             address?: components["schemas"]["OrganizationAddress"];
         };
         ProfileTypeChange: {
@@ -73985,11 +76066,25 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            backing?: components["schemas"]["BillBacking"];
         };
         /** @enum {string} */
         BillStatus: "OPEN" | "SETTLED";
         /** @enum {string} */
         BillPaymentState: "UNPAID" | "PARTIAL" | "SETTLED";
+        /** @description MUT-2029. Since 1.440.0-mut2029. */
+        BillBacking: {
+            /** @enum {string} */
+            state: "TO_PAY" | "PARTLY_PAID" | "PAID";
+            documents: {
+                /** Format: uuid */
+                receiptId: string;
+                /** @enum {string|null} */
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            }[];
+            /** @description A tax invoice or tax invoice/receipt is filed to it. */
+            vatDeductible: boolean;
+        };
         MakeBillFromExpenseRequest: {
             /** @description On or after the expense's date (422 DUE_BEFORE_ISSUE). Clients default it to the date plus the profile's billTermDays. */
             dueDate: string;
@@ -74455,6 +76550,10 @@ export interface components {
             outputVat: string;
             /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
             inputVat: string;
+            /** @description MUT-2029: the part of inputVat on bills and expenses with a tax invoice (or tax invoice/receipt) filed to them, the VAT a business may deduct. Since 1.440.0-mut2029. */
+            inputVatWithTaxInvoice: string;
+            /** @description MUT-2029: the rest of inputVat (no tax invoice filed); with inputVatWithTaxInvoice it adds up to inputVat. Which VAT is claimed stays the accountant's call. Since 1.440.0-mut2029. */
+            inputVatWithoutTaxInvoice: string;
             /** @description outputVat minus inputVat; negative when purchases carry more VAT than sales */
             difference: string;
             /** @description Bills and expenses counted in the period that have no VAT recorded */
@@ -74466,10 +76565,10 @@ export interface components {
         };
         VatSummaryRow: {
             /**
-             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.
+             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199. `document` (MUT-1278): a tax invoice or tax invoice/receipt that no Owed stands behind (money received with no client), on its document date with its own figures; `id` is the issued document's and `title` its printed name and number. Additive since 1.447.0-mut1278.
              * @enum {string}
              */
-            kind: "receivable" | "credit" | "bill" | "expense";
+            kind: "receivable" | "credit" | "bill" | "expense" | "document";
             /** Format: uuid */
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -74487,6 +76586,33 @@ export interface components {
             customerId: string | null;
             /** Format: uuid */
             projectId: string | null;
+            /** @description MUT-2029: an input row whose bill or expense has a tax invoice filed to it; false on every other row. Since 1.440.0-mut2029. */
+            taxInvoice: boolean;
+        };
+        BooksBalance: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            /** @description The profile is an exempt dealer (issuer details): its VAT lines are not shown. */
+            vatExempt: boolean;
+            /** @description One block per currency with a figure that is not zero, by code; never summed across currencies (ADR-4). */
+            currencies: components["schemas"]["BooksBalanceBlock"][];
+        };
+        BooksBalanceBlock: {
+            currency: components["schemas"]["Currency"];
+            /** @description What is left on the Owed a tax invoice or tax invoice/receipt bills (after payments, credits and write-offs), dated through `to`. An amount billed only by a transaction invoice is never here. */
+            receivables: string;
+            /** @description What is left on live transaction invoices that are unpaid or partly paid, dated through `to`: their gross less what their tax invoice/receipts and receipts cover (MUT-662). Leaves once a tax invoice/receipt covers it. */
+            billedWithoutTaxInvoice: string;
+            /** @description What is left on open bills issued through `to`. */
+            payables: string;
+            /** @description The period's VAT on sales, as GET /v1/summaries/vat. */
+            outputVat: string;
+            /** @description The period's VAT on purchases, as GET /v1/summaries/vat. */
+            inputVat: string;
+            /** @description The part of inputVat with a tax invoice filed (MUT-2029), as GET /v1/summaries/vat. */
+            inputVatWithTaxInvoice: string;
         };
         CreateLibraryReceiptUploadRequest: {
             filename: string;
@@ -74514,6 +76640,11 @@ export interface components {
         ReceiptListItem: components["schemas"]["ExpenseReceipt"] & {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
+            /**
+             * @description MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.440.0-mut2029.
+             * @enum {string|null}
+             */
+            suggest?: "BILL" | null;
             expense: components["schemas"]["LinkedExpenseSummary"];
             /** @description MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332. */
             hasThumbnail: boolean;
@@ -74605,6 +76736,11 @@ export interface components {
         ReceiptDetail: components["schemas"]["ExpenseReceipt"] & {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
+            /**
+             * @description MUT-2029: on a business profile, a To-review scan read as a supplier's bill or tax invoice with no payment proof is offered as To pay (file it as a bill); null otherwise. Absent on a personal profile. Since 1.440.0-mut2029.
+             * @enum {string|null}
+             */
+            suggest?: "BILL" | null;
             vendorDefaults: components["schemas"]["ReceiptVendorDefaults"];
             suggestedPaymentAccount: components["schemas"]["PaymentAccountSummary"] & unknown;
             /** @description MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557. */
@@ -74760,7 +76896,7 @@ export interface components {
             /** @description The AI fallback filled a field OCR missed. */
             aiRead: boolean;
             /**
-             * @description MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.439.0-mut1647.
+             * @description MUT-1647: `limit` when OCR missed a field and the AI fallback was not asked because the payer's AI reads for the week or the month were used up; null otherwise, including when the person never turned AI reading on (since MUT-1647 the fallback needs their consent). Never an error. Additive since 1.456.0-mut1647.
              * @enum {string|null}
              */
             aiSkipped?: "limit" | null;
@@ -77652,12 +79788,12 @@ export interface components {
              */
             readFirst?: string;
             /**
-             * @description MUT-1647: where the person answered (the audit row’s metadata): the signup step, an ask, or the Settings switch. Default settings. Additive since 1.440.0-mut1647.
+             * @description MUT-1647: where the person answered (the audit row’s metadata): the signup step, an ask, or the Settings switch. Default settings. Additive since 1.456.0-mut1647.
              * @enum {string}
              */
             at?: "onboarding" | "prompt" | "settings";
             /**
-             * @description MUT-1647: the ask the yes came from; when it is the one due, turning on records `accept` on it (one show). A stale one still turns on and spends nothing. Additive since 1.440.0-mut1647.
+             * @description MUT-1647: the ask the yes came from; when it is the one due, turning on records `accept` on it (one show). A stale one still turns on and spends nothing. Additive since 1.456.0-mut1647.
              * @enum {string}
              */
             approach?: "start" | "review" | "home";
@@ -78147,6 +80283,17 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            /** @description MUT-2028: `owed` only, when it was recorded VAT included or Plus VAT on a profile that charges VAT: how it was typed and its split (`amount` is the gross). Absent otherwise. Since 1.443.0-mut2028. */
+            vat?: {
+                pricesIncludeVat: boolean;
+                rateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            };
             /** @description An opaque key for this entry on this link only (not an id). The receipts route takes it. */
             key: string;
             /** @description The client’s name; null when none. */
@@ -78433,6 +80580,11 @@ export interface components {
             uploadedAt: string;
             /** Format: uuid */
             uploadedByUserId: string | null;
+            salary: {
+                /** Format: uuid */
+                expenseId: string;
+                paid: boolean;
+            } | null;
         };
         StartPayslipUploadRequest: {
             /**
@@ -78453,6 +80605,35 @@ export interface components {
             month: string;
             /** @enum {string} */
             batch?: "SINGLE" | "BULK";
+        };
+        PayslipReading: {
+            /**
+             * @description READ: one net pay found. UNSURE: several different figures, none proposed. NONE: no text layer or no net pay line (type it).
+             * @enum {string}
+             */
+            status: "READ" | "UNSURE" | "NONE";
+            /** @description Net pay in minor units of `currency`; only when READ. */
+            netMinor: string | null;
+            currency: string;
+            /**
+             * @description The one month the text names, if it names exactly one.
+             * @example 2026-11
+             */
+            readMonth: string | null;
+            /** @description The text names the payslip’s month (true), another month (false) or none (null). */
+            monthAgrees: boolean | null;
+            /** @description The employee’s name or the last 4 digits of their ID are in the text. Never the text itself. */
+            employeeAgrees: boolean | null;
+            /** @description Live Salaries expenses of the same amount and currency in the payslip month or the next, not yet proved by a payslip. */
+            candidates: {
+                /** Format: uuid */
+                expenseId: string;
+                occurredOn: string;
+            }[];
+        };
+        LinkPayslipExpenseRequest: {
+            /** Format: uuid */
+            expenseId: string;
         };
         MatchIdsResponse: {
             matches: {
@@ -78475,6 +80656,7 @@ export interface components {
                 profileId: string;
                 active: number;
                 withPayslip: number;
+                paid: number;
             }[];
         };
         DirectoryEmployeePage: {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord } from '../support/records.js';
+import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord, type UnreadThreadRow } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
@@ -180,6 +180,8 @@ export class MemorySupport implements SupportRepository {
     for (const key of [...this.#reads.keys()]) if (key.endsWith(`:${userId}`)) this.#reads.delete(key);
     for (const t of this.#conversations.values()) if (t.counterpartyUserId === userId) t.counterpartyUserId = null;
     for (const f of this.#files.values()) if (f.uploadedByUserId === userId) f.uploadedByUserId = null;
+    // MUT-1715: a message they wrote stays without them (support_messages.authorUserId SET NULL).
+    for (const list of this.#messages.values()) for (const m of list) if (m.authorUserId === userId) m.authorUserId = null;
     for (const t of [...this.#threads.values()]) {
       if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
       this.#forgetThread(t.id);
@@ -367,6 +369,19 @@ export class MemorySupport implements SupportRepository {
     return [...counts].map(([organizationId, count]) => ({ organizationId, count }));
   };
 
+  unreadThreadsOf: SupportRepository['unreadThreadsOf'] = async ({ userId, organizationId, kinds, authorKinds }) => {
+    const rows: UnreadThreadRow[] = [];
+    for (const t of this.#conversations.values()) {
+      if (t.organizationId !== organizationId || !kinds.includes(t.kind)) continue;
+      const seen = this.#reads.get(`${t.id}:${userId}`);
+      const unread = (this.#messages.get(t.id) ?? []).filter((m) => authorKinds.includes(m.authorKind) && (!seen || m.createdAt.getTime() > seen.getTime()));
+      if (unread.length === 0) continue;
+      const newest = unread.reduce((a, b) => (b.createdAt.getTime() > a.createdAt.getTime() || (b.createdAt.getTime() === a.createdAt.getTime() && b.id > a.id) ? b : a));
+      rows.push({ threadId: t.id, kind: t.kind, unread: unread.length, latestAt: newest.createdAt, latestAuthorName: newest.authorName ?? null });
+    }
+    return rows.sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime() || (a.threadId < b.threadId ? 1 : -1));
+  };
+
   accountantMessagesOf: SupportRepository['accountantMessagesOf'] = async ({ organizationIds, limit, before }) =>
     [...this.#conversations.values()]
       .filter((t) => t.kind === 'accountant' && organizationIds.includes(t.organizationId))
@@ -394,8 +409,10 @@ export class MemorySupport implements SupportRepository {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   /** MUT-1711: a profile's conversations go with it (ON DELETE CASCADE in Postgres). */
-  startThreadFile: SupportRepository['startThreadFile'] = async ({ at, ...input }) => {
-    const row: SupportMessageFileRecord = { ...input, messageId: null, status: 'PENDING_UPLOAD', scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, createdAt: at, completedAt: null };
+  startThreadFile: SupportRepository['startThreadFile'] = async ({ at, copied, ...input }) => {
+    const row: SupportMessageFileRecord = copied
+      ? { ...input, messageId: null, status: 'READY', scanStatus: 'CLEAN', objectGeneration: copied.generation, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: copied.scannedAt ?? at, scanEngine: copied.scanEngine, createdAt: at, completedAt: at }
+      : { ...input, messageId: null, status: 'PENDING_UPLOAD', scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, createdAt: at, completedAt: null };
     this.#files.set(row.id, row);
     return { ...row };
   };

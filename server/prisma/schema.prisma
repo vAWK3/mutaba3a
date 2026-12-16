@@ -185,63 +185,65 @@ enum SupplementDistribution {
 }
 
 model Organization {
-  id                    String       @id @default(uuid()) @db.Uuid
-  name                  String
-  slug                  String       @unique
+  id                      String       @id @default(uuid()) @db.Uuid
+  name                    String
+  slug                    String       @unique
   /// ISO 4217. Default for new projects; each project still carries its own.
-  defaultCurrency       String       @db.VarChar(3)
+  defaultCurrency         String       @db.VarChar(3)
   /// IANA zone used by the recurring-charge scheduler (plan §5.4).
-  timezone              String
+  timezone                String
   /// MUT-120: set on a user's one personal organization (created with the
   /// user), null on every firm. Unique, so a user has at most one; such an
   /// organization is never bound to Malafat, issued an API key or shared.
-  personalOwnerUserId   String?      @unique @db.Uuid
-  personalOwner         User?        @relation("PersonalProfile", fields: [personalOwnerUserId], references: [id], onDelete: Restrict)
+  personalOwnerUserId     String?      @unique @db.Uuid
+  personalOwner           User?        @relation("PersonalProfile", fields: [personalOwnerUserId], references: [id], onDelete: Restrict)
   /// MUT-182: the user who owns and controls this profile — one they created
   /// with POST /v1/profiles, or their MUT-120 personal one. Null on every
   /// operator-provisioned firm. Not unique: up to MAX_OWNED_PROFILES per user.
   /// An owned profile is standalone: never keyed, bound to Malafat or shared.
-  ownerUserId           String?      @db.Uuid
-  owner                 User?        @relation("OwnedProfiles", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  ownerUserId             String?      @db.Uuid
+  owner                   User?        @relation("OwnedProfiles", fields: [ownerUserId], references: [id], onDelete: Restrict)
   /// MUT-182: set exactly when ownerUserId is (CHECK); picks the expense preset.
-  profileType           ProfileType?
+  profileType             ProfileType?
   /// MUT-182: If-Match for PATCH /v1/profiles/{id}.
-  version               Int          @default(1)
+  version                 Int          @default(1)
   /// MUT-300 (ADR-099): firm features are on from this instant; null = off. Set only by an
   /// operator, in place on an owned Business profile or on an operator firm (eng review D4).
   /// Never on the built-in personal profile (CHECK).
-  firmEnabledAt         DateTime?
+  firmEnabledAt           DateTime?
   /// MUT-307 (firm-books §5.1): a submitter's new expense waits for an owner or bookkeeper (PENDING) while this is on.
   /// Set only by an OWNER; read only where team features are on (firm.ts `teamFeaturesOn`).
-  requireApproval       Boolean      @default(false)
+  requireApproval         Boolean      @default(false)
   /// MUT-312 (firm-books §9): every month up to and including this one (YYYY-MM) is closed; null = none. Close
   /// advances it by one month, an owner's reopen lowers it by one (close/period.ts). CHECK (raw SQL): YYYY-MM.
-  closedThroughMonth    String?      @db.VarChar(7)
+  closedThroughMonth      String?      @db.VarChar(7)
   /// MUT-603 (ADR-383): this profile's soft asks (rhythm, inviteAccountant), the shape of `users.prompts`. NULL = none answered.
-  prompts               Json?
+  prompts                 Json?
   /// MUT-594 (ADR-254 D2): this firm's members come from Malafat's sync, since this instant; null = managed here.
   /// On such a firm an OWNER-role member (a partner) owns the profile (ADR-245 override), and members are read-only.
-  memberSyncAt          DateTime?
+  memberSyncAt            DateTime?
   /// MUT-300, retired by MUT-960 (ADR-512): nothing reads or writes these two (or firmEnabledAt); dropped next release.
-  firmRequestedAt       DateTime?
-  firmRequestedByUserId String?      @db.Uuid
+  firmRequestedAt         DateTime?
+  firmRequestedByUserId   String?      @db.Uuid
   /// MUT-333 (D7): SET NULL, so a pending request outlives its requester's account (the pair CHECK allows it).
-  firmRequestedBy       User?        @relation("FirmRequests", fields: [firmRequestedByUserId], references: [id], onDelete: SetNull)
+  firmRequestedBy         User?        @relation("FirmRequests", fields: [firmRequestedByUserId], references: [id], onDelete: SetNull)
   /// MUT-788: the business's full address, set at signup on a BUSINESS profile; null on every other profile.
-  addressLine1          String?
-  city                  String?
-  postalCode            String?
+  addressLine1            String?
+  city                    String?
+  postalCode              String?
   /// ISO 3166-1 alpha-2.
-  addressCountry        String?      @db.VarChar(2)
+  addressCountry          String?      @db.VarChar(2)
   /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
   /// the invoice inbox first. Only ever true on a BUSINESS profile (CHECK, raw SQL). Set by an owner or co-owner.
-  issuesInvoicesElsewhere Boolean    @default(false)
+  issuesInvoicesElsewhere Boolean      @default(false)
   /// MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days. CHECK 0..365 (raw SQL).
-  billTermDays            Int        @default(30)
+  billTermDays            Int          @default(30)
   /// MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet. BUSINESS only (CHECK).
   customersPayByTransfer  Boolean?
-  createdAt             DateTime     @default(now())
-  updatedAt             DateTime     @updatedAt
+  /// MUT-2028 (epic MUT-2025): the VAT choice an Owed opens on: true VAT included, false Before VAT (the first, default choice). The owner changes it in the profile's settings; read only where the profile charges VAT.
+  owedPricesIncludeVat    Boolean      @default(false)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
 
   apiKeys            ApiKey[]
   integrations       Integration[]
@@ -280,74 +282,74 @@ model Organization {
   entitlementGrants    EntitlementGrant[]
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
-  accountantGrants   AccountantGrant[] @relation("GrantProfile")
+  accountantGrants           AccountantGrant[]           @relation("GrantProfile")
   /// MUT-1547 (ADR-512): set when this Business profile is an accountant's office; null = not an office.
-  accountantOfficeAt DateTime?
+  accountantOfficeAt         DateTime?
   /// MUT-1547: as an office, the client grants it holds, its client records and its numbering ranges.
-  officeGrants          AccountantGrant[]          @relation("GrantOffice")
+  officeGrants               AccountantGrant[]           @relation("GrantOffice")
   /// MUT-1725: entries an office wrote in this profile's books, and (as the office) those it wrote in its clients'.
-  officeEntries         OfficeEntry[]              @relation("OfficeEntryClient")
-  officeEntriesWritten  OfficeEntry[]              @relation("OfficeEntryOffice")
-  officeClientRecords   AccountantClientRecord[]   @relation("ClientRecordOffice")
-  officeNumberingRanges AccountantNumberingRange[] @relation("NumberingRangeOffice")
+  officeEntries              OfficeEntry[]               @relation("OfficeEntryClient")
+  officeEntriesWritten       OfficeEntry[]               @relation("OfficeEntryOffice")
+  officeClientRecords        AccountantClientRecord[]    @relation("ClientRecordOffice")
+  officeNumberingRanges      AccountantNumberingRange[]  @relation("NumberingRangeOffice")
   /// MUT-1549: scopes the office's owners set for its staff.
-  officeMemberScopes    OfficeMemberScope[]
+  officeMemberScopes         OfficeMemberScope[]
   /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
-  firmInvitations    FirmInvitation[]
+  firmInvitations            FirmInvitation[]
   /// MUT-1098 (ADR-387): invites to own this profile.
-  ownerInvites     OwnerInvite[]
+  ownerInvites               OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
-  shareLinks         ShareLink[]
+  shareLinks                 ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
-  statementLinks     StatementLink[]
+  statementLinks             StatementLink[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
-  vatPeriodSetting   VatPeriodSetting?
-  vatPeriodRecords   VatPeriodRecord[]
+  vatPeriodSetting           VatPeriodSetting?
+  vatPeriodRecords           VatPeriodRecord[]
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
-  taxIdentity        ProfileTaxIdentity?
+  taxIdentity                ProfileTaxIdentity?
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
-  accountantClientRecords AccountantClientRecord[] @relation("ClientRecordProfile")
+  accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
-  employees          DirectoryEmployee[]
-  peopleEvents       PeopleEvent[]
-  employeeChecklistItems EmployeeChecklistItem[]
+  employees                  DirectoryEmployee[]
+  peopleEvents               PeopleEvent[]
+  employeeChecklistItems     EmployeeChecklistItem[]
   /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
-  employeeUploadLinks EmployeeUploadLink[]
-  payslips           Payslip[]
-  form101Versions    Form101Version[]
-  form101Invitations Form101Invitation[]
+  employeeUploadLinks        EmployeeUploadLink[]
+  payslips                   Payslip[]
+  form101Versions            Form101Version[]
+  form101Invitations         Form101Invitation[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
-  bankStatementReads BankStatementRead[]
+  bankStatementReads         BankStatementRead[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
-  incomeInvoices     IncomeInvoice[]
+  incomeInvoices             IncomeInvoice[]
   /// MUT-1297: the profile's copies addresses and their emails.
-  invoiceCopyAddresses InvoiceCopyAddress[]
-  invoiceCopyEmails    InvoiceCopyEmail[]
+  invoiceCopyAddresses       InvoiceCopyAddress[]
+  invoiceCopyEmails          InvoiceCopyEmail[]
   /// MUT-507 slice 5: the profile's walk-in client (daily totals are a paid Owed under it), once it was first used.
-  walkInCustomer     WalkInCustomer?
+  walkInCustomer             WalkInCustomer?
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
-  bankStatementRowKeys BankStatementRowKey[]
+  bankStatementRowKeys       BankStatementRowKey[]
   /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
-  bankStatementConfirms BankStatementConfirm[]
+  bankStatementConfirms      BankStatementConfirm[]
   /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
-  receiptEmailSenders ReceiptEmailSender[]
+  receiptEmailSenders        ReceiptEmailSender[]
   /// MUT-981 (epic MUT-977): the accountant messages this client book received.
-  accountantMessages AccountantMessage[]
+  accountantMessages         AccountantMessage[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
-  inboundEmails    InboundEmail[]
+  inboundEmails              InboundEmail[]
   /// MUT-1060 (epic MUT-1055, ADR-432): the books check's runs, findings, dismissals and Fix-all batches.
-  booksCheckRuns       BooksCheckRun[]
-  booksCheckFindings   BooksCheckFinding[]
-  booksCheckDismissals BooksCheckDismissal[]
-  booksCheckFixAlls    BooksCheckFixAll[]
+  booksCheckRuns             BooksCheckRun[]
+  booksCheckFindings         BooksCheckFinding[]
+  booksCheckDismissals       BooksCheckDismissal[]
+  booksCheckFixAlls          BooksCheckFixAll[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
-  bills              Bill[]
-  billPayments       BillPayment[]
+  bills                      Bill[]
+  billPayments               BillPayment[]
   /// MUT-1800: supplier credits and their applications.
   supplierCredits            SupplierCredit[]
   supplierCreditApplications SupplierCreditApplication[]
   /// MUT-1240 (epic MUT-1238): support threads asked from inside this profile (CASCADE with the profile).
-  supportThreads     SupportThread[]
+  supportThreads             SupportThread[]
 
   @@index([ownerUserId])
   @@map("organizations")
@@ -542,73 +544,73 @@ model User {
   /// MUT-763: the accounts this person (an approved accountant) created for customers.
   provisionedUsers User[]              @relation("UsersProvisioned")
 
-  expenses            Expense[]
-  expenseReceipts     ExpenseReceipt[]            @relation("ReceiptUploadedBy")
+  expenses                    Expense[]
+  expenseReceipts             ExpenseReceipt[]            @relation("ReceiptUploadedBy")
   /// MUT-255: receipts this person approved into an expense.
-  approvedReceipts    ExpenseReceipt[]            @relation("ReceiptApprovedBy")
-  conversions         Conversion[]
+  approvedReceipts            ExpenseReceipt[]            @relation("ReceiptApprovedBy")
+  conversions                 Conversion[]
   /// MUT-267: groups this person created.
-  expenseGroups       ExpenseGroup[]
+  expenseGroups               ExpenseGroup[]
   /// MUT-65: income captured by this person.
-  payments            Payment[]
+  payments                    Payment[]
   /// MUT-308: bills and bill payments this person entered (SET NULL when the account is deleted).
-  bills               Bill[]
-  billPayments        BillPayment[]
+  bills                       Bill[]
+  billPayments                BillPayment[]
   /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
-  receiptEmailSenders ReceiptEmailSender[]
+  receiptEmailSenders         ReceiptEmailSender[]
   /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
-  accountantMessageTemplates AccountantMessageTemplate[]
-  accountantMessageSettings  AccountantMessageSettings?
+  accountantMessageTemplates  AccountantMessageTemplate[]
+  accountantMessageSettings   AccountantMessageSettings?
   /// MUT-1407 (epic MUT-1400): the accountant's client numbers, private notes and numbering ranges.
-  accountantClientRecords    AccountantClientRecord[] @relation("ClientRecordAccountant")
+  accountantClientRecords     AccountantClientRecord[]    @relation("ClientRecordAccountant")
   /// MUT-1549: the client records an office member manages.
-  managedClientRecords       AccountantClientRecord[] @relation("ClientRecordManager")
+  managedClientRecords        AccountantClientRecord[]    @relation("ClientRecordManager")
   /// MUT-1549: the office scopes set for this member.
-  officeMemberScopes         OfficeMemberScope[]
-  accountantNumberingRanges  AccountantNumberingRange[]
+  officeMemberScopes          OfficeMemberScope[]
+  accountantNumberingRanges   AccountantNumberingRange[]
   /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
-  accountantMessageSends     AccountantMessageSend[]
-  accountantMessagesWritten  AccountantMessage[]     @relation("AccountantMessageAuthor")
-  accountantMessagesReceived AccountantMessage[]     @relation("AccountantMessageRecipient")
-  accountantMessageMutes     AccountantMessageMute[] @relation("AccountantMessageMuteRecipient")
-  accountantMessageMutedBy   AccountantMessageMute[] @relation("AccountantMessageMuteAccountant")
+  accountantMessageSends      AccountantMessageSend[]
+  accountantMessagesWritten   AccountantMessage[]         @relation("AccountantMessageAuthor")
+  accountantMessagesReceived  AccountantMessage[]         @relation("AccountantMessageRecipient")
+  accountantMessageMutes      AccountantMessageMute[]     @relation("AccountantMessageMuteRecipient")
+  accountantMessageMutedBy    AccountantMessageMute[]     @relation("AccountantMessageMuteAccountant")
   /// MUT-1711 (ADR-508): each delivery row names its reader (the deliveries outlive the per-owner message rows).
   accountantMessageDeliveries AccountantMessageDelivery[]
   /// MUT-1073: emails this person's senders forwarded.
-  inboundEmails       InboundEmail[]
+  inboundEmails               InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
-  inboxEntries        InboxEntry[]
+  inboxEntries                InboxEntry[]
   /// MUT-131: this person's idempotency claims for organization-independent writes.
-  userIdempotencyKeys UserIdempotencyKey[]
+  userIdempotencyKeys         UserIdempotencyKey[]
   /// MUT-434: the agents (MCP clients) this person connected, and the consent requests they decided.
-  oauthGrants         OAuthGrant[]
-  oauthRequests       OAuthAuthorizationRequest[]
+  oauthGrants                 OAuthGrant[]
+  oauthRequests               OAuthAuthorizationRequest[]
 
   /// MUT-358 (ADR-160): when this person's 14-day trial began. NULL = no trial (every operator-issued account);
   /// MUT-331's self-service signup sets it at email verification.
-  trialStartedAt      DateTime?
+  trialStartedAt         DateTime?
   /// MUT-358: the Stripe customer this person pays through, once linked.
-  billingAccount      BillingAccount?
+  billingAccount         BillingAccount?
   /// MUT-358: operator grants covering this person's own profiles.
-  entitlementGrants   EntitlementGrant[]      @relation("GrantCovers")
+  entitlementGrants      EntitlementGrant[]      @relation("GrantCovers")
   /// MUT-752 (ADR-296): pilot grants this person (an accountant) referred.
-  referredPilotGrants EntitlementGrant[]      @relation("PilotReferrals")
+  referredPilotGrants    EntitlementGrant[]      @relation("PilotReferrals")
   /// MUT-1352 (ADR-469): the trials this accountant gave at set-up.
-  trialsGiven         EntitlementGrant[]      @relation("TrialsGiven")
+  trialsGiven            EntitlementGrant[]      @relation("TrialsGiven")
   /// MUT-1102 (ADR-388): the pilot-end notices sent (or not) to this person.
-  pilotEndNotices     PilotEndNotice[]
-  retentionEvents     BillingRetentionEvent[]
-  planChanges         BillingPlanChange[]
+  pilotEndNotices        PilotEndNotice[]
+  retentionEvents        BillingRetentionEvent[]
+  planChanges            BillingPlanChange[]
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
-  featureGrants       UserFeatureGrant[]
-  bankStatementReads  BankStatementRead[]
+  featureGrants          UserFeatureGrant[]
+  bankStatementReads     BankStatementRead[]
   /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
-  incomeInvoices         IncomeInvoice[]            @relation("IncomeInvoiceUploadedBy")
-  approvedIncomeInvoices IncomeInvoice[]            @relation("IncomeInvoiceApprovedBy")
+  incomeInvoices         IncomeInvoice[]         @relation("IncomeInvoiceUploadedBy")
+  approvedIncomeInvoices IncomeInvoice[]         @relation("IncomeInvoiceApprovedBy")
   /// MUT-1297: copies addresses this person owns.
-  invoiceCopyAddresses   InvoiceCopyAddress[]       @relation("InvoiceCopyAddressOwner")
+  invoiceCopyAddresses   InvoiceCopyAddress[]    @relation("InvoiceCopyAddressOwner")
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
-  signupReview        SignupReview?
+  signupReview           SignupReview?
 
   /// MUT-333 (ADR-188, D18): Close my account. Set together (CHECK); the account is deleted once deleteAfter passes.
   closeRequestedAt          DateTime?
@@ -627,61 +629,65 @@ model User {
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
-  accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
-  accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
-  officeEntriesRecorded  OfficeEntry[]            @relation("OfficeEntryRecordedBy")
-  officeEntriesAmended   OfficeEntry[]            @relation("OfficeEntryAmendedBy")
+  accountantGrants             AccountantGrant[]         @relation("AccountantGrants")
+  accountantInvitesSent        AccountantGrant[]         @relation("AccountantInvitesSent")
+  /// MUT-2001: requests this accountant sent, and requests addressed to this person.
+  accountantRequestsSent       AccountantClientRequest[] @relation("AccountantClientRequestsSent")
+  accountantRequestsReceived   AccountantClientRequest[] @relation("AccountantClientRequestsReceived")
+  officeEntriesRecorded        OfficeEntry[]             @relation("OfficeEntryRecordedBy")
+  officeEntriesAmended         OfficeEntry[]             @relation("OfficeEntryAmendedBy")
   /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
-  firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
-  firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
+  firmInvitationsSent          FirmInvitation[]          @relation("FirmInvitationsSent")
+  firmInvitationsDecided       FirmInvitation[]          @relation("FirmInvitationsDecided")
   /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
-  ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
-  ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
-  ownerHandoverOffers    OwnerInvite[]           @relation("OwnerHandoverOffers")
+  ownerInvitesSent             OwnerInvite[]             @relation("OwnerInvitesSent")
+  ownerInvitesAccepted         OwnerInvite[]             @relation("OwnerInvitesAccepted")
+  ownerHandoverOffers          OwnerInvite[]             @relation("OwnerHandoverOffers")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
-  shareLinksCreated      ShareLink[]              @relation("ShareLinksCreated")
+  shareLinksCreated            ShareLink[]               @relation("ShareLinksCreated")
   /// MUT-665: the statement links this person created as an owner.
-  statementLinksCreated  StatementLink[]          @relation("StatementLinksCreated")
-  externalIdentities     ExternalIdentity[]
-  malafatSignIns         MalafatSignIn[]
-  signInCodes            SignInCode[]
+  statementLinksCreated        StatementLink[]           @relation("StatementLinksCreated")
+  externalIdentities           ExternalIdentity[]
+  malafatSignIns               MalafatSignIn[]
+  signInCodes                  SignInCode[]
   /// MUT-710 (ADR-274): two-step sign-in, when on.
-  twoFactor              TwoFactor?
-  twoFactorRecoveryCodes TwoFactorRecoveryCode[]
-  twoFactorChallenges    TwoFactorChallenge[]
+  twoFactor                    TwoFactor?
+  twoFactorRecoveryCodes       TwoFactorRecoveryCode[]
+  twoFactorChallenges          TwoFactorChallenge[]
   /// MUT-1151 (ADR-420): the person's security alerts and the devices they signed in from.
-  securityAlerts         SecurityAlert[]
-  signInDevices          SignInDevice[]
+  securityAlerts               SecurityAlert[]
+  signInDevices                SignInDevice[]
   /// MUT-580: the person's partner links (one active), and the referral that brought them / the ones they brought.
-  partnerLinks           PartnerLink[]
-  referral               Referral?                @relation("ReferralReferred")
-  referralsMade          Referral[]               @relation("ReferralPartner")
-  partnerTerms           PartnerTermsAcceptance[]
+  partnerLinks                 PartnerLink[]
+  referral                     Referral?                 @relation("ReferralReferred")
+  referralsMade                Referral[]                @relation("ReferralPartner")
+  partnerTerms                 PartnerTermsAcceptance[]
   /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
-  billingInvoices        BillingInvoice[]
+  billingInvoices              BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
-  consentAnswers         ConsentAnswer[]
+  consentAnswers               ConsentAnswer[]
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
-  momentEvents           MomentEvent[]
+  momentEvents                 MomentEvent[]
+  notificationEvents           NotificationEvent[]
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
-  booksCheckRunsRequested BooksCheckRun[]       @relation("BooksCheckRunRequestedBy")
-  booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
-  booksCheckDismissals    BooksCheckDismissal[] @relation("BooksCheckDismissedBy")
-  booksCheckFixAlls       BooksCheckFixAll[]    @relation("BooksCheckFixAllBy")
+  booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
+  booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
+  booksCheckDismissals         BooksCheckDismissal[]     @relation("BooksCheckDismissedBy")
+  booksCheckFixAlls            BooksCheckFixAll[]        @relation("BooksCheckFixAllBy")
   /// MUT-1240 (epic MUT-1238, ADR-470): the name a person sees on this operator's support replies; NULL = the first name.
-  supportName             String?               @db.VarChar(80)
+  supportName                  String?                   @db.VarChar(80)
   /// MUT-1240: the person's support threads (CASCADE with the account), the threads this operator owns (SET NULL) and
   /// the messages they wrote (SET NULL: a staff reply stays when the operator goes).
-  supportThreads          SupportThread[]       @relation("SupportThreadRequester")
-  supportThreadsOwned     SupportThread[]       @relation("SupportThreadOwner")
-  supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
-  supportCallsOffered     SupportCall[]         @relation("SupportCallOfferedBy")
-  supportThreadViews      SupportThreadView[]
+  supportThreads               SupportThread[]           @relation("SupportThreadRequester")
+  supportThreadsOwned          SupportThread[]           @relation("SupportThreadOwner")
+  supportMessages              SupportMessage[]          @relation("SupportMessageAuthor")
+  supportCallsOffered          SupportCall[]             @relation("SupportCallOfferedBy")
+  supportThreadViews           SupportThreadView[]
   /// MUT-1711 (ADR-508): the conversations this person is the accountant side of (SET NULL: the thread stays with the
   /// client, read-only), and what they last read in each non-support thread.
-  supportThreadsAsCounterparty SupportThread[]    @relation("SupportThreadCounterparty")
-  supportMessageFiles     SupportMessageFile[]  @relation("SupportMessageFileUploader")
-  supportThreadReads      SupportThreadRead[]
+  supportThreadsAsCounterparty SupportThread[]           @relation("SupportThreadCounterparty")
+  supportMessageFiles          SupportMessageFile[]      @relation("SupportMessageFileUploader")
+  supportThreadReads           SupportThreadRead[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -1133,25 +1139,25 @@ model WebauthnChallenge {
 /// recorded on customers/projects (M2) survive for a safe reconnection
 /// (plan §10.4).
 model Integration {
-  id                  String              @id @default(uuid()) @db.Uuid
-  organizationId      String              @db.Uuid
-  organization        Organization        @relation(fields: [organizationId], references: [id])
+  id                  String                 @id @default(uuid()) @db.Uuid
+  organizationId      String                 @db.Uuid
+  organization        Organization           @relation(fields: [organizationId], references: [id])
   provider            IntegrationProvider
   /// The external system's own tenant identifier (Malafat tenant id).
   externalTenantId    String
   displayName         String
   status              IntegrationStatus
-  connectedByApiKeyId String?             @db.Uuid
+  connectedByApiKeyId String?                @db.Uuid
   connectedAt         DateTime
   disconnectedAt      DateTime?
   /// MUT-593 (ADR-254 D10): the operator's per-firm switch for Malafat acting as each person. Null = off: delegated
   /// tokens for this tenant are refused. Set and cleared only by the operator action, audited.
   delegationEnabledAt DateTime?
   /// The operator who last turned it on.
-  delegationEnabledBy String?             @db.Uuid
-  updatedAt           DateTime            @updatedAt
+  delegationEnabledBy String?                @db.Uuid
+  updatedAt           DateTime               @updatedAt
   /// MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to (operator set).
-  returnHosts         String[]            @default([])
+  returnHosts         String[]               @default([])
   /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
   stepUpKeys          IntegrationStepUpKey[]
 
@@ -1300,6 +1306,8 @@ model Customer {
   walkInOf       WalkInCustomer?
   /// MUT-1726: the office client book billed as this customer (on an office's books).
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
+  /// MUT-2043: when they were last reminded to pay.
+  reminder       CustomerReminder?
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -1562,6 +1570,10 @@ model Receivable {
   deletedAt          DateTime?
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
   notForInvoice      Boolean             @default(false)
+  /// MUT-2028: an Owed the person recorded with a VAT choice: the typed amount included VAT (true) or VAT came on top
+  /// (false). Null on every other receivable (every row before, an Owed with no choice, a document's; a tax invoice
+  /// taking the Owed over clears it): the mark that its VAT is the person's split, not a tax event (the VAT summary).
+  pricesIncludeVat   Boolean?
   /// MUT-478: CHG-YYYY-NNNN, gap-free per organization and year of postingDate (receivable_counters).
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
@@ -1613,55 +1625,55 @@ model AgreementSupplement {
 /// Money received from a customer (M4). Immutable once posted except through
 /// `reverse` (status, reversedAt, reason) and `allocations` (new rows).
 model Payment {
-  id                 String        @id @default(uuid()) @db.Uuid
-  organizationId     String        @db.Uuid
-  organization       Organization  @relation(fields: [organizationId], references: [id])
+  id                 String          @id @default(uuid()) @db.Uuid
+  organizationId     String          @db.Uuid
+  organization       Organization    @relation(fields: [organizationId], references: [id])
   /// Null for "Received" captured with no client (MUT-65); always set for a Malafat-fed payment.
-  customerId         String?       @db.Uuid
+  customerId         String?         @db.Uuid
   /// onDelete: Restrict, unchanged from the M4 migration — the nullability change here is the column, not this constraint's delete behavior.
-  customer           Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer           Customer?       @relation(fields: [customerId], references: [id], onDelete: Restrict)
   /// Optional matter the money is for (MUT-65). Never set by a Malafat-fed payment, which carries the link through its allocations instead.
-  projectId          String?       @db.Uuid
-  project            Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projectId          String?         @db.Uuid
+  project            Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
   /// PAY-YYYY-NNNN, gap-free per organization and year (payment_counters).
   number             String
-  currency           String        @db.VarChar(3)
+  currency           String          @db.VarChar(3)
   amountMinor        BigInt
   /// Σ live allocations + MUT-643 refund sources (refunded money counts as used); unallocated = amount − allocated.
   /// 0 once reversed.
-  allocatedMinor     BigInt        @default(0)
-  receivedOn         String        @db.VarChar(10)
+  allocatedMinor     BigInt          @default(0)
+  receivedOn         String          @db.VarChar(10)
   method             PaymentMethod
   reference          String?
   /// MUT-481: the legal receipt the firm issued in its invoicing app (a label, not unique; a correction keeps it).
-  receiptNumber      String?       @db.VarChar(64)
+  receiptNumber      String?         @db.VarChar(64)
   notes              String?
-  status             PaymentStatus @default(POSTED)
+  status             PaymentStatus   @default(POSTED)
   reversedAt         DateTime?
   reversalReason     String?
   /// MUT-443 (ADR-225): why a correction reversed it (CREDIT_REASON_CODES); null on any other reversal and while POSTED.
-  reversalReasonCode String?       @db.VarChar(32)
-  replacesPaymentId  String?       @db.Uuid
+  reversalReasonCode String?         @db.VarChar(32)
+  replacesPaymentId  String?         @db.Uuid
   requestId          String?
   /// Who captured it (MUT-65); null for a Malafat-fed payment, which has no session actor.
-  createdByUserId    String?       @db.Uuid
+  createdByUserId    String?         @db.Uuid
   /// MUT-61: INTEGRATION when Malafat's key recorded it, CAPTURE when a person did (POST /v1/income, inbox filing).
   /// Durable where createdByUserId is not: that column is SetNull when the user goes.
-  origin             PaymentOrigin @default(INTEGRATION)
+  origin             PaymentOrigin   @default(INTEGRATION)
   /// MUT-61: the surface a capture came from (CaptureSourceSchema: app, siri, …); null when not sent, and always for INTEGRATION.
-  captureSource      String?       @db.VarChar(20)
+  captureSource      String?         @db.VarChar(20)
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
-  notForInvoice      Boolean       @default(false)
-  createdBy          User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
-  version            Int           @default(1)
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @default(now())
+  notForInvoice      Boolean         @default(false)
+  createdBy          User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  version            Int             @default(1)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @default(now())
   /// MUT-709: sha256 of the recording request's Idempotency-Key. A retry after a 5xx (which releases the key) finds
   /// this payment instead of recording it again. Null for payments recorded before it and for writers with no key.
-  clientRequestKey   String?       @db.VarChar(64)
+  clientRequestKey   String?         @db.VarChar(64)
   /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
   /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
-  statementConfirmId String?       @db.Uuid
+  statementConfirmId String?         @db.Uuid
   /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
   paymentAccountId   String?         @db.Uuid
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
@@ -1913,47 +1925,54 @@ model FeeProposal {
 
 /// One expense in its original amount and currency — never converted. Soft-deleted.
 model Expense {
-  id                 String           @id @default(uuid()) @db.Uuid
-  organizationId     String           @db.Uuid
-  organization       Organization     @relation(fields: [organizationId], references: [id])
+  id                     String                @id @default(uuid()) @db.Uuid
+  organizationId         String                @db.Uuid
+  organization           Organization          @relation(fields: [organizationId], references: [id])
   /// Calendar date in the organization timezone, YYYY-MM-DD.
-  occurredOn         String           @db.VarChar(10)
+  occurredOn             String                @db.VarChar(10)
   /// MUT-1059 (epic MUT-1055): the time printed on the receipt it was approved from, HH:MM (24h); null = none. CHECK (raw SQL).
-  occurredTime       String?          @db.VarChar(5)
-  amountMinor        BigInt
-  currency           String           @db.VarChar(3)
-  title              String?
+  occurredTime           String?               @db.VarChar(5)
+  amountMinor            BigInt
+  currency               String                @db.VarChar(3)
+  title                  String?
   /// The vendor as typed (history and display). MUT-254 links it to `vendorId`.
-  vendor             String?
-  vendorId           String?          @db.Uuid
-  vendorRef          Vendor?          @relation(fields: [vendorId], references: [id], onDelete: SetNull)
-  categoryId         String?          @db.Uuid
-  category           ExpenseCategory? @relation(fields: [categoryId], references: [id])
-  customerId         String?          @db.Uuid
-  customer           Customer?        @relation(fields: [customerId], references: [id])
-  projectId          String?          @db.Uuid
-  project            Project?         @relation(fields: [projectId], references: [id])
-  notes              String?
+  vendor                 String?
+  vendorId               String?               @db.Uuid
+  vendorRef              Vendor?               @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  categoryId             String?               @db.Uuid
+  category               ExpenseCategory?      @relation(fields: [categoryId], references: [id])
+  customerId             String?               @db.Uuid
+  customer               Customer?             @relation(fields: [customerId], references: [id])
+  projectId              String?               @db.Uuid
+  project                Project?              @relation(fields: [projectId], references: [id])
+  notes                  String?
   /// MUT-333 (D7): null once the person who entered it has deleted their account ("former member").
-  createdByUserId    String?          @db.Uuid
-  createdBy          User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserId        String?               @db.Uuid
+  createdBy              User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   /// MUT-436 (ADR-201): where it was captured (app, siri, widget, quick_action, share; mcp = the person's own Claude).
-  captureSource      String?          @db.VarChar(20)
+  captureSource          String?               @db.VarChar(20)
   /// MUT-302 (ADR-231): the VAT inside amountMinor (the gross). All four null = "No VAT recorded", never a guessed
   /// split. CHECKs (raw SQL): all or none, net + vat = amount, 0/0 unless STANDARD_RATED, a standard rate is 1..10000.
-  vatTreatment       VatTreatment?
+  vatTreatment           VatTreatment?
   /// Frozen on the row: the receipt's rate for STANDARD_RATED, 0 for the other treatments.
-  vatRateBasisPoints Int?
-  netMinor           BigInt?
-  vatMinor           BigInt?
+  vatRateBasisPoints     Int?
+  netMinor               BigInt?
+  vatMinor               BigInt?
   /// MUT-557 (ADR-246): the supplier invoice's Israeli allocation number (מספר הקצאה), nine digits; CHECK (raw SQL).
-  allocationNumber   String?          @db.VarChar(9)
+  allocationNumber       String?               @db.VarChar(9)
+  /// MUT-574 phase 2 (ADR-629): the last Tax Authority check of allocationNumber: checked | mismatch | couldnt_check
+  /// (CHECK, raw SQL), its reason (couldnt_check only), the fields that differ (mismatch only) and when. Null = never
+  /// checked, or cleared because the number or a compared field (supplier, date, amount, VAT) changed since.
+  allocationCheckStatus  String?               @db.VarChar(16)
+  allocationCheckReason  String?               @db.VarChar(16)
+  allocationCheckFields  String[]              @default([])
+  allocationCheckedAt    DateTime?
   /// MUT-308 (ADR-360, D7): the bill payment that posted this expense, and the bill it paid; both or neither (CHECK,
   /// raw SQL). A posted expense is read-only: PATCH, DELETE and move answer 409 POSTED_BY_BILL.
-  billPaymentId      String?          @db.Uuid
-  billPayment        BillPayment?     @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
-  billId             String?          @db.Uuid
-  bill               Bill?            @relation("PostedExpenses", fields: [billId], references: [id], onDelete: Restrict)
+  billPaymentId          String?               @db.Uuid
+  billPayment            BillPayment?          @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
+  billId                 String?               @db.Uuid
+  bill                   Bill?                 @relation("PostedExpenses", fields: [billId], references: [id], onDelete: Restrict)
   /// MUT-1135 (epic MUT-790): the statement Confirm that made this expense (captureSource 'statement'); Undo deletes
   /// exactly these, and they list on Needs receipt until a receipt is attached or waived.
   statementConfirmId     String?               @db.Uuid
@@ -1968,26 +1987,28 @@ model Expense {
   paymentAccountId       String?               @db.Uuid
   paymentAccount         PaymentAccount?       @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-307 (firm-books §5): only APPROVED rows count in money totals. PENDING and REJECTED rows list with their state.
-  approval           ExpenseApproval  @default(APPROVED)
+  approval               ExpenseApproval       @default(APPROVED)
   /// MUT-307: who approved or rejected it, and when; null on a row nobody decided (no FK: a decision outlives the account).
-  decidedByUserId    String?          @db.Uuid
-  decidedAt          DateTime?
+  decidedByUserId        String?               @db.Uuid
+  decidedAt              DateTime?
   /// MUT-307: required when REJECTED (CHECK), cleared on resubmit.
-  rejectionReason    String?
-  version            Int              @default(1)
-  createdAt          DateTime
-  updatedAt          DateTime
-  deletedAt          DateTime?
+  rejectionReason        String?
+  version                Int                   @default(1)
+  createdAt              DateTime
+  updatedAt              DateTime
+  deletedAt              DateTime?
 
-  receipts        ExpenseReceipt[]
+  receipts                   ExpenseReceipt[]
   /// MUT-308: the allocation this expense was posted for.
-  billAllocations BillAllocation[]
+  billAllocations            BillAllocation[]
   /// MUT-1800: supplier credits applied to this expense.
   supplierCreditApplications SupplierCreditApplication[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
-  groupOverrides  ExpenseGroupOverride[]
+  groupOverrides             ExpenseGroupOverride[]
   /// MUT-1443 (ADR-493): the cheque a direct expense was paid with (paidWith CHEQUE).
-  cheque          Cheque?
+  cheque                     Cheque?
+  /// MUT-1575 (ADR-628): the payslips that prove a salary expense (at most one live).
+  payslips                   Payslip[]
 
   /// The ledger and the summary: newest first by date within an organization.
   @@index([organizationId, occurredOn(sort: Desc), id(sort: Desc)])
@@ -2065,11 +2086,11 @@ model Vendor {
   createdAt              DateTime
   updatedAt              DateTime
 
-  names        VendorName[]
-  expenses     Expense[]
+  names           VendorName[]
+  expenses        Expense[]
   /// MUT-308: a vendor with a bill is never removed as unused.
-  bills        Bill[]
-  billPayments BillPayment[]
+  bills           Bill[]
+  billPayments    BillPayment[]
   supplierCredits SupplierCredit[]
 
   @@unique([organizationId, registrationKey])
@@ -2307,9 +2328,9 @@ model Bill {
   updatedAt          DateTime
   deletedAt          DateTime?
 
-  allocations    BillAllocation[]
-  receipts       ExpenseReceipt[]
-  postedExpenses Expense[]        @relation("PostedExpenses")
+  allocations                BillAllocation[]
+  receipts                   ExpenseReceipt[]
+  postedExpenses             Expense[]                   @relation("PostedExpenses")
   supplierCreditApplications SupplierCreditApplication[]
 
   /// firm-books §8.1: open bills by due date (payables, the phone's "due this week").
@@ -2326,30 +2347,30 @@ model Bill {
 /// MUT-308 (ADR-360): money a firm paid against its bills. BILLPAY-YYYY-NNNN, gap-free per profile and year of paidOn.
 /// Reversed, never edited. Always fully allocated while POSTED (B308-4).
 model BillPayment {
-  id               String        @id @default(uuid()) @db.Uuid
-  organizationId   String        @db.Uuid
-  organization     Organization  @relation(fields: [organizationId], references: [id])
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @db.Uuid
+  organization     Organization    @relation(fields: [organizationId], references: [id])
   number           String
   /// The one vendor every bill it pays shares (B308-5).
-  vendorId         String        @db.Uuid
-  vendorRef        Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  currency         String        @db.VarChar(3)
+  vendorId         String          @db.Uuid
+  vendorRef        Vendor          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  currency         String          @db.VarChar(3)
   amountMinor      BigInt
   /// = amountMinor while POSTED; 0 once REVERSED.
-  allocatedMinor   BigInt        @default(0)
-  paidOn           String        @db.VarChar(10)
+  allocatedMinor   BigInt          @default(0)
+  paidOn           String          @db.VarChar(10)
   method           PaymentMethod
-  reference        String?       @db.VarChar(120)
+  reference        String?         @db.VarChar(120)
   notes            String?
-  status           PaymentStatus @default(POSTED)
+  status           PaymentStatus   @default(POSTED)
   reversedAt       DateTime?
   reversalReason   String?
   requestId        String?
   /// MUT-709's retry rule: sha256 of the recording request's Idempotency-Key.
-  clientRequestKey String?       @db.VarChar(64)
-  createdByUserId  String?       @db.Uuid
-  createdBy        User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
-  version          Int           @default(1)
+  clientRequestKey String?         @db.VarChar(64)
+  createdByUserId  String?         @db.Uuid
+  createdBy        User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  version          Int             @default(1)
   createdAt        DateTime
   updatedAt        DateTime
   /// MUT-1472 (ADR-482): the card or bank account it was paid from; its posted expenses carry it too.
@@ -2618,26 +2639,26 @@ model BillingPlanChange {
 /// MUT-358: an operator grant. Exactly one of userId (the person's own profiles) and organizationId (that profile)
 /// is set (CHECK in the migration). MUT-565: an ACCOUNTANT grant always names the person (CHECK, 20261108120100). Never deleted: revoking sets revokedAt, so "who was covered when" stays answerable.
 model EntitlementGrant {
-  id               String        @id @default(uuid()) @db.Uuid
-  userId           String?       @db.Uuid
-  user             User?         @relation("GrantCovers", fields: [userId], references: [id], onDelete: Cascade)
-  organizationId   String?       @db.Uuid
-  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String?          @db.Uuid
+  user             User?            @relation("GrantCovers", fields: [userId], references: [id], onDelete: Cascade)
+  organizationId   String?          @db.Uuid
+  organization     Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   tier             BillingTier
-  reason           String        @db.VarChar(200)
+  reason           String           @db.VarChar(200)
   expiresAt        DateTime?
   /// MUT-752 (ADR-296): set = a pilot grant (a lowercase slug, billing/pilot.ts); a pilot always has an expiry (CHECK).
-  cohort           String?       @db.VarChar(64)
+  cohort           String?          @db.VarChar(64)
   /// MUT-752: the accountant who referred the tester (SET NULL when that account is deleted); only on a pilot (CHECK).
-  referredByUserId String?       @db.Uuid
-  referredBy       User?         @relation("PilotReferrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
+  referredByUserId String?          @db.Uuid
+  referredBy       User?            @relation("PilotReferrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
   /// MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); SET NULL when that account is
   /// deleted. A trial always ends (CHECK).
-  givenByUserId    String?       @db.Uuid
-  givenBy          User?         @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
+  givenByUserId    String?          @db.Uuid
+  givenBy          User?            @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
   /// `admin` for the admin API and CLI; `migration:mut358` for the pre-billing backfill.
-  grantedBy        String        @db.VarChar(64)
-  createdAt        DateTime      @default(now())
+  grantedBy        String           @db.VarChar(64)
+  createdAt        DateTime         @default(now())
   revokedAt        DateTime?
   /// MUT-1102 (ADR-388): the pilot-end series of this pilot grant.
   pilotEndNotices  PilotEndNotice[]
@@ -2810,9 +2831,9 @@ enum OAuthClientKind {
 /// FK and never purged with a person. A client that ever had a grant is kept (OV5: Claude stores its client id).
 model OAuthClient {
   /// `mcl_…` for DCR, the metadata document URL for CIMD (capped at 2048).
-  id                String          @id @db.VarChar(2048)
+  id                String              @id @db.VarChar(2048)
   kind              OAuthClientKind
-  clientName        String          @db.VarChar(100)
+  clientName        String              @db.VarChar(100)
   redirectUris      String[]
   createdAt         DateTime
   lastUsedAt        DateTime?
@@ -2820,9 +2841,9 @@ model OAuthClient {
   metadataFetchedAt DateTime?
   metadataExpiresAt DateTime?
   /// MUT-593 (CONFIDENTIAL only): where its public keys are published; MTB3A never holds a secret of the client's.
-  jwksUri           String?         @db.VarChar(2048)
+  jwksUri           String?             @db.VarChar(2048)
   /// MUT-593: the resources it may ask for (`<origin>/v1`). Empty for a public client, which may ask only for /mcp.
-  allowedResources  String[]        @default([])
+  allowedResources  String[]            @default([])
   /// MUT-593: the operator's disable; every grant of the client ends with it.
   disabledAt        DateTime?
   /// MUT-1881: the partner app this confidential client acts for; picks which provider's integration its tenant names.
@@ -2954,6 +2975,57 @@ enum AccountantGrantStatus {
   ACTIVE
   REVOKED
   LEFT
+  /// MUT-2001: the accountant declined the owner's invite on their desk (token nulled; the owner's Sharing shows it).
+  DECLINED
+}
+
+/// MUT-2001 (ADR-626): how a grant came about: the owner's invite (token) or the person accepting an accountant's request.
+enum AccountantGrantOrigin {
+  OWNER_INVITE
+  ACCOUNTANT_REQUEST
+}
+
+/// MUT-2001 (ADR-626): where an accountant's request to a client stands. EXPIRED is computed on read from `expiresAt`
+/// and written only by a resend's bookkeeping, never by a sweep.
+enum AccountantClientRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+/// MUT-2001 (MUT-1425 R1, ADR-626): an approved accountant asks any address to share profiles with them. The person
+/// answers by choosing profiles (one ACTIVE grant each, origin ACCOUNTANT_REQUEST) or declines. The answer to the
+/// accountant is the same whether or not the address has an account (no enumeration); limits are counted in this table.
+model AccountantClientRequest {
+  id                String                        @id @default(uuid()) @db.Uuid
+  /// Deleted with the accountant's account.
+  accountantUserId  String                        @db.Uuid
+  accountant        User                          @relation("AccountantClientRequestsSent", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  /// HMAC of the normalised address (sessionDigest): the per-address limits and the cool-off survive anonymisation.
+  targetEmailDigest String                        @db.VarChar(64)
+  /// Normalised (normalizeEmail), like accountant_grants.inviteEmail. Null once the target's account closes.
+  targetEmail       String?
+  /// Bound when the address's verified account first reads or answers the request; SET NULL when it is deleted.
+  targetUserId      String?                       @db.Uuid
+  target            User?                         @relation("AccountantClientRequestsReceived", fields: [targetUserId], references: [id], onDelete: SetNull)
+  /// ≤ 500 characters, never logged; cleared with targetEmail.
+  note              String?                       @db.VarChar(500)
+  /// 'ar' | 'en' | 'he': the mail's language for an address with no account (the accountant's).
+  locale            String                        @db.VarChar(5)
+  status            AccountantClientRequestStatus @default(PENDING)
+  createdAt         DateTime
+  /// createdAt (or the last resend) + 14 days.
+  expiresAt         DateTime
+  respondedAt       DateTime?
+  resentAt          DateTime?
+
+  @@index([accountantUserId, createdAt])
+  @@index([targetEmailDigest, createdAt])
+  @@index([targetUserId, status])
+  @@index([targetEmail, status])
+  @@map("accountant_client_requests")
 }
 
 /// MUT-559 (ADR-245): an owner shares one profile, read-only, with an accountant. Not a Membership: nothing that reads
@@ -2985,42 +3057,44 @@ model OfficeEntry {
 }
 
 model AccountantGrant {
-  id               String                @id @default(uuid()) @db.Uuid
-  organizationId   String                @db.Uuid
-  organization     Organization          @relation("GrantProfile", fields: [organizationId], references: [id], onDelete: Cascade)
+  id                   String                @id @default(uuid()) @db.Uuid
+  organizationId       String                @db.Uuid
+  organization         Organization          @relation("GrantProfile", fields: [organizationId], references: [id], onDelete: Cascade)
   /// MUT-1547 (ADR-512): the office (the accountant's Business profile) that holds this access; null until the
   /// accountant has one. `accountantUserId` stays as who accepted.
-  officeOrganizationId String?           @db.Uuid
-  office               Organization?     @relation("GrantOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
+  officeOrganizationId String?               @db.Uuid
+  office               Organization?         @relation("GrantOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
   /// Normalised (trim, NFKC, lower-case), like users.email.
-  inviteEmail      String
+  inviteEmail          String
   /// 'en' | 'ar': the invite mail's language, and the account's when the accountant signs up from it.
-  locale           String                @db.VarChar(5)
+  locale               String                @db.VarChar(5)
   /// The owner (creator or co-owner) who invited; SET NULL when their account is deleted.
-  invitedByUserId  String?               @db.Uuid
-  invitedBy        User?                 @relation("AccountantInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  invitedByUserId      String?               @db.Uuid
+  invitedBy            User?                 @relation("AccountantInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
   /// Set on accept; the grant goes with the accountant's account.
-  accountantUserId String?               @db.Uuid
-  accountant       User?                 @relation("AccountantGrants", fields: [accountantUserId], references: [id], onDelete: Cascade)
-  status           AccountantGrantStatus @default(PENDING)
+  accountantUserId     String?               @db.Uuid
+  accountant           User?                 @relation("AccountantGrants", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  status               AccountantGrantStatus @default(PENDING)
   /// HMAC of the invite token with the session pepper (auth/sessions.ts sessionDigest); null once accepted or ended.
-  tokenDigest      String?               @unique @db.VarChar(64)
+  tokenDigest          String?               @unique @db.VarChar(64)
   /// createdAt + 14 days.
-  inviteExpiresAt  DateTime
-  acceptedAt       DateTime?
+  inviteExpiresAt      DateTime
+  acceptedAt           DateTime?
   /// When the grant ended: revoked by an owner, or left by the accountant.
-  revokedAt        DateTime?
+  revokedAt            DateTime?
   /// MUT-575 (ADR-249): when the accountant removed this ended (REVOKED) client from their list. Ended is computed
   /// (REVOKED, or the owner's account closing), never stored; REVOKED vs LEFT stays the record of who ended access.
-  dismissedAt      DateTime?
+  dismissedAt          DateTime?
   /// Written at most once an hour per grant (auth/middleware.ts).
-  lastViewedAt     DateTime?
+  lastViewedAt         DateTime?
   /// MUT-762 (desk v2): the accountant's own phone note for this client; seen by the accountant only, never by the owner.
-  contactPhone     String?               @db.VarChar(32)
+  contactPhone         String?               @db.VarChar(32)
   /// MUT-1725 (ADR-512 d5): the office records and amends in the allowlisted areas (with ACCOUNTANT_WRITE on). New
   /// invites default on (the owner's switch on the invite and in Sharing); existing grants became writing (Basel 2026-12-11).
-  canWrite         Boolean               @default(true)
-  createdAt        DateTime
+  canWrite             Boolean               @default(true)
+  /// MUT-2001 (ADR-626): the owner's invite, or the person accepting an accountant's request.
+  origin               AccountantGrantOrigin @default(OWNER_INVITE)
+  createdAt            DateTime
 
   @@index([organizationId])
   @@index([accountantUserId, status])
@@ -3301,6 +3375,8 @@ enum IssuedDocType {
   RECEIPT
   /// MUT-662: חשבון עסקה (code 300), not a tax document.
   PAYMENT_REQUEST
+  /// MUT-1975 (ADR-627): הצעת מחיר, a price offer. No Tax Authority code: never allocated, never in VAT or any statutory file.
+  QUOTE
 }
 
 /// MUT-1621: whether a customer is a person or a business.
@@ -3392,36 +3468,36 @@ model ProfileTaxIdentity {
 /// MUT-1407 (epic MUT-1400, ADR-474): what one accountant keeps about one client book. The number is unique per accountant
 /// (partial unique index in the migration: NULL numbers repeat). Notes are private to the accountant: never logged, never audited.
 model AccountantClientRecord {
-  accountantUserId String       @db.Uuid
-  accountant       User         @relation("ClientRecordAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
-  organizationId   String       @db.Uuid
-  organization     Organization @relation("ClientRecordProfile", fields: [organizationId], references: [id], onDelete: Cascade)
+  accountantUserId     String        @db.Uuid
+  accountant           User          @relation("ClientRecordAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  organizationId       String        @db.Uuid
+  organization         Organization  @relation("ClientRecordProfile", fields: [organizationId], references: [id], onDelete: Cascade)
   /// MUT-1547 (ADR-512): the office this record belongs to (the second key, read while ACCOUNTANT_OFFICE is on). A number
   /// is unique per office too (partial unique index in the migration).
   officeOrganizationId String?       @db.Uuid
   office               Organization? @relation("ClientRecordOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
-  clientNumber     Int?
-  notes            String?      @db.VarChar(2000)
+  clientNumber         Int?
+  notes                String?       @db.VarChar(2000)
   /// MUT-1410: when the accountant last opened the client's identity.
-  identitySeenAt   DateTime?
+  identitySeenAt       DateTime?
   /// MUT-1549 (ADR-512 d4): the office member who manages this client (staff open only the clients they manage); null = the owners.
-  managerUserId    String?      @db.Uuid
-  manager          User?        @relation("ClientRecordManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  managerUserId        String?       @db.Uuid
+  manager              User?         @relation("ClientRecordManager", fields: [managerUserId], references: [id], onDelete: SetNull)
   /// MUT-1726 (ADR-512, design §17.1): the customer on the office's books this client is billed as; unique per office.
-  customerId       String?      @db.Uuid
-  customer         Customer?    @relation("ClientRecordCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+  customerId           String?       @db.Uuid
+  customer             Customer?     @relation("ClientRecordCustomer", fields: [customerId], references: [id], onDelete: SetNull)
   /// MUT-1726: when the link was first decided (matched, created or set by hand). Set = never linked by itself again,
   /// so an unlink stays unlinked.
-  customerLinkedAt DateTime?
-  version          Int          @default(1)
-  createdAt        DateTime
-  updatedAt        DateTime
+  customerLinkedAt     DateTime?
+  version              Int           @default(1)
+  createdAt            DateTime
+  updatedAt            DateTime
 
   @@id([accountantUserId, organizationId])
   @@unique([officeOrganizationId, organizationId])
+  @@unique([officeOrganizationId, customerId])
   @@index([organizationId])
   @@index([officeOrganizationId, managerUserId])
-  @@unique([officeOrganizationId, customerId])
   @@map("accountant_client_records")
 }
 
@@ -3442,15 +3518,15 @@ model OfficeMemberScope {
 /// MUT-1407: an accountant's own numbering range for one category (COMPANY, LICENSED, EXEMPT, PARTNERSHIP, NONPROFIT,
 /// OTHER). Absent rows use the jurisdiction pack's defaults; saving the ranges writes all six.
 model AccountantNumberingRange {
-  accountantUserId String   @db.Uuid
-  accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  accountantUserId     String        @db.Uuid
+  accountant           User          @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
   /// MUT-1547 (ADR-512): the office these ranges belong to (the second key).
   officeOrganizationId String?       @db.Uuid
   office               Organization? @relation("NumberingRangeOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
-  category         String   @db.VarChar(16)
-  rangeStart       Int
-  rangeEnd         Int
-  updatedAt        DateTime
+  category             String        @db.VarChar(16)
+  rangeStart           Int
+  rangeEnd             Int
+  updatedAt            DateTime
 
   @@id([accountantUserId, category])
   @@unique([officeOrganizationId, category])
@@ -3689,6 +3765,9 @@ model IssuedDocument {
   /// MUT-1607: YYYY-MM-DD, the due date printed on a tax invoice or payment request (null: none was given, or issued
   /// before the column). The Owed's own due date moves on; this is what the document said.
   dueDate                 String?       @db.VarChar(10)
+  /// MUT-1975 (ADR-627): YYYY-MM-DD, until when a quote stands (default its date + 30 days). Set on a quote and only on a
+  /// quote (CHECK issued_documents_valid_until_quote_only). Past it the quote reads Expired; it is never changed.
+  validUntil              String?       @db.VarChar(10)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -3740,6 +3819,40 @@ model IssuedDocumentCancellation {
   @@unique([organizationId, number])
   @@unique([organizationId, requestKey])
   @@map("issued_document_cancellations")
+}
+
+/// MUT-1975 (ADR-627): one conversion of a quote into a payment request, tax invoice, invoice-receipt or (exempt
+/// dealer, N6) receipt. Insert-only (issuing_refuse_change), no foreign keys, kept 7 years with the documents. Freezes the
+/// quote's totals, the share it covers (N3: the share chosen) and the issued total; outcome AS_QUOTED exactly when not
+/// amended. The share stands while its document does (N4: a cancelled payment request or a full credit returns it).
+model QuoteConversion {
+  id                 String   @id @default(uuid()) @db.Uuid
+  organizationId     String   @db.Uuid
+  quoteId            String   @db.Uuid
+  /// The issued document; one conversion per document.
+  documentId         String   @unique @db.Uuid
+  currency           String   @db.VarChar(3)
+  quoteNetMinor      BigInt
+  quoteVatMinor      BigInt
+  quoteGrossMinor    BigInt
+  /// FULL | PERCENT | AMOUNT
+  mode               String   @db.VarChar(8)
+  /// PERCENT only: 1-10000 (two decimals, N8).
+  percentBasisPoints Int?
+  coversMinor        BigInt
+  issuedGrossMinor   BigInt
+  amended            Boolean
+  /// AS_QUOTED | NEGOTIATED | COUNTER_OFFER
+  outcome            String   @db.VarChar(16)
+  /// Members and the accountant read it; never printed or sent (N7).
+  note               String?  @db.VarChar(300)
+  createdAt          DateTime @default(now())
+  createdByUserId    String   @db.Uuid
+  requestKey         String   @db.VarChar(128)
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, quoteId])
+  @@map("quote_conversions")
 }
 
 model IssuedCancellationCounter {
@@ -3856,6 +3969,44 @@ model IssuedDocumentDelivery {
 /// members, accountants with a grant). Never printed, sent, shared or put in any file that leaves MTB3A: only the notes
 /// routes read them. Not the printed note (`issued_documents.notes`). The author edits and soft-deletes their own
 /// (`deletedAt`; a restore clears it). No foreign keys: kept with the document and deleted with it by the retention sweep.
+/// MUT-2043 (epic MUT-2041, ADR-630): when a customer was last reminded to pay (the phone Home's Remind), so the
+/// overdue card hides for 3 days. One row per customer, upserted; no message, channel or amount is kept.
+model CustomerReminder {
+  customerId       String   @id @db.Uuid
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organizationId   String   @db.Uuid
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?  @db.Uuid
+
+  @@index([organizationId])
+  @@map("customer_reminders")
+}
+
+/// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends
+/// (receipts_ready, receipts_asked, period_ready, accountant_accepted), one row per event and person, written where
+/// `EventPush.send` fires; and the person's read of a pending accountant request (kind `request`, no content). The
+/// push ledger (`moment_events`) keeps neither the profile nor the subject, so it cannot answer for the list. No foreign
+/// key on the profile: the row is the person's. No message text, name or amount is kept.
+model NotificationEvent {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId  String?   @db.Uuid
+  /// The push kind (receipts_ready | receipts_asked | period_ready | accountant_accepted), or `request` for a read receipt.
+  kind       String    @db.VarChar(24)
+  /// What makes the event unique for the person (the push's event key): a re-run lands once.
+  eventKey   String    @db.VarChar(160)
+  /// A period key (period_ready, receipts_asked); null otherwise. Never a name or an amount.
+  subjectRef String?   @db.VarChar(32)
+  createdAt  DateTime
+  readAt     DateTime?
+
+  @@unique([userId, eventKey])
+  @@index([userId, createdAt])
+  @@map("notification_events")
+}
+
 model IssuedDocumentNote {
   id              String    @id @default(uuid()) @db.Uuid
   organizationId  String    @db.Uuid
@@ -4284,53 +4435,53 @@ model VatPeriodRecord {
 /// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; a CONFIRMED read has no `expiresAt` (ADR-510).
 /// MUT-793's Confirm used to delete the file; it no longer does. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
 model BankStatementRead {
-  id               String       @id @db.Uuid
-  organizationId   String       @db.Uuid
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id               String                @id @db.Uuid
+  organizationId   String                @db.Uuid
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// SET NULL when the account is deleted; the read stays the profile's until it expires.
-  uploadedByUserId String?      @db.Uuid
-  uploadedBy       User?        @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  uploadedByUserId String?               @db.Uuid
+  uploadedBy       User?                 @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   /// The file in the attachments bucket; NULL once the file is gone.
   storageKey       String?
   /// The file's SHA-256 (hex): the same file uploaded again to the same profile is the same read.
-  fileSha256       String       @db.Char(64)
-  mimeType         String       @db.VarChar(64)
+  fileSha256       String                @db.Char(64)
+  mimeType         String                @db.VarChar(64)
   sizeBytes        Int
   /// 'PENDING' (being read) | 'DONE' | 'FAILED' | 'REVIEW' (MUT-792: a choice was saved) | 'CONFIRMED' (MUT-1135)
-  status           String       @default("PENDING") @db.VarChar(16)
+  status           String                @default("PENDING") @db.VarChar(16)
   /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.
-  failReason       String?      @db.VarChar(32)
+  failReason       String?               @db.VarChar(32)
   /// How many pages the file has, once the first window is read.
   pagesTotal       Int?
-  pagesDone        Int          @default(0)
+  pagesDone        Int                   @default(0)
   /// Claims on the current window; reset when a window is saved.
-  attempts         Int          @default(0)
+  attempts         Int                   @default(0)
   leaseUntil       DateTime?
   /// The current window's first claim (the give-up clock); reset when a window is saved.
   firstClaimedAt   DateTime?
   /// The windows read so far (OCR lines), emptied when the read ends.
-  windows          Json         @default("[]")
+  windows          Json                  @default("[]")
   /// The reading (bank-statements/types.ts StatementReading) once DONE.
   result           Json?
   /// MUT-1361 (ADR-536): the AI step's answer for the upload's profile (ids and clean vendor names, never bank text).
   aiSuggestions    Json?
   /// NULL while CONFIRMED (MUT-1495, ADR-510: kept until the person deletes it); Undo sets it to 7 days on.
   expiresAt        DateTime?
-  version          Int          @default(1)
+  version          Int                   @default(1)
   createdAt        DateTime
   updatedAt        DateTime
   /// MUT-1495 (ADR-510 d5): the archive list's summary, kept when the read finishes (bank-statements/summary.ts).
-  periodFrom       DateTime?    @db.Date
-  periodTo         DateTime?    @db.Date
+  periodFrom       DateTime?             @db.Date
+  periodTo         DateTime?             @db.Date
   /// The signed sum of the rows in `summaryCurrency`, minor units (negative: net money out).
   totalMinor       BigInt?
-  summaryCurrency  String?      @db.VarChar(3)
+  summaryCurrency  String?               @db.VarChar(3)
   /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
-  confirmId        String?      @db.Uuid
+  confirmId        String?               @db.Uuid
   confirmedAt      DateTime?
   /// MUT-1472 (ADR-482): the card or bank account this statement is from (linked by kind + last 4 digits, or chosen).
-  paymentAccountId String?          @db.Uuid
-  paymentAccount   PaymentAccount?  @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  paymentAccountId String?               @db.Uuid
+  paymentAccount   PaymentAccount?       @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-792: the person's per-row choices; deleted with the read.
   choices          BankStatementChoice[]
 
@@ -4344,26 +4495,26 @@ model BankStatementRead {
 /// A row with no choice here follows the suggestion. Amount and currency are never stored: the bank's are the row's.
 /// Deleted with the read (cascade), so the 7-day sweep keeps working. Never logged.
 model BankStatementChoice {
-  readId      String            @db.Uuid
-  read        BankStatementRead @relation(fields: [readId], references: [id], onDelete: Cascade)
+  readId          String            @db.Uuid
+  read            BankStatementRead @relation(fields: [readId], references: [id], onDelete: Cascade)
   /// The row's key (bank-statements/read.ts rowKeyOf).
-  rowKey      String            @db.VarChar(64)
+  rowKey          String            @db.VarChar(64)
   /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'; null: only the row's profile was chosen (MUT-1358).
-  choice      String?           @db.VarChar(8)
-  categoryId  String?           @db.Uuid
-  customerId  String?           @db.Uuid
+  choice          String?           @db.VarChar(8)
+  categoryId      String?           @db.Uuid
+  customerId      String?           @db.Uuid
   /// Only 'expense' today (the entry a LINK points to).
-  linkKind    String?           @db.VarChar(16)
-  linkId      String?           @db.Uuid
-  description String?           @db.VarChar(200)
-  occurredOn  String?           @db.VarChar(10)
+  linkKind        String?           @db.VarChar(16)
+  linkId          String?           @db.Uuid
+  description     String?           @db.VarChar(200)
+  occurredOn      String?           @db.VarChar(10)
   /// 'IN' | 'OUT': only for a row the reader could not sign.
-  sign        String?           @db.VarChar(3)
+  sign            String?           @db.VarChar(3)
   /// MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's (no foreign key: checked at Confirm).
-  targetProfileId String?       @db.Uuid
-  updatedAt   DateTime
+  targetProfileId String?           @db.Uuid
+  updatedAt       DateTime
   /// The user who set it (no foreign key: the row is gone within 7 days).
-  updatedBy   String?           @db.Uuid
+  updatedBy       String?           @db.Uuid
 
   @@id([readId, rowKey])
   @@map("bank_statement_choices")
@@ -4393,19 +4544,19 @@ model BankStatementRowKey {
 /// MUT-1135 (epic MUT-790): one Confirm of a statement read. Outlives the read (deleted on day 7), so Needs receipt can
 /// group by statement month and an Idempotency-Key retry answers the same counts. Counts and ids only, never text.
 model BankStatementConfirm {
-  id                String       @id @db.Uuid
-  organizationId    String       @db.Uuid
-  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id                String          @id @db.Uuid
+  organizationId    String          @db.Uuid
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// The read it confirmed (no foreign key: the read is deleted after 7 days).
-  readId            String?      @db.Uuid
+  readId            String?         @db.Uuid
   /// YYYY-MM of the statement.
-  statementMonth    String       @db.VarChar(7)
+  statementMonth    String          @db.VarChar(7)
   /// SHA-256 of the request's Idempotency-Key claim (idempotency.ts), so a retry of the same Confirm is told apart.
-  requestKey        String?      @db.VarChar(64)
+  requestKey        String?         @db.VarChar(64)
   /// { addedExpense, addedIncome, linked, skipped, duplicates }
   counts            Json
   /// Who confirmed (no foreign key; anonymized on account deletion).
-  confirmedByUserId String?      @db.Uuid
+  confirmedByUserId String?         @db.Uuid
   confirmedAt       DateTime
   /// Set by Undo; the entries it made are gone (expenses deleted, income reversed).
   undoneAt          DateTime?
@@ -4446,29 +4597,29 @@ model PlanLimitChange {
 /// migration only (Prisma can't express them): a key is VERIFIED on at most one row ("one address belongs to one
 /// account"), and an account holds a key at most once among its live (not DISABLED) rows.
 model ReceiptEmailSender {
-  id              String       @id @default(uuid()) @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
   /// The account the address belongs to: its owner, or the accountant who added it for a client's profile.
-  userId          String       @db.Uuid
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organizationId  String       @db.Uuid
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// As typed, tidied (NFKC, trimmed, lower-case).
-  email           String       @db.VarChar(320)
+  email          String       @db.VarChar(320)
   /// The match key: Gmail's dots, +tags and googlemail.com folded (receipt-email/senders.ts senderEmailKey).
-  emailKey        String       @db.VarChar(320)
+  emailKey       String       @db.VarChar(320)
   /// PENDING | VERIFIED | DISABLED (closed in code).
-  status          String       @db.VarChar(10)
+  status         String       @db.VarChar(10)
   /// NO_ACCESS | READ_ONLY while DISABLED; else NULL.
-  disabledReason  String?      @db.VarChar(16)
+  disabledReason String?      @db.VarChar(16)
   /// HMAC of the latest verification token with the session pepper (kept once verified, so a second open answers
   /// "already confirmed"; only PENDING verifies); NULL for the account email.
-  tokenDigest     String?      @unique @db.VarChar(64)
-  tokenExpiresAt  DateTime?
-  verifiedAt      DateTime?
-  isAccountEmail  Boolean      @default(false)
-  locale          String       @db.VarChar(5)
-  createdAt       DateTime
-  updatedAt       DateTime
+  tokenDigest    String?      @unique @db.VarChar(64)
+  tokenExpiresAt DateTime?
+  verifiedAt     DateTime?
+  isAccountEmail Boolean      @default(false)
+  locale         String       @db.VarChar(5)
+  createdAt      DateTime
+  updatedAt      DateTime
 
   @@index([userId])
   @@index([organizationId])
@@ -4521,10 +4672,10 @@ model InboundEmail {
   updatedAt          DateTime
   receipts           ExpenseReceipt[]
 
+  @@unique([organizationId, dedupeKey], map: "inbound_emails_one_message_per_profile")
   @@index([userId, receivedAt])
   @@index([organizationId])
   @@index([outcome, heldUntil])
-  @@unique([organizationId, dedupeKey], map: "inbound_emails_one_message_per_profile")
   @@index([subjectKey, outcome])
   @@map("inbound_emails")
 }
@@ -4685,12 +4836,12 @@ enum ConsentChoice {
 /// adds a version (rows in AccountantMessageTemplateBody); a message already sent keeps the text it went with.
 /// `copiedFromStarter` is the starter's key (analytics only). Archived templates are hidden, never deleted.
 model AccountantMessageTemplate {
-  id                String   @id @db.Uuid
-  accountantUserId  String   @db.Uuid
-  accountant        User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
-  name              String   @db.VarChar(80)
+  id                String                          @id @db.Uuid
+  accountantUserId  String                          @db.Uuid
+  accountant        User                            @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  name              String                          @db.VarChar(80)
   currentVersion    Int
-  copiedFromStarter String?  @db.VarChar(40)
+  copiedFromStarter String?                         @db.VarChar(40)
   archivedAt        DateTime?
   createdAt         DateTime
   updatedAt         DateTime
@@ -4764,21 +4915,21 @@ model AccountantMessageSend {
 /// MUT-981: what one owner of one client book reads. Kept after the send is pruned (13 months) and after the grant
 /// ends: it was received. Only the recipient ever reads it (cross-client privacy).
 model AccountantMessage {
-  id               String                      @id @db.Uuid
-  sendId           String?                     @db.Uuid
-  send             AccountantMessageSend?      @relation(fields: [sendId], references: [id], onDelete: SetNull)
-  organizationId   String                      @db.Uuid
-  organization     Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  recipientUserId  String                      @db.Uuid
-  recipient        User                        @relation("AccountantMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  id               String                 @id @db.Uuid
+  sendId           String?                @db.Uuid
+  send             AccountantMessageSend? @relation(fields: [sendId], references: [id], onDelete: SetNull)
+  organizationId   String                 @db.Uuid
+  organization     Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipientUserId  String                 @db.Uuid
+  recipient        User                   @relation("AccountantMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
   /// Null once the accountant's account is deleted (the message stays with its reader).
-  accountantUserId String?                     @db.Uuid
-  accountant       User?                       @relation("AccountantMessageAuthor", fields: [accountantUserId], references: [id], onDelete: SetNull)
+  accountantUserId String?                @db.Uuid
+  accountant       User?                  @relation("AccountantMessageAuthor", fields: [accountantUserId], references: [id], onDelete: SetNull)
   /// The accountant's name when it was sent, for the reader's list.
-  accountantName   String                      @db.VarChar(120)
-  locale           String                      @db.VarChar(5)
+  accountantName   String                 @db.VarChar(120)
+  locale           String                 @db.VarChar(5)
   /// The filled text. Never logged.
-  body             String                      @db.VarChar(1200)
+  body             String                 @db.VarChar(1200)
   missingVars      String[]
   readAt           DateTime?
   createdAt        DateTime
@@ -4796,22 +4947,22 @@ model AccountantMessage {
 /// contract step (MUT-1715) drops accountant_messages. `legacyMessageId` is the per-owner row whose text, language and
 /// id the push and the mail carry (byte for byte as before); null for a message written in a thread only.
 model AccountantMessageDelivery {
-  messageId       String   @db.Uuid
-  recipientUserId String   @db.Uuid
-  recipient       User     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
-  legacyMessageId String?  @db.Uuid
+  messageId       String    @db.Uuid
+  recipientUserId String    @db.Uuid
+  recipient       User      @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  legacyMessageId String?   @db.Uuid
   /// APP | PUSH | EMAIL | WHATSAPP (CHECK)
-  channel     String            @db.VarChar(10)
+  channel         String    @db.VarChar(10)
   /// PENDING | SENT | FAILED | SKIPPED (CHECK)
-  status      String            @db.VarChar(10)
+  status          String    @db.VarChar(10)
   /// A closed list (accountant-messages/channels.ts).
-  reason      String?           @db.VarChar(32)
-  notBefore   DateTime?
+  reason          String?   @db.VarChar(32)
+  notBefore       DateTime?
   /// The dispatcher's hold on a PENDING row while it sends (a crashed run's hold runs out).
-  leaseUntil  DateTime?
-  attempts    Int               @default(0)
-  providerRef String?           @db.VarChar(128)
-  updatedAt   DateTime
+  leaseUntil      DateTime?
+  attempts        Int       @default(0)
+  providerRef     String?   @db.VarChar(128)
+  updatedAt       DateTime
 
   @@id([messageId, recipientUserId, channel])
   @@index([status, notBefore])
@@ -4824,12 +4975,12 @@ model AccountantMessageDelivery {
 /// MUT-1711 (ADR-508): `blockedAt` = the client blocked this accountant: their thread writes answer 403 THREAD_BLOCKED and no
 /// push or email reaches the client; the grant is untouched. A row made by the block alone has source BLOCK.
 model AccountantMessageMute {
-  recipientUserId  String   @db.Uuid
-  recipient        User     @relation("AccountantMessageMuteRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  accountantUserId String   @db.Uuid
-  accountant       User     @relation("AccountantMessageMuteAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  recipientUserId  String    @db.Uuid
+  recipient        User      @relation("AccountantMessageMuteRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  accountantUserId String    @db.Uuid
+  accountant       User      @relation("AccountantMessageMuteAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
   /// SETTINGS | EMAIL (the one-click link) | BLOCK (made by a block, gone with the unblock)
-  source           String   @db.VarChar(16)
+  source           String    @db.VarChar(16)
   blockedAt        DateTime?
   createdAt        DateTime
 
@@ -4926,32 +5077,32 @@ enum ChecklistGroup {
 /// last 4. Active between startOn and endOn; deletion is soft. Payroll paperwork is MTB3A's extension (EmployeePayroll,
 /// EmployeeChecklistItem, EmployeeUploadLink, Payslip); other apps keep their own data keyed by this id.
 model DirectoryEmployee {
-  id              String                  @id @default(uuid()) @db.Uuid
-  organizationId  String                  @db.Uuid
-  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  firstName       String                  @db.VarChar(80)
-  lastName        String                  @db.VarChar(80)
+  id                 String                  @id @default(uuid()) @db.Uuid
+  organizationId     String                  @db.Uuid
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  firstName          String                  @db.VarChar(80)
+  lastName           String                  @db.VarChar(80)
   /// Never logged, never in an audit row or analytics.
-  idNumberSealed  String?
+  idNumberSealed     String?
   /// HMAC-SHA256 of the normalised number (session pepper, context payroll-id): uniqueness and bulk matching.
-  idNumberDigest  String?                 @db.VarChar(64)
-  idNumberLast4   String?                 @db.VarChar(4)
+  idNumberDigest     String?                 @db.VarChar(64)
+  idNumberLast4      String?                 @db.VarChar(4)
   /// YYYY-MM-DD, the profile's calendar day.
-  startOn         String                  @db.VarChar(10)
-  endOn           String?                 @db.VarChar(10)
+  startOn            String                  @db.VarChar(10)
+  endOn              String?                 @db.VarChar(10)
   /// The checklist pack: 'IL' in v1.
-  jurisdiction    String                  @db.VarChar(2)
+  jurisdiction       String                  @db.VarChar(2)
   /// The person's MTB3A account when the employee has one (optional); a plain id (PURGE_UNKEYED_USER_COLUMNS).
-  linkedUserId    String?                 @db.Uuid
+  linkedUserId       String?                 @db.Uuid
   /// Who added the employee (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
-  createdByUserId String?                 @db.Uuid
-  createdAt       DateTime
-  updatedAt       DateTime
-  deletedAt       DateTime?
-  payroll         EmployeePayroll?
-  items           EmployeeChecklistItem[]
-  uploadLinks     EmployeeUploadLink[]
-  payslips        Payslip[]
+  createdByUserId    String?                 @db.Uuid
+  createdAt          DateTime
+  updatedAt          DateTime
+  deletedAt          DateTime?
+  payroll            EmployeePayroll?
+  items              EmployeeChecklistItem[]
+  uploadLinks        EmployeeUploadLink[]
+  payslips           Payslip[]
   form101Versions    Form101Version[]
   form101Invitations Form101Invitation[]
 
@@ -4975,10 +5126,10 @@ model EmployeePayroll {
 /// MUT-1882: what connected apps read to follow the directory (`GET /v1/people/events`, ordered by seq). Ids and a type
 /// only, never a name or an ID number (ADR-393, ADR-396); an app fetches the employee by id.
 model PeopleEvent {
-  seq            Int              @id @default(autoincrement())
-  organizationId String           @db.Uuid
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employeeId     String           @db.Uuid
+  seq            Int             @id @default(autoincrement())
+  organizationId String          @db.Uuid
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String          @db.Uuid
   type           PeopleEventType
   occurredAt     DateTime
 
@@ -5023,18 +5174,18 @@ model EmployeeChecklistItem {
 /// revoked, counts its uploads. One live link per employee: creating one revokes the others in the same transaction,
 /// and a partial unique index (raw SQL in the migration: one row per employee WHERE "revokedAt" IS NULL) holds it.
 model EmployeeUploadLink {
-  id              String       @id @default(uuid()) @db.Uuid
-  organizationId  String       @db.Uuid
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employeeId      String       @db.Uuid
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String            @db.Uuid
   employee        DirectoryEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  tokenDigest     String       @unique @db.VarChar(64)
+  tokenDigest     String            @unique @db.VarChar(64)
   expiresAt       DateTime
   revokedAt       DateTime?
   /// Who made it (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
-  createdByUserId String?      @db.Uuid
+  createdByUserId String?           @db.Uuid
   createdAt       DateTime
-  uploadsCount    Int          @default(0)
+  uploadsCount    Int               @default(0)
   lastUsedAt      DateTime?
 
   @@index([employeeId])
@@ -5048,23 +5199,28 @@ model EmployeeUploadLink {
 /// `supersededAt` on the earlier row and keeps its file, reachable only through the audit trail; a withdrawal sets
 /// `withdrawnAt`. No amount or salary is stored: the file is the payslip.
 model Payslip {
-  id               String       @id @db.Uuid
-  organizationId   String       @db.Uuid
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employeeId       String       @db.Uuid
+  id               String            @id @db.Uuid
+  organizationId   String            @db.Uuid
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId       String            @db.Uuid
   employee         DirectoryEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   /// 'YYYY-MM' (CHECK in the migration).
-  month            String       @db.VarChar(7)
+  month            String            @db.VarChar(7)
   /// The payslip's file; a plain id, the attachment is purged with the profile's storage.
-  attachmentId     String       @db.Uuid
+  attachmentId     String            @db.Uuid
   /// The accountant who filed it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
-  uploadedByUserId String?      @db.Uuid
+  uploadedByUserId String?           @db.Uuid
   uploadedAt       DateTime
   supersededAt     DateTime?
   withdrawnAt      DateTime?
+  /// MUT-1575 (ADR-628): the salary expense this payslip proves; null = none yet. The amount lives on the expense only
+  /// (ADR-396 d1). One live payslip per expense (partial unique index, raw SQL); a replacement inherits it.
+  expenseId        String?           @db.Uuid
+  expense          Expense?          @relation(fields: [expenseId], references: [id], onDelete: SetNull)
 
   @@index([employeeId, month])
   @@index([organizationId, month])
+  @@index([expenseId])
   @@map("payslips")
 }
 
@@ -5079,7 +5235,7 @@ model Form101Version {
   organizationId          String              @db.Uuid
   organization            Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   employeeId              String              @db.Uuid
-  employee                DirectoryEmployee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee                DirectoryEmployee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   taxYear                 Int
   versionNo               Int
   /// The version this one replaces; a plain id (the versions go together with the employee).
@@ -5156,31 +5312,31 @@ model Form101Attachment {
 /// the mobile or e-mail the code goes to is sealed; the personal passcode is a hash. One live invitation per employee
 /// and tax year: a partial unique index in the migration (WHERE revokedAt IS NULL).
 model Form101Invitation {
-  id              String       @id @db.Uuid
-  organizationId  String       @db.Uuid
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employeeId      String       @db.Uuid
-  employee        DirectoryEmployee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id              String            @id @db.Uuid
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String            @db.Uuid
+  employee        DirectoryEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   taxYear         Int
-  tokenDigest     String       @unique @db.VarChar(64)
+  tokenDigest     String            @unique @db.VarChar(64)
   /// MOBILE | EMAIL.
-  contactKind     String       @db.VarChar(8)
+  contactKind     String            @db.VarChar(8)
   contactSealed   String
-  locale          String       @db.VarChar(5)
+  locale          String            @db.VarChar(5)
   expiresAt       DateTime
   revokedAt       DateTime?
   /// Who sent it (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
-  createdByUserId String?      @db.Uuid
+  createdByUserId String?           @db.Uuid
   createdAt       DateTime
   passcodeHash    String?
   passcodeSetAt   DateTime?
-  failedAttempts  Int          @default(0)
+  failedAttempts  Int               @default(0)
   lockedUntil     DateTime?
-  codeDigest      String?      @db.VarChar(64)
+  codeDigest      String?           @db.VarChar(64)
   codeExpiresAt   DateTime?
-  codeAttempts    Int          @default(0)
+  codeAttempts    Int               @default(0)
   lastSignInAt    DateTime?
-  usesCount       Int          @default(0)
+  usesCount       Int               @default(0)
 
   @@index([employeeId, taxYear])
   @@index([organizationId])
@@ -5218,27 +5374,27 @@ model BooksCheckRun {
 /// involved records' `id:version` list. `refs` = `{ receiptIds, expenseIds, candidates: [{ expenseId, score }] }`.
 /// `subjectOn` is the day the finding is about (the receipt's or expense's date), for the month counts.
 model BooksCheckFinding {
-  id               String       @id @default(uuid()) @db.Uuid
-  runId            String       @db.Uuid
-  run              BooksCheckRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  organizationId   String       @db.Uuid
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  rule             String       @db.VarChar(4)
-  confidence       String       @db.VarChar(10)
-  subjectKey       String       @db.VarChar(200)
-  dataFingerprint  String       @db.Char(64)
-  subjectOn        String?      @db.VarChar(10)
-  refs             Json
-  action           String       @db.VarChar(20)
-  actionArgs       Json
-  status           String       @db.VarChar(10)
-  appliedAt        DateTime?
-  appliedByUserId  String?      @db.Uuid
-  appliedBy        User?        @relation("BooksCheckFindingAppliedBy", fields: [appliedByUserId], references: [id], onDelete: SetNull)
+  id              String            @id @default(uuid()) @db.Uuid
+  runId           String            @db.Uuid
+  run             BooksCheckRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rule            String            @db.VarChar(4)
+  confidence      String            @db.VarChar(10)
+  subjectKey      String            @db.VarChar(200)
+  dataFingerprint String            @db.Char(64)
+  subjectOn       String?           @db.VarChar(10)
+  refs            Json
+  action          String            @db.VarChar(20)
+  actionArgs      Json
+  status          String            @db.VarChar(10)
+  appliedAt       DateTime?
+  appliedByUserId String?           @db.Uuid
+  appliedBy       User?             @relation("BooksCheckFindingAppliedBy", fields: [appliedByUserId], references: [id], onDelete: SetNull)
   /// MUT-1094: the operation and the before-values that undo an apply.
-  inverse          Json?
-  fixAllId         String?      @db.Uuid
-  fixAll           BooksCheckFixAll? @relation(fields: [fixAllId], references: [id], onDelete: SetNull)
+  inverse         Json?
+  fixAllId        String?           @db.Uuid
+  fixAll          BooksCheckFixAll? @relation(fields: [fixAllId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, runId, status])
   @@index([runId])
@@ -5285,54 +5441,54 @@ model BooksCheckFixAll {
 /// `attachments` row with that id is created only at approval. Statuses, read states, doc types and the source are
 /// closed in code (VARCHAR). The partial index on (readStatus, readLeaseUntil) WHERE PENDING is raw SQL in the migration.
 model IncomeInvoice {
-  id                 String       @id @db.Uuid
-  organizationId     String       @db.Uuid
-  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  attachmentId       String       @unique @db.Uuid
+  id                 String            @id @db.Uuid
+  organizationId     String            @db.Uuid
+  organization       Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attachmentId       String            @unique @db.Uuid
   storageKey         String
   filename           String
-  mimeType           String       @db.VarChar(64)
+  mimeType           String            @db.VarChar(64)
   sizeBytes          Int
   /// SHA-256 of the bytes, lowercase hex: the same file on the profile is flagged as a duplicate, never refused.
-  contentSha256      String       @db.Char(64)
-  uploadBatchId      String?      @db.Uuid
+  contentSha256      String            @db.Char(64)
+  uploadBatchId      String?           @db.Uuid
   /// UPLOAD | EMAIL (MUT-1297: a copy emailed to the profile's copies address).
-  source             String       @default("UPLOAD") @db.VarChar(8)
+  source             String            @default("UPLOAD") @db.VarChar(8)
   /// PENDING_UPLOAD | TO_REVIEW | APPROVED | DISCARDED | MOVED
-  status             String       @default("PENDING_UPLOAD") @db.VarChar(16)
+  status             String            @default("PENDING_UPLOAD") @db.VarChar(16)
   /// SET NULL when the uploader deletes their account.
-  uploadedByUserId   String?      @db.Uuid
-  uploadedBy         User?        @relation("IncomeInvoiceUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  uploadedByUserId   String?           @db.Uuid
+  uploadedBy         User?             @relation("IncomeInvoiceUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   createdAt          DateTime
   /// MUT-56: the malware scan (see Attachment); only CLEAN items can be approved.
-  scanStatus         ScanStatus   @default(PENDING)
+  scanStatus         ScanStatus        @default(PENDING)
   objectGeneration   String?
-  scanAttempts       Int          @default(0)
+  scanAttempts       Int               @default(0)
   scanLeaseUntil     DateTime?
   scanQueuedAt       DateTime?
   scannedAt          DateTime?
-  scanEngine         String?      @db.VarChar(80)
+  scanEngine         String?           @db.VarChar(80)
   /// NONE | PENDING | DONE | FAILED
-  readStatus         String       @default("NONE") @db.VarChar(8)
-  readAttempts       Int          @default(0)
+  readStatus         String            @default("NONE") @db.VarChar(8)
+  readAttempts       Int               @default(0)
   readLeaseUntil     DateTime?
   readRequestedAt    DateTime?
   readFirstClaimedAt DateTime?
   /// A code only, never document text.
-  readFailReason     String?      @db.VarChar(40)
-  readerVersion      String?      @db.VarChar(40)
+  readFailReason     String?           @db.VarChar(40)
+  readerVersion      String?           @db.VarChar(40)
   /// What the reader found, per field `{ value, source, confidence }`. Only the reader writes it.
   read               Json?
   /// The AI fallback (ADR-371): its own state, lease and attempts.
-  aiReadStatus       String       @default("NONE") @db.VarChar(8)
-  aiReadAttempts     Int          @default(0)
+  aiReadStatus       String            @default("NONE") @db.VarChar(8)
+  aiReadAttempts     Int               @default(0)
   aiReadLeaseUntil   DateTime?
   aiReadRequestedAt  DateTime?
-  aiReadFailReason   String?      @db.VarChar(40)
+  aiReadFailReason   String?           @db.VarChar(40)
   /// TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY | UNKNOWN; null until read.
-  docType            String?      @db.VarChar(16)
+  docType            String?           @db.VarChar(16)
   /// The document was issued to this business, not by it (never income; offered to receipts).
-  billToYou          Boolean      @default(false)
+  billToYou          Boolean           @default(false)
   /// A person's corrections; the effective value is `edited ?? read`, computed on the server.
   edited             Json?
   /// The matcher's stored answer: the action and up to 5 candidates.
@@ -5340,24 +5496,24 @@ model IncomeInvoice {
   /// What approval did: `{ action, receivableId?, paymentId?, creditId?, customerId?, receiptId? }`.
   outcome            Json?
   approvedAt         DateTime?
-  approvedByUserId   String?      @db.Uuid
-  approvedBy         User?        @relation("IncomeInvoiceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  approvedByUserId   String?           @db.Uuid
+  approvedBy         User?             @relation("IncomeInvoiceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
   /// MUT-507 review: the number it was approved with; a credit note writes no link, so its number is found here.
-  approvedNumber     String?      @db.VarChar(64)
+  approvedNumber     String?           @db.VarChar(64)
   discardedAt        DateTime?
   /// DISCARDED and MOVED items: the file is removed after this (30 days), then this is cleared.
   purgeAfter         DateTime?
-  version            Int          @default(1)
+  version            Int               @default(1)
   /// MUT-509: the oldest other live item of the profile with the same bytes when this one was completed; null when none
   /// (and on items completed before this column). No foreign key: a live item's row is never deleted.
-  duplicateOf        String?      @db.Uuid
+  duplicateOf        String?           @db.Uuid
   /// MUT-1297: the email it came in; SET NULL when that row is deleted (30 days).
-  copyEmailId        String?      @db.Uuid
+  copyEmailId        String?           @db.Uuid
   copyEmail          InvoiceCopyEmail? @relation(fields: [copyEmailId], references: [id], onDelete: SetNull)
   /// MUT-1297 (ADR-458 decision 6): the read's document number, trimmed, upper-cased, inner spaces removed.
-  readNumber         String?      @db.VarChar(64)
+  readNumber         String?           @db.VarChar(64)
   /// MUT-1297: DUPLICATE when the read job closed an emailed copy; null for a person's discard.
-  discardReason      String?      @db.VarChar(16)
+  discardReason      String?           @db.VarChar(16)
 
   /// The inbox list and its counts, newest first.
   @@index([organizationId, status, createdAt(sort: Desc)])
@@ -5515,53 +5671,53 @@ enum SupportThreadKind {
 /// `requesterEmail`. `replyBy` is the promise (support/clock.ts), recomputed only when the priority changes or a closed
 /// thread reopens. `context` is the allow-listed context pack (support/context-pack.ts); NULL = the person removed it.
 model SupportThread {
-  id             String          @id @default(uuid()) @db.Uuid
+  id                 String            @id @default(uuid()) @db.Uuid
   /// MUT-1711 (ADR-508): CHECKs in the migration: a non-support thread has an organization, no user and no reply-by; a
   /// support thread always has a reply-by. One `accountant` thread per (organization, counterparty) (partial unique index).
-  kind           SupportThreadKind @default(support)
+  kind               SupportThreadKind @default(support)
   /// The accountant (kind accountant, document_inquiry) or the staff member (access_request); null for support, and once
   /// the accountant's account is deleted (the thread stays with the client, read-only).
-  counterpartyUserId String?     @db.Uuid
-  subjectType    String?         @db.VarChar(24)
-  subjectId      String?         @db.Uuid
-  parentThreadId String?         @db.Uuid
-  userId         String?         @db.Uuid
-  organizationId String?         @db.Uuid
-  requesterEmail String?         @db.VarChar(254)
-  locale         String          @default("ar") @db.VarChar(5)
-  category       SupportCategory
-  priority       SupportPriority
-  status         SupportStatus   @default(open)
-  outcome        SupportOutcome?
-  ownerId        String?         @db.Uuid
-  channel        SupportChannel
-  context        Json?
-  replyBy        DateTime?
-  firstReplyAt   DateTime?
-  lastMessageAt  DateTime
-  personSeenAt   DateTime?
-  nudgedAt       DateTime?
-  lateNudgedAt   DateTime?
+  counterpartyUserId String?           @db.Uuid
+  subjectType        String?           @db.VarChar(24)
+  subjectId          String?           @db.Uuid
+  parentThreadId     String?           @db.Uuid
+  userId             String?           @db.Uuid
+  organizationId     String?           @db.Uuid
+  requesterEmail     String?           @db.VarChar(254)
+  locale             String            @default("ar") @db.VarChar(5)
+  category           SupportCategory
+  priority           SupportPriority
+  status             SupportStatus     @default(open)
+  outcome            SupportOutcome?
+  ownerId            String?           @db.Uuid
+  channel            SupportChannel
+  context            Json?
+  replyBy            DateTime?
+  firstReplyAt       DateTime?
+  lastMessageAt      DateTime
+  personSeenAt       DateTime?
+  nudgedAt           DateTime?
+  lateNudgedAt       DateTime?
   /// MUT-1242 (S3, ADR-477): the SHA-256 of the reply-by-email token the latest staff reply mail carries.
-  replyTokenHash String?         @unique @db.VarChar(64)
+  replyTokenHash     String?           @unique @db.VarChar(64)
   /// MUT-1242: opened by mail whose From did not match the thread its token belongs to.
-  unverifiedSender Boolean       @default(false)
-  incidentLink   String?         @db.VarChar(300)
-  closedAt       DateTime?
-  createdAt      DateTime
-  updatedAt      DateTime
+  unverifiedSender   Boolean           @default(false)
+  incidentLink       String?           @db.VarChar(300)
+  closedAt           DateTime?
+  createdAt          DateTime
+  updatedAt          DateTime
 
-  user         User?            @relation("SupportThreadRequester", fields: [userId], references: [id], onDelete: Cascade)
-  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  user         User?                @relation("SupportThreadRequester", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?                @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   messages     SupportMessage[]
   /// MUT-1714: the files uploaded in this conversation, sent or not yet.
   files        SupportMessageFile[]
   views        SupportThreadView[]
   calls        SupportCall[]
-  counterparty User?           @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
-  parent       SupportThread?  @relation("SupportThreadParent", fields: [parentThreadId], references: [id], onDelete: SetNull)
-  children     SupportThread[] @relation("SupportThreadParent")
+  counterparty User?                @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
+  parent       SupportThread?       @relation("SupportThreadParent", fields: [parentThreadId], references: [id], onDelete: SetNull)
+  children     SupportThread[]      @relation("SupportThreadParent")
   reads        SupportThreadRead[]
 
   @@index([status, replyBy])
@@ -5589,8 +5745,8 @@ model SupportMessage {
   sendId       String?            @db.Uuid
   createdAt    DateTime
 
-  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  thread SupportThread          @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?                  @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
   send   AccountantMessageSend? @relation(fields: [sendId], references: [id], onDelete: SetNull)
   call   SupportCall?
   /// MUT-1714: the one file this message carries (at most one; support_message_files.messageId is unique).
@@ -5628,9 +5784,9 @@ model SupportMessageFile {
   createdAt        DateTime
   completedAt      DateTime?
 
-  thread     SupportThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread     SupportThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
   message    SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  uploadedBy User?          @relation("SupportMessageFileUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  uploadedBy User?           @relation("SupportMessageFileUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
 
   @@index([threadId])
   @@index([status, createdAt])
@@ -5682,20 +5838,20 @@ model SupportSavedReply {
 /// MUT-1240: the desk's settings, one row (id 1). No row = the defaults in support/settings.ts. Hours are minutes after
 /// local midnight in `timezone`; `workingDays` are 0 (Sunday) to 6; `holidays` are local dates (YYYY-MM-DD).
 model SupportSettings {
-  id              Int      @id @default(1)
-  timezone        String   @db.VarChar(64)
-  workingDays     Int[]
-  startMinute     Int
-  endMinute       Int
-  holidays        String[]
-  replyName       String   @db.VarChar(16)
-  retentionMonths Int
+  id                        Int      @id @default(1)
+  timezone                  String   @db.VarChar(64)
+  workingDays               Int[]
+  startMinute               Int
+  endMinute                 Int
+  holidays                  String[]
+  replyName                 String   @db.VarChar(16)
+  retentionMonths           Int
   /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
-  screenshotRetentionMonths Int @default(12)
-  hourlyCostMinor Int
+  screenshotRetentionMonths Int      @default(12)
+  hourlyCostMinor           Int
   /// MUT-1245 (ADR-500): calls (online, callback) a calendar quarter per plan; null = by exception only. Never a plan limit.
-  callAllowance   Json     @default("{\"starter\":0,\"solo\":null,\"business\":1,\"firm\":4}")
-  updatedAt       DateTime
+  callAllowance             Json     @default("{\"starter\":0,\"solo\":null,\"business\":1,\"firm\":4}")
+  updatedAt                 DateTime
 
   @@map("support_settings")
 }
@@ -5912,31 +6068,31 @@ model ChequeIntake {
 /// MUT-1800 (epic MUT-1402, ADR-529): a supplier's credit note as money the supplier owes back, set against its bills or
 /// expenses. Its own record, never a negative bill or expense (ADR-004: positive minor units). Never deleted.
 model SupplierCredit {
-  id               String                      @id @default(uuid()) @db.Uuid
-  organizationId   String                      @db.Uuid
-  organization     Organization                @relation(fields: [organizationId], references: [id])
-  vendorId         String                      @db.Uuid
-  vendorRef        Vendor                      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  vendorId         String       @db.Uuid
+  vendorRef        Vendor       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   /// The vendor as typed.
   vendor           String
-  currency         String                      @db.VarChar(3)
+  currency         String       @db.VarChar(3)
   /// > 0 (CHECK).
   amountMinor      BigInt
   /// Σ live applications; 0 ≤ applied ≤ amount (CHECK).
-  appliedMinor     BigInt                      @default(0)
-  issueDate        String                      @db.VarChar(10)
+  appliedMinor     BigInt       @default(0)
+  issueDate        String       @db.VarChar(10)
   /// The credit note's own number.
-  reference        String?                     @db.VarChar(120)
+  reference        String?      @db.VarChar(120)
   /// The invoice number it names, as read or typed; used only to suggest a match.
-  referencedNumber String?                     @db.VarChar(40)
+  referencedNumber String?      @db.VarChar(40)
   /// As read; unused until MUT-1811 (VAT effect).
   netMinor         BigInt?
   vatMinor         BigInt?
   /// OPEN | APPLIED (closed in code; CHECK: APPLIED exactly when applied = amount).
-  status           String                      @default("OPEN") @db.VarChar(8)
+  status           String       @default("OPEN") @db.VarChar(8)
   /// A plain id, no foreign key.
-  createdByUserId  String?                     @db.Uuid
-  version          Int                         @default(1)
+  createdByUserId  String?      @db.Uuid
+  version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
 

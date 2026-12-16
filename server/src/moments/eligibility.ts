@@ -13,6 +13,7 @@ import type { MomentCandidate } from './choose.js';
 import { ladderFromCatalog, type Ladder } from './ladder.js';
 import { inviteAccountantFactsOf } from './invite-accountant-facts.js';
 import { heldByNewsOf } from './news-hold.js';
+import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
 
 /**
  * MUT-1224 (ADR-441): which catalog moments are eligible for one person now, from the state each one already keeps.
@@ -157,7 +158,8 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
   const [answers, profilePrompts, unread, features] = await Promise.all([
     needs((m) => m.source.kind === 'consent') ? store.consents.answersOf(userId) : [],
     input.profileId && needs((m) => m.source.kind === 'prompt' && m.source.scope === 'profile') ? store.reminders.profilePromptsOf(input.profileId) : null,
-    needs((m) => m.source.kind === 'server' && m.source.detector === 'accountant_message') ? store.accountantMessages.unreadCount(userId) : 0,
+    // MUT-1715: the thread unread count (the same one /v1/me reads).
+    needs((m) => m.source.kind === 'server' && m.source.detector === 'accountant_message') ? unreadFromThreads(store, userId).then((u) => u.total) : 0,
     input.discoveryPossible && needs((m) => m.source.kind === 'prompt' && m.source.key.startsWith('feature.')) ? featurePromptsFor(input) : [],
   ]);
   // MUT-1647: which AI reading approach is due, read only when one of its moments is on this surface and its state is open.

@@ -71,7 +71,7 @@ const RECEIVABLE = cols<ReceivableRecord>()({
   id: true, organizationId: true, customerId: true, projectId: true, agreementId: true, origin: true, originId: true, currency: true, netMinor: true,
   vatMinor: true, grossMinor: true, paidMinor: true, creditedMinor: true, vatTreatment: true, vatRateBasisPoints: true, title: true, dueDate: true,
   postingDate: true, postedAt: true, status: true, createdByUserId: true, deletedAt: true, notForInvoice: true, number: true, version: true, createdAt: true,
-  bouncedChequeId: true, writtenOffMinor: true, writtenOffOn: true, writtenOffAt: true, writeOffReason: true,
+  bouncedChequeId: true, writtenOffMinor: true, writtenOffOn: true, writtenOffAt: true, writeOffReason: true, pricesIncludeVat: true,
 });
 const SUPPLEMENT = cols<SupplementRecord>()({ id: true, organizationId: true, agreementId: true, amountMinor: true, resultingAmountMinor: true, distribution: true, effectiveDate: true, description: true, reasonCode: true, appliedGrossMinor: true, creditedMinor: true, requestId: true, createdAt: true });
 const RETAINER_VERSION = cols<RetainerVersionRecord>()({
@@ -102,7 +102,8 @@ const FEE_PROPOSAL = cols<FeeProposalRecord>()({
 // MUT-308 (B308-16): a bill payment's link stays on the server too (bills are firm-only; the local records format is unchanged).
 // MUT-1135: so do the statement Confirm's links and the No receipt mark (statements are hosted only).
 // MUT-307: so does approval (firms only; a restored row reads APPROVED, ADR-099 amendment "approval").
-const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
+// MUT-574 phase 2: so does the last allocation check (the Tax Authority connection is hosted only).
+const EXPENSE = cols<Omit<ExpenseRecord, 'allocationCheckStatus' | 'allocationCheckReason' | 'allocationCheckFields' | 'allocationCheckedAt' | 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
   id: true, organizationId: true, amountMinor: true, currency: true, occurredOn: true, title: true, vendor: true, notes: true, categoryId: true, customerId: true,
   projectId: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true,
   // MUT-254

@@ -23,6 +23,7 @@ import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.j
 import { defaultPack } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
+import type { QuoteFacts } from './issuing/quote.js';
 import type { DocumentState } from './issuing/settlement.js';
 import type { Delivery } from './issuing/delivery.js';
 import type { DocumentEvent } from './issuing/document-events.js';
@@ -33,6 +34,8 @@ import type { PayablesCurrency } from './bills/aging.js';
 import { scanReporting } from './attachments/scan/flag.js';
 import { isAccentKey } from './issuing/types.js';
 import type {
+  QuoteConversionView,
+  FromQuoteView,
   PaymentAccountRecord,
   PaymentAccountSummary,
   OwnerInviteRecord,
@@ -431,6 +434,8 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     capturedByUserId: r.origin === 'ADJUSTMENT' ? r.createdByUserId : null,
     number: r.number,
     bouncedChequeId: r.bouncedChequeId ?? null,
+    // MUT-2028: how an Owed recorded with a VAT choice was typed; null on every other row.
+    pricesIncludeVat: r.pricesIncludeVat ?? null,
     version: r.version,
   };
 }
@@ -538,9 +543,10 @@ export function serializeCredit(c: CreditRecord, currency: string) {
   return { id: c.id, receivableId: c.receivableId, amount: amt(c.amountMinor, currency), net: amt(c.netMinor, currency), vat: amt(c.vatMinor, currency), reason: c.reason, reasonCode: c.reasonCode as CreditReasonCode | null, effectiveDate: c.effectiveDate, createdAt: c.createdAt.toISOString() };
 }
 
-export function serializeOperation(r: IdempotencyRecord) {
+/** MUT-201: `key` is the caller's own key; a session's claim is stored under a hashed one (`sessionClaimKey`). */
+export function serializeOperation(r: Omit<IdempotencyRecord, 'organizationId'>, key: string = r.key) {
   return {
-    key: r.key,
+    key,
     operation: r.operation,
     status: r.status === 'COMPLETED' ? ('COMPLETED' as const) : ('PENDING' as const),
     responseStatus: r.responseStatus,
@@ -733,6 +739,8 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
     allocationNumberMissing: defaultPack().expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
+    // MUT-574 phase 2 (ADR-629): the last check; a device's records never carry one.
+    allocationCheck: storedAllocationCheck(e),
     // MUT-307: a device's record (and every row from before approval) is APPROVED.
     approval: e.approval ?? 'APPROVED',
     rejectionReason: e.rejectionReason ?? null,
@@ -747,6 +755,21 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     version: e.version,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
+  };
+}
+
+type CheckStatus = 'checked' | 'mismatch' | 'couldnt_check';
+type CheckReason = 'unknown' | 'unavailable' | 'reconnect' | 'needs_supplier';
+type CheckField = 'issuer' | 'amount' | 'vat' | 'date';
+
+/** MUT-574 phase 2 (ADR-629): the stored columns as the API's `allocationCheck`; null when never checked. */
+function storedAllocationCheck(e: ExpenseRecord) {
+  if (!e.allocationCheckStatus || !e.allocationCheckedAt) return null;
+  return {
+    status: e.allocationCheckStatus as CheckStatus,
+    reason: (e.allocationCheckReason ?? null) as CheckReason | null,
+    fields: (e.allocationCheckFields ?? []) as CheckField[],
+    checkedAt: e.allocationCheckedAt.toISOString(),
   };
 }
 
@@ -911,7 +934,15 @@ export function serializeIncomeEntry(entry: { kind: 'received'; payment: Payment
     reversalReasonCode: null,
     // MUT-453: what was credited off it (reduced or cancelled); fully credited with nothing paid reads "Cancelled".
     credited: amt(r.creditedMinor, r.currency),
+    // MUT-2028: an Owed with a VAT split says how it was typed and its split; absent on every other Owed.
+    ...owedVatField(r),
   };
+}
+
+/** MUT-2028: `vat` on an Owed captured VAT included or Plus VAT (STANDARD_RATED); absent otherwise, so older answers are unchanged. */
+export function owedVatField(r: ReceivableRecord): { vat: { pricesIncludeVat: boolean; rateBasisPoints: number; net: string; vat: string; gross: string } } | Record<string, never> {
+  if (r.origin !== 'ADJUSTMENT' || r.vatTreatment !== 'STANDARD_RATED' || r.pricesIncludeVat == null) return {};
+  return { vat: { pricesIncludeVat: r.pricesIncludeVat, rateBasisPoints: r.vatRateBasisPoints, net: amt(r.netMinor, r.currency), vat: amt(r.vatMinor, r.currency), gross: amt(r.grossMinor, r.currency) } };
 }
 
 // ---- MUT-270: the entries feed ----------------------------------------------
@@ -1075,10 +1106,10 @@ export function fxOfDocument(d: Pick<IssuedDocumentRecord, 'baseCurrency' | 'fxR
 }
 
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
-export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number) {
+export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
   const currency = d.currency as Currency;
   return {
-    ...serializeIssuedDocument(d, facts),
+    ...serializeIssuedDocument(d, facts, quote, fromQuote),
     settled: state.settledMinor === null ? null : formatMoney({ minor: state.settledMinor, currency }),
     settlement: state.settlement,
     outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
@@ -1135,8 +1166,49 @@ export function serializeIssuedPaymentLine(l: IssuedPaymentLine, currency: Curre
   };
 }
 
-/** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). */
-export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null) {
+/** MUT-1975: a share in percent from basis points ("50", "12.5"); null when the share was not a percent. */
+export function percentOfBasisPoints(bp: number | null): string | null {
+  if (bp === null) return null;
+  return String(bp / 100);
+}
+
+/** MUT-1975: the quote a document was converted from, and the share it covers, in the quote's currency. */
+export function serializeFromQuote(f: FromQuoteView) {
+  const c = f.conversion;
+  return { id: c.quoteId, number: f.quoteNumber, displayNumber: documentNumberLabel('QUOTE', f.quoteNumber), mode: c.mode, percent: percentOfBasisPoints(c.percentBasisPoints), covers: formatMoney({ minor: c.coversMinor, currency: c.currency as Currency }), outcome: c.outcome, note: c.note };
+}
+
+/** MUT-1975 (ADR-627): a quote's facts as the API answers them, in the quote's currency (ADR-4). */
+export function serializeQuoteFacts(f: QuoteFacts<QuoteConversionView>, currency: string) {
+  const money = (minor: bigint) => formatMoney({ minor, currency: currency as Currency });
+  return {
+    status: f.status,
+    expired: f.expired,
+    validUntil: f.validUntil,
+    quoted: money(f.quotedGrossMinor),
+    converted: money(f.convertedMinor),
+    remaining: money(f.remainingMinor),
+    conversions: f.conversions.map((x) => ({
+      documentId: x.documentId,
+      docType: x.docType,
+      number: x.number,
+      displayNumber: documentNumberLabel(x.docType, x.number),
+      mode: x.mode,
+      percent: percentOfBasisPoints(x.percentBasisPoints),
+      covers: money(x.coversMinor),
+      issued: money(x.issuedGrossMinor),
+      amended: x.amended,
+      outcome: x.outcome,
+      note: x.note,
+      live: x.live,
+      at: x.createdAt.toISOString(),
+    })),
+    cancellation: f.cancellation ? { number: f.cancellation.number, displayNumber: documentNumberLabel('CANCELLATION', f.cancellation.number), cancelledAt: f.cancellation.cancelledAt.toISOString(), reason: f.cancellation.reason } : null,
+  };
+}
+
+/** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). MUT-1975: a quote's too. */
+export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
   return {
     ...serializeComposedTotals(d),
     id: d.id,
@@ -1166,6 +1238,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     jurisdiction: d.jurisdiction,
     jurisdictionPackVersion: d.jurisdictionPackVersion,
     printedDueDate: d.dueDate ?? null,
+    validUntil: d.validUntil ?? null,
     fx: serializeFx(fxOfDocument(d)),
     vatTreatment: d.vatTreatment === 'ZERO_RATED_EXPORT' ? ('ZERO_RATED_EXPORT' as const) : ('STANDARD' as const),
     displayNumber: documentNumberLabel(d.docType, d.number),
@@ -1180,6 +1253,8 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
               : null,
           }
         : null,
+    quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
+    fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };
 }
 

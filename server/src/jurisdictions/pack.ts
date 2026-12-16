@@ -1,4 +1,4 @@
-import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../issuing/types.js';
 import type { NumberingRanges } from '../client-records/numbering.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
 import type { IssuerDetailsRecord } from '../repositories/ports.js';
@@ -184,13 +184,16 @@ export interface TaxIdentityIssuingRule {
 
 /** One core document type under a country's law (MUT-741), and what its form asks of the person (MUT-743). */
 export interface DocumentTypeFacts {
-  readonly code: number;
+  /** The authority's code; null for a type it never files (MUT-1975: a quote), which stays out of every statutory output. */
+  readonly code: number | null;
   readonly vatBearing: boolean;
   readonly taxDocument: boolean;
   /** The form asks how the money came in. */
   readonly takesPayment: boolean;
   /** The form asks for a due date. */
   readonly hasDueDate: boolean;
+  /** MUT-1975: the form asks until when the document stands (a quote's valid-until date). */
+  readonly hasValidUntil: boolean;
   /** The form needs a client. */
   readonly needsCustomer: boolean;
 }
@@ -207,6 +210,16 @@ export interface DealerRule {
   readonly defaultType: IssuedDocType;
   /** What an entry that is already recorded may become: an Owed one, a Received one. */
   readonly entryTypes: { readonly owed: readonly IssuedDocType[]; readonly received: readonly IssuedDocType[] };
+  /** MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered. Empty when it issues no quote. */
+  readonly quoteTargets: readonly IssuedDocType[];
+}
+
+/**
+ * MUT-1975 (ADR-627): the document types the pack's authority files (those with a code), in core order. The uniform
+ * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code.
+ */
+export function statutoryTypes(pack: Pick<JurisdictionPack, 'documentTypes'>): IssuedDocType[] {
+  return ISSUED_DOC_TYPES.filter((t) => pack.documentTypes[t].code !== null);
 }
 
 /** MUT-745: one dated table of a pack: its name (`vat.standardRate`) and the YYYY-MM-DD each step starts on, ascending. */

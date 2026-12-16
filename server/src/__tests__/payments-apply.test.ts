@@ -271,7 +271,8 @@ describe('apply received money: documents (MUT-1015, option C)', () => {
     const first = await read(await w.apply(money.id, { allocations: [{ receivableId: a.id, amount: '300.00' }] }));
     expect(first.issues).toMatchObject([{ receivableId: a.id, status: 'issued', document: { docType: 'TAX_INVOICE_RECEIPT', gross: '1000.00', paymentId: money.id, shareReceivableId: null } }]);
     const second = await read(await w.apply(money.id, { allocations: [{ receivableId: b.id, amount: '200.00' }] }));
-    expect(second.issues).toEqual([{ receivableId: b.id, status: 'not_due', reason: 'HAS_DOCUMENT', document: null }]);
+    // MUT-1957: each item carries its next step; the money already has its document, so nothing comes next
+    expect(second.issues).toEqual([{ receivableId: b.id, status: 'not_due', reason: 'HAS_DOCUMENT', document: null, next: expect.objectContaining({ state: 'NONE', place: null, why: null }) }]);
     expect(await docs(h, w)).toHaveLength(1);
     expect((await due(h, w)).filter((i) => i.entry.id === money.id)).toEqual([]);
   });

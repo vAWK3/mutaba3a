@@ -42,6 +42,9 @@ import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
 import { DocumentHistory } from './issued/DocumentHistory';
 import { DocumentNotes } from './issued/DocumentNotes';
+import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
+import { stateLabel } from '../../components/stateLabel';
+import { quotesOn } from '../../data/quotes';
 import { trackDocumentHistoryOpened } from '../../analytics/documentHistory';
 
 /**
@@ -98,7 +101,10 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
   const due = useDocumentsDue(profile.id, 'to-issue', 0, !!customerId && !!setup.data);
   const dueHere = customerId ? (due.data?.groups.find((g) => g.customerId === customerId)?.items.length ?? 0) : 0;
   const writable = useCanIssue(profile);
-  const canSend = useMeOrNull()?.user.features.includes('document_send') === true && writable;
+  const features = useMeOrNull()?.user.features;
+  const canSend = features?.includes('document_send') === true && writable;
+  // MUT-1975: the Quotes filter (Income › Documents) and the client tab's Quote type, while /v1/me names quotes.
+  const quotesFeature = quotesOn(features);
   // MUT-1296 (Q5): the history stays (open, PDF, cancel, credit note); New document and its guide go while the profile
   // issues its invoices in another system.
   const elsewhere = issuesElsewhere(profile);
@@ -126,7 +132,7 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
         <div className="hp-ledger-controls" data-testid="client-docs-filters">
           <select aria-label={t('hosted.client.documentsTab.type')} value={docType} onChange={(e) => setDocType(e.target.value as IssuedDocType | '')}>
             <option value="">{t('hosted.client.documentsTab.allTypes')}</option>
-            {(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const).map((type) => (
+            {([...(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const), ...(quotesFeature ? (['QUOTE'] as const) : [])] as IssuedDocType[]).map((type) => (
               <option key={type} value={type}>
                 {t(`hosted.issue.types.${type}`)}
               </option>
@@ -215,6 +221,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [paying, setPaying] = useState(false);
+  // MUT-1975: Cancel quote opens in place under the title.
+  const [quoteCancelOpen, setQuoteCancelOpen] = useState(false);
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
@@ -301,7 +309,18 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, canSend);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
+    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile) };
+    // MUT-1975: a conversion opens the issue drawer from convert-start; the client and the currency are the quote's.
+    const openDocument = (id: string) => void navigate(embedded ? { to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, doc: id })) as never } : { to: `/p/${profile.id}/documents/issued/${id}` });
+    const convertStart = (): IssueStart | null =>
+      d.quote
+        ? {
+            customerId: d.customerId ?? undefined,
+            currency: d.currency,
+            quote: { id: d.id, displayNumber: d.displayNumber, documentDate: d.documentDate, expired: d.quote.expired, liveConversions: d.quote.conversions.filter((c) => c.live).length, remaining: d.quote.remaining },
+          }
+        : null;
+    const validDays = d.validUntil ? Math.round((Date.parse(`${d.validUntil}T00:00:00Z`) - Date.parse(`${d.documentDate}T00:00:00Z`)) / 86_400_000) : undefined;
     const mainId = mainActionOf(d, ctx);
     const openHistory = (via: 'delivery' | 'row') => {
       if (!historyCounted.current) {
@@ -342,7 +361,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         case 'record_payment':
           return setPaying(true); // MUT-1591: the same Record payment drawer as Income
         case 'similar':
-          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat });
+          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat, ...(validDays !== undefined ? { validDays } : {}) });
+        case 'convert':
+          return setDrawer(convertStart());
+        case 'cancel_quote':
+          setQuoteCancelOpen(true);
+          return void window.requestAnimationFrame(() => document.getElementById('hp-quote-cancel-title')?.scrollIntoView?.({ block: 'nearest' }));
         case 'credit_note':
           return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
         case 'cancel_request':
@@ -364,8 +388,10 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       similar: t('hosted.issue.similar'),
       credit_note: t('hosted.issue.creditNote'),
       cancel_request: t('hosted.issue.paymentRequest.cancel'),
+      convert: t('hosted.issue.quote.convert'),
+      cancel_quote: t('hosted.issue.quote.cancel'),
     };
-    const chipLabel = status.chip.key === 'OVERDUE' ? t('hosted.issue.state.overdueMany', { days: String(status.chip.days) }) : t(`hosted.issue.state.${status.chip.key}`);
+    const chipLabel = stateLabel(t, language, status.chip);
     return (
       <article className={`hp-issued-doc-page hp-issued-doc-b${embedded ? ' hp-issued-doc-embedded' : ''}`} aria-labelledby="hp-issued-doc-title">
         <IssuedDocumentLayout
@@ -425,6 +451,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   )}
                 </section>
               )}
+              {quoteCancelOpen && d.quote && <QuoteCancelPanel profileId={profile.id} doc={d} title={docTitle(t, d)} onClose={() => setQuoteCancelOpen(false)} />}
               <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
@@ -448,6 +475,13 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                     <dd data-testid="issued-outstanding">{formatDecimal(status.owed.amount, cur, language)}</dd>
                   </div>
                 )}
+                {d.validUntil && (
+                  <div data-testid="issued-valid-until">
+                    <dt>{t('hosted.issue.quote.validUntil')}</dt>
+                    <dd>{formatDay(d.validUntil, language)}</dd>
+                  </div>
+                )}
+                {d.fromQuote && <FromQuoteFact profileId={profile.id} fromQuote={d.fromQuote} />}
                 {delivery && (
                   <div className={stateChanged ? 'hp-issued-line-changed' : undefined} data-testid="issued-delivery">
                     <dt>{t('hosted.issue.facts.delivery')}</dt>
@@ -500,6 +534,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           )}
         </section>
       )}
+              {d.quote && <QuoteCancelledLine quote={d.quote} />}
+              {d.quote && <QuoteConversions quote={d.quote} currency={cur} onOpen={openDocument} />}
               <DocumentNotes profile={profile} doc={d} />
               <div ref={historyBox}>
                 <DocumentHistory profileId={profile.id} doc={d} open={historyOpen} onToggle={toggleHistory} />
@@ -510,7 +546,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         />
         <IssuedActionBar
           main={{ label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
-          actions={menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) }))}
+          actions={menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) }))}
           statusRef={statusRef}
           chip={{ label: chipLabel, tone: status.chip.tone }}
           owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
@@ -616,6 +652,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
             <dd dir="ltr">{d.allocationNumber}</dd>
           </div>
         )}
+        {d.fromQuote && <FromQuoteFact profileId={profile.id} fromQuote={d.fromQuote} />}
       </dl>
       {d.paymentRequest && (
         <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">

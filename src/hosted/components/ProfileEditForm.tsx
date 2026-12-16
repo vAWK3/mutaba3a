@@ -52,6 +52,7 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
   defaultCurrency: profile.defaultCurrency,
   type: profile.type ?? 'PERSONAL',
   ...(profile.type === 'BUSINESS' ? { billTermDays: String(termDaysOf(profile)) } : {}),
+  ...(profile.type === 'BUSINESS' && profile.income.owedVatDefault != null ? { owedVatIncluded: profile.income.owedVatDefault } : {}),
 });
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
@@ -241,6 +242,24 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
               </label>
               <input id={`${FORM_ID}-term-days`} className="input" inputMode="numeric" dir="ltr" autoComplete="off" aria-invalid={Boolean(formState.errors.billTermDays)} {...register('billTermDays')} />
               {fieldError('billTermDays')}
+            </div>
+          )}
+
+          {opened.type === 'BUSINESS' && values.owedVatIncluded !== undefined && (
+            <div className="form-group">
+              <label className="form-label" htmlFor={`${FORM_ID}-owed-vat`}>
+                {t('hosted.profiles.owedVat')}
+              </label>
+              <Controller
+                name="owedVatIncluded"
+                control={control}
+                render={({ field }) => (
+                  <Select id={`${FORM_ID}-owed-vat`} value={field.value ? 'included' : 'before'} onChange={(e) => field.onChange(e.target.value === 'included')}>
+                    <option value="before">{t('hosted.profiles.owedVatBefore')}</option>
+                    <option value="included">{t('hosted.profiles.owedVatIncluded')}</option>
+                  </Select>
+                )}
+              />
             </div>
           )}
 

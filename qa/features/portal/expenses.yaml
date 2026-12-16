@@ -674,3 +674,130 @@ features:
     expect:
       - The drawer asks for the supplier and offers no bill or Keep as credit yet
       - Once the supplier is typed its bills are listed and Keep as credit is enabled
+  - id: allocation-check-more
+    title: "The ✦ Allocation number tile opens Check an allocation number: a typed number answers with the supplier, dealer number, date and amount, and Add as expense opens the new expense filled (MUT-574)"
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/shell/specialItems.ts
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/components/expenseForm/expensePrefill.ts
+      - src/hosted/components/ExpenseDrawer.tsx
+    steps:
+      - Open the ✦ Special features menu and press Allocation number
+      - Type 245024664 and press Check
+      - Press Add as expense
+    expect:
+      - The drawer shows the supplier Acme Digital Ltd., 516123452, the date and the amount with its VAT, and no "checked" chip
+      - The new expense drawer opens with the supplier, date, amount, VAT and allocation number filled
+  - id: allocation-check-scan
+    title: Upload the invoice reads the allocation number from the file, fills the field and runs the check with the scan's amount and date (MUT-574)
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/data/receiptQueries.ts
+    steps:
+      - Open Check an allocation number
+      - Press Upload the invoice and choose a PDF
+    expect:
+      - Reading… shows while the file is read
+      - The field holds the number the reader found and the answer card shows the supplier and amount
+      - The check was sent with the scan's amount and date
+  - id: allocation-check-mismatch
+    title: "A scan whose amount differs from the Tax Authority's shows \"Doesn't match: Amount\" with the scan's amount, and Add as expense asks which amount to keep (MUT-574)"
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/components/expenseForm/expensePrefill.ts
+      - src/hosted/components/ExpenseDrawer.tsx
+    steps:
+      - Upload an invoice whose total is lower than the reported one
+      - Press Add as expense
+      - Choose From the scan
+    expect:
+      - "The card says Doesn't match: Amount and the amount on the scan"
+      - Which amount? offers From the scan and From the Tax Authority
+      - The new expense opens with the scan's amount
+  - id: allocation-check-not-connected
+    title: On a profile not connected to the Tax Authority the Allocation number row opens the Tax Authority step, and the expense form has no Fill (MUT-574)
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/shell/specialItems.ts
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/components/expenseForm/ExpenseAllocationNumberRow.tsx
+    steps:
+      - Open the ✦ Special features menu and press Allocation number
+      - Open Record expense and type nine digits in the allocation number
+    expect:
+      - The Tax Authority step opens and no check drawer shows
+      - The allocation number field has no Fill button
+  - id: allocation-fill
+    title: Fill beside the allocation number puts the reported supplier, date, amount and VAT into the empty fields (MUT-574)
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/components/expenseForm/useAllocationFill.tsx
+      - src/hosted/components/expenseForm/ExpenseAllocationNumberRow.tsx
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+    steps:
+      - Open Record expense on an ILS expense
+      - Type 245024664 in the allocation number and press Fill
+    expect:
+      - Supplier, date and amount hold what the Tax Authority reported
+      - VAT is Standard at 18 %
+      - The draft check keeps nothing on an expense
+  - id: allocation-couldnt-check
+    title: A number the Tax Authority does not know shows "Couldn't check" under the field, and saving still works (MUT-574)
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/components/expenseForm/useAllocationFill.tsx
+      - src/hosted/components/expenseForm/ExpenseAllocationNumberRow.tsx
+    steps:
+      - Open Record expense on an ILS expense
+      - Type 111111111 in the allocation number and press Fill
+      - Fill in an amount and press Save
+    expect:
+      - One line under the number says Couldn't check
+      - The expense is saved
+  - id: allocation-list-problem
+    title: "An expense whose kept check differs shows a \"Doesn't match: Amount\" badge in the list, and a checked one shows nothing (MUT-574)"
+    tier: secondary
+    tickets: [MUT-574, MUT-1943]
+    paths:
+      - src/hosted/components/AllocationCheckDrawer.tsx
+      - src/hosted/data/allocationCheckQueries.ts
+      - src/hosted/lib/allocationFill.ts
+      - src/hosted/analytics/allocationAnalytics.ts
+      - src/hosted/pages/views/ExpensesList.tsx
+      - src/hosted/lib/allocationProblem.ts
+    steps:
+      - Open Expenses with one expense whose check kept a mismatch and one that checked
+    expect:
+      - "The first row has the Doesn't match: Amount badge"
+      - The second row has no allocation check badge

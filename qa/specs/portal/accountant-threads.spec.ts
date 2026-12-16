@@ -169,3 +169,127 @@ test("When the accountant's access ends the client keeps a read-only conversatio
     await expect(page.getByTestId('conversation-row')).toHaveCount(0);
   });
 });
+
+/** MUT-1999 (layout B): the plus, the large preview with one line for a message, the document picker. */
+const pdf = (name = 'march.pdf', bytes = 2048) => ({ name, mimeType: 'application/pdf', buffer: Buffer.alloc(bytes, '%PDF-1.4') });
+
+test('A file from the computer goes to a large preview with one line for a message and sends as one message', { tag: '@portal.accountant-threads.attach-file-from-computer' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  const thread = conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Please send the March receipt.' }]);
+
+  await step('Open the conversation, press the plus and File from this computer, pick a PDF: the preview step opens with a line for a message', async () => {
+    await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-input').setInputFiles(pdf());
+    await expect(page.getByTestId('file-preview-step')).toContainText('march.pdf');
+    await expect(page.getByTestId('file-preview-big')).toBeVisible();
+    await expect(page.getByPlaceholder('Add a message')).toBeVisible();
+  });
+
+  await step('Type a line and press Send: the bubble carries the line and the file, still being checked', async () => {
+    await page.getByPlaceholder('Add a message').fill('The March receipt');
+    await page.getByTestId('preview-send').click();
+    await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
+    const bubble = page.getByTestId('conversation-bubble').filter({ hasText: 'The March receipt' });
+    await expect(bubble).toContainText('march.pdf');
+    await expect(bubble.getByTestId('conversation-file-checking')).toContainText('Checking this file…');
+  });
+
+  await step('The accountant opens the conversation: the file row is there; once checked it opens large', async () => {
+    conversations.sentFileState = 'ready';
+    conversations.threads[0]!.messages.at(-1)!.file!.state = 'ready';
+    await page.goto('about:blank');
+    await api.open(page, `/client-books?view=messages&tab=conversations&talk=${OFFICE_A}`);
+    await page.getByTestId('conversation-file-open').click();
+    await expect(page.getByTestId('conversation-file-viewer')).toBeVisible();
+    await expect(page.getByTestId('conversation-viewer-download')).toBeVisible();
+  });
+});
+
+test('A document already in MTB3A is picked from a list, previewed and sent without uploading', { tag: '@portal.accountant-threads.attach-document-from-mtb3a' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  const thread = conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Do you have the flour invoice?' }]);
+
+  await step('Press the plus and Document in MTB3A: the list names each document with its type, day and size', async () => {
+    await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-document').click();
+    await expect(page.getByTestId('picker-row')).toContainText('Galilee Mills');
+    await expect(page.getByTestId('picker-row')).toContainText('Receipt');
+    await expect(page.getByTestId('picker-row')).toContainText('PDF');
+  });
+
+  await step('Press the document, then Send with no text: a bubble with only the file row', async () => {
+    await page.getByTestId('picker-row').click();
+    await expect(page.getByTestId('file-preview-step')).toContainText('Galilee Mills.pdf');
+    await page.getByTestId('preview-send').click();
+    await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
+    const bubble = page.getByTestId('conversation-bubble').last();
+    await expect(bubble).toContainText('Galilee Mills.pdf');
+    await expect(bubble.locator('span[dir="auto"]')).toHaveCount(0);
+  });
+});
+
+test('Several files at once go as one message each, the text on the first', { tag: '@portal.accountant-threads.attach-several-files' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  const thread = conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Send the three bills.' }]);
+
+  await step('Press the plus and File from this computer, pick three files: they sit in a strip under the preview', async () => {
+    await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-input').setInputFiles([pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
+    await expect(page.getByTestId('file-strip').getByRole('listitem')).toHaveCount(3);
+  });
+
+  await step('Type a line and press Send: three bubbles in order, the line on the first only', async () => {
+    await page.getByPlaceholder('Add a message').fill('All three');
+    await page.getByTestId('preview-send').click();
+    await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
+    const mine = page.getByTestId('conversation-bubble').filter({ has: page.getByTestId('conversation-file') });
+    await expect(mine).toHaveCount(3);
+    await expect(mine.nth(0)).toContainText('All three');
+    await expect(mine.nth(0)).toContainText('a.pdf');
+    await expect(mine.nth(1)).not.toContainText('All three');
+    await expect(mine.nth(2)).toContainText('c.pdf');
+  });
+});
+
+test('A file over 10 MB or of another type is refused with its name', { tag: '@portal.accountant-threads.attach-file-refused' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  const thread = conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Hello.' }]);
+
+  await step('Pick a file over 10 MB: a line names it and nothing opens', async () => {
+    await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-input').setInputFiles(pdf('big.pdf', 10 * 1024 * 1024 + 1));
+    await expect(page.getByTestId('attach-notice')).toContainText('big.pdf: the file is larger than 10 MB.');
+    await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
+  });
+
+  await step('Pick a text file: a line says a PDF, JPEG or PNG is needed', async () => {
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+    await expect(page.getByTestId('attach-notice')).toContainText('notes.txt: choose a PDF, JPEG or PNG file.');
+    await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
+  });
+});
+
+test("The accountant attaches a file in a client's conversation and the client reads it", { tag: '@portal.accountant-threads.accountant-attaches-file' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  conversations.seed(OFFICE_A, [{ from: 'client', body: 'Here are my questions.' }]);
+
+  await step('Open the conversation as the accountant, press the plus and File from this computer, pick a PDF and press Send', async () => {
+    await api.open(page, `/client-books?view=messages&tab=conversations&talk=${OFFICE_A}`);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByTestId('attach-input').setInputFiles(pdf('vat-statement.pdf'));
+    await expect(page.getByTestId('file-preview-step')).toContainText('vat-statement.pdf');
+    await page.getByTestId('preview-send').click();
+    await expect(page.getByTestId('conversation-bubble').last()).toContainText('vat-statement.pdf');
+  });
+
+  await step('The client opens the conversation and reads the same bubble with the file row', async () => {
+    await page.goto('about:blank');
+    await api.open(page, `/p/${OFFICE_A}?thread=${conversations.threads[0]!.id}`);
+    await expect(page.getByTestId('conversation-bubble').last()).toContainText('vat-statement.pdf');
+  });
+});

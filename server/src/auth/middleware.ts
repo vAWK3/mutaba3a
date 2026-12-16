@@ -24,7 +24,7 @@ import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, ses
 import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -189,12 +189,20 @@ export type AppEnv = {
     taxDetailsRequired: boolean;
     /** MUT-1988 (app-shell.ts, from SECTION_TOOLS, ADR-562): /v1/me names `section_tools`: the phone's Expenses and Income search, filters and Add tiles. */
     sectionTools: boolean;
+    /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): /v1/me names `business_terms`: business profiles read To collect / Collected / To pay / Paid. */
+    businessTerms: boolean;
+    /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
+    businessHome: boolean;
+    /** MUT-2001 (app-shell.ts, from ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
+    accountantRequests: boolean;
     /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */
     oneBusinessIdentity: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
     /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */
     supplierCredits: boolean;
+    /** MUT-1975 (app-shell.ts, from QUOTES, ADR-627): quotes; off, issuing or converting one is 422 FEATURE_OFF. */
+    quotes: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */
@@ -768,6 +776,21 @@ async function enforceRateLimit(c: Context<AppEnv>, limiter: RateLimiter, key: s
   }
 }
 
+/**
+ * MUT-870 (TD-177): after `requireScope('customers:write' | 'projects:write')`, the firm rule on a writer-null profile:
+ * a member who neither owns it nor holds a firm role that writes them is refused (writability.ts `firmRecordsWriteAllowed`). API keys,
+ * accountants, Malafat acting as the person and profiles with a writer of record pass untouched.
+ */
+export function requireFirmRecordsWriter(domain: 'customers' | 'projects'): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const auth = c.get('auth');
+    if (auth.kind === 'session' && auth.access === 'member' && auth.via === null && auth.writerOfRecord === null && !firmRecordsWriteAllowed(auth.organization, auth.user.id, auth.membershipRole, auth.firmRole ?? null)) {
+      throw firmRecordsRefusal(domain, auth.membershipRole);
+    }
+    await next();
+  };
+}
+
 const REQUIRED_SCOPE = Symbol('requiredScope');
 
 /** The scope a `requireScope` middleware enforces, or undefined for any other handler. */
@@ -811,6 +834,17 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
     }
     await next();
   };
+  return Object.assign(middleware, { [REQUIRED_SCOPE]: scope });
+}
+
+/**
+ * MUT-201: `requireScope` for an API key on a route that is organization-independent for a session (no profile is
+ * selected, so no session scopes exist there): an API key needs `scope`, a session passes and the handler scopes the
+ * read to the person itself. Tagged like `requireScope`, so the route access index still names the key's scope.
+ */
+export function requireKeyScope(scope: Scope): MiddlewareHandler<AppEnv> {
+  const forKey = requireScope(scope);
+  const middleware: MiddlewareHandler<AppEnv> = async (c, next) => (c.get('auth')?.kind === 'apiKey' ? forKey(c, next) : next());
   return Object.assign(middleware, { [REQUIRED_SCOPE]: scope });
 }
 

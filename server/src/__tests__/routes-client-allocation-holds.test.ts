@@ -45,7 +45,7 @@ async function desk(options: { writing?: boolean; accountantWrite?: boolean; thr
   const logger = pino({ level: 'info' }, { write: (line: string) => void logs.push(line) });
   const store = new MemoryLedgerStore();
   const sender = new FakePushSender();
-  const threads = options.threads ? { store, push: createPushService({ store, sender, logger }), accountantMessages: true, accountantThreads: true } : {};
+  const threads = options.threads ? { store, push: createPushService({ store, sender, logger }), accountantMessages: true } : {};
   const h = issuingHarness({ ...threads, taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 }, accountantWrite: options.accountantWrite ?? true, accountantOffice: true, logger });
   const owner = await person(h, { displayName: 'Nour', ...(options.ownerLocale ? { locale: options.ownerLocale } : {}) });
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);

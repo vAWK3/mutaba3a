@@ -405,6 +405,12 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-special-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-special-row-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--warning-subtle); color: var(--warning); }
 .hp-special-row .hp-you-row-text small { color: var(--muted); font-size: var(--text-label); }
+/* MUT-1935 (option A): the Add tiles, three across, above the rows; the same in the phone-width sheet */
+.hp-special-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-1); margin-block-end: var(--space-1); border-block-end: 1px solid var(--border); }
+.hp-special-tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-1); min-height: 84px; padding: var(--space-2) var(--space-1); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.hp-special-tile:hover { background: var(--surface-hover); }
+.hp-special-tile:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-special-tile-name { font-size: var(--text-label); line-height: 1.3; overflow-wrap: anywhere; }
 .hp-client-books-corner.hp-corner-slot-2 { inset-inline-start: calc(var(--hp-chrome-gap) + 2 * (var(--hp-chrome-object) + var(--space-2))); }
 .hp-pill {
   position: absolute;
@@ -453,6 +459,61 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 /* MUT-1389: the island is the person only, an avatar (the profile's name and ring colour are the chip's now) */
 .hp-island-avatar { width: 32px; height: 32px; margin: var(--space-0-5); }
 .hp-island-on { background: var(--text); color: var(--bg); }
+/* MUT-2084: the notification bell, between the ✦ corner and the island. A dot while anything is unread: accent, a 150 ms fade, no movement. The list is a popover under the bell on a desktop, a bottom sheet on a phone. */
+.hp-bell {
+  position: absolute;
+  top: var(--hp-chrome-gap);
+  inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
+  width: var(--hp-chrome-object);
+  height: var(--hp-chrome-object);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  cursor: pointer;
+}
+.hp-bell[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--text); }
+.hp-bell:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-bell-dot { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.hp-bell-dot-in { animation: hp-bell-dot-in 150ms linear both; }
+.hp-bell-dot-out { animation: hp-bell-dot-out 150ms linear both; }
+@keyframes hp-bell-dot-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hp-bell-dot-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-bell-dot-in, .hp-bell-dot-out { animation: none; } .hp-bell-dot-out { display: none; } }
+/* The chrome passes presses through; the list and its scrim take them */
+.hp-chrome .hp-bell-layer { pointer-events: auto; }
+.hp-bell-panel {
+  position: absolute;
+  inset-block-start: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
+  inset-inline-end: var(--hp-chrome-gap);
+  width: min(360px, calc(100vw - 2 * var(--hp-chrome-gap)));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  transform-origin: top right;
+  animation: hp-popover-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hp-bell-panel:focus-visible { outline: none; }
+[dir='rtl'] .hp-bell-panel { transform-origin: top left; }
+@media (prefers-reduced-motion: reduce) { .hp-bell-panel { animation-duration: 150ms; } }
+.hp-bell-title { margin: 0; padding: var(--space-3) var(--space-3) var(--space-2); font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.hp-bell-note { margin: 0; padding: var(--space-4) var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-bell-list { list-style: none; margin: 0; padding: 0; }
+.hp-bell-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-bell-row:hover { background: var(--surface-hover); }
+.hp-bell-row:focus-visible, .hp-bell-retry:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-bell-row-text { display: flex; flex-direction: column; min-width: 0; }
+.hp-bell-row-title { overflow-wrap: anywhere; }
+.hp-bell-row[data-unread='true'] .hp-bell-row-title { font-weight: var(--weight-semibold); }
+.hp-bell-row-profile { color: var(--muted); font-size: var(--text-label); overflow-wrap: anywhere; }
+.hp-bell-row-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--accent); }
+.hp-bell-retry { margin: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--accent-text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 /* The reply dot (MUT-1384 sets it); the profile chip never carries one */
 .hp-island-dot { position: absolute; inset-block-start: var(--space-1); inset-inline-end: var(--space-1); width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
 /* MUT-1389: the profile chip and the pill are one centred group on a desktop; on a phone the group dissolves into the bar */
@@ -877,6 +938,18 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-tab-home .hp-tab-label { display: none; }
   /* D5: ring only; the name stays in the island's label */
   .hp-island { position: relative; inset: auto; flex: none; padding: var(--space-1); }
+  .hp-bell { position: relative; inset: auto; flex: none; }
+  .hp-bell-panel {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    max-height: 80vh;
+    padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-inline: 0;
+    border-block-end: 0;
+    transform-origin: bottom;
+  }
   /* The sheet is a bottom sheet: full width, rising from the bottom edge, with its scrim */
   .hp-sheet-scrim { background: var(--overlay); }
   .hp-special-menu {
@@ -1893,6 +1966,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-client-book-currency { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2, var(--surface)); }
 .hp-client-book-currency dt { color: var(--text-secondary); font-size: var(--text-label); }
 .hp-client-book-currency dd { margin: 0; text-align: end; font-weight: var(--weight-semibold); }
+/* MUT-2071: a books band line is a dt/dd pair in its own wrapper; the wrapper takes no box, so the grid holds. */
+.hp-client-book-line { display: contents; }
 .hp-client-book-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; }
 .hp-client-book-main > .btn { align-self: center; }
 .hp-client-docs { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
@@ -2306,6 +2381,18 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-allocation-skipped { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-label); }
 .hp-issue-allocation-skipped > span { flex: 1 1 12rem; min-width: 0; }
 .hp-issue-allocation-skipped .hp-banner-icon { margin-top: 0; color: var(--accent-2); }
+/* MUT-1975 (wireframe A): the quote a conversion comes from, the locked client, a changed line, the quote's conversions. */
+.hp-issue-quote-source { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-issue-quote-source > span { min-width: 0; overflow-wrap: anywhere; }
+.hp-issue-lock { display: inline-flex; margin-inline-start: var(--space-1); color: var(--muted); vertical-align: middle; }
+.hp-issue-line-edited { display: inline-flex; align-items: center; color: var(--accent-text); }
+.hp-issue-why h3 { overflow-wrap: anywhere; }
+.hp-quote-conversion small > span { display: block; }
+.hp-quote-conversion-note { color: var(--muted); overflow-wrap: anywhere; }
+.hp-quote-conversion-tail { margin-inline-start: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-quote-conversion--returned .hp-you-row-label { text-decoration: line-through; color: var(--muted); }
+.hp-quote-conversion--returned .hp-quote-conversion-tail { color: var(--muted); }
+.hp-doc-chips-sub { flex-basis: 100%; margin: 0; }
 .hp-issue-refusal > div { display: grid; gap: var(--space-2); min-width: 0; flex: 1; }
 .hp-issue-refusal p { margin: 0; }
 .hp-issue-original summary { cursor: pointer; font-size: var(--text-label); }
@@ -3385,6 +3472,8 @@ div.hp-msg-row-main { cursor: default; }
 .hp-emp-by { color: var(--muted); }
 .hp-emp-chip { flex: none; font-size: var(--text-micro); font-weight: var(--weight-medium); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); }
 .hp-emp-chip--pending { color: var(--warning); }
+.hp-emp-chip--paid { background: var(--success-subtle, var(--accent-subtle)); color: var(--success, var(--accent-text)); }
+.hp-emp-chip--unpaid { color: var(--warning); }
 .hp-emp-chip--uploaded, .hp-emp-chip--confirmed { background: var(--success-subtle, var(--accent-subtle)); color: var(--success, var(--accent-text)); }
 .hp-emp-chip--refused { color: var(--error); }
 .hp-emp-link { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-5); }
@@ -3713,6 +3802,48 @@ div.hp-msg-row-main { cursor: default; }
 .hp-conv-more { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; }
 .hp-conv-controls .hp-you-group, .hp-conv-controls > div { justify-self: stretch; }
 
+/* MUT-1999 (layout B): the plus, its menu, the document picker, the preview step and the file row in a bubble. Logical properties throughout (right to left). */
+.hp-support-composer-row { display: flex; align-items: center; gap: var(--space-2); }
+.hp-support-composer-row > :last-child { margin-inline-start: auto; }
+.hp-attach { position: relative; }
+.hp-attach-button { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); cursor: pointer; }
+.hp-attach-button:focus-visible, .hp-attach-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-attach-menu { position: absolute; inset-block-end: calc(100% + var(--space-1)); inset-inline-start: 0; z-index: 5; display: grid; min-inline-size: 15rem; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-2); }
+.hp-attach-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding-inline: var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-attach-row:hover { background: var(--surface-hover); }
+.hp-conv-step { display: grid; gap: var(--space-3); }
+.hp-conv-step-head { display: flex; align-items: center; gap: var(--space-2); }
+.hp-conv-step-head h3 { margin: 0; font-size: var(--text-body); }
+.hp-conv-step-title { display: grid; min-inline-size: 0; }
+.hp-conv-step-title bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-conv-big { display: grid; place-items: center; min-block-size: 320px; max-block-size: 60vh; background: var(--surface-2); border-radius: var(--radius-lg); overflow: hidden; }
+.hp-conv-big img { max-inline-size: 100%; max-block-size: 60vh; object-fit: contain; }
+.hp-conv-big .hp-receipt-pdf { inline-size: 100%; block-size: 60vh; border: 0; }
+.hp-conv-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-conv-strip-item { display: inline-flex; align-items: center; max-inline-size: 100%; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); }
+.hp-conv-strip-item--on { border-color: var(--accent); }
+.hp-conv-strip-pick, .hp-conv-strip-remove { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-block-size: 36px; }
+.hp-conv-strip-pick { padding-inline: var(--space-3) var(--space-1); max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-conv-strip-remove { display: inline-grid; place-items: center; inline-size: 36px; }
+.hp-conv-progress { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-doc-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.hp-conv-doc { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 56px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-conv-doc:hover:not(:disabled) { background: var(--surface-hover); }
+.hp-conv-doc-text { display: grid; min-inline-size: 0; }
+.hp-conv-doc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-conv-doc-meta { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-file { display: grid; gap: var(--space-1); margin-block-start: var(--space-1); }
+.hp-conv-file-picture { display: block; padding: 0; border: 0; border-radius: var(--radius-md); background: none; overflow: hidden; cursor: pointer; }
+.hp-conv-file-picture img { display: block; max-inline-size: 100%; max-block-size: 180px; object-fit: cover; }
+.hp-conv-file-row { display: flex; align-items: center; gap: var(--space-1); }
+.hp-conv-file-open { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; flex: 1; padding: var(--space-2); border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; text-align: start; }
+button.hp-conv-file-open { cursor: pointer; }
+.hp-conv-file-text { display: grid; min-inline-size: 0; }
+.hp-conv-file-text bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-conv-file-meta, .hp-conv-file-state { color: var(--muted); font-size: var(--text-label); }
+.hp-conv-file-state { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-conv-file-state--blocked { color: var(--error); }
+
 /* MUT-727 (epic MUT-713, ux F1/F4): a Malafat firm's invoicing, read-only: missing items first, then the two groups Malafat has; the issue drawer's banner. */
 .hp-mf { display: grid; gap: var(--space-4); }
 .hp-mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
@@ -3871,3 +4002,31 @@ div.hp-msg-row-main { cursor: default; }
 .hp-f101-drop { display: grid; place-items: center; min-height: 88px; border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3); }
 .hp-f101-drop--on { border-color: var(--accent-text); background: var(--field-bg, transparent); }
 .hp-f101-outcome { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+
+/* MUT-574: Check an allocation number (the ✦ row's drawer) and the kept-check lines in the expense drawer */
+.hp-allocation-check { display: grid; gap: var(--space-4); }
+.hp-allocation-check-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-allocation-card { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-allocation-card-row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.hp-allocation-card-row dt { color: var(--muted); }
+.hp-allocation-card-row dd { margin: 0; text-align: end; }
+.hp-allocation-problem { display: grid; gap: var(--space-1); margin: 0; }
+.hp-allocation-problem p { margin: 0; }
+.hp-allocation-which { display: grid; gap: var(--space-2); }
+.hp-allocation-which .form-label { margin: 0; }
+.hp-allocation-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; }
+.hp-allocation-fill { display: flex; align-items: center; gap: var(--space-2); }
+.hp-allocation-fill .form-input { flex: 1; }
+
+/* MUT-864 (Basel's pick C): Issue all's held items, one by one in a side panel; the list only marks them. */
+.hp-held-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--warning-subtle, var(--surface-2)); color: var(--warning-ink, var(--text)); font: inherit; font-weight: var(--weight-bold); cursor: pointer; }
+.hp-held-chip-icon { width: 15px; height: 15px; flex: none; }
+.hp-held-row { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-held-panel { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-held-card { border: 1px solid var(--divider); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); background: var(--surface-2); }
+.hp-held-card p { margin: 0 0 var(--space-1); }
+.hp-held-client { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.hp-held-amount { font-weight: var(--weight-bold); }
+.hp-held-line { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
+.hp-held-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-held-action { width: 100%; justify-content: center; min-height: 44px; }

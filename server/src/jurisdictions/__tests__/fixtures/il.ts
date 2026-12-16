@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { issuingHarness, read, type AccountantHarness } from '../../../__tests__/helpers/accountants.js';
 import { composeDocument } from '../../../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../../../issuing/types.js';
-import { ISSUED_DOC_TYPES } from '../../../issuing/types.js';
+import { STATUTORY_DOC_TYPES } from '../../../issuing/types.js';
 import { IL_PACK } from '../../il/index.js';
 import { FakeTaxAuthority } from '../../il/tax-authority/__tests__/fake-client.js';
 import { TokenBox } from '../../il/tax-authority/token-box.js';
@@ -19,7 +19,7 @@ import type { PackFixture } from './types.js';
 const sha = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
 const shekels = (n: number): bigint => BigInt(Math.round(n * 100));
 
-const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
+const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
 const registered = (value: DealerType) => ({
   value,
   labelKey: `IL.${value}`,
@@ -27,6 +27,7 @@ const registered = (value: DealerType) => ({
   exemptFromVat: false,
   defaultType: 'TAX_INVOICE' as const,
   entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'] as IssuedDocType[], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] as IssuedDocType[] },
+  quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] as IssuedDocType[],
 });
 
 const GOLDEN_LINES = [
@@ -65,7 +66,8 @@ function uniformDoc(docType: IssuedDocType, number: number, n: number, dealerTyp
 }
 
 function uniformFileGolden() {
-  const documents = ISSUED_DOC_TYPES.map((t, i) => uniformDoc(t, 1000 + i, i + 1));
+  // MUT-1975: the statutory types only (a quote has no code); the bytes are unchanged.
+  const documents = STATUTORY_DOC_TYPES.map((t, i) => uniformDoc(t, 1000 + i, i + 1));
   const file = buildUniformFile({
     issuer: { vatId: '515151515', legalName: 'סטודיו לדוגמה בע״מ', address: 'יפו 1', city: 'ירושלים', dealerType: 'COMPANY' },
     documents,
@@ -104,13 +106,14 @@ async function connectAndRefuseNext(h: AccountantHarness, on: Record<string, str
 export const IL_FIXTURE: PackFixture = {
   country: 'IL',
   expected: {
-    identity: { country: 'IL', version: '1.2.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
+    identity: { country: 'IL', version: '1.4.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
     documentTypes: {
-      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, needsCustomer: true },
-      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, needsCustomer: true },
-      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, needsCustomer: true },
-      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, needsCustomer: false },
-      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, needsCustomer: true },
+      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
+      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
+      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
+      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false },
+      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
+      QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true },
     },
     codeOrder: ['PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT'],
     vatOn: [
@@ -122,7 +125,7 @@ export const IL_FIXTURE: PackFixture = {
     ],
     dealers: [
       registered('LICENSED'),
-      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] } },
+      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
       registered('COMPANY'),
       registered('NONPROFIT'),
     ],
@@ -148,6 +151,8 @@ export const IL_FIXTURE: PackFixture = {
       { name: 'TAX_INVOICE/LICENSED/2024-12-31 (17%)', docType: 'TAX_INVOICE', dealer: 'LICENSED', date: '2024-12-31', sha: 'd731eaa5c4599f6436a937e9367d887642fecc8beb369680a094c6e9b7f8cae4' },
       { name: 'TAX_INVOICE/LICENSED/2025-01-01 (18%)', docType: 'TAX_INVOICE', dealer: 'LICENSED', date: '2025-01-01', sha: '5e8acd1b55d1e53680e86b8fa3695c72b2c891a681cca4cab4f679fe9e31c47b' },
       { name: 'RECEIPT/EXEMPT', docType: 'RECEIPT', dealer: 'EXEMPT', date: '2026-03-10', sha: '9bcc05dd8e04bed3d7e8358db00bbe468023d9d5dc2d86e1939bae220b09db21' },
+      { name: 'QUOTE/COMPANY/2026', docType: 'QUOTE', dealer: 'COMPANY', date: '2026-03-10', sha: '5e8acd1b55d1e53680e86b8fa3695c72b2c891a681cca4cab4f679fe9e31c47b' },
+      { name: 'QUOTE/EXEMPT', docType: 'QUOTE', dealer: 'EXEMPT', date: '2026-03-10', sha: '9bcc05dd8e04bed3d7e8358db00bbe468023d9d5dc2d86e1939bae220b09db21' },
       { name: 'PAYMENT_REQUEST/EXEMPT', docType: 'PAYMENT_REQUEST', dealer: 'EXEMPT', date: '2026-03-10', sha: '9bcc05dd8e04bed3d7e8358db00bbe468023d9d5dc2d86e1939bae220b09db21' },
       { name: 'CREDIT_NOTE/at the invoice rate 17%', docType: 'CREDIT_NOTE', dealer: 'LICENSED', date: '2026-03-10', extra: { vatRateBasisPoints: 1700 }, sha: 'd731eaa5c4599f6436a937e9367d887642fecc8beb369680a094c6e9b7f8cae4' },
       { name: 'TAX_INVOICE/inclusive', docType: 'TAX_INVOICE', dealer: 'NONPROFIT', date: '2026-03-10', extra: { pricesIncludeVat: true }, sha: 'ab2ac1c3e69fd6a81df868734b81f9d245cc561ca73665a225d7f378369ad1d7' },

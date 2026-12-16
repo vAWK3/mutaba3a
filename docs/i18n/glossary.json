@@ -1,0 +1,6256 @@
+[
+  {
+    "id": "brand",
+    "en": "MTB3A",
+    "ar": "متابعة",
+    "he": "מתאבעה",
+    "register": "common",
+    "official": "none: ADR-173, ADR-459",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "MTB3A (in Hebrew text)"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Mutaba3a"
+      ],
+      "ar": [
+        "MTB3A (in Arabic text)"
+      ],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in."
+  },
+  {
+    "id": "malafat",
+    "en": "Malafat",
+    "ar": "Malafat",
+    "he": "Malafat",
+    "register": "common",
+    "official": "none: MUT-1050",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "ملفات (for the product)"
+      ],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Malafat"
+    ],
+    "note": "Latin in plain text. Its own mark where images render."
+  },
+  {
+    "id": "home",
+    "en": "Home",
+    "ar": "الرئيسية",
+    "he": "ראשי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "בית"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Portal pill word. The phone help label בית follows it."
+  },
+  {
+    "id": "needs-you",
+    "en": "Needs you",
+    "ar": "يحتاجك",
+    "he": "לטיפולך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Home's first section on a business profile: what only the owner can move. Not Waiting (someone else's answer) and not To-dos (MUT-2047, draft)."
+  },
+  {
+    "id": "quick-actions",
+    "en": "Quick actions",
+    "ar": "إجراءات سريعة",
+    "he": "פעולות מהירות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Home's row of entries. The entries keep their own labels (Issue a document, Scan a receipt, Cheque in, Expense)."
+  },
+  {
+    "id": "income",
+    "en": "Income",
+    "ar": "الدخل",
+    "he": "הכנסות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Revenue",
+        "Sales"
+      ],
+      "ar": [
+        "الإيرادات (owner screens)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Profit"
+      ],
+      "ar": [],
+      "he": [
+        "רווח"
+      ]
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Income"
+    ],
+    "note": "Nav label. The noun is دخل / הכנסה. Revenue words are accountant register (acct-revenue)."
+  },
+  {
+    "id": "expenses",
+    "en": "Expenses",
+    "ar": "المصاريف",
+    "he": "הוצאות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Spending"
+      ],
+      "ar": [
+        "المصروفات"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "עלות",
+        "תשלום יוצא"
+      ]
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Expense"
+    ],
+    "note": "Singular مصروف / הוצאה / Expense."
+  },
+  {
+    "id": "customers-nav",
+    "en": "Customers",
+    "ar": "الزبائن",
+    "he": "לקוחות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Clients (business side)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "The business side says Customer in English too (Question 1)."
+  },
+  {
+    "id": "more",
+    "en": "More",
+    "ar": "المزيد",
+    "he": "עוד",
+    "register": "common",
+    "official": "none: Basel 2026-12-10 (epic cross-ref D5)",
+    "replaces": {
+      "en": [
+        "Special",
+        "Special features"
+      ],
+      "ar": [
+        "ميزات خاصة"
+      ],
+      "he": [
+        "תכונות מיוחדות"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "The ✦ entry everywhere; \"Special features\" headings follow it."
+  },
+  {
+    "id": "settings",
+    "en": "Settings",
+    "ar": "الإعدادات",
+    "he": "הגדרות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Preferences"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared"
+  },
+  {
+    "id": "recent",
+    "en": "Recent",
+    "ar": "الأخيرة",
+    "he": "אחרונים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Latest"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Portal said Latest, phone Recent."
+  },
+  {
+    "id": "messages",
+    "en": "Messages",
+    "ar": "الرسائل",
+    "he": "הודעות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared"
+  },
+  {
+    "id": "reports",
+    "en": "Reports",
+    "ar": "التقارير",
+    "he": "דוחות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ملخّص (as report)"
+      ],
+      "he": [
+        "סיכום (as report)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "A summary is a different thing (monthly-summary)."
+  },
+  {
+    "id": "documents-place",
+    "en": "Documents",
+    "ar": "المستندات",
+    "he": "מסמכים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places"
+  },
+  {
+    "id": "to-review",
+    "en": "To review",
+    "ar": "للمراجعة",
+    "he": "לבדיקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Waiting",
+        "Pending (for review)",
+        "To-dos"
+      ],
+      "ar": [
+        "بانتظار (for review)",
+        "مهام"
+      ],
+      "he": [
+        "ממתין (for review)",
+        "משימות"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Waiting words stay only for someone else's answer (pending)."
+  },
+  {
+    "id": "in-out",
+    "en": "In & out",
+    "ar": "الداخل والخارج",
+    "he": "הכנסות והוצאות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared"
+  },
+  {
+    "id": "your-data",
+    "en": "Your data",
+    "ar": "بياناتك",
+    "he": "הנתונים שלכם",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "הנתונים"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Hebrew needs the owner word. Plural address per D15."
+  },
+  {
+    "id": "help",
+    "en": "Help",
+    "ar": "مساعدة",
+    "he": "עזרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared"
+  },
+  {
+    "id": "guide",
+    "en": "Guide",
+    "ar": "الدليل",
+    "he": "מדריך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Plural الأدلة / מדריכים / Guides."
+  },
+  {
+    "id": "ask-for-help",
+    "en": "Ask for help",
+    "ar": "اطلب المساعدة",
+    "he": "בקשת עזרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Contact support (in app)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "personal": "shared",
+    "note": "Support is the team (support-team). The in-app action is Ask for help."
+  },
+  {
+    "id": "books-check",
+    "en": "Books check",
+    "ar": "فحص الدفاتر",
+    "he": "בדיקת הספרים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places"
+  },
+  {
+    "id": "invoice-inbox",
+    "en": "Invoice inbox",
+    "ar": "صندوق الفواتير",
+    "he": "תיבת חשבוניות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "صندوق الوارد",
+        "صندوق"
+      ],
+      "he": [
+        "תיבת דואר",
+        "תיבה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Bare \"inbox\" only inside its own page."
+  },
+  {
+    "id": "customer",
+    "en": "Customer",
+    "ar": "زبون",
+    "he": "לקוח",
+    "register": "common",
+    "official": "none: MUT-1433",
+    "replaces": {
+      "en": [
+        "Client (business side)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "عميل (business side)"
+      ],
+      "he": [
+        "קליינט"
+      ]
+    },
+    "section": "People",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Client"
+    ],
+    "note": "The people a business sells to. Plural الزبائن / לקוחות."
+  },
+  {
+    "id": "client",
+    "en": "Client",
+    "ar": "عميل",
+    "he": "לקוח",
+    "register": "accountant",
+    "official": "none: MUT-1433",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "زبون (accountant side)"
+      ],
+      "he": [
+        "קליינט"
+      ]
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "People",
+    "note": "An accountant's client (a client book). Hebrew keeps לקוח for both (Basel 2026-12-12)."
+  },
+  {
+    "id": "supplier",
+    "en": "Supplier",
+    "ar": "مورّد",
+    "he": "ספק",
+    "register": "common",
+    "official": "none: market word (gov.il ar says المزود: https://www.gov.il/ar/service/verify-vendor-invoice-information)",
+    "replaces": {
+      "en": [
+        "Vendor",
+        "Payee (on a cheque)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "المزود (as a supplier)"
+      ],
+      "he": [
+        "מוכר"
+      ]
+    },
+    "section": "People",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Vendor"
+    ],
+    "note": "Phone said Supplier, portal Vendor. Supplier is the word on bills and cheques."
+  },
+  {
+    "id": "owner",
+    "en": "Owner",
+    "ar": "مالك",
+    "he": "בעלים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "صاحب (as role)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "note": "Plural المالكون / בעלים / Owners."
+  },
+  {
+    "id": "co-owner",
+    "en": "Co-owner",
+    "ar": "شريك",
+    "he": "שותף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Partner (as co-owner)"
+      ],
+      "ar": [
+        "مالك مشارك"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "note": "A co-owner acts as an owner on the books. \"Partner\" stays for the partner programme only."
+  },
+  {
+    "id": "accountant",
+    "en": "Accountant",
+    "ar": "محاسب",
+    "he": "רואה חשבון",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "חשב",
+        "מנה\"ח"
+      ]
+    },
+    "section": "People",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Accountant"
+    ]
+  },
+  {
+    "id": "bookkeeper",
+    "en": "Bookkeeper",
+    "ar": "مسؤول الحسابات",
+    "he": "מנהל חשבונות",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "محاسب (as the Bookkeeper role)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "note": "The member role. محاسب is only the accountant."
+  },
+  {
+    "id": "member",
+    "en": "Member",
+    "ar": "عضو",
+    "he": "חבר צוות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "חבר"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "note": "Hebrew bare חבר reads as friend."
+  },
+  {
+    "id": "employee",
+    "en": "Employee",
+    "ar": "موظف",
+    "he": "עובד",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Staff",
+        "Team member (payroll)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "note": "Plural الموظفون / עובדים."
+  },
+  {
+    "id": "support-team",
+    "en": "Support team",
+    "ar": "فريق الدعم",
+    "he": "צוות התמיכה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "People",
+    "personal": "shared",
+    "note": "Staff show as the team, never by name (ADR-470)."
+  },
+  {
+    "id": "profile",
+    "en": "Profile",
+    "ar": "ملف",
+    "he": "פרופיל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Books (as a profile)"
+      ],
+      "ar": [
+        "الملف الشخصي",
+        "حساب (as a profile)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "תיק",
+        "חשבון משתמש"
+      ]
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Profile"
+    ],
+    "note": "Never call a profile an account (Model 2)."
+  },
+  {
+    "id": "business-profile",
+    "en": "Business",
+    "ar": "أعمال",
+    "he": "עסקי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "The profile kind. The plan named Business is plan-business."
+  },
+  {
+    "id": "opens-on",
+    "en": "Opens on",
+    "ar": "يفتح على",
+    "he": "נפתח במסך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "note": "Settings › Ways to log: Home or Keypad. Not \"Home page\": two Home words in one row (MUT-2047, draft)."
+  },
+  {
+    "id": "personal-profile",
+    "en": "Personal",
+    "ar": "شخصي",
+    "he": "אישי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared"
+  },
+  {
+    "id": "account",
+    "en": "Account",
+    "ar": "الحساب",
+    "he": "חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Account"
+    ],
+    "note": "The person's sign-in only. A bank account is bank-account."
+  },
+  {
+    "id": "business",
+    "en": "Business",
+    "ar": "مصلحة",
+    "he": "עסק",
+    "register": "common",
+    "official": "none: gov.il ar uses صاحب مصلحة",
+    "replaces": {
+      "en": [
+        "Company (as any business)"
+      ],
+      "ar": [
+        "العمل",
+        "منشأة",
+        "نشاط تجاري",
+        "مكتب (as any business)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "משרד",
+        "חברה",
+        "פירמה"
+      ]
+    },
+    "section": "Profiles and account",
+    "heGlossaryTerms": [
+      "Firm"
+    ],
+    "note": "Any business. Firm stays a plan name. Company is a legal form (company)."
+  },
+  {
+    "id": "matter",
+    "en": "Matter",
+    "ar": "الملف",
+    "he": "עניין",
+    "register": "common",
+    "official": "none: MUT-1051",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "תיק"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "القضية",
+        "ملف قضائي"
+      ],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "heGlossaryTerms": [
+      "Matter"
+    ],
+    "note": "Until projects_v2 ships. Then project replaces it."
+  },
+  {
+    "id": "project",
+    "en": "Project",
+    "ar": "مشروع",
+    "he": "פרויקט",
+    "register": "common",
+    "official": "none: MUT-1462",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "note": "Behind the projects_v2 flag."
+  },
+  {
+    "id": "group",
+    "en": "Group",
+    "ar": "مجموعة",
+    "he": "קבוצה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "אשכול",
+        "גוש"
+      ]
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Group"
+    ]
+  },
+  {
+    "id": "category",
+    "en": "Category",
+    "ar": "تصنيف",
+    "he": "קטגוריה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "فئة",
+        "الفئة"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "סיווג",
+        "תיוג"
+      ]
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Category"
+    ],
+    "note": "The Categories page already says التصنيفات. One singular to match."
+  },
+  {
+    "id": "password",
+    "en": "Password",
+    "ar": "كلمة المرور",
+    "he": "סיסמה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared"
+  },
+  {
+    "id": "passkey",
+    "en": "Passkey",
+    "ar": "مفتاح المرور",
+    "he": "מפתח גישה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared"
+  },
+  {
+    "id": "second-sign-in",
+    "en": "Second way to sign in",
+    "ar": "طريقة دخول ثانية",
+    "he": "דרך נוספת להתחבר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Backup in case Malafat fails"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "Beside Malafat sign-in: an addition, never insurance (memory rule)."
+  },
+  {
+    "id": "amount",
+    "en": "Amount",
+    "ar": "المبلغ",
+    "he": "סכום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Value"
+      ],
+      "ar": [
+        "القيمة (as amount)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "כמות כסף"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Amount"
+    ]
+  },
+  {
+    "id": "total",
+    "en": "Total",
+    "ar": "المجموع",
+    "he": "סה״כ",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "الإجمالي"
+      ],
+      "he": [
+        "סה\"כ"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "סך הכל",
+        "סכום כולל"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Total"
+    ],
+    "note": "Hebrew with gershayim ״."
+  },
+  {
+    "id": "balance",
+    "en": "Balance",
+    "ar": "الرصيد",
+    "he": "יתרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מאזן"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Balance"
+    ],
+    "note": "A running balance (statement, ledger). What is left on one item is remaining."
+  },
+  {
+    "id": "remaining",
+    "en": "Remaining",
+    "ar": "المتبقي",
+    "he": "נותר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Still owed",
+        "Left (as a label)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "note": "What is left on one item; \"{amount} left\" stays in a sentence."
+  },
+  {
+    "id": "opening-balance",
+    "en": "Opening balance",
+    "ar": "الرصيد الافتتاحي",
+    "he": "יתרת פתיחה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared"
+  },
+  {
+    "id": "currency",
+    "en": "Currency",
+    "ar": "العملة",
+    "he": "מטבע",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מטבע חוץ"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Currency"
+    ]
+  },
+  {
+    "id": "exchange-rate",
+    "en": "Exchange rate",
+    "ar": "سعر الصرف",
+    "he": "שער חליפין",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "שער המרה"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Exchange rate"
+    ]
+  },
+  {
+    "id": "base-currency-amount",
+    "en": "Conversion",
+    "ar": "تحويل عملة",
+    "he": "המרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "קונברסיה"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Conversion"
+    ],
+    "note": "Showing an amount in the base currency only. Never for a trade or a quote."
+  },
+  {
+    "id": "currency-exchange",
+    "en": "Currency exchange",
+    "ar": "صرف العملات",
+    "he": "החלפת מטבע",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Conversion (trade)",
+        "Convert"
+      ],
+      "ar": [
+        "تحويل العملة"
+      ],
+      "he": [
+        "המרות"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Currency exchange"
+    ],
+    "note": "Guides and store still say conversion."
+  },
+  {
+    "id": "payment",
+    "en": "Payment",
+    "ar": "دفعة",
+    "he": "תשלום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مدفوعات",
+        "سداد",
+        "تسديد"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "תשלומית"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Payment"
+    ]
+  },
+  {
+    "id": "refund",
+    "en": "Refund",
+    "ar": "استرداد",
+    "he": "החזר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "השבה"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Refund"
+    ]
+  },
+  {
+    "id": "reference",
+    "en": "Reference",
+    "ar": "مرجع",
+    "he": "אסמכתא",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "רפרנס"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Reference"
+    ]
+  },
+  {
+    "id": "notes",
+    "en": "Notes",
+    "ar": "ملاحظات",
+    "he": "הערות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "הארות"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Notes"
+    ]
+  },
+  {
+    "id": "entry",
+    "en": "Entry",
+    "ar": "قيد",
+    "he": "רשומה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "note": "One recorded income or expense line."
+  },
+  {
+    "id": "due-date",
+    "en": "Due date",
+    "ar": "موعد الدفع",
+    "he": "לתשלום עד",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تاريخ الاستحقاق",
+        "موعد الاستحقاق",
+        "الاستحقاق (alone)"
+      ],
+      "he": [
+        "מועד התשלום",
+        "תאריך פירעון (outside cheques)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Due date"
+    ],
+    "note": "Second research pass: Kol Zchut «موعد دفع» (T2 derived). مستحق leaves the owner screens entirely (it reads both ways). تاريخ الاستحقاق stays only on accountant exports. Cheques keep their own date (cheque-due-date).",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "overdue",
+    "en": "Overdue",
+    "ar": "متأخر",
+    "he": "באיחור",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Late"
+      ],
+      "ar": [
+        "تأخّر الدفع",
+        "متأخر السداد"
+      ],
+      "he": [
+        "איחור (as chip)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "פיגור"
+      ]
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Overdue"
+    ],
+    "note": "Shown only when it is the case.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "not-yet-due",
+    "en": "Not yet due",
+    "ar": "لم يحن موعده",
+    "he": "טרם הגיע מועדו",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "لم يستحق بعد"
+      ],
+      "he": [
+        "טרם מועד התשלום"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "note": "مستحق leaves states (S6)."
+  },
+  {
+    "id": "bank-transfer",
+    "en": "Bank transfer",
+    "ar": "تحويل بنكي",
+    "he": "העברה בנקאית",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Money basics (shared)",
+    "personal": "shared",
+    "note": "Transfer details: بيانات التحويل / פרטי העברה."
+  },
+  {
+    "id": "to-collect",
+    "en": "To collect",
+    "ar": "للتحصيل",
+    "he": "לגבייה",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Owed",
+        "Outstanding",
+        "Unpaid (income)",
+        "Due (state)",
+        "Open (document settlement)"
+      ],
+      "ar": [
+        "المستحق",
+        "مستحق",
+        "المستحقات",
+        "عليه مستحقات",
+        "لم يُدفع",
+        "غير مدفوع",
+        "دين",
+        "ديون"
+      ],
+      "he": [
+        "חוב פתוח",
+        "חובות פתוחים",
+        "חוב",
+        "חובות",
+        "לא שולם (income)",
+        "לתשלום (income state)",
+        "פתוח"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "ذمم (owner screens)",
+        "مستحق (as a state)"
+      ],
+      "he": [
+        "חייבים (owner screens)",
+        "לקוחות חייבים"
+      ]
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "heGlossaryTerms": [
+      "Owed"
+    ],
+    "note": "Arabic مستحق means owed and due both ways. The pair names the direction. Personal profiles keep Owed (MUT-2031).",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "collected",
+    "en": "Collected",
+    "ar": "محصَّل",
+    "he": "התקבל",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Received",
+        "Settled",
+        "Paid (income)",
+        "Paid in full",
+        "Money in",
+        "Received in full"
+      ],
+      "ar": [
+        "المستلَم",
+        "المستلم",
+        "مستلم",
+        "مستلَم بالكامل",
+        "مقبوض",
+        "المبلغ المستلم",
+        "مسدّد",
+        "مسدَّد",
+        "مسدّدة",
+        "دُفع بالكامل",
+        "الداخل (page title)"
+      ],
+      "he": [
+        "מסולק",
+        "מסולקת",
+        "שולם (income)",
+        "התקבל במלואו",
+        "כסף נכנס"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Settled"
+      ],
+      "ar": [],
+      "he": [
+        "נגבה",
+        "הגיע",
+        "הכנסות כספים"
+      ]
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "heGlossaryTerms": [
+      "Received",
+      "Money in",
+      "Settled"
+    ],
+    "note": "One word for the state, the tab and the page. Arabic agrees with its noun (فاتورة محصَّلة). Chips use the masculine.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "partly-collected",
+    "en": "Partly collected",
+    "ar": "محصَّل جزئيًا",
+    "he": "התקבל חלקית",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Partly received",
+        "Partly paid (income)"
+      ],
+      "ar": [
+        "مستلَم جزئيًا",
+        "مدفوع جزئيًا (income)",
+        "دُفع جزئيًا"
+      ],
+      "he": [
+        "שולם חלקית (income)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)"
+  },
+  {
+    "id": "collected-on",
+    "en": "Collected on",
+    "ar": "تاريخ التحصيل",
+    "he": "תאריך התשלום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Received on",
+        "Paid on"
+      ],
+      "ar": [
+        "تاريخ الاستلام",
+        "تاريخ الدفع (income)"
+      ],
+      "he": [
+        "תאריך הקבלה",
+        "התקבל ב-",
+        "התקבל בתאריך"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "note": "Hebrew keeps the printed document wording. Phone said Paid on, portal Received on."
+  },
+  {
+    "id": "billed",
+    "en": "Billed",
+    "ar": "المفوتَر",
+    "he": "חויב",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "المفوتر"
+      ],
+      "he": [
+        "חיוב (column)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "heGlossaryTerms": [
+      "Billed"
+    ],
+    "note": "The gross on an income row (ADR-426)."
+  },
+  {
+    "id": "to-issue",
+    "en": "To issue",
+    "ar": "للإصدار",
+    "he": "להפקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "להנפקה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "note": "Collected or to collect, with no document yet, where the profile issues here (S7)."
+  },
+  {
+    "id": "without-document",
+    "en": "Without document",
+    "ar": "بلا مستند",
+    "he": "ללא מסמך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "No document"
+      ],
+      "ar": [
+        "دون مستند"
+      ],
+      "he": [
+        "אין מסמך"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "note": "The bucket of entries nobody will issue for (S7)."
+  },
+  {
+    "id": "needs-document",
+    "en": "Needs a document",
+    "ar": "ينقصها مستند",
+    "he": "חסר מסמך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)"
+  },
+  {
+    "id": "not-for-invoice",
+    "en": "Not for invoice",
+    "ar": "خارج الفوترة",
+    "he": "לא לחשבונית",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)"
+  },
+  {
+    "id": "wont-be-paid",
+    "en": "Won't be paid",
+    "ar": "لن يُدفع",
+    "he": "לא ישולם",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Write off"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "personal": "shared",
+    "note": "Writes off the unpaid rest (ADR-537). Plain words, not the accounting term."
+  },
+  {
+    "id": "record-payment",
+    "en": "Record payment",
+    "ar": "تسجيل دفعة",
+    "he": "רישום תשלום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Mark as paid",
+        "Settle"
+      ],
+      "ar": [
+        "تسديد",
+        "سدّد"
+      ],
+      "he": [
+        "סילוק"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "personal": "shared",
+    "note": "The one action that moves an amount toward Collected."
+  },
+  {
+    "id": "credit-amount",
+    "en": "Credit",
+    "ar": "رصيد دائن",
+    "he": "זיכוי",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "خصم",
+        "المخصوم",
+        "التخفيضات",
+        "رصيد لصالحك"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "خصم (reads as discount)"
+      ],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "note": "An amount taken off what a customer owes. The document is credit-note. خصم reads as a discount."
+  },
+  {
+    "id": "issued-elsewhere",
+    "en": "Issued elsewhere",
+    "ar": "صادرة من جهة أخرى",
+    "he": "הופקה במקום אחר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Income on a business profile (S6, S7)",
+    "note": "\"We issue invoices in another system\" (ADR-457)."
+  },
+  {
+    "id": "expense",
+    "en": "Expense",
+    "ar": "مصروف",
+    "he": "הוצאה",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "עלות"
+      ]
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Singular of expenses."
+  },
+  {
+    "id": "bill",
+    "en": "Supplier bill",
+    "ar": "فاتورة مورّد",
+    "he": "חשבונית ספק",
+    "register": "common",
+    "official": "none: market word (gov.il he חשבונית הספק, ar فاتورة المزود: https://www.gov.il/ar/service/verify-vendor-invoice-information)",
+    "replaces": {
+      "en": [
+        "Bill (alone, outside its own page)"
+      ],
+      "ar": [
+        "فواتير (alone)",
+        "فاتورة (as a bill)"
+      ],
+      "he": [
+        "חשבון",
+        "חשבונות",
+        "חשבון עסקה (as a bill kind)",
+        "חשבוניות ספק"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "note": "Something to pay. The paper behind it carries its own official name. Bills page: فواتير الموردين / חשבוניות ספקים / Bills.",
+    "arSource": {
+      "tier": "T4 (gov.il T1 extract: فاتورة المزود)",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "to-pay",
+    "en": "To pay",
+    "ar": "للدفع",
+    "he": "לתשלום",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Unpaid (bills)",
+        "Due (bills)"
+      ],
+      "ar": [
+        "غير مدفوعة",
+        "مطلوب"
+      ],
+      "he": [
+        "לא שולמה",
+        "לא שולם (bills)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "paid",
+    "en": "Paid",
+    "ar": "مدفوع",
+    "he": "שולם",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مدفوعة (chip)"
+      ],
+      "he": [
+        "שולמה (chip)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "note": "Money out only. Chips masculine. Sentences agree with their noun.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "partly-paid",
+    "en": "Partly paid",
+    "ar": "مدفوع جزئيًا",
+    "he": "שולם חלקית",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مدفوعة جزئياً",
+        "دُفع جزئياً"
+      ],
+      "he": [
+        "שולמה חלקית"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)"
+  },
+  {
+    "id": "document",
+    "en": "Document",
+    "ar": "مستند",
+    "he": "מסמך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Receipt (a scan of unknown kind)"
+      ],
+      "ar": [
+        "إيصال (scan of unknown kind)"
+      ],
+      "he": [
+        "קבלה (scan of unknown kind)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Any file before its kind is known (S8). A receipt is only proof of payment."
+  },
+  {
+    "id": "needs-receipt",
+    "en": "Needs receipt",
+    "ar": "ينقصها إيصال",
+    "he": "חסרה קבלה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Needs a receipt"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "note": "Asks for proof of payment: a receipt, tax invoice/receipt or card slip (Question 3)."
+  },
+  {
+    "id": "without-receipt",
+    "en": "Without receipt",
+    "ar": "بلا إيصال",
+    "he": "ללא קבלה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "No receipt"
+      ],
+      "ar": [
+        "لا يوجد إيصال",
+        "دون إيصال"
+      ],
+      "he": [
+        "אין קבלה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)"
+  },
+  {
+    "id": "to-attach",
+    "en": "To attach",
+    "ar": "للإرفاق",
+    "he": "לצירוף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)"
+  },
+  {
+    "id": "how-paid",
+    "en": "How was it paid?",
+    "ar": "كيف دُفعت؟",
+    "he": "איך שולם?",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Answers: Not paid yet / لم تُدفع بعد / טרם שולם. As last time."
+  },
+  {
+    "id": "card",
+    "en": "Card",
+    "ar": "بطاقة",
+    "he": "כרטיס",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "כרטיס אשראי (label)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Shown by its last 4 digits."
+  },
+  {
+    "id": "bank-account",
+    "en": "Bank account",
+    "ar": "حساب بنكي",
+    "he": "חשבון בנק",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "حساب (as a bank account)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "«إضافة حساب» read as a new sign-in account."
+  },
+  {
+    "id": "suggestion",
+    "en": "Suggestion",
+    "ar": "اقتراح",
+    "he": "הצעה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Recommendation",
+        "Prediction",
+        "AI (for suggestions)"
+      ],
+      "ar": [
+        "ذكي",
+        "تلقائي"
+      ],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Suggested supplier / category: المورّد المقترح / ספק מוצע. One tap takes it."
+  },
+  {
+    "id": "ai-read",
+    "en": "AI read",
+    "ar": "قراءة بالذكاء الاصطناعي",
+    "he": "קריאת AI",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Expenses and bills (S8)",
+    "personal": "shared",
+    "note": "Metered per week on Starter (MUT-1647). The thing read is a document."
+  },
+  {
+    "id": "quote",
+    "en": "Quote",
+    "ar": "عرض سعر",
+    "he": "הצעת מחיר",
+    "register": "common",
+    "official": "none: not a tax document (not in the uniform file)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Estimate",
+        "Proposal",
+        "Proposed"
+      ],
+      "ar": [
+        "عروض أسعار (singular label)"
+      ],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Never counted in To collect. Same as MUT-1975.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "transaction-invoice",
+    "en": "Transaction invoice",
+    "ar": "فاتورة صفقة",
+    "he": "חשבונית עסקה",
+    "register": "common",
+    "official": "he: VAT Law s.1, s.45 https://www.btl.gov.il/Laws1/00_0022_000000.pdf ; uniform file code 300 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; ar: secondary only (Kol Zchut https://www.kolzchut.org.il/ar/إصدار_فاتورة_ضريبة،_فاتورة_صفقة_وإيصال)",
+    "replaces": {
+      "en": [
+        "Payment request"
+      ],
+      "ar": [
+        "طلب دفع",
+        "طلب الدفع"
+      ],
+      "he": [
+        "דרישת תשלום",
+        "חשבון עסקה"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Pro-forma"
+      ],
+      "ar": [
+        "فاتورة أولية",
+        "فاتورة مبدئية",
+        "حساب صفقة"
+      ],
+      "he": [
+        "בקשת תשלום",
+        "חשבון עסקה"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Payment request"
+    ],
+    "note": "The law's name for code 300. חשבון עסקה is vendor usage. Code keeps PAYMENT_REQUEST.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "transaction-account-legacy",
+    "en": "Transaction invoice",
+    "ar": "فاتورة صفقة",
+    "he": "חשבונית עסקה",
+    "register": "common",
+    "official": "uniform file code 300 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf",
+    "replaces": {
+      "en": [
+        "Transaction account"
+      ],
+      "ar": [
+        "فاتورة أولية"
+      ],
+      "he": [
+        "חשבון עסקה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Transaction account"
+    ],
+    "note": "Same document as transaction-invoice. Kept so the he-glossary row maps (MUT-694).",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "not-a-tax-invoice",
+    "en": "Not a tax invoice",
+    "ar": "ليست فاتورة ضريبية",
+    "he": "אינה חשבונית מס",
+    "register": "common",
+    "official": "VAT Law s.38, s.47 https://www.btl.gov.il/Laws1/00_0022_000000.pdf",
+    "replaces": {
+      "en": [
+        "Payment request · not a tax invoice"
+      ],
+      "ar": [
+        "طلب دفع · ليس فاتورة ضريبية"
+      ],
+      "he": [
+        "חשבון עסקה · אינו חשבונית מס"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The notice under a transaction invoice's title: «فاتورة صفقة · ليست فاتورة ضريبية»."
+  },
+  {
+    "id": "not-a-tax-document",
+    "en": "Not a tax document",
+    "ar": "ليس مستندًا ضريبيًا",
+    "he": "אינו מסמך מס",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ليس مستنداً ضريبياً"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Not a tax document"
+    ],
+    "note": "Quotes. One tanween spelling."
+  },
+  {
+    "id": "tax-invoice",
+    "en": "Tax invoice",
+    "ar": "فاتورة ضريبية",
+    "he": "חשבונית מס",
+    "register": "common",
+    "official": "VAT Law s.1, s.47 https://www.btl.gov.il/Laws1/00_0022_000000.pdf ; gov.il ar https://www.gov.il/ar/service/request-assignment-number-for-tax-invoice ; code 305",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "فاتورة ضريبة"
+      ],
+      "he": [
+        "חשבונית מיסים",
+        "חשבונית מע״מ",
+        "חשבונית-מס"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Tax invoice"
+    ],
+    "note": "Bare Invoice / فاتورة / חשבונית only where the type is already on screen (S4).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "tax-invoice-receipt",
+    "en": "Tax invoice/receipt",
+    "ar": "فاتورة ضريبية/إيصال",
+    "he": "חשבונית מס/קבלה",
+    "register": "common",
+    "official": "he: uniform file code 320 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut https://www.kolzchut.org.il/he/הוצאת_חשבונית_מס,_חשבונית_עסקה_וקבלה ; ar: secondary only (Kol Zchut https://www.kolzchut.org.il/ar/إصدار_فاتورة_ضريبة،_فاتورة_صفقة_وإيصال)",
+    "replaces": {
+      "en": [
+        "Tax invoice-receipt",
+        "Tax invoice receipt",
+        "Invoice-receipt"
+      ],
+      "ar": [
+        "فاتورة ضريبية وإيصال",
+        "فاتورة مع إيصال",
+        "فاتورة ضريبية-إيصال"
+      ],
+      "he": [
+        "חשבונית מס קבלה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "فاتورة ضريبية وإيصال (reads as two documents)"
+      ],
+      "he": [
+        "חשבונית מס-קבלה",
+        "חשבונית מס / קבלה (spaces)"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Tax invoice-receipt"
+    ],
+    "note": "One document. Slash as the Tax Authority writes it. No spaces, as Kol Zchut. Reverses MUT-683's no-slash rule (S2).",
+    "arSource": {
+      "tier": "T2 (adjective T1)",
+      "needsBrowserCheck": true
+    },
+    "officialDocumentName": true
+  },
+  {
+    "id": "receipt",
+    "en": "Receipt",
+    "ar": "إيصال",
+    "he": "קבלה",
+    "register": "common",
+    "official": "uniform file code 400 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut ar https://www.kolzchut.org.il/ar/إصدار_فاتورة_ضريبة،_فاتورة_صفقة_وإيصال",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "وصل",
+        "سند قبض"
+      ],
+      "he": [
+        "אישור תשלום",
+        "קבלת תשלום"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Receipt"
+    ],
+    "note": "Proof that money was paid, issued or received. A scan of unknown kind is a document.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "credit-note",
+    "en": "Credit note",
+    "ar": "إشعار دائن",
+    "he": "חשבונית מס זיכוי",
+    "register": "common",
+    "official": "he: uniform file code 330 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; ar: unconfirmed (no source), market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "إشعار (alone)",
+        "إشعار الدائن"
+      ],
+      "he": [
+        "חשבונית זיכוי",
+        "זיכוי (as the document)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "فاتورة ائتمان",
+        "إشعار (alone)"
+      ],
+      "he": [
+        "הודעת זיכוי",
+        "תעודת זיכוי"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Credit note"
+    ],
+    "note": "Arabic always in full: bare إشعار is a notification. Plural إشعارات دائنة. זיכוי stays the amount (S3).",
+    "arSource": {
+      "tier": "T3",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "invoice-generic",
+    "en": "Invoice",
+    "ar": "فاتورة",
+    "he": "חשבונית",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Only where the type is already shown (a column of tax invoices, the Invoices tab)."
+  },
+  {
+    "id": "delivery-note",
+    "en": "Delivery note",
+    "ar": "شهادة إرسال",
+    "he": "תעודת משלוח",
+    "register": "common",
+    "official": "uniform file code 200 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut ar «شهادة الإرسال»",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Not issued by MTB3A yet. The Arabic is Kol Zchut's literal form, unconfirmed as natural usage.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "allocation-number",
+    "en": "Allocation number",
+    "ar": "رقم التخصيص",
+    "he": "מספר הקצאה",
+    "register": "common",
+    "official": "VAT Law s.47 ; gov.il https://www.gov.il/he/service/request-assignment-number-for-tax-invoice ; https://www.gov.il/ar/service/request-assignment-number-for-tax-invoice",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מספר הקצאת",
+        "מספר אישור"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Allocation number"
+    ],
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "israel-invoices",
+    "en": "Israel Invoices",
+    "ar": "غير مستخدم",
+    "he": "חשבוניות ישראל",
+    "register": "common",
+    "official": "gov.il programme name",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Israel Invoices programme"
+    ],
+    "note": "Hebrew body text only, as the programme's name. Never in Arabic or English copy."
+  },
+  {
+    "id": "uniform-file",
+    "en": "Uniform file",
+    "ar": "الملف الموحّد",
+    "he": "קובץ אחיד",
+    "register": "accountant",
+    "official": "Tax Authority uniform structure https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Documents (official names: S1 to S5)"
+  },
+  {
+    "id": "document-number",
+    "en": "Document number",
+    "ar": "رقم المستند",
+    "he": "מס׳ מסמך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מספר מסמך סידורי"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Document number"
+    ]
+  },
+  {
+    "id": "draft",
+    "en": "Draft",
+    "ar": "مسودة",
+    "he": "טיוטה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مسوّدة"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "דראפט"
+      ]
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Draft"
+    ]
+  },
+  {
+    "id": "original",
+    "en": "Original",
+    "ar": "الأصل",
+    "he": "מקור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "heGlossaryTerms": [
+      "Original"
+    ],
+    "note": "The first print."
+  },
+  {
+    "id": "copy-mark",
+    "en": "Copy",
+    "ar": "نسخة",
+    "he": "העתק",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "עותק (on a document)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The mark on later prints (MUT-1600)."
+  },
+  {
+    "id": "cancelled",
+    "en": "Cancelled",
+    "ar": "ملغى",
+    "he": "בוטל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أُلغي",
+        "ملغاة (chip)",
+        "أُلغيت"
+      ],
+      "he": [
+        "בוטלה (chip)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Cancelled"
+    ],
+    "note": "Chips masculine. Sentences agree."
+  },
+  {
+    "id": "cancellation",
+    "en": "Cancellation",
+    "ar": "إلغاء",
+    "he": "ביטול",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "A transaction invoice's cancellation record (CX-0002)."
+  },
+  {
+    "id": "valid-until",
+    "en": "Valid until",
+    "ar": "ساري حتى",
+    "he": "בתוקף עד",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Quotes (MUT-1975)."
+  },
+  {
+    "id": "expired",
+    "en": "Expired",
+    "ar": "منتهي",
+    "he": "פג תוקף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "منتهٍ",
+        "انتهت"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Quotes (MUT-1975)."
+  },
+  {
+    "id": "issued-from-quote",
+    "en": "Issued from quote",
+    "ar": "صادر من عرض السعر",
+    "he": "הופק מהצעת מחיר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Convert",
+        "Converted"
+      ],
+      "ar": [
+        "تحويل",
+        "حُوِّل"
+      ],
+      "he": [
+        "המרה",
+        "הומרה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The line on an issued document. Action and states are Question 2: convert words already mean currency and bank transfer."
+  },
+  {
+    "id": "purchase-tax-invoice",
+    "en": "Purchase tax invoice",
+    "ar": "فاتورة ضريبية للمشتريات",
+    "he": "חשבונית מס רכש",
+    "register": "accountant",
+    "official": "uniform file code 700 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Accountant exports only (S8)."
+  },
+  {
+    "id": "vat",
+    "en": "VAT",
+    "ar": "ضريبة القيمة المضافة",
+    "he": "מע״מ",
+    "register": "common",
+    "official": "VAT Law https://www.btl.gov.il/Laws1/00_0022_000000.pdf",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ض.ق.م"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מס ערך מוסף",
+        "מע\"מ"
+      ]
+    },
+    "section": "VAT and tax",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "VAT"
+    ],
+    "note": "Inside a VAT block the short «الضريبة» is fine (شامل الضريبة, الضريبة 18٪).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "vat-included",
+    "en": "VAT included",
+    "ar": "شامل الضريبة",
+    "he": "כולל מע״מ",
+    "register": "common",
+    "official": "he: VAT Law s.47(b)(1) \"כולל מס\"",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "شامل ضريبة القيمة المضافة (in a toggle)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "One of the two VAT modes on an amount (S10).",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "before-vat",
+    "en": "Before VAT",
+    "ar": "قبل الضريبة",
+    "he": "לפני מע״מ",
+    "register": "common",
+    "official": "gov.il \"סכום העסקה לפני מע\"מ\" https://www.gov.il/he/service/request-assignment-number-for-tax-invoice ; gov.il ar قبل ضريبة القيمة المضافة",
+    "replaces": {
+      "en": [
+        "Plus VAT",
+        "Excl. VAT",
+        "Net"
+      ],
+      "ar": [
+        "المجموع قبل الضريبة",
+        "غير شامل الضريبة"
+      ],
+      "he": [
+        "+ מע״מ",
+        "לא כולל מע״מ"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "The net amount and the second VAT mode: one wording (official), instead of S10's \"Plus VAT\".",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "vat-rate-line",
+    "en": "VAT {rate}%",
+    "ar": "الضريبة {rate}٪",
+    "he": "מע״מ {rate}%",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ضريبة القيمة المضافة {rate}%"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "zero-rated",
+    "en": "Zero-rated",
+    "ar": "نسبة صفرية",
+    "he": "שיעור אפס",
+    "register": "common",
+    "official": "VAT Law s.30",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "vat-exempt",
+    "en": "Exempt",
+    "ar": "معفى",
+    "he": "פטור",
+    "register": "common",
+    "official": "VAT Law s.31",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "معفاة (chip)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared",
+    "note": "A line or expense with no VAT. The dealer type is exempt-dealer."
+  },
+  {
+    "id": "out-of-scope",
+    "en": "Out of scope",
+    "ar": "خارج نطاق الضريبة",
+    "he": "מחוץ לתחולת המע״מ",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מחוץ להיקף המע״מ"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "deductible-vat",
+    "en": "Deductible VAT",
+    "ar": "ضريبة قابلة للخصم",
+    "he": "מע״מ לקיזוז",
+    "register": "common",
+    "official": "VAT Law s.38 (input tax needs a tax invoice)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "Owner register for input VAT. Counted only from a tax invoice or tax invoice/receipt (S8)."
+  },
+  {
+    "id": "vat-period",
+    "en": "VAT period",
+    "ar": "فترة التقرير",
+    "he": "תקופת מע״מ",
+    "register": "common",
+    "official": "official: תקופת הדוח (VAT Law s.67) / فترة التقديم https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "فترة الضريبة",
+        "فترة التقديم"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "gov.il Arabic «فترة التقرير» (T1 extract).",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "vat-report",
+    "en": "VAT report",
+    "ar": "تقرير دوري",
+    "he": "דוח מע״מ תקופתי",
+    "register": "common",
+    "official": "VAT Law s.67 ; https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تقرير الضريبة الدوري"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "إقرار (for VAT)"
+      ],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "gov.il Arabic «تقرير دوري» (T1 extract). The detailed report is «تقرير مفصل». إقرار is for income-tax forms.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "period",
+    "en": "Period",
+    "ar": "الفترة",
+    "he": "תקופה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "tax-year",
+    "en": "Tax year",
+    "ar": "السنة الضريبية",
+    "he": "שנת מס",
+    "register": "common",
+    "official": "Income Tax Ordinance",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "tax-authority",
+    "en": "Tax Authority",
+    "ar": "سلطة الضرائب",
+    "he": "רשות המסים",
+    "register": "common",
+    "official": "gov.il",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared"
+  },
+  {
+    "id": "tax-details",
+    "en": "Tax details",
+    "ar": "التفاصيل الضريبية",
+    "he": "פרטי מס",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax"
+  },
+  {
+    "id": "income-tax-track",
+    "en": "Income tax track",
+    "ar": "مسار ضريبة الدخل",
+    "he": "מסלול מס הכנסה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax"
+  },
+  {
+    "id": "withholding-file",
+    "en": "Withholding file number",
+    "ar": "رقم ملف الخصومات",
+    "he": "מספר תיק ניכויים",
+    "register": "common",
+    "official": "Income Tax: תיק ניכויים",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "Short column label: ملف الخصومات / תיק ניכויים."
+  },
+  {
+    "id": "vat-file-number",
+    "en": "VAT file number",
+    "ar": "رقم ملف ضريبة القيمة المضافة",
+    "he": "מספר תיק מע״מ",
+    "register": "common",
+    "official": "gov.il",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax"
+  },
+  {
+    "id": "dealer-or-company-number",
+    "en": "VAT file or company number",
+    "ar": "رقم المشتغل أو رقم الشركة",
+    "he": "מספר עוסק או ח.פ.",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "رقم الملف الضريبي أو الشركة"
+      ],
+      "he": [
+        "מספר עוסק או תאגיד",
+        "מספר עוסק או חברה",
+        "מספר עוסק או מספר תאגיד",
+        "מספר עוסק או ח״פ"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "note": "Five wordings for one field (open item mut-1406)."
+  },
+  {
+    "id": "id-number",
+    "en": "ID number",
+    "ar": "رقم الهوية",
+    "he": "מספר זהות",
+    "register": "common",
+    "official": "Population registry",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "shared",
+    "note": "With a passport: رقم الهوية أو جواز السفر / מספר זהות או דרכון."
+  },
+  {
+    "id": "business-type",
+    "en": "Business type",
+    "ar": "نوع المصلحة",
+    "he": "סוג העסק",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "סוג עסק"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Business types",
+    "note": "The legal form, below."
+  },
+  {
+    "id": "licensed-dealer",
+    "en": "Licensed dealer",
+    "ar": "مشتغل مرخّص",
+    "he": "עוסק מורשה",
+    "register": "common",
+    "official": "VAT Law s.1 ; gov.il ar https://www.gov.il/ar/service/vat-apply-online",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "مرخص له"
+      ],
+      "he": []
+    },
+    "section": "Business types",
+    "heGlossaryTerms": [
+      "Licensed dealer"
+    ],
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "exempt-dealer",
+    "en": "Exempt dealer",
+    "ar": "مشتغل معفى",
+    "he": "עוסק פטור",
+    "register": "common",
+    "official": "VAT Law s.1 ; gov.il ar https://www.gov.il/ar/service/request-open-exempt-dealer-via-internet",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "عامل معفى"
+      ],
+      "he": []
+    },
+    "section": "Business types",
+    "heGlossaryTerms": [
+      "Exempt dealer"
+    ],
+    "note": "Issues receipts only. Never sees VAT or tax-invoice words.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "company",
+    "en": "Company",
+    "ar": "شركة محدودة الضمان",
+    "he": "תאגיד",
+    "register": "common",
+    "official": "VAT Law s.1 \"חבר בני אדם\" (Companies Law: חברה)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "חברה (business type)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Business types",
+    "note": "The lint rules חברה out as \"business\". תאגיד as the Tax Authority form field. Arabic (Basel, 2026-12-14): «شركة محدودة الضمان», short form «م.ض.» after a company name, the common Israeli usage. Jordan's Companies Law says «شركة ذات مسؤولية محدودة». Not used.",
+    "arSource": {
+      "tier": "Basel 2026-12-14 (common Israeli usage)",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "nonprofit",
+    "en": "Nonprofit",
+    "ar": "جمعية",
+    "he": "עמותה",
+    "register": "common",
+    "official": "Associations Law",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Business types"
+  },
+  {
+    "id": "line-of-business",
+    "en": "Line of business",
+    "ar": "مجال العمل",
+    "he": "תחום פעילות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Business types",
+    "note": "Activity (services, retail). Not shipped. Never \"business type\" (MUT-1416)."
+  },
+  {
+    "id": "acct-receivables",
+    "en": "Receivables",
+    "ar": "ذمم مدينة",
+    "he": "חייבים",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "Lint allows חייבים on accountant surfaces only.",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "acct-payables",
+    "en": "Payables",
+    "ar": "ذمم دائنة",
+    "he": "זכאים",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "acct-output-vat",
+    "en": "Output VAT",
+    "ar": "ضريبة الصفقات",
+    "he": "מע״מ עסקאות",
+    "register": "accountant",
+    "official": "gov.il ar https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ضريبة المخرجات"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "gov.il Arabic says ضريبة الصفقات. Overrides S9's ضريبة المخرجات.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "acct-input-vat",
+    "en": "Input VAT",
+    "ar": "ضريبة المدخلات",
+    "he": "מע״מ תשומות",
+    "register": "accountant",
+    "official": "VAT Law s.1 \"מס תשומות\" ; gov.il ar https://www.gov.il/ar/service/reporting-or-payment-of-vat-reports",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "ضريبة الموارد"
+      ],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "acct-debit",
+    "en": "Debit",
+    "ar": "مدين",
+    "he": "חובה",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "acct-credit",
+    "en": "Credit",
+    "ar": "دائن",
+    "he": "זכות",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "arSource": {
+      "tier": "T4",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "acct-revenue",
+    "en": "Revenue",
+    "ar": "الإيرادات",
+    "he": "הכנסות",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)"
+  },
+  {
+    "id": "acct-cash-receipts",
+    "en": "Cash receipts",
+    "ar": "المقبوضات",
+    "he": "תקבולים",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "Lint keeps תקבולים out of app copy."
+  },
+  {
+    "id": "ledger-card",
+    "en": "Ledger card",
+    "ar": "بطاقة الحساب",
+    "he": "כרטסת לקוח",
+    "register": "accountant",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Ledger (alone)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "Also on a customer's page. Its columns are acct-debit / acct-credit."
+  },
+  {
+    "id": "statement",
+    "en": "Statement",
+    "ar": "كشف حساب",
+    "he": "דף חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "كشف (alone)",
+        "بيان"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "דוח חשבון",
+        "תדפיס חשבון"
+      ]
+    },
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Statement"
+    ],
+    "note": "The customer-facing page. Plural كشوف الحساب / דפי חשבון."
+  },
+  {
+    "id": "bank-statement",
+    "en": "Bank statement",
+    "ar": "كشف حساب بنكي",
+    "he": "דף חשבון בנק",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [
+        "Bank text"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "personal": "shared",
+    "note": "No term shipped before."
+  },
+  {
+    "id": "client-books",
+    "en": "Client books",
+    "ar": "دفاتر العملاء",
+    "he": "ספרי לקוחות",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "כרטסות לקוחות"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "כרטסת is the ledger card. The phone and store already say ספרי לקוחות."
+  },
+  {
+    "id": "close-month",
+    "en": "Close month",
+    "ar": "إغلاق الشهر",
+    "he": "סגירת חודש",
+    "register": "accountant",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مقفل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "Owner or accountant with a grant (MUT-1452)."
+  },
+  {
+    "id": "add-client",
+    "en": "Add client",
+    "ar": "إضافة عميل",
+    "he": "הוספת לקוח",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "إضافة زبون (on the desk)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant desk and sharing"
+  },
+  {
+    "id": "awaiting-claim",
+    "en": "Awaiting setup",
+    "ar": "بانتظار التفعيل",
+    "he": "ממתין להפעלה",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Awaiting claim"
+      ],
+      "ar": [
+        "لم يُفعَّل بعد"
+      ],
+      "he": [
+        "ממתין לקבלה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant desk and sharing",
+    "note": "ממתין לקבלה reads as \"waiting for a receipt\"."
+  },
+  {
+    "id": "active",
+    "en": "Active",
+    "ar": "نشط",
+    "he": "פעיל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "فعّال",
+        "نشطة",
+        "على رأس العمل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "personal": "shared"
+  },
+  {
+    "id": "client-number",
+    "en": "Client number",
+    "ar": "رقم العميل",
+    "he": "מספר לקוח",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant desk and sharing"
+  },
+  {
+    "id": "take-card",
+    "en": "Take card",
+    "ar": "أخذ البطاقة",
+    "he": "קבלת כרטיס",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant desk and sharing"
+  },
+  {
+    "id": "sharing",
+    "en": "Sharing",
+    "ar": "المشاركة",
+    "he": "שיתוף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "personal": "shared"
+  },
+  {
+    "id": "invite",
+    "en": "Invite",
+    "ar": "دعوة",
+    "he": "הזמנה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ادعُ محاسبك (button)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "personal": "shared"
+  },
+  {
+    "id": "pending",
+    "en": "Pending",
+    "ar": "بانتظار القبول",
+    "he": "ממתין לאישור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "معلّق",
+        "بالانتظار"
+      ],
+      "he": [
+        "ממתין"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "personal": "shared",
+    "note": "Waiting for someone else's answer."
+  },
+  {
+    "id": "access-request",
+    "en": "Access request",
+    "ar": "طلب وصول",
+    "he": "בקשת גישה",
+    "register": "accountant",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "note": "Not shipped (MUT-1426)."
+  },
+  {
+    "id": "access-until",
+    "en": "Access until {time}",
+    "ar": "وصول حتى {time}",
+    "he": "גישה עד {time}",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Session",
+        "Remote control"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "note": "24-hour time."
+  },
+  {
+    "id": "end-access",
+    "en": "End access",
+    "ar": "إنهاء الوصول",
+    "he": "סיום הגישה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing"
+  },
+  {
+    "id": "conversation",
+    "en": "Conversation",
+    "ar": "محادثة",
+    "he": "שיחה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "note": "One item is a message."
+  },
+  {
+    "id": "reply",
+    "en": "Reply",
+    "ar": "ردّ",
+    "he": "תשובה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing",
+    "personal": "shared"
+  },
+  {
+    "id": "block",
+    "en": "Block",
+    "ar": "حظر",
+    "he": "חסימה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Report",
+        "Spam"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Accountant desk and sharing"
+  },
+  {
+    "id": "cheque",
+    "en": "Cheque",
+    "ar": "شيك",
+    "he": "שיק",
+    "register": "common",
+    "official": "VAT Law s.1, s.47א https://www.btl.gov.il/Laws1/00_0022_000000.pdf (he \"שיק\")",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "צ'ק",
+        "צ׳ק"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Check (as a payment)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared",
+    "note": "The law's spelling. Plural شيكات / שיקים / Cheques.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "post-dated-cheque",
+    "en": "Post-dated cheque",
+    "ar": "شيك مؤجّل",
+    "he": "שיק דחוי",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "شيك آجل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "cheque-deposited",
+    "en": "Deposited",
+    "ar": "مودَع",
+    "he": "הופקד",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مُودَع",
+        "أُودع",
+        "أودعته"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "cheque-cleared",
+    "en": "Cleared",
+    "ar": "صُرف",
+    "he": "נפרע",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مُحصّل (cheque)",
+        "انصرف"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared",
+    "note": "محصَّل is income state only."
+  },
+  {
+    "id": "cheque-bounced",
+    "en": "Bounced",
+    "ar": "مرتجع",
+    "he": "חזר",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "مرتد",
+        "رجع",
+        "ارتدّ"
+      ],
+      "he": [
+        "הוחזר"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared",
+    "note": "The common word; «مرتد» carries a second, religious sense."
+  },
+  {
+    "id": "cheque-to-clear",
+    "en": "To clear",
+    "ar": "بانتظار الصرف",
+    "he": "ממתין לפירעון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "cheque-due-date",
+    "en": "Cheque date",
+    "ar": "تاريخ الشيك",
+    "he": "תאריך פירעון",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared",
+    "note": "The date written on the cheque."
+  },
+  {
+    "id": "cheque-number",
+    "en": "Cheque number",
+    "ar": "رقم الشيك",
+    "he": "מספר שיק",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "bank",
+    "en": "Bank",
+    "ar": "البنك",
+    "he": "בנק",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "branch",
+    "en": "Branch",
+    "ar": "الفرع",
+    "he": "סניף",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "account-number",
+    "en": "Account number",
+    "ar": "رقم الحساب",
+    "he": "מספר חשבון",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "personal": "shared"
+  },
+  {
+    "id": "cheque-book",
+    "en": "Cheque book",
+    "ar": "دفتر شيكات",
+    "he": "פנקס שיקים",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Cheques",
+    "note": "MUT-1541."
+  },
+  {
+    "id": "payroll",
+    "en": "Payroll",
+    "ar": "الرواتب",
+    "he": "שכר",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll"
+  },
+  {
+    "id": "payslip",
+    "en": "Payslip",
+    "ar": "قسيمة الراتب",
+    "he": "תלוש שכר",
+    "register": "common",
+    "official": "he: wage-protection law (Kol Zchut); ar none",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "قسيمة راتب",
+        "تلوش",
+        "قسيمة (alone, outside a payslip column)"
+      ],
+      "he": [
+        "תלוש (alone)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll",
+    "note": "Plural قسائم الرواتب / תלושי שכר.",
+    "arSource": {
+      "tier": "T2",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "salary",
+    "en": "Salary",
+    "ar": "راتب",
+    "he": "שכר",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll",
+    "note": "As an expense: salary expense (MUT-1575)."
+  },
+  {
+    "id": "form-101",
+    "en": "Form 101",
+    "ar": "نموذج 101",
+    "he": "טופס 101",
+    "register": "common",
+    "official": "gov.il https://www.gov.il/ar/service/itc101",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "نموذج ١٠١"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll",
+    "note": "Western digits.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": false
+    }
+  },
+  {
+    "id": "form-106",
+    "en": "Form 106",
+    "ar": "نموذج 106",
+    "he": "טופס 106",
+    "register": "common",
+    "official": "gov.il ar https://www.gov.il/ar/service/itc-106",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll",
+    "note": "Not shipped yet.",
+    "arSource": {
+      "tier": "T1",
+      "needsBrowserCheck": true
+    }
+  },
+  {
+    "id": "position",
+    "en": "Position",
+    "ar": "المنصب",
+    "he": "תפקיד",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll"
+  },
+  {
+    "id": "start-date",
+    "en": "Start date",
+    "ar": "تاريخ البدء",
+    "he": "תאריך תחילה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll",
+    "personal": "shared"
+  },
+  {
+    "id": "end-date",
+    "en": "End date",
+    "ar": "تاريخ الانتهاء",
+    "he": "תאריך עזיבה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تاريخ الترك"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Payroll"
+  },
+  {
+    "id": "plan",
+    "en": "Plan",
+    "ar": "برنامج الاشتراك",
+    "he": "מסלול",
+    "register": "common",
+    "official": "none: MUT-1049",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "خطة",
+        "الخطة",
+        "الاشتراك (as the plan)"
+      ],
+      "he": [
+        "מנוי (as the plan)",
+        "מינוי (as the plan)"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Tier"
+      ],
+      "ar": [
+        "باقة",
+        "خطة"
+      ],
+      "he": [
+        "תוכנית",
+        "חבילה"
+      ]
+    },
+    "section": "Plans and billing",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Plan"
+    ],
+    "note": "Short «برنامج» in chips and tight rows."
+  },
+  {
+    "id": "subscription",
+    "en": "Subscription",
+    "ar": "الاشتراك",
+    "he": "מינוי",
+    "register": "common",
+    "official": "none: market word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מנוי"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared",
+    "note": "The paid relation, not the plan."
+  },
+  {
+    "id": "billing",
+    "en": "Billing",
+    "ar": "الاشتراك",
+    "he": "חיוב",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "الدفع (billing page)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared",
+    "note": "The page. Arabic names it by the subscription because الفوترة is Invoicing."
+  },
+  {
+    "id": "invoicing",
+    "en": "Invoicing",
+    "ar": "الفوترة",
+    "he": "הפקת מסמכים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "חשבוניות (as the area)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing"
+  },
+  {
+    "id": "plan-starter",
+    "en": "Starter",
+    "ar": "البداية",
+    "he": "Starter",
+    "register": "common",
+    "official": "none: MUT-1049",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מתחילים",
+        "התחלה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared",
+    "note": "Plan names stay Latin inside Hebrew text: «מסלול Starter»."
+  },
+  {
+    "id": "plan-solo",
+    "en": "Solo",
+    "ar": "مستقل",
+    "he": "Solo",
+    "register": "common",
+    "official": "none: MUT-1049",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "עצמאי"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "plan-business",
+    "en": "Business",
+    "ar": "تجاري",
+    "he": "Business",
+    "register": "common",
+    "official": "none: MUT-1049",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أعمال (plan)",
+        "مصلحة (plan)"
+      ],
+      "he": [
+        "עסקי",
+        "עסק (plan)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "plan-firm",
+    "en": "Firm",
+    "ar": "مؤسسة",
+    "he": "Firm",
+    "register": "common",
+    "official": "none: MUT-1049",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "עסק (plan)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "plan-accountant",
+    "en": "Accountant",
+    "ar": "المحاسب",
+    "he": "Accountant",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "רואה חשבון (plan)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Plans and billing"
+  },
+  {
+    "id": "free-trial",
+    "en": "Free trial",
+    "ar": "تجربة مجانية",
+    "he": "ניסיון חינם",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "תקופת ניסיון חינמית",
+        "תקופת ניסיון חינם"
+      ]
+    },
+    "avoid": {
+      "en": [
+        "Gift",
+        "Demo",
+        "Free forever"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "pilot",
+    "en": "Pilot",
+    "ar": "التجربة المبكرة",
+    "he": "פיילוט",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تجريبي",
+        "التجربة",
+        "تجربتك"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared",
+    "note": "The tester programme only. تجربة alone is the free trial."
+  },
+  {
+    "id": "change-plan",
+    "en": "Change plan",
+    "ar": "تغيير برنامج الاشتراك",
+    "he": "שינוי מסלול",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Upgrade (button)"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "see-plans",
+    "en": "See plans",
+    "ar": "برامج الاشتراك",
+    "he": "מסלולים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Plans and billing",
+    "personal": "shared"
+  },
+  {
+    "id": "notification",
+    "en": "Notification",
+    "ar": "إشعار",
+    "he": "התראה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Alert",
+        "Push"
+      ],
+      "ar": [
+        "تنبيه"
+      ],
+      "he": [
+        "פוש"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared",
+    "note": "Plural الإشعارات / התראות. Never bare إشعار for a credit note."
+  },
+  {
+    "id": "reminder",
+    "en": "Reminder",
+    "ar": "تذكير",
+    "he": "תזכורת",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Nudge"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "tip",
+    "en": "Tip",
+    "ar": "نصيحة",
+    "he": "טיפ",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تلميح"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared",
+    "note": "Plural نصائح / טיפים / Tips."
+  },
+  {
+    "id": "monthly-summary",
+    "en": "Monthly summary email",
+    "ar": "الملخّص الشهري بالبريد",
+    "he": "סיכום חודשי בדוא״ל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Newsletter"
+      ],
+      "ar": [
+        "النشرة البريدية"
+      ],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "product-news",
+    "en": "Product news",
+    "ar": "أخبار المنتج",
+    "he": "חדשות המוצר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "daily-check-in",
+    "en": "Daily check-in",
+    "ar": "سؤال آخر اليوم",
+    "he": "שאלה יומית",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "reply-by",
+    "en": "Reply by",
+    "ar": "الرد حتى",
+    "he": "מענה עד",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "SLA",
+        "Ticket",
+        "Case"
+      ],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "your-questions",
+    "en": "Your questions",
+    "ar": "أسئلتك",
+    "he": "השאלות שלכם",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "השאלות שלך"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared",
+    "note": "D15: plural address."
+  },
+  {
+    "id": "loading",
+    "en": "Loading…",
+    "ar": "جارٍ التحميل…",
+    "he": "נטען…",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Loading"
+    ],
+    "note": "The one place تحميل stays."
+  },
+  {
+    "id": "link-inactive",
+    "en": "This link is no longer active",
+    "ar": "هذا الرابط لم يعد فعّالًا",
+    "he": "הקישור הזה כבר לא פעיל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "This link is no longer active"
+    ]
+  },
+  {
+    "id": "save",
+    "en": "Save",
+    "ar": "حفظ",
+    "he": "שמירה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "احفظ"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "שמור",
+        "שמרו"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Save"
+    ]
+  },
+  {
+    "id": "cancel",
+    "en": "Cancel",
+    "ar": "إلغاء",
+    "he": "ביטול",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "ألغِ"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "בטל"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Cancel"
+    ]
+  },
+  {
+    "id": "delete",
+    "en": "Delete",
+    "ar": "حذف",
+    "he": "מחיקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "احذف"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "מחק",
+        "מחקו"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Delete"
+    ],
+    "note": "Gone for good."
+  },
+  {
+    "id": "remove",
+    "en": "Remove",
+    "ar": "إزالة",
+    "he": "הסרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "حذف (as remove)",
+        "أزل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Off a list. The thing itself stays."
+  },
+  {
+    "id": "edit",
+    "en": "Edit",
+    "ar": "تعديل",
+    "he": "עריכה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Update (button)"
+      ],
+      "ar": [
+        "عدّل"
+      ],
+      "he": [
+        "שינוי (button)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "ערוך"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Edit"
+    ],
+    "note": "\"Change\" stays for one setting value (Change length)."
+  },
+  {
+    "id": "add",
+    "en": "Add",
+    "ar": "إضافة",
+    "he": "הוספה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Create (a record)",
+        "New (button)"
+      ],
+      "ar": [
+        "أضف",
+        "إنشاء (a record)"
+      ],
+      "he": [
+        "יצירה (a record)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "הוסף"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Add"
+    ],
+    "note": "\"New\" stays as a label, not a button."
+  },
+  {
+    "id": "send",
+    "en": "Send",
+    "ar": "إرسال",
+    "he": "שליחה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أرسل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "שלח"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Send"
+    ],
+    "note": "To a person. Share makes a link."
+  },
+  {
+    "id": "share",
+    "en": "Share",
+    "ar": "مشاركة",
+    "he": "שיתוף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "شارك"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "שתף"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Share"
+    ]
+  },
+  {
+    "id": "issue",
+    "en": "Issue",
+    "ar": "إصدار",
+    "he": "הפקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Generate"
+      ],
+      "ar": [
+        "أصدر"
+      ],
+      "he": [
+        "הנפקה",
+        "הוצאת (a document)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "הוצאת collides with expense הוצאה. הנפקה was phone only."
+  },
+  {
+    "id": "record",
+    "en": "Record",
+    "ar": "تسجيل",
+    "he": "רישום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Log",
+        "Enter (a record)"
+      ],
+      "ar": [
+        "سجّل",
+        "إدخال (a record)"
+      ],
+      "he": [
+        "הזנה (a record)",
+        "תיעוד"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "\"Enter\" stays for typing a field (Enter your password)."
+  },
+  {
+    "id": "attach",
+    "en": "Attach",
+    "ar": "إرفاق",
+    "he": "צירוף",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أرفق (button)"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "upload",
+    "en": "Upload",
+    "ar": "رفع",
+    "he": "העלאה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تحميل (upload)",
+        "ارفع"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "download",
+    "en": "Download",
+    "ar": "تنزيل",
+    "he": "הורדה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تحميل (download)",
+        "نزّل"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "דאונלוד"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Download"
+    ],
+    "note": "تحميل meant upload, download and loading."
+  },
+  {
+    "id": "export",
+    "en": "Export",
+    "ar": "تصدير",
+    "he": "ייצוא",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "יצוא"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "scan",
+    "en": "Scan",
+    "ar": "مسح",
+    "he": "סריקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Photograph",
+        "Snap"
+      ],
+      "ar": [
+        "امسح",
+        "صوّر",
+        "تصوير"
+      ],
+      "he": [
+        "צילום",
+        "צלמו"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Most-used and the market keyword (مسح الفواتير). Store copy may say photograph."
+  },
+  {
+    "id": "undo",
+    "en": "Undo",
+    "ar": "تراجع",
+    "he": "ביטול פעולה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "ביטול (snackbar)"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Undo"
+    ]
+  },
+  {
+    "id": "done",
+    "en": "Done",
+    "ar": "تم",
+    "he": "סיום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تمّ",
+        "مكتمل"
+      ],
+      "he": [
+        "בוצע",
+        "הושלם"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "גמרתי",
+        "הושלם בהצלחה"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Done"
+    ]
+  },
+  {
+    "id": "next",
+    "en": "Next",
+    "ar": "التالي",
+    "he": "הבא",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Continue"
+      ],
+      "ar": [
+        "متابعة"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "متابعة (button: it is the brand)"
+      ],
+      "he": [
+        "המשך"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Next"
+    ],
+    "note": "«متابعة» is the Arabic brand name."
+  },
+  {
+    "id": "back",
+    "en": "Back",
+    "ar": "رجوع",
+    "he": "חזרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "חזור"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Back"
+    ]
+  },
+  {
+    "id": "close",
+    "en": "Close",
+    "ar": "إغلاق",
+    "he": "סגירה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أغلق"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "confirm",
+    "en": "Confirm",
+    "ar": "تأكيد",
+    "he": "אישור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أكّد"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "approve",
+    "en": "Approve",
+    "ar": "موافقة",
+    "he": "אישור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "اعتماد"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "decline",
+    "en": "Decline",
+    "ar": "رفض",
+    "he": "דחייה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "accept",
+    "en": "Accept",
+    "ar": "قبول",
+    "he": "אישור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Invites only. A request is allowed (Allow / السماح / אישור)."
+  },
+  {
+    "id": "move",
+    "en": "Move",
+    "ar": "نقل",
+    "he": "העברה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "העבר"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "archive",
+    "en": "Archive",
+    "ar": "أرشفة",
+    "he": "העברה לארכיון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "restore",
+    "en": "Restore",
+    "ar": "استعادة",
+    "he": "שחזור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "استعِد"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "reverse",
+    "en": "Reverse",
+    "ar": "عكس",
+    "he": "היפוך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "إبطال"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Takes back a payment. Cancel is for documents and dialogs."
+  },
+  {
+    "id": "search",
+    "en": "Search",
+    "ar": "بحث",
+    "he": "חיפוש",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "show-all",
+    "en": "Show all",
+    "ar": "عرض الكل",
+    "he": "הצגת הכל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Opens the full list of a section; no count. Matches the shipped groupShowAll."
+  },
+  {
+    "id": "filter",
+    "en": "Filter",
+    "ar": "تصفية",
+    "he": "סינון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "preview",
+    "en": "Preview",
+    "ar": "معاينة",
+    "he": "תצוגה מקדימה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "print",
+    "en": "Print",
+    "ar": "طباعة",
+    "he": "הדפסה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "try-again",
+    "en": "Try again",
+    "ar": "حاول مجددًا",
+    "he": "נסו שוב",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Retry"
+      ],
+      "ar": [
+        "إعادة المحاولة",
+        "أعد المحاولة",
+        "حاول مرة أخرى",
+        "حاول مجدداً"
+      ],
+      "he": [
+        "ניסיון חוזר",
+        "ניסיון נוסף",
+        "לנסות שוב"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "נסה שוב",
+        "נסי שוב"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Try again"
+    ]
+  },
+  {
+    "id": "sign-in",
+    "en": "Sign in",
+    "ar": "تسجيل الدخول",
+    "he": "התחברות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Log in",
+        "Login"
+      ],
+      "ar": [
+        "دخول",
+        "سجّل الدخول"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "כניסה",
+        "לוגין"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Sign in"
+    ]
+  },
+  {
+    "id": "sign-out",
+    "en": "Sign out",
+    "ar": "تسجيل الخروج",
+    "he": "התנתקות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": [
+        "יציאה",
+        "לוגאאוט"
+      ]
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "heGlossaryTerms": [
+      "Sign out"
+    ]
+  },
+  {
+    "id": "skip",
+    "en": "Skip",
+    "ar": "تخطي",
+    "he": "דילוג",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "تخطٍّ",
+        "تخطَّ"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Common spelling, no tashkeel (arabic-copy-pass)."
+  },
+  {
+    "id": "not-now",
+    "en": "Not now",
+    "ar": "ليس الآن",
+    "he": "לא עכשיו",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "إلغاء (as Not now)"
+      ],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "later",
+    "en": "Later",
+    "ar": "لاحقًا",
+    "he": "אחר כך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "لاحقاً"
+      ],
+      "he": [
+        "מאוחר יותר",
+        "בהמשך"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "turn-off",
+    "en": "Turn off",
+    "ar": "إيقاف",
+    "he": "כיבוי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أوقفه"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "fewer-like-this",
+    "en": "Fewer like this",
+    "ar": "أقل من هذا النوع",
+    "he": "פחות מסוג זה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "أقل من هذا"
+      ],
+      "he": [
+        "פחות כאלה"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared"
+  },
+  {
+    "id": "copy-action",
+    "en": "Copy",
+    "ar": "نسخ",
+    "he": "העתקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [
+        "انسخ"
+      ],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Copies text. A document's copy mark is copy-mark."
+  }
+]

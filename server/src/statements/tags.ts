@@ -24,6 +24,11 @@ export interface StatementDocumentTag {
   source: 'ISSUED' | 'EXTERNAL';
   docType: IssuedDocType;
   number: string;
+  /**
+   * MUT-1975 (N2, Basel 2026-12-14): a document issued from a quote names it (QT-0007) and, for a percent share, the
+   * percent, so the card reconciles quote → advances → remainder with no deduction invoice. Absent otherwise.
+   */
+  fromQuote?: { id: string; number: string; percent: string | null };
 }
 
 export interface StatementLineTags {
@@ -35,11 +40,18 @@ export interface StatementTagInputs {
   issued: readonly IssuedDocumentRecord[];
   external: readonly ExternalInvoiceRecord[];
   due: readonly DueItem[];
+  /** MUT-1975: the quote each converted document came from, by document id (absent: none). */
+  fromQuotes?: ReadonlyMap<string, { id: string; number: string; percent: string | null }>;
 }
 
 export const NO_TAGS: StatementLineTags = { documents: [], due: null };
 
-const issuedTag = (d: IssuedDocumentRecord): StatementDocumentTag => ({ id: d.id, source: 'ISSUED', docType: d.docType, number: String(d.number) });
+const issuedTagOf =
+  (fromQuotes: StatementTagInputs['fromQuotes']) =>
+  (d: IssuedDocumentRecord): StatementDocumentTag => {
+    const from = fromQuotes?.get(d.id);
+    return { id: d.id, source: 'ISSUED', docType: d.docType, number: String(d.number), ...(from ? { fromQuote: from } : {}) };
+  };
 /**
  * MUT-507 (ADR-448 decision 6): a document issued elsewhere by its own type; a link from before (no type) by its entry
  * kind, as MUT-647 read it (an Owed's a tax invoice, a Received's an invoice-receipt). A Z report is a receipt here.
@@ -66,6 +78,7 @@ export function statementTags(lines: readonly StatementLine[], inputs: Statement
   // MUT-507: a paid Owed's document is linked to both entries (one file); the card shows its number once, on the payment.
   const onPayments = new Set(live.filter((e) => e.entryKind === 'RECEIVED' && e.attachmentId).map((e) => e.attachmentId));
   const tags = new Map<string, StatementLineTags>();
+  const issuedTag = issuedTagOf(inputs.fromQuotes);
   for (const line of lines) {
     switch (line.kind) {
       case 'CHARGE': {

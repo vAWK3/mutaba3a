@@ -140,7 +140,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       tags: ['Reminders'],
       summary: 'Answer one of your soft asks (MUT-603)',
       description:
-        'receiptAi (MUT-1647, since 1.440.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
+        'receiptAi (MUT-1647, since 1.456.0-mut1647): later or accept with `approach`, which must be the ask due now (GET /v1/me `receiptAi.ask`; 409 ASK_NOT_DUE otherwise); one of 3 asks in 12 months. notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: PromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {

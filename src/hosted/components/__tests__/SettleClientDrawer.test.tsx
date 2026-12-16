@@ -156,7 +156,7 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     await screen.findAllByTestId('settle-client-row');
     await user.clear(amountField());
     await user.type(amountField(), '7400');
-    expect(outcomes()).toEqual(['Received in full', 'Received in full', '₪2,400.00 now · ₪600.00 still owed']);
+    expect(outcomes()).toEqual(['Received in full', 'Received in full', '₪2,400.00 now · ₪600.00 left']);
     // Unselecting keeps the typed figure and re-runs the split.
     await user.click(within(rows()[0]!).getByRole('checkbox'));
     expect(amountField()).toHaveValue('7400');
@@ -169,7 +169,7 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     await screen.findAllByTestId('settle-client-row');
     await user.clear(amountField());
     await user.type(amountField(), '1000');
-    expect(outcomes()).toEqual(['₪1,000.00 now · ₪2,000.00 still owed', 'Not reached', 'Not reached']);
+    expect(outcomes()).toEqual(['₪1,000.00 now · ₪2,000.00 left', 'Not reached', 'Not reached']);
     expect(live()).toBe('Covers 1 entry');
   });
 
@@ -287,8 +287,8 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     expect(posts()[0]!.headers.get('Idempotency-Key')).toBeTruthy();
     const toast = strip(screen.getByTestId('toast-live').textContent);
     expect(toast).toMatch(/Payment recorded · ₪7,400\.00 · 3 entries/);
-    expect(toast).toMatch(/October fees · Tax invoice-receipt 2051|October fees · .*2051/);
-    expect(toast).toMatch(/Annual reports · No document/);
+    expect(toast).toMatch(/October fees · Tax invoice\/receipt 2051|October fees · .*2051/);
+    expect(toast).toMatch(/Annual reports · Without document/);
     expect(toast).toMatch(/November fees · Waits in To issue/);
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
     expect(useSavedFlashStore.getState().pending).toMatchObject({ kind: 'owed', ids: [PAYMENT] });

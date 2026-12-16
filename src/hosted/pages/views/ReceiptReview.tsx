@@ -21,6 +21,7 @@ import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { applyExpenseApiError } from '../../components/expenseApiErrors';
 import { HostedExpenseFields, type HostedExpenseHintField, type VendorFilled } from '../../components/expenseForm/HostedExpenseFields';
 import { createExpenseBody, emptyExpenseValues, useHostedExpenseForm, type HostedExpenseForm, type HostedExpenseFormValues } from '../../components/expenseForm/useHostedExpenseForm';
+import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useExpense } from '../../data/expenseQueries';
 import { canAddClient } from '../../data/incomeAffordances';
@@ -41,6 +42,7 @@ import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
+import { trackBillSuggestionActed } from '../../analytics/moneyLists';
 import { paidAnswerEvent, paidHowAsked } from '../../data/paidHow';
 import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
 import { checkExpenseCheque } from '../../components/cheques/chequeForm';
@@ -140,7 +142,13 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const filed = receipt.data.filingStatus === 'FILED';
   // MUT-309 (S7, D1): a firm profile that may write bills chooses Expense or Bill; `?as=bill` keeps the choice.
   const offerBill = billsVisible(profile, local) && billsWritable(profile, writable);
-  const asBill = offerBill && search.as === 'bill';
+  // MUT-2070 (MUT-2029): a scan read as a supplier bill or tax invoice with no proof of payment opens on Not paid yet; the person can switch back.
+  const suggestsBill = offerBill && receipt.data.suggest === 'BILL';
+  const asBill = offerBill && (search.as === 'bill' || (search.as === undefined && suggestsBill));
+  const backToExpense = () => {
+    if (suggestsBill) trackBillSuggestionActed('keep_expense', 'review');
+    setSearch({ ...search, as: suggestsBill ? 'expense' : undefined });
+  };
   return (
     <>
       {back}
@@ -189,15 +197,15 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   unpaid
                   unpaidOffered
                   showDue={false}
-                  onPaid={() => setSearch({ ...search, as: undefined })}
-                  onUnpaid={() => setSearch({ ...search, as: undefined })}
+                  onPaid={backToExpense}
+                  onUnpaid={backToExpense}
                   occurredOn=""
                   dueOn=""
                   onDue={() => undefined}
                 />
               )}
               {asBill ? (
-                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} />
+                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} {...(suggestsBill ? { onBilled: () => trackBillSuggestionActed('to_pay', 'review') } : {})} />
               ) : (
                 // MUT-1053/1054: a receipt the books check matched asks its question first; No opens this form.
                 <ReviewMatchGate key={receipt.data.id} profile={profile} receipt={receipt.data}>
@@ -220,6 +228,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
   const { writable } = useWriteGate();
   const queue = useReceipts(profile.id, 'to_review');
   const approve = useApproveReceipt(profile.id);
+  const checkAfterApprove = useCheckAfterApprove(profile);
   const undoPair = useUndoFinding(profile.id);
   // A2: one attempt per mounted receipt (the form is keyed on its id).
   const attempt = useAttemptKey();
@@ -315,6 +324,8 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
     try {
       const result = await approve.mutateAsync({ receiptId: receipt.id, body, idempotencyKey: attempt.keyFor({ receiptId: receipt.id, body }) });
       attempt.succeeded();
+      // MUT-574: an approved invoice with an allocation number is checked, after the fact; the answer never gates the approve.
+      if (result.expense.allocationNumber) checkAfterApprove(result.expense.id);
       // A14: the same opt-in count as the drawer's new expense, its currency and nothing else. MUT-1080 (contract 2.40.0):
       // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });

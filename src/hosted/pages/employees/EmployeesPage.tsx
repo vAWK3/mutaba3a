@@ -117,6 +117,7 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
           employeeId={search.employee}
           actor="owner"
           writable={writable}
+          canFile={writable}
           authorOf={authorOf}
           onReview={setReview}
           onClose={() => setEmployee(undefined)}

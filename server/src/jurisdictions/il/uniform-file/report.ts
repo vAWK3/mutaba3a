@@ -1,6 +1,6 @@
 import { EXPORT_TERMS } from '../../../export-terms/terms.js';
 import { DOC_TYPE_TITLES } from '../../../issuing/labels.js';
-import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
+import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import type { UniformFile } from './export.js';
 import type { RecordCode } from './layout.js';
 
@@ -137,7 +137,7 @@ export function uniformFileReport(file: Pick<UniformFile, 'folder' | 'recordCoun
     .map(({ code, count }) => `<tr><td>${code}</td><td>${l.recordNames[code as Exclude<RecordCode, 'A000' | 'INI_SUMMARY'>] ?? ''}</td><td class="n">${count}</td></tr>`)
     .join('');
   const documentRows = file.byType
-    .map((t) => `<tr><td>${DOC_TYPE_CODES[t.docType]}</td><td>${escape(DOC_TYPE_TITLES[language][t.docType])}</td><td class="n">${t.count}</td><td class="n">${shekels(t.grossMinor)}</td></tr>`)
+    .map((t) => `<tr><td>${statutoryCode(t.docType)}</td><td>${escape(DOC_TYPE_TITLES[language][t.docType])}</td><td class="n">${t.count}</td><td class="n">${shekels(t.grossMinor)}</td></tr>`)
     .join('');
   const tb = file.trialBalance;
   const trialRows = tb

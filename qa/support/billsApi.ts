@@ -25,6 +25,8 @@ export interface StubBill {
   version: number;
   /** What POSTED payments paid; kept by the fake. */
   paidMinor?: number;
+  /** MUT-2029/2070: the server's `backing` (state, documents, vatDeductible), passed through as seeded. */
+  backing?: { state: 'TO_PAY' | 'PARTLY_PAID' | 'PAID'; documents: Array<{ receiptId: string; kind: string | null }>; vatDeductible: boolean };
 }
 
 interface StubBillPayment {
@@ -165,6 +167,7 @@ export class FakeBills {
       version: b.version,
       createdAt: '2026-11-01T09:00:00Z',
       updatedAt: '2026-11-01T09:00:00Z',
+      ...(b.backing ? { backing: b.backing } : {}),
     };
   }
 

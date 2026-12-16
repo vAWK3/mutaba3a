@@ -15,6 +15,8 @@ import {
   PayrollMonthStatusSchema,
   PayslipIdParamSchema,
   PayslipListSchema,
+  PayslipReadingSchema,
+  LinkPayslipExpenseRequestSchema,
   PayslipSchema,
   StartPayslipUploadRequestSchema,
   CreateEmployeeRequestSchema,
@@ -79,12 +81,15 @@ const SUBPATHS: ReadonlyArray<readonly [string, string]> = [
   // MUT-993: the employee's upload link.
   ['POST', '/employees/:employeeId/upload-link'],
   ['DELETE', '/employees/:employeeId/upload-link'],
-  // MUT-994: payslips. Filing, replacing and withdrawing are the accountant's (the owner's door answers 403).
+  // MUT-994: payslips. MUT-1575: the owner files, replaces and withdraws as the accountant does.
   ['GET', '/employees/:employeeId/payslips'],
   ['POST', '/employees/:employeeId/payslips'],
   ['POST', '/employees/:employeeId/payslips/:payslipId/complete'],
   ['DELETE', '/employees/:employeeId/payslips/:payslipId'],
   ['GET', '/employees/:employeeId/payslips/:payslipId/download'],
+  // MUT-1575 (ADR-628): the payslip's proposed pay and its salary expense.
+  ['POST', '/employees/:employeeId/payslips/:payslipId/read'],
+  ['PUT', '/employees/:employeeId/payslips/:payslipId/expense'],
 ];
 /** MUT-994: accountant-only endpoints (the desk's read, and MUT-997's match). */
 const ACCOUNTANT_ONLY: readonly string[] = ['GET /v1/clients/payroll/month-status', 'POST /v1/clients/:profileId/payroll/match-ids'];
@@ -339,7 +344,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
 
     // ---- MUT-994: payslips ---------------------------------------------------------------------------------------
     const payslipSince = ' MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.';
-    const payslipWrites = (door: PayrollDoor) => (door === 'owner' ? ' The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION.' : '');
+    const payslipWrites = () => ' MUT-1575 (ADR-628): the owner files as the accountant does.';
 
     app.openapi(
       createRoute({
@@ -364,7 +369,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips`,
         tags,
         summary: 'Start filing a payslip for a month: a short-lived signed PUT URL',
-        description: `${who(door)} PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete.${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete.${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: EmployeeIdParamSchema, body: { required: true, content: { 'application/json': { schema: StartPayslipUploadRequestSchema } } } },
         responses: {
@@ -387,7 +392,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/complete`,
         tags,
         summary: 'Finish filing: the payslip is live for its month',
-        description: `${who(door)} \`payslipId\` is the \`fileId\` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped).${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} \`payslipId\` is the \`fileId\` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped).${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: PayslipIdParamSchema, body: { required: true, content: { 'application/json': { schema: CompletePayslipRequestSchema } } } },
         responses: {
@@ -410,7 +415,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/payslips/{payslipId}`,
         tags,
         summary: 'Withdraw a live payslip',
-        description: `${who(door)} Its file stays in the audit trail. Audited payroll.payslip.withdrawn.${payslipWrites(door)}${payslipSince}`,
+        description: `${who(door)} Its file stays in the audit trail. Audited payroll.payslip.withdrawn.${payslipWrites()}${payslipSince}`,
         security: SESSION_ONLY,
         request: { params: PayslipIdParamSchema },
         responses: { 204: { description: 'Withdrawn' }, ...doorErrors(door) },
@@ -441,6 +446,51 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       async (c) => {
         const { profileId, employeeId, payslipId } = c.req.valid('param');
         return c.json(await payslips.download(await requestOf(c, door, profileId), employeeId, payslipId), 200);
+      },
+    );
+    // ---- MUT-1575 (ADR-628): read the payslip's pay, link its salary expense -----------------------------------------
+    const salarySince = ' MUT-1575 (ADR-628). Additive.';
+
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/read`,
+        tags,
+        summary: 'Read a payslip’s net pay and list the Salaries expenses it could attach to',
+        description: `${who(door)} Reads the PDF's text layer in memory (no OCR, no model, no third party): a proposal only, nothing is stored and the text never leaves the call. A scanned or unreadable payslip answers status NONE so the person types the amount. Only once the file is scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.read with the status code only.${salarySince}`,
+        security: SESSION_ONLY,
+        request: { params: PayslipIdParamSchema },
+        responses: {
+          200: { description: 'The proposal', content: { 'application/json': { schema: PayslipReadingSchema } } },
+          ...doorErrors(door),
+          422: errorResponse('VALIDATION_FAILED: ATTACHMENT_NOT_READY'),
+          503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+        },
+      }),
+      async (c) => {
+        const { profileId, employeeId, payslipId } = c.req.valid('param');
+        return c.json(await payslips.read(await requestOf(c, door, profileId), employeeId, payslipId), 200);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'put',
+        path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/expense`,
+        tags,
+        summary: 'Link a live payslip to the salary expense it proves',
+        description: `${who(door)} The expense is the profile's own, made by POST /v1/expenses (or an existing Salaries expense). One live payslip per expense and one expense per payslip; repeating the same pair changes nothing; another pair answers 409 CONFLICT, details.reason EXPENSE_ALREADY_LINKED. No amount is stored on the payslip or the employee (ADR-396 d1). Audited payroll.payslip.expense_linked.${salarySince}`,
+        security: SESSION_ONLY,
+        request: { params: PayslipIdParamSchema, body: { required: true, content: { 'application/json': { schema: LinkPayslipExpenseRequestSchema } } } },
+        responses: {
+          200: { description: 'The payslip now', content: { 'application/json': { schema: PayslipSchema } } },
+          ...doorErrors(door),
+          409: errorResponse('CONFLICT, details.reason EXPENSE_ALREADY_LINKED'),
+        },
+      }),
+      async (c) => {
+        const { profileId, employeeId, payslipId } = c.req.valid('param');
+        return c.json(await payslips.linkExpense(await requestOf(c, door, profileId), employeeId, payslipId, c.req.valid('json').expenseId), 200);
       },
     );
   }
@@ -481,7 +531,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
       const { start, end } = monthRange(month);
       const status = await store.payroll.monthStatusOf(profileIds, month, start, end);
-      return c.json({ month, items: profileIds.map((profileId) => ({ profileId, active: status.get(profileId)?.active ?? 0, withPayslip: status.get(profileId)?.withPayslip ?? 0 })) }, 200);
+      return c.json({ month, items: profileIds.map((profileId) => ({ profileId, active: status.get(profileId)?.active ?? 0, withPayslip: status.get(profileId)?.withPayslip ?? 0, paid: status.get(profileId)?.paid ?? 0 })) }, 200);
     },
   );
 

@@ -71,6 +71,9 @@ export const OWN_MESSAGE_CODES = [
 /** The refusals of an allocation number: each offers Enter a number by hand (Basel, 2026-12-14). */
 export const ALLOCATION_REFUSAL_CODES = ['ALLOCATION_REFUSED', 'ALLOCATION_HELD', 'ACCOUNTANT_APPROVAL_REQUIRED', 'TAX_AUTHORITY_UNAVAILABLE', 'TAX_AUTHORITY_NOT_CONNECTED'] as const;
 
+/** MUT-1975: the refusals the convert drawer shows under a field instead of the banner (the share, the valid-until, the outcome). */
+export const FIELD_CODES = ['SHARE_INVALID', 'SHARE_EXCEEDS_REMAINING', 'VALID_UNTIL_INVALID', 'CONVERT_OUTCOME_REQUIRED'] as const;
+
 /** The held refusals: the Tax Authority put the number on hold (409 ALLOCATION_HELD), or the issue went ahead before the accountant approved. */
 export const HELD_CODES = ['ALLOCATION_HELD', 'ACCOUNTANT_APPROVAL_REQUIRED'] as const;
 
@@ -114,6 +117,18 @@ export const ISSUE_REFUSALS: Readonly<Record<string, RefusalEntry>> = {
   EXTERNAL_INVOICE_ATTACHED: own('EXTERNAL_INVOICE_ATTACHED'),
   EXEMPT_DEALER_TAX_INVOICE: own('EXEMPT_DEALER_TAX_INVOICE'),
   ZERO_RATED_NEEDS_FOREIGN_CUSTOMER: own('ZERO_RATED_NEEDS_FOREIGN_CUSTOMER'),
+  // MUT-1975 (ADR-627): a quote and its conversion, each its own line. The share, the valid-until and the outcome codes
+  // also mark their field (the drawer); QUOTE_CHANGED reloads the convert start (the drawer), so its line says so.
+  VALID_UNTIL_INVALID: own('VALID_UNTIL_INVALID', { help: 'none' }),
+  NOT_A_QUOTE: own('NOT_A_QUOTE'),
+  QUOTE_FULLY_CONVERTED: own('QUOTE_FULLY_CONVERTED', { help: 'none' }),
+  QUOTE_CANCELLED: own('QUOTE_CANCELLED', { help: 'none' }),
+  QUOTE_TARGET_NOT_ALLOWED: own('QUOTE_TARGET_NOT_ALLOWED'),
+  QUOTE_MISMATCH: own('QUOTE_MISMATCH', { help: 'none' }),
+  QUOTE_CHANGED: own('QUOTE_CHANGED', { help: 'none' }),
+  SHARE_INVALID: own('SHARE_INVALID', { help: 'none' }),
+  SHARE_EXCEEDS_REMAINING: own('SHARE_EXCEEDS_REMAINING', { help: 'none' }),
+  CONVERT_OUTCOME_REQUIRED: own('CONVERT_OUTCOME_REQUIRED', { help: 'none' }),
   // No rate: the banner's own line (it also offers Try again and Set a rate).
   FX_RATE_UNAVAILABLE: entry('FX_RATE_UNAVAILABLE', { key: 'hosted.issue.fx.noRate', actions: ['retry'] }),
   // Our own checks (copy deck, section 2)

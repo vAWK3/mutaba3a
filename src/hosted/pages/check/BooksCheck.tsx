@@ -5,7 +5,8 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ApiError, type BooksCheckLatest, type BooksCheckWindow } from '../../api/client';
-import { trackBooksCheck } from '../../analytics/portalAnalytics';
+import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
+import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
@@ -288,7 +289,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
     else if (action.type === 'writtenOff') void navigate({ to: `/p/${profileId}/owed`, search: { writtenOff: true } } as never);
     else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
-    else if (action.type === 'addReceipt') {
+    else if (action.type === 'addPayslip') {
+      void trackPortal('payroll_payslip_ask_opened', { source: 'books_check' });
+      void navigate({ to: profilePagePath(profileId, profileId, 'employees') } as never);
+    } else if (action.type === 'addReceipt') {
       addFor.current = row;
       fileInput.current?.click();
     }

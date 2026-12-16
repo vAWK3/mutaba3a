@@ -182,6 +182,8 @@ const BILL_OPERATIONS = [
   // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
+  // MUT-2071: the books band reads bills too, so it is session-only.
+  'GET /v1/summaries/books',
 ];
 /** MUT-642: the company/nonprofit lookup — session-only, hosted only. */
 const BUSINESS_LOOKUP_OPERATIONS = ['GET /v1/business-lookup'];
@@ -243,6 +245,8 @@ const ISSUING_OPERATIONS = [
   // MUT-1641: the status chips' counts and a document's log.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  // MUT-1975: what converting a quote would cover and start with (a read).
+  'GET /v1/issued-documents/{documentId}/convert-start',
   // MUT-1599: internal notes (a person's session only; never Malafat's delegated token or a key).
   'GET /v1/issued-documents/{documentId}/notes',
   'POST /v1/issued-documents/{documentId}/notes',
@@ -327,6 +331,16 @@ const ACCOUNTANT_OPERATIONS = [
   'DELETE /v1/clients/{profileId}',
   // MUT-764: an operator-approved accountant creates a customer's account.
   'POST /v1/accountant/customers',
+  // MUT-2001 (ADR-626): the accountant's requests and the Invites list, and the person's answers.
+  'POST /v1/clients/requests',
+  'GET /v1/clients/requests',
+  'POST /v1/clients/requests/{id}/cancel',
+  'POST /v1/clients/requests/{id}/resend',
+  'POST /v1/clients/invites/{grantId}/accept',
+  'POST /v1/clients/invites/{grantId}/decline',
+  'GET /v1/me/accountant-requests',
+  'POST /v1/me/accountant-requests/{id}/accept',
+  'POST /v1/me/accountant-requests/{id}/decline',
   // MUT-765: the accountant's customers and the setup actions while unclaimed.
   'GET /v1/accountant/customers',
   'POST /v1/accountant/customers/{userId}/link',
@@ -379,6 +393,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/threads/{id}/files',
   'POST /v1/threads/{id}/files/{fileId}/complete',
   'GET /v1/threads/{id}/files/{fileId}/download',
+  'GET /v1/threads/{id}/file-sources',
+  'POST /v1/threads/{id}/files/from-source',
   'POST /v1/me/accountant-message-blocks/{accountantUserId}',
   'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
   'GET /v1/clients/threads',
@@ -389,9 +405,17 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/threads/{id}/files',
   'POST /v1/clients/{profileId}/threads/{id}/files/{fileId}/complete',
   'GET /v1/clients/{profileId}/threads/{id}/files/{fileId}/download',
+  'GET /v1/clients/{profileId}/threads/{id}/file-sources',
+  'POST /v1/clients/{profileId}/threads/{id}/files/from-source',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
+  // MUT-2043 (ADR-630): the phone's business Home and its Remind mark.
+  'GET /v1/profiles/{profileId}/home',
+  'POST /v1/profiles/{profileId}/home/reminded',
+  // MUT-2083 (ADR-631): the bell's list and read mark.
+  'GET /v1/me/notifications',
+  'POST /v1/me/notifications/{id}/read',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',
@@ -431,6 +455,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
   'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read',
+  'PUT /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense',
   'GET /v1/clients/{profileId}/payroll/employees',
   'POST /v1/clients/{profileId}/payroll/employees',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
@@ -460,6 +486,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
   'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/read',
+  'PUT /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/expense',
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
@@ -738,6 +766,8 @@ const SESSION_OPERATIONS = [
   'GET /v1/fee-proposals',
   'GET /v1/fee-proposals/{proposalId}',
   ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS,
+  // MUT-201: a session looks up what happened to its own Idempotency-Key (API keys too).
+  'GET /v1/operations/{idempotencyKey}',
   'GET /v1/me',
   // MUT-191: the person's Malafat suggestion preferences (organization-independent, like GET /v1/me)
   'PATCH /v1/me/malafat-suggestions',
@@ -947,9 +977,10 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    // MUT-1711, MUT-1715: and accountant-client conversations, on with accountant messages, whose routes otherwise answer 404 first.
     accountantMessages: true,
-    // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
-    accountantThreads: true,
+    // MUT-2001: and accountant client requests (ACCOUNTANT_REQUESTS), whose routes otherwise answer 404 first.
+    accountantRequests: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long'), form101: true },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.

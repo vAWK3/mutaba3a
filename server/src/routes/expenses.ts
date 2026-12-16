@@ -1,5 +1,6 @@
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 
+import { expenseBackingFor } from '../expenses/backing-load.js';
 import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
@@ -180,8 +181,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.linked === 'none' ? { unlinked: true } : {}),
         // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
         ...(q.approval ? { approval: q.approval } : {}),
-        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
-        ...(q.receipt === 'with' ? { withReceipt: true } : {}),
+        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them; MUT-2069: or on the bill they paid.
+        ...(q.receipt === 'with' ? { withDocument: true } : {}),
         // MUT-1988: search and filters over the full history.
         ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
         ...(q.paidWith?.length ? { paidWith: q.paidWith } : {}),
@@ -203,8 +204,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1664: the receipt each row shows, one query for the page.
       const ids = page.items.map((e) => e.id);
       // MUT-1725: "Added by ‹office›" on the rows an accountant's office wrote (one read for the page).
-      const [firstReceipts, writers] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids)]);
-      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      // MUT-2029: each row's supplier documents, proof and deductible VAT (business profiles only).
+      const [firstReceipts, writers, backing] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids), expenseBackingFor(store, organization, { expenses: page.items })]);
+      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...backing.expense(e), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -254,7 +256,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
       // MUT-1800 (ADR-529): the supplier credits set against it, while SUPPLIER_CREDITS is on.
       const credits = c.get('supplierCredits') ? { credits: (await store.supplierCredits.ofExpense(organization.id, expense.id)).map(serializeSupplierCreditLine) } : {};
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
+      const backing = await expenseBackingFor(store, organization, { expenses: [expense] });
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...backing.expense(expense), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
     },
   );
 

@@ -192,7 +192,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
           {errors.amount && (
             <p className="form-error">{errors.amount.type === 'manual' ? String(errors.amount.message ?? '') : labels.amountError}</p>
           )}
-          <FieldHint field="amount" hints={hints} />
+          <FieldHint field="amount" hints={hints} unreadHints={unreadHints} />
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="expense-currency">

@@ -109,7 +109,7 @@ export function describeLedgerStoreMut483Contract(name: string, makeStore: () =>
       const got = await store.receivables.creditsIn(a.o.id, '2026-10-01', '2026-10-31');
       expect(got).toHaveLength(1);
       expect(got[0]!.credit).toMatchObject({ id: inside.id, netMinor: 2_000n, vatMinor: 340n, amountMinor: 2_340n, effectiveDate: '2026-10-20' });
-      expect(got[0]!.receivable).toEqual({ id: a.owed.id, currency: 'ILS', title: 'Fee', customerId: a.c.id, projectId: null });
+      expect(got[0]!.receivable).toEqual({ id: a.owed.id, currency: 'ILS', title: 'Fee', customerId: a.c.id, projectId: null, pricesIncludeVat: null });
       expect((await store.receivables.creditsIn(a.o.id, '2026-11-01', '2026-11-30')).map((x) => x.credit.effectiveDate)).toEqual(['2026-11-05']);
       expect(await store.receivables.creditsIn(a.o.id, '2026-01-01', '2026-01-31')).toEqual([]);
     });

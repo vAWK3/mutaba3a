@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { limitsAt } from '../../billing/plan-limits.js';
 import { capOf, hardCapOf, levelOf, meterView, stockLimitOf, usageView, weekCapOf } from '../caps.js';
 import { assertDetail, DETAIL_VOCABULARY, doorOf, meterOf, USAGE_KINDS } from '../kinds.js';
+import { documentCapOf } from '../issue-events.js';
+import type { UsageStamp } from '../../repositories/ports.js';
 import { lastMonths, resetsOn, usageMonthOf } from '../month.js';
 import { BUCKET_UPPER_MS, bucketOf, p95Of } from '../route-buckets.js';
 import { subjectKeyOf } from '../subject.js';
@@ -43,7 +45,18 @@ describe('usageMonthOf: the Asia/Jerusalem calendar month', () => {
 describe('kinds and meters', () => {
   it('meters every issued document type (Basel 2026-11-25: every type counts)', () => {
     expect(meterOf('DOCUMENT_ISSUED')).toBe('DOCUMENTS');
-    for (const docType of ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']) expect(() => assertDetail('DOCUMENT_ISSUED', docType)).not.toThrow();
+    for (const docType of ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']) {
+      expect(() => assertDetail('DOCUMENT_ISSUED', docType)).not.toThrow();
+      expect(meterOf('DOCUMENT_ISSUED', docType)).toBe('DOCUMENTS');
+    }
+  });
+
+  it('MUT-1975 (D-B3): a quote is recorded with detail QUOTE and never metered, on any plan', () => {
+    expect(() => assertDetail('DOCUMENT_ISSUED', 'QUOTE')).not.toThrow();
+    expect(meterOf('DOCUMENT_ISSUED', 'QUOTE')).toBeNull();
+    const stamp = { plan: 'starter' } as unknown as UsageStamp;
+    expect(documentCapOf(stamp, { docType: 'QUOTE', appliesToDocumentId: null })).toBeNull();
+    expect(documentCapOf(stamp, { docType: 'TAX_INVOICE', appliesToDocumentId: null })).toBe(3);
   });
 
   it('meters scans and (MUT-1013) AI reads, and nothing else', () => {

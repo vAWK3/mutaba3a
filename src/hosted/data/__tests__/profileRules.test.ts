@@ -163,3 +163,16 @@ describe('profileMarkOf', () => {
     expect(profileMarkOf({ ...ownedBusiness, owners: [owner] })).toBe('yours');
   });
 });
+
+describe('changedFields: the Owed VAT default (MUT-2028)', () => {
+  const charging = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', income: { received: true, owed: true, customer: 'optional', owedVatDefault: false } });
+  const base = { name: charging.name, defaultCurrency: charging.defaultCurrency, type: 'BUSINESS' as const };
+  it('sends owedPricesIncludeVat only when it differs from the profile\'s setting', () => {
+    expect(changedFields(charging, { ...base, owedVatIncluded: false })).toEqual({});
+    expect(changedFields(charging, { ...base, owedVatIncluded: true })).toEqual({ owedPricesIncludeVat: true });
+  });
+  it('sends nothing where the profile charges no VAT', () => {
+    const exempt = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', income: { received: true, owed: true, customer: 'optional', owedVatDefault: null } });
+    expect(changedFields(exempt, { ...base, owedVatIncluded: true })).toEqual({});
+  });
+});

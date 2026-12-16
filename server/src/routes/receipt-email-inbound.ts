@@ -128,7 +128,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
     const desk = supportAddressTakesMail(to, options.support?.enabled ?? false);
     if (desk !== 'not_support') return desk;
     if (!copiesLocalPartOf(to)) return 'not_copies';
-    return options.copies ? copiesRecipient(options.copies.store, options.copies.on, to) : 'refuse';
+    return options.copies ? copiesRecipient(options.copies.store, options.copies.on, to, options.copies.forAll) : 'refuse';
   };
   const notAccepting = () => {
     logger.info(copyReceivedLine('ADDRESS_OFF', { reason: 'webhook' }), 'invoice_copy_received');

@@ -1,14 +1,26 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { AccountantMessageSendLimits, CreateUserInput, LedgerStore, NewAccountantMessage, NewAccountantMessageSend, UsageStamp } from '../ports.js';
+import { usageEvent } from '../../usage/event.js';
+import type { AccountantMessageSendLimits, CreateUserInput, LedgerStore, NewAccountantMessageSend, NewAccountantThreadMessage, NewThreadDelivery, UsageStamp } from '../ports.js';
+
+/**
+ * MUT-1715: what each store gives the contract about the old per-owner table (accountant_messages), which nothing writes
+ * any more: how many rows these readers have, and a row seeded as a send wrote it before S5a (moved by S1's backfill:
+ * its deliveries name the thread message and, in `legacyMessageId`, the row). MUT-1997 removes both with the table.
+ */
+export interface LegacyRowHooks {
+  rowsOf(store: LedgerStore, recipientUserIds: readonly string[]): Promise<number>;
+  seed(store: LedgerStore, input: { id: string; sendId: string; organizationId: string; recipientUserId: string; accountantUserId: string; accountantName: string; locale: 'ar' | 'en' | 'he'; body: string; threadMessageId: string; deliveries: readonly Omit<NewThreadDelivery, 'messageId' | 'recipientUserId'>[]; at: Date }): Promise<void>;
+}
 
 /**
  * MUT-981 storage contract (epic MUT-977): accountant message sends, the messages clients read, their deliveries and
  * mutes. Run against the memory store and Postgres. The concurrency cases (two sends at the cap, two dispatchers) are
  * the ones the plan pins: the monthly cap is checked and consumed in one transaction, and a dispatcher never takes
- * what another holds.
+ * what another holds. MUT-1715 (S5a): a send writes thread messages only (one per client book), its deliveries keyed on
+ * them; a test is a usage event; nothing is written to accountant_messages.
  */
-export function describeLedgerStoreAccountantMessagesContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+export function describeLedgerStoreAccountantMessagesContract(name: string, makeStore: () => Promise<LedgerStore>, legacy: LegacyRowHooks): void {
   const unique = () => Math.random().toString(36).slice(2, 10);
   const T0 = new Date(Date.UTC(2026, 11, 3, 9, 0, 0));
   const plus = (ms: number) => new Date(T0.getTime() + ms);
@@ -63,11 +75,20 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
     ...over,
   });
   const stamp = (accountantId: string): UsageStamp => ({ subjectKey: `user:${accountantId}`, plan: 'solo', door: 'JOB', actorUserId: accountantId });
-  const message = (bookId: string, recipientId: string, body = 'مرحبا سامر', deliveries: NewAccountantMessage['deliveries'] = [
+  type Deliveries = NewAccountantThreadMessage['recipients'][number]['deliveries'];
+  const PUSHED: Deliveries = [
     { channel: 'APP', status: 'SENT', reason: null, notBefore: null },
     { channel: 'PUSH', status: 'PENDING', reason: null, notBefore: null },
     { channel: 'EMAIL', status: 'SKIPPED', reason: 'HAS_PUSH', notBefore: null },
-  ]): NewAccountantMessage => ({ id: randomUUID(), organizationId: bookId, recipientUserId: recipientId, accountantName: 'Hadi', locale: 'ar', body, missingVars: [], deliveries });
+  ];
+  /** One client book's thread message, to these owners (each with the same channels unless given). */
+  const message = (bookId: string, recipientIds: string[], body = 'مرحبا سامر', deliveries: Deliveries = PUSHED): NewAccountantThreadMessage => ({
+    organizationId: bookId,
+    accountantName: 'Hadi',
+    locale: 'ar',
+    body,
+    recipients: recipientIds.map((recipientUserId) => ({ recipientUserId, deliveries })),
+  });
 
   async function created(store: LedgerStore, accountantId: string, books: string[], over: Partial<NewAccountantMessageSend> = {}, lim: Partial<AccountantMessageSendLimits> = {}) {
     const r = await store.accountantMessages.createSend(newSend(accountantId, books, over), limits(accountantId, lim));
@@ -82,13 +103,20 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
   const ALL = 1000;
   const own = <T extends { id?: string; messageId?: string }>(rows: readonly T[], ids: readonly string[]) => rows.filter((r) => ids.includes((r.messageId ?? r.id)!));
 
-  /** A claimed send, its messages written: one per (book, owner) given. */
+  /**
+   * A claimed send, its messages written: one thread message per book, to the owners given. `rows` is the send's view
+   * (one per book and owner, `messageId` = the book's thread message).
+   */
   async function materialized(store: LedgerStore, accountantId: string, pairs: { bookId: string; id: string }[], cap: number | null = null) {
-    const send = await created(store, accountantId, pairs.map((p) => p.bookId));
+    const send = await created(store, accountantId, [...new Set(pairs.map((p) => p.bookId))]);
     await store.accountantMessages.claimDue({ now: T0, staleBefore: plus(-10 * MIN), limit: ALL });
-    const messages = pairs.map((p) => message(p.bookId, p.id));
-    const result = await store.accountantMessages.materialize({ sendId: send.id, messages, usage: { stamp: stamp(accountantId), cap, organizationIds: [...new Set(pairs.map((p) => p.bookId))] }, at: T0 });
-    return { send, messages, result };
+    const books = [...new Set(pairs.map((p) => p.bookId))];
+    const messages = books.map((bookId) => message(bookId, pairs.filter((p) => p.bookId === bookId).map((p) => p.id)));
+    const result = await store.accountantMessages.materialize({ sendId: send.id, messages, usage: { stamp: stamp(accountantId), cap, organizationIds: books }, at: T0 });
+    const rows = await store.accountantMessages.rowsOf(send.id);
+    /** The thread message one reader's row names. */
+    const of = (recipientUserId: string) => rows.find((r) => r.recipientUserId === recipientUserId)!.messageId;
+    return { send, rows, of, result };
   }
 
   describe(`${name}: accountant message sends`, () => {
@@ -204,18 +232,49 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(again.map((s) => [s.id, s.status])).toEqual([[due.id, 'SENDING']]);
     });
 
-    it('materializes once: usage per client book, messages per owner; a second run writes nothing', async () => {
+    it('MUT-1715: materializes once into the threads: one thread message per client book, deliveries keyed on it, nothing in accountant_messages', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
       const a = await person(store);
       const coOwner = await person(store);
-      const { send, result } = await materialized(store, acc.id, [a, { bookId: a.bookId, id: coOwner.id }]);
-      expect(result).toEqual({ kind: 'materialized', messages: 2, pending: 2 });
-      const counters = await store.usage.countersFor(`user:${acc.id}`, ['2026-12']);
-      expect(counters.find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(1);
-      expect(await store.accountantMessages.materialize({ sendId: send.id, messages: [message(a.bookId, a.id)], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId] }, at: T0 })).toEqual({ kind: 'already' });
-      expect((await store.accountantMessages.rowsOf(send.id)).map((r) => r.recipientUserId).sort()).toEqual([a.id, coOwner.id].sort());
-      expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(1);
+      const b = await person(store);
+      const { send, rows, of, result } = await materialized(store, acc.id, [a, { bookId: a.bookId, id: coOwner.id }, b]);
+      expect(result).toEqual({ kind: 'materialized', messages: 2, pending: 3 });
+      // Usage once per client book, not per owner.
+      expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(2);
+      // Co-owners share their book's thread message; each has their own deliveries and row.
+      expect(rows.map((r) => r.recipientUserId).sort()).toEqual([a.id, coOwner.id, b.id].sort());
+      expect(of(a.id)).toBe(of(coOwner.id));
+      expect(of(a.id)).not.toBe(of(b.id));
+      for (const r of rows) expect(r).toMatchObject({ missingVars: [], readAt: null, deliveries: [{ channel: 'APP', status: 'SENT' }, { channel: 'PUSH', status: 'PENDING' }, { channel: 'EMAIL', status: 'SKIPPED', reason: 'HAS_PUSH' }] });
+      // The thread message: the accountant's, in the pair thread of the book, carrying the send.
+      const written = await store.support.getConversationMessage(of(a.id));
+      expect(written).toMatchObject({ message: { authorKind: 'accountant', authorUserId: acc.id, authorName: 'Hadi', body: 'مرحبا سامر', sendId: send.id, kind: 'message', createdAt: T0 }, thread: { kind: 'accountant', organizationId: a.bookId, counterpartyUserId: acc.id } });
+      // The push names the thread message (no legacy row).
+      const claimed = own(await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: plus(5 * MIN), limit: ALL }), [of(a.id), of(b.id)]);
+      expect(claimed).toHaveLength(3);
+      for (const d of claimed) expect(d.contentId).toBe(d.messageId);
+      expect(claimed.filter((d) => d.organizationId === a.bookId).map((d) => d.threadId)).toEqual([written!.thread.id, written!.thread.id]);
+      // A second run writes nothing.
+      expect(await store.accountantMessages.materialize({ sendId: send.id, messages: [message(a.bookId, [a.id])], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId] }, at: T0 })).toEqual({ kind: 'already' });
+      const inThread = (await store.support.accountantMessagesOf({ organizationIds: [a.bookId], limit: 50, before: null })).filter((r) => r.message.sendId === send.id);
+      expect(inThread).toHaveLength(1);
+      expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(2);
+      expect(await legacy.rowsOf(store, [a.id, coOwner.id, b.id, acc.id])).toBe(0);
+    });
+
+    it('MUT-1715: a second send to the same book writes into the same pair thread', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      const first = await materialized(store, acc.id, [a]);
+      const second = await created(store, acc.id, [a.bookId], { scheduledFor: plus(MIN) }, { cadence: { perDay: 9, perWeek: 9, ...window } });
+      await store.accountantMessages.claimDue({ now: plus(MIN), staleBefore: plus(-10 * MIN), limit: ALL });
+      await store.accountantMessages.materialize({ sendId: second.id, messages: [message(a.bookId, [a.id], 'ثانية')], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId] }, at: plus(MIN) });
+      const [row] = await store.accountantMessages.rowsOf(second.id);
+      const [one, two] = await Promise.all([store.support.getConversationMessage(first.of(a.id)), store.support.getConversationMessage(row!.messageId)]);
+      expect(two!.thread.id).toBe(one!.thread.id);
+      expect(two!.message.body).toBe('ثانية');
     });
 
     it('over the cap at dispatch: nothing is written and the send FAILS (CAPPED); two sends racing at cap - 1 never overshoot', async () => {
@@ -227,12 +286,15 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const s2 = await created(store, acc.id, [books[2]!.bookId], { scheduledFor: plus(1000) });
       await store.accountantMessages.claimDue({ now: plus(1000), staleBefore: plus(-10 * MIN), limit: ALL });
       const results = await Promise.all([s1, s2].map((s, i) =>
-        store.accountantMessages.materialize({ sendId: s.id, messages: [message(books[i + 1]!.bookId, books[i + 1]!.id)], usage: { stamp: stamp(acc.id), cap: 2, organizationIds: [books[i + 1]!.bookId] }, at: plus(1000) }),
+        store.accountantMessages.materialize({ sendId: s.id, messages: [message(books[i + 1]!.bookId, [books[i + 1]!.id])], usage: { stamp: stamp(acc.id), cap: 2, organizationIds: [books[i + 1]!.bookId] }, at: plus(1000) }),
       ));
       expect(results.map((r) => r.kind).sort()).toEqual(['capped', 'materialized']);
       const failed = results[0]!.kind === 'capped' ? s1 : s2;
+      const failedBook = failed === s1 ? books[1]! : books[2]!;
       expect(await store.accountantMessages.getSend(acc.id, failed.id)).toMatchObject({ status: 'FAILED', failedReason: 'CAPPED' });
       expect(await store.accountantMessages.rowsOf(failed.id)).toEqual([]);
+      // A capped send fails as a whole: no thread message, no thread.
+      expect(await store.support.accountantMessagesOf({ organizationIds: [failedBook.bookId], limit: 10, before: null })).toEqual([]);
       expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(2);
     });
 
@@ -248,24 +310,24 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
       const people = await Promise.all([person(store), person(store), person(store)]);
-      const { send, messages } = await materialized(store, acc.id, people);
+      const { send, of } = await materialized(store, acc.id, people);
       const lease = plus(5 * MIN);
-      const ids = messages.map((m) => m.id);
+      const ids = people.map((p) => of(p.id));
       const [x, y] = await Promise.all([
         store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL }),
         store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL }),
       ]);
-      const everything = [...x!, ...y!].map((d) => `${d.messageId}:${d.channel}`);
+      const everything = [...x!, ...y!].map((d) => `${d.messageId}:${d.recipientUserId}:${d.channel}`);
       expect(new Set(everything).size).toBe(everything.length);
       const held = own([...x!, ...y!], ids);
       expect(held).toHaveLength(3);
       expect(own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(6 * MIN), limit: ALL }), ids)).toEqual([]);
-      for (const d of held) expect(d).toMatchObject({ channel: 'PUSH', attempts: 1, sendId: send.id, accountantName: 'Hadi', body: 'مرحبا سامر' });
-      for (const m of messages.slice(0, 2)) expect(await store.accountantMessages.finishDelivery({ messageId: m.id, recipientUserId: m.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(true);
+      for (const d of held) expect(d).toMatchObject({ channel: 'PUSH', attempts: 1, sendId: send.id, accountantName: 'Hadi', body: 'مرحبا سامر', locale: 'ar', fromClient: false });
+      for (const p of people.slice(0, 2)) expect(await store.accountantMessages.finishDelivery({ messageId: of(p.id), recipientUserId: p.id, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(true);
       expect((await store.accountantMessages.getSend(acc.id, send.id))?.status).toBe('SENDING');
       // A stale hold can't finish what a later hold took.
-      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, recipientUserId: messages[2]!.recipientUserId, channel: 'PUSH', leaseUntil: plus(1), status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(false);
-      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, recipientUserId: messages[2]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: plus(MIN) })).toBe(true);
+      expect(await store.accountantMessages.finishDelivery({ messageId: of(people[2]!.id), recipientUserId: people[2]!.id, channel: 'PUSH', leaseUntil: plus(1), status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(false);
+      expect(await store.accountantMessages.finishDelivery({ messageId: of(people[2]!.id), recipientUserId: people[2]!.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: plus(MIN) })).toBe(true);
       expect(await store.accountantMessages.getSend(acc.id, send.id)).toMatchObject({ status: 'SENT', sentAt: plus(MIN) });
     });
 
@@ -276,15 +338,17 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const send = await created(store, acc.id, [a.bookId]);
       await store.accountantMessages.claimDue({ now: T0, staleBefore: plus(-10 * MIN), limit: ALL });
       const morning = plus(10 * 3_600_000);
-      const m = message(a.bookId, a.id, 'x', [
+      const m = message(a.bookId, [a.id], 'x', [
         { channel: 'APP', status: 'SENT', reason: null, notBefore: null },
         { channel: 'EMAIL', status: 'PENDING', reason: 'QUIET_HOURS_DEFERRED', notBefore: morning },
       ]);
       await store.accountantMessages.materialize({ sendId: send.id, messages: [m], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId] }, at: T0 });
-      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(6 * MIN), limit: ALL }), [m.id])).toEqual([]);
-      const first = own(await store.accountantMessages.claimDeliveries({ now: morning, leaseUntil: plus(10 * 3_600_000 + 5 * MIN), limit: ALL }), [m.id]);
+      const [row] = await store.accountantMessages.rowsOf(send.id);
+      const id = row!.messageId;
+      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(6 * MIN), limit: ALL }), [id])).toEqual([]);
+      const first = own(await store.accountantMessages.claimDeliveries({ now: morning, leaseUntil: plus(10 * 3_600_000 + 5 * MIN), limit: ALL }), [id]);
       expect(first.map((d) => [d.channel, d.attempts])).toEqual([['EMAIL', 1]]);
-      const second = own(await store.accountantMessages.claimDeliveries({ now: plus(10 * 3_600_000 + 6 * MIN), leaseUntil: plus(11 * 3_600_000), limit: ALL }), [m.id]);
+      const second = own(await store.accountantMessages.claimDeliveries({ now: plus(10 * 3_600_000 + 6 * MIN), leaseUntil: plus(11 * 3_600_000), limit: ALL }), [id]);
       expect(second.map((d) => [d.channel, d.attempts])).toEqual([['EMAIL', 2]]);
     });
 
@@ -298,11 +362,9 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const held = (notBefore: Date | null, channel: 'PUSH' | 'EMAIL' = 'PUSH', status: 'PENDING' | 'SENT' = 'PENDING') => ({ channel, status, reason: null, notBefore });
       const late = plus(5 * 3_600_000);
       const soon = plus(2 * 3_600_000);
-      // One delivery per channel per message (the table's key): a sent push is the `sent` message below, a held one is `late`.
-      const mine = message(a.bookId, a.id, 'x', [held(late), held(soon, 'EMAIL')]);
-      const sent = message(a.bookId, a.id, 'z', [held(plus(-MIN), 'PUSH', 'SENT')]);
-      const other = message(b.bookId, b.id, 'w', [held(soon)]);
-      await store.accountantMessages.materialize({ sendId: send.id, messages: [mine, sent, other], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId, b.bookId] }, at: T0 });
+      const mine = message(a.bookId, [a.id], 'x', [held(late), held(soon, 'EMAIL')]);
+      const other = message(b.bookId, [b.id], 'w', [held(soon)]);
+      await store.accountantMessages.materialize({ sendId: send.id, messages: [mine, other], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId, b.bookId] }, at: T0 });
       const window = { from: plus(MIN), to: plus(24 * 3_600_000) };
       expect(await store.accountantMessages.pendingPushTimes(a.id, window)).toEqual([late]);
       expect(await store.accountantMessages.pendingPushTimes(b.id, window)).toEqual([soon]);
@@ -311,72 +373,100 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(await store.accountantMessages.pendingPushTimes(a.id, { from: plus(MIN), to: plus(3_600_000) })).toEqual([]);
     });
 
-    it('retry: only that client\'s FAILED rows, never a suppressed one; others untouched', async () => {
+    it('retry: only that client book\'s FAILED rows, never a suppressed one; others untouched; no accountant_messages row', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
       const a = await person(store);
       const b = await person(store);
-      const { send, messages } = await materialized(store, acc.id, [a, b]);
+      const { send, of } = await materialized(store, acc.id, [a, b]);
       const lease = plus(5 * MIN);
       await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL });
-      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, recipientUserId: messages[0]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: T0 });
-      await store.accountantMessages.finishDelivery({ messageId: messages[1]!.id, recipientUserId: messages[1]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'SUPPRESSED', providerRef: null, at: T0 });
-      expect(await store.accountantMessages.retry({ accountantUserId: b.id, sendId: send.id, messageId: messages[0]!.id, notBefore: null, at: T0 })).toBe('not_found');
-      expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: messages[1]!.id, notBefore: null, at: T0 })).toBe('nothing_to_retry');
-      expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: messages[0]!.id, notBefore: null, at: plus(MIN) })).toBe('retried');
+      await store.accountantMessages.finishDelivery({ messageId: of(a.id), recipientUserId: a.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: T0 });
+      await store.accountantMessages.finishDelivery({ messageId: of(b.id), recipientUserId: b.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'SUPPRESSED', providerRef: null, at: T0 });
+      expect(await store.accountantMessages.getSend(acc.id, send.id)).toMatchObject({ status: 'SENT' });
+      expect(await store.accountantMessages.retry({ accountantUserId: b.id, sendId: send.id, messageId: of(a.id), notBefore: null, at: T0 })).toBe('not_found');
+      expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: randomUUID(), messageId: of(a.id), notBefore: null, at: T0 })).toBe('not_found');
+      expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: of(b.id), notBefore: null, at: T0 })).toBe('nothing_to_retry');
+      expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: of(a.id), notBefore: null, at: plus(MIN) })).toBe('retried');
+      expect(await store.accountantMessages.getSend(acc.id, send.id)).toMatchObject({ status: 'SENDING' });
       const rows = await store.accountantMessages.rowsOf(send.id);
-      const push = (id: string) => rows.find((r) => r.messageId === id)!.deliveries.find((d) => d.channel === 'PUSH');
-      expect(push(messages[0]!.id)).toMatchObject({ status: 'PENDING', attempts: 0 });
-      expect(push(messages[1]!.id)).toMatchObject({ status: 'FAILED', reason: 'SUPPRESSED' });
-      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(2 * MIN), leaseUntil: plus(7 * MIN), limit: ALL }), messages.map((m) => m.id)).map((d) => d.messageId)).toEqual([messages[0]!.id]);
+      const push = (id: string) => rows.find((r) => r.recipientUserId === id)!.deliveries.find((d) => d.channel === 'PUSH');
+      expect(push(a.id)).toMatchObject({ status: 'PENDING', attempts: 0 });
+      expect(push(b.id)).toMatchObject({ status: 'FAILED', reason: 'SUPPRESSED' });
+      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(2 * MIN), leaseUntil: plus(7 * MIN), limit: ALL }), [of(a.id), of(b.id)]).map((d) => d.messageId)).toEqual([of(a.id)]);
+      expect(await legacy.rowsOf(store, [a.id, b.id])).toBe(0);
+    });
+
+    it('the send view reads each owner\'s thread read: read once their read reaches the message', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      const coOwner = await person(store);
+      const { send, of } = await materialized(store, acc.id, [a, { bookId: a.bookId, id: coOwner.id }]);
+      const thread = (await store.support.getConversationMessage(of(a.id)))!.thread;
+      await store.support.markRead({ threadId: thread.id, userId: a.id, at: plus(-MIN) });
+      expect((await store.accountantMessages.rowsOf(send.id)).find((r) => r.recipientUserId === a.id)!.readAt).toBeNull();
+      await store.support.markRead({ threadId: thread.id, userId: a.id, at: plus(MIN) });
+      const rows = await store.accountantMessages.rowsOf(send.id);
+      expect(rows.find((r) => r.recipientUserId === a.id)!.readAt).toEqual(plus(MIN));
+      expect(rows.find((r) => r.recipientUserId === coOwner.id)!.readAt).toBeNull();
     });
   });
 
-  describe(`${name}: tests to oneself (MUT-1189)`, () => {
-    it('writes a message with no send behind it, for the accountant to read; 20 a day, counted apart; never claimed twice', async () => {
+  describe(`${name}: before S5a (MUT-1715, read only; MUT-1997 removes)`, () => {
+    it('a delivery still PENDING from an old per-owner row sends that row\'s text; its old id maps to its thread message; finishing it closes the send', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      // The send and its thread message as S1's write-through left them, then the reader's old row with its deliveries.
+      const { send, of } = await materialized(store, acc.id, [a], null);
+      const legacyId = randomUUID();
+      const reader = await person(store);
+      await legacy.seed(store, { id: legacyId, sendId: send.id, organizationId: a.bookId, recipientUserId: reader.id, accountantUserId: acc.id, accountantName: 'Hadi', locale: 'en', body: 'Hello Samer', threadMessageId: of(a.id), deliveries: [{ channel: 'EMAIL', status: 'PENDING', reason: null, notBefore: null }], at: T0 });
+      const lease = plus(5 * MIN);
+      const claimed = own(await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL }), [of(a.id)]).filter((d) => d.recipientUserId === reader.id);
+      expect(claimed).toMatchObject([{ messageId: of(a.id), contentId: legacyId, channel: 'EMAIL', body: 'Hello Samer', locale: 'en', sendId: send.id }]);
+      expect(await store.accountantMessages.threadMessageIdOf(reader.id, legacyId)).toBe(of(a.id));
+      expect(await store.accountantMessages.threadMessageIdOf(a.id, legacyId)).toBeNull();
+      // Finishing the other reader's push too leaves nothing PENDING: the send is SENT (found through the thread message).
+      await store.accountantMessages.finishDelivery({ messageId: of(a.id), recipientUserId: a.id, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) });
+      expect((await store.accountantMessages.getSend(acc.id, send.id))?.status).toBe('SENDING');
+      await store.accountantMessages.finishDelivery({ messageId: of(a.id), recipientUserId: reader.id, channel: 'EMAIL', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) });
+      expect((await store.accountantMessages.getSend(acc.id, send.id))?.status).toBe('SENT');
+    });
+  });
+
+  describe(`${name}: tests to oneself (MUT-1189, MUT-1715)`, () => {
+    it('records a usage event only, on no meter; 20 a day counted from those events; another accountant\'s are not these', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
       const other = await person(store, 'Other');
       const day = { dayFrom: window.dayFrom, dayTo: window.dayTo };
-      const write = (m: NewAccountantMessage, dailyTests = 2, k = 0) => store.accountantMessages.createTest({ accountantUserId: acc.id, message: m, dailyTests, dayFrom: new Date(day.dayFrom.getTime() + k * DAY), dayTo: new Date(day.dayTo.getTime() + k * DAY), at: plus(k * DAY) });
-      const first = { ...message(other.bookId, acc.id, 'test one'), deliveries: [{ channel: 'APP' as const, status: 'SENT' as const, reason: null, notBefore: null }, { channel: 'EMAIL' as const, status: 'PENDING' as const, reason: null, notBefore: null }] };
-      expect(await write(first)).toEqual({ kind: 'created' });
-      expect(await write(message(other.bookId, acc.id, 'test two'))).toEqual({ kind: 'created' });
-      expect(await write(message(other.bookId, acc.id, 'test three'))).toEqual({ kind: 'daily_cap', testsToday: 2 });
-      // The next day counts afresh; another accountant's tests are not these.
-      expect(await write(message(other.bookId, acc.id, 'test four'), 2, 1)).toEqual({ kind: 'created' });
-      // The accountant reads it; the client whose book it was filled for does not.
-      const mine = await store.accountantMessages.listReceived({ recipientUserId: acc.id, limit: 10, before: null });
-      expect(mine.map((m) => m.body).sort()).toEqual(['test four', 'test one', 'test two']);
-      expect(await store.accountantMessages.listReceived({ recipientUserId: other.id, limit: 10, before: null })).toEqual([]);
-      // No usage, no send.
+      const record = (accountantId: string, dailyTests = 2, k = 0) =>
+        store.accountantMessages.recordTest({
+          accountantUserId: accountantId,
+          event: usageEvent(stamp(accountantId), { kind: 'ACCOUNTANT_MESSAGE_TEST', detail: null, entityKey: randomUUID(), organizationId: other.bookId }, plus(k * DAY)),
+          dailyTests,
+          dayFrom: new Date(day.dayFrom.getTime() + k * DAY),
+          dayTo: new Date(day.dayTo.getTime() + k * DAY),
+        });
+      expect(await record(acc.id)).toEqual({ kind: 'created' });
+      expect(await record(acc.id)).toEqual({ kind: 'created' });
+      expect(await record(acc.id)).toEqual({ kind: 'daily_cap', testsToday: 2 });
+      expect(await record(other.id)).toEqual({ kind: 'created' });
+      // The next day counts afresh.
+      expect(await record(acc.id, 2, 1)).toEqual({ kind: 'created' });
+      // No meter moves, no send, no message anywhere.
+      expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).filter((c) => c.count > 0)).toEqual([]);
       expect(await store.accountantMessages.pendingOf(acc.id, { monthFrom: limits(acc.id).monthFrom, monthTo: limits(acc.id).monthTo, ...day })).toEqual({ scheduledThisMonth: 0, sendsToday: 0 });
-      // Its PENDING email is claimed once.
-      const claimed = own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(11 * MIN), limit: ALL }), [first.id]);
-      expect(claimed).toMatchObject([{ messageId: first.id, channel: 'EMAIL', sendId: null, accountantUserId: acc.id, recipientUserId: acc.id }]);
-      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(2 * MIN), leaseUntil: plus(12 * MIN), limit: ALL }), [first.id])).toEqual([]);
+      expect(await store.support.accountantMessagesOf({ organizationIds: [other.bookId], limit: 10, before: null })).toEqual([]);
+      expect(await legacy.rowsOf(store, [acc.id, other.id])).toBe(0);
+      const kinds = (await store.usage.byProfile(`user:${acc.id}`, ['2026-12'])).filter((r) => r.kind === 'ACCOUNTANT_MESSAGE_TEST');
+      expect(kinds.reduce((n, r) => n + r.events, 0)).toBe(3);
     });
   });
 
-  describe(`${name}: what the client reads`, () => {
-    it('only one\'s own messages, newest first, with an unread count; reading marks it once', async () => {
-      const store = await makeStore();
-      const acc = await person(store, 'Hadi');
-      const a = await person(store);
-      const b = await person(store);
-      const { messages } = await materialized(store, acc.id, [a, b]);
-      const mine = await store.accountantMessages.listReceived({ recipientUserId: a.id, limit: 10, before: null });
-      expect(mine).toEqual([{ id: messages[0]!.id, accountantUserId: acc.id, accountantName: 'Hadi', organizationId: a.bookId, body: 'مرحبا سامر', createdAt: T0, readAt: null }]);
-      expect(await store.accountantMessages.getReceived(a.id, messages[1]!.id)).toBeNull();
-      expect(await store.accountantMessages.markRead({ recipientUserId: a.id, id: messages[1]!.id, at: T0 })).toBe(false);
-      expect(await store.accountantMessages.unreadCount(a.id)).toBe(1);
-      expect(await store.accountantMessages.markRead({ recipientUserId: a.id, id: messages[0]!.id, at: plus(MIN) })).toBe(true);
-      expect(await store.accountantMessages.markRead({ recipientUserId: a.id, id: messages[0]!.id, at: plus(2 * MIN) })).toBe(true);
-      expect((await store.accountantMessages.getReceived(a.id, messages[0]!.id))?.readAt).toEqual(plus(MIN));
-      expect(await store.accountantMessages.unreadCount(a.id)).toBe(0);
-      expect(await store.accountantMessages.unreadCount(b.id)).toBe(1);
-    });
-
+  describe(`${name}: mutes and the prune`, () => {
     it('mutes are per (client, accountant) and idempotent', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
@@ -391,14 +481,14 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(await store.accountantMessages.listMutes(a.id)).toEqual([]);
     });
 
-    it('prunes old sends and finished deliveries; the messages stay with their readers', async () => {
+    it('prunes old sends and finished deliveries; the thread messages stay with their readers', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
       const a = await person(store);
-      const { send, messages } = await materialized(store, acc.id, [a]);
+      const { send, of } = await materialized(store, acc.id, [a]);
       const lease = plus(5 * MIN);
       await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL });
-      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, recipientUserId: messages[0]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: T0 });
+      await store.accountantMessages.finishDelivery({ messageId: of(a.id), recipientUserId: a.id, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: T0 });
       // prune is global: on a database shared with other contracts it may take their old rows, so only this send's survival is asserted.
       await store.accountantMessages.prune(T0);
       expect(await store.accountantMessages.getSend(acc.id, send.id)).not.toBeNull();
@@ -406,7 +496,7 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(pruned.sends).toBeGreaterThanOrEqual(1);
       expect(pruned.deliveries).toBeGreaterThanOrEqual(3);
       expect(await store.accountantMessages.getSend(acc.id, send.id)).toBeNull();
-      expect((await store.accountantMessages.getReceived(a.id, messages[0]!.id))?.body).toBe('مرحبا سامر');
+      expect((await store.support.getConversationMessage(of(a.id)))?.message.body).toBe('مرحبا سامر');
     });
   });
 }

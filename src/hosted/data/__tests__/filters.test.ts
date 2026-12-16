@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseGlance, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer } from '../filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseDeskSearch, parseGlance, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer } from '../filters';
 
 const R = 'b1111111-1111-4111-8111-111111111111';
 
@@ -236,5 +236,26 @@ describe('MUT-1415: Received › To clear', () => {
     expect(parsePaymentsPage({ toClear: true })).toEqual({ toClear: true });
     expect(parsePaymentsPage({ toClear: 1 })).toEqual({ toClear: true });
     expect(parsePaymentsPage({ toClear: 'no' })).toEqual({});
+  });
+});
+
+describe('MUT-2002: the invites and request keys', () => {
+  it('keeps the Invites tab, the row a mail link names, and the send drawer on the desk', () => {
+    const id = 'a1111111-1111-4111-8111-111111111111';
+    expect(parseDeskSearch({ view: 'invites', invite: id, inviteClient: 'true' })).toEqual({ view: 'invites', invite: id, inviteClient: true });
+  });
+
+  it('names a row only on the Invites tab, and only by a real id', () => {
+    expect(parseDeskSearch({ invite: 'a1111111-1111-4111-8111-111111111111' })).toEqual({});
+    expect(parseDeskSearch({ view: 'invites', invite: 'not-an-id' })).toEqual({ view: 'invites' });
+  });
+
+  it('carries a request through the desk and as a shell key, so any page keeps it', () => {
+    const id = 'f1111111-1111-4111-8111-111111111111';
+    expect(parseDeskSearch({ request: id })).toEqual({ request: id });
+    expect(parseProfileDrawer({ request: id })).toEqual({ request: id });
+    expect(pickShellOverlay({ request: id, currency: 'ILS' })).toEqual({ request: id });
+    expect(omitShellOverlay({ request: id, currency: 'ILS' })).toEqual({ currency: 'ILS' });
+    expect(parseProfileDrawer({ request: 'x' })).toEqual({});
   });
 });

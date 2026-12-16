@@ -297,3 +297,94 @@ describe('MUT-1421: a bill\'s own document never clears Needs receipt', () => {
     expect(await needs()).not.toContain(expenseId);
   });
 });
+
+describe('MUT-2029: expense and bill backing on a business profile', () => {
+  type ReceiptRow = { expenseId: string | null; billId?: string | null; documentKind?: string | null; filingStatus: string };
+  const receiptsOf = (store: MemoryLedgerStore) => (store as unknown as { expReceipts: Map<string, ReceiptRow> }).expReceipts;
+  const kindOn = async (store: MemoryLedgerStore, expenseId: string, kind: string) => {
+    for (const r of receiptsOf(store).values()) if (r.expenseId === expenseId) r.documentKind = kind;
+  };
+
+  it('an expense lists its documents; a tax invoice makes its VAT deductible, a receipt proves it; Needs receipt agrees', async () => {
+    const { app, store, as, attach, needs, directExpense } = await setup();
+    const id = await directExpense('Printer ink');
+    expect((await read(await app.request(`/v1/expenses/${id}`, { headers: as }))).backing).toEqual({ state: 'PAID', documents: [], proof: false, vatDeductible: false, awaiting: 'NEEDS_RECEIPT' });
+    expect((await attach(id)).status).toBe(200);
+    await kindOn(store, id, 'TAX_INVOICE');
+    const taxOnly = (await read(await app.request('/v1/expenses', { headers: as }))).items.find((e: Loose) => e.id === id);
+    // Recommended answer (pending Basel): a tax invoice alone is not proof of payment, so it stays on Needs receipt.
+    expect(taxOnly.backing).toMatchObject({ proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT', documents: [{ kind: 'TAX_INVOICE' }] });
+    expect(await needs()).toContain(id);
+    await kindOn(store, id, 'TAX_INVOICE_RECEIPT');
+    expect((await read(await app.request(`/v1/expenses/${id}`, { headers: as }))).backing).toMatchObject({ proof: true, vatDeductible: true, awaiting: null });
+    expect(await needs()).not.toContain(id);
+  });
+
+  it('a bill reads To pay, then Partly paid, then Paid', async () => {
+    const { app, as, addBill, pay } = await setup();
+    const bill = (await addBill()).body;
+    expect((await read(await app.request(`/v1/bills/${bill.id}`, { headers: as }))).backing).toEqual({ state: 'TO_PAY', documents: [], vatDeductible: false });
+    await pay(bill.id, '100.00');
+    expect((await read(await app.request('/v1/bills', { headers: as }))).items[0].backing.state).toBe('PARTLY_PAID');
+    await pay(bill.id, '485.00');
+    expect((await read(await app.request(`/v1/bills/${bill.id}`, { headers: as }))).backing.state).toBe('PAID');
+  });
+
+  it('the VAT summary splits input VAT by tax invoice, adding up to the input figure', async () => {
+    const { app, store, as, attach } = await setup();
+    const add = async (title: string) => (await read(await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '117.00', currency: 'ILS', title, vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 } }, { ...as, ...idem() })))).id as string;
+    const withInvoice = await add('Hosting');
+    await add('Snacks');
+    await attach(withInvoice);
+    await kindOn(store, withInvoice, 'TAX_INVOICE');
+    const summary = await read(await app.request('/v1/summaries/vat?from=2026-11-01&to=2026-11-30', { headers: as }));
+    expect(summary.currencies[0]).toMatchObject({ inputVat: '34.00', inputVatWithTaxInvoice: '17.00', inputVatWithoutTaxInvoice: '17.00' });
+    const rows = await read(await app.request('/v1/summaries/vat/rows?from=2026-11-01&to=2026-11-30&currency=ILS&side=input', { headers: as }));
+    expect(rows.items.filter((r: Loose) => r.taxInvoice).map((r: Loose) => r.id)).toEqual([withInvoice]);
+  });
+
+  it('To review: a scan read as a bill is offered as To pay on a business profile, never on a personal one', async () => {
+    const { app, store, as, on, personal, libraryReceipt } = await setup();
+    const id = await libraryReceipt();
+    (receiptsOf(store).get(id) as ReceiptRow).documentKind = 'BILL';
+    expect((await read(await app.request(`/v1/receipts/${id}`, { headers: as }))).suggest).toBe('BILL');
+    expect((await read(await app.request('/v1/receipts?filingStatus=TO_REVIEW', { headers: as }))).items.find((r: Loose) => r.id === id).suggest).toBe('BILL');
+    (receiptsOf(store).get(id) as ReceiptRow).documentKind = 'RECEIPT';
+    expect((await read(await app.request(`/v1/receipts/${id}`, { headers: as }))).suggest).toBeNull();
+    const mine = await read(await app.request('/v1/receipts', { headers: on(personal) }));
+    expect(JSON.stringify(mine)).not.toContain('"suggest"');
+  });
+
+  it('a personal profile carries no backing on its expenses', async () => {
+    const { app, on, personal } = await setup();
+    const r = await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '42.00', currency: 'ILS', title: 'Bread' }, { ...on(personal), ...idem() }));
+    const id = (await read(r)).id;
+    for (const path of ['/v1/expenses', `/v1/expenses/${id}`, `/v1/entries?profileId=${personal}`]) expect(JSON.stringify(await read(await app.request(path, { headers: on(personal) }))), path).not.toContain('"backing"');
+  });
+});
+
+describe('MUT-2069: a paid bill lists once under receipt=with, as Paid, with its tax invoice', () => {
+  type ReceiptRow = { documentKind?: string | null };
+  const receiptsOf = (store: MemoryLedgerStore) => (store as unknown as { expReceipts: Map<string, ReceiptRow> }).expReceipts;
+
+  it('its bill payment expense reads the bill’s documents and deductible VAT; Needs receipt still asks for proof (ADR-620)', async () => {
+    const { app, store, as, addBill, pay, needs, libraryReceipt, directExpense } = await setup();
+    const scan = await libraryReceipt();
+    (receiptsOf(store).get(scan) as ReceiptRow).documentKind = 'TAX_INVOICE';
+    const bill = (await addBill({ receiptId: scan })).body;
+    const bare = await directExpense('Coffee');
+    const rows = async () => (await read(await app.request('/v1/expenses?receipt=with', { headers: as }))).items as Loose[];
+    // To pay: no expense yet, so nothing under receipt=with.
+    expect(await rows()).toEqual([]);
+    const paid = await pay(bill.id, '585.00');
+    const expenseId = paid.body.allocations[0].postedExpenseId as string;
+    const listed = await rows();
+    expect(listed.map((e) => e.id)).toEqual([expenseId]);
+    expect(listed[0].backing).toEqual({ state: 'PAID', documents: [{ receiptId: scan, kind: 'TAX_INVOICE' }], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' });
+    expect((await read(await app.request(`/v1/bills/${bill.id}`, { headers: as }))).backing.state).toBe('PAID');
+    expect(await needs()).toContain(expenseId);
+    expect(await read(await app.request('/v1/expenses?receipt=with&count=only', { headers: as }))).toMatchObject({ count: 1 });
+    // Without the filter every expense still lists.
+    expect((await read(await app.request('/v1/expenses', { headers: as }))).items.map((e: Loose) => e.id).sort()).toEqual([expenseId, bare].sort());
+  });
+});

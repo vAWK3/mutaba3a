@@ -27,6 +27,15 @@ export function todayLocalISO(now: Date = new Date()): string {
 /** A calendar date as the portal shows it (one helper for the portal and the shared date input, src/lib/dates.ts). */
 export { formatDay } from '../../lib/dates';
 
+/**
+ * MUT-1975: a calendar date as its day and month name ("13 January"; «13 كانون الثاني» through getLocale, ADR-253), for
+ * a quote's "Until …". The day as written, never moved by a zone.
+ */
+export function formatDayMonth(value: string | null | undefined, language: Language): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return MISSING;
+  return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+}
+
 /** An instant as a day in the viewer's local time zone (Basel, 2026-11-29: never the profile's zone). */
 export function formatInstant(value: string | null | undefined, language: Language): string {
   if (!value) return MISSING;

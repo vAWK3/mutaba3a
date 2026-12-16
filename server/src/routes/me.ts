@@ -1,4 +1,6 @@
+import { hasUnreadNotifications } from '../notifications/index.js';
 import { agentAccessOf } from '../features.js';
+import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
 import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
 import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
@@ -216,7 +218,7 @@ export async function buildMe(
   chequesOn = false,
   /** MUT-1615 (DOCUMENT_LOOK_V2): `document_look` in features: the picker with a live PDF preview. */
   documentLookOn = false,
-  /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): `accountant_threads` in features, `accountantUnread`, and the unread count from the threads. */
+  /** MUT-1711 (ADR-508), MUT-1715: on with accountant messages: `accountant_threads` in features, `accountantUnread`, and the unread count from the threads. */
   accountantThreadsOn = false,
   /** MUT-1548 (ACCOUNTANT_OFFICE, ADR-512): `office` in Me, `accountantOffice` on each profile, and the desk lists the office's clients. */
   accountantOfficeOn = false,
@@ -240,6 +242,14 @@ export async function buildMe(
   oneBusinessIdentityOn = false,
   /** MUT-1988 (SECTION_TOOLS, ADR-562): `section_tools` in features. */
   sectionToolsOn = false,
+  /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in features. */
+  businessTermsOn = false,
+  /** MUT-2001 (ACCOUNTANT_REQUESTS, ADR-626): `accountant_requests` in features. */
+  accountantRequestsOn = false,
+  /** MUT-1975 (QUOTES, ADR-627): `quotes` in features: the clients offer the quote and its convert. */
+  quotesOn = false,
+  /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in features. */
+  businessHomeOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -279,12 +289,14 @@ export async function buildMe(
   const coverageByCreator = new Map(await Promise.all(creatorsToCheck.map(async (id) => [id, await coverageEndingOf(store, id, planAt)] as const)));
   // MUT-959: the owners' `team_access`, one read per owner whose flag matters (firm.ts `teamFeaturesOn`).
   const teamOrganizations = new Map((await withOwnerTeamAccess(store, loaded.map(({ organization }) => organization))).map((o) => [o.id, o]));
+  // MUT-2028: the VAT choice each profile's Owed opens on (null = not asked), two reads for every profile.
+  const owedVatDefaults = await owedVatDefaultsOf(store, loaded.map(({ organization }) => organization), (billingAt ?? new Date()).toISOString().slice(0, 10));
   const profiles = loaded.map(({ organization: row, membership, malafatConnected }) => {
     const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap),
+      ...withOwedVatDefault(hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap), owedVatDefaults.get(organization.id)),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
@@ -312,9 +324,9 @@ export async function buildMe(
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
-    // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
-    // MUT-1711: from the threads while ACCOUNTANT_THREADS is on (one grouped count), with the per-profile counts.
-    accountantThreadsOn ? unreadFromThreads(store, user.id) : store.accountantMessages.unreadCount(user.id).then((total) => ({ total, byProfile: null })),
+    // MUT-981: unread messages from the person's accountants; none while the feature is off.
+    // MUT-1711, MUT-1715: from the threads only (one grouped count), with the per-profile counts.
+    accountantThreadsOn ? unreadFromThreads(store, user.id) : { total: 0, byProfile: null },
     // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
     store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
@@ -354,6 +366,8 @@ export async function buildMe(
   if (supportOn && !features.includes('support')) features.push('support');
   // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
   const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
+  // MUT-2083 (ADR-631): the bell's dot; present (true or false) only while BUSINESS_HOME is on. No query at all while it is off.
+  const notificationsUnread = businessHomeOn ? await hasUnreadNotifications({ store, userId: user.id, userEmail: user.email, now: billingAt ?? new Date(), accountantRequests: accountantRequestsOn }) : null;
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
@@ -375,6 +389,13 @@ export async function buildMe(
   // MUT-1853 (ADR-541): tax details required, for everyone at once (after the phone build that reads it is live).
   if (taxDetailsRequiredOn && !features.includes('tax_details_required')) features.push('tax_details_required');
   if (sectionToolsOn && !features.includes('section_tools')) features.push('section_tools');
+  if (businessTermsOn && !features.includes('business_terms')) features.push('business_terms');
+  // MUT-2001 (ADR-626): accountant client requests, for everyone at once.
+  if (accountantRequestsOn && !features.includes('accountant_requests')) features.push('accountant_requests');
+  // MUT-1975 (ADR-627): quotes, for everyone at once (after the phone build that knows them is in the stores).
+  if (quotesOn && !features.includes('quotes')) features.push('quotes');
+  // MUT-2043 (ADR-630): the phone's business Home, for everyone at once.
+  if (businessHomeOn && !features.includes('business_home')) features.push('business_home');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
@@ -438,11 +459,13 @@ export async function buildMe(
     ...(agentView ? { agentAccess: agentView } : {}),
     // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
     ...(supportUnread !== null ? { supportUnread } : {}),
+    // MUT-2083 (ADR-631): something new in the bell (messages, inquiries, requests, reminders); only with BUSINESS_HOME, never in a delegated Me (delegatedMe keeps only user, profiles and limits).
+    ...(notificationsUnread !== null ? { notificationsUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
     ...(unreadAccountantMessages.total > 0 ? { unreadAccountantMessages: unreadAccountantMessages.total } : {}),
-    // MUT-1711: per profile, the accountants' messages the person has not read; present only while ACCOUNTANT_THREADS is on.
+    // MUT-1711: per profile, the accountants' messages the person has not read; present only while accountant messages are on.
     ...(unreadAccountantMessages.byProfile ? { accountantUnread: unreadAccountantMessages.byProfile } : {}),
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
@@ -462,7 +485,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 export const buildMeFor = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'));
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
 function agentAccessView(on: boolean): { on: boolean } | null {
@@ -559,4 +582,9 @@ export async function twoFactorStateOf(store: LedgerStore, userId: string, issui
   // With the issuing gate off (TWO_FACTOR_ISSUING_GATE_ENABLED), nothing requires it, so it can always be turned off.
   const [state, recoveryCodesLeft, requiredForIssuing] = await Promise.all([store.twoFactor.get(userId), store.twoFactor.recoveryCodesLeft(userId), issuingGate ? store.twoFactor.ownsIssuingProfile(userId) : false]);
   return { enabled: state !== null, method: state?.method ?? null, recoveryCodesLeft: state ? recoveryCodesLeft : 0, requiredForIssuing };
+}
+
+/** MUT-2028: `income.owedVatDefault` and `income.owedVatRateBasisPoints` on a /v1/me profile. */
+function withOwedVatDefault<P extends { income: object }>(profile: P, vat: { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null } | undefined): P {
+  return { ...profile, income: { ...profile.income, owedVatDefault: vat?.owedVatDefault ?? null, owedVatRateBasisPoints: vat?.owedVatRateBasisPoints ?? null } };
 }

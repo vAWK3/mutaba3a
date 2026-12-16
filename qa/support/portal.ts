@@ -45,6 +45,8 @@ export interface StubProfile {
   type: 'BUSINESS' | 'PERSONAL' | null;
   owned: boolean;
   writerOfRecord: 'MALAFAT' | null;
+  /** MUT-2028: `income.owedVatDefault` (null = the profile charges no VAT, the choice is hidden) and the rate it splits at. */
+  owedVat?: { owedVatDefault: boolean | null; owedVatRateBasisPoints: number | null };
   /** MUT-300, MUT-960: a team (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
   /** MUT-1551: the profile is an accountant office (`accountantOffice` on the profile). */
@@ -121,7 +123,7 @@ export function hostedProfile(p: StubProfile) {
       ? { received: false, owed: false, customer: 'optional', owedNeedsMatter: false }
       : fed
         ? { received: (p.moneyRole ?? 'SUBMITTER') !== 'SUBMITTER', owed: p.moneyRole === 'PARTNER', customer: 'linked-or-none', owedNeedsMatter: true }
-        : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false },
+        : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false, ...(p.owedVat ?? {}) },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,
@@ -284,6 +286,8 @@ export async function openSignedInPortal(
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     // MUT-794: Home reads needs-receipt as {groups, needsInvoice}; the empty list below crashed it (a spec landing on Home); unstubbed is a 404.
     if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
+    // MUT-1575: the owner's Business details row reads the issuing setup ({missing: []}); unstubbed it is a 404, as on a server with issuing off (the page-shaped fallback below crashed it).
+    if (method === 'GET' && pathname === '/v1/issuing/setup') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });

@@ -198,14 +198,23 @@ async function taxIdentityOpenOf(taxIdentities: Pick<LedgerStore['taxIdentities'
   return taxIdentityStateOf(state) !== 'ANSWERED';
 }
 
-/** MUT-1903 (R15): where the employees and their accepted years are read (beneath the guard; the route checked access). */
+/**
+ * MUT-1903 (R15) and MUT-1575 (R16): where payroll's rows are read (beneath the guard; the route checked access). `form101`
+ * is null while FORM_101 is off: R15 stays dark, R16 (PAYROLL on) still runs.
+ */
 export interface Form101Source {
-  payroll: Pick<LedgerStore['payroll'], 'listEmployees'>;
-  form101: Pick<LedgerStore['form101'], 'acceptedYears'>;
+  payroll: Pick<LedgerStore['payroll'], 'listEmployees' | 'salariesWithoutPayslip'>;
+  form101: Pick<LedgerStore['form101'], 'acceptedYears'> | null;
+}
+
+async function salaryNoPayslipFor(source: Form101Source | null, organization: Organization, today: IsoDate): Promise<ReadonlySet<string>> {
+  if (!source || !isBusinessProfile(organization)) return new Set();
+  const rows = await source.payroll.salariesWithoutPayslip(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today });
+  return new Set(rows.map((r) => r.id));
 }
 
 async function form101MissingFor(source: Form101Source | null, organization: Organization, today: IsoDate) {
-  if (!source || !isBusinessProfile(organization)) return [];
+  if (!source?.form101 || !isBusinessProfile(organization)) return [];
   const [employees, accepted] = await Promise.all([source.payroll.listEmployees(organization.id), source.form101.acceptedYears(organization.id)]);
   return form101MissingOf(employees, accepted, today);
 }
@@ -225,7 +234,7 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the widest window (MUT-1654).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
-  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today) };
+  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today) };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

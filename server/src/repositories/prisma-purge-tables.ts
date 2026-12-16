@@ -52,6 +52,8 @@ export const PURGE_PROFILE_TABLES = [
   'statement_links',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
   'walk_in_customers',
+  // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
+  'customer_reminders',
   'customers',
   'vat_rates',
   'receivables',
@@ -166,6 +168,7 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issued_document_copies: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_deliveries: 'kept 7 years from each document\'s date: the delivery state of a copy MTB3A emailed (MUT-1435, MUT-644)',
   issued_document_cancellations: 'kept 7 years from each document\'s date: a payment request\'s cancellation, INSERT-only (MUT-662, MUT-644)',
+  quote_conversions: 'kept 7 years from each document\'s date: what a document issued from a quote covers of it, INSERT-only (MUT-1975, MUT-644)',
   issued_document_clearances: 'kept 7 years from each document\'s date: the tax authority\'s clearance of it (Israel: the allocation number), INSERT-only (MUT-924, MUT-644)',
   issued_document_notes: 'kept 7 years from each document\'s date: internal notes on it, never printed or sent; deleted with it (MUT-1599, MUT-644)',
   issued_cancellation_counters: 'kept 7 years, until its last document goes: numbering of the retained cancellations (MUT-662, MUT-644)',
@@ -191,6 +194,7 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
   ['issued_document_deliveries', 'documentId'],
   ['issued_document_originals', 'documentId'],
   ['issued_document_cancellations', 'documentId'],
+  ['quote_conversions', 'documentId'],
   ['issued_document_notes', 'documentId'],
   ['issued_document_clearances', 'documentId'],
   ['issued_documents', 'id'],
@@ -239,6 +243,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_message_deliveries.recipientUserId': 'delete',
   'accountant_message_mutes.recipientUserId': 'delete',
   'accountant_message_mutes.accountantUserId': 'delete',
+  // MUT-2001 (ADR-626): the requests an accountant sent go with them (also ON DELETE CASCADE); requests sent to the person
+  // stay with their accountant without the person: their id (SET NULL), address and note are cleared.
+  'accountant_client_requests.accountantUserId': 'delete',
+  'accountant_client_requests.targetUserId': 'anonymize',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
   // MUT-1060: who ran a books check, applied or dismissed a finding: the rows stay with their profile, naming no one (SET NULL).
@@ -264,6 +272,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_threads.counterpartyUserId': 'anonymize',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
+  // MUT-2083 (ADR-631): the bell's reminder events and request read receipts (also ON DELETE CASCADE).
+  'notification_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).
@@ -373,6 +383,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'profile_tax_identities.answeredByUserId',
   // MUT-1599: who wrote an internal note on an issued document; a plain id (the note stays, without its author).
   'issued_document_notes.createdByUserId',
+  // MUT-2043: who last reminded a customer to pay; a plain id (the date stays, without who).
+  'customer_reminders.remindedByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-1443: who recorded a cheque; a plain id.

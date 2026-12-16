@@ -335,10 +335,34 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.158.0': 'ab02aeabc0b3185f679241aaf5674b331f19d2662b895209b07686d397fb8046',
   // MUT-2004 (epic MUT-566, ADR-566): issue_allocation_decision gains where (drawer | issue_all).
   '2.159.0': '96ac30c77dc049f3d0ed2961f572421dfe7ef8c9ba89d7dafe38c9bc476ff8ec',
-  // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window).
-  '2.160.0': 'b196ccca21849a039e72eac4aa30f843bfed9fd6d470607a4eb453a7a7b91743',
-  // MUT-1647 (portal slice): ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
-  '2.161.0': 'e1ffc65d8e8ee8f6d99135431ebc6b5a212106a30f263d6b8a7a53c798422426',
+  // MUT-1969 (epic MUT-566): customer_saved.where gains picker (the full Add client form opened from a client picker).
+  '2.160.0': '3b6b950afbed89ded76c553de0d589bcf2dd46cda5180a9ce686ec166a50cf9a',
+  // MUT-1939 (epic MUT-566): more_item_opened and quick_entry_completed gain item allocation_check (the phone's allocation number tile).
+  '2.161.0': 'd1091caa377f2b69f8b568d8fba5517d420cd947eeb91cfbe7992e8affa8af7a',
+  // MUT-864 (epic MUT-566): issue_held_panel_opened, Issue all's held-items panel.
+  '2.162.0': 'ecedd847e3e66e38b07584660674efd8ee06c5d8e0ae2feb9c1d640eca0ba579',
+  // MUT-2028 (epic MUT-2025): income_recorded gains vat_mode (included | plus_vat) on an Owed where the VAT choice was shown.
+  '2.163.0': '3edd0682722afc9276b33868aaac65c6edaa6bf11a92ab66ac41fe677153558c',
+  // MUT-2069 (epic MUT-2025, layout C): money_list_viewed, money_bucket_opened, bill_suggestion_acted; income_view_opened documents on the phone.
+  '2.164.0': 'b371b584a2562784a2353b6c47e24f1f3e145fab9c4a2ec7be2ba30aed315c7a',
+  // MUT-2001 (epic MUT-1403): accountant_request_sent, accountant_request_answered, accountant_invite_answered; push_accountant_request and push_accountant_request_accepted join the moment enum.
+  '2.165.0': 'dd89f39b74de25e8bcfe5503d4d0eec9ad2e6cf19ff40fa832185fc0f7c9b508',
+  // MUT-1999 (MUT-1427 S4b): accountant_thread_message_sent gains source (upload | document).
+  '2.166.0': '7ebf07faa90bc2708ffbf5bf527a7d3b663568b0b0809b7117f2c069cda6fab4',
+  // MUT-1975 (epic MUT-1588, ADR-627): doc_type quote on every document event; document_issued gains valid_days and the quote_* convert properties; issued_document_action gains convert and cancel.
+  '2.167.0': 'f3a0bf52cd3cd2f252e2ec882896d2814ffa216aa86ed9fea46d5691f01312ce',
+  // MUT-1944 / MUT-2079 / MUT-213 (epic MUT-1372): quick_entry_completed gains the portal emitter; outbox_settled_by_lookup and session_cache_expired_offline (phone).
+  '2.168.0': '89b044b2c9c065b7b87e2251ceadd98c8f3ce5b5f5c15883e3d0dcd08f922458',
+  // MUT-1716 (epic MUT-1101): pilot_cohort and cohort gain operator (the operator's own accounts, shown apart from testers).
+  '2.169.0': '7aaa791948109fc7474cc884b2404a540566cae361632c886100a2aa0feceafd',
+  // MUT-1575 (epic MUT-989, ADR-628): payroll_payslip_read, payroll_salary_expense_confirmed and the payslip-filed events.
+  '2.170.0': '8b4ee2a30dba029112ba3b4f86a3268be9c56f05b4661e7dc3395a0a08c21a43',
+  // MUT-1935 (epic MUT-1928): more_item_opened.item describes the portal's allocation_check tile.
+  '2.171.0': '38edf75711001358c2bd664b8772d899c444034f1327308d5e71f052a006b46a',
+  // MUT-2043 (epic MUT-2041): the business Home's events (app_opened, home_*, record_sheet_*, bell_*); expense_recorded.source, nav_bar_opened.destination home, more_item_opened.item messages. MUT-2083 (the 2044 phone builder's ask, still unreleased): page_profile_switched.page gains home, record_sheet_opened.source gains check_in, expense_recorded.source gains siri and share (the phone builders' asks).
+  '2.172.0': '6a9d3d7547948cf7235b09e7f17589d0083d0ff7000ff94ae86fb566b6b38eb4',
+  // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window); ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
+  '2.173.0': 'c4481b3a9a72bdb55c7001c006c5b1ddb6ce99cd417222c638b4fc2b52e28071',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -688,10 +712,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issue_help_sent: ['portal', 'ios', 'android'],
       issue_help_not_sent: ['portal', 'ios', 'android'],
       issue_allocation_decision: ['portal', 'ios', 'android'],
+      issue_held_panel_opened: ['portal'],
       invoicing_identity_shown: ['portal', 'ios', 'android'],
       // MUT-1957 (contract 2.154.0): the result card after money is recorded.
       money_next_step_shown: ['portal', 'ios', 'android'],
       money_next_step_acted: ['portal', 'ios', 'android'],
+      // MUT-2069 (contract 2.164.0): layout C's document-first lists, their bucket rows and the To pay offer.
+      money_list_viewed: ['portal', 'ios', 'android'],
+      money_bucket_opened: ['portal', 'ios', 'android'],
+      bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
       list_filtered: ['ios', 'android'],
@@ -707,6 +736,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],
       accountant_left: ['ios', 'android'],
+      accountant_request_sent: ['portal', 'ios', 'android'],
+      accountant_request_answered: ['portal', 'ios', 'android'],
+      accountant_invite_answered: ['portal', 'ios', 'android'],
       share_link_created: ['portal', 'ios', 'android'],
       share_link_revoked: ['portal', 'ios', 'android'],
       // MUT-618: the emailed sign-in code.
@@ -820,7 +852,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setting_info_opened: ['portal', 'ios', 'android'],
       profile_settings_opened: ['portal', 'ios', 'android'],
       more_item_opened: ['portal', 'ios', 'android'],
-      quick_entry_completed: ['ios', 'android'],
+      quick_entry_completed: ['portal', 'ios', 'android'],
+      outbox_settled_by_lookup: ['ios', 'android'],
+      session_cache_expired_offline: ['ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],
@@ -844,6 +878,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       form101_defective_seen: ['portal', 'ios', 'android'],
       payroll_link_revoked: ['portal', 'ios', 'android'],
       payroll_payslip_uploaded: ['portal'],
+      payroll_payslip_read: ['portal', 'ios', 'android'],
+      payroll_salary_expense_confirmed: ['portal', 'ios', 'android'],
+      payroll_payslip_ask_opened: ['portal', 'ios', 'android'],
       payroll_bulk_confirmed: ['portal'],
       payroll_payslip_shared: ['ios', 'android'],
       statement_confirm_undone: ['portal', 'ios', 'android'],
@@ -868,12 +905,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
       ),
+      // MUT-2043 (epic MUT-2041): the phone's business Home and Record sheet; the bell on the phone and the portal.
+      ...Object.fromEntries(['app_opened', 'home_viewed', 'home_card_shown', 'home_card_tapped', 'home_nudge_tapped', 'home_quick_action_tapped', 'home_document_opened', 'home_accountant_opened', 'record_sheet_opened', 'record_sheet_entry_tapped', 'home_page_changed'].map((e) => [e, ['ios', 'android']])),
+      bell_opened: ['portal', 'ios', 'android'],
+      bell_item_opened: ['portal', 'ios', 'android'],
     });
   });
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
     // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
-    const COHORT = ['dec_2026', 'other'];
+    const COHORT = ['dec_2026', 'operator', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
     expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
@@ -884,7 +925,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
-    const cohorts = ['dec_2026', 'other'];
+    const cohorts = ['dec_2026', 'operator', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
     expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
@@ -946,7 +987,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
-    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
     expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
@@ -954,14 +995,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     for (const event of ['document_history_opened', 'document_note_added', 'document_note_edited', 'document_note_deleted']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
-  it('2.160.0: ai_read_limit_reached is a server event with plan and window only, no free text (MUT-1647)', () => {
+  it('2.173.0: ai_read_limit_reached is a server event with plan and window only, no free text (MUT-1647)', () => {
     const properties = (contract as unknown as { serverEvents: Record<string, { properties: Record<string, { type: string; values?: string[] }> }> }).serverEvents.ai_read_limit_reached?.properties ?? {};
     expect(Object.keys(properties).sort()).toEqual(['environment', 'plan', 'window']);
     expect(properties.window?.values).toEqual(['week', 'month']);
     for (const property of Object.values(properties)) expect(property.type).toBe('enum');
   });
 
-  it('2.161.0: ai_consent_answered carries three enums and nothing else (MUT-1647)', () => {
+  it('2.173.0: ai_consent_answered carries three enums and nothing else (MUT-1647)', () => {
     const properties = contract.events?.ai_consent_answered?.properties ?? {};
     expect(Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, (p as { values?: string[] }).values]))).toEqual({
       answer: ['yes', 'later', 'no'],
@@ -986,7 +1027,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 describe('MUT-1695: the pilot read events and the API own event', () => {
   const shape = (event: string) =>
     Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
 
   it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
     expect(shape('document_issued')).toEqual({
@@ -1008,6 +1049,17 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       rate_source: ['official', 'issuer'],
       // MUT-1866 (2.139.0): export at 0% VAT.
       vat_treatment: ['standard', 'zero_rated_export'],
+      // MUT-1975 (2.167.0): a quote's validity, and a conversion's share, outcome and change, as buckets and codes only.
+      valid_days: ['under_15', 'from_15_to_30', 'from_31_to_60', 'over_60'],
+      from_quote: 'boolean',
+      quote_share: ['full', 'percent', 'amount'],
+      quote_amended: 'boolean',
+      quote_outcome: ['as_quoted', 'negotiated', 'counter_offer'],
+      quote_delta_pct: 'integer',
+      quote_remaining_after: ['none', 'some'],
+      quote_conversion_index: ['first', 'later'],
+      quote_age: ['same_day', 'under_7', 'from_7_to_30', 'over_30'],
+      quote_expired: 'boolean',
     });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
@@ -1031,7 +1083,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
 describe('MUT-1694: the pilot cohort on every event', () => {
   it('is a shared property with the same closed list as the pilot events', () => {
     const shared = (contract.sharedProperties ?? {}) as Record<string, Property>;
-    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'other'] });
+    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'operator', 'other'] });
     expect(contract.events?.pilot_recap_viewed?.properties?.cohort?.values).toEqual(shared.pilot_cohort.values);
   });
 });

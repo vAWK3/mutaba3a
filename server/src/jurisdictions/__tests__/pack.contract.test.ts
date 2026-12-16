@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEALER_TYPES, ISSUED_DOC_TYPES } from '../../issuing/types.js';
+import { statutoryTypes } from '../pack.js';
 import { IL_PACK } from '../il/index.js';
 import type { JurisdictionPack } from '../pack.js';
 import { packFor, registeredCountries } from '../registry.js';
@@ -37,7 +38,7 @@ describe.each(registeredCountries().filter((c) => PACK_FIXTURES[c]))('the %s pac
 
   it('document types: codes and every flag', () => {
     expect(pack.documentTypes).toEqual(want.documentTypes);
-    expect([...ISSUED_DOC_TYPES].sort((a, b) => pack.documentTypes[a].code - pack.documentTypes[b].code)).toEqual(want.codeOrder);
+    expect(statutoryTypes(pack).sort((a, b) => pack.documentTypes[a].code! - pack.documentTypes[b].code!)).toEqual(want.codeOrder);
   });
 
   it.each(want.vatOn.map(([date, rate]) => [date, rate] as const))('VAT on %s is %i basis points', (date, rate) => {
@@ -83,6 +84,8 @@ describe('a deliberately broken pack fails the contract (AC2)', () => {
     ['issues in a currency other than its base', 'identity', with_({ currency: { ...IL_PACK.currency, issuing: ['USD'] } })],
     ['keeps documents for no years', 'identity', with_({ retention: { years: 0 } })],
     ['misses a document type', 'document types', with_({ documentTypes: { ...IL_PACK.documentTypes, RECEIPT: undefined } as unknown as JurisdictionPack['documentTypes'] })],
+    ['a tax document with no code', 'document types', with_({ documentTypes: { ...IL_PACK.documentTypes, TAX_INVOICE: { ...IL_PACK.documentTypes.TAX_INVOICE, code: null } } })],
+    ['a quote target the dealer does not issue', 'dealers', firstDealer({ quoteTargets: ['QUOTE'] })],
     ['gives two types one code', 'document types', with_({ documentTypes: { ...IL_PACK.documentTypes, RECEIPT: { ...IL_PACK.documentTypes.RECEIPT, code: 305 } } })],
     ['a table that disagrees with its dealer rule', 'dealers', dealer({ refusal: () => null })],
     ['a dealer that opens on a type it may not issue', 'dealers', firstDealer({ issues: ['RECEIPT'], defaultType: 'TAX_INVOICE', entryTypes: { owed: [], received: ['RECEIPT'] } })],

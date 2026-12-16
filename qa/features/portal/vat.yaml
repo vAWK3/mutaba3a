@@ -23,3 +23,17 @@ features:
       - The no-VAT count opens its rows by amount; the rows of a side show date, client or vendor, matter, net and VAT
       - The page never says return, filing, compliant or final
       - Arabic reads right to left at 375 px with no horizontal overflow
+  - id: walk-in-sale
+    title: A tax invoice/receipt issued for money received with no client counts in output VAT, on its own row (MUT-1278)
+    tier: secondary
+    tickets: [MUT-1278]
+    paths:
+      - server/src/summaries/output-vat.ts
+      - server/src/summaries/vat-load.ts
+      - server/src/routes/vat-summary.ts
+    steps:
+      - Issue a tax invoice/receipt on a Received with no client, then open Firm › VAT for its month
+      - Open the rows behind sales
+    expect:
+      - On sales includes the document's VAT
+      - The sales rows list it by its printed name and number ("Tax invoice/receipt 12") on its date with its net and VAT; the row does not open anything
