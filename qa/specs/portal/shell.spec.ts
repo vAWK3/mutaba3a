@@ -936,13 +936,13 @@ test('the bell shows a dot while anything is unread, lists the notifications, an
   await step('Press the bell', async () => {
     await bell().click();
     const list = page.getByRole('dialog', { name: 'Notifications' });
-    await expect(list.getByText('Samir Accounting')).toBeVisible();
-    await expect(list.getByText('Your receipts are read and ready to check')).toBeVisible();
+    await expect(list.getByText(/Message from .Samir Accounting/)).toBeVisible();
+    await expect(list.getByText('Receipts read')).toBeVisible();
     await attachScreenshot(page, 'portal-bell-en');
   });
 
   await step('Open the receipts notification', async () => {
-    await page.getByRole('button', { name: /Your receipts are read/ }).click();
+    await page.getByRole('button', { name: /Receipts read/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses$`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('bell-dot')).toBeVisible();
@@ -950,7 +950,7 @@ test('the bell shows a dot while anything is unread, lists the notifications, an
 
   await step('Press the bell again and open the message notification', async () => {
     await bell().click();
-    await page.getByRole('button', { name: /Samir Accounting/ }).click();
+    await page.getByRole('button', { name: /Message from .Samir Accounting/ }).click();
     await expect(page).toHaveURL(/talks=/);
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
     await expect(page.getByTestId('bell-dot')).toHaveCount(0);

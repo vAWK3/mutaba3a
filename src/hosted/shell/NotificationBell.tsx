@@ -85,10 +85,14 @@ function BellPanel({ onClose }: { onClose: () => void }) {
     else void navigate({ to: destination.to, search: destination.search } as never);
   };
 
+  // The row lines Basel approved (MUT-2061 copy, 2026-12-16); the accountant's name is the only data in them
   const titleOf = (item: NotificationItem): string => {
-    if (item.kind === 'request') return t('hosted.invites.request.title', { name: isolate(item.subject ?? '') }).trim();
-    if (item.kind === 'reminder') return isReminderKind(item.reminderKind) ? t(`hosted.notifications.reminder.${item.reminderKind}`) : '';
-    return item.subject ?? item.profileName ?? '';
+    const accountant = isolate(item.subject ?? '');
+    if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
+    if (item.kind === 'message') return t('hosted.notifications.message', { accountant });
+    if (item.kind === 'inquiry') return t('hosted.notifications.inquiry', { accountant });
+    if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant });
+    return '';
   };
 
   return (

@@ -26,9 +26,9 @@ export function describeNotificationsStoreContract(name: string, makeStore: () =
       await store.notifications.record({ userId: user.id, profileId: null, kind: 'receipts_asked', eventKey: 'old', subjectRef: null, at: at(-30) });
       await store.notifications.markRequestRead({ userId: user.id, requestKey: 'request:r1:1', at: at(4) });
       const rows = await store.notifications.recentOf(user.id, at(-10), 10);
-      expect(rows.map((r) => [r.kind, r.profileId, r.subjectRef, r.createdAt.getTime(), r.readAt])).toEqual([
-        ['receipts_ready', null, null, at(3).getTime(), null],
-        ['period_ready', profile, '2026-10', at(1).getTime(), null],
+      expect(rows.map((r) => [r.kind, r.profileId, r.subjectRef, r.eventKey, r.createdAt.getTime(), r.readAt])).toEqual([
+        ['receipts_ready', null, null, 'b', at(3).getTime(), null],
+        ['period_ready', profile, '2026-10', 'a', at(1).getTime(), null],
       ]);
       expect(await store.notifications.recentOf(user.id, at(-10), 1)).toHaveLength(1);
       expect(await store.notifications.recentOf((await person(store)).id, at(-10), 10)).toEqual([]);

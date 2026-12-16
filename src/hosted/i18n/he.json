@@ -8437,11 +8437,13 @@
       "empty": "אין חדש",
       "bell": "התראות",
       "bellUnread": "התראות, יש חדש",
+      "message": "הודעה מ־{accountant}",
+      "inquiry": "שאלה מ־{accountant} על מסמך",
       "reminder": {
-        "receipts_ready": "הקבלות שלך נקראו ומוכנות לבדיקה",
-        "receipts_asked": "רואה החשבון שלך ביקש קבלות חסרות",
+        "receipts_ready": "הקבלות נקראו",
+        "receipts_asked": "התבקשו קבלות",
         "period_ready": "לקוח שלח תקופה מוכנה לבדיקה",
-        "accountant_accepted": "רואה החשבון שלך אישר את ההזמנה"
+        "accountant_accepted": "ההזמנה אושרה · {accountant}"
       }
     },
     "special": {

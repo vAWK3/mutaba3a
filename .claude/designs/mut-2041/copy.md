@@ -152,7 +152,13 @@ Not added: `record` (exists, G18), `home`, `notification`, `documents-place` (al
 4. Offline wording ships three ways in Arabic (غير متصل / دون اتصال / بلا اتصال) and four in Hebrew; this deck uses غير متصل / לא מחובר. A glossary row for it is left to the sweep (MUT-2032), because adding replaced words now would fail the lint on shipped strings.
 5. The phone vendored glossary copy re-syncs from this branch (`node scripts/i18n/sync-glossary.mjs <dir>`) when the phone tickets start.
 
-## Notifications rows (MUT-2061, DRAFT, added 2026-12-16; supersedes `notifRowInquiry` above)
+## Notifications rows (MUT-2061, APPROVED by Basel in chat 2026-12-16; supersedes `notifRowInquiry` above)
+
+Approved by Basel in the session chat on 2026-12-16 (Review Desk item text-MUT-2061). Shipped in the portal bell (MUT-2084) and the phone (MUT-2061). Hebrew stays open to the native review (MUT-689).
+
+Open with Basel (2026-12-16), rows keep their shipped strings until he answers:
+- `notifRowPeriodReady`: the server's `period_ready` row goes to the **accountant** (a client sent a period; `routes/vat-periods.ts`), so "{period} is ready to send" does not fit the reader. The portal keeps its shipped line (which still has the glossary's flagged أرسل / שלח), the phone its shipped `notifRowPeriodReady`.
+- The accountant's connection request (`request` rows): `cardAccountantRequest` is a receipts request with a count and does not fit. The portal keeps `hosted.invites.request.title`, the phone the bare name.
 
 | key | en | ar | he |
 |---|---|---|---|

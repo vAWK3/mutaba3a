@@ -71,8 +71,8 @@ describe('the notification bell', () => {
     const bell = await screen.findByRole('button', { name: 'Notifications, new' });
     await user.click(bell);
     const panel = await screen.findByRole('dialog', { name: 'Notifications' });
-    await within(panel).findByText('Samir Accounting');
-    expect(within(panel).getByText('Your receipts are read and ready to check')).toBeInTheDocument();
+    await within(panel).findByText(/^Message from .Samir Accounting.$/);
+    expect(within(panel).getByText('Receipts read')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(bell).toHaveFocus();
@@ -81,14 +81,29 @@ describe('the notification bell', () => {
   it('opens a row’s target on its own profile, marks it read and clears the dot once nothing is left', async () => {
     const { user, router, read } = portal(person());
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
-    await user.click(await screen.findByRole('button', { name: /Your receipts are read/ }));
+    await user.click(await screen.findByRole('button', { name: /Receipts read/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
     await waitFor(() => expect(read).toEqual([REMINDER]));
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
-    await user.click(await screen.findByRole('button', { name: /Samir Accounting/ }));
+    await user.click(await screen.findByRole('button', { name: /Message from .Samir Accounting/ }));
     await waitFor(() => expect(locationOf(router)).toContain('talks='));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByTestId('bell-dot')).not.toBeInTheDocument());
+  });
+
+  it('words each row with the approved lines (MUT-2061 copy): the accountant’s name, never a document’s text', async () => {
+    const row = (id: string, kind: string, reminderKind: string | null, subject: string | null, target: Record<string, string>) => ({ id, kind, reminderKind, profileId: ORG_A, profileName: 'Nour Studio', subject, at: '2026-12-16T08:00:00.000Z', read: false, target });
+    const list = [
+      row('inquiry:t2', 'inquiry', null, 'Samir Accounting', { type: 'thread', threadId: 't2', profileId: ORG_A }),
+      row('reminder:a', 'reminder', 'accountant_accepted', 'Samir Accounting', { type: 'accountant', profileId: ORG_A }),
+      row('reminder:b', 'reminder', 'receipts_asked', '2026-11', { type: 'period', profileId: ORG_A, periodKey: '2026-11' }),
+    ];
+    const { user } = portal(person(), () => ok({ items: list }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+    expect(await within(panel).findByText(/^.Samir Accounting. asked about a document$/)).toBeInTheDocument();
+    expect(within(panel).getByText(/^Invite accepted · .Samir Accounting.$/)).toBeInTheDocument();
+    expect(within(panel).getByText('Receipts requested')).toBeInTheDocument();
   });
 
   it('says Nothing new when the list is empty', async () => {

@@ -74,7 +74,7 @@ features:
       - Press the bell again and open the message notification
     expect:
       - The bell is named Notifications, new, and carries a dot, not a count
-      - The list is titled Notifications and shows the message from Samir Accounting and the receipts line
+      - The list is titled Notifications and shows Message from Samir Accounting and Receipts read (the approved MUT-2061 row lines)
       - The receipts row opens that profile's Expenses and the bell keeps its dot while one is unread
       - The message row opens the profile's conversations (?talks=) and the dot is gone, the bell named Notifications
   - id: special-quick-entries

@@ -12058,6 +12058,8 @@ export interface NotificationEventRecord {
   kind: NotificationReminderKind;
   /** A period key for period_ready and receipts_asked; never a name or an amount. */
   subjectRef: string | null;
+  /** The push's event key (`grant-accepted:<grantId>[:<userId>]` for accountant_accepted): MUT-2084 names the accountant from it. */
+  eventKey: string;
   createdAt: Date;
   readAt: Date | null;
 }

@@ -6777,5 +6777,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Notification bell, portal (MUT-2084)
 - Pure: `notifications/__tests__/notificationRules.test.ts` (where each kind leads, no profile leads nowhere, known reminders).
-- Component: `shell/__tests__/NotificationBell.test.tsx` (no bell without business_home, dot not count and its name, no dot when read, open and Escape returns focus, row target + read mark + dot clears, empty, Try again).
+- Component: `shell/__tests__/NotificationBell.test.tsx` (no bell without business_home, dot not count and its name, no dot when read, open and Escape returns focus, row target + read mark + dot clears, empty, Try again, the approved row lines for inquiry, accepted invite and receipts requested with the accountant's name, MUT-2061 copy).
+- Server (MUT-2084): `routes-notifications.test.ts` names the accountant on an accepted invite from the grant, leaves out a key with no grant and a revoked grant's row; the store contract returns `eventKey`.
 - Release QA: `qa/features/portal/shell.yaml` `bell`, spec `@portal.shell.bell` (passed once on a hosted preview build).
