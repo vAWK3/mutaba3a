@@ -41,7 +41,7 @@ const HomeCardSchema = z
         id: z.string().optional(),
         name: z.string().optional().openapi({ description: 'A customer’s, supplier’s or accountant’s name.' }),
         number: z.string().optional().openapi({ description: 'A document, entry or cheque number as printed.' }),
-        direction: z.enum(['received', 'issued']).optional().openapi({ description: 'cheque_to_clear only: from a customer, or to a supplier.' }),
+        direction: z.enum(['received', 'issued']).optional().openapi({ description: 'Cheque cards: received from a customer, or issued to a supplier.' }),
       })
       .optional(),
     count: z.number().int().min(0).optional().openapi({ description: 'How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).' }),
@@ -139,7 +139,7 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
       tags: ['Home'],
       summary: 'The business Home: what needs the person, the newest documents and the accountant (MUT-2043)',
       description:
-        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
+        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema },
       responses: {

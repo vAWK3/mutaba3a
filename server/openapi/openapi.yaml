@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.454.0-mut574
+  version: 1.455.0-mut2043
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5340,6 +5340,270 @@ components:
           maximum: 28
       required:
         - kind
+    HomePayload:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        generatedAt:
+          type: string
+          format: date-time
+        needsYou:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - partial
+              description: "partial: a source failed or ran late; its cards are missing from this read."
+            cards:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeCard"
+              maxItems: 8
+            overflow:
+              type: object
+              additionalProperties:
+                type: integer
+                minimum: 1
+              description: Per type, how many more there are than the cards show (the “All” link).
+          required:
+            - status
+            - cards
+            - overflow
+        documents:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - error
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeDocument"
+              maxItems: 5
+          required:
+            - status
+            - items
+        accountant:
+          $ref: "#/components/schemas/HomeAccountant"
+      required:
+        - profileId
+        - generatedAt
+        - needsYou
+        - documents
+        - accountant
+    HomeCard:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it."
+        type:
+          type: string
+          enum:
+            - vat_period_due
+            - accountant_request
+            - business_details_missing
+            - to_issue
+            - overdue_owed
+            - needs_receipt
+            - cheque_to_clear
+            - cheque_received_to_clear
+            - bill_due
+            - books_check
+            - nudge_business_details
+            - nudge_first_document
+            - nudge_first_receipt
+        rank:
+          type: integer
+          minimum: 1
+        urgency:
+          type: string
+          enum:
+            - overdue
+            - due
+            - open
+            - nudge
+        dueOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day it is (or was) due, in the profile’s zone.
+        subject:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - customer
+                - document
+                - expense
+                - cheque
+                - bill
+                - period
+                - entry
+            id:
+              type: string
+            name:
+              type: string
+              description: A customer’s, supplier’s or accountant’s name.
+            number:
+              type: string
+              description: A document, entry or cheque number as printed.
+            direction:
+              type: string
+              enum:
+                - received
+                - issued
+              description: "Cheque cards: received from a customer, or issued to a supplier."
+          required:
+            - kind
+        count:
+          type: integer
+          minimum: 0
+          description: How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).
+        target:
+          type: object
+          properties:
+            route:
+              type: string
+              enum:
+                - vat_period
+                - profile_invoicing
+                - issue
+                - remind
+                - needs_receipt
+                - cheque
+                - bill
+                - books_check
+                - period_request
+                - scan
+            params:
+              type: object
+              additionalProperties:
+                type: string
+          required:
+            - route
+            - params
+      required:
+        - id
+        - type
+        - rank
+        - urgency
+        - target
+    HomeDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - TAX_INVOICE_RECEIPT
+            - CREDIT_NOTE
+            - RECEIPT
+            - PAYMENT_REQUEST
+            - QUOTE
+        number:
+          type: string
+        customerName:
+          type: string
+          nullable: true
+        issuedOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        problem:
+          type: string
+          nullable: true
+          enum:
+            - not_sent
+            - failed
+            - cancelled
+            - awaiting_allocation
+            - null
+          description: The only chip the row carries; null when nothing is wrong. awaiting_allocation is reserved (v1 never sends it).
+      required:
+        - id
+        - kind
+        - number
+        - customerName
+        - issuedOn
+        - problem
+    HomeAccountant:
+      type: object
+      nullable: true
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - error
+        state:
+          type: string
+          nullable: true
+          enum:
+            - none
+            - connected
+            - null
+          description: Null only with status error.
+        unreadThreads:
+          type: integer
+          minimum: 0
+        openInquiries:
+          type: integer
+          minimum: 0
+        pendingRequests:
+          type: integer
+          minimum: 0
+        latest:
+          type: object
+          nullable: true
+          properties:
+            threadId:
+              type: string
+              format: uuid
+              description: The thread’s id; for kind request, the request’s.
+            kind:
+              type: string
+              enum:
+                - message
+                - inquiry
+                - request
+            fromName:
+              type: string
+              nullable: true
+            at:
+              type: string
+              format: date-time
+          required:
+            - threadId
+            - kind
+            - fromName
+            - at
+      required:
+        - status
+        - state
+        - unreadThreads
+        - openInquiries
+        - pendingRequests
+        - latest
+      description: Owners and co-owners only; null for staff.
+    HomeRemindedRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+      required:
+        - customerId
     PeriodStatusResponse:
       type: object
       properties:
@@ -47057,6 +47321,90 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home:
+    get:
+      tags:
+        - Home
+      summary: "The business Home: what needs the person, the newest documents and the accountant (MUT-2043)"
+      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The Home
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomePayload"
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME off, or no such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home/reminded:
+    post:
+      tags:
+        - Home
+      summary: The person reminded a customer to pay (MUT-2043)
+      description: "Records now as the customer’s last reminder: their overdue_owed card leaves Home for 3 days (the day of the reminder and the next two) and comes back if the Owed is still unpaid. The reminder itself goes out from the phone; only its time is kept. Same access as GET …/home. 404 for a customer not on the profile (or archived)."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeRemindedRequest"
+      responses:
+        "204":
+          description: Recorded
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME off, no such profile for you, or no such customer on it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
           content:
             application/json:
               schema:

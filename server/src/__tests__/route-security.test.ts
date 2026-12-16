@@ -410,6 +410,9 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
+  // MUT-2043 (ADR-630): the phone's business Home and its Remind mark.
+  'GET /v1/profiles/{profileId}/home',
+  'POST /v1/profiles/{profileId}/home/reminded',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',

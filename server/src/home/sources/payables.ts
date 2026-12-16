@@ -23,20 +23,24 @@ export async function billCards(ctx: HomeContext): Promise<HomeCandidate[]> {
 }
 
 /**
- * MUT-2043: cheques still to clear (cheques/states.ts `isToClear`) whose day is within DUE_SOON_DAYS or past: one
- * received from a customer waits to be deposited and cleared, one issued to a supplier to clear. CHEQUES only.
+ * MUT-2043: cheques still to clear (cheques/states.ts `isToClear`) whose day is within DUE_SOON_DAYS or past, one card
+ * each: `cheque_to_clear` for one issued to a supplier, `cheque_received_to_clear` for one received from a customer
+ * and still in hand or deposited (Basel, /epic-builder 2026-12-16). Never an amount. CHEQUES only.
  */
 export async function chequeCards(ctx: HomeContext): Promise<HomeCandidate[]> {
   if (!ctx.flags.cheques) return [];
   const { items } = await ctx.store.cheques.list(ctx.organization.id, { toClear: true, maturityBefore: addDays(ctx.today, DUE_SOON_DAYS) }, { limit: READ, cursor: null });
-  return items.map((c) => ({
-    id: `cheque_to_clear:${c.id}`,
-    type: 'cheque_to_clear' as const,
-    urgency: c.maturityOn < ctx.today ? ('overdue' as const) : ('due' as const),
-    dueOn: c.maturityOn,
-    subject: { kind: 'cheque' as const, id: c.id, direction: c.direction === 'RECEIVED' ? ('received' as const) : ('issued' as const), ...(c.counterparty?.name ? { name: c.counterparty.name } : {}), number: c.number },
-    target: { route: 'cheque' as const, params: { chequeId: c.id } },
-  }));
+  return items.map((c) => {
+    const type = c.direction === 'RECEIVED' ? ('cheque_received_to_clear' as const) : ('cheque_to_clear' as const);
+    return {
+      id: `${type}:${c.id}`,
+      type,
+      urgency: c.maturityOn < ctx.today ? ('overdue' as const) : ('due' as const),
+      dueOn: c.maturityOn,
+      subject: { kind: 'cheque' as const, id: c.id, direction: c.direction === 'RECEIVED' ? ('received' as const) : ('issued' as const), ...(c.counterparty?.name ? { name: c.counterparty.name } : {}), number: c.number },
+      target: { route: 'cheque' as const, params: { chequeId: c.id } },
+    };
+  });
 }
 
 /**

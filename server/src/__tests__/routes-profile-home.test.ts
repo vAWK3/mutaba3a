@@ -190,3 +190,32 @@ describe('GET /v1/profiles/{id}/home: the reporting period', () => {
     expect((await read(await get(h, profileId, owner))).needsYou.cards[0]).toMatchObject({ type: 'vat_period_due', urgency: 'open', dueOn: '2026-11-20' });
   });
 });
+
+describe('GET /v1/profiles/{id}/home: cheques (CHEQUES)', () => {
+  const chequeBody = (over: Record<string, unknown>) => ({ number: '000123', bankCode: '12', branch: '600', account: '987654321', ...over });
+
+  it('a cheque received from a customer and one given to a supplier are each a card when their day is within 7 days or past; never an amount', async () => {
+    const { h, owner, profileId } = await setup({ cheques: true });
+    const haddad = await customerOn(h, owner, profileId, 'Haddad Trading');
+    const received = await h.app.request('/v1/income', json({ kind: 'received', amount: '1200.00', currency: 'ILS', occurredOn: '2026-11-01', method: 'CHEQUE', customerId: haddad, cheque: chequeBody({ maturityOn: '2026-11-05', drawerName: 'Haddad Trading' }) }, { ...owner.on(profileId), ...idem() }));
+    expect(received.status).toBe(201);
+    const later = await h.app.request('/v1/income', json({ kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', method: 'CHEQUE', customerId: haddad, cheque: chequeBody({ number: '000124', maturityOn: '2026-12-30', drawerName: 'Haddad Trading' }) }, { ...owner.on(profileId), ...idem() }));
+    expect(later.status).toBe(201);
+    const bill = await read(await h.app.request('/v1/bills', json({ vendor: 'Ramallah Print House', currency: 'ILS', amount: '585.00', issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Cards' }, { ...owner.on(profileId), ...idem() })));
+    const paid = await h.app.request('/v1/bill-payments', json({ currency: 'ILS', amount: '585.00', paidOn: '2026-11-02', method: 'CHEQUE', allocations: [{ billId: bill.id, amount: '585.00' }], cheque: chequeBody({ number: '000200', maturityOn: '2026-11-09', payeeName: 'Ramallah Print House' }) }, { ...owner.on(profileId), ...idem() }));
+    expect(paid.status).toBe(201);
+    const body = await read(await get(h, profileId, owner));
+    const cheques = body.needsYou.cards.filter((c: { type: string }) => c.type.startsWith('cheque'));
+    expect(cheques).toEqual([
+      expect.objectContaining({ type: 'cheque_received_to_clear', urgency: 'overdue', dueOn: '2026-11-05', subject: expect.objectContaining({ kind: 'cheque', direction: 'received', name: 'Haddad Trading' }) }),
+      expect.objectContaining({ type: 'cheque_to_clear', urgency: 'due', dueOn: '2026-11-09', subject: expect.objectContaining({ kind: 'cheque', direction: 'issued', name: 'Ramallah Print House' }) }),
+    ]);
+    expect(keysOf(body).filter((k) => MONEY_KEYS.test(k))).toEqual([]);
+  });
+
+  it('no cheque cards while CHEQUES is off', async () => {
+    const { h, owner, profileId } = await setup({ cheques: false });
+    const body = await read(await get(h, profileId, owner));
+    expect(body.needsYou.cards.some((c: { type: string }) => c.type.startsWith('cheque'))).toBe(false);
+  });
+});

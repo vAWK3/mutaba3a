@@ -359,6 +359,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.170.0': '8b4ee2a30dba029112ba3b4f86a3268be9c56f05b4661e7dc3395a0a08c21a43',
   // MUT-1935 (epic MUT-1928): more_item_opened.item describes the portal's allocation_check tile.
   '2.171.0': '38edf75711001358c2bd664b8772d899c444034f1327308d5e71f052a006b46a',
+  // MUT-2043 (epic MUT-2041): the business Home's events (app_opened, home_*, record_sheet_*, bell_*); expense_recorded.source, nav_bar_opened.destination home, more_item_opened.item messages.
+  '2.172.0': 'cadfdb1ac35730e493148ece156537faf8cf39b804945eab2855c610de788cb4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -899,6 +901,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
       ),
+      // MUT-2043 (epic MUT-2041): the phone's business Home and Record sheet; the bell on the phone and the portal.
+      ...Object.fromEntries(['app_opened', 'home_viewed', 'home_card_shown', 'home_card_tapped', 'home_nudge_tapped', 'home_quick_action_tapped', 'home_document_opened', 'home_accountant_opened', 'record_sheet_opened', 'record_sheet_entry_tapped', 'home_page_changed'].map((e) => [e, ['ios', 'android']])),
+      bell_opened: ['portal', 'ios', 'android'],
+      bell_item_opened: ['portal', 'ios', 'android'],
     });
   });
 

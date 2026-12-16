@@ -56,10 +56,10 @@ describe('rankHome (MUT-2043)', () => {
   });
 
   it(`keeps at most ${MAX_CARDS} cards; the cut ones count in their type's overflow`, () => {
-    const types = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'needs_receipt', 'cheque_to_clear', 'bill_due', 'books_check'] as const;
+    const types = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
     const out = rankHome(types.map((type) => card({ type, urgency: 'open' })), TODAY);
     expect(out.cards).toHaveLength(MAX_CARDS);
-    expect(out.overflow).toEqual({ books_check: 1 });
+    expect(out.overflow).toEqual({ bill_due: 1, books_check: 1 });
   });
 
   it('shows nudges, in their fixed order, only when nothing else is waiting', () => {

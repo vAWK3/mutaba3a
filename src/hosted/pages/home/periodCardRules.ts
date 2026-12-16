@@ -1,6 +1,7 @@
 import type { Language } from '../../../lib/i18n/types';
 import type { PeriodStatus } from '../../data/periodStatusQueries';
 import { vatPeriodWords } from '../client-books/vatPeriodRules';
+import { pickHomePeriod } from '../../../lib/homeRules';
 
 /**
  * MUT-604 (MUT-601, ux.md §4): which period the Home card shows and in which state. Pure, so each state is a unit test.
@@ -26,27 +27,16 @@ export interface PeriodCardView {
   canSend: boolean;
 }
 
-const DAY = 86_400_000;
-export const CLOSING_DAYS = 5;
-export const CONFIRMED_SHOWN_DAYS = 30;
+// MUT-2043: which period shows is one rule with the phone's business Home (src/lib/homeRules.ts).
+export { PERIOD_CLOSING_DAYS as CLOSING_DAYS, PERIOD_CONFIRMED_SHOWN_DAYS as CONFIRMED_SHOWN_DAYS } from '../../../lib/homeRules';
 export const STALE_HOURS = 48;
-
-const dayMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 export function periodCardOf(status: PeriodStatus | null, today: string, now: Date, language: Language): PeriodCardView | null {
   const block = status?.period;
   if (!status || !block) return null;
-  const todayMs = dayMs(today);
-  const previous = block.previous;
-  const current = block.current;
-  let picked = null as typeof previous;
-  let closing = false;
-  if (previous && !(previous.state === 'CONFIRMED' && todayMs - dayMs(previous.end) > CONFIRMED_SHOWN_DAYS * DAY)) picked = previous;
-  else if (current && dayMs(current.end) - todayMs <= CLOSING_DAYS * DAY && dayMs(current.end) >= todayMs) {
-    picked = current;
-    closing = true;
-  }
-  if (!picked) return null;
+  const pick = pickHomePeriod(block.previous, block.current, today);
+  if (!pick) return null;
+  const { period: picked, closing } = pick;
   const state: PeriodCardState =
     picked.state === 'MORE_NEEDED' ? 'asks' : picked.state === 'CLIENT_DONE' ? 'sent' : picked.state === 'CONFIRMED' ? 'confirmed' : picked.counts.toFile > 0 ? (closing ? 'closing' : 'ended') : 'complete';
   const stale = now.getTime() - Date.parse(status.countsAsOf) > STALE_HOURS * 3_600_000;
