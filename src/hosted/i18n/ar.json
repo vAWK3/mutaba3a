@@ -751,7 +751,7 @@
         "expense": "مصروف",
         "drawerTitle": "تأكيد الشيك",
         "handedOn": "تاريخ الاستلام",
-        "client": "العميل",
+        "client": "الزبون",
         "confirmed": "سُجّل الشيك {number}",
         "dismissed": "تم التجاهل",
         "filedOut": "نُقل إلى المصاريف",
@@ -779,7 +779,7 @@
       "whatPaysBill": "فاتورة {date} · باقي {amount}",
       "whatPaysExpense": "مصروف",
       "itsReceived": "استلمته",
-      "newCustomer": "عميل جديد: {name}",
+      "newCustomer": "زبون جديد: {name}",
       "next": "+ شيك آخر",
       "remove": "احذف الشيك {number}",
       "removeShort": "احذف",
@@ -856,7 +856,7 @@
         "later": "لاحقاً"
       },
       "columns": {
-        "client": "العميل",
+        "client": "الزبون",
         "supplier": "المورّد",
         "state": "الحالة",
         "actions": "إجراءات"
