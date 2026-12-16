@@ -595,7 +595,9 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 
 ### Stage 6: `MALAFAT_SIGN_IN` + `MALAFAT_DELEGATION` (MUT-595, MUT-593; ADR-254)
 
-- **Malafat's side is still "Idea" in Jira:** MAL-1539 (the tenant OAuth server's userinfo and MTB3A's redirect URIs) and MAL-1541 (each lawyer's connection: the token store, `private_key_jwt`, the generated MTB3A client). This stage waits for both.
+- **Status (2026-12-17):** both flags are in `server/.env.next-release-flags`, approved by Basel. Malafat's side is built (MAL-1539, MAL-1541 Done), its JWKS is published at `https://account.malafat.app/.well-known/mtb3a-client-jwks.json`, and its client is registered (`mcc_4e079f2219c95b0dc8550051557b7ca9`).
+- **Do not move the flags to `production.tfvars` before** Malafat's release with `MTB3A_SIGN_IN_REDIRECT_URIS` is live: until then Malafat refuses the sign-in.
+- **`malafat_firm_issuing` goes on in the release after this one**, once Sader's key, team and step-up key are in (MAL-1706).
 - **Live first:**
   - Malafat lists `https://app.mtb3a.com/v1/auth/malafat/callback` in `MTB3A_SIGN_IN_REDIRECT_URIS` and releases it (MAL-1539).
   - Malafat publishes its JWKS (MAL-1541).
