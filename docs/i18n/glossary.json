@@ -76,6 +76,46 @@
     "note": "Portal pill word. The phone help label בית follows it."
   },
   {
+    "id": "needs-you",
+    "en": "Needs you",
+    "ar": "يحتاجك",
+    "he": "לטיפולך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Home's first section on a business profile: what only the owner can move. Not Waiting (someone else's answer) and not To-dos (MUT-2047, draft)."
+  },
+  {
+    "id": "quick-actions",
+    "en": "Quick actions",
+    "ar": "إجراءات سريعة",
+    "he": "פעולות מהירות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Home's row of entries. The entries keep their own labels (Issue a document, Scan a receipt, Cheque in, Expense)."
+  },
+  {
     "id": "income",
     "en": "Income",
     "ar": "الدخل",
@@ -781,6 +821,26 @@
     "section": "Profiles and account",
     "personal": "shared",
     "note": "The profile kind. The plan named Business is plan-business."
+  },
+  {
+    "id": "opens-on",
+    "en": "Opens on",
+    "ar": "يفتح على",
+    "he": "נפתח במסך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "note": "Settings › Ways to log: Home or Keypad. Not \"Home page\": two Home words in one row (MUT-2047, draft)."
   },
   {
     "id": "personal-profile",
@@ -5876,6 +5936,27 @@
     },
     "section": "Actions (buttons)",
     "personal": "shared"
+  },
+  {
+    "id": "show-all",
+    "en": "Show all",
+    "ar": "عرض الكل",
+    "he": "הצגת הכל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Opens the full list of a section; no count. Matches the shipped groupShowAll."
   },
   {
     "id": "filter",

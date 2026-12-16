@@ -210,6 +210,8 @@ Bell in the floating chrome between the ✦ corner and the You island, 44 px (`-
 
 ---
 
+> **Superseded 2026-12-16 by `copy.md` (MUT-2047 draft, awaiting Basel's approval on the Review Desk).** The table below is the planner's first draft; on approval `copy.md` replaces it.
+
 ## 5. Copy deck (DRAFT for MUT-2047; Arabic through arabic-copy-pass, English /slopmonster, Hebrew native review)
 
 `{x}` = placeholder. No amounts anywhere on Home. Dates Levantine (`ar-PS-u-nu-latn`), 24-hour.

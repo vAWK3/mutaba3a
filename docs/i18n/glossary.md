@@ -29,9 +29,9 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 
 | Section | Terms |
 |---|---|
-| Brand and places | 20 |
+| Brand and places | 22 |
 | People | 10 |
-| Profiles and account | 12 |
+| Profiles and account | 13 |
 | Money basics (shared) | 18 |
 | Income on a business profile (S6, S7) | 13 |
 | Expenses and bills (S8) | 14 |
@@ -44,8 +44,8 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Payroll | 8 |
 | Plans and billing | 13 |
 | Notifications and help | 10 |
-| Actions (buttons) | 41 |
-| **Total** | **247** |
+| Actions (buttons) | 42 |
+| **Total** | **251** |
 
 ## Settlements
 
@@ -121,13 +121,15 @@ gov.il refuses automated reads, so these rest on search extracts or secondary so
 
 Columns: register `common` (owner screens) or `accountant` (desk, ledger, exports). **(P)** = shared with personal profiles. "replaces" = variants shipping today (from the inventories and string files); "avoid" = never used.
 
-### Brand and places (20)
+### Brand and places (22)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
 | brand (P) | MTB3A | متابعة | מתאבעה | common | - | none: ADR-173, ADR-459 | he: MTB3A (in Hebrew text) | ar: MTB3A (in Arabic text) · en: Mutaba3a | ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in. |
 | malafat (P) | Malafat | Malafat | Malafat | common | - | none: MUT-1050 | - | ar: ملفات (for the product) | Latin in plain text. Its own mark where images render. |
 | home (P) | Home | الرئيسية | ראשי | common | - | none: product word | he: בית | - | Portal pill word. The phone help label בית follows it. |
+| needs-you | Needs you | يحتاجك | לטיפולך | common | - | none: product word | - | - | Home's first section on a business profile: what only the owner can move. Not Waiting (someone else's answer) and not To-dos (MUT-2047, draft). |
+| quick-actions | Quick actions | إجراءات سريعة | פעולות מהירות | common | - | none: product word | - | - | Home's row of entries. The entries keep their own labels (Issue a document, Scan a receipt, Cheque in, Expense). |
 | income (P) | Income | الدخل | הכנסות | common | - | none: product word | ar: الإيرادات (owner screens) · en: Revenue, Sales | he: רווח · en: Profit | Nav label. The noun is دخل / הכנסה. Revenue words are accountant register (acct-revenue). |
 | expenses (P) | Expenses | المصاريف | הוצאות | common | - | none: product word | ar: المصروفات · en: Spending | he: עלות, תשלום יוצא | Singular مصروف / הוצאה / Expense. |
 | customers-nav | Customers | الزبائن | לקוחות | common | - | none: product word | en: Clients (business side) | - | The business side says Customer in English too (Question 1). |
@@ -161,12 +163,13 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | employee | Employee | موظف | עובד | common | - | none: market word | en: Staff, Team member (payroll) | - | Plural الموظفون / עובדים. |
 | support-team (P) | Support team | فريق الدعم | צוות התמיכה | common | - | none: product word | - | - | Staff show as the team, never by name (ADR-470). |
 
-### Profiles and account (12)
+### Profiles and account (13)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
 | profile (P) | Profile | ملف | פרופיל | common | - | none: product word | ar: الملف الشخصي, حساب (as a profile) · en: Books (as a profile) | he: תיק, חשבון משתמש | Never call a profile an account (Model 2). |
 | business-profile (P) | Business | أعمال | עסקי | common | - | none: product word | - | - | The profile kind. The plan named Business is plan-business. |
+| opens-on | Opens on | يفتح على | נפתח במסך | common | - | none: product word | - | - | Settings › Ways to log: Home or Keypad. Not "Home page": two Home words in one row (MUT-2047, draft). |
 | personal-profile (P) | Personal | شخصي | אישי | common | - | none: product word | - | - |  |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
 | business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
@@ -402,7 +405,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | loading (P) | Loading… | جارٍ التحميل… | נטען… | common | - | none: product word | - | - | The one place تحميل stays. |
 | link-inactive (P) | This link is no longer active | هذا الرابط لم يعد فعّالًا | הקישור הזה כבר לא פעיל | common | - | none: product word | - | - |  |
 
-### Actions (buttons) (41)
+### Actions (buttons) (42)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -435,6 +438,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | restore (P) | Restore | استعادة | שחזור | common | - | none: product word | ar: استعِد | - |  |
 | reverse (P) | Reverse | عكس | היפוך | common | - | none: product word | ar: إبطال | - | Takes back a payment. Cancel is for documents and dialogs. |
 | search (P) | Search | بحث | חיפוש | common | - | none: product word | - | - |  |
+| show-all (P) | Show all | عرض الكل | הצגת הכל | common | - | none: product word | - | - | Opens the full list of a section; no count. Matches the shipped groupShowAll. |
 | filter (P) | Filter | تصفية | סינון | common | - | none: product word | - | - |  |
 | preview (P) | Preview | معاينة | תצוגה מקדימה | common | - | none: product word | - | - |  |
 | print (P) | Print | طباعة | הדפסה | common | - | none: product word | - | - |  |
