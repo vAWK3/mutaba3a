@@ -89,7 +89,9 @@ export function useIncomeViewFacts(): IncomeViewFacts & { ready: boolean } {
   // MUT-1630: with To review the Invoices chip goes: copies waiting are To review's Income, registered ones are in Documents.
   const reviewOn = useReviewInbox();
   const elsewhere = issuesElsewhere(profile);
-  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: elsewhere, documents: businessTerms && !!setup.data && !elsewhere, ready: !setup.isLoading };
+  // Ready once the setup read has settled, an error included: a later refetch of it must not put the page back to waiting.
+  const ready = !setup.isLoading || setup.isFetched;
+  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: elsewhere, documents: businessTerms && !!setup.data && !elsewhere, ready };
 }
 
 /** Old Income addresses and the view each one is now (ADR-192 E1: no old link breaks). */
