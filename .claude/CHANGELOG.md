@@ -1,3 +1,9 @@
+## 2026-12-17 - (portal): Owed no longer loops on a setup read that answers 404
+- Why: Cloud Run logs showed one browser asking `GET /v1/issuing/setup` about 5 times a second on `/owed` (a Malafat firm while `malafat_firm_issuing` is off: the server answers 404). Income waited on `!setup.isLoading`; a refetch of an errored read with no data goes back to pending, so the skeleton replaced the list, and the list mounting refetched again.
+- Fixed: `useIncomeViewFacts().ready` is true once the setup read has settled, an error included (`isFetched`); `useIssuingSetup` does not refetch a 404'd read on mount (`retryOnMount` off after a 404; focus and the retry button still read it). Any business profile where the portal asks and the server says 404 (a co-owner whose creator lacks `invoicing`) had the same loop.
+- Test: `src/hosted/pages/income/__tests__/OwedSetup404.test.tsx` (was 212 setup calls in under a second, now 1). Neighbouring Income, views, invoicing and issue suites: 263 passed; eslint and tsc clean.
+- Files: `src/hosted/data/issuingQueries.ts`, `src/hosted/pages/views/incomeViews.ts`, `src/hosted/pages/income/__tests__/OwedSetup404.test.tsx`.
+
 ## 2026-12-17 - MUT-1259 (portal): the retired free app's leftovers are deleted
 - Why: Basel (2026-12-04) wants every remnant of the retired free web app gone (ADR-203). Scope chosen 2026-12-17: the free app's leftovers only; signed-out portal mode (ADR-097/100) stays.
 - Deleted: the free app's backup import in the portal (`src/hosted/local/carryOver/{freeAppBackup,mapFreeAppBackup,replay}.ts`, the totals gate, the local `MemoryAttachmentStorage`, `createLocalApp`'s `rateLimitPerMinute: Infinity`), its i18n strings (`hosted.carryOver.{changed.*,noClient,defaultBusiness}`, the free-app `notCarried` codes, `receive.{checking,titleFreeApp,changedTitle,jod}`), its tests and fixture, release-QA `carry-over.carry.records-file`, the tracked `dev-dist/` workbox output.

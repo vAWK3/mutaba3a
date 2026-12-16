@@ -57,7 +57,11 @@ export function useInvoicingWorthAsking(profile: InvoicingProfile | null): boole
 }
 
 export function useIssuingSetup(profileId: string, enabled = true) {
-  return useQuery({ queryKey: setupKey(profileId), queryFn: ({ signal }) => api.issuingSetup(profileId, signal, returnToSetup(profileId)), retry: noRetryOn404, enabled });
+  const queryClient = useQueryClient();
+  // A 404 says issuing is off for this profile: a component mounting later does not ask again (a refetch of a read with
+  // no data goes back to pending, which sent pages that wait on it into a loop). Focus and the retry button still read it.
+  const retryOnMount = !notFound(queryClient.getQueryState(setupKey(profileId))?.error);
+  return useQuery({ queryKey: setupKey(profileId), queryFn: ({ signal }) => api.issuingSetup(profileId, signal, returnToSetup(profileId)), retry: noRetryOn404, retryOnMount, enabled });
 }
 
 /** The details, or null before the first save (the server answers 404 ISSUER_DETAILS_REQUIRED). */
