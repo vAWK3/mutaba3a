@@ -161,6 +161,20 @@ describe('reminders', () => {
     expect((await me(h, owner)).notificationsUnread).toBe(false);
   });
 
+  it('names the accountant on an accepted invite (MUT-2084), looked up from the grant; left out once the grant is gone', async () => {
+    const { h, owner, profileId } = await setup();
+    await shared(h, owner, profileId);
+    const accepted = () => itemsOf(h, owner).then((items) => items.filter((i) => i.reminderKind === 'accountant_accepted'));
+    expect(await accepted()).toEqual([expect.objectContaining({ profileId, profileName: 'Café Nour', subject: 'Hadi Accountant', target: { type: 'accountant', profileId } })]);
+    // A key that names no grant (or a grant on another profile) gives no name, so no row
+    await h.store.notifications.record({ userId: owner.userId, profileId, kind: 'accountant_accepted', eventKey: 'grant-accepted:00000000-0000-4000-8000-000000000000', subjectRef: null, at: h.now() });
+    await h.store.notifications.record({ userId: owner.userId, profileId, kind: 'accountant_accepted', eventKey: 'something-else', subjectRef: null, at: h.now() });
+    expect(await accepted()).toHaveLength(1);
+    const [grant] = await h.store.accountantGrants.listByOrganization(profileId);
+    await h.store.accountantGrants.revoke({ organizationId: profileId, grantId: grant!.id, at: h.now(), auditFor: () => [] });
+    expect(await accepted()).toEqual([]);
+  });
+
   it('leaves out an event on a profile the person can no longer see, and older than 30 days', async () => {
     const { h, owner } = await setup();
     const stranger = await person(h);

@@ -15,9 +15,30 @@ const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId
   }
 };
 
+/** The grant an accountant_accepted event came from: its key is `grant-accepted:<grantId>` (`:<userId>` when sent to each owner). */
+export const acceptedGrantIdOf = (eventKey: string): string | null => {
+  const [prefix, grantId] = eventKey.split(':');
+  return prefix === 'grant-accepted' && grantId ? grantId : null;
+};
+
+/**
+ * MUT-2084 (copy MUT-2061, notifRowAccepted): the accountant's name for an accepted invite, looked up when the list is
+ * built from the profile's live grants and those the accountant left within the window. Null when the grant has gone
+ * (the owner removed the accountant): the row is left out, as nothing is left to say about it.
+ */
+async function acceptedAccountantName(ctx: NotificationContext, profileId: string, eventKey: string): Promise<string | null> {
+  const grantId = acceptedGrantIdOf(eventKey);
+  if (!grantId) return null;
+  const [live, left] = await Promise.all([ctx.store.accountantGrants.listByOrganization(profileId), ctx.store.accountantGrants.listLeft(profileId, windowStart(ctx.now))]);
+  const grant = [...live, ...left].find((g) => g.id === grantId);
+  if (!grant?.accountantUserId) return null;
+  return (await ctx.store.users.getById(grant.accountantUserId))?.displayName ?? null;
+}
+
 /**
  * The reminders the server pushes (ADR-531: receipts_ready, receipts_asked, period_ready, accountant_accepted), from the
- * bell events `EventPush.send` stores. An event whose profile the person can no longer see is left out.
+ * bell events `EventPush.send` stores. An event whose profile the person can no longer see is left out. `subject` is the
+ * period key, or for accountant_accepted the accountant's name (MUT-2084).
  */
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const rows = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
@@ -27,13 +48,18 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
     rows.map(async (r): Promise<NotificationItem | null> => {
       const profileName = r.profileId ? await nameOf(r.profileId) : null;
       if (r.profileId && profileName === null) return null;
+      let subject = r.subjectRef;
+      if (r.kind === 'accountant_accepted') {
+        subject = r.profileId ? await acceptedAccountantName(ctx, r.profileId, r.eventKey) : null;
+        if (subject === null) return null;
+      }
       return {
         id: `reminder:${r.id}`,
         kind: 'reminder',
         reminderKind: r.kind,
         profileId: r.profileId,
         profileName,
-        subject: r.subjectRef,
+        subject,
         at: r.createdAt.toISOString(),
         read: r.readAt !== null,
         target: targetOf(r.kind, r.profileId, r.subjectRef),

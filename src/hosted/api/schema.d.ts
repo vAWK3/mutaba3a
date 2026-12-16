@@ -67265,7 +67265,7 @@ export interface components {
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
-            /** @description An accountant’s name or a period key. Never an amount. */
+            /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
             /** Format: date-time */
             at: string;

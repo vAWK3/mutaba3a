@@ -4380,7 +4380,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     recentOf: async (userId, since, limit) => {
       const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: { not: 'request' }, createdAt: { gt: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit });
-      return rows.map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind as NotificationReminderKind, subjectRef: r.subjectRef, createdAt: r.createdAt, readAt: r.readAt }));
+      return rows.map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind as NotificationReminderKind, subjectRef: r.subjectRef, eventKey: r.eventKey, createdAt: r.createdAt, readAt: r.readAt }));
     },
     hasUnread: async (userId, since) => (await this.prisma.notificationEvent.findFirst({ where: { userId, kind: { not: 'request' }, readAt: null, createdAt: { gt: since } }, select: { id: true } })) !== null,
     markRead: async (userId, id, at) => {

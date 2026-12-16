@@ -22,7 +22,7 @@ export interface NotificationItem {
   reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | null;
   profileId: string | null;
   profileName: string | null;
-  /** A person's name or a period key; never an amount. */
+  /** A person's name (the accountant's, for accountant_accepted too: MUT-2084) or a period key; never an amount. */
   subject: string | null;
   at: string;
   read: boolean;

@@ -5183,7 +5183,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.userId === userId && r.rowKind !== 'request' && r.createdAt.getTime() > since.getTime())
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
-        .map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind, subjectRef: r.subjectRef, createdAt: r.createdAt, readAt: r.readAt })),
+        .map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind, subjectRef: r.subjectRef, eventKey: r.eventKey, createdAt: r.createdAt, readAt: r.readAt })),
     hasUnread: async (userId, since) => [...this.notificationRows.values()].some((r) => r.userId === userId && r.rowKind !== 'request' && r.readAt === null && r.createdAt.getTime() > since.getTime()),
     markRead: async (userId, id, at) => {
       const row = [...this.notificationRows.values()].find((r) => r.id === id && r.userId === userId && r.rowKind !== 'request');

@@ -36,7 +36,7 @@ const ItemSchema = z
     reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it.' }),
     profileId: z.string().uuid().nullable(),
     profileName: z.string().nullable(),
-    subject: z.string().nullable().openapi({ description: 'An accountant’s name or a period key. Never an amount.' }),
+    subject: z.string().nullable().openapi({ description: 'An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text.' }),
     at: z.string().datetime(),
     read: z.boolean(),
     target: TargetSchema,
