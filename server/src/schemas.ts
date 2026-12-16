@@ -2247,6 +2247,12 @@ export const MeSchema = z
      * absent otherwise and in a delegated Me. Additive since 1.333.0-mut1464.
      */
     supportUnread: z.boolean().optional(),
+    /**
+     * MUT-2083 (ADR-631): true when the bell has something new: an unread accountant message or inquiry, a request waiting
+     * for an answer, or a reminder not opened (GET /v1/me/notifications). A dot, not a count. Present only while
+     * BUSINESS_HOME is on; absent otherwise and in a delegated Me. Additive (MUT-2083).
+     */
+    notificationsUnread: z.boolean().optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**

@@ -10341,6 +10341,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The Home */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HomePayload"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/reminded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The person reminded a customer to pay (MUT-2043)
+         * @description Records now as the customer’s last reminder: their overdue_owed card leaves Home for 3 days (the day of the reminder and the next two) and comes back if the Owed is still unpaid. The reminder itself goes out from the phone; only its time is kept. Same access as GET …/home. 404 for a customer not on the profile (or archived).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HomeRemindedRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, no such profile for you, or no such customer on it */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is new for you: messages, inquiries, requests and reminders (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Newest first, at most 50 from the last 30 days: an accountant’s messages and unread document inquiries on profiles you own or co-own, accountants’ requests waiting for your answer (ACCOUNTANT_REQUESTS), and the reminders the server pushed to you. Your own items only. Never an amount or a message’s text. `Cache-Control: private, no-store`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An item opened (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Marks a reminder, a request, or a thread’s messages read (the same mark Messages writes). 404 for an item that is not yours or has gone. Idempotent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, or no such item for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/period-status": {
         parameters: {
             query?: never;
@@ -64945,6 +65197,7 @@ export interface components {
                 access: "full" | "counts";
             };
             supportUnread?: boolean;
+            notificationsUnread?: boolean;
             unreadAccountantMessages?: number;
             accountantUnread?: {
                 /** Format: uuid */
@@ -66868,6 +67121,145 @@ export interface components {
         SetReportingRhythmRequest: {
             kind: components["schemas"]["ReportingRhythmKind"];
             recordsDueDay?: number;
+        };
+        HomePayload: {
+            /** Format: uuid */
+            profileId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            needsYou: {
+                /**
+                 * @description partial: a source failed or ran late; its cards are missing from this read.
+                 * @enum {string}
+                 */
+                status: "ok" | "partial";
+                cards: components["schemas"]["HomeCard"][];
+                /** @description Per type, how many more there are than the cards show (the “All” link). */
+                overflow: {
+                    [key: string]: number;
+                };
+            };
+            documents: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeDocument"][];
+            };
+            accountant: components["schemas"]["HomeAccountant"];
+        };
+        HomeCard: {
+            /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
+            id: string;
+            /** @enum {string} */
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            rank: number;
+            /** @enum {string} */
+            urgency: "overdue" | "due" | "open" | "nudge";
+            /**
+             * Format: date
+             * @description The day it is (or was) due, in the profile’s zone.
+             */
+            dueOn?: string;
+            subject?: {
+                /** @enum {string} */
+                kind: "customer" | "document" | "expense" | "cheque" | "bill" | "period" | "entry";
+                id?: string;
+                /** @description A customer’s, supplier’s or accountant’s name. */
+                name?: string;
+                /** @description A document, entry or cheque number as printed. */
+                number?: string;
+                /**
+                 * @description Cheque cards: received from a customer, or issued to a supplier.
+                 * @enum {string}
+                 */
+                direction?: "received" | "issued";
+            };
+            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late). */
+            count?: number;
+            target: {
+                /** @enum {string} */
+                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan";
+                params: {
+                    [key: string]: string;
+                };
+            };
+        };
+        HomeDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            number: string;
+            customerName: string | null;
+            /** Format: date */
+            issuedOn: string;
+            /**
+             * @description The only chip the row carries; null when nothing is wrong. awaiting_allocation is reserved (v1 never sends it).
+             * @enum {string|null}
+             */
+            problem: "not_sent" | "failed" | "cancelled" | "awaiting_allocation" | null;
+        };
+        /** @description Owners and co-owners only; null for staff. */
+        HomeAccountant: {
+            /** @enum {string} */
+            status: "ok" | "error";
+            /**
+             * @description Null only with status error.
+             * @enum {string|null}
+             */
+            state: "none" | "connected" | null;
+            unreadThreads: number;
+            openInquiries: number;
+            pendingRequests: number;
+            latest: {
+                /**
+                 * Format: uuid
+                 * @description The thread’s id; for kind request, the request’s.
+                 */
+                threadId: string;
+                /** @enum {string} */
+                kind: "message" | "inquiry" | "request";
+                fromName: string | null;
+                /** Format: date-time */
+                at: string;
+            } | null;
+        } | null;
+        HomeRemindedRequest: {
+            /** Format: uuid */
+            customerId: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationItem: {
+            /** @description `<kind>:<sourceId>`; the id the read route takes. */
+            id: string;
+            /** @enum {string} */
+            kind: "message" | "inquiry" | "request" | "reminder";
+            /**
+             * @description For `reminder`: the push it came from, so the client words it.
+             * @enum {string|null}
+             */
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | null;
+            /** Format: uuid */
+            profileId: string | null;
+            profileName: string | null;
+            /** @description An accountant’s name or a period key. Never an amount. */
+            subject: string | null;
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+            target: components["schemas"]["NotificationTarget"];
+        };
+        NotificationTarget: {
+            /** @enum {string} */
+            type: "thread" | "request" | "receipts" | "period" | "accountant";
+            /** Format: uuid */
+            threadId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            profileId?: string;
+            periodKey?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */

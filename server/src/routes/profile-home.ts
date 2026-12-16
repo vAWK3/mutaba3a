@@ -1,0 +1,191 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import type { AppEnv } from '../auth/middleware.js';
+import { todayIn } from '../dates.js';
+import { ApiError } from '../errors.js';
+import { homeShared, type HomeContext } from '../home/context.js';
+import { buildHome } from '../home/payload.js';
+import { HOME_CARD_TYPES, HOME_NUDGE_TYPES, HOME_SUBJECT_KINDS, HOME_TARGET_ROUTES, HOME_URGENCIES } from '../home/types.js';
+import { invoicingOn } from '../issuing/invoicing-on.js';
+import { ISSUED_DOC_TYPES } from '../issuing/types.js';
+import { canIssueOn, isBusinessProfile, ownsProfile } from '../personal-profile.js';
+import type { LedgerStore } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
+
+/**
+ * MUT-2043 (epic MUT-2041, ADR-630): the phone's business Home in one read, and the Remind mark its overdue card needs.
+ *
+ *   GET  /v1/profiles/{profileId}/home            Needs you (ranked cards), the newest documents, the Accountant section
+ *   POST /v1/profiles/{profileId}/home/reminded   the person reminded a customer to pay: their overdue card hides 3 days
+ *
+ * BUSINESS_HOME only (404 off). Members of a business profile: owners, co-owners and staff; a firm's submitter and an
+ * accountant without a membership are refused (the accountant desk stays on the web). Never an amount. Signed-out
+ * local mode doesn't mount it (the keypad stays there, ADR-601).
+ */
+export const PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/profiles/:profileId/home', 'POST /v1/profiles/:profileId/home/reminded']);
+
+const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ format: 'date' });
+
+const HomeCardSchema = z
+  .object({
+    id: z.string().openapi({ description: 'Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it.' }),
+    type: z.enum([...HOME_CARD_TYPES, ...HOME_NUDGE_TYPES]),
+    rank: z.number().int().min(1),
+    urgency: z.enum(HOME_URGENCIES),
+    dueOn: isoDate.optional().openapi({ description: 'The day it is (or was) due, in the profile’s zone.' }),
+    subject: z
+      .object({
+        kind: z.enum(HOME_SUBJECT_KINDS),
+        id: z.string().optional(),
+        name: z.string().optional().openapi({ description: 'A customer’s, supplier’s or accountant’s name.' }),
+        number: z.string().optional().openapi({ description: 'A document, entry or cheque number as printed.' }),
+        direction: z.enum(['received', 'issued']).optional().openapi({ description: 'Cheque cards: received from a customer, or issued to a supplier.' }),
+      })
+      .optional(),
+    count: z.number().int().min(0).optional().openapi({ description: 'How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).' }),
+    target: z.object({ route: z.enum(HOME_TARGET_ROUTES), params: z.record(z.string(), z.string()) }),
+  })
+  .openapi('HomeCard');
+
+const HomeDocumentSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: z.enum(ISSUED_DOC_TYPES),
+    number: z.string(),
+    customerName: z.string().nullable(),
+    issuedOn: isoDate,
+    problem: z.enum(['not_sent', 'failed', 'cancelled', 'awaiting_allocation']).nullable().openapi({ description: 'The only chip the row carries; null when nothing is wrong. awaiting_allocation is reserved (v1 never sends it).' }),
+  })
+  .openapi('HomeDocument');
+
+const HomeAccountantSchema = z
+  .object({
+    status: z.enum(['ok', 'error']),
+    state: z.enum(['none', 'connected']).nullable().openapi({ description: 'Null only with status error.' }),
+    unreadThreads: z.number().int().min(0),
+    openInquiries: z.number().int().min(0),
+    pendingRequests: z.number().int().min(0),
+    latest: z
+      .object({
+        threadId: z.string().uuid().openapi({ description: 'The thread’s id; for kind request, the request’s.' }),
+        kind: z.enum(['message', 'inquiry', 'request']),
+        fromName: z.string().nullable(),
+        at: z.string().datetime(),
+      })
+      .nullable(),
+  })
+  .openapi('HomeAccountant');
+
+export const HomePayloadSchema = z
+  .object({
+    profileId: z.string().uuid(),
+    generatedAt: z.string().datetime(),
+    needsYou: z.object({
+      status: z.enum(['ok', 'partial']).openapi({ description: 'partial: a source failed or ran late; its cards are missing from this read.' }),
+      cards: z.array(HomeCardSchema).max(8),
+      overflow: z.record(z.string(), z.number().int().min(1)).openapi({ description: 'Per type, how many more there are than the cards show (the “All” link).' }),
+    }),
+    documents: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeDocumentSchema).max(5) }),
+    accountant: HomeAccountantSchema.nullable().openapi({ description: 'Owners and co-owners only; null for staff.' }),
+  })
+  .openapi('HomePayload');
+
+const RemindedRequestSchema = z.object({ customerId: z.string().uuid() }).openapi('HomeRemindedRequest');
+
+export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEnv> {
+  const { store } = options;
+  const app = new OpenAPIHono<AppEnv>();
+
+  /** The caller's Home on the profile, or the refusal: 404 off/unknown, 409 personal, 403 submitter or accountant only. */
+  async function homeContextOf(c: Context<AppEnv>, profileId: string): Promise<HomeContext> {
+    if (!c.get('businessHome')) throw new ApiError('NOT_FOUND', 'Not found');
+    const { user } = c.get('identity');
+    const organization = await store.organizations.getById(profileId);
+    const membership = organization ? await store.memberships.find(user.id, profileId) : null;
+    if (!organization) throw new ApiError('NOT_FOUND', 'Profile not found');
+    if (!membership) {
+      if (await store.accountantGrants.findActive(user.id, profileId)) throw new ApiError('ROLE_NOT_PERMITTED', 'Home is for the people of the business; the accountant’s desk is on the web', { action: 'business_home', role: 'ACCOUNTANT' });
+      throw new ApiError('NOT_FOUND', 'Profile not found');
+    }
+    if (!isBusinessProfile(organization)) throw new ApiError('CONFLICT', 'Home is for business profiles', { reason: 'NOT_BUSINESS_PROFILE' });
+    if (membership.role === 'SUBMITTER') throw new ApiError('ROLE_NOT_PERMITTED', 'A submitter keeps the keypad', { action: 'business_home', role: membership.role });
+    const now = c.get('now')();
+    const today = todayIn(organization.timezone, now);
+    const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
+    const base = { store, organization, canIssue, today };
+    return {
+      ...base,
+      userId: user.id,
+      userEmail: user.email,
+      role: membership.role,
+      owner: ownsProfile(organization, user.id, membership.role),
+      now,
+      flags: {
+        cheques: c.get('cheques'),
+        booksCheck: c.get('booksCheck'),
+        taxIdentity: (c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) && c.get('clientIdentity'),
+        accountantRequests: c.get('accountantRequests'),
+      },
+      shared: homeShared(base),
+    };
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/profiles/{profileId}/home',
+      tags: ['Home'],
+      summary: 'The business Home: what needs the person, the newest documents and the accountant (MUT-2043)',
+      description:
+        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema },
+      responses: {
+        200: { description: 'The Home', content: { 'application/json': { schema: HomePayloadSchema } } },
+        403: errorResponse('ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership'),
+        404: errorResponse('BUSINESS_HOME off, or no such profile for you'),
+        409: errorResponse('CONFLICT, details.reason NOT_BUSINESS_PROFILE'),
+      },
+    }),
+    async (c) => {
+      const ctx = await homeContextOf(c, c.req.valid('param').profileId);
+      const report = c.get('reportError');
+      const payload = await buildHome(ctx, {
+        // Named by source only: no ids, names or amounts reach the log or Sentry.
+        onSourceFailed: (source, reason, err) => report(reason === 'timeout' ? new Error(`business home source ${source} ran out of time`) : new Error(`business home source ${source} failed`, { cause: err })),
+      });
+      c.header('Cache-Control', 'private, no-store');
+      return c.json(payload, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/profiles/{profileId}/home/reminded',
+      tags: ['Home'],
+      summary: 'The person reminded a customer to pay (MUT-2043)',
+      description:
+        'Records now as the customer’s last reminder: their overdue_owed card leaves Home for 3 days (the day of the reminder and the next two) and comes back if the Owed is still unpaid. The reminder itself goes out from the phone; only its time is kept. Same access as GET …/home. 404 for a customer not on the profile (or archived).',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema, body: { content: { 'application/json': { schema: RemindedRequestSchema } }, required: true } },
+      responses: {
+        204: { description: 'Recorded' },
+        403: errorResponse('ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership'),
+        404: errorResponse('BUSINESS_HOME off, no such profile for you, or no such customer on it'),
+        409: errorResponse('CONFLICT, details.reason NOT_BUSINESS_PROFILE'),
+      },
+    }),
+    async (c) => {
+      const ctx = await homeContextOf(c, c.req.valid('param').profileId);
+      const { customerId } = c.req.valid('json');
+      const done = await store.customerReminders.markReminded({ organizationId: ctx.organization.id, customerId, userId: ctx.userId, at: ctx.now });
+      if (!done) throw new ApiError('NOT_FOUND', 'No such customer');
+      return c.body(null, 204);
+    },
+  );
+
+  return app;
+}

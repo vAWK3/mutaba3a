@@ -8283,6 +8283,18 @@
       "reported": "Tax Authority: {value}",
       "useIt": "Use it"
     },
+    "notifications": {
+      "title": "Notifications",
+      "empty": "Nothing new",
+      "bell": "Notifications",
+      "bellUnread": "Notifications, new",
+      "reminder": {
+        "receipts_ready": "Your receipts are read and ready to check",
+        "receipts_asked": "Your accountant asked for missing receipts",
+        "period_ready": "A client sent a period ready for review",
+        "accountant_accepted": "Your accountant accepted the invite"
+      }
+    },
     "special": {
       "label": "Special features",
       "issueDocument": { "name": "Issue a document" },

@@ -6,8 +6,8 @@ import type { OrganizationSummary } from '../api/client';
  * in two currencies is one client, as late as its latest. Pure, so every rule is a unit test.
  */
 
-/** Who, not how much: up to three names on home, the rest one tap away on Owed. */
-export const OVERDUE_SHOWN = 3;
+/** Who, not how much: up to three names on home, the rest one tap away on Owed (one definition with the phone's Home, MUT-2043). */
+export { OVERDUE_SHOWN } from '../../lib/homeRules';
 /** Home shows a short strip of receipts to review, never the gallery's pages (its own key). */
 export const TO_REVIEW_STRIP = 8;
 

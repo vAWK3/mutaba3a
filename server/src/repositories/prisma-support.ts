@@ -472,6 +472,23 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       return rows.filter((r) => r.n > 0n).map((r) => ({ organizationId: r.organizationId, count: Number(r.n) }));
     },
 
+    unreadThreadsOf: async ({ userId, organizationId, kinds, authorKinds }) => {
+      if (kinds.length === 0 || authorKinds.length === 0) return [];
+      // MUT-2043: one query; DISTINCT ON keeps each thread's newest unread message (its author's name, never its text).
+      const rows = await db().$queryRaw<Array<{ threadId: string; kind: string; n: bigint; latestAt: Date; latestAuthorName: string | null }>>`
+        SELECT x."threadId", x."kind", x.n, x."latestAt", x."latestAuthorName" FROM (
+          SELECT DISTINCT ON (t."id") t."id"::text AS "threadId", t."kind"::text AS "kind",
+            count(m."id") OVER (PARTITION BY t."id") AS n, m."createdAt" AS "latestAt", m."authorName" AS "latestAuthorName", m."id" AS "messageId"
+          FROM "support_threads" t
+          JOIN "support_messages" m ON m."threadId" = t."id" AND m."authorKind"::text = ANY (${[...authorKinds]}::text[])
+          LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${userId}::uuid
+          WHERE t."organizationId" = ${organizationId}::uuid AND t."kind"::text = ANY (${[...kinds]}::text[]) AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
+          ORDER BY t."id", m."createdAt" DESC, m."id" DESC
+        ) x
+        ORDER BY x."latestAt" DESC, x."threadId" DESC`;
+      return rows.map((r) => ({ threadId: r.threadId, kind: r.kind as ConversationKind, unread: Number(r.n), latestAt: r.latestAt, latestAuthorName: r.latestAuthorName }));
+    },
+
     accountantMessagesOf: async ({ organizationIds, limit, before }) => {
       if (organizationIds.length === 0) return [];
       const rows = await db().supportMessage.findMany({

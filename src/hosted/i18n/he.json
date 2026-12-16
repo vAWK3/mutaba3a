@@ -8432,6 +8432,18 @@
       "reported": "רשות המסים: {value}",
       "useIt": "שימוש בערך"
     },
+    "notifications": {
+      "title": "התראות",
+      "empty": "אין חדש",
+      "bell": "התראות",
+      "bellUnread": "התראות, יש חדש",
+      "reminder": {
+        "receipts_ready": "הקבלות שלך נקראו ומוכנות לבדיקה",
+        "receipts_asked": "רואה החשבון שלך ביקש קבלות חסרות",
+        "period_ready": "לקוח שלח תקופה מוכנה לבדיקה",
+        "accountant_accepted": "רואה החשבון שלך אישר את ההזמנה"
+      }
+    },
     "special": {
       "label": "תכונות מיוחדות",
       "issueDocument": { "name": "הפקת מסמך" },

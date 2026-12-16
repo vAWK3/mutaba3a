@@ -270,6 +270,8 @@ export const STORE_ACCESS: StoreAccess = {
     markRead: 'sessionOnly',
     readsOf: 'sessionOnly',
     unreadByProfile: 'read',
+    // MUT-2043: the business Home's Accountant section; the route reads it for the profile's own owner only.
+    unreadThreadsOf: 'read',
     accountantMessagesOf: 'sessionOnly',
     getConversationMessage: 'sessionOnly',
     accountantConversationLog: 'sessionOnly',
@@ -381,6 +383,10 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
+  // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read' },
+  // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
+  notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
   projects: {
     create: { write: 'projects' },

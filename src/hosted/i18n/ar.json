@@ -8883,6 +8883,18 @@
       "reported": "سلطة الضرائب: {value}",
       "useIt": "استخدامه"
     },
+    "notifications": {
+      "title": "الإشعارات",
+      "empty": "لا جديد",
+      "bell": "الإشعارات",
+      "bellUnread": "الإشعارات، جديد",
+      "reminder": {
+        "receipts_ready": "إيصالاتك جاهزة للمراجعة",
+        "receipts_asked": "طلب محاسبك إيصالات ناقصة",
+        "period_ready": "أرسل أحد عملائك فترة جاهزة للمراجعة",
+        "accountant_accepted": "محاسبك قبل الدعوة"
+      }
+    },
     "special": {
       "label": "ميزات خاصة",
       "issueDocument": { "name": "إصدار مستند" },

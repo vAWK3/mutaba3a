@@ -1,0 +1,56 @@
+import { defaultPack, packFor } from '../../jurisdictions/index.js';
+import { isMalafatFirm } from '../../personal-profile.js';
+import { setupMissing, type SetupMissing } from '../../routes/issuing.js';
+import { taxIdentityGaps } from '../../tax-identity/required.js';
+import type { HomeContext } from '../context.js';
+import type { HomeCandidate } from '../types.js';
+
+/**
+ * MUT-2043 (ADR-630): the cards issuing drives, only where the caller may issue (`canIssue`). A Malafat firm's setup is
+ * Malafat's (MUT-726), so it never asks for business details here.
+ */
+
+/** What the invoicing setup still lacks (`setupMissing`, the issue route's own gate). */
+export async function setupMissingOf(ctx: HomeContext): Promise<SetupMissing[]> {
+  if (!ctx.canIssue || isMalafatFirm(ctx.organization)) return [];
+  const { store, organization } = ctx;
+  const [issuer, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
+  const gaps = ctx.flags.taxIdentity ? taxIdentityGaps(await store.taxIdentities.issuingFactsOf(organization.id), (issuer ? packFor(issuer.country) : defaultPack()).taxIdentity.requiredForIssuing) : [];
+  return setupMissing(issuer, setup, gaps);
+}
+
+/** One card per customer with something To issue (or To attach); the oldest item's number names a single one. */
+export async function toIssueCards(ctx: HomeContext): Promise<HomeCandidate[]> {
+  const { items, action } = await ctx.shared.toIssue();
+  if (items.length === 0) return [];
+  const byCustomer = new Map<string | null, typeof items>();
+  for (const item of items) byCustomer.set(item.customerId, [...(byCustomer.get(item.customerId) ?? []), item]);
+  const names = await customerNames(ctx, [...byCustomer.keys()].filter((id): id is string => id !== null));
+  return [...byCustomer].map(([customerId, list]) => {
+    const oldest = [...list].sort((a, b) => a.date.localeCompare(b.date) || a.entry.id.localeCompare(b.entry.id))[0]!;
+    const name = customerId ? names.get(customerId) : undefined;
+    return {
+      id: `to_issue:${customerId ?? 'none'}`,
+      type: 'to_issue' as const,
+      urgency: 'open' as const,
+      subject: customerId ? { kind: 'customer' as const, id: customerId, ...(name ? { name } : {}), ...(list.length === 1 ? { number: oldest.entry.number } : {}) } : { kind: 'entry' as const, id: oldest.entry.id, number: oldest.entry.number },
+      count: list.length,
+      target: { route: 'issue' as const, params: { action: action === 'ATTACH' ? 'attach' : 'issue', ...(customerId ? { customerId } : { entryId: oldest.entry.id, entryKind: oldest.entry.kind }) } },
+    };
+  });
+}
+
+/** Business details block an issue only once something waits to be issued; before that it is a get-started nudge. */
+export async function businessDetailsCards(ctx: HomeContext): Promise<HomeCandidate[]> {
+  const missing = await setupMissingOf(ctx);
+  if (missing.length === 0) return [];
+  const { items, action } = await ctx.shared.toIssue();
+  if (action !== 'ISSUE' || items.length === 0) return [];
+  return [{ id: 'business_details_missing', type: 'business_details_missing', urgency: 'open', target: { route: 'profile_invoicing', params: { missing: missing.join(',') } } }];
+}
+
+/** Customer names for these ids (archived ones too: their history still names them). */
+export async function customerNames(ctx: HomeContext, ids: readonly string[]): Promise<Map<string, string>> {
+  const rows = await Promise.all(ids.map((id) => ctx.store.customers.getById(ctx.organization.id, id)));
+  return new Map(rows.flatMap((r) => (r ? [[r.id, r.name] as const] : [])));
+}

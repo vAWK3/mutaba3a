@@ -528,6 +528,11 @@ const envSchema = z.object({
    */
   BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): the phone's business Home. On, /v1/me names `business_home` and
+   * GET /v1/profiles/{profileId}/home answers; off (the default), that route is 404 and the apps keep today's bar.
+   */
+  BUSINESS_HOME: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the

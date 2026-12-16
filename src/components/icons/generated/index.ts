@@ -96,5 +96,6 @@ export { TripIcon } from './TripIcon';
 export { UndoIcon } from './UndoIcon';
 export { UpdateIcon } from './UpdateIcon';
 export { UploadIcon } from './UploadIcon';
+export { VatPeriodIcon } from './VatPeriodIcon';
 export { VisibilityIcon } from './VisibilityIcon';
 export { VisibilityOffIcon } from './VisibilityOffIcon';

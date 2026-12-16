@@ -565,6 +565,8 @@ export interface FakeApiSeed {
   writeOffOff?: boolean;
   /** MUT-2002: the accountant-request routes a client answers (qa/support/requestsStub.ts); pair with `extraFeatures: ['accountant_requests']`. */
   requests?: RequestsStub;
+  /** MUT-2084 (BUSINESS_HOME on): `/v1/me` names `business_home` and sends `notificationsUnread`; the bell's list and read mark answer with these rows (read: false until opened). */
+  notifications?: StubNotification[];
   /** Further `/v1/me` features this world names (`accountant_threads`, ...), for a flag a spec needs and no seed field covers. */
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
@@ -1175,6 +1177,19 @@ const BILLING_OFF: Json = {
   currentPlan: null,
 };
 
+/** MUT-2084: a row of GET /v1/me/notifications as the QA fake serves it. */
+export interface StubNotification {
+  id: string;
+  kind: 'message' | 'inquiry' | 'request' | 'reminder';
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | null;
+  profileId: string | null;
+  profileName: string | null;
+  subject: string | null;
+  at: string;
+  read: boolean;
+  target: { type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant'; threadId?: string; requestId?: string; profileId?: string; periodKey?: string };
+}
+
 export class FakeApi {
   readonly log: Logged[] = [];
   /** Requests that reached the storage bucket (receipt PUTs, signed-URL downloads). */
@@ -1317,6 +1332,7 @@ export class FakeApi {
   private readonly businessDetails: boolean;
   private readonly writeOffOff: boolean;
   private readonly extraFeatures: string[];
+  private notifications: StubNotification[] | null;
   private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
@@ -1348,6 +1364,7 @@ export class FakeApi {
     this.businessDetails = seed.businessDetails === true;
     this.writeOffOff = seed.writeOffOff === true;
     this.extraFeatures = seed.extraFeatures ?? [];
+    this.notifications = seed.notifications ?? null;
     this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
@@ -1675,9 +1692,11 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
+      // MUT-2083: present (true or false) only while BUSINESS_HOME is on
+      ...(this.notifications ? { notificationsUnread: this.notifications.some((n) => !n.read) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
@@ -2187,6 +2206,17 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-2084: the bell's list and its read mark; 404 without a seed (BUSINESS_HOME off)
+    if (resource === 'me' && id === 'notifications') {
+      if (!this.notifications) return notFound();
+      if (method === 'GET' && !sub) return json({ items: this.notifications });
+      const item = this.notifications.find((n) => n.id === decodeURIComponent(sub ?? ''));
+      if (method === 'POST' && subId === 'read' && item) {
+        item.read = true;
+        return { status: 204, body: '' };
+      }
+      return notFound();
+    }
     // MUT-2002: the client's side of an accountant's connection request; 404 without a stub (ACCOUNTANT_REQUESTS off)
     if (resource === 'me' && id === 'accountant-requests') return this.requests?.answer(method, path, e.body) ?? notFound();
     if (resource === 'me' && id === 'books-check-window' && method === 'PATCH' && this.booksCheck) return this.booksCheck.setWindow(e.body);

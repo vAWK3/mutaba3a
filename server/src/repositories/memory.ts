@@ -31,7 +31,7 @@ import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import { brandPackChanges } from '../issuing/malafat-brand.js';
-import type { BrandPackRecord, BrandPackRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, CustomerReminderRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -5150,6 +5150,52 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.organizationId === organizationId && r.entityType === entityType && wanted.has(r.entityId))
         .map((r) => ({ ...r }));
     },
+  };
+
+  /** MUT-2043: the last reminder per customer (customerId → when, who). */
+  private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  readonly customerReminders: CustomerReminderRepository = {
+    markReminded: async ({ organizationId, customerId, userId, at }) => {
+      const customer = this.custs.get(customerId);
+      if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return false;
+      this.reminded.set(customerId, { organizationId, at, userId });
+      return true;
+    },
+    lastRemindedOf: async (organizationId, customerIds) => {
+      const out = new Map<string, Date>();
+      for (const id of customerIds) {
+        const row = this.reminded.get(id);
+        if (row && row.organizationId === organizationId) out.set(id, row.at);
+      }
+      return out;
+    },
+  };
+
+  /** MUT-2083 (ADR-631): reminder events and request read receipts, unique per (person, event key). */
+  private readonly notificationRows = new Map<string, NotificationEventRecord & { eventKey: string; rowKind: string }>();
+  readonly notifications: NotificationRepository = {
+    record: async ({ userId, profileId, kind, eventKey, subjectRef, at }) => {
+      const key = `${userId}:${eventKey}`;
+      if (!this.notificationRows.has(key)) this.notificationRows.set(key, { id: randomUUID(), userId, profileId, kind, subjectRef, createdAt: at, readAt: null, eventKey, rowKind: kind });
+    },
+    recentOf: async (userId, since, limit) =>
+      [...this.notificationRows.values()]
+        .filter((r) => r.userId === userId && r.rowKind !== 'request' && r.createdAt.getTime() > since.getTime())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind, subjectRef: r.subjectRef, createdAt: r.createdAt, readAt: r.readAt })),
+    hasUnread: async (userId, since) => [...this.notificationRows.values()].some((r) => r.userId === userId && r.rowKind !== 'request' && r.readAt === null && r.createdAt.getTime() > since.getTime()),
+    markRead: async (userId, id, at) => {
+      const row = [...this.notificationRows.values()].find((r) => r.id === id && r.userId === userId && r.rowKind !== 'request');
+      if (!row) return false;
+      row.readAt ??= at;
+      return true;
+    },
+    markRequestRead: async ({ userId, requestKey, at }) => {
+      const key = `${userId}:${requestKey}`;
+      if (!this.notificationRows.has(key)) this.notificationRows.set(key, { id: randomUUID(), userId, profileId: null, kind: 'accountant_accepted', subjectRef: null, createdAt: at, readAt: at, eventKey: requestKey, rowKind: 'request' });
+    },
+    readRequestKeys: async (userId, requestKeys) => new Set(requestKeys.filter((k) => this.notificationRows.get(`${userId}:${k}`)?.rowKind === 'request')),
   };
 
   readonly customers: CustomerRepository = {

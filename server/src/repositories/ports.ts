@@ -4139,6 +4139,10 @@ export interface LedgerStore {
   issuing: IssuingRepository;
   /** MUT-1599 (epic MUT-1586): internal notes on issued documents; session only, never read by anything that leaves MTB3A. */
   documentNotes: IssuedDocumentNoteRepository;
+  /** MUT-2043 (ADR-630): when a customer was last reminded to pay, for the business Home's overdue card. */
+  customerReminders: CustomerReminderRepository;
+  /** MUT-2083 (ADR-631): the bell's reminder events and request read receipts. */
+  notifications: NotificationRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
   /**
@@ -12025,4 +12029,55 @@ export interface InvoiceCopyRepository {
   listStuck(before: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
   /** Rows received before `before` that hold nothing (not RECEIVED or OVER_CAP); their items keep `copyEmailId` null. */
   deleteRowsBefore(before: Date): Promise<number>;
+}
+
+// ---- MUT-2043 (epic MUT-2041, ADR-630): the last payment reminder per customer --------------------------------------
+
+/**
+ * After the person reminds a customer to pay (the phone's Remind on the overdue card), that customer's card stays off
+ * the business Home for REMINDED_HIDDEN_DAYS (home/rules.ts) and comes back if still unpaid. Only the last time is kept,
+ * never the message, the channel or an amount.
+ */
+export interface CustomerReminderRepository {
+  /** Records `at` as the customer's last reminder (upsert). False when the customer isn't the profile's (or is archived). */
+  markReminded(input: { organizationId: string; customerId: string; userId: string; at: Date }): Promise<boolean>;
+  /** The last reminder of each of these customers that has one. */
+  lastRemindedOf(organizationId: string, customerIds: readonly string[]): Promise<Map<string, Date>>;
+}
+
+// ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
+
+/** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
+
+export interface NotificationEventRecord {
+  id: string;
+  userId: string;
+  profileId: string | null;
+  kind: NotificationReminderKind;
+  /** A period key for period_ready and receipts_asked; never a name or an amount. */
+  subjectRef: string | null;
+  createdAt: Date;
+  readAt: Date | null;
+}
+
+/**
+ * One row per reminder event and person (written where `EventPush.send` fires, whatever the push's outcome), and one
+ * read receipt per accountant request the person opened (kind `request`, keyed by the request and its last resend).
+ * No text, name or amount is kept.
+ */
+export interface NotificationRepository {
+  /** Stores the event unless the person already has its key (a re-run lands once). */
+  record(input: { userId: string; profileId: string | null; kind: NotificationReminderKind; eventKey: string; subjectRef: string | null; at: Date }): Promise<void>;
+  /** The person's reminder events with `createdAt` after `since`, newest first, at most `limit`. */
+  recentOf(userId: string, since: Date, limit: number): Promise<NotificationEventRecord[]>;
+  /** Whether the person has a reminder event after `since` that is not read. */
+  hasUnread(userId: string, since: Date): Promise<boolean>;
+  /** Marks the person's own event read (first read wins). False when it is not theirs or does not exist. */
+  markRead(userId: string, id: string, at: Date): Promise<boolean>;
+  /** Stores the person's read of a request, keyed by the request id and its change stamp (a resend is unread again). */
+  markRequestRead(input: { userId: string; requestKey: string; at: Date }): Promise<void>;
+  /** Which of these request keys the person has read. */
+  readRequestKeys(userId: string, requestKeys: readonly string[]): Promise<Set<string>>;
 }

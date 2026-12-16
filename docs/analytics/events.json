@@ -1,5 +1,5 @@
 {
-  "version": "2.171.0",
+  "version": "2.172.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -138,7 +138,7 @@
       "description": "An expense was saved. Phone: on the local save. Portal: when the server confirms the save.",
       "properties": {
         "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
-        "source": { "type": "enum", "values": ["email", "upload"], "description": "MUT-1080 (2.40.0): only when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy." },
+        "source": { "type": "enum", "values": ["email", "upload", "keypad", "scan", "quick_action", "widget", "record_sheet", "siri", "share"], "description": "MUT-1080 (2.40.0): when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy. MUT-2043 (epic MUT-2041, contract 2.172.0): the phone also says where a typed or scanned expense started: keypad = Capture's keypad, scan = the camera, quick_action = a home-screen quick action, widget = a home-screen widget, record_sheet = the business Home's Record sheet (+), siri = a Siri shortcut, share = the share sheet (MUT-2046)." },
         "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
         "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." },
         "payee_source": { "type": "enum", "values": ["suggestion", "picked", "typed", "none"], "description": "MUT-1029 (2.115.0, ADR-525): where the expense's vendor came from (named payee_source because `vendor` is a banned property token; the plan's vendor_source): suggestion = a suggested vendor was accepted (chip or ghost), picked = chosen from the typeahead list or picker, typed = typed text saved as the vendor, none = no vendor. Never the vendor's name." }
@@ -653,7 +653,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing. MUT-1819 (contract 2.128.0): Messages joins every bar and an accountant's bar has Clients; Customers moved into More (`more_item_opened`), so older apps still send `customers` and newer ones never do.",
       "properties": {
-        "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has." },
+        "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages", "home"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has. `home` (MUT-2043, contract 2.172.0) is the business and firm bar's Home." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
       }
     },
@@ -661,7 +661,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.128.0)." },
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages", "home"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet, Messages (MUT-1819, contract 2.128.0) or the business Home (MUT-2044, contract 2.172.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
       }
     },
@@ -1838,7 +1838,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's \u2726 More sheet; the portal's \u2726 corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's \u2726 corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's \u2726 More sheet; the portal's \u2726 corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's \u2726 corner since MUT-1935, contract 2.171.0)." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
@@ -2553,6 +2553,106 @@
       "description": "MUT-1806 (epic MUT-466, contract 2.120.0): a step link of the welcome mail (MUT-469) was opened: the portal's /start/<step>?from=welcome, once per landing, after sign-in. Never an id or a profile.",
       "properties": {
         "step": { "type": "enum", "values": ["client", "income", "owed"], "description": "Which step: add a client, record income, see what is owed." }
+      }
+    },
+    "app_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (epic MUT-2041, contract 2.172.0): the app came to the foreground signed in, once per cold start or return after 30 minutes away. Never a profile name or id.",
+      "properties": {
+        "first_page": { "type": "enum", "values": ["home", "keypad"], "description": "What it opened on: the business Home, or Capture's keypad (personal profiles, signed out, a submitter, or Opens on = Keypad)." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of Capture's profile it opened on." }
+      }
+    },
+    "home_viewed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): the business Home was shown with a fresh payload (GET /v1/profiles/{id}/home), once per load. Counts only.",
+      "properties": {
+        "profile_kind": { "type": "enum", "values": ["business", "firm"], "description": "The kind of Home's profile." },
+        "cards": { "type": "integer", "description": "How many Needs you cards the payload carried (0 to 8), nudges excluded." },
+        "nudges": { "type": "integer", "description": "How many get-started nudges it carried (0 to 3)." },
+        "partial": { "type": "boolean", "description": "True when a card source failed or ran late (needsYou.status partial)." }
+      }
+    },
+    "home_card_shown": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
+      "properties": {
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
+      }
+    },
+    "home_card_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
+      "properties": {
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
+      }
+    },
+    "home_nudge_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): the person acted on a get-started nudge on the business Home.",
+      "properties": {
+        "type": { "type": "enum", "values": ["nudge_business_details", "nudge_first_document", "nudge_first_receipt"], "description": "Which nudge." }
+      }
+    },
+    "home_quick_action_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): a tile of the business Home's Quick actions row was tapped.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["expense", "scan", "issue_document", "income", "cheque"], "description": "Which tile." }
+      }
+    },
+    "home_document_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): a row of the business Home's Documents section was opened. Never the document's number or customer.",
+      "properties": {
+        "problem": { "type": "boolean", "description": "True when the row carried a problem chip (not sent, failed, cancelled)." }
+      }
+    },
+    "home_accountant_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): the person opened a row or the invite card of the business Home's Accountant section.",
+      "properties": {
+        "state": { "type": "enum", "values": ["connected", "none"], "description": "Whether the profile had an active accountant." }
+      }
+    },
+    "record_sheet_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (epic MUT-2041, contract 2.172.0): the Record sheet (the business bar's +) opened.",
+      "properties": {
+        "source": { "type": "enum", "values": ["bar", "quick_action", "widget", "siri", "check_in"], "description": "What opened it: the bar's +, a home-screen quick action, a widget, Siri or the daily check-in push (MUT-2046, contract 2.172.0)." },
+        "page": { "type": "enum", "values": ["home", "income", "expenses"], "description": "The page it opened over (its entry row follows the page)." }
+      }
+    },
+    "record_sheet_entry_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): an entry of the Record sheet's row was tapped (the keypad's own save is `expense_recorded` with source record_sheet).",
+      "properties": {
+        "entry": { "type": "enum", "values": ["expense", "scan", "issue_document", "income", "cheque_in", "cheque_out", "statement"], "description": "Which entry." },
+        "page": { "type": "enum", "values": ["home", "income", "expenses"], "description": "The page the sheet was over." }
+      }
+    },
+    "home_page_changed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): Settings > Ways to log > Opens on was changed (per device).",
+      "properties": {
+        "to": { "type": "enum", "values": ["home", "keypad"], "description": "What the app opens on from now." }
+      }
+    },
+    "bell_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2043 for MUT-2061 and MUT-2084 (contract 2.172.0): the Notifications list was opened from the bell (or More's Notifications row). Nothing is sent by the server.",
+      "properties": {
+        "unread": { "type": "boolean", "description": "True when the bell showed its unread dot." },
+        "opened_from": { "type": "enum", "values": ["home", "more", "portal_header"], "description": "Where it was opened from (the plan's `surface`, renamed: `surface` is a shared property)." }
+      }
+    },
+    "bell_item_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2043 for MUT-2061 and MUT-2084 (contract 2.172.0): a row of the Notifications list was opened. Never its text, a name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["message", "inquiry", "request", "reminder"], "description": "What the row was (GET /v1/me/notifications `kind`)." }
       }
     }
   },

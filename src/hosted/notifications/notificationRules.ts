@@ -1,0 +1,43 @@
+import type { Schemas } from '../api/client';
+
+/**
+ * MUT-2084 (epic MUT-2041): the bell's list, as `GET /v1/me/notifications` sends it (MUT-2083). Pure rules: which kind
+ * a row is, where it leads and what it says. No text of a message and no amount ever arrives, so none is shown.
+ */
+export type NotificationItem = Schemas['NotificationItem'];
+export type NotificationKind = NotificationItem['kind'];
+
+/** Where a row leads: an overlay over the current page, or a page on the row's own profile. */
+export type NotificationDestination =
+  | { kind: 'request'; requestId: string }
+  | { kind: 'page'; to: string; search?: Record<string, string> }
+  | null;
+
+/** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
+
+export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
+
+export function destinationOf(item: NotificationItem): NotificationDestination {
+  const { target } = item;
+  const profileId = target.profileId ?? item.profileId;
+  switch (target.type) {
+    case 'request':
+      return target.requestId ? { kind: 'request', requestId: target.requestId } : null;
+    case 'thread':
+      // The client's conversations on that profile (`?talks=`), over its home
+      return profileId ? { kind: 'page', to: `/p/${profileId}`, search: { talks: profileId } } : null;
+    case 'receipts':
+      return profileId ? { kind: 'page', to: `/p/${profileId}/expenses` } : null;
+    case 'period':
+      // A client's period sent to the accountant opens that client's book; an accountant's ask opens the client's home
+      if (item.reminderKind === 'period_ready') return profileId ? { kind: 'page', to: `/client-books/${profileId}` } : null;
+      return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
+    case 'accountant':
+      return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
+  }
+}
+
+/** The `kind` the contract's `bell_item_opened` carries (the row's own kind, never its text). */
+export const eventKindOf = (item: NotificationItem): NotificationKind => item.kind;

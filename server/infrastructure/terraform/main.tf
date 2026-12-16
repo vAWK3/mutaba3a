@@ -1257,6 +1257,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2043 (ADR-630): the phone's business Home; off = the Home route is 404 and the apps keep today's bar.
+        dynamic "env" {
+          for_each = var.business_home ? { BUSINESS_HOME = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1988 (ADR-562): the phone's section tools; off = nothing changes. On with the phone build that has them.
         dynamic "env" {
           for_each = var.section_tools ? { SECTION_TOOLS = "true" } : {}

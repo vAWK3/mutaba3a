@@ -668,6 +668,7 @@ model User {
   consentAnswers               ConsentAnswer[]
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
+  notificationEvents           NotificationEvent[]
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
@@ -1305,6 +1306,8 @@ model Customer {
   walkInOf       WalkInCustomer?
   /// MUT-1726: the office client book billed as this customer (on an office's books).
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
+  /// MUT-2043: when they were last reminded to pay.
+  reminder       CustomerReminder?
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -3966,6 +3969,44 @@ model IssuedDocumentDelivery {
 /// members, accountants with a grant). Never printed, sent, shared or put in any file that leaves MTB3A: only the notes
 /// routes read them. Not the printed note (`issued_documents.notes`). The author edits and soft-deletes their own
 /// (`deletedAt`; a restore clears it). No foreign keys: kept with the document and deleted with it by the retention sweep.
+/// MUT-2043 (epic MUT-2041, ADR-630): when a customer was last reminded to pay (the phone Home's Remind), so the
+/// overdue card hides for 3 days. One row per customer, upserted; no message, channel or amount is kept.
+model CustomerReminder {
+  customerId       String   @id @db.Uuid
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organizationId   String   @db.Uuid
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?  @db.Uuid
+
+  @@index([organizationId])
+  @@map("customer_reminders")
+}
+
+/// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends
+/// (receipts_ready, receipts_asked, period_ready, accountant_accepted), one row per event and person, written where
+/// `EventPush.send` fires; and the person's read of a pending accountant request (kind `request`, no content). The
+/// push ledger (`moment_events`) keeps neither the profile nor the subject, so it cannot answer for the list. No foreign
+/// key on the profile: the row is the person's. No message text, name or amount is kept.
+model NotificationEvent {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId  String?   @db.Uuid
+  /// The push kind (receipts_ready | receipts_asked | period_ready | accountant_accepted), or `request` for a read receipt.
+  kind       String    @db.VarChar(24)
+  /// What makes the event unique for the person (the push's event key): a re-run lands once.
+  eventKey   String    @db.VarChar(160)
+  /// A period key (period_ready, receipts_asked); null otherwise. Never a name or an amount.
+  subjectRef String?   @db.VarChar(32)
+  createdAt  DateTime
+  readAt     DateTime?
+
+  @@unique([userId, eventKey])
+  @@index([userId, createdAt])
+  @@map("notification_events")
+}
+
 model IssuedDocumentNote {
   id              String    @id @default(uuid()) @db.Uuid
   organizationId  String    @db.Uuid
