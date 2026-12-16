@@ -31,7 +31,7 @@ import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import { brandPackChanges } from '../issuing/malafat-brand.js';
-import type { BrandPackRecord, BrandPackRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, CustomerReminderRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -5149,6 +5149,25 @@ export class MemoryLedgerStore implements LedgerStore {
       return [...this.refs.values()]
         .filter((r) => r.organizationId === organizationId && r.entityType === entityType && wanted.has(r.entityId))
         .map((r) => ({ ...r }));
+    },
+  };
+
+  /** MUT-2043: the last reminder per customer (customerId → when, who). */
+  private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  readonly customerReminders: CustomerReminderRepository = {
+    markReminded: async ({ organizationId, customerId, userId, at }) => {
+      const customer = this.custs.get(customerId);
+      if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return false;
+      this.reminded.set(customerId, { organizationId, at, userId });
+      return true;
+    },
+    lastRemindedOf: async (organizationId, customerIds) => {
+      const out = new Map<string, Date>();
+      for (const id of customerIds) {
+        const row = this.reminded.get(id);
+        if (row && row.organizationId === organizationId) out.set(id, row.at);
+      }
+      return out;
     },
   };
 

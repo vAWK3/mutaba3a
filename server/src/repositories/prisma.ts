@@ -401,6 +401,7 @@ import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
+import type { CustomerReminderRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
@@ -4355,6 +4356,21 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.externalReference.findMany({ where: { organizationId, provider, entityType, externalId: { in: externalIds } } }),
     findByEntities: (organizationId, entityType, entityIds) =>
       this.prisma.externalReference.findMany({ where: { organizationId, entityType, entityId: { in: entityIds } } }),
+  };
+
+  /** MUT-2043 (ADR-630): `customer_reminders`, one row per customer, upserted. */
+  readonly customerReminders: CustomerReminderRepository = {
+    markReminded: async ({ organizationId, customerId, userId, at }) => {
+      const customer = await this.prisma.customer.findFirst({ where: { id: customerId, organizationId, status: 'ACTIVE' }, select: { id: true } });
+      if (!customer) return false;
+      await this.prisma.customerReminder.upsert({ where: { customerId }, create: { customerId, organizationId, remindedAt: at, remindedByUserId: userId }, update: { remindedAt: at, remindedByUserId: userId } });
+      return true;
+    },
+    lastRemindedOf: async (organizationId, customerIds) => {
+      if (customerIds.length === 0) return new Map();
+      const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
+      return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
+    },
   };
 
   readonly customers: CustomerRepository = {

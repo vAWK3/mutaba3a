@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord } from '../support/records.js';
+import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord, type UnreadThreadRow } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
@@ -367,6 +367,19 @@ export class MemorySupport implements SupportRepository {
       if (n > 0) counts.set(t.organizationId, (counts.get(t.organizationId) ?? 0) + n);
     }
     return [...counts].map(([organizationId, count]) => ({ organizationId, count }));
+  };
+
+  unreadThreadsOf: SupportRepository['unreadThreadsOf'] = async ({ userId, organizationId, kinds, authorKinds }) => {
+    const rows: UnreadThreadRow[] = [];
+    for (const t of this.#conversations.values()) {
+      if (t.organizationId !== organizationId || !kinds.includes(t.kind)) continue;
+      const seen = this.#reads.get(`${t.id}:${userId}`);
+      const unread = (this.#messages.get(t.id) ?? []).filter((m) => authorKinds.includes(m.authorKind) && (!seen || m.createdAt.getTime() > seen.getTime()));
+      if (unread.length === 0) continue;
+      const newest = unread.reduce((a, b) => (b.createdAt.getTime() > a.createdAt.getTime() || (b.createdAt.getTime() === a.createdAt.getTime() && b.id > a.id) ? b : a));
+      rows.push({ threadId: t.id, kind: t.kind, unread: unread.length, latestAt: newest.createdAt, latestAuthorName: newest.authorName ?? null });
+    }
+    return rows.sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime() || (a.threadId < b.threadId ? 1 : -1));
   };
 
   accountantMessagesOf: SupportRepository['accountantMessagesOf'] = async ({ organizationIds, limit, before }) =>

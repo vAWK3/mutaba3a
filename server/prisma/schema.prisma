@@ -1305,6 +1305,8 @@ model Customer {
   walkInOf       WalkInCustomer?
   /// MUT-1726: the office client book billed as this customer (on an office's books).
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
+  /// MUT-2043: when they were last reminded to pay.
+  reminder       CustomerReminder?
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -3966,6 +3968,20 @@ model IssuedDocumentDelivery {
 /// members, accountants with a grant). Never printed, sent, shared or put in any file that leaves MTB3A: only the notes
 /// routes read them. Not the printed note (`issued_documents.notes`). The author edits and soft-deletes their own
 /// (`deletedAt`; a restore clears it). No foreign keys: kept with the document and deleted with it by the retention sweep.
+/// MUT-2043 (epic MUT-2041, ADR-630): when a customer was last reminded to pay (the phone Home's Remind), so the
+/// overdue card hides for 3 days. One row per customer, upserted; no message, channel or amount is kept.
+model CustomerReminder {
+  customerId       String   @id @db.Uuid
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organizationId   String   @db.Uuid
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?  @db.Uuid
+
+  @@index([organizationId])
+  @@map("customer_reminders")
+}
+
 model IssuedDocumentNote {
   id              String    @id @default(uuid()) @db.Uuid
   organizationId  String    @db.Uuid

@@ -3,15 +3,12 @@ import type { AppEnv } from '../auth/middleware.js';
 import { addDays, todayIn } from '../dates.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { promptPolicy, promptView, resolvePrompt, type PROFILE_PROMPT_KEYS } from '../prompts/policy.js';
-import type { LedgerStore, VatPeriodRecord } from '../repositories/ports.js';
-import { currentPeriod, recordsDueDate } from '../reminders/periods.js';
+import type { LedgerStore } from '../repositories/ports.js';
+import { NO_VAT_VIEW, periodBlockOf } from '../reminders/period-view.js';
 import { REMINDERS_OFF, type ReminderServerSettings } from '../reminders/settings.js';
 import { ErrorEnvelopeSchema, PeriodStatusResponseSchema, ProfileIdParamSchema } from '../schemas.js';
-import { vatPackFor } from '../vat-periods/pack.js';
-import type { VatPeriod } from '../vat-periods/types.js';
 import type { z } from '@hono/zod-openapi';
 import { rhythmView } from './reporting-rhythm.js';
-import { effectiveKind } from './vat-periods.js';
 import { latestVatDetailed } from '../vat-periods/detailed-report.js';
 
 /**
@@ -30,7 +27,6 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
 type PeriodBlock = z.infer<typeof PeriodStatusResponseSchema>['period'];
-type PeriodOut = NonNullable<NonNullable<PeriodBlock>['current']>;
 
 
 /** MUT-1443: how far ahead the deposit reminders are planned. */
@@ -72,42 +68,11 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
         store.reminders.overdueCustomerCount(organization.id, today),
         session?.kind === 'device' ? store.reminders.latestDeviceSessionId(user.id, now) : Promise.resolve(null),
       ]);
-      const view = views.get(organization.id) ?? { chosenKind: null, setBy: null, recordsDueDay: null, dealerType: null, country: null, latest: null };
+      const view = views.get(organization.id) ?? NO_VAT_VIEW;
 
-      let period: PeriodBlock = null;
-      const kind = personal ? 'NONE' : effectiveKind(view);
-      if (kind !== 'NONE') {
-        const periods = vatPackFor(view.country).vat.periods;
-        const current = currentPeriod(kind, today, periods.latestEnded);
-        const previous = periods.latestEnded(kind, today);
-        const present = [current, previous].filter((p): p is VatPeriod => p !== null);
-        const [counts, records] = await Promise.all([
-          store.reminders.periodCounts(organization.id, present),
-          Promise.all(present.map((p) => store.vatPeriods.recordOf(organization.id, p.key))),
-        ]);
-        const out = (p: VatPeriod | null): PeriodOut | null => {
-          if (!p) return null;
-          const i = present.indexOf(p);
-          const record: VatPeriodRecord | null = records[i] ?? null;
-          const count = counts[i]!;
-          return {
-            key: p.key,
-            kind: p.kind,
-            year: p.year,
-            firstMonth: p.firstMonth,
-            lastMonth: p.lastMonth,
-            start: p.startDate,
-            end: p.endDate,
-            dueDate: recordsDueDate(p, view.recordsDueDay),
-            state: record?.state ?? null,
-            note: record?.note ?? null,
-            askedCount: record?.askedCount ?? 0,
-            missingCount: record?.missingCount ?? null,
-            counts: { expenses: count.expenses, withReceipt: count.withReceipt, toFile: count.expenses - count.withReceipt + receipts.toReview + unsorted },
-          };
-        };
-        period = { current: out(current), previous: out(previous) };
-      }
+      // MUT-2043 (ADR-630): the period view lives in reminders/period-view.ts, shared with the business Home.
+      const { kind, block } = personal ? { kind: 'NONE' as const, block: null } : await periodBlockOf(store, organization.id, view, today, receipts.toReview + unsorted);
+      const period: PeriodBlock = block;
       // MUT-1323: the latest ended period whose detailed VAT report the owner may download (the Sharing page's row).
       const vatDetailed = options.vatDetailed && kind !== 'NONE' ? latestVatDetailed({ organization, issuer: await store.issuing.getIssuer(organization.id), kind }, today) : null;
 

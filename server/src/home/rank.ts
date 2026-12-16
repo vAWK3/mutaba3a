@@ -16,7 +16,8 @@ const TYPE_ORDER = new Map<HomeAnyCardType, number>([...HOME_CARD_TYPES, ...HOME
 
 export interface RankedHome {
   cards: HomeCard[];
-  overflow: Partial<Record<HomeAnyCardType, number>>;
+  /** Keyed by card type. */
+  overflow: Record<string, number>;
 }
 
 function compare(today: string) {

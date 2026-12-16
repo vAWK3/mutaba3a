@@ -1,0 +1,95 @@
+import type { HomeContext } from './context.js';
+import { rankHome, type RankedHome } from './rank.js';
+import { homeAccountant, type HomeAccountant } from './sources/accountant.js';
+import { homeDocuments, type HomeDocument } from './sources/documents.js';
+import { businessDetailsCards, toIssueCards } from './sources/issuing.js';
+import { nudgeCards } from './sources/nudges.js';
+import { overdueOwedCards } from './sources/owed.js';
+import { billCards, booksCheckCards, chequeCards } from './sources/payables.js';
+import { accountantRequestCards, needsReceiptCards, vatPeriodCards } from './sources/period.js';
+import type { HomeCandidate } from './types.js';
+
+/** A source slower than this is dropped for this read (shape risk 1: one slow source never blanks Home). */
+export const SOURCE_BUDGET_MS = 1_500;
+
+export type HomeSource = (ctx: HomeContext) => Promise<HomeCandidate[]>;
+
+/** Needs you's sources, by name (the name is what a failure logs: no ids, no names, no amounts). */
+export const NEEDS_YOU_SOURCES: Readonly<Record<string, HomeSource>> = {
+  vat_period: vatPeriodCards,
+  accountant_request: accountantRequestCards,
+  business_details: businessDetailsCards,
+  to_issue: toIssueCards,
+  overdue_owed: overdueOwedCards,
+  needs_receipt: needsReceiptCards,
+  cheques: chequeCards,
+  bills: billCards,
+  books_check: booksCheckCards,
+};
+
+export interface HomePayload {
+  profileId: string;
+  generatedAt: string;
+  needsYou: { status: 'ok' | 'partial'; cards: RankedHome['cards']; overflow: RankedHome['overflow'] };
+  documents: { status: 'ok' | 'error'; items: HomeDocument[] };
+  accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
+}
+
+export interface HomeDeps {
+  /** Overrides for tests: a source that throws or hangs. */
+  sources?: Readonly<Record<string, HomeSource>>;
+  budgetMs?: number;
+  /** Told the name of each source that failed or ran out of time. */
+  onSourceFailed?: (source: string, reason: 'error' | 'timeout', err: unknown) => void;
+}
+
+class SourceTimeout extends Error {}
+
+function withBudget<T>(run: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SourceTimeout()), ms);
+  });
+  return Promise.race([run, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * MUT-2043 (ADR-630): the business Home. Every source runs at once, each under its own budget; a source that fails or
+ * runs late drops its cards and marks Needs you `partial`; the Documents and Accountant sections fail on their own.
+ * Nudges are read only when no other card is waiting. Never throws for a source.
+ */
+export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<HomePayload> {
+  const sources = deps.sources ?? NEEDS_YOU_SOURCES;
+  const ms = deps.budgetMs ?? SOURCE_BUDGET_MS;
+  const guarded = async <T>(name: string, run: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> => {
+    try {
+      return { ok: true, value: await withBudget(run(), ms) };
+    } catch (err) {
+      deps.onSourceFailed?.(name, err instanceof SourceTimeout ? 'timeout' : 'error', err);
+      return { ok: false };
+    }
+  };
+
+  const [cardResults, documents, accountant] = await Promise.all([
+    Promise.all(Object.entries(sources).map(([name, source]) => guarded(name, () => source(ctx)))),
+    guarded('documents', () => homeDocuments(ctx)),
+    ctx.owner ? guarded('accountant', () => homeAccountant(ctx)) : Promise.resolve(null),
+  ]);
+
+  let candidates = cardResults.flatMap((r) => (r.ok ? r.value : []));
+  let partial = cardResults.some((r) => !r.ok);
+  // Nudges only when nothing real is waiting and every source answered (a failed source may be hiding a card).
+  if (candidates.length === 0 && !partial) {
+    const nudges = await guarded('nudges', () => nudgeCards(ctx));
+    if (nudges.ok) candidates = nudges.value;
+    else partial = true;
+  }
+  const ranked = rankHome(candidates, ctx.today);
+  return {
+    profileId: ctx.organization.id,
+    generatedAt: ctx.now.toISOString(),
+    needsYou: { status: partial ? 'partial' : 'ok', cards: ranked.cards, overflow: ranked.overflow },
+    documents: documents.ok ? { status: 'ok', items: documents.value } : { status: 'error', items: [] },
+    accountant: accountant === null ? null : accountant.ok ? { status: 'ok', ...accountant.value } : { status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null },
+  };
+}

@@ -4139,6 +4139,8 @@ export interface LedgerStore {
   issuing: IssuingRepository;
   /** MUT-1599 (epic MUT-1586): internal notes on issued documents; session only, never read by anything that leaves MTB3A. */
   documentNotes: IssuedDocumentNoteRepository;
+  /** MUT-2043 (ADR-630): when a customer was last reminded to pay, for the business Home's overdue card. */
+  customerReminders: CustomerReminderRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
   /**
@@ -12025,4 +12027,18 @@ export interface InvoiceCopyRepository {
   listStuck(before: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
   /** Rows received before `before` that hold nothing (not RECEIVED or OVER_CAP); their items keep `copyEmailId` null. */
   deleteRowsBefore(before: Date): Promise<number>;
+}
+
+// ---- MUT-2043 (epic MUT-2041, ADR-630): the last payment reminder per customer --------------------------------------
+
+/**
+ * After the person reminds a customer to pay (the phone's Remind on the overdue card), that customer's card stays off
+ * the business Home for REMINDED_HIDDEN_DAYS (home/rules.ts) and comes back if still unpaid. Only the last time is kept,
+ * never the message, the channel or an amount.
+ */
+export interface CustomerReminderRepository {
+  /** Records `at` as the customer's last reminder (upsert). False when the customer isn't the profile's (or is archived). */
+  markReminded(input: { organizationId: string; customerId: string; userId: string; at: Date }): Promise<boolean>;
+  /** The last reminder of each of these customers that has one. */
+  lastRemindedOf(organizationId: string, customerIds: readonly string[]): Promise<Map<string, Date>>;
 }

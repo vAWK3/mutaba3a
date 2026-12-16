@@ -1,0 +1,60 @@
+import type { IsoDate } from '../dates.js';
+import { toIssueListOf } from '../issuing/issuer-pack.js';
+import type { DueItem } from '../issuing/documents-due.js';
+import type { LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
+import { NO_VAT_VIEW, periodBlockOf, type PeriodBlock } from '../reminders/period-view.js';
+import type { VatPeriodKind } from '../vat-periods/types.js';
+
+/**
+ * MUT-2043 (ADR-630): what every Home source reads about the caller and the profile, decided once by the route, and
+ * the reads two sources share (each made at most once per request, on first use).
+ */
+export interface HomeFlags {
+  /** CHEQUES (ADR-493): cheques to clear. */
+  cheques: boolean;
+  /** BOOKS_CHECK: the Books check card. */
+  booksCheck: boolean;
+  /** TAX_DETAILS_REQUIRED or ONE_BUSINESS_IDENTITY, with CLIENT_IDENTITY: the tax identity gates issuing (ADR-541, ADR-554). */
+  taxIdentity: boolean;
+  /** ACCOUNTANT_REQUESTS (ADR-626): pending connection requests count in the Accountant section. */
+  accountantRequests: boolean;
+}
+
+export interface HomeContext {
+  store: LedgerStore;
+  organization: Organization;
+  userId: string;
+  userEmail: string;
+  role: MembershipRole;
+  /** Owner or co-owner (`ownsProfile`): the VAT period, the accountant's asks and the Accountant section are theirs. */
+  owner: boolean;
+  /** May issue on this profile and invoicing is on for it (`canIssueOn` + `invoicingOn`). */
+  canIssue: boolean;
+  today: IsoDate;
+  now: Date;
+  flags: HomeFlags;
+  shared: HomeShared;
+}
+
+export interface HomeShared {
+  /** To issue (or To attach, while it issues elsewhere); empty where the caller can't issue. */
+  toIssue(): Promise<{ items: DueItem[]; action: 'ISSUE' | 'ATTACH' }>;
+  /** The profile's reporting periods (period-view.ts), with the profile's receipts to review in `toFile`. */
+  periods(): Promise<{ kind: VatPeriodKind; block: PeriodBlock | null }>;
+}
+
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let value: Promise<T> | null = null;
+  return () => (value ??= read());
+}
+
+export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'>): HomeShared {
+  const { store, organization, today } = input;
+  return {
+    toIssue: once(async () => (input.canIssue ? toIssueListOf(store, organization) : { items: [], action: 'ISSUE' as const })),
+    periods: once(async () => {
+      const [views, receipts] = await Promise.all([store.vatPeriods.viewsOf([organization.id]), store.expenseReceipts.countByFilingStatus(organization.id)]);
+      return periodBlockOf(store, organization.id, views.get(organization.id) ?? NO_VAT_VIEW, today, receipts.toReview);
+    }),
+  };
+}
