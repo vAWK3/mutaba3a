@@ -151,3 +151,31 @@ Not added: `record` (exists, G18), `home`, `notification`, `documents-place` (al
 3. Incoming cheques: Basel said yes on 2026-12-16; `cardChequeInToClear` added. The server (MUT-2043) must then rank incoming cheques as a card source.
 4. Offline wording ships three ways in Arabic (غير متصل / دون اتصال / بلا اتصال) and four in Hebrew; this deck uses غير متصل / לא מחובר. A glossary row for it is left to the sweep (MUT-2032), because adding replaced words now would fail the lint on shipped strings.
 5. The phone vendored glossary copy re-syncs from this branch (`node scripts/i18n/sync-glossary.mjs <dir>`) when the phone tickets start.
+
+## Notifications rows (MUT-2061, DRAFT, added 2026-12-16; supersedes `notifRowInquiry` above)
+
+| key | en | ar | he |
+|---|---|---|---|
+| `notifRowMessage` | Message from {accountant} | رسالة من {accountant} | הודעה מ־{accountant} |
+| `notifRowInquiry` | {accountant} asked about a document | سؤال من {accountant} عن مستند | שאלה מ־{accountant} על מסמך |
+| `notifRowReceiptsReady` | Receipts read | قُرئت الإيصالات | הקבלות נקראו |
+| `notifRowReceiptsAsked` | Receipts requested | طُلبت إيصالات | התבקשו קבלות |
+| `notifRowPeriodReady` | {period} is ready to send | {period} جاهزة للإرسال | התקופה {period} מוכנה לשליחה |
+| `notifRowAccepted` | Invite accepted · {accountant} | قُبلت الدعوة · {accountant} | ההזמנה אושרה · {accountant} |
+
+### Notes per key
+
+- `notifRowMessage`: The server sends only the name, so the line says what the row is. Noun form: the accountant's gender is unknown. Glossary `messages`. Opens the thread.
+- `notifRowInquiry`: Replaces the 2061 draft «Question about {document}» (the server never sends document text). English uses the verb, Arabic and Hebrew the noun form (gender). Glossary `document`. Opens the document with the inquiry.
+- `notifRowReceiptsReady`: The scan finished. Same words as the shipped push title (remindersNotifReceiptsReadV3Title). The 2061 draft «تمت قراءة الإيصالات» is longer for the same meaning. Opens Expenses › To review.
+- `notifRowReceiptsAsked`: The accountant asked; no name needed (the 2061 draft stays). Opens the request. Hebrew matches the shipped «התבקשו».
+- `notifRowPeriodReady`: Adds «to send»: "ready" alone does not say for what. Same words as the shipped push (remindersNotifPeriodCompleteV3Title). {period} is the period's name (month or range). Glossary `period`. Opens the period.
+- `notifRowAccepted`: Unchanged from 2061; glossary `invite`.
+
+### Reused, unchanged
+
+`notificationsTitle`, `notificationsEmpty`, `a11yBell`, `a11yBellUnread` (approved), and the accountant-request row `cardAccountantRequest` when the server sends the name and a count.
+
+### For the phone ticket (MUT-2061)
+
+Replace `notifRowInquiry` («Question about {document}») and change `notifRowReceiptsReady`, `notifRowPeriodReady` to the wording above; add `notifRowMessage`. The `{accountant}` placeholder is the name as the server sends it.
