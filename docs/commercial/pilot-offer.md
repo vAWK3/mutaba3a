@@ -72,7 +72,6 @@ The table lists **only what has shipped** (the same rule as the /hosted copy). A
 ## 4. What the pilot promises
 
 - **Support:** email, a first reply within one working day (Mon-Fri 09:00-17:00 Asia/Jerusalem; MUT-1239, from the day the shared mailbox is live, `docs/operations/support-mailbox.md`). No WhatsApp or phone support; a call is offered only by us, from a support thread (MUT-1245).
-- **Moving in:** if you used the free app, we move your records into the hosted account with you, by hand. This promise already exists on /hosted.
 - **Feedback:**
   - a 20-minute call in week 2, and a 30-minute call at the end of the pilot (the exit interview in `pilot-metrics.md` §3);
   - anything else by email, whenever you like.

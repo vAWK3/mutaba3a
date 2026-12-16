@@ -2529,10 +2529,9 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 ### Carry-over — `src/lib/carryOver/`, `src/hosted/local/carryOver/`, `src/hosted/pages/carry-over/`, `src/pages/carryOver/` (MUT-291, ADR-185)
 - `startCarryOverSend` / `awaitCarryOverPayload` (`protocol.ts`): the cross-origin hand-off between an old page and the new address; `carryOverBuild()` (`build.ts`) the baked origins; `leaveTo` (`leave.ts`) a same-tab hand-off to another origin.
-- `parseFreeAppBackup` / `mapFreeAppBackup` / `replayCarryOver` / `prepareFromBackup`: the old web app's backup as checked local-mode records, ready for `applyRestore`; `snapshotTotals` / `freeAppTotals` / `compareTotals` the per-profile, per-currency check.
-- `CarryOverDetails`: the summary (counts, totals, changed, not carried, JOD); also inside Your data › Restore. `ReceivePage`, `CarryOverPage`.
-- `CarryOverGate` / `CarriedBanner`: the free web app's screen in front of its router.
-- `MemoryAttachmentStorage` (`src/hosted/local/attachments.ts`), `useRestoredHome` (`src/hosted/session/restoredHome.ts`).
+- `countsOf` / `snapshotTotals` / `totalsByCurrency` (`src/hosted/local/carryOver/`): what a records file holds, per kind and per currency, for the summary. The free app's backup import (`mapFreeAppBackup`, `replayCarryOver`, `prepareFromBackup`) was deleted in MUT-1259.
+- `CarryOverDetails`: the summary (counts, totals, not carried); also inside Your data › Restore. `ReceivePage`, `CarryOverPage`.
+- `useRestoredHome` (`src/hosted/session/restoredHome.ts`).
 
 ### Close my account — MUT-333 (ADR-188)
 - `server/src/accounts/closure.ts`: `GRACE_DAYS`, `closureDeadline`, `CLOSING_OPEN_ENDPOINTS`, `closingRefusal`, `isAccountGone`, `isDueForPurge`, `subscriptionActionsAtClose`, `deletionDayOf`.

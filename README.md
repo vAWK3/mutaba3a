@@ -1,185 +1,26 @@
-# Mutaba3a (متابعة) — Privacy-First, Offline-First Mini-CRM + Finance Tracker
+# MTB3A (متابعة)
 
-Mutaba3a is a small, open-source tool for freelancers to track **clients, projects, income, unpaid amounts, and expenses** — built around one core principle:
+MTB3A tracks who owes a freelancer or a small firm money, what came in and what went out, per currency. It runs on
+iOS, Android and the web portal at `app.mtb3a.com`.
 
-**Your business data belongs to you. It should live on your device, under your control, and remain inaccessible to anyone else by default.**
+This repository holds:
 
----
+| Part | Where | Ships as |
+|---|---|---|
+| Portal (the web app) | `src/hosted/**` | `app.mtb3a.com` |
+| API | `server/` (Hono, Prisma, Postgres, OpenAPI) | Cloud Run |
+| Website | `src/main.tsx`, `src/pages/landing/**` | `mtb3a.com` |
 
-## Why Mutaba3a exists
+The phone app lives in its own repository (`mutaba3a-flutter`).
 
-Most “simple” finance/CRM tools quietly become data funnels:
-- they require accounts,
-- they upload your client list and notes,
-- they store invoices and relationships,
-- they add analytics/tracking SDKs,
-- they centralize your livelihood into a database you don’t own.
+Signed in, the portal reads and writes through the API. Signed out, the same portal runs the API's own routes in the
+browser over IndexedDB (`src/hosted/local/`); records leave the device only as a file (Your data › Download and
+Restore).
 
-Mutaba3a takes the opposite stance.
+## Money rules
 
-### Privacy principles (non-negotiable)
-
-- **Offline-first by design**: the app works fully without an internet connection.
-- **Local-only by default**: your database is stored on your device.
-- **No tracking**: the free app on Mac, Windows and in the browser, which needs no account, has no analytics, no crash reporting, no session replay and no third-party trackers.
-- **No silent sync**: nothing leaves your device unless you explicitly choose it.
-- **User-initiated sharing only**: exports/backups are triggered by you, not the app.
-
-> In short: **your data in your hands only**.
-
----
-
-## Multi-account support (one app, separate vaults)
-
-Mutaba3a supports **multiple accounts on the same device**.
-
-This is designed for:
-
-- freelancers managing multiple businesses/brands,
-- shared devices (family tablet / office laptop),
-- keeping **personal** and **work** data separate,
-- separating clients by region, partner, or entity.
-
-### How it works (conceptually)
-
-- Each account is its own **separate local data space** (a “vault”).
-- Switching accounts does **not** merge data.
-- Export/backup is **per account**.
-- Account separation is strict by default to avoid accidental cross-contamination.
-
-> No “global” data pool. No surprise mixing of clients or transactions.
-
----
-
-## What Mutaba3a tracks
-
-Mutaba3a focuses on business clarity, not project management.
-
-- **Clients**
-- **Projects** (under a client, tagged by a work field like Design / Development / Legal)
-- **Money events**
-  - income (earned / invoiced / received)
-  - expenses (linked to a project or general)
-
-Core questions it answers:
-
-- How much did I **receive** this month?
-- What’s **still unpaid**?
-- What did I spend this year — overall or per project?
-- How much did I earn in **USD vs ILS**?
-
----
-
-## Product principles
-
-- **Not a project management tool**: no tasks, no Gantt, no time tracking by default.
-- **No tax/accounting theater**: no VAT, no complicated bookkeeping flows.
-- **Fast input → fast truth**: add entries quickly; dashboards stay simple.
-- **Multi-currency without lying**:
-  - Separate ledgers per currency by default.
-  - Optional conversion view for unified reporting — transparent, reversible, never “guessy.”
-
----
-
-## MVP features
-
-### Clients
-
-- name
-- contact info (optional)
-- notes (optional)
-
-### Projects
-
-- belongs to a client
-- tagged by **Work Field** (user-editable)
-- optional dates + notes
-
-### Money events
-
-**Income**
-
-- linked to a project (client auto-attached)
-- amount + currency (USD/ILS in MVP)
-- status: Earned → Invoiced → Received
-
-**Expense**
-
-- linked to a project (optional) or “General”
-- amount + currency
-- minimal categories (editable): Tools/Software, Transport, Materials, Subcontractors, Other
-- date + note
-
-### Dashboards & reporting (answers-first)
-
-- Overview:
-  - This month: Received (USD) / Received (ILS)
-  - Outstanding: Unpaid (USD) / Unpaid (ILS)
-  - This year: Expenses (USD) / Expenses (ILS)
-- Reports (filters: month/year/client/project/field/status):
-  - Income report
-  - Expense report
-  - Project summary (received vs outstanding vs expenses per currency)
-  - Client summary (totals vs unpaid per currency)
-
-### Quality-of-life
-
-- global search (clients/projects)
-- one-click export:
-  - CSV income ledger
-  - CSV expense ledger
-- **backup/restore** local data bundle (per account)
-
----
-
-## Currency behavior (strict and non-confusing)
-
-### Ledger rules
-
-- Every money event has **exactly one currency** (USD or ILS in MVP).
-- Reports exist **per currency by default**, never mixed.
-
-### Optional unified view (conversion)
-
-- User chooses a base currency (USD or ILS).
-- Conversion uses **manual rate per month**.
-- Unified view always shows:
-  - original amount + currency
-  - rate used
-  - converted amount
-- If a month’s rate is missing, the unified report shows **“missing rate”** -- no guessing.
-
----
-
-## Offline-first
-
-### ✅ What it means
-
-- You can use Mutaba3a without signing up.
-- It works in spotty Wi-Fi, no-Wi-Fi, and “I don’t trust apps” mode.
-- Your sensitive data doesn’t need to be uploaded to be useful.
-
-### ❌ What it doesn’t mean
-
-- The app does not silently sync anything.
-- Cloud is not required to unlock basic functionality.
-
----
-
-## Security model (simple, realistic)
-
-Mutaba3a minimizes risk by default:
-
-- **Default: local-only storage**
-- **Optional: user-initiated exports/backups**
-- **Clear boundaries**: if you choose to move data, you do it intentionally
-
-Planned/optional (depending on roadmap):
-
-- encrypted backups
-
-There is no device-to-device sync. To move to another device, export a backup
-in Settings and import it there.
+- Every amount keeps its currency, stored in minor units.
+- Totals are per currency by default. A converted view shows the base currency and the rate's source and date.
 
 ---
 
@@ -216,27 +57,6 @@ DSN is always off. Every event carries its `environment` (`production` or `devel
 
 ---
 
-## Data model (conceptual)
-
-    •	Account (local vault boundary)
-    •	WorkField
-    •	Client
-    •	Project
-    •	MoneyEvent (income/expense)
-
-Key rule: account separation is strict (no shared tables unless explicitly designed).
-
-⸻
-
-## What Mutaba3a will never do
-
-    •	Require an account to function
-    •	Upload your client/project data by default
-    •	Add trackers or third-party analytics SDKs to the free app on Mac, Windows or in the browser
-    •	Make your business depend on a server you don’t control
-
-⸻
-
 ## License & trademarks
 
 Mutaba3a is **source-available** and free to use for **personal** and **educational** purposes.
@@ -271,7 +91,7 @@ This repository includes a license file that reflects the terms above. See `LICE
 
 ## Support the project
 
-If privacy-first tools matter to you and Mutaba3a helps your work, support keeps it alive:
+If MTB3A helps your work, support keeps it alive:
 <!-- • GitHub Sponsors: <LINK> -->
 <!-- • Open Collective: <LINK> -->
 <!-- • Ko-fi:  -->

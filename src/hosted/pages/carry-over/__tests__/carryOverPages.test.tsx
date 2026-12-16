@@ -33,9 +33,7 @@ vi.mock('../../../../lib/carryOver/leave', () => ({ leaveTo: (url: string) => le
 const SUMMARY: CarryOverSummary = {
   counts: { businesses: 1, clients: 3, projects: 0, income: 5, payments: 4, expenses: 2, receipts: 0, conversions: 0 },
   totals: { ILS: { paid: '400.00', outstanding: '100.00', expenses: '25.00', convertedOut: '0.00', convertedIn: '0.00' } },
-  changed: [{ code: 'owed-no-client', count: 2 }],
-  notCarried: [{ code: 'vendors', count: 1 }, { code: 'refused', count: 1, reason: 'DATE_INVALID' }],
-  jodEntries: 0,
+  notCarried: [{ code: 'receipt-file-unreadable', count: 1 }],
 };
 
 function pending(extra: Partial<PendingRestore> = {}): PendingRestore {
@@ -94,10 +92,10 @@ describe('the new address: /carry-over/receive', () => {
     deliver(payload('records-file', blob), OLD_PORTAL, opener);
 
     expect(await screen.findByRole('heading', { name: 'Your records from the old address' })).toBeInTheDocument();
-    expect(backend.readRecordsFile).toHaveBeenCalledWith(blob, expect.objectContaining({ labels: { noClient: 'No client', defaultBusiness: 'My business' } }));
+    expect(backend.readRecordsFile).toHaveBeenCalledWith(blob, true);
     expect(screen.getByTestId('carry-over-counts')).toHaveTextContent('Clients3');
     expect(screen.getByTestId('carry-over-totals')).toHaveTextContent('Remaining');
-    expect(screen.getByTestId('carry-over-not-carried')).toHaveTextContent('Records the rules refused (\u2066DATE_INVALID\u2069)');
+    expect(screen.getByTestId('carry-over-not-carried')).toHaveTextContent('Receipt files that were missing or couldn\'t be read');
     expect(screen.queryByTestId('carry-over-existing')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Save on this device' }));
@@ -295,8 +293,8 @@ describe('the new address: /carry-over/receive', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it('records that don\'t add up are never offered: the page says nothing changed and offers the file (E4)', async () => {
-    backend.readRecordsFile.mockRejectedValue(new LocalRecordsFileRefused('carry-over-failed'));
+  it('records that can\'t be read are never offered: the page says nothing changed and offers the file', async () => {
+    backend.readRecordsFile.mockRejectedValue(new Error('unreadable'));
     const { opener } = openFrom('portal');
     await waitFor(() => expect(opener.posted).toHaveLength(1));
     deliver(payload('records-file', new Blob(['{}'])), OLD_PORTAL, opener);
@@ -329,7 +327,7 @@ describe('the new address: /carry-over/receive', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(await screen.findByRole('button', { name: 'Save on this device' })).toBeInTheDocument();
-    expect(backend.readRecordsFile).toHaveBeenCalledWith(file, expect.objectContaining({ labels: expect.any(Object) }));
+    expect(backend.readRecordsFile).toHaveBeenCalledWith(file, true);
   });
 });
 

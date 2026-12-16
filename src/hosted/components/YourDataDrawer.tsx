@@ -25,7 +25,7 @@ import { useToast } from './Toast';
 type Problem = 'notAFile' | 'tooNew' | 'failed';
 
 function problemFor(error: unknown): Problem {
-  if (isRecordsFileRefused(error)) return error.reason === 'too-new' ? 'tooNew' : error.reason === 'carry-over-failed' ? 'failed' : 'notAFile';
+  if (isRecordsFileRefused(error)) return error.reason === 'too-new' ? 'tooNew' : 'notAFile';
   return 'failed';
 }
 
@@ -61,8 +61,8 @@ export function YourDataDrawer({ onClose }: { onClose: () => void }) {
     setPending(null);
     try {
       const backend = await localBackend();
-      // MUT-291 (E5): the old web app's backup file is read too, through the same carry-over as its hand-off.
-      const read = await backend.readRecordsFile(file, { labels: { noClient: t('hosted.carryOver.noClient'), defaultBusiness: t('hosted.carryOver.defaultBusiness') }, locale: language });
+      // MUT-291: the confirm shows the same counts and totals as the carry-over.
+      const read = await backend.readRecordsFile(file, true);
       if (pick === latestPick.current) setPending(read);
     } catch (error) {
       if (pick === latestPick.current) setProblem(problemFor(error));

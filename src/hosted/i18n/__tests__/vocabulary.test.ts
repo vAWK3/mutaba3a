@@ -36,11 +36,6 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.issue.paymentRequest.status.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
   'hosted.redate.payments': ['Received on this entry', 'المستلَم على هذا القيد', 'התקבל ברשומה הזו'],
   'hosted.carryOver.receive.counts.payments': ['Money in', 'الداخل', 'כסף נכנס'],
-  'hosted.carryOver.changed.paid-before-entry-moved': [
-    "Amounts received dated before their entry were moved to the entry's date",
-    'نُقلت المبالغ المستلَمة المؤرَّخة قبل قيدها إلى تاريخ القيد',
-    'סכומים שהתקבלו בתאריך שקודם לרישום הועברו לתאריך הרישום',
-  ],
   'hosted.booksCheck.cause.R5x': ['By recorded exchange', 'بالصرف المسجّل', 'לפי החלפת המטבע שנרשמה'],
 };
 
@@ -63,8 +58,6 @@ describe('the business-seat vocabulary (ADR-426)', () => {
       'hosted.conversions.errors.conflict',
       'hosted.savedFlash.conversionSaved',
       'hosted.carryOver.receive.counts.conversions',
-      'hosted.carryOver.notCarried.conversion-incomplete',
-      'hosted.carryOver.notCarried.conversion-same-currency',
     ];
     for (const [tree, retired] of [[en, /onversion/], [ar, /تحويل|التحويل/], [he, /המרה|המרות/]] as const) {
       for (const key of keys) expect(pick(tree as Tree, key), key).not.toMatch(retired);

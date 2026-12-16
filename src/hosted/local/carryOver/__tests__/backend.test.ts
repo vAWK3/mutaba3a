@@ -1,14 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CarryOverPrepareOptions, LocalBackend } from '../../../session/localBackendContract.js';
-import { FREE_APP_BACKUP_MAX_VERSION } from '../freeAppBackup';
-import { business, client, freeAppBackup, income, payment } from './helpers/freeAppFixture';
+import type { LocalBackend } from '../../../session/localBackendContract.js';
 
 /**
  * MUT-291 through the real local backend (fake-indexeddb, a fake lock
- * manager): Your data › Restore reads the old web app's backup file (E5, T-I3),
- * the old address's records file arrives through the carry-over (T-I4), and
- * nothing is written before `apply()`.
+ * manager): the old address's records file arrives through the carry-over
+ * (T-I4) with its counts and totals, and nothing is written before `apply()`.
  */
 
 class FakeLockManager {
@@ -20,7 +17,6 @@ class FakeLockManager {
   }
 }
 
-const OPTIONS: CarryOverPrepareOptions = { labels: { noClient: 'No client', defaultBusiness: 'My business' }, locale: 'en' };
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
 
 async function openPage(): Promise<{ page: LocalBackend; countRecordsOnThisDevice: () => Promise<number> }> {
@@ -29,17 +25,26 @@ async function openPage(): Promise<{ page: LocalBackend; countRecordsOnThisDevic
   return { page: await module.bootLocalBackend(), countRecordsOnThisDevice: module.countRecordsOnThisDevice };
 }
 
-const BACKUP = () =>
-  freeAppBackup({
-    businessProfiles: [business('b1', { isDefault: true })],
-    clients: [client('c1', 'b1')],
-    transactions: [income('t1', 'b1', { clientId: 'c1', receivedAmountMinor: 3_000 })],
-    paymentRecords: [payment('r1', 't1', 3_000, '2026-02-11')],
-  });
+/** Money received on the old address's personal profile, through its own routes. */
+async function receive(page: LocalBackend, amount: string): Promise<void> {
+  const me = (await (await page.fetch(new Request('http://localhost/v1/me'))).json()) as { profiles: Array<{ id: string }> };
+  const response = await page.fetch(
+    new Request('http://localhost/v1/income', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Mutaba3a-Profile': me.profiles[0]!.id, 'Idempotency-Key': `carry-over-${amount}` },
+      body: JSON.stringify({ kind: 'received', amount, currency: 'ILS', occurredOn: '2026-10-01' }),
+    }),
+  );
+  expect(response.status).toBe(201);
+}
 
-function backupFile(): Blob {
-  const { version, timestamp, tables } = BACKUP();
-  return new Blob([JSON.stringify({ version, timestamp, tables })], { type: 'application/json' });
+/** The old address's records file, holding one amount received. */
+async function oldAddressFile(): Promise<Blob> {
+  const { page } = await openPage();
+  await receive(page, '30.00');
+  const file = await page.exportRecords();
+  globalThis.indexedDB = new IDBFactory();
+  return file;
 }
 
 beforeEach(() => {
@@ -48,51 +53,37 @@ beforeEach(() => {
 });
 
 describe('the local backend and the carry-over', () => {
-  it('Restore reads the old app\'s backup file only with the carry-over\'s options, and changes nothing before apply (E5)', async () => {
-    const { page, countRecordsOnThisDevice } = await openPage();
-    await expect(page.readRecordsFile(backupFile())).rejects.toMatchObject({ name: 'LocalRecordsFileRefused', reason: 'not-a-records-file' });
-
-    const pending = await page.readRecordsFile(backupFile(), OPTIONS);
-    expect(pending.carryOver?.counts).toMatchObject({ businesses: 1, clients: 1, income: 1, payments: 1 });
-    expect(pending.carryOver?.totals.ILS).toMatchObject({ paid: '30.00', outstanding: '70.00' });
+  it('the old address\'s records file arrives as is, with its counts and totals, and changes nothing before apply (T-I4)', async () => {
+    const file = await oldAddressFile();
+    const { page: newAddress, countRecordsOnThisDevice } = await openPage();
+    const pending = await newAddress.readRecordsFile(file, true);
+    expect(pending.carryOver?.counts).toMatchObject({ payments: 1 });
+    expect(pending.carryOver?.totals.ILS).toMatchObject({ paid: '30.00' });
+    expect(pending.carryOver?.notCarried).toEqual([]);
     expect(pending.deviceRecordCount).toBe(0);
     expect(await countRecordsOnThisDevice()).toBe(0);
-
     await pending.apply();
-    expect(await countRecordsOnThisDevice()).toBe(3); // the client, the Owed and its payment
-    const me = (await (await page.fetch(new Request('http://localhost/v1/me'))).json()) as { profiles: Array<{ name: string }> };
-    expect(me.profiles.map((p) => p.name)).toContain('Business b1');
-  }, PAGE_LOAD_TIMEOUT_MS);
+    expect(await countRecordsOnThisDevice()).toBe(1);
+  }, PAGE_LOAD_TIMEOUT_MS * 2);
 
-  it('the old address\'s records file arrives as is, with its counts and totals (T-I4)', async () => {
-    const { page: oldAddress } = await openPage();
-    await (await oldAddress.readRecordsFile(backupFile(), OPTIONS)).apply();
-    const file = await oldAddress.exportRecords();
-
-    globalThis.indexedDB = new IDBFactory();
-    const { page: newAddress, countRecordsOnThisDevice } = await openPage();
-    const pending = await newAddress.readRecordsFile(file, OPTIONS);
-    expect(pending.carryOver?.counts).toMatchObject({ clients: 1, income: 1, payments: 1 });
-    expect(pending.carryOver?.totals.ILS).toMatchObject({ paid: '30.00', outstanding: '70.00' });
-    await pending.apply();
-    expect(await countRecordsOnThisDevice()).toBe(3);
+  it('without the carry-over, a records file reads with no summary', async () => {
+    const file = await oldAddressFile();
+    const { page } = await openPage();
+    expect((await page.readRecordsFile(file)).carryOver).toBeUndefined();
   }, PAGE_LOAD_TIMEOUT_MS * 2);
 
   it('says how many records this device already has, for the D3 warning', async () => {
+    const file = await oldAddressFile();
     const { page } = await openPage();
-    await (await page.readRecordsFile(backupFile(), OPTIONS)).apply();
-    const again = await page.readRecordsFile(backupFile(), OPTIONS);
-    expect(again.deviceRecordCount).toBe(3);
-  }, PAGE_LOAD_TIMEOUT_MS);
+    await (await page.readRecordsFile(file, true)).apply();
+    const again = await page.readRecordsFile(file, true);
+    expect(again.deviceRecordCount).toBe(1);
+  }, PAGE_LOAD_TIMEOUT_MS * 2);
 
-  it('refuses a file that is neither a records file nor the old app\'s backup', async () => {
+  it('refuses a file that is not a records file, the old web app\'s backup included (MUT-1259)', async () => {
     const { page } = await openPage();
-    await expect(page.readRecordsFile(new Blob(['not json']), OPTIONS)).rejects.toMatchObject({ reason: 'not-a-records-file' });
-  }, PAGE_LOAD_TIMEOUT_MS);
-
-  it('refuses a backup from a newer free app as too new, not as a broken file', async () => {
-    const { page } = await openPage();
-    const newer = new Blob([JSON.stringify({ version: FREE_APP_BACKUP_MAX_VERSION + 1, timestamp: 'x', tables: { clients: [] } })]);
-    await expect(page.readRecordsFile(newer, OPTIONS)).rejects.toMatchObject({ reason: 'too-new' });
+    await expect(page.readRecordsFile(new Blob(['not json']), true)).rejects.toMatchObject({ reason: 'not-a-records-file' });
+    const freeAppBackup = new Blob([JSON.stringify({ version: 1, timestamp: '2026-01-01T00:00:00Z', tables: { clients: [], transactions: [] } })], { type: 'application/json' });
+    await expect(page.readRecordsFile(freeAppBackup, true)).rejects.toMatchObject({ reason: 'not-a-records-file' });
   }, PAGE_LOAD_TIMEOUT_MS);
 });

@@ -8,7 +8,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { api, localBackend } from '../../api/client';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { recordsFileName, saveBlobAs } from '../../data/download';
-import { isRecordsFileRefused, type CarryOverPrepareOptions, type PendingRestore } from '../../session/localBackendContract';
+import { isRecordsFileRefused, type PendingRestore } from '../../session/localBackendContract';
 import { currentMode, setMode, setUnhintedMode } from '../../session/mode';
 import { useRestoredHome } from '../../session/restoredHome';
 import { AuthLayout } from '../auth/AuthLayout';
@@ -17,9 +17,8 @@ import { CarryOverDetails } from './CarryOverDetails';
 /**
  * `/carry-over/receive` on the new address (MUT-291 §3.5–§3.6). The old page
  * opens it and posts this browser's records; or the person chooses their
- * records file here. Either way the records go through the server's rules in
- * a throwaway local app first, and the summary says what arrived, what changed
- * and what didn't, before anything is saved. Saving replaces this device's
+ * records file here. Either way the summary says what arrived and what
+ * didn't, before anything is saved. Saving replaces this device's
  * signed-out records (D3: with a warning, a download first, and a second
  * confirm when there are any). Signed in, the records still go to this
  * browser's signed-out space, and the page says so (E3, D10).
@@ -29,8 +28,8 @@ type FileReason = 'no-opener' | 'unknown-source' | 'timeout' | 'opener-closed' |
 
 type Phase =
   | { kind: 'waiting' }
-  | { kind: 'checking'; done: number; total: number }
-  | { kind: 'summary'; pending: PendingRestore; reply: CarryOverReply | null; fromOldAddress: boolean; confirming: boolean; downloadFailed?: boolean }
+  | { kind: 'checking' }
+  | { kind: 'summary'; pending: PendingRestore; reply: CarryOverReply | null; confirming: boolean; downloadFailed?: boolean }
   | { kind: 'saving' }
   | { kind: 'done' }
   | { kind: 'file'; reason: FileReason };
@@ -55,19 +54,13 @@ async function chooseThisDeviceIfSignedOut(): Promise<void> {
 }
 
 export function ReceivePage() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const restoredHome = useRestoredHome();
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' });
   const started = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const from = useRouterState({ select: (state) => (state.location.search as Record<string, unknown>).from });
-
-  const options = (): CarryOverPrepareOptions => ({
-    labels: { noClient: t('hosted.carryOver.noClient'), defaultBusiness: t('hosted.carryOver.defaultBusiness') },
-    locale: language,
-    onProgress: (done, total) => setPhase({ kind: 'checking', done, total }),
-  });
 
   useEffect(() => {
     if (started.current) return;
@@ -78,11 +71,11 @@ export function ReceivePage() {
         setPhase({ kind: 'file', reason: outcome.reason });
         return;
       }
-      setPhase({ kind: 'checking', done: 0, total: 0 });
+      setPhase({ kind: 'checking' });
       try {
         // The old portal's records file, read the way a chosen file is (MUT-291 §3.2).
-        const pending = await (await localBackend()).readRecordsFile(outcome.payload, options());
-        setPhase({ kind: 'summary', pending, reply: outcome.reply, fromOldAddress: true, confirming: false });
+        const pending = await (await localBackend()).readRecordsFile(outcome.payload, true);
+        setPhase({ kind: 'summary', pending, reply: outcome.reply, confirming: false });
       } catch (error) {
         outcome.reply.failed();
         setPhase({ kind: 'file', reason: reasonFor(error) });
@@ -96,10 +89,10 @@ export function ReceivePage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setPhase({ kind: 'checking', done: 0, total: 0 });
+    setPhase({ kind: 'checking' });
     try {
-      const pending = await (await localBackend()).readRecordsFile(file, options());
-      setPhase({ kind: 'summary', pending, reply: null, fromOldAddress: false, confirming: false });
+      const pending = await (await localBackend()).readRecordsFile(file, true);
+      setPhase({ kind: 'summary', pending, reply: null, confirming: false });
     } catch (error) {
       setPhase({ kind: 'file', reason: reasonFor(error) });
     }
@@ -140,7 +133,7 @@ export function ReceivePage() {
       <div className="hp-card hp-carry-over" data-testid="carry-over-receive" data-phase={phase.kind}>
         {(phase.kind === 'waiting' || phase.kind === 'checking' || phase.kind === 'saving') && <h1>{t('hosted.carryOver.send.title')}</h1>}
         {phase.kind === 'waiting' && <p role="status">{t('hosted.carryOver.receive.waiting')}</p>}
-        {phase.kind === 'checking' && <p role="status">{phase.total > 0 ? t('hosted.carryOver.receive.checking', { done: phase.done, total: phase.total }) : t('hosted.carryOver.receive.waiting')}</p>}
+        {phase.kind === 'checking' && <p role="status">{t('hosted.carryOver.receive.waiting')}</p>}
         {phase.kind === 'saving' && <p role="status">{t('hosted.carryOver.receive.saving')}</p>}
         {phase.kind === 'summary' && (
           <Summary
@@ -189,7 +182,7 @@ const CONFIRM_GUARD_MS = 600;
 function Summary({ phase, onSave, onCancel, onDownloadExisting }: { phase: Extract<Phase, { kind: 'summary' }>; onSave: () => void; onCancel: () => void; onDownloadExisting: () => void }) {
   const { t } = useLanguage();
   const tp = useTp();
-  const { pending, fromOldAddress, confirming, downloadFailed } = phase;
+  const { pending, confirming, downloadFailed } = phase;
   const existing = pending.deviceRecordCount;
   const askedAt = useRef(0);
   const saveClicked = () => {
@@ -199,7 +192,7 @@ function Summary({ phase, onSave, onCancel, onDownloadExisting }: { phase: Extra
   };
   return (
     <>
-      <h1>{t(fromOldAddress ? 'hosted.carryOver.receive.titleOldAddress' : 'hosted.carryOver.receive.titleFreeApp')}</h1>
+      <h1>{t('hosted.carryOver.receive.titleOldAddress')}</h1>
       <p>{t('hosted.carryOver.receive.lead')}</p>
       {pending.carryOver && <CarryOverDetails summary={pending.carryOver} />}
       {currentMode() === 'remote' && (
@@ -266,6 +259,6 @@ function FileReasonNote({ reason }: { reason: FileReason }) {
 }
 
 function reasonFor(error: unknown): FileReason {
-  if (isRecordsFileRefused(error)) return error.reason === 'too-new' ? 'too-new' : error.reason === 'carry-over-failed' ? 'failed' : 'not-a-file';
+  if (isRecordsFileRefused(error)) return error.reason === 'too-new' ? 'too-new' : 'not-a-file';
   return 'failed';
 }

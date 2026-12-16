@@ -27,7 +27,7 @@ export interface PendingRestore {
   exportedFromAccountAt: Date | null;
   /** Records already on this device, which `apply` replaces (MUT-291 D3: the carry-over warns, and offers a download first). */
   deviceRecordCount: number;
-  /** MUT-291: present when the file or message came from the old web app or the old address; what arrived and what didn't. */
+  /** MUT-291: present when the file or message came from the old address; what arrived and what didn't. */
   carryOver?: CarryOverSummary;
   /** Replaces every local record with the file's. Resolves once the new data is saved on this device. */
   apply(): Promise<void>;
@@ -39,25 +39,11 @@ export interface CarryOverSummary {
   counts: Record<string, number>;
   /** Per currency, then per figure (paid, outstanding, expenses, convertedOut, convertedIn), as decimal strings. */
   totals: Record<string, Record<string, string>>;
-  /** What was reshaped to fit, one line per kind with a count (codes in mapFreeAppBackup.ts). */
-  changed: Array<{ code: string; count: number }>;
-  /** What didn't come, one line per kind with a count; a `refused` line carries the API's reason. */
-  notCarried: Array<{ code: string; count: number; reason?: string }>;
-  /** JOD income and expenses: a CSV import may have stored them 10× too small (TD-112). */
-  jodEntries: number;
+  /** What didn't come, one line per kind with a count. */
+  notCarried: Array<{ code: string; count: number }>;
 }
 
-export interface CarryOverPrepareOptions {
-  /** The names the carry-over has to make up, in the person's language. */
-  labels: { noClient: string; defaultBusiness: string };
-  /** The portal's language: en, ar or he (kept inline: this file is also type-checked by the local backend's own program). */
-  locale: 'en' | 'ar' | 'he';
-  /** Ops done of total, while the old records go through the rules (R5). */
-  onProgress?: (done: number, total: number) => void;
-}
-
-/** `carry-over-failed`: the old app's records didn't add up after they went through the rules (MUT-291 E4); nothing was changed. */
-export type LocalRecordsFileError = 'not-a-records-file' | 'too-new' | 'carry-over-failed';
+export type LocalRecordsFileError = 'not-a-records-file' | 'too-new';
 
 export class LocalRecordsFileRefused extends Error {
   readonly reason: LocalRecordsFileError;
@@ -104,9 +90,9 @@ export interface LocalBackend {
   exportRecords(): Promise<Blob>;
   /**
    * Reads and migrates a records file; rejects with `LocalRecordsFileRefused`. Nothing changes until `apply()`.
-   * With `carryOver`, the old web app's backup file is read too (MUT-291 E5); without it, that file is refused.
+   * With `carryOver`, the result carries the summary the carry-over shows (MUT-291 §3.6).
    */
-  readRecordsFile(file: Blob, carryOver?: CarryOverPrepareOptions): Promise<PendingRestore>;
+  readRecordsFile(file: Blob, carryOver?: boolean): Promise<PendingRestore>;
   /** Stores a receipt's bytes for the `local-blob:` URL a receipt upload was signed with. Rejects any other URL, and when the browser refuses the space. */
   putBlob(url: string, file: Blob): Promise<void>;
   /** The bytes behind a `local-blob:` download URL; `null` when this device no longer has them. Rejects any other URL. */

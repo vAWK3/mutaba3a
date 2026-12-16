@@ -7,7 +7,7 @@ import { malafatLocaleOf, malafatUrl } from '../../../content/malafatLinks';
  * `public/brand/` and never hotlinked; the band is the page's inverse, ink on a light page and paper on a dark one, so
  * the file swaps the other way round from the portal's), for
  * law firms and accounting offices. The capture claim is tied to a hosted
- * account and the phone app, so it never contradicts the free app above it;
+ * account and the phone app;
  * nothing is said to happen automatically, because a captured payment waits
  * unallocated for the firm (MUT-61). One link leaves for malafat.app.
  */

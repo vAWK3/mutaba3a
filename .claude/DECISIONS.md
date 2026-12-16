@@ -5491,7 +5491,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 ## ADR-185: The Carry-Over Maps the Old Web App's Backup on the New Address, Replays It Through a Throwaway Local App, and Lands It Through Restore (MUT-291)
 
-**Status:** Partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); the receiver reads a records file only. Rest Accepted (2026-10-24, MUT-291). Owner decisions D1–D4 and D10, and eng review D1–D9, are Basel's (`.claude/designs/mut-291-carry-over.md` §4, §11). Builds on ADR-097 (local mode), ADR-155 (the staged domain move) and ADR-156/MUT-287 (the records file and Restore). (Cleanup 2026-12-15.)
+**Status:** Partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); the receiver reads a records file only. MUT-1259 (2026-12-17) deleted decisions 2–4 and 6's backup file: the free app's backup is no longer read anywhere (Restore and the receive page refuse it as not a records file), so the mapping, the throwaway replay, the totals gate and the no-limit rate option are gone; D2–D4 went with them. Rest Accepted (2026-10-24, MUT-291). Owner decisions D1–D4 and D10, and eng review D1–D9, are Basel's (`.claude/designs/mut-291-carry-over.md` §4, §11). Builds on ADR-097 (local mode), ADR-155 (the staged domain move) and ADR-156/MUT-287 (the records file and Restore). (Cleanup 2026-12-15.)
 
 **Context:** the free web app's records live in IndexedDB on `mutaba3a.netlify.app`, and the run.app portal's signed-out records on run.app. The new address can read neither. Stage `redirect` needs the run.app `/carry-over` page the server already sends visits to.
 

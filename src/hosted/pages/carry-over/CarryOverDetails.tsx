@@ -1,15 +1,12 @@
 import { useLanguage } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import type { Currency } from '../../api/client';
-import { InfoIcon } from '../../../components/icons/generated';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import type { CarryOverSummary } from '../../session/localBackendContract';
 
 /**
  * What a carry-over brings (MUT-291 §3.6), shown before anything is saved:
- * the counts per kind, the totals per currency, what was changed to fit and
- * what didn't come, one line per kind with its count, and the JOD warning
- * (TD-112). Display only: the receive page and Your data › Restore put their
+ * the counts per kind, the totals per currency, and what didn't come, one
+ * line per kind with its count. Display only: the receive page and Your data › Restore put their
  * own buttons under it.
  */
 
@@ -18,7 +15,6 @@ const TOTAL_FIELDS = ['paid', 'outstanding', 'expenses', 'convertedOut', 'conver
 
 export function CarryOverDetails({ summary }: { summary: CarryOverSummary }) {
   const { t } = useLanguage();
-  const tp = useTp();
   const counts = COUNT_ORDER.filter((kind) => (summary.counts[kind] ?? 0) > 0);
   const currencies = Object.keys(summary.totals).filter((currency) => TOTAL_FIELDS.some((field) => !isZeroDecimal(summary.totals[currency]?.[field] ?? '0')));
   const fields = TOTAL_FIELDS.filter((field) => currencies.some((currency) => !isZeroDecimal(summary.totals[currency]?.[field] ?? '0')));
@@ -68,20 +64,10 @@ export function CarryOverDetails({ summary }: { summary: CarryOverSummary }) {
         </div>
       )}
 
-      {summary.jodEntries > 0 && (
-        <div className="hp-banner hp-banner-info" role="note" data-testid="carry-over-jod">
-          <InfoIcon className="hp-banner-icon" />
-          <span>{tp('hosted.carryOver.receive.jod', summary.jodEntries)}</span>
-        </div>
-      )}
-
-      {summary.changed.length === 0 && summary.notCarried.length === 0 ? (
+      {summary.notCarried.length === 0 ? (
         <p className="hp-muted">{t('hosted.carryOver.receive.everythingCame')}</p>
       ) : (
-        <>
-          <ReportList title={t('hosted.carryOver.receive.changedTitle')} lines={summary.changed} prefix="hosted.carryOver.changed" testId="carry-over-changed" />
-          <ReportList title={t('hosted.carryOver.receive.notCarriedTitle')} lines={summary.notCarried} prefix="hosted.carryOver.notCarried" testId="carry-over-not-carried" />
-        </>
+        <ReportList title={t('hosted.carryOver.receive.notCarriedTitle')} lines={summary.notCarried} prefix="hosted.carryOver.notCarried" testId="carry-over-not-carried" />
       )}
     </div>
   );
@@ -98,9 +84,8 @@ function ReportList({ title, lines, prefix, testId }: { title: string; lines: Ca
       </summary>
       <ul>
         {lines.map((line) => (
-          <li key={`${line.code}:${line.reason ?? ''}`} data-code={line.code}>
-            {/* The API's reason is a left-to-right code: isolated, so an Arabic sentence around it keeps its order. */}
-            <span>{t(`${prefix}.${line.code}`, { reason: line.reason ? `\u2066${line.reason}\u2069` : '' })}</span> <bdi className="hp-chip">{line.count}</bdi>
+          <li key={line.code} data-code={line.code}>
+            <span>{t(`${prefix}.${line.code}`)}</span> <bdi className="hp-chip">{line.count}</bdi>
           </li>
         ))}
       </ul>

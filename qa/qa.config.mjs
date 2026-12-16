@@ -390,7 +390,7 @@ export default {
       personas: {},
     },
     'carry-over': {
-      label: 'Carry-over: the old address, or a file from the old web app, to the new address',
+      label: 'Carry-over: the old address to the new address',
       platform: 'web',
       formFactors: ['desktop'], // QA-STANDARD.md rule 3 (Basel, 2026-11-09): desktop only
       primary: 'desktop',
