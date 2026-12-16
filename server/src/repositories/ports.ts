@@ -4145,6 +4145,8 @@ export interface LedgerStore {
   notifications: NotificationRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
+  /** MUT-1883 (ADR-542): the business profile's brand. */
+  businessBrand: BusinessBrandRepository;
   /**
    * MUT-1970 (ADR-557): the partner outbox. Every change to a profile's business identity moves its version and records
    * one `business_identity.changed` per CONNECTED partner app, in the writer's own transaction; the apps pull them.
@@ -8045,22 +8047,79 @@ export interface BrandPackRecord {
   updatedAt: Date;
 }
 
-/** An image in a push: the slot is set to it, or (null) cleared; the same sha256 as the slot's image changes nothing. */
-export type BrandPackImage = { contentType: 'image/png' | 'image/jpeg'; bytes: Uint8Array; sha256: string } | null;
-
 export interface BrandPackRepository {
   get(organizationId: string): Promise<BrandPackRecord | null>;
   /**
-   * One push, in one transaction: ignored (`applied: false`) when `version` is not newer than the kept one; else the
-   * pack and its locales are replaced, and the logo, signature and stamp slots follow `images`. `fields` names what
-   * changed (for the audit row, written with it).
+   * MUT-1883: the import script's last step (`import-brand-pack.ts --apply`): the pack and its locales are deleted, so
+   * the documents print the profile's own branding and portal branding writes open (no more BRAND_IMPORT_PENDING).
+   * The push that wrote packs is retired (410 BRAND_PACK_RETIRED); nothing creates one any more.
    */
-  apply(input: {
-    pack: Omit<BrandPackRecord, 'updatedAt'>;
-    images: { logo: BrandPackImage; signature: BrandPackImage; stamp: BrandPackImage };
-    at: Date;
-    audit: (fields: string[]) => AuditEventInput[];
-  }): Promise<{ applied: false } | { applied: true; fields: string[] }>;
+  remove(organizationId: string): Promise<boolean>;
+}
+
+// ---- MUT-1883 (ADR-542): the business profile's brand, beyond the issuer details and the invoicing setup -------------
+
+export type BrandPageSize = 'A4' | 'LETTER';
+export type BrandHeadingScale = 'COMPACT' | 'STANDARD' | 'FORMAL';
+
+/** D3: Malafat's page layout, stored and returned, never edited in MTB3A yet (MUT-2105). Margins in cm, sizes in pt. */
+export interface BrandPageLayout {
+  pageSize: BrandPageSize;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  bodyFont: string;
+  headingFont: string;
+  baseFontSize: number;
+  lineHeight: number;
+  headingScale: BrandHeadingScale;
+}
+
+export interface BrandSocialLinks {
+  linkedin: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  x: string | null;
+}
+
+export interface BusinessBrandLocaleRecord {
+  locale: BrandLocale;
+  firmName: string | null;
+  address: string | null;
+  tagline: string | null;
+}
+
+/** One business profile's brand as stored; a profile without a row reads the defaults (`version` 0). */
+export interface BusinessBrandRecord {
+  organizationId: string;
+  /** `#rrggbb`; null = the letterhead's accent. */
+  brandColor: string | null;
+  documentLanguages: BrandLocale[];
+  socialLinks: BrandSocialLinks;
+  replyToEmail: string | null;
+  disclaimer: string | null;
+  pageLayout: BrandPageLayout;
+  locales: BusinessBrandLocaleRecord[];
+  version: number;
+  updatedAt: Date | null;
+}
+
+export type BusinessBrandInput = Omit<BusinessBrandRecord, 'version' | 'updatedAt'>;
+
+export interface BusinessBrandRepository {
+  get(organizationId: string): Promise<BusinessBrandRecord | null>;
+  /**
+   * Writes the whole brand (the route merged the patch) when `expectedVersion` is the stored one (0 = no row yet), its
+   * locales replaced, the audit rows written with it; the version moves by one. The business identity version moves in
+   * the same transaction and each connected partner app gets `business_identity.changed` (ADR-557 d4, d5).
+   */
+  save(input: { brand: BusinessBrandInput; expectedVersion: number; at: Date; audit: AuditEventInput[] }): Promise<{ kind: 'saved'; record: BusinessBrandRecord } | { kind: 'stale'; version: number }>;
+  /**
+   * A brand field kept elsewhere changed (the issuer's contacts or letterhead, the logo, the signature, the stamp): the
+   * business identity version moves and each connected partner app gets `business_identity.changed`. Returns the version.
+   */
+  changed(organizationId: string, at: Date): Promise<number>;
 }
 
 export interface IssuerLogoRecord {

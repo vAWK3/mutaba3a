@@ -16,7 +16,7 @@ import { roleCell } from '../auth/firm-roles.js';
 import { DELEGATED_AUDIT_VIA } from '../auth/delegation.js';
 import { delegatedIssuingStepUp } from '../auth/malafat-step-up-gate.js';
 import { brandedIssuer, missingItems, withFixUrls, type MissingItem } from '../issuing/malafat-brand.js';
-import { assertBrandUnchanged, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
+import { assertBrandUnchanged, assertUnchanged, BRAND_DEFAULT_FIELDS, brandImportPending, brandingInMtb3a, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
 import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -468,8 +468,12 @@ export interface IssuingExternalInvoices {
  * The selected profile, if issuing is on for it (`invoicingOn`: MUT-736's INVOICING_FOR_ALL, else the owner's grant);
  * 404 otherwise. Co-owners and accountants see what the owner's profile allows. `issue` also needs the owner or a bookkeeper (MUT-1260, `canIssueOn`); `settings` needs the profile's owner. MUT-660: shared with the routes that set documents preferences.
  */
-/** MUT-726: `setup` is the invoicing setup (on a Malafat firm, Malafat's Partner only); `brand` is the letterhead images (on a Malafat firm, its brand pack only). */
-export type IssuingAccess = 'read' | 'issue' | 'settings' | 'setup' | 'brand';
+/**
+ * MUT-726: `setup` is the invoicing setup (on a Malafat firm, Malafat's Partner only). MUT-1883: `brand` is the letterhead
+ * images (on a Malafat firm, a Partner's portal or phone session); `details` is the business details and the defaults,
+ * which carry both (on a Malafat firm, a Partner from either door; the route locks each field to its door).
+ */
+export type IssuingAccess = 'read' | 'issue' | 'settings' | 'setup' | 'details' | 'brand';
 
 export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, access: IssuingAccess): Promise<Organization> {
   const { organization, user, membershipRole, writerOfRecord, via, access: door } = sessionAuth(c);
@@ -486,17 +490,18 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
     // reads included; a Submitter sees no documents. Setup stays the Partner's (`ownsProfile`). An accountant the firm
     // shared its books with reads them as on any profile (their grant holds only `issuing:read`).
     if (door !== 'accountant' && !issuingRoleOf(membershipRole)) throw issuingRoleRefusal(membershipRole);
-    // MUT-726 (ADR-513 d5): the setup of a firm Malafat syncs is edited in Malafat, by its Partner (delegated); its
-    // letterhead images come only from Malafat's brand pack.
-    if (managedByOf(organization, c.get('malafatFirmIssuing')) && (access === 'setup' || access === 'brand')) {
-      if (access === 'brand' || !via) throw managedInMalafat();
-      if (!ownsProfile(organization, user.id, membershipRole)) throw issuingRoleRefusal(membershipRole);
+    // MUT-726 (ADR-513 d5): the invoicing setup of a firm Malafat syncs is edited in Malafat, by its Partner (delegated).
+    // MUT-1883 (ADR-542): its branding is the profile's, edited in MTB3A by a Partner; the routes refuse Malafat's token a
+    // brand change (BRANDING_IN_MTB3A) and a session an invoicing item (MANAGED_IN_MALAFAT).
+    if (managedByOf(organization, c.get('malafatFirmIssuing')) && (access === 'setup' || access === 'details' || access === 'brand')) {
+      if (access === 'setup' && !via) throw managedInMalafat();
+      if (!ownsProfile(organization, user.id, membershipRole)) throw via ? issuingRoleRefusal(membershipRole) : notOwner();
       return organization;
     }
     if (access !== 'read' && access !== 'issue' && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
     return organization;
   }
-  if ((access === 'settings' || access === 'setup' || access === 'brand') && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+  if ((access === 'settings' || access === 'setup' || access === 'details' || access === 'brand') && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
   if (access === 'issue' && !canIssueOn(organization, user.id, membershipRole)) throw notOwner();
   return organization;
 }
@@ -889,14 +894,38 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   /**
-   * MUT-1740 (Basel's refinement of A, 2026-12-11): a Partner gets each missing item's Malafat link; a Bookkeeper the
-   * same list without links (Malafat refuses them on those pages). `returnTo` rides along only when it is a page of
-   * this portal (the phone opens the same host).
+   * MUT-1740 (Basel's refinement of A, 2026-12-11): a Partner gets each Malafat item's link; a Bookkeeper the same list
+   * without them (Malafat refuses them on those pages). `returnTo` rides along only when it is a page of this portal (the
+   * phone opens the same host). MUT-1883: an MTB3A item links to its portal page for everyone who opens the page.
    */
   async function fixLinksFor(c: Context<AppEnv>, items: readonly MissingItem[], pack: BrandPackRecord | null, returnTo: string | null = null): Promise<MissingItem[]> {
     const { organization, user, membershipRole } = sessionAuth(c);
-    if (!ownsProfile(organization, user.id, membershipRole)) return items.map((i) => ({ item: i.item, source: i.source, required: i.required }));
-    return withFixUrls(items, pack?.links ?? null, portalPage(c, returnTo));
+    return withFixUrls(items, { malafat: pack?.links ?? null, partner: ownsProfile(organization, user.id, membershipRole), returnTo: portalPage(c, returnTo), portalOrigin: tax.portalOrigin, profileId: organization.id });
+  }
+
+  /**
+   * MUT-1883 (ADR-542): a portal or phone session on a managed firm changes the branding only. The invoicing items it
+   * sends must stand as they are (409 MANAGED_IN_MALAFAT naming the field), and while the old brand pack is kept no
+   * branding write is taken (409 BRAND_IMPORT_PENDING).
+   */
+  async function assertSessionDetailsWrite(organization: Organization, sent: Record<string, unknown>, current: IssuerDetailsRecord | null): Promise<void> {
+    assertUnchanged(sent, current as Record<string, unknown> | null, (field) => managedInMalafat(field));
+    if (await store.brandPacks.get(organization.id)) throw brandImportPending();
+  }
+
+  /** MUT-1883 (ADR-557 d5): a brand field the issuer details hold changed: every connected partner app is told. */
+  async function brandChangedBetween(organizationId: string, before: IssuerDetailsRecord | null, after: IssuerDetailsRecord, at: Date): Promise<void> {
+    const fields = ['phone', 'email', 'website', ...BRAND_DEFAULT_FIELDS] as const;
+    if (fields.some((f) => (before?.[f] ?? null) !== (after[f] ?? null))) await store.businessBrand.changed(organizationId, at);
+  }
+
+  /** MUT-1883: an image write on a managed firm: Malafat's token is refused; a session waits for the import while a pack is kept. */
+  async function brandImageProfile(c: Context<AppEnv>, field: 'logo' | 'signature' | 'stamp'): Promise<Organization> {
+    const organization = await issuingProfile(c, 'brand');
+    if (!managedByOf(organization, c.get('malafatFirmIssuing'))) return organization;
+    if (sessionAuth(c).via) throw brandingInMtb3a(field);
+    if (await store.brandPacks.get(organization.id)) throw brandImportPending(field);
+    return organization;
   }
 
   function portalPage(c: Context<AppEnv>, returnTo: string | null): string | null {
@@ -1272,11 +1301,25 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Saved', IssuerDetailsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'setup');
+      const organization = await issuingProfile(c, 'details');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
+      const now = c.get('now')();
+      // MUT-1883 (ADR-542): on a managed firm a session sets the branding (contacts) and Malafat's token the invoicing items.
+      const managedFirm = managedByOf(organization, c.get('malafatFirmIssuing'));
+      const sessionOnManaged = managedFirm !== null && !sessionAuth(c).via;
+      const before = await store.issuing.getIssuer(organization.id);
+      if (sessionOnManaged) {
+        const country = body.country ?? before?.country ?? DEFAULT_COUNTRY;
+        const vatId = body.vatId === undefined ? undefined : (packFor(country).taxId.normalize(body.vatId) ?? body.vatId);
+        await assertSessionDetailsWrite(organization, { legalName: body.legalName?.trim() || undefined, vatId, dealerType: body.dealerType, country: body.country, pricesIncludeVat: body.pricesIncludeVat }, before);
+      }
       // MUT-1962 (ADR-554): Business details own the identity; this save writes through to them (old phone builds, D8).
-      if (oneIdentityOn(c, organization)) return c.json(serializeIssuer(await saveIssuerFromOwners(c, organization, body, expectedVersion)), 200);
+      if (oneIdentityOn(c, organization) || (sessionOnManaged && c.get('oneBusinessIdentity') && identityVault !== null && isBusinessProfile(organization))) {
+        const saved = await saveIssuerFromOwners(c, organization, body, expectedVersion);
+        await brandChangedBetween(organization.id, before, saved, now);
+        return c.json(withManagedBy(serializeIssuer(saved), managedFirm), 200);
+      }
       if (body.vatId === undefined) throw new ApiError('VALIDATION_FAILED', 'vatId is required', { field: 'vatId' });
       if (body.dealerType === undefined) throw new ApiError('VALIDATION_FAILED', 'dealerType is required', { field: 'dealerType' });
       // MUT-646: the defaults have their own step (PUT /v1/issuer/defaults); saving the details keeps them.
@@ -1291,9 +1334,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
       const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference, accent: current.accent, signLine: current.signLine, signerName: current.signerName } : DEFAULTS;
       const contact = { address: body.address ?? null, city: body.city ?? null, phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null };
-      // MUT-726 (ADR-513 d5): on a firm whose setup Malafat manages, the address and contacts come from its brand pack;
-      // Malafat's Partner sets only the invoicing items here, and a brand field may be sent only as it stands.
-      const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
+      // MUT-726 (ADR-513 d5): on a firm whose setup Malafat manages, Malafat's Partner sets only the invoicing items here,
+      // and a brand field may be sent only as it stands (MUT-1883: 422 BRANDING_IN_MTB3A; a session sets them, above).
+      const managed = sessionOnManaged ? null : managedFirm;
       const stored = managed ? (current ?? (await store.issuing.getIssuer(organization.id))) : null;
       // MUT-1740: "as it stands" is what documents print now: the brand pack over the stored details.
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
@@ -1314,13 +1357,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         Object.assign(brand, { address: copy.address ?? brand.address, city: copy.city ?? brand.city });
       }
       // MUT-1740: only a firm managed in Malafat may leave it empty (its brand pack names the firm).
-      if (!legalName && !managed) throw validationError('LEGAL_NAME_REQUIRED', 'Add the name printed on documents', { field: 'legalName' });
+      if (!legalName && !managedFirm) throw validationError('LEGAL_NAME_REQUIRED', 'Add the name printed on documents', { field: 'legalName' });
       const input: IssuerDetailsInput = { ...kept, legalName, vatId: identity.vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: identity.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
-      const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
+      const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, now);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
-      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage, c.get('oneBusinessIdentity')) : result.record), managed), 200);
+      await brandChangedBetween(organization.id, before, result.record, now);
+      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage, c.get('oneBusinessIdentity')) : result.record), managedFirm), 200);
     },
   );
 
@@ -1337,14 +1381,18 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Saved', IssuerDetailsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'setup');
+      const organization = await issuingProfile(c, 'details');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
       if (expectedVersion === null) throw new ApiError('VALIDATION_FAILED', 'Send the details’ version in If-Match', { field: 'If-Match' });
       const current = await mustIssuer(organization.id);
-      // MUT-726: on a managed firm the letterhead (style, ink, accent, footer, signer) comes from Malafat's brand pack.
-      const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity')));
+      // MUT-726: on a managed firm Malafat's Partner sets the invoicing defaults (language, VAT pricing, terms, bank).
+      // MUT-1883 (ADR-542): the letterhead (style, ink, accent, footer, signer, sign line) is the profile's, set by a
+      // session; Malafat's token may send it only as it stands (422 BRANDING_IN_MTB3A), a session the invoicing items.
+      if (managedByOf(organization, c.get('malafatFirmIssuing'))) {
+        if (sessionAuth(c).via) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity')));
+        else await assertSessionDetailsWrite(organization, { defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null }, current);
+      }
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
       const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
@@ -1353,6 +1401,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await store.issuing.markSetup(organization.id, 'defaultsSavedAt', now);
       await audit(c, 'issuer_details.defaults_saved', 'issuer_details', organization.id);
+      await brandChangedBetween(organization.id, current, result.record, now);
       return c.json(serializeIssuer(result.record), 200);
     },
   );
@@ -1382,13 +1431,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 204: { description: 'Saved' }, 413: logoError('PAYLOAD_TOO_LARGE'), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'brand');
+      const organization = await brandImageProfile(c, 'logo');
       const bytes = new Uint8Array(await c.req.arrayBuffer());
       if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', `A logo is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
       const contentType = logoTypeOf(bytes);
       if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', 'A logo is a PNG or a JPEG file', { field: 'body', reason: 'LOGO_NOT_AN_IMAGE' });
       const logo = await store.issuing.addLogo(organization.id, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
       await audit(c, 'issuer_logo.saved', 'issuer_details', organization.id, { logoId: logo.id, bytes: bytes.length });
+      await store.businessBrand.changed(organization.id, c.get('now')());
       return c.body(null, 204);
     },
   );
@@ -1424,9 +1474,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 204: { description: 'Removed' }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'brand');
+      const organization = await brandImageProfile(c, 'logo');
       await store.issuing.clearLogo(organization.id, c.get('now')());
       await audit(c, 'issuer_logo.removed', 'issuer_details', organization.id);
+      await store.businessBrand.changed(organization.id, c.get('now')());
       return c.body(null, 204);
     },
   );
@@ -1457,7 +1508,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         responses: { 204: { description: 'Saved' }, 413: logoError('PAYLOAD_TOO_LARGE'), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, 'brand');
+        const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw tooLarge();
@@ -1465,6 +1516,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', `A ${name} is a PNG or a JPEG file`, { field: 'body', reason: 'NOT_AN_IMAGE' });
         const image = await store.issuing.addSignImage(organization.id, kind, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
         await audit(c, `issuer_${kind}.saved`, 'issuer_details', organization.id, { [`${kind}Id`]: image.id, bytes: bytes.length });
+        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );
@@ -1500,10 +1552,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         responses: { 204: { description: 'Removed' }, ...conflictResponse, ...notFoundResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, 'brand');
+        const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
         await store.issuing.clearSignImage(organization.id, kind, c.get('now')());
         await audit(c, `issuer_${kind}.removed`, 'issuer_details', organization.id);
+        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );

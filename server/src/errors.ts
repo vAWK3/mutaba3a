@@ -225,6 +225,12 @@ export const ERROR_CODES = {
    * tells its user.
    */
   ADDRESS_NOT_ACCEPTING: 410,
+  /**
+   * MUT-1883 (ADR-542): a retired route a partner app may still call, kept so its retries stop; `details.reason` names it
+   * (BRAND_PACK_RETIRED: Malafat's brand-pack push; the business profile is edited in MTB3A and read through the
+   * business-identity door).
+   */
+  GONE: 410,
   VALIDATION_FAILED: 422,
   /** MUT-1323: the detailed VAT report isn't offered for these months; `details.reason` NOT_LICENSED_DEALER, ISSUES_ELSEWHERE, PERIOD_OPEN or NOT_A_VAT_PERIOD. */
   NOT_AVAILABLE: 422,

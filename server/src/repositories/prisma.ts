@@ -39,6 +39,7 @@ import { prismaConsents } from './prisma-consents.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
+import { prismaBusinessBrand } from './prisma-business-brand.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
@@ -7123,7 +7124,8 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
   readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1740 (ADR-513 d5): Malafat's brand packs. */
-  readonly brandPacks = prismaBrandPacks(() => this.prisma, auditRows);
+  readonly brandPacks = prismaBrandPacks(() => this.prisma);
+  readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);

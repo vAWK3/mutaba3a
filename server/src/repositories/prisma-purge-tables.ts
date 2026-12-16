@@ -84,6 +84,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1740: Malafat's brand pack, with the profile.
   'issuer_brand_locales',
   'issuer_brand_packs',
+  // MUT-1883: the business profile's brand.
+  'business_brand_locales',
+  'business_brand',
   'issuing_setup',
   // MUT-647: invoices issued elsewhere (their files are the profile's attachments, deleted with it).
   'external_invoices',

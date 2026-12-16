@@ -173,6 +173,8 @@ describe('STORE_ACCESS', () => {
       'booksCheck.markReceiptPurged',
       'booksCheck.receiptsDuePurge',
       'booksCheck.settledBatchesWithoutRun',
+      // MUT-1883: only the import script (on the raw store) removes a brand pack, once it moved it into the profile.
+      'brandPacks.remove',
       // MUT-1483: the email intake files a cheque on the store beneath the guard.
       'chequeIntakes.create',
       // MUT-1112: the operator's anonymous consent counts.

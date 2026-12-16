@@ -4,8 +4,6 @@ import { canConnectToMalafat } from '../personal-profile.js';
 import { missingScopes, partnerScopeSet } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
-import { brandPackFrom } from '../issuing/malafat-brand-push.js';
-import { SILENT_ISSUING_EVENTS, type IssuingEvents } from '../issuing/issuing-events.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -13,8 +11,6 @@ import {
   SyncMembersRequestSchema,
   SyncMembersResponseSchema,
   StepUpKeyRequestSchema,
-  BrandPackRequestSchema,
-  BrandPackResponseSchema,
   StepUpKeyResponseSchema,
   ApiKeySummarySchema,
   BindIntegrationRequestSchema,
@@ -40,7 +36,7 @@ const errorResponses = {
  * (plan §10.1 validate credential, §10.4 disconnect, §11 "Integration:
  * validate credential, inspect scopes").
  */
-export function integrationRoutes(store: LedgerStore, version: string, events: Pick<IssuingEvents, 'brandSynced'> = SILENT_ISSUING_EVENTS): OpenAPIHono<AppEnv> {
+export function integrationRoutes(store: LedgerStore, version: string): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -260,35 +256,18 @@ export function integrationRoutes(store: LedgerStore, version: string, events: P
       method: 'put',
       path: '/v1/integration/brand-pack',
       tags: ['Integration'],
-      summary: 'Push the firm’s brand pack from Malafat (MUT-1740)',
+      summary: 'Retired: Malafat’s brand-pack push (MUT-1883)',
       description:
-        'ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740.',
+        'MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740.',
       security: [{ apiKey: [] }],
-      middleware: [requireScope('firm:write')] as const,
-      request: { body: { required: true, content: { 'application/json': { schema: BrandPackRequestSchema } } } },
       responses: {
-        200: { description: 'Kept', content: { 'application/json': { schema: BrandPackResponseSchema } } },
-        404: { description: 'This organization is not connected to Malafat', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-        422: { description: 'VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        410: { description: 'GONE, details.reason BRAND_PACK_RETIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...errorResponses,
       },
     }),
-    async (c) => {
-      const { organization, apiKey } = keyAuth(c);
-      const now = c.get('now')();
-      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
-      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
-      const { pack, images } = brandPackFrom(organization.id, c.req.valid('json'));
-      const version = pack.version.toISOString();
-      const result = await store.brandPacks.apply({
-        pack,
-        images,
-        at: now,
-        audit: (fields) => [{ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'issuer.brand_synced_from_malafat', entityType: 'issuer_details', entityId: organization.id, metadata: { fields, version }, requestId: c.get('requestId') }],
-      });
-      if (!result.applied) return c.json({ applied: false, fields: [] }, 200);
-      if (result.fields.length) events.brandSynced({ field_count: result.fields.length, images_changed: result.fields.some((f) => f === 'logo' || f === 'signature' || f === 'stamp') });
-      return c.json({ applied: true, fields: result.fields }, 200);
+    (c) => {
+      keyAuth(c);
+      throw new ApiError('GONE', 'The brand pack is no longer pushed: the business profile is edited in MTB3A and read through the business-identity door', { reason: 'BRAND_PACK_RETIRED' });
     },
   );
 

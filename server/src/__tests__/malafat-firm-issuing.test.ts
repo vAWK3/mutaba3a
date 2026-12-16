@@ -151,10 +151,11 @@ describe('MALAFAT_FIRM_ISSUING on (MUT-725)', () => {
     await setUp(f);
     const as = on(await member(f, 'BOOKKEEPER'), f.firm);
     expect((await f.h.app.request('/v1/issued-documents', { headers: as })).status).toBe(200);
-    // MUT-726: the setup of a Malafat firm is changed in Malafat (by its Partner), never from a portal or phone session.
+    // MUT-726: the invoicing setup of a Malafat firm is changed in Malafat (by its Partner); MUT-1883: its branding by a
+    // Partner in MTB3A. A Bookkeeper changes neither (403).
     const put = await f.h.app.request('/v1/issuer', json(ISSUER, as, 'PUT'));
-    expect(put.status).toBe(409);
-    expect(await read(put)).toMatchObject({ error: { code: 'CONFLICT', details: { reason: 'MANAGED_IN_MALAFAT' } } });
+    expect(put.status).toBe(403);
+    expect(await read(put)).toMatchObject({ error: { code: 'READ_ONLY_PROFILE', details: { reason: 'NOT_OWNER' } } });
   });
 
   it('a free-standing document needs a matter of the document’s client (AC5)', async () => {

@@ -4,6 +4,10 @@ import type { BrandLocale, BrandPackRecord, IssuerDetailsRecord, IssuingSetupRec
  * MUT-1740 (epic MUT-713, ADR-513 d5; `.claude/designs/mut-713/malafat-brand-pack.md`): a Malafat firm's documents use
  * the branding Malafat already holds. Malafat pushes its brand pack; MTB3A keeps the copy (issuing must not wait on
  * Malafat) and lays it over the issuer details at issue time, so each document snapshots what it printed (ADR-260).
+ *
+ * MUT-1883 (ADR-542): the push is retired (410). A pack already kept still lays over the details until the import script
+ * moves it into the profile and deletes it (`import-brand-pack.ts`); after that a firm prints its own details, as any
+ * profile does.
  */
 
 /** Malafat's letterhead styles, as MTB3A's styles. One that has no match keeps the profile's own style. */
@@ -49,46 +53,96 @@ export function brandedIssuer(issuer: IssuerDetailsRecord, pack: BrandPackRecord
 }
 
 export interface MissingItem {
-  /** MUT-1853: `taxIdentity` = the profile's tax identity in MTB3A (Business details) lacks what issuing needs; no Malafat link. */
-  item: 'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering' | 'footer' | 'taxIdentity';
+  /**
+   * MUT-1853: `taxIdentity` = the profile's tax identity in MTB3A (Business details) lacks what issuing needs.
+   * MUT-1883 (D4): `contact` = none of phone, email and website is set.
+   */
+  item: 'firmName' | 'address' | 'contact' | 'vatId' | 'dealerType' | 'numbering' | 'footer' | 'taxIdentity';
   source: 'brand' | 'invoicing';
   /** False for what does not stop issuing (a footer too long to print). */
   required: boolean;
-  /** Malafat's page for it; only for a Partner, and only when Malafat sent its link templates. */
+  /** MUT-1883: where it is fixed: the business profile in MTB3A (branding, Business details), or Malafat (its invoicing items). */
+  fixIn: 'MTB3A' | 'MALAFAT';
+  /** The page to fix it on: MTB3A's for an MTB3A item (any role that opens the page); Malafat's field for a Partner. */
   fixUrl?: string;
 }
 
-/** Malafat's tab for each item; `taxIdentity` has none (it is fixed in MTB3A), so it never gets a `fixUrl`. */
-const TAB: Record<MissingItem['item'], string | null> = { firmName: 'identity', address: 'identity', footer: 'documents', vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing', taxIdentity: null };
+/** MUT-1883: where each item is fixed. Branding and Business details are MTB3A's; the invoicing items stay Malafat's. */
+const FIX_IN: Record<MissingItem['item'], MissingItem['fixIn']> = { firmName: 'MTB3A', address: 'MTB3A', contact: 'MTB3A', footer: 'MTB3A', taxIdentity: 'MTB3A', vatId: 'MALAFAT', dealerType: 'MALAFAT', numbering: 'MALAFAT' };
+
+/** Malafat's tab for each of its items. */
+const MALAFAT_TAB: Partial<Record<MissingItem['item'], string>> = { vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing' };
+
+/** MUT-1883: the portal page for each MTB3A item, under `/p/{id}/profiles/{id}`: Business details, or the brand editor's tab. */
+const MTB3A_PAGE: Partial<Record<MissingItem['item'], string>> = { firmName: 'business', address: 'business', taxIdentity: 'business', contact: 'brand?tab=identity', footer: 'brand?tab=documents' };
+
+const item = (name: MissingItem['item'], source: MissingItem['source'], required = true): MissingItem => ({ item: name, source, required, fixIn: FIX_IN[name] });
+
+const filled = (v: string | null | undefined) => !!v?.trim();
+
+/** MUT-1883 (D4): at least one of phone, email and website, as the next document prints them. */
+export function hasContact(contacts: Pick<IssuerDetailsRecord, 'phone' | 'email' | 'website'> | null): boolean {
+  return !!contacts && (filled(contacts.phone) || filled(contacts.email) || filled(contacts.website));
+}
 
 /** What a managed firm still lacks to issue in `language` (required items first), from the pack and the invoicing items. */
 export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string, taxIdentityGaps: readonly string[] = [], oneIdentity = false): MissingItem[] {
   // MUT-1970 (ADR-557): with one business identity the name and address are Business details' (the issuer copy), never the pack's.
-  const identity = oneIdentity ? { firmName: null, address: issuer?.address?.trim() ? issuer.address : null } : pack ? brandIdentityFor(pack, language) : { firmName: null, address: null };
+  const identity = oneIdentity ? { firmName: null, address: issuer?.address?.trim() ? issuer.address : null } : pack ? brandIdentityFor(pack, language) : { firmName: null, address: issuer?.address?.trim() ? issuer.address : null };
   const out: MissingItem[] = [];
-  if (!identity.firmName && !issuer?.legalName.trim()) out.push({ item: 'firmName', source: 'brand', required: true });
-  if (!identity.address) out.push({ item: 'address', source: 'brand', required: true });
-  if (!issuer?.vatId) out.push({ item: 'vatId', source: 'invoicing', required: true });
-  if (!issuer?.dealerType) out.push({ item: 'dealerType', source: 'invoicing', required: true });
-  if (!setup?.numberingAnsweredAt) out.push({ item: 'numbering', source: 'invoicing', required: true });
+  if (!identity.firmName && !issuer?.legalName.trim()) out.push(item('firmName', 'brand'));
+  if (!identity.address) out.push(item('address', 'brand'));
+  // MUT-1883 (D4): the contacts the next document prints: the pack's while it is kept, else the profile's own.
+  if (!hasContact(pack ?? issuer)) out.push(item('contact', 'brand'));
+  if (!issuer?.vatId) out.push(item('vatId', 'invoicing'));
+  if (!issuer?.dealerType) out.push(item('dealerType', 'invoicing'));
+  if (!setup?.numberingAnsweredAt) out.push(item('numbering', 'invoicing'));
   // MUT-1853 (ADR-541): the firm's tax identity lives in MTB3A; only TAX_DETAILS_REQUIRED passes gaps here.
-  if (taxIdentityGaps.length > 0) out.push({ item: 'taxIdentity', source: 'invoicing', required: true });
-  if (pack?.footerTooLong) out.push({ item: 'footer', source: 'brand', required: false });
+  if (taxIdentityGaps.length > 0) out.push(item('taxIdentity', 'invoicing'));
+  if (pack?.footerTooLong) out.push(item('footer', 'brand', false));
   return out;
 }
 
-/** Each item with Malafat's link to its field, `returnTo` (a checked MTB3A page) added so Malafat can send the person back. */
-export function withFixUrls(items: readonly MissingItem[], links: BrandPackRecord['links'] | null, returnTo: string | null): MissingItem[] {
-  if (!links) return [...items];
+export interface FixLinkContext {
+  /** Malafat's link templates (the kept pack's); null once the pack is imported or when none was sent. */
+  malafat: BrandPackRecord['links'] | null;
+  /** Malafat links are only for a Partner (Malafat refuses the others on those pages). */
+  partner: boolean;
+  /** A checked page of this portal, for Malafat to send the person back to. */
+  returnTo: string | null;
+  /** PORTAL_ORIGIN; null = MTB3A items keep `fixIn` without a `fixUrl`. */
+  portalOrigin: string | null;
+  profileId: string;
+}
+
+/**
+ * Each item with its link: an MTB3A item to its portal page for every role that opens it (MUT-1883); a Malafat item to
+ * its Malafat field for a Partner, `returnTo` added so Malafat can send the person back (MUT-1740).
+ */
+export function withFixUrls(items: readonly MissingItem[], context: FixLinkContext): MissingItem[] {
   return items.map((i) => {
-    const template = i.source === 'brand' ? links.brand : links.invoicing;
-    const tab = TAB[i.item];
-    if (tab === null) return i;
-    const url = fillTemplate(template, tab, i.item);
-    if (!url) return i;
-    if (returnTo) url.searchParams.set('returnTo', returnTo);
-    return { ...i, fixUrl: url.toString() };
+    const bare: MissingItem = { item: i.item, source: i.source, required: i.required, fixIn: i.fixIn };
+    if (i.fixIn === 'MTB3A') {
+      const page = MTB3A_PAGE[i.item];
+      const url = page && context.portalOrigin ? portalUrl(context.portalOrigin, context.profileId, page) : null;
+      return url ? { ...bare, fixUrl: url } : bare;
+    }
+    const tab = MALAFAT_TAB[i.item];
+    if (!context.partner || !context.malafat || !tab) return bare;
+    const url = fillTemplate(context.malafat.invoicing, tab, i.item);
+    if (!url) return bare;
+    if (context.returnTo) url.searchParams.set('returnTo', context.returnTo);
+    return { ...bare, fixUrl: url.toString() };
   });
+}
+
+function portalUrl(origin: string, profileId: string, page: string): string | null {
+  try {
+    const id = encodeURIComponent(profileId);
+    return new URL(`/p/${id}/profiles/${id}/${page}`, origin).toString();
+  } catch {
+    return null;
+  }
 }
 
 function fillTemplate(template: string, tab: string, field: string): URL | null {
@@ -98,14 +152,4 @@ function fillTemplate(template: string, tab: string, field: string): URL | null 
   } catch {
     return null;
   }
-}
-
-/** What a push changed, for the audit row and the event: the pack's own fields, the locales and the image slots. */
-export function brandPackChanges(before: BrandPackRecord | null, after: Omit<BrandPackRecord, 'updatedAt'>, imagesChanged: readonly ('logo' | 'signature' | 'stamp')[]): string[] {
-  const fields: string[] = [];
-  const keys = ['firmName', 'address', 'phone', 'email', 'website', 'footerNote', 'documentStyle', 'signatoryName', 'links'] as const;
-  for (const k of keys) if (JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null)) fields.push(k);
-  const norm = (l: BrandPackRecord['locales']) => JSON.stringify([...l].sort((a, b) => a.locale.localeCompare(b.locale)));
-  if (norm(before?.locales ?? []) !== norm(after.locales)) fields.push('locales');
-  return [...fields, ...imagesChanged];
 }
