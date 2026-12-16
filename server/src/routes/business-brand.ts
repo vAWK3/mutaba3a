@@ -1,0 +1,98 @@
+import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { defaultBusinessBrand } from '../business-brand/defaults.js';
+import { readBusinessBrand } from '../business-brand/read.js';
+import { BusinessBrandSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
+import { applyBrandPatch } from '../business-brand/update.js';
+import { ApiError } from '../errors.js';
+import { brandImportPending, managedByOf } from '../issuing/managed-by.js';
+import { isBusinessProfile, notOwner, ownsProfile } from '../personal-profile.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema } from '../schemas.js';
+import { PERSON } from './security.js';
+import { versionMismatch } from './shared.js';
+
+/**
+ * MUT-1883 (ADR-542): the business profile as one record, for the portal's brand editor (layout B: Identity, Documents,
+ * Mail, Invoicing). Profile-scoped (X-Mutaba3a-Profile) like the issuer routes, on every business profile, invoicing set
+ * up or not (mail needs the brand too).
+ *
+ *   GET /v1/business-brand   anyone on the profile who reads its issuing (accountants included)
+ *   PUT /v1/business-brand   the profile's owners (a Malafat firm's Partners); If-Match = `version`
+ *
+ * What other routes own is read here and written there: Business details (identity), PUT /v1/issuer (contacts),
+ * PUT /v1/issuer/defaults (letterhead), the image routes. PUT writes only the brand's own fields and never the page
+ * layout (D3: stored, not shown). Malafat's delegated token is not accepted (PRINCIPAL_NOT_ACCEPTED): branding is edited
+ * in MTB3A.
+ */
+export const BUSINESS_BRAND_PATH = '/v1/business-brand';
+
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+
+export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+  const app = new OpenAPIHono<AppEnv>();
+
+  /** The selected profile, if it is a business profile (a Personal profile has no business brand: 404). */
+  function profileOf(c: Context<AppEnv>): Organization {
+    const { organization } = sessionAuth(c);
+    if (!isBusinessProfile(organization)) throw new ApiError('NOT_FOUND', 'Not found');
+    return organization;
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: BUSINESS_BRAND_PATH,
+      tags: ['Issuing'],
+      summary: 'The business profile as one record (MUT-1883)',
+      description:
+        'Business details (read-only here), the contacts, the images, the letterhead and the brand (colour, document languages with the name, address and tagline per language, social links, reply-to, disclaimer, page layout), with `tiers`: what is still missing to issue (essential) and what is recommended, and the one `next` suggestion. On a business profile only (404 otherwise). Since 1.457.0-mut1883.',
+      security: PERSON,
+      middleware: [requireScope('issuing:read')] as const,
+      responses: { 200: { description: 'The business profile', content: { 'application/json': { schema: BusinessBrandSchema } } }, 404: errorResponse('Not a business profile'), 403: errorResponse('INSUFFICIENT_SCOPE') },
+    }),
+    async (c) => c.json(await readBusinessBrand(store, profileOf(c), c.get('oneBusinessIdentity')), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: BUSINESS_BRAND_PATH,
+      tags: ['Issuing'],
+      summary: 'Change the business profile’s brand (MUT-1883)',
+      description:
+        'A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.',
+      security: PERSON,
+      middleware: [requireScope('issuing:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: UpdateBusinessBrandRequestSchema } } } },
+      responses: {
+        200: { description: 'Saved; the whole record', content: { 'application/json': { schema: BusinessBrandSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE'),
+        404: errorResponse('Not a business profile'),
+        409: errorResponse('VERSION_MISMATCH (details.currentVersion), BRAND_IMPORT_PENDING'),
+        422: errorResponse('VALIDATION_FAILED: If-Match, or a field (details.field)'),
+      },
+    }),
+    async (c) => {
+      const organization = profileOf(c);
+      const { user, membershipRole } = sessionAuth(c);
+      if (!ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+      const raw = c.req.header('if-match') ?? '';
+      const expectedVersion = Number(raw.trim().replace(/^"|"$/g, ''));
+      if (raw.trim() === '' || !Number.isInteger(expectedVersion) || expectedVersion < 0) throw new ApiError('VALIDATION_FAILED', 'If-Match must be the version you read', { field: 'If-Match' });
+      if (managedByOf(organization, c.get('malafatFirmIssuing')) && (await store.brandPacks.get(organization.id))) throw brandImportPending();
+      const [stored, issuer] = await Promise.all([store.businessBrand.get(organization.id), store.issuing.getIssuer(organization.id)]);
+      const current = stored ?? defaultBusinessBrand(organization.id, issuer?.defaultLanguage ?? null);
+      if (current.version !== expectedVersion) throw versionMismatch(current.version);
+      const { brand, changed } = applyBrandPatch(current, c.req.valid('json'));
+      const now = c.get('now')();
+      const audit = [{ organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, action: 'business_brand.saved', entityType: 'business_brand', entityId: organization.id, metadata: { fields: changed }, requestId: c.get('requestId') }];
+      const result = await store.businessBrand.save({ brand, expectedVersion, at: now, audit });
+      if (result.kind === 'stale') throw versionMismatch(result.version);
+      return c.json(await readBusinessBrand(store, organization, c.get('oneBusinessIdentity')), 200);
+    },
+  );
+
+  return app;
+}

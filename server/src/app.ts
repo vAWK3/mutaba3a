@@ -33,6 +33,7 @@ import { CHEQUE_ENDPOINTS } from './routes/cheques.js';
 import { SUPPLIER_CREDIT_ENDPOINTS, supplierCreditRoutes } from './routes/supplier-credits.js';
 import { WRITE_OFF_ENDPOINTS } from './routes/receivables.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
+import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
@@ -2031,6 +2032,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1406 (ADR-474): the tax identity, owner's door; registered always, answering 404 while CLIENT_IDENTITY is off.
   // MUT-1853 (Q4): a bookkeeper's reminder to the owners, sent over the base store's owners (as the accountant's change mail).
   app.route('/', taxIdentityRoutes({ store, vault: clientIdentityVault, remind: { baseStore: deps.store, mailer, push: deps.push ?? DISABLED_PUSH, logger: deps.logger, settings: sessions } }));
+  // MUT-1883 (ADR-542): the business profile as one record, and its brand's own fields.
+  app.route('/', businessBrandRoutes(store));
   // MUT-1407: an accountant's client numbers and notes; `baseStore` for the plan check, as the VAT periods.
   app.route('/', clientRecordRoutes({ store, baseStore: deps.store, accountantPlan }));
   app.route('/', accountantOfficeRoutes(store, { linker: clientLinker }));

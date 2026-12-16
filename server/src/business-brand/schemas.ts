@@ -1,0 +1,119 @@
+import { z } from '@hono/zod-openapi';
+import { BusinessTypeSchema } from '../schemas.js';
+import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS } from '../issuing/types.js';
+import { ESSENTIAL_ITEMS, RECOMMENDED_ITEMS } from './read.js';
+
+/** MUT-1883 (ADR-542): the business profile as one record, its brand update, and the partner door's `brand` block. */
+const SINCE = ' MUT-1883 (ADR-542). Since 1.457.0-mut1883.';
+
+export const BrandLocaleSchema = z.enum(['ar', 'he', 'en']);
+const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+export const DISCLAIMER_MAX = 5000;
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .url()
+  .refine((v) => v.startsWith('https://'), { message: 'An https link' });
+
+export const BrandSocialLinksSchema = z
+  .object({ linkedin: z.string().nullable(), instagram: z.string().nullable(), facebook: z.string().nullable(), x: z.string().nullable() })
+  .openapi('BrandSocialLinks', { description: `https links, or null.${SINCE}` });
+
+export const BrandPageLayoutSchema = z
+  .object({
+    pageSize: z.enum(['A4', 'LETTER']),
+    marginTop: z.number().openapi({ description: 'cm' }),
+    marginBottom: z.number().openapi({ description: 'cm' }),
+    marginLeft: z.number().openapi({ description: 'cm' }),
+    marginRight: z.number().openapi({ description: 'cm' }),
+    bodyFont: z.string(),
+    headingFont: z.string(),
+    baseFontSize: z.number().openapi({ description: 'pt' }),
+    lineHeight: z.number(),
+    headingScale: z.enum(['COMPACT', 'STANDARD', 'FORMAL']),
+  })
+  .openapi('BrandPageLayout', { description: `D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then.${SINCE}` });
+
+export const BusinessBrandLocaleSchema = z
+  .object({ locale: BrandLocaleSchema, firmName: z.string().nullable(), address: z.string().nullable(), tagline: z.string().nullable() })
+  .openapi('BusinessBrandLocale');
+
+export const BrandLetterheadSchema = z
+  .object({
+    documentStyle: z.enum(DOCUMENT_STYLES),
+    ink: z.enum(INK_COLOURS),
+    accent: z.enum(ACCENT_KEYS).nullable(),
+    signerName: z.string().nullable(),
+    signLine: z.boolean(),
+    footerNote: z.string().nullable(),
+  })
+  .openapi('BrandLetterhead', { description: 'The issuer details’ letterhead (PUT /v1/issuer/defaults sets it).' });
+
+const BrandContactsSchema = z.object({ phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() }).openapi('BrandContacts', { description: 'The issuer details’ contacts (PUT /v1/issuer sets them). D4: one is required to issue.' });
+
+export const BusinessBrandSchema = z
+  .object({
+    profileId: z.string().uuid(),
+    version: z.number().int().min(0).openapi({ description: 'Send it as If-Match on PUT /v1/business-brand. 0 until the first save.' }),
+    identity: z
+      .object({
+        legalName: z.string().nullable(),
+        tradeName: z.string().nullable(),
+        businessType: BusinessTypeSchema.nullable(),
+        number: z.object({ kind: z.enum(['companyNumber', 'vatFileNumber', 'idNumber']), last4: z.string() }).nullable(),
+        address: z.object({ line1: z.string(), city: z.string() }).nullable(),
+      })
+      .openapi({ description: 'Business details (ADR-554), read-only here: edited on the profile’s Business details page.' }),
+    contacts: BrandContactsSchema,
+    images: z.object({ logo: z.boolean(), signature: z.boolean(), stamp: z.boolean() }).openapi({ description: 'Which images are set (PUT /v1/issuer/logo, /signature, /stamp).' }),
+    letterhead: BrandLetterheadSchema.nullable().openapi({ description: 'Null until the business details are saved.' }),
+    brandColor: z.string().nullable().openapi({ description: '`#rrggbb`; null = the letterhead’s accent.' }),
+    documentLanguages: z.array(BrandLocaleSchema).openapi({ description: 'The languages documents are issued in; before the first save, the default document language (else ar).' }),
+    locales: z.array(BusinessBrandLocaleSchema).openapi({ description: 'The name, address and tagline per language.' }),
+    socialLinks: BrandSocialLinksSchema,
+    replyToEmail: z.string().nullable().openapi({ description: 'Where replies to the business’s mail go.' }),
+    disclaimer: z.string().nullable().openapi({ description: `At most ${DISCLAIMER_MAX} characters.` }),
+    pageLayout: BrandPageLayoutSchema,
+    issuerVersion: z.number().int().nullable().openapi({ description: 'The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist.' }),
+    importPending: z.boolean().openapi({ description: 'A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes).' }),
+    tiers: z
+      .object({
+        essential: z.array(z.enum(ESSENTIAL_ITEMS)).openapi({ description: 'Required to issue, still missing, in order. `contact` = none of phone, email, website.' }),
+        recommended: z.array(z.enum(RECOMMENDED_ITEMS)).openapi({ description: 'Recommended, still missing, in order: logo, brandColor, languages (name and address in each document language), signature (image and signer), stamp, letterhead (style chosen).' }),
+        next: z.enum(RECOMMENDED_ITEMS).nullable().openapi({ description: 'The one suggestion to show: the first recommended item missing.' }),
+      })
+      .openapi('BusinessBrandTiers'),
+  })
+  .openapi('BusinessBrand', { description: `The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand.${SINCE}` });
+
+const LocaleInputSchema = z
+  .object({ firmName: z.string().trim().max(200).nullable().optional(), address: z.string().trim().max(300).nullable().optional(), tagline: z.string().trim().max(200).nullable().optional() })
+  .strict();
+
+export const UpdateBusinessBrandRequestSchema = z
+  .object({
+    brandColor: z.string().regex(HEX_COLOUR, 'A colour as #rrggbb').nullable().optional(),
+    documentLanguages: z
+      .array(BrandLocaleSchema)
+      .min(1)
+      .refine((l) => new Set(l).size === l.length, { message: 'Each language once' })
+      .optional(),
+    locales: z
+      .object({ ar: LocaleInputSchema.nullable().optional(), he: LocaleInputSchema.nullable().optional(), en: LocaleInputSchema.nullable().optional() })
+      .strict()
+      .optional()
+      .openapi({ description: 'Per language: a field left out keeps its value, null clears it; the language as null removes all three.' }),
+    socialLinks: z
+      .object({ linkedin: httpsUrl.nullable().optional(), instagram: httpsUrl.nullable().optional(), facebook: httpsUrl.nullable().optional(), x: httpsUrl.nullable().optional() })
+      .strict()
+      .optional(),
+    replyToEmail: z.string().trim().email().max(254).nullable().optional(),
+    disclaimer: z.string().trim().max(DISCLAIMER_MAX).nullable().optional(),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })
+  .openapi('UpdateBusinessBrandRequest', { description: `A field left out keeps its value; null clears it. \`pageLayout\` is not taken (D3).${SINCE}` });
+
+export type UpdateBusinessBrandRequest = z.infer<typeof UpdateBusinessBrandRequestSchema>;
