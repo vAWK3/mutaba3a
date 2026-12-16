@@ -40,6 +40,7 @@
     "provision:user": "tsx src/scripts/users.ts create",
     "oauth:client": "tsx src/scripts/oauth-clients.ts",
     "partner:connect": "tsx src/scripts/partner-connect.ts",
+    "brand:import": "tsx src/scripts/import-brand-pack.ts",
     "grant:user": "tsx src/scripts/users.ts grant",
     "transfer:owner": "tsx src/scripts/users.ts transfer-owner",
     "push:test": "tsx src/scripts/users.ts push-test",
