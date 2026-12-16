@@ -363,6 +363,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.172.0': '6a9d3d7547948cf7235b09e7f17589d0083d0ff7000ff94ae86fb566b6b38eb4',
   // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window); ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
   '2.173.0': 'c4481b3a9a72bdb55c7001c006c5b1ddb6ce99cd417222c638b4fc2b52e28071',
+  '2.174.0': '161a80cd026767bd9782f4b6fd46d474035091e9ea51afeacb9d6c3337a8887f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
