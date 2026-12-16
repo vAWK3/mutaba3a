@@ -8442,7 +8442,7 @@
       "reminder": {
         "receipts_ready": "הקבלות נקראו",
         "receipts_asked": "התבקשו קבלות",
-        "period_ready": "לקוח שלח תקופה מוכנה לבדיקה",
+        "period_ready": "{client}: תקופה מוכנה לבדיקה",
         "accountant_accepted": "ההזמנה אושרה · {accountant}"
       }
     },

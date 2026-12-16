@@ -8893,7 +8893,7 @@
       "reminder": {
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",
-        "period_ready": "أرسل أحد عملائك فترة جاهزة للمراجعة",
+        "period_ready": "{client}: فترة جاهزة للمراجعة",
         "accountant_accepted": "قُبلت الدعوة · {accountant}"
       }
     },

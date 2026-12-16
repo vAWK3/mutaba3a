@@ -8293,7 +8293,7 @@
       "reminder": {
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",
-        "period_ready": "A client sent a period ready for review",
+        "period_ready": "{client}: period ready for review",
         "accountant_accepted": "Invite accepted · {accountant}"
       }
     },

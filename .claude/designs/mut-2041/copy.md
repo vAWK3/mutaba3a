@@ -156,9 +156,14 @@ Not added: `record` (exists, G18), `home`, `notification`, `documents-place` (al
 
 Approved by Basel in the session chat on 2026-12-16 (Review Desk item text-MUT-2061). Shipped in the portal bell (MUT-2084) and the phone (MUT-2061). Hebrew stays open to the native review (MUT-689).
 
-Open with Basel (2026-12-16), rows keep their shipped strings until he answers:
-- `notifRowPeriodReady`: the server's `period_ready` row goes to the **accountant** (a client sent a period; `routes/vat-periods.ts`), so "{period} is ready to send" does not fit the reader. The portal keeps its shipped line (which still has the glossary's flagged أرسل / שלח), the phone its shipped `notifRowPeriodReady`.
-- The accountant's connection request (`request` rows): `cardAccountantRequest` is a receipts request with a count and does not fit. The portal keeps `hosted.invites.request.title`, the phone the bare name.
+Basel's picks of 2026-12-16 (session chat) for the two rows the table below did not fit:
+
+| row | en | ar | he |
+|---|---|---|---|
+| `period_ready` (to the accountant; `{client}` = the row's profile name, in bidi isolates) | {client}: period ready for review | {client}: فترة جاهزة للمراجعة | {client}: תקופה מוכנה לבדיקה |
+| Connection request (`request` rows; reuses shipped `hosted.invites.request.title`, phone `notifRowRequest`) | Connection request from {name} | طلب ربط من {name} | בקשת חיבור מ{name} |
+
+This line replaces `notifRowPeriodReady` in the table below ("{period} is ready to send"): the server's `period_ready` row goes to the accountant. The phone keeps the key name `notifRowPeriodReady` with the `{client}` placeholder; the portal key is `hosted.notifications.reminder.period_ready`. `arabic-copy-pass` check (2026-12-16): checker clean; the request line's Hebrew «מ{name}» has no maqaf where the other rows write «מ־{accountant}» (shipped wording kept, as Basel picked).
 
 | key | en | ar | he |
 |---|---|---|---|

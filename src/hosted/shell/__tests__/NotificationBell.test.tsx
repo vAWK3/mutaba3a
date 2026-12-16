@@ -97,6 +97,8 @@ describe('the notification bell', () => {
       row('inquiry:t2', 'inquiry', null, 'Samir Accounting', { type: 'thread', threadId: 't2', profileId: ORG_A }),
       row('reminder:a', 'reminder', 'accountant_accepted', 'Samir Accounting', { type: 'accountant', profileId: ORG_A }),
       row('reminder:b', 'reminder', 'receipts_asked', '2026-11', { type: 'period', profileId: ORG_A, periodKey: '2026-11' }),
+      row('reminder:c', 'reminder', 'period_ready', '2026-11', { type: 'period', profileId: ORG_A, periodKey: '2026-11' }),
+      { ...row('request:r1', 'request', null, 'Samir Accounting', { type: 'request', requestId: 'r1' }), profileId: null, profileName: null },
     ];
     const { user } = portal(person(), () => ok({ items: list }));
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
@@ -104,6 +106,8 @@ describe('the notification bell', () => {
     expect(await within(panel).findByText(/^.Samir Accounting. asked about a document$/)).toBeInTheDocument();
     expect(within(panel).getByText(/^Invite accepted · .Samir Accounting.$/)).toBeInTheDocument();
     expect(within(panel).getByText('Receipts requested')).toBeInTheDocument();
+    expect(within(panel).getByText(/^.Nour Studio.: period ready for review$/)).toBeInTheDocument();
+    expect(within(panel).getByText(/^Connection request from .Samir Accounting.$/)).toBeInTheDocument();
   });
 
   it('says Nothing new when the list is empty', async () => {

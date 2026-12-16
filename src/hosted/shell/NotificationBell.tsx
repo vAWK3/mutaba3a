@@ -91,7 +91,8 @@ function BellPanel({ onClose }: { onClose: () => void }) {
     if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
     if (item.kind === 'message') return t('hosted.notifications.message', { accountant });
     if (item.kind === 'inquiry') return t('hosted.notifications.inquiry', { accountant });
-    if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant });
+    // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
+    if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, client: isolate(item.profileName ?? '') });
     return '';
   };
 
