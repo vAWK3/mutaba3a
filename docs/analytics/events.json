@@ -138,7 +138,7 @@
       "description": "An expense was saved. Phone: on the local save. Portal: when the server confirms the save.",
       "properties": {
         "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
-        "source": { "type": "enum", "values": ["email", "upload", "keypad", "scan", "quick_action", "widget", "record_sheet"], "description": "MUT-1080 (2.40.0): when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy. MUT-2043 (epic MUT-2041, contract 2.172.0): the phone also says where a typed or scanned expense started: keypad = Capture's keypad, scan = the camera, quick_action = a home-screen quick action, widget = a home-screen widget, record_sheet = the business Home's Record sheet (+)." },
+        "source": { "type": "enum", "values": ["email", "upload", "keypad", "scan", "quick_action", "widget", "record_sheet", "siri", "share"], "description": "MUT-1080 (2.40.0): when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy. MUT-2043 (epic MUT-2041, contract 2.172.0): the phone also says where a typed or scanned expense started: keypad = Capture's keypad, scan = the camera, quick_action = a home-screen quick action, widget = a home-screen widget, record_sheet = the business Home's Record sheet (+), siri = a Siri shortcut, share = the share sheet (MUT-2046)." },
         "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
         "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." },
         "payee_source": { "type": "enum", "values": ["suggestion", "picked", "typed", "none"], "description": "MUT-1029 (2.115.0, ADR-525): where the expense's vendor came from (named payee_source because `vendor` is a banned property token; the plan's vendor_source): suggestion = a suggested vendor was accepted (chip or ghost), picked = chosen from the typeahead list or picker, typed = typed text saved as the vendor, none = no vendor. Never the vendor's name." }
@@ -2621,7 +2621,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (epic MUT-2041, contract 2.172.0): the Record sheet (the business bar's +) opened.",
       "properties": {
-        "source": { "type": "enum", "values": ["bar", "quick_action", "widget", "siri"], "description": "What opened it: the bar's +, a home-screen quick action, a widget or Siri." },
+        "source": { "type": "enum", "values": ["bar", "quick_action", "widget", "siri", "check_in"], "description": "What opened it: the bar's +, a home-screen quick action, a widget, Siri or the daily check-in push (MUT-2046, contract 2.172.0)." },
         "page": { "type": "enum", "values": ["home", "income", "expenses"], "description": "The page it opened over (its entry row follows the page)." }
       }
     },

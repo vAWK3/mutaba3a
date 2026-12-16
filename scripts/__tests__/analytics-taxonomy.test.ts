@@ -359,8 +359,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.170.0': '8b4ee2a30dba029112ba3b4f86a3268be9c56f05b4661e7dc3395a0a08c21a43',
   // MUT-1935 (epic MUT-1928): more_item_opened.item describes the portal's allocation_check tile.
   '2.171.0': '38edf75711001358c2bd664b8772d899c444034f1327308d5e71f052a006b46a',
-  // MUT-2043 (epic MUT-2041): the business Home's events (app_opened, home_*, record_sheet_*, bell_*); expense_recorded.source, nav_bar_opened.destination home, more_item_opened.item messages. MUT-2083 (the 2044 phone builder's ask, still unreleased): page_profile_switched.page gains home.
-  '2.172.0': '26c9b67493dc5dc1e38c364fe1dbc8e75973b21e5f74f588969b988389e63aea',
+  // MUT-2043 (epic MUT-2041): the business Home's events (app_opened, home_*, record_sheet_*, bell_*); expense_recorded.source, nav_bar_opened.destination home, more_item_opened.item messages. MUT-2083 (the 2044 phone builder's ask, still unreleased): page_profile_switched.page gains home, record_sheet_opened.source gains check_in, expense_recorded.source gains siri and share (the phone builders' asks).
+  '2.172.0': '6a9d3d7547948cf7235b09e7f17589d0083d0ff7000ff94ae86fb566b6b38eb4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
