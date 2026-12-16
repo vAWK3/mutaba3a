@@ -42,6 +42,7 @@ Basel's rules applied: layout A; the (+) sheet is **Record** (تسجيل / רי�
 | `cardToIssue` | {customer}: payment needs a document | {customer}: دفعة ينقصها مستند | {customer}: לתשלום חסר מסמך |
 | `cardOverdue` | {customer}: {document} overdue | {customer}: {document} {gender, select, feminine{متأخرة} other{متأخر}} | {customer}: {document} באיחור |
 | `cardChequeToClear` | Cheque to {supplier} clears {date} | شيك إلى {supplier} يُصرف في {date} | שיק ל־{supplier} ייפרע ב־{date} |
+| `cardChequeInToClear` | Cheque from {customer} clears {date} | شيك من {customer} يُصرف في {date} | שיק מ־{customer} ייפרע ב־{date} |
 | `cardBillDue` | Bill from {supplier} due {date} | فاتورة من {supplier}، موعد الدفع {date} | חשבונית מ־{supplier}, לתשלום עד {date} |
 | `cardBooksCheck` | Books check: {n} to fix | فحص الدفاتر: {n} للتصحيح | בדיקת הספרים: {n} לתיקון |
 | `cardVatPeriod` | VAT report {period}, due {date} | ضريبة القيمة المضافة: التقرير الدوري {period}، موعده {date} | דוח מע״מ תקופתי {period}, עד {date} |
@@ -105,6 +106,7 @@ Accountant request row: `cardAccountantRequest`. Message rows: the sender's name
 - `cardToIssue`: Glossary `needs-document`. Action: `Issue` (إصدار / הפקה).
 - `cardOverdue`: {document} is the document's own name («فاتورة ضريبية 1042»). The builder passes `gender` = feminine for فاتورة kinds. Action: `Remind` (تذكير / תזכורת). Glossary `overdue`.
 - `cardChequeToClear`: Glossary `cheque`, `cheque-cleared`. Hebrew is future tense (the draft said נפרע, which reads as already cleared). Action: `Cleared` (صُرف / נפרע).
+- `cardChequeInToClear`: Basel approved an incoming-cheque card (2026-12-16); follows the approved pattern of cardChequeToClear (future tense, no amount). Action: `Cleared` (صُرف / נפרע), in place with Undo. Hebrew draft until MUT-689.
 - `cardBillDue`: Glossary `due-date` (موعد الدفع / לתשלום עד). Action: `Record payment` (تسجيل دفعة / רישום תשלום).
 - `cardBooksCheck`: Glossary `books-check`. Action: `Fix` (تصحيح / תיקון).
 - `cardVatPeriod`: Glossary `vat-report` (تقرير دوري, gov.il extract, still ⚠ to check on gov.il). The draft «تقرير {period}» dropped the VAT word. Action: `Open` (فتح / פתיחה).
@@ -146,6 +148,6 @@ Not added: `record` (exists, G18), `home`, `notification`, `documents-place` (al
 
 1. Approve or change the table above (Approve / Needs changes on the Review Desk).
 2. Hebrew native review (MUT-689): especially לטיפולך, נפתח במסך, the noun-form request line.
-3. Do incoming cheques ever get a Needs you card? The plan names only «cheque to {supplier}». If yes, a second key «Cheque from {customer} to deposit» is needed.
+3. Incoming cheques: Basel said yes on 2026-12-16; `cardChequeInToClear` added. The server (MUT-2043) must then rank incoming cheques as a card source.
 4. Offline wording ships three ways in Arabic (غير متصل / دون اتصال / بلا اتصال) and four in Hebrew; this deck uses غير متصل / לא מחובר. A glossary row for it is left to the sweep (MUT-2032), because adding replaced words now would fail the lint on shipped strings.
 5. The phone vendored glossary copy re-syncs from this branch (`node scripts/i18n/sync-glossary.mjs <dir>`) when the phone tickets start.
