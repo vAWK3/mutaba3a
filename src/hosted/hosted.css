@@ -456,6 +456,59 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 /* MUT-1389: the island is the person only, an avatar (the profile's name and ring colour are the chip's now) */
 .hp-island-avatar { width: 32px; height: 32px; margin: var(--space-0-5); }
 .hp-island-on { background: var(--text); color: var(--bg); }
+/* MUT-2084: the notification bell, between the ✦ corner and the island. A dot while anything is unread: accent, a 150 ms fade, no movement. The list is a popover under the bell on a desktop, a bottom sheet on a phone. */
+.hp-bell {
+  position: absolute;
+  top: var(--hp-chrome-gap);
+  inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
+  width: var(--hp-chrome-object);
+  height: var(--hp-chrome-object);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  cursor: pointer;
+}
+.hp-bell[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--text); }
+.hp-bell:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-bell-dot { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.hp-bell-dot-in { animation: hp-bell-dot-in 150ms linear both; }
+.hp-bell-dot-out { animation: hp-bell-dot-out 150ms linear both; }
+@keyframes hp-bell-dot-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hp-bell-dot-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-bell-dot-in, .hp-bell-dot-out { animation: none; } .hp-bell-dot-out { display: none; } }
+.hp-bell-panel {
+  position: absolute;
+  inset-block-start: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
+  inset-inline-end: var(--hp-chrome-gap);
+  width: min(360px, calc(100vw - 2 * var(--hp-chrome-gap)));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  transform-origin: top right;
+  animation: hp-popover-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hp-bell-panel:focus-visible { outline: none; }
+[dir='rtl'] .hp-bell-panel { transform-origin: top left; }
+@media (prefers-reduced-motion: reduce) { .hp-bell-panel { animation-duration: 150ms; } }
+.hp-bell-title { margin: 0; padding: var(--space-3) var(--space-3) var(--space-2); font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.hp-bell-note { margin: 0; padding: var(--space-4) var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-bell-list { list-style: none; margin: 0; padding: 0; }
+.hp-bell-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-bell-row:hover { background: var(--surface-hover); }
+.hp-bell-row:focus-visible, .hp-bell-retry:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-bell-row-text { display: flex; flex-direction: column; min-width: 0; }
+.hp-bell-row-title { overflow-wrap: anywhere; }
+.hp-bell-row[data-unread='true'] .hp-bell-row-title { font-weight: var(--weight-semibold); }
+.hp-bell-row-profile { color: var(--muted); font-size: var(--text-label); overflow-wrap: anywhere; }
+.hp-bell-row-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--accent); }
+.hp-bell-retry { margin: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--accent-text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 /* The reply dot (MUT-1384 sets it); the profile chip never carries one */
 .hp-island-dot { position: absolute; inset-block-start: var(--space-1); inset-inline-end: var(--space-1); width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
 /* MUT-1389: the profile chip and the pill are one centred group on a desktop; on a phone the group dissolves into the bar */
@@ -877,6 +930,18 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-tab-home .hp-tab-label { display: none; }
   /* D5: ring only; the name stays in the island's label */
   .hp-island { position: relative; inset: auto; flex: none; padding: var(--space-1); }
+  .hp-bell { position: relative; inset: auto; flex: none; }
+  .hp-bell-panel {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    max-height: 80vh;
+    padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-inline: 0;
+    border-block-end: 0;
+    transform-origin: bottom;
+  }
   /* The sheet is a bottom sheet: full width, rising from the bottom edge, with its scrim */
   .hp-sheet-scrim { background: var(--overlay); }
   .hp-special-menu {

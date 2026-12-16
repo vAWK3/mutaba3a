@@ -57,6 +57,26 @@ features:
       - The menu's rows are Reports first, then Currency exchange and Groups, each a name only (MUT-1935: under the Add tiles)
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
+  - id: bell
+    title: "The header's bell shows a dot while anything is unread, opens the Notifications list, a row opens its target on its own profile and clears the dot when nothing is left (MUT-2084)"
+    tier: secondary
+    tickets: [MUT-2084]
+    paths:
+      - src/hosted/shell/NotificationBell.tsx
+      - src/hosted/notifications/notificationRules.ts
+      - src/hosted/notifications/notificationQueries.ts
+      - src/hosted/analytics/bellAnalytics.ts
+      - src/components/icons/generated/BellIcon.tsx
+    steps:
+      - Open Expenses with two unread notifications
+      - Press the bell
+      - Open the receipts notification
+      - Press the bell again and open the message notification
+    expect:
+      - The bell is named Notifications, new, and carries a dot, not a count
+      - The list is titled Notifications and shows the message from Samir Accounting and the receipts line
+      - The receipts row opens that profile's Expenses and the bell keeps its dot while one is unread
+      - The message row opens the profile's conversations (?talks=) and the dot is gone, the bell named Notifications
   - id: special-quick-entries
     title: "The ✦ corner's Add tiles: each opens its drawer; a personal profile has no Issue document, Invoice, Cheque in or Allocation number; the phone sheet has the same tiles (MUT-1935)"
     tier: secondary
