@@ -1,4 +1,16 @@
 {
+  "0.19.0": {
+    "en": [
+      "A bell in the header shows your notifications; a dot means something new.",
+      "Starter now includes 3 AI reads a week.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "جرس في أعلى الصفحة يعرض إشعاراتك، والنقطة تعني أن فيها جديدًا.",
+      "برنامج «البداية» يشمل الآن 3 قراءات بالذكاء الاصطناعي في الأسبوع.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.18.0": {
     "en": [
       "Business profiles read To collect, Collected and To pay.",
