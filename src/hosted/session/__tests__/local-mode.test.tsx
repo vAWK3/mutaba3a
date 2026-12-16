@@ -643,17 +643,17 @@ describe('Your data (D2)', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it('reads the old web app\'s backup file too, and says what came over before Replace (MUT-291 E5)', async () => {
-    const carryOver = { counts: { clients: 3, income: 2 }, totals: { ILS: { paid: '50.00', outstanding: '0.00', expenses: '0.00', convertedOut: '0.00', convertedIn: '0.00' } }, changed: [], notCarried: [{ code: 'vendors', count: 4 }], jodEntries: 0 };
+  it('says what the records file holds before Replace (MUT-291)', async () => {
+    const carryOver = { counts: { clients: 3, income: 2 }, totals: { ILS: { paid: '50.00', outstanding: '0.00', expenses: '0.00', convertedOut: '0.00', convertedIn: '0.00' } }, notCarried: [{ code: 'receipt-file-unreadable', count: 4 }] };
     backend.readRecordsFile.mockResolvedValue({ recordCount: 5, missingReceiptFiles: 0, exportedFromAccountAt: null, deviceRecordCount: 0, carryOver, apply: vi.fn(() => Promise.resolve()) });
     await openYourData();
 
-    chooseFile('mtb3a-backup-v24-2026-10-24.json');
+    chooseFile('mtb3a-records-2026-10-24.zip');
     const confirm = await screen.findByRole('alertdialog');
 
-    expect(backend.readRecordsFile).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ labels: { noClient: 'No client', defaultBusiness: 'My business' }, locale: 'en' }));
+    expect(backend.readRecordsFile).toHaveBeenCalledWith(expect.any(File), true);
     expect(within(confirm).getByTestId('carry-over-counts')).toHaveTextContent('Clients3');
-    expect(within(confirm).getByTestId('carry-over-not-carried')).toHaveTextContent('Your saved supplier list');
+    expect(within(confirm).getByTestId('carry-over-not-carried')).toHaveTextContent("Receipt files that were missing or couldn't be read");
   });
 
   it('says a file from an account is an export, and from when (MUT-325)', async () => {

@@ -13,7 +13,6 @@
 
 **Before you send:**
 - [ ] Is this a Malafat firm? If so, use block C, not this offer.
-- [ ] Does the request say they use the free app? Mention moving their records.
 - [ ] /terms is live (MUT-324). Until it is, leave out the terms line.
 - [ ] Keep the VAT sentence word for word. Don't name a rate: that's MUT-355, and it must be settled before the first invoice goes out.
 
@@ -42,8 +41,6 @@ What you get:
 - Each amount kept in its own currency (ILS, USD, EUR, JOD).
 
 {B only:} Firm books come to the Firm plan first: a receipts library, vendors and VAT on expenses. You'll have them as soon as they ship.
-
-{If they use the free app:} We'll move your records from the free app into your account with you, so you don't type anything twice.
 
 How it works:
 1. Reply "yes" and tell us whether you'd like monthly or yearly.

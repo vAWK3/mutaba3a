@@ -92,7 +92,7 @@ const LOCAL_SERVER_ALLOWLIST = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist', 'dev-dist', 'server', '.claude/worktrees', 'coverage']),
+  globalIgnores(['dist', 'server', '.claude/worktrees', 'coverage']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

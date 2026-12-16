@@ -4,7 +4,7 @@ import { requestScopedStore } from '../../../server/src/auth/store-guard.js';
 import type { AttachmentStorage } from '../../../server/src/attachments/storage.js';
 import type { CachedFxRates } from '../../../server/src/fx-rates.js';
 import type { Logger } from '../../../server/src/logger.js';
-import { SlidingWindowRateLimiter, type RateLimiter } from '../../../server/src/rate-limit.js';
+import { SlidingWindowRateLimiter } from '../../../server/src/rate-limit.js';
 import type { LedgerStore } from '../../../server/src/repositories/ports.js';
 import { FX_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/fx-rates.js';
 import { ME_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/me.js';
@@ -21,11 +21,7 @@ export interface CreateLocalAppOptions {
   attachments?: AttachmentStorage | null;
   /** Reference rates read from GET /v1/public/fx-rates (MUT-287, D3). Absent = 503 FX_RATES_UNAVAILABLE. */
   fxRates?: CachedFxRates | null;
-  /**
-   * Requests per minute for this tab's one session (default `LOCAL_RATE_LIMIT_PER_MINUTE`). `Infinity` turns the
-   * limit off: the carry-over replays one request per old record into a throwaway app (MUT-291 R1), and a big
-   * device would otherwise be refused partway through.
-   */
+  /** Requests per minute for this tab's one session (default `LOCAL_RATE_LIMIT_PER_MINUTE`). */
   rateLimitPerMinute?: number;
   /**
    * MUT-1606 (ADR-488): the business's details signed out (the transfer answer and the printed account, stored on this
@@ -51,12 +47,8 @@ export interface CreateLocalAppOptions {
  */
 type LocalApp = ReturnType<typeof createApiShell>['app'];
 
-/** No rate limit meaningfully applies to one local person's one tab; generous enough that normal use never trips it. Present only because `authenticate()`'s options require a `RateLimiter`. */
+/** No rate limit meaningfully applies to one local person's one tab; generous enough that normal use never trips it. Present only because `authenticate()`'s options require a rate limiter. */
 const LOCAL_RATE_LIMIT_PER_MINUTE = 10_000;
-
-/** No limit at all, and no per-request bookkeeping (a sliding window over 20k stamps would cost O(n²)). */
-const UNLIMITED: RateLimiter = { check: async () => ({ allowed: true, limit: Number.MAX_SAFE_INTEGER, remaining: Number.MAX_SAFE_INTEGER, retryAfterSeconds: 0 }) };
-
 
 /**
  * `createApiShell` only ever calls `.error(...)` on this (its `onError`
@@ -94,7 +86,7 @@ export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
   const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired });
 
   const scopedStore = requestScopedStore(store);
-  const rateLimiter = rateLimitPerMinute === Infinity ? UNLIMITED : new SlidingWindowRateLimiter(rateLimitPerMinute);
+  const rateLimiter = new SlidingWindowRateLimiter(rateLimitPerMinute);
   // Never a cookie locally, so secureCookie/trustedProxyHops/idleMinutes/absoluteHours govern nothing a local request
   // exercises; they exist only because every AuthenticateOptions needs a SessionSettings. The pepper is the one field
   // that matters: it must be the same LOCAL_PEPPER mintLocalSession used to digest the token it minted.
