@@ -1,3 +1,8 @@
+## 2026-12-16 - MUT-1872 (portal): cheques say زبون for a business's customer
+- Why: Basel's word rule (MUT-1433): «زبون» is a business's customer, «عميل» an accountant's client. Three cheque strings from web-v0.16.0 said «عميل».
+- ar: `hosted.cheques.toConfirm.client` and `hosted.cheques.columns.client` «الزبون», `hosted.cheques.newCustomer` «زبون جديد: {name}». The other «عميل» strings are accountant, Malafat-office or operator ones and stay. Phone `app_ar.arb` has no cheque string with «عميل».
+- Files: `src/hosted/i18n/ar.json`.
+
 ## 2026-12-16 - MUT-2084 (portal): the notification bell with an unread dot (epic MUT-2041)
 - Why: the phone Home header has a bell; the portal header carries the same one (Basel's pick, layout A, popover from the bell).
 - A bell between the ✦ corner and the You island, signed in and behind `business_home` (hidden signed out and without the flag). A dot (accent, 150 ms fade, no count) while `/v1/me.notificationsUnread`; a press opens the Notifications list from `GET /v1/me/notifications` (popover on a desktop, bottom sheet on a phone; loading, empty and Try again states). A row opens its target on its own profile (request: the accept drawer; message: the profile's conversations; receipts: Expenses; period: the client's book or the profile) and `POST .../read` marks it read; `/v1/me` is asked again so the dot clears.
