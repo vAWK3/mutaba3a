@@ -772,6 +772,12 @@ variable "business_terms" {
   default     = false
 }
 
+variable "business_home" {
+  description = "MUT-2043 (epic MUT-2041, ADR-630): sets BUSINESS_HOME=true: `business_home` in /v1/me features and GET /v1/profiles/{profileId}/home; business and firm profiles open the phone on Home. No migration. false (default) = the route is 404 and the apps keep today's bar. Turn on with the phone build that has the Home tab (MUT-2044/2045, docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "section_tools" {
   description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
   type        = bool
