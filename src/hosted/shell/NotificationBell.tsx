@@ -8,6 +8,7 @@ import { destinationOf, isReminderKind, type NotificationItem } from '../notific
 import { isolate } from '../pages/sharing/sharingRules';
 import { useDotPhase } from '../support/useSupport';
 import { useAccountDrawers } from './AccountDrawers';
+import { keepTabInside } from './focusLoop';
 
 /**
  * The notification bell (MUT-2084, epic MUT-2041): in the header between ✦ and the You island, signed in and behind
@@ -107,10 +108,12 @@ function BellPanel({ onClose }: { onClose: () => void }) {
         tabIndex={-1}
         className="hp-bell-panel"
         onKeyDown={(event) => {
-          if (event.key === 'Escape' || event.key === 'Tab') {
+          if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             onClose();
+          } else if (event.key === 'Tab' && panelRef.current) {
+            keepTabInside(event, panelRef.current);
           }
         }}
       >

@@ -1015,7 +1015,7 @@ test('Desktop width shows the list, tablet width the grid, and there is no toggl
   await step('AC4: at 1280 px the receipts are a table with its columns, the added time on a 24-hour clock', async () => {
     await api.open(page, `${BASE}/receipts`);
     await expect(page.getByRole('table', { name: 'Documents' })).toBeVisible();
-    for (const name of ['Invoice date', 'Added', 'Vendor', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
+    for (const name of ['Invoice date', 'Added', 'Supplier', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Documents' })).toHaveCount(0);
     await expect(page.locator('tbody tr').first()).not.toContainText(/\b(AM|PM)\b/);
   });

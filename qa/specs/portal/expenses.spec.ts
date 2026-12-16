@@ -111,7 +111,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
 
   await step('Add a title, a vendor and Client 1, then save', async () => {
     await drawer.getByLabel('Title').fill('Printer paper');
-    await drawer.getByLabel('Vendor').fill('Office Depot');
+    await drawer.getByLabel('Supplier').fill('Office Depot');
     await drawer.getByLabel('Client', { exact: true }).fill('Client 1');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await drawer.getByRole('button', { name: 'Save' }).click();
@@ -583,7 +583,7 @@ test('An expense saved with a category, a client and a matter shows all three in
 test('The vendor field suggests saved vendors: a new one is kept as typed, and picking one prefills its last category', { tag: '@portal.expenses.vendor-typeahead' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [office_, travel] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
-  const vendor = drawer.getByLabel('Vendor');
+  const vendor = drawer.getByLabel('Supplier');
 
   await step('Record an expense at a new vendor, Yellow Cab, under Travel', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
@@ -650,7 +650,7 @@ test('The Record expense drawer offers vendor chips with usual amounts: a click 
 
   await step('Click the first chip: Vendor, Category, Currency and Amount fill, and the chip is pressed', async () => {
     await aroma.click();
-    await expect(drawer.getByLabel('Vendor')).toHaveValue('Aroma');
+    await expect(drawer.getByLabel('Supplier')).toHaveValue('Aroma');
     await expect(drawer.getByLabel('Category')).toHaveValue(office_.id);
     await expect(drawer.getByLabel('Currency')).toHaveValue('ILS');
     await expect(drawer.getByLabel('Amount')).toHaveValue('18.00');
@@ -659,7 +659,7 @@ test('The Record expense drawer offers vendor chips with usual amounts: a click 
 
   await step('Click the lit chip: exactly those fields go back', async () => {
     await aroma.click();
-    await expect(drawer.getByLabel('Vendor')).toHaveValue('');
+    await expect(drawer.getByLabel('Supplier')).toHaveValue('');
     await expect(drawer.getByLabel('Amount')).toHaveValue('');
     await expect(drawer.getByLabel('Category')).toHaveValue('');
     await expect(aroma).toHaveAttribute('aria-pressed', 'false');
@@ -952,14 +952,14 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
   const vat = drawer.getByTestId('expense-vat');
   const pick = async (name: string) => {
-    await drawer.getByLabel('Vendor').fill(name.slice(0, 4));
+    await drawer.getByLabel('Supplier').fill(name.slice(0, 4));
     await page.getByRole('option', { name }).click();
   };
 
   await step('Save an expense from Bezeq in EUR at Standard 16 %', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
-    await drawer.getByLabel('Vendor').fill('Bezeq');
+    await drawer.getByLabel('Supplier').fill('Bezeq');
     await drawer.getByLabel(/^Currency/).selectOption('EUR');
     await drawer.getByLabel('Amount').fill('116');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
@@ -1290,12 +1290,12 @@ test('A credit note whose read lacks the supplier asks for it first', { tag: '@p
   await step('Open the credit note: it asks for the supplier and offers no bill yet', async () => {
     await api.open(page, REVIEW);
     await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
-    await expect(page.getByLabel('Vendor')).toBeVisible();
+    await expect(page.getByLabel('Supplier')).toBeVisible();
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeDisabled();
   });
   await step('Type the supplier: its bills are listed', async () => {
-    await page.getByLabel('Vendor').fill(CREDIT_PARTY);
+    await page.getByLabel('Supplier').fill(CREDIT_PARTY);
     await expect(page.getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeEnabled();
   });

@@ -1,3 +1,9 @@
+## 2026-12-16 - MUT-2084 (portal): Tab stays inside the bell's list; QA specs read Supplier
+- Why: portal QA of MUT-2041 found that Tab closed the bell's list (it copied the ✦ corner's menu rule; the bell is a dialog), and eleven specs still looked for the "Vendor" label MUT-2035 renamed "Supplier".
+- Tab and Shift+Tab wrap inside the bell's list, as the profile sheet does: the loop moved into `src/hosted/shell/focusLoop.ts` (`keepTabInside`), used by both. Escape still closes and returns focus to the bell.
+- Specs: `qa/specs/portal/{receipts,expenses}.spec.ts`, `qa/specs/portal-selfservice/receipts.spec.ts` read "Supplier". Re-run: expenses create, vendor-typeahead, vendor-suggestions, vendor-defaults, credit-note-ask-supplier, receipts layout-by-width, shell bell: 7 passed.
+- Files: `src/hosted/shell/focusLoop.ts`, `NotificationBell.tsx`, `ProfileSheet.tsx`, `__tests__/NotificationBell.test.tsx`, `qa/specs/**`.
+
 ## 2026-12-16 - MUT-2084 / MUT-2083 (portal + server): the bell's rows use the approved copy (MUT-2061, epic MUT-2041)
 - Why: Basel approved the notification-row copy in chat on 2026-12-16 (`.claude/designs/mut-2041/copy.md`, Review Desk text-MUT-2061). The rows showed the server's push wording.
 - Server: `GET /v1/me/notifications` now names the accountant on an `accountant_accepted` reminder (`subject`), looked up when the list is built from the grant in the event key (`grant-accepted:<grantId>[:<userId>]`, the profile's live grants and those left in the window); the row is left out once the grant is gone. `NotificationEventRecord` carries `eventKey` (memory + Postgres). No new field, no document name (the approved inquiry line names no document). OpenAPI: the `subject` description only. Still behind `BUSINESS_HOME`.

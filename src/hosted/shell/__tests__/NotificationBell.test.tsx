@@ -78,6 +78,20 @@ describe('the notification bell', () => {
     expect(bell).toHaveFocus();
   });
 
+  it('keeps Tab inside the open list, as a dialog does', async () => {
+    const { user } = portal(person());
+    await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+    await within(panel).findByText(/^Message from .Samir Accounting.$/);
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+      expect(panel.contains(document.activeElement)).toBe(true);
+    }
+    await user.tab({ shift: true });
+    expect(panel.contains(document.activeElement)).toBe(true);
+  });
+
   it('opens a row’s target on its own profile, marks it read and clears the dot once nothing is left', async () => {
     const { user, router, read } = portal(person());
     await user.click(await screen.findByRole('button', { name: 'Notifications, new' }));
