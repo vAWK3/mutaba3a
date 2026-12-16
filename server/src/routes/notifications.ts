@@ -1,0 +1,106 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import { personSession, type AppEnv } from '../auth/middleware.js';
+import { ApiError } from '../errors.js';
+import { listNotifications, markNotificationRead, type NotificationContext } from '../notifications/index.js';
+import type { LedgerStore } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema } from '../schemas.js';
+
+/**
+ * MUT-2083 (epic MUT-2041, ADR-631): the bell's list and its read mark.
+ *
+ *   GET  /v1/me/notifications            what is new for the person, newest first, at most 50
+ *   POST /v1/me/notifications/{id}/read  an item opened; `notificationsUnread` on /v1/me turns false when none is left
+ *
+ * BUSINESS_HOME only (404 off). The person's own items only; never an amount or a message's text.
+ */
+export const NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me/notifications', 'POST /v1/me/notifications/:id/read']);
+
+const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+
+const TargetSchema = z
+  .object({
+    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant']),
+    threadId: z.string().uuid().optional(),
+    requestId: z.string().uuid().optional(),
+    profileId: z.string().uuid().optional(),
+    periodKey: z.string().optional(),
+  })
+  .openapi('NotificationTarget');
+
+const ItemSchema = z
+  .object({
+    id: z.string().openapi({ description: '`<kind>:<sourceId>`; the id the read route takes.' }),
+    kind: z.enum(['message', 'inquiry', 'request', 'reminder']),
+    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it.' }),
+    profileId: z.string().uuid().nullable(),
+    profileName: z.string().nullable(),
+    subject: z.string().nullable().openapi({ description: 'An accountant’s name or a period key. Never an amount.' }),
+    at: z.string().datetime(),
+    read: z.boolean(),
+    target: TargetSchema,
+  })
+  .openapi('NotificationItem');
+
+const ListSchema = z.object({ items: z.array(ItemSchema).max(50) }).openapi('NotificationList');
+const IdParamSchema = z.object({ id: z.string().min(3).max(120).openapi({ param: { name: 'id', in: 'path' } }) });
+
+export function notificationRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEnv> {
+  const { store } = options;
+  const app = new OpenAPIHono<AppEnv>();
+
+  function contextOf(c: Context<AppEnv>): NotificationContext {
+    if (!c.get('businessHome')) throw new ApiError('NOT_FOUND', 'Not found');
+    const { user } = personSession(c);
+    return { store, userId: user.id, userEmail: user.email, now: c.get('now')(), accountantRequests: c.get('accountantRequests') };
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/me/notifications',
+      tags: ['Notifications'],
+      summary: 'What is new for you: messages, inquiries, requests and reminders (MUT-2083)',
+      description:
+        'BUSINESS_HOME only (404 off). Newest first, at most 50 from the last 30 days: an accountant’s messages and unread document inquiries on profiles you own or co-own, accountants’ requests waiting for your answer (ACCOUNTANT_REQUESTS), and the reminders the server pushed to you. Your own items only. Never an amount or a message’s text. `Cache-Control: private, no-store`.',
+      security: SESSION_ONLY,
+      responses: {
+        200: { description: 'The list', content: { 'application/json': { schema: ListSchema } } },
+        401: errorResponse('No valid session'),
+        404: errorResponse('BUSINESS_HOME off'),
+      },
+    }),
+    async (c) => {
+      const items = await listNotifications(contextOf(c));
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ items }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/me/notifications/{id}/read',
+      tags: ['Notifications'],
+      summary: 'An item opened (MUT-2083)',
+      description: 'BUSINESS_HOME only (404 off). Marks a reminder, a request, or a thread’s messages read (the same mark Messages writes). 404 for an item that is not yours or has gone. Idempotent.',
+      security: SESSION_ONLY,
+      request: { params: IdParamSchema },
+      responses: {
+        204: { description: 'Read' },
+        401: errorResponse('No valid session'),
+        404: errorResponse('BUSINESS_HOME off, or no such item for you'),
+      },
+    }),
+    async (c) => {
+      const ctx = contextOf(c);
+      if (!(await markNotificationRead(ctx, c.req.valid('param').id))) throw new ApiError('NOT_FOUND', 'No such item');
+      return c.body(null, 204);
+    },
+  );
+
+  // The dot on /v1/me asks the same question as the list; kept beside it so the two cannot drift.
+  return app;
+}
+

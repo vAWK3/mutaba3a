@@ -34,6 +34,8 @@ if (!url) {
     // MUT-1224 (ADR-441/442): the moments ledger is a person's own and goes with them (PURGE_USER_COLUMNS, ON DELETE CASCADE);
     // the operator's switches and their audit trail are product-wide and name no one (the changer is a display label).
     'moment_events', 'moment_switches', 'moment_switch_changes',
+    // MUT-2083 (ADR-631): the bell's events are a person's own and go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key, no names.
+    'notification_events',
     // MUT-1233: a month's product-news issue is the operator's own text for everyone; it names no one (the approver is a display label).
     'product_news_issues',
     // MUT-1240: a thread's messages and operator reads cascade with the thread (which goes with the person and the profile);

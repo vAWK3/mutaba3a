@@ -413,6 +413,9 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-2043 (ADR-630): the phone's business Home and its Remind mark.
   'GET /v1/profiles/{profileId}/home',
   'POST /v1/profiles/{profileId}/home/reminded',
+  // MUT-2083 (ADR-631): the bell's list and read mark.
+  'GET /v1/me/notifications',
+  'POST /v1/me/notifications/{id}/read',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',

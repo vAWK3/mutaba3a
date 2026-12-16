@@ -661,7 +661,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.128.0)." },
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages", "home"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet, Messages (MUT-1819, contract 2.128.0) or the business Home (MUT-2044, contract 2.172.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
       }
     },

@@ -272,6 +272,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_threads.counterpartyUserId': 'anonymize',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
+  // MUT-2083 (ADR-631): the bell's reminder events and request read receipts (also ON DELETE CASCADE).
+  'notification_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).

@@ -401,7 +401,7 @@ import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
-import type { CustomerReminderRepository } from './ports.js';
+import type { CustomerReminderRepository, NotificationReminderKind, NotificationRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
@@ -4370,6 +4370,32 @@ export class PrismaLedgerStore implements LedgerStore {
       if (customerIds.length === 0) return new Map();
       const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
       return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
+    },
+  };
+
+  /** MUT-2083 (ADR-631): `notification_events`, unique per (person, event key). */
+  readonly notifications: NotificationRepository = {
+    record: async ({ userId, profileId, kind, eventKey, subjectRef, at }) => {
+      await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId, kind, eventKey, subjectRef, createdAt: at }], skipDuplicates: true });
+    },
+    recentOf: async (userId, since, limit) => {
+      const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: { not: 'request' }, createdAt: { gt: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit });
+      return rows.map((r) => ({ id: r.id, userId: r.userId, profileId: r.profileId, kind: r.kind as NotificationReminderKind, subjectRef: r.subjectRef, createdAt: r.createdAt, readAt: r.readAt }));
+    },
+    hasUnread: async (userId, since) => (await this.prisma.notificationEvent.findFirst({ where: { userId, kind: { not: 'request' }, readAt: null, createdAt: { gt: since } }, select: { id: true } })) !== null,
+    markRead: async (userId, id, at) => {
+      const row = await this.prisma.notificationEvent.findFirst({ where: { id, userId, kind: { not: 'request' } }, select: { id: true } });
+      if (!row) return false;
+      await this.prisma.notificationEvent.updateMany({ where: { id, readAt: null }, data: { readAt: at } });
+      return true;
+    },
+    markRequestRead: async ({ userId, requestKey, at }) => {
+      await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId: null, kind: 'request', eventKey: requestKey, subjectRef: null, createdAt: at, readAt: at }], skipDuplicates: true });
+    },
+    readRequestKeys: async (userId, requestKeys) => {
+      if (requestKeys.length === 0) return new Set();
+      const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: 'request', eventKey: { in: [...requestKeys] } }, select: { eventKey: true } });
+      return new Set(rows.map((r) => r.eventKey));
     },
   };
 

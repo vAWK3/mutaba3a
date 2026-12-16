@@ -451,6 +451,8 @@ components:
             - access
         supportUnread:
           type: boolean
+        notificationsUnread:
+          type: boolean
         unreadAccountantMessages:
           type: integer
         accountantUnread:
@@ -5604,6 +5606,91 @@ components:
           format: uuid
       required:
         - customerId
+    NotificationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationItem"
+          maxItems: 50
+      required:
+        - items
+    NotificationItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "`<kind>:<sourceId>`; the id the read route takes."
+        kind:
+          type: string
+          enum:
+            - message
+            - inquiry
+            - request
+            - reminder
+        reminderKind:
+          type: string
+          nullable: true
+          enum:
+            - receipts_ready
+            - receipts_asked
+            - period_ready
+            - accountant_accepted
+            - null
+          description: "For `reminder`: the push it came from, so the client words it."
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+        profileName:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+          description: An accountant’s name or a period key. Never an amount.
+        at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+        target:
+          $ref: "#/components/schemas/NotificationTarget"
+      required:
+        - id
+        - kind
+        - reminderKind
+        - profileId
+        - profileName
+        - subject
+        - at
+        - read
+        - target
+    NotificationTarget:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - thread
+            - request
+            - receipts
+            - period
+            - accountant
+        threadId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        periodKey:
+          type: string
+      required:
+        - type
     PeriodStatusResponse:
       type: object
       properties:
@@ -47405,6 +47492,66 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/notifications:
+    get:
+      tags:
+        - Notifications
+      summary: "What is new for you: messages, inquiries, requests and reminders (MUT-2083)"
+      description: "BUSINESS_HOME only (404 off). Newest first, at most 50 from the last 30 days: an accountant’s messages and unread document inquiries on profiles you own or co-own, accountants’ requests waiting for your answer (ACCOUNTANT_REQUESTS), and the reminders the server pushed to you. Your own items only. Never an amount or a message’s text. `Cache-Control: private, no-store`."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/notifications/{id}/read:
+    post:
+      tags:
+        - Notifications
+      summary: An item opened (MUT-2083)
+      description: BUSINESS_HOME only (404 off). Marks a reminder, a request, or a thread’s messages read (the same mark Messages writes). 404 for an item that is not yours or has gone. Idempotent.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 3
+            maxLength: 120
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Read
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME off, or no such item for you
           content:
             application/json:
               schema:

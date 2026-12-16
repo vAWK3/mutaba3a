@@ -469,6 +469,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-628 | Payslip pay is read on our server from the PDF's text layer only, proposed never stored on the employee, and an owner may file payslips (MUT-1575, epic MUT-989; amends ADR-396 d1 and d5, ADR-395 d2 and ADR-396 d10's "the accountant files"; builds on ADR-517), 2026-12-14 |  | 2026-12-14 |
 | ADR-629 | An expense keeps its last allocation check; clients check a saved expense after approve and save (MUT-574 phase 2, epic MUT-566; amends ADR-553 d4), 2026-12-15 | Active. | 2026-12-15 |
 | ADR-630 | The business Home payload is one server route with ranked cards, no amounts and fail-soft per source; Remind keeps only the last reminder date (MUT-2043, epic MUT-2041; builds on ADR-601, ADR-532, ADR-487), 2026-12-16 | Active. | 2026-12-16 |
+| ADR-631 | The bell lists accountant messages, document inquiries, accountant requests and pushed reminders, derived per source; a dot, not a count (MUT-2083, epic MUT-2041; amends ADR-601 d3 "open"; builds on ADR-630, ADR-531, ADR-508), 2026-12-16 | Active. | 2026-12-16 |
 <!-- index:end -->
 
 ---
@@ -11661,3 +11662,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 8. **New SQL:** `support.unreadThreadsOf` (per thread of the asked kinds, the messages after the person's read; the newest author's name, never the text), and the `customer_reminders` table (additive migration, in the purge catalog).
 
 **Consequences.** API 1.455.0-mut2043, contract 2.172.0 (the epic's events; the phone copy is re-synced by MUT-2044). The phone builds Home on this payload (MUT-2044/2045), and the Remind sheet (MUT-2045) calls `…/home/reminded` after sending. `awaiting_allocation` is reserved: a held issue is not a document yet, so v1 never sends it. **Reversible:** turn `BUSINESS_HOME` off; drop `customer_reminders`.
+
+## ADR-631: The bell lists accountant messages, document inquiries, accountant requests and pushed reminders, derived per source; a dot, not a count (MUT-2083, epic MUT-2041; amends ADR-601 d3 "open"; builds on ADR-630, ADR-531, ADR-508), 2026-12-16
+
+**Status:** Active. Amends ADR-601 decision 3, which left what the bell lists open.
+
+**Context.** Basel's call (MUT-2061 D4, 2026-12-15): the bell lists messages including document inquiries, accountant requests and the reminders the server already pushes; not the Home's Needs you cards (no duplication). Phone Home header and portal header show a dot, not a count.
+
+**Decisions.**
+1. **Derived per source, no feed table for threads or requests.** Messages: the newest accountant message per `accountant` thread of a profile the person owns or co-owns (`support.accountantMessagesOf`, last 30 days), read by the person's own `SupportThreadRead`, the mark Messages writes, so opening a thread in either place clears both. Inquiries: unread `document_inquiry` threads (`support.unreadThreadsOf`). Requests: `accountantRequests.listPendingForTarget` (the person's own; only while ACCOUNTANT_REQUESTS is on). Staff see no thread of a profile they do not own.
+2. **Reminders need their own rows.** The push ledger (`moment_events`) keeps neither the profile nor the period, so `notification_events` (additive table, no backfill) is written in `EventPush.send` for receipts_ready, receipts_asked, period_ready and accountant_accepted, once per (person, event key), whatever the push's outcome (a skipped or dark push is still news). accountant_request, accountant_request_accepted and form101_sent are not stored: the first is the request source, the others are not in Basel's list. An event on a profile the person can no longer see is left out.
+3. **Requests keep a read receipt, not an event.** Opening a request writes a `request` row keyed by the request and its last resend stamp, so a resend is unread again. The same table, `kind = 'request'`, never listed as an event.
+4. **Item ids are `<kind>:<sourceId>`** (`message:`/`inquiry:` thread id, `request:` request id, `reminder:` event id) so `POST /v1/me/notifications/{id}/read` routes to the right store. An item carries a name or a period key, never an amount or text; a schema-level test checks the keys.
+5. **`GET /v1/me/notifications`** (newest first, at most 50, last 30 days), **`POST /v1/me/notifications/{id}/read`**, and **`notificationsUnread`** on `/v1/me`: all behind `BUSINESS_HOME` (404 off; the field is absent off and in a delegated Me). The dot checks the cheap indexed read first, then requests and the per-profile thread reads in parallel (no feed is built unless a reminder row is unread).
+
+**Consequences.** Migration `20261216150000_mut2083_notification_events` (a new table; purge catalog). The phone (MUT-2061) and portal (MUT-2084) read the list and the dot. Known limits: receipts_ready has no profile (its push carries none), inquiries show only while unread (no inquiry builder exists yet, MUT-1561), a person addressed by a request who owns no profile sees it too (it is theirs).

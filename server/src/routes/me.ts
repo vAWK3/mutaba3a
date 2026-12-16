@@ -1,3 +1,4 @@
+import { hasUnreadNotifications } from '../notifications/index.js';
 import { agentAccessOf } from '../features.js';
 import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
@@ -365,6 +366,8 @@ export async function buildMe(
   if (supportOn && !features.includes('support')) features.push('support');
   // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
   const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
+  // MUT-2083 (ADR-631): the bell's dot; present (true or false) only while BUSINESS_HOME is on. No query at all while it is off.
+  const notificationsUnread = businessHomeOn ? await hasUnreadNotifications({ store, userId: user.id, userEmail: user.email, now: billingAt ?? new Date(), accountantRequests: accountantRequestsOn }) : null;
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
@@ -456,6 +459,8 @@ export async function buildMe(
     ...(agentView ? { agentAccess: agentView } : {}),
     // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
     ...(supportUnread !== null ? { supportUnread } : {}),
+    // MUT-2083 (ADR-631): something new in the bell (messages, inquiries, requests, reminders); only with BUSINESS_HOME, never in a delegated Me (delegatedMe keeps only user, profiles and limits).
+    ...(notificationsUnread !== null ? { notificationsUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.

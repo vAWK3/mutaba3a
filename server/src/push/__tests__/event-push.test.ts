@@ -181,3 +181,28 @@ describe('form101_sent copy (MUT-1995, ADR-563)', () => {
     expect(Object.keys(sender.deliveries[0]!.data).sort()).toEqual(['employeeId', 'kind', 'profileId', 'versionId']);
   });
 });
+
+describe('EventPush stores the bell event (MUT-2083)', () => {
+  it('stores each reminder kind once per key with its profile and period, whatever the push does', async () => {
+    const { store, user, eventPush } = await seeded();
+    await eventPush.send(user.id, 'period_ready', { eventKey: 'pr1', data: { profileId: '5b7c0000-0000-4000-8000-000000000001', periodKey: '2026-10' } }, NOON);
+    await eventPush.send(user.id, 'period_ready', { eventKey: 'pr1', data: { profileId: '5b7c0000-0000-4000-8000-000000000001', periodKey: '2026-10' } }, NOON);
+    // Quiet hours: skipped as a push, still in the bell.
+    expect(await eventPush.send(user.id, 'receipts_asked', { eventKey: 'ra1' }, new Date('2026-12-13T19:30:00Z'))).toEqual({ status: 'skipped', reason: 'quiet_hours' });
+    const rows = await store.notifications.recentOf(user.id, new Date(NOON.getTime() - 864e5 * 2), 10);
+    expect(rows.map((r) => [r.kind, r.profileId, r.subjectRef]).sort()).toEqual([
+      ['period_ready', '5b7c0000-0000-4000-8000-000000000001', '2026-10'],
+      ['receipts_asked', null, null],
+    ]);
+  });
+
+  it('stores nothing for a kind the bell lists elsewhere, and still stores while push is off', async () => {
+    const { store, user, eventPush } = await seeded({ push: false });
+    await eventPush.send(user.id, 'accountant_request', { eventKey: 'q1' }, NOON);
+    await eventPush.send(user.id, 'form101_sent', { eventKey: 'f1' }, NOON);
+    expect(await store.notifications.hasUnread(user.id, new Date(NOON.getTime() - 864e5))).toBe(false);
+    await eventPush.send(user.id, 'accountant_accepted', { eventKey: 'g1', data: { profileId: 'p1' } }, NOON);
+    expect(await store.notifications.hasUnread(user.id, new Date(NOON.getTime() - 864e5))).toBe(true);
+  });
+});
+

@@ -10479,6 +10479,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is new for you: messages, inquiries, requests and reminders (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Newest first, at most 50 from the last 30 days: an accountant’s messages and unread document inquiries on profiles you own or co-own, accountants’ requests waiting for your answer (ACCOUNTANT_REQUESTS), and the reminders the server pushed to you. Your own items only. Never an amount or a message’s text. `Cache-Control: private, no-store`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An item opened (MUT-2083)
+         * @description BUSINESS_HOME only (404 off). Marks a reminder, a request, or a thread’s messages read (the same mark Messages writes). 404 for an item that is not yours or has gone. Idempotent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME off, or no such item for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/period-status": {
         parameters: {
             query?: never;
@@ -65083,6 +65197,7 @@ export interface components {
                 access: "full" | "counts";
             };
             supportUnread?: boolean;
+            notificationsUnread?: boolean;
             unreadAccountantMessages?: number;
             accountantUnread?: {
                 /** Format: uuid */
@@ -67111,6 +67226,40 @@ export interface components {
         HomeRemindedRequest: {
             /** Format: uuid */
             customerId: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationItem: {
+            /** @description `<kind>:<sourceId>`; the id the read route takes. */
+            id: string;
+            /** @enum {string} */
+            kind: "message" | "inquiry" | "request" | "reminder";
+            /**
+             * @description For `reminder`: the push it came from, so the client words it.
+             * @enum {string|null}
+             */
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | null;
+            /** Format: uuid */
+            profileId: string | null;
+            profileName: string | null;
+            /** @description An accountant’s name or a period key. Never an amount. */
+            subject: string | null;
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+            target: components["schemas"]["NotificationTarget"];
+        };
+        NotificationTarget: {
+            /** @enum {string} */
+            type: "thread" | "request" | "receipts" | "period" | "accountant";
+            /** Format: uuid */
+            threadId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            profileId?: string;
+            periodKey?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */
