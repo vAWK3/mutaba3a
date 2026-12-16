@@ -92,7 +92,7 @@ function BellPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="hp-sheet-layer">
+    <div className="hp-sheet-layer hp-bell-layer">
       <div className="hp-sheet-scrim" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}

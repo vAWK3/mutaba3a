@@ -6774,3 +6774,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Components: `QuotePortal.test.tsx` (the quote page: open, partly converted with remaining, conversions with outcome/delta/note and a struck-through Returned share, converted, Cancel quote in place; Convert: targets only from the rules, locked client, FULL start lines, 50% share line, Why did it change? only after a change and Issue waiting for it, outcome and note sent, QUOTE_CHANGED reloads the start, SHARE_EXCEEDS_REMAINING under the field; a converted document's From quote; issuing a quote: Valid until +30, Not a tax document, no meter, valid_days), `IssuedDocumentsList.test.tsx` (Quotes chip only while on, its total, docType QUOTE, quote states and quoteState), `LedgerCard.test.tsx` (From quote QT-0007 · 50% on the statement row).
 - Release QA (`qa/features/portal/issuing.yaml`, `qa/specs/portal/quotes.spec.ts`, fake API): quote-issue, quote-unlimited-starter, quote-convert-full, quote-convert-partial, quote-convert-negotiated, quote-share-returned, quote-starter-cap-convert. Written, not run yet. quote-expired (the PDF's mark), quote-exempt (N6) and quote-not-in-vat stay with the server's tests.
 
+
+## Notification bell, portal (MUT-2084)
+- Pure: `notifications/__tests__/notificationRules.test.ts` (where each kind leads, no profile leads nowhere, known reminders).
+- Component: `shell/__tests__/NotificationBell.test.tsx` (no bell without business_home, dot not count and its name, no dot when read, open and Escape returns focus, row target + read mark + dot clears, empty, Try again).
+- Release QA: `qa/features/portal/shell.yaml` `bell`, spec `@portal.shell.bell` (passed once on a hosted preview build).

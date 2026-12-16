@@ -1,3 +1,10 @@
+## 2026-12-16 - MUT-2084 (portal): the notification bell with an unread dot (epic MUT-2041)
+- Why: the phone Home header has a bell; the portal header carries the same one (Basel's pick, layout A, popover from the bell).
+- A bell between the ✦ corner and the You island, signed in and behind `business_home` (hidden signed out and without the flag). A dot (accent, 150 ms fade, no count) while `/v1/me.notificationsUnread`; a press opens the Notifications list from `GET /v1/me/notifications` (popover on a desktop, bottom sheet on a phone; loading, empty and Try again states). A row opens its target on its own profile (request: the accept drawer; message: the profile's conversations; receipts: Expenses; period: the client's book or the profile) and `POST .../read` marks it read; `/v1/me` is asked again so the dot clears.
+- Analytics: `bell_opened {unread, opened_from: portal_header}`, `bell_item_opened {kind}` (contract 2.172.0).
+- i18n: `hosted.notifications.*` (ar/en/he; reminders worded as the server's push). Release-QA: `portal.shell.bell` (passing); QA fake API gains `notifications`.
+- Files: `src/hosted/shell/NotificationBell.tsx`, `src/hosted/notifications/**`, `src/hosted/analytics/bellAnalytics.ts`, `src/hosted/shell/HostedShell.tsx`, `src/hosted/hosted.css`, `src/hosted/i18n/*.json`, `qa/**`.
+
 ## 2026-12-16 - MUT-2083 (server): the bell's list and unread dot (ADR-631, epic MUT-2041)
 - Why: the phone Home header and the portal header show a bell with a dot; what it lists is Basel's call (MUT-2061 D4): messages incl. inquiries, accountant requests and the reminders already pushed.
 - API, additive, behind `BUSINESS_HOME` (404 off): `GET /v1/me/notifications` (newest first, 50, 30 days; `{id, kind: message|inquiry|request|reminder, reminderKind, profileId, profileName, subject, at, read, target}`, no amounts or text), `POST /v1/me/notifications/{id}/read` (204; 404 for another person's or a gone item), and `notificationsUnread` on `/v1/me` (only with the flag, never in a delegated Me).

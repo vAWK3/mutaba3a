@@ -479,6 +479,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 @keyframes hp-bell-dot-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hp-bell-dot-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hp-bell-dot-in, .hp-bell-dot-out { animation: none; } .hp-bell-dot-out { display: none; } }
+/* The chrome passes presses through; the list and its scrim take them */
+.hp-chrome .hp-bell-layer { pointer-events: auto; }
 .hp-bell-panel {
   position: absolute;
   inset-block-start: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2));
