@@ -1,3 +1,8 @@
+## 2026-12-17 - (server): Get started's "Share with your accountant" counts invites on co-owned profiles and Malafat firms
+- Why: Basel saw 5 of 6 with the accountant step open although two accountants are shared on his Malafat firm (Sader Law Firm). The step read invites only on profiles the person created (`ownedProfilesOf`), so a Malafat firm's partner or a co-owner never saw an invite tick it.
+- Fixed: the accountant fact (and the step's "owns a profile" gate) read `ownedOrCoOwnedProfilesOf`, the same owners `ownsProfile` lets manage sharing. The other steps are unchanged.
+- Files: `server/src/get-started/{facts,steps}.ts`, `server/src/__tests__/routes-get-started.test.ts`.
+
 ## 2026-12-17 - MUT-2101 (server): originals sign again; the TSA chain's USERTrust root is a bundled anchor
 - Why: since MUT-1865 (B-LTA) the revocation walk covers the time-stamp authority's chain too. timestamp.sectigo.com sends Signer R37 → CA R41 → Root R46 cross-signed by "USERTrust RSA Certification Authority"; that cross certificate has OCSP and a CRL but no caIssuers URL, and USERTrust was nowhere in the pool, so `collect` threw "The issuer of … Root R46 is not in the chain and can't be fetched" and every `POST /v1/issued-documents/:id/pdf` answered 503 (originals refuse at any degraded level).
 - Fixed: `trust-anchors.ts` bundles the self-signed USERTrust RSA root (SHA-256 E7:93:C9:B0…CB:D2, from the macOS system roots). `issuerOf` tries the chain, then these anchors (only one that verifiably issued the certificate), then caIssuers URLs; the walk asks R46's status at ocsp.usertrust.com and stops at the self-signed root, which joins the DSS. `RevocationSourceOptions.anchors` overrides the set (tests pass `[]`). The refusal rules are unchanged.
