@@ -421,7 +421,7 @@ import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilte
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { NO_SIGNALS, parseSwitches, withSwitches } from '../issuing/document-switches.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { withReadRetry } from './prisma-read-retry.js';
@@ -2811,7 +2811,7 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.issuedDocumentOriginal.createMany({ data: [{ documentId, organizationId, copyIndex: pdf.copyIndex, bytes: Buffer.from(pdf.bytes), sha256: pdf.sha256, createdAt: at }], skipDuplicates: true });
       return this.issuing.getOriginalPdf(organizationId, documentId);
     },
-    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, docType: { not: 'QUOTE' }, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
+    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, docType: { notIn: [...NO_MONEY_DOC_TYPES] }, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
     inRange: async (organizationId, from, to) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, documentDate: { gte: from, lte: to } },

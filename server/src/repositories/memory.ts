@@ -427,7 +427,7 @@ import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequ
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
-import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
+import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
 
@@ -2987,7 +2987,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...kept, bytes: new Uint8Array(kept.bytes) };
     },
     countInRange: async (organizationId, from, to, issuedBy) =>
-      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.docType !== 'QUOTE' && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
+      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && !isNoMoneyDocType(d.docType) && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
     inRange: async (organizationId, from, to) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
