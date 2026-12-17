@@ -19,7 +19,8 @@ const ZERO = '0';
 /** One line per currency that has a figure on this side; none at all is a zero in the main currency. */
 export function figureLines(currencies: ActivitySummary['currencies'], side: FigureSide, main: Currency): FigureLine[] {
   const lines = currencies.filter((c) => !isZeroDecimal(c[side])).map((c) => ({ currency: c.currency, value: c[side] }));
-  lines.sort((a, b) => Number(b.currency === main) - Number(a.currency === main));
+  const rank = (line: FigureLine) => (line.currency === main ? 0 : 1);
+  lines.sort((a, b) => rank(a) - rank(b));
   return lines.length > 0 ? lines : [{ currency: main, value: ZERO }];
 }
 
