@@ -127,7 +127,7 @@ export class VatAtRiskApi {
       return json({ address: ADDRESS, senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50, resetsOn: '2027-01-01' }, lastReceivedAt: null, gmailConfirmations: [], introSeen: true, enabled: true });
     }
     if (key === 'GET /v1/expenses/needs-receipt') {
-      let items = this.listed().map((r) => ({ id: r.id, occurredOn: r.occurredOn, title: r.title, vendor: null, amount: money(r.amountMinor), currency: 'ILS', categoryId: CATEGORY }));
+      const items = this.listed().map((r) => ({ id: r.id, occurredOn: r.occurredOn, title: r.title, vendor: null, amount: money(r.amountMinor), currency: 'ILS', categoryId: CATEGORY }));
       return json({ groups: items.length ? [{ statementMonth: '2026-12', items }] : [], needsInvoice: null, nextCursor: null, counts: { receipts: items.length, invoices: 0, byCurrency: items.length ? [{ currency: 'ILS', count: items.length }] : [] } });
     }
     if (key === 'GET /v1/expenses/vat-at-risk') return json(this.risk());
