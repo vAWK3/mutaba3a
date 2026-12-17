@@ -1,0 +1,52 @@
+app: portal
+area: document-flow
+title: A document offers its next legal step and shows its linked documents (MUT-2142)
+tier: secondary
+# MUT-2142 (epic MUT-2132, layout A, DOCUMENT_FLOW): the bar's main button, the Actions steps and the rail's Next step are the
+# server's `nextSteps`; Linked documents is its `chain`. Not run yet: written with the build (sprint 2026-12-17); QA runs it
+# before the release.
+paths:
+  - src/hosted/pages/views/issued/**
+  - src/hosted/pages/views/issuedActions.ts
+  - src/hosted/pages/views/IssuedDocuments.tsx
+  - src/hosted/components/MoreActionsMenu.tsx
+  - src/hosted/components/YouRows.tsx
+features:
+  - id: next-step-bar
+    title: A transaction invoice offers Record payment as its next step, and the credit note beside it in Actions
+    tier: secondary
+    tickets: [MUT-2142]
+    steps:
+      - Open a transaction invoice that has something to collect, with document flow on
+      - Read the rail and the bar
+      - Choose Actions
+    expect:
+      - The rail shows Next step with the document it leads to and the amount
+      - The bar's main button reads Record payment
+      - Actions lists the credit note first, then the page's own items
+  - id: linked-documents
+    title: Linked documents lists the chain in order, marks the current one, and opens another
+    tier: secondary
+    tickets: [MUT-2142]
+    steps:
+      - Open the middle document of a three-document chain
+      - Choose the first document in Linked documents
+    expect:
+      - Linked documents lists the three in order; the current one is marked and cannot be opened
+      - The first document's page opens
+  - id: paid-nothing-left
+    title: A document with nothing left to do shows no Next step
+    tier: secondary
+    tickets: [MUT-2142]
+    steps:
+      - Open a collected tax invoice, with document flow on
+    expect:
+      - There is no Next step section and the bar's main button reads Download
+  - id: flow-off
+    title: With document flow off the page is as it was
+    tier: secondary
+    tickets: [MUT-2142]
+    steps:
+      - Open a transaction invoice that has something to collect, with document flow off
+    expect:
+      - There is no Next step and no Linked documents; Record payment is the bar's main button
