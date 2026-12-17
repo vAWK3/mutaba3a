@@ -39,6 +39,7 @@ features:
       - src/hosted/pages/home/business/LeadCard.tsx
       - src/hosted/pages/home/business/NeedsYou.tsx
       - src/hosted/pages/home/business/RecentLists.tsx
+      - src/hosted/pages/home/business/useHomeViewed.ts
       - src/hosted/pages/home/useWaiting.ts
       - src/hosted/data/homeRecent.ts
       - src/hosted/data/profileHomeQueries.ts
