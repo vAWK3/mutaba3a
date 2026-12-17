@@ -27,6 +27,9 @@ export interface PdfLabels {
   matter: string;
   creditFor: string;
   receiptFor: string;
+  /** MUT-2167/2168 (ADR-642): a tax invoice for a receipt, or for a transaction invoice's open amount. */
+  forReceipt: string;
+  forTransactionInvoice: string;
   colIndex: string;
   colDescription: string;
   colQty: string;
@@ -101,6 +104,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     matter: 'תיק',
     creditFor: 'זיכוי לחשבונית מס',
     receiptFor: 'בגין חשבונית מס',
+    forReceipt: 'בגין קבלה',
+    forTransactionInvoice: 'בגין חשבונית עסקה',
     colIndex: '#',
     colDescription: 'תיאור',
     colQty: 'כמות',
@@ -162,6 +167,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     matter: 'الملف',
     creditFor: 'إشعار دائن للفاتورة الضريبية',
     receiptFor: 'عن الفاتورة الضريبية',
+    forReceipt: 'عن الإيصال',
+    forTransactionInvoice: 'عن فاتورة الصفقة',
     colIndex: '#',
     colDescription: 'الوصف',
     colQty: 'الكمية',
@@ -223,6 +230,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     matter: 'Matter',
     creditFor: 'Credit for tax invoice',
     receiptFor: 'For tax invoice',
+    forReceipt: 'For receipt',
+    forTransactionInvoice: 'For transaction invoice',
     colIndex: '#',
     colDescription: 'Description',
     colQty: 'Qty',

@@ -384,6 +384,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.183.0': '2601153dfe4813c032b8fb5affb2e3388180f123bc8ecbc2741969e4cbd3ace7',
   // MUT-2135 (epic MUT-2085): home_review_group_opened (group), portal.
   '2.184.0': 'd8cd0587fe53e0763a615f4e7c388d3a42760c83f2f747caecc0e20784e4a4dc',
+  // MUT-2167 / MUT-2168 (epic MUT-2132, ADR-642): document_issued gains applies_to_type (receipt, transaction_invoice); the issue refusals gain amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented and request_settled.
+  '2.185.0': '3a3622df2c35166621c5ddec36d7e7f20d8cee5c577d656a838de22560f3a614',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1107,6 +1109,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       type_kept: 'boolean',
       suggested_type: [...DOC_TYPES, 'none'],
       buyer_step: ['chosen', 'added', 'skipped', 'preset'],
+      // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
+      applies_to_type: ['receipt', 'transaction_invoice'],
     });
     expect(shape('issue_document_started').from).toContain('customer_page');
     expect(shape('issue_document_started').suggested_source).toEqual(['preference', 'last_to_client', 'last_by_business', 'profile_preference', 'default', 'none']);

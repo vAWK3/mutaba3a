@@ -42,6 +42,21 @@ describe('buildJournal (cash basis, double entry)', () => {
     expect(shape(buildJournal(input({ dealerType: 'EXEMPT', documents: [receipt] })).entries[0]!)).toEqual(['D CASH 35000', 'C INC0 35000']);
   });
 
+  it('MUT-2167: a receipt, then the tax invoice for its amount: income and VAT once (by the 305), the customer back to zero, no base cited', () => {
+    const receipt = doc('RECEIPT', 5, { lines: [line('Sprint', 1180, true)] });
+    const invoice = doc('TAX_INVOICE', 6, { originalId: receipt.id });
+    const { entries } = buildJournal(input({ documents: [receipt, invoice], settled: new Set([invoice.id]), originals: new Map([[receipt.id, { docType: 'RECEIPT', number: 5 }]]) }));
+    expect(entries.map(shape)).toHaveLength(2);
+    expect(entries.map(shape)).toContainEqual([`D BANK 118000`, `C ${CUSTOMER_KEY} 118000`]);
+    expect(entries.map(shape)).toContainEqual([`D ${CUSTOMER_KEY} 118000`, 'C INC1800 100000', 'C VATOUT 18000']);
+    expect(entries.find((e) => e.ref.type === 305)!.base).toBeNull();
+    const all = entries.flatMap((e) => e.lines);
+    const net = (account: string) => all.filter((l) => l.account === account).reduce((n, l) => n + (l.side === 'C' ? l.minor : -l.minor), 0n);
+    expect(net(CUSTOMER_KEY)).toBe(0n);
+    expect(net('INC1800')).toBe(100000n);
+    expect(net('VATOUT')).toBe(18000n);
+  });
+
   it('a credit note reverses the income and VAT against the customer, naming its tax invoice; a refund pays it out', () => {
     const original = doc('TAX_INVOICE_RECEIPT', 5);
     const credit = doc('CREDIT_NOTE', 2, { originalId: original.id, refundId: 'r1', lines: [line('זיכוי', 50)] });

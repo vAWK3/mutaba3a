@@ -14,7 +14,9 @@ import { linesOfDocument } from '../../../issuing/payment-lines.js';
  *
  *  - 320 invoice-receipt:  Dr cash or bank (gross) / Cr income per VAT rate (net) / Cr output VAT. The customer is never touched.
  *  - 305 tax invoice:      Dr customer / Cr income / Cr output VAT, only when its Owed is settled (`settled`): an invoice is
- *                          issued against money already received. An open invoice posts nothing.
+ *                          issued against money already received. An open invoice posts nothing. MUT-2167: a 305 for a
+ *                          receipt stands on no Owed and is settled; with the receipt's Dr cash / Cr customer the income
+ *                          is counted once, by the 305.
  *  - 400 receipt:          Dr cash or bank / Cr customer; an exempt dealer (no invoices) Cr exempt income instead.
  *  - 330 credit note:      the income and VAT reversed against the customer (nothing when its tax invoice never posted income);
  *                          a refund (`refunds`) then Dr customer / Cr cash or bank.
@@ -168,7 +170,8 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     lines.push({ account: VAT_OUT.key, side, minor: vat });
   };
   const type = statutoryCode(doc.docType);
-  const base = doc.originalId ? input.originals.get(doc.originalId) : undefined;
+  // MUT-2167 (ADR-642): only a credit note cites its base document; a tax invoice's receipt or transaction invoice is no base.
+  const base = doc.docType === 'CREDIT_NOTE' && doc.originalId ? input.originals.get(doc.originalId) : undefined;
   const entry = (): JournalEntry => ({
     date: doc.documentDate,
     enteredAt: doc.issuedAt,

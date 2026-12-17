@@ -8668,7 +8668,15 @@ export type IssueResult =
   /** MUT-1975: the quote is missing (or another profile's, or not a quote), cancelled, has nothing left, or moved since it was read (a FULL share). */
   | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
-  | { kind: 'quote_share_exceeds'; remainingMinor: bigint };
+  | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
+  /**
+   * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
+   * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
+   */
+  | { kind: 'original_refused'; reason: OriginalRefusal };
+
+/** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
+export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH';
 
 /** MUT-1975 (ADR-627): what a quote's status is derived from (quote.ts `quoteFacts`). */
 export interface QuoteRows {

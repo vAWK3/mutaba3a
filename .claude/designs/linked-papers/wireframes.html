@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked Papers Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens: MColors (mutaba3a_theme.dart) = the portal's --m-* primitives (copied from mut-2132/wireframes.html) */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--muted:#746C86;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--focus:#866EC5;--lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;
+  --rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;
+  --glass:rgba(255,252,247,.84);--scrim:rgba(57,47,75,.35);--page:#EFE9DF;--frame:#1d1726;--paper:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primaryHover:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.86);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;--paper:#F4EEE4;}
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primaryHover:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.86);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;--paper:#F4EEE4;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px;line-height:1.5;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+/* page chrome (for Basel, English) */
+.top{position:sticky;top:0;z-index:50;background:var(--page);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top h1{font-size:17px;margin:0;margin-inline-end:auto;font-weight:700}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--field);border-radius:18px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--primary);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main.wf{padding:16px;max-width:1760px;margin:0 auto}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:14px}
+.thesis h2{margin:0 0 6px;font-size:18px}
+.thesis p{margin:4px 0;color:var(--ink2);font-size:14px}
+.rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px}
+.scenes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.scenes button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:12.5px;min-height:34px}
+.scenes button[aria-pressed=true]{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.scenes .grp{width:100%;font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.04em}
+.cap{font-size:13px;color:var(--ink2);margin:0 0 12px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:8px 12px}
+.stage{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.deskwrap{flex:1 1 760px;min-width:0}
+.fit{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.fit>.desk{position:absolute;top:0;left:0;transform-origin:top left}
+.lbl{font-size:11px;color:var(--muted);margin:0 2px 6px;text-transform:uppercase;letter-spacing:.05em}
+.phonewrap{flex:0 1 413px;min-width:0;max-width:100%}
+.pfit{position:relative;overflow:hidden}
+.pfit>.phone{position:absolute;top:0;left:0;transform-origin:top left}
+/* placeholders */
+.ph{display:inline-grid;place-items:center;border:1px dashed var(--muted);border-radius:6px;color:var(--muted);font-size:7px;line-height:1.05;text-align:center;font-family:"IBM Plex Mono",monospace;overflow:hidden;flex:none;word-break:break-all;padding:1px;vertical-align:middle}
+.ph16{width:18px;height:18px}.ph20{width:22px;height:22px}.ph28{width:30px;height:30px}
+.thumb{width:44px;height:56px;border:1px dashed var(--muted);border-radius:8px;display:grid;place-items:center;color:var(--muted);font-size:8px;font-family:"IBM Plex Mono",monospace;flex:none;background:var(--field);text-align:center}
+/* ===== desktop portal ===== */
+.desk{width:1280px;height:800px;background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-size:15px}
+.chrome{position:absolute;top:14px;inset-inline:20px;display:flex;align-items:center;gap:10px;z-index:3}
+.pchip{display:inline-flex;align-items:center;gap:8px;height:44px;border-radius:999px;background:var(--glass);border:1px solid var(--line);padding:0 14px;font-weight:500;font-size:14px}
+.pchip i{width:10px;height:10px;border-radius:50%;background:#F5AB77;display:inline-block}
+.pill{display:flex;gap:2px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px}
+.pill span{padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.pill span.on{background:var(--ink);color:var(--canvas);font-weight:600}
+.you{width:44px;height:44px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-weight:600;margin-inline-start:auto}
+.pg{position:absolute;top:80px;bottom:0;inset-inline:0;padding:8px 40px 20px;overflow:hidden}
+.pghead{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
+.pghead h2{font-size:20px;margin:0;margin-inline-end:auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs span{padding:8px 14px;font-size:14px;color:var(--ink2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--primaryHover);border-color:var(--primary);font-weight:600}
+.tabs .n{font-size:11px;background:var(--field);border-radius:999px;padding:0 6px;margin-inline-start:4px}
+.b{border:0;border-radius:999px;font-weight:600;font-size:14px;padding:0 18px;min-height:44px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.b.fill{background:var(--primaryHover);color:var(--onPrimary)}
+.b.sec{background:var(--surface);border:1px solid var(--line)}
+.b.ghost{background:none;color:var(--primaryHover)}
+.b.tonal{background:var(--lav);color:var(--lavInk)}
+.b.sm{min-height:36px;padding:0 14px;font-size:13px}
+.b[disabled]{opacity:.45;cursor:not-allowed}
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.tr{display:grid;grid-template-columns:1.4fr 1fr 140px 130px;align-items:center;gap:10px;padding:0 16px;min-height:52px;border-bottom:1px solid var(--line);font-size:14px}
+.tr:last-child{border-bottom:0}
+.tr.h{min-height:38px;font-size:12px;color:var(--muted)}
+.tr .sub{color:var(--muted);font-size:13px}
+.tr .amt{text-align:end}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge.warn{background:var(--butter);color:var(--butterInk)}
+.badge.neu{background:var(--field);color:var(--ink2)}
+.scrimd{position:absolute;inset:0;background:var(--scrim);z-index:6}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:7;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.2)}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:18px 20px 10px}
+.drawer .dh h3{margin:0;font-size:17px;margin-inline-end:auto}
+.x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:14px;flex:none}
+.drawer .db{flex:1;overflow:hidden;padding:4px 20px 20px}
+.drawer .df{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end}
+.drawer .df .l{margin-inline-end:auto}
+.fl{font-size:13px;color:var(--ink2);margin:14px 0 6px;display:flex;align-items:center;gap:6px}
+.field{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid color-mix(in srgb,var(--line) 60%,var(--muted));border-radius:12px;min-height:46px;padding:0 12px;font-size:15px}
+.field .rd{margin-inline-start:auto;color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tc{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.tc[aria-pressed=true]{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin:0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+h4.sh{font-size:15px;margin:16px 0 8px;font-weight:700}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:56px;font-size:14px;position:relative}
+.li:last-child{border-bottom:0}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t span{display:block;font-size:12.5px;color:var(--muted)}
+.li .t span span,.li .t span bdi{display:inline}
+.li .chev{color:var(--muted)}
+[dir=rtl] .li .chev{transform:scaleX(-1);display:inline-block}
+.li.act{color:var(--primaryHover);font-weight:600;min-height:48px}
+.li.act.off{color:var(--muted);font-weight:500}
+.li.cur{background:color-mix(in srgb,var(--lav) 55%,transparent)}
+.li.flash{background:color-mix(in srgb,var(--mint) 55%,transparent)}
+.li.sug{border:1.5px dashed var(--primary);border-radius:12px;margin:6px;min-height:52px}
+.li.fail .t span{color:var(--roseInk)}
+.li[data-go]{cursor:pointer}
+.li.dis{opacity:.5;pointer-events:none}
+.prog{position:absolute;bottom:0;inset-inline-start:0;height:4px;background:var(--primary);border-radius:2px}
+.gh{font-size:12px;color:var(--muted);margin:12px 2px 6px;font-weight:600}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px;justify-content:center;background:var(--canvas)}
+.banner{display:flex;gap:8px;align-items:center;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 10px}
+.banner.err{background:var(--rose);color:var(--roseInk)}
+.banner.info{background:var(--lav);color:var(--lavInk)}
+.toast{position:absolute;z-index:20;background:var(--ink);color:var(--canvas);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:var(--lav);font-weight:700}
+[data-theme=dark] .toast button{color:#4D387E}
+.toast .drain{position:absolute;bottom:4px;inset-inline-start:14px;width:60px;height:3px;background:var(--muted);border-radius:2px;overflow:hidden}
+.toast .drain i{display:block;width:60%;height:100%;background:var(--primary)}
+.preview{height:150px;background:var(--paper);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:14px;color:#392F4B;font-size:11px;position:relative;overflow:hidden}
+.preview .pl{height:6px;border-radius:3px;background:#ECE7F2;margin:7px 0}
+.preview .hd{font-weight:700;font-size:13px}
+.lock{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;margin:0 0 8px}
+/* document page */
+.docpg{display:grid;grid-template-columns:1fr 340px;gap:28px;height:100%}
+.pdfcol{overflow:hidden;display:flex;justify-content:center;padding-top:4px}
+.paper{width:540px;height:690px;background:var(--paper);color:#392F4B;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.14);padding:36px 40px;font-size:12px;position:relative}
+.paper .pt{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px}
+.paper h4{font-size:18px;margin:0}
+.paper .pl{height:8px;border-radius:4px;background:#ECE7F2;margin:8px 0}
+.paper .pr{display:flex;justify-content:space-between;border-bottom:1px solid #ECE7F2;padding:8px 0}
+.rail{overflow:hidden;display:flex;flex-direction:column;gap:10px;padding-bottom:84px}
+.back{font-size:13px;color:var(--primaryHover);font-weight:600}
+.rail h3{font-size:20px;margin:0}
+.sline{font-size:14px;color:var(--ink2)}
+.ns h5{font-size:16px;margin:4px 0 0;font-weight:700}
+.ns div{font-size:13px;color:var(--muted)}
+.dbar{position:absolute;bottom:0;inset-inline:0;background:var(--glass);border-top:1px solid var(--line);padding:12px 40px;display:flex;gap:10px;justify-content:flex-end;align-items:center;z-index:4;backdrop-filter:blur(16px)}
+/* ===== phone ===== */
+.phone{border-radius:48px;background:var(--frame);padding:10px}
+.scr{position:relative;width:100%;height:100%;border-radius:40px;overflow:hidden;background:var(--canvas);display:flex;flex-direction:column}
+.status{display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600;flex:none}
+.phd{display:flex;align-items:center;gap:8px;padding:2px 16px 8px;flex:none}
+.phd .ttl{font-size:17px;font-weight:700;margin-inline-end:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;padding:0;font-size:15px;flex:none}
+.pb{flex:1;overflow:hidden;padding:0 16px 110px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.fig{font-size:26px;font-weight:700}
+.mini{width:100%;height:170px;background:var(--paper);border-radius:6px;box-shadow:0 3px 12px rgba(0,0,0,.12);padding:14px;color:#392F4B;font-size:10px;margin-bottom:10px}
+.mini .pl{height:6px;border-radius:3px;background:#ECE7F2;margin:6px 0}
+.pin{position:absolute;bottom:0;left:0;right:0;background:var(--glass);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;gap:8px;z-index:3;padding:10px 16px}
+.pin .b{flex:1}
+.pin .b.sec{flex:none}
+.pscrim{position:absolute;inset:0;background:var(--scrim);z-index:10}
+.psheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;z-index:11;padding:8px 16px 24px;max-height:92%;overflow:hidden;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.shh{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.shh h5{font-size:18px;margin:0;font-weight:700;margin-inline-end:auto}
+.entry{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--canvas);border-radius:16px;padding:0 14px;min-height:50px;font-size:15px;font-weight:500;margin-bottom:8px;width:100%;text-align:start}
+.search{display:flex;align-items:center;gap:8px;background:var(--field);border-radius:12px;min-height:44px;padding:0 12px;color:var(--muted);font-size:14px;margin-bottom:8px}
+.search.filled{color:var(--ink)}
+.snack{position:absolute;left:12px;right:12px;z-index:20;background:var(--ink);color:var(--canvas);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.snack button{background:none;border:0;color:var(--lav);font-weight:700}
+[data-theme=dark] .snack button{color:#4D387E}
+.offbar{background:var(--butter);color:var(--butterInk);font-size:13px;padding:6px 16px;display:flex;gap:6px;align-items:center;flex:none}
+@media (max-width:860px){.deskwrap{flex-basis:100%}.phonewrap{flex-basis:100%;margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Linked papers · MUT-2132 follow-up</h1>
+  <div class="seg" id="altSeg" role="group" aria-label="Alternative">
+    <button data-alt="A" aria-pressed="true">A · Link from the page</button>
+    <button data-alt="B" aria-pressed="false">B · Link from the paper</button>
+    <button data-alt="C" aria-pressed="false">C · Suggest the link</button>
+  </div>
+  <div class="seg" id="langSeg" role="group" aria-label="Language">
+    <button data-lang="ar" aria-pressed="true">عربي</button>
+    <button data-lang="en" aria-pressed="false">EN</button>
+    <button data-lang="he" aria-pressed="false">עב</button>
+  </div>
+  <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+    <button data-theme="light" aria-pressed="true">Light</button>
+    <button data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+  <div class="seg" id="devSeg" role="group" aria-label="Phone">
+    <button data-dev="16" aria-pressed="true">iPhone 16</button>
+    <button data-dev="se" aria-pressed="false">SE 375×667</button>
+  </div>
+</div>
+<main class="wf">
+  <section class="thesis" id="thesis"></section>
+  <nav class="scenes" id="scenes" aria-label="Scenes"></nav>
+  <p class="cap" id="cap"></p>
+  <div class="stage">
+    <div class="deskwrap"><div class="lbl">Portal · desktop 1280 (scaled to fit)</div><div class="fit" id="deskFit"><div class="desk" id="desk"></div></div></div>
+    <div class="phonewrap" id="phoneWrap"><div class="lbl" id="phoneLbl">Phone · iPhone 16 (393×852)</div><div class="pfit" id="phoneFit"><div class="phone" id="phoneFrame"><div class="scr" id="phone"></div></div></div></div>
+  </div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var L={ar:0,en:1,he:2};
+  var S={alt:'A',lang:'ar',theme:'light',scene:'inc',dev:'16'};
+  try{ var sv=JSON.parse(window.localStorage.getItem('linkedPapersWf')||'{}'); for(var k in sv){ if(k in S) S[k]=sv[k]; } }catch(e){}
+  function save(){ try{ window.localStorage.setItem('linkedPapersWf',JSON.stringify(S)); }catch(e){} }
+
+  var T={
+    linked:['مستندات مرتبطة','Linked documents','מסמכים קשורים'], add:['ربط مستند','Link a document','קישור מסמך'], linkTo:['ربط بـ…','Link to…','קישור ל…'],
+    link:['ربط','Link','קישור'], unlink:['إزالة الربط','Unlink','הסרת הקישור'], unlinked:['أُزيل الربط','Unlinked','הקישור הוסר'], undo:['تراجع','Undo','ביטול פעולה'],
+    show:['عرض','Show','הצגה'], linkedTo:['رُبط بـ','Linked to ','קושר ל'], upload:['رفع ملف','Upload a file','העלאת קובץ'], scan:['مسح','Scan','סריקה'], photo:['صورة','Photo','תמונה'], file:['ملف أو PDF','File or PDF','קובץ או PDF'],
+    fromReview:['من «للمراجعة»','From To review','מ«לבדיקה»'], fromDocs:['من المستندات','From Documents','ממסמכים'], matches:['يطابق','Matches','תואם'], newest:['الأحدث','Newest','החדשים'],
+    already:['مرتبط','Linked','מקושר'], kind:['نوع المستند','Document type','סוג מסמך'], number:['الرقم','Number','מספר'], date:['التاريخ','Date','תאריך'],
+    attachReceipt:['إرفاق كإيصال','Attach as receipt','צירוף כקבלה'], attachPay:['إرفاق بدفعة ','Attach to the payment of ','צירוף לתשלום מ־'], attachPayShort:['إرفاق بالدفعة','Attach to the payment','צירוף לתשלום'], applyBill:['خصم من هذه الفاتورة','Apply to this bill','קיזוז מהחשבונית הזו'], applyExp:['خصم من هذا المصروف','Apply to this expense','קיזוז מההוצאה הזו'],
+    uploading:['جارٍ الرفع…','Uploading…','מעלה…'], reading:['جارٍ القراءة…','Reading…','קורא…'], upFail:['لم يُرفع','Didn’t upload','לא הועלה'], tryAgain:['إعادة المحاولة','Try again','ניסיון נוסף'],
+    linkFail:['تعذّر الربط. حاول مرة أخرى.','Couldn’t link. Try again.','הקישור נכשל. נסו שוב.'], search:['ابحث باسم أو رقم أو مبلغ','Search by name, number or amount','חיפוש לפי שם, מספר או סכום'],
+    inReview:['في «للمراجعة»','In To review','ב«לבדיקה»'], inDocs:['في المستندات','In Documents','במסמכים'], dismiss:['تجاهل','Dismiss','התעלמות'],
+    nextStep:['الخطوة التالية','Next step','השלב הבא'], recordPayment:['تسجيل دفعة','Record payment','רישום תשלום'], actions:['الإجراءات','Actions','פעולות'], toCollect:['للتحصيل','To collect','לגבייה'],
+    customer:['الزبون','Customer','לקוח'], supplier:['المورّد','Supplier','ספק'], amount:['المبلغ','Amount','סכום'], toPay:['للدفع','To pay','לתשלום'], payments:['الدفعات','Payments','תשלומים'], credits:['إشعارات دائنة','Credit','זיכוי'],
+    needsReceipt:['ينقصها إيصال','Needs receipt','חסרה קבלה'], edit:['تعديل','Edit','עריכה'], pay:['دفع','Pay','תשלום'], category:['الفئة','Category','קטגוריה'], feed:['علف','Feed','מספוא'],
+    save:['حفظ','Save','שמירה'], del:['حذف','Delete','מחיקה'], cancel:['إلغاء','Cancel','ביטול'], offline:['لا يوجد اتصال','You’re offline','אין חיבור'], readOnly:['للقراءة فقط','Read only','לקריאה בלבד'],
+    documents:['المستندات','Documents','מסמכים'], toReview:['للمراجعة','To review','לבדיקה'], expenses:['المصاريف','Expenses','הוצאות'], income:['الدخل','Income','הכנסות'], home:['الرئيسية','Home','ראשי'], customers:['الزبائن','Customers','לקוחות'],
+    bills:['فواتير الموردين','Bills','חשבוניות ספקים'], all:['الكل','All','הכול'], receipts:['الإيصالات','Receipts','קבלות'], apply:['خصم ','Apply ','קיזוז '], creditLeft:['رصيد الإشعار','Credit left','יתרת זיכוי'],
+    paid:['مدفوع','Paid','שולם'], download:['تنزيل','Download','הורדה'], transfer:['تحويل بنكي','Bank transfer','העברה בנקאית'], pdf:['PDF','PDF','PDF'], back:['رجوع','Back','חזרה'], issued:['المستندات الصادرة','Issued documents','מסמכים שהופקו']
+  };
+  var KN={
+    quote:['عرض سعر','Quote','הצעת מחיר'], ti:['فاتورة صفقة','Transaction invoice','חשבונית עסקה'], tax:['فاتورة ضريبية','Tax invoice','חשבונית מס'],
+    tir:['فاتورة ضريبية/إيصال','Tax invoice/receipt','חשבונית מס/קבלה'], rec:['إيصال','Receipt','קבלה'], cn:['إشعار دائن','Credit note','חשבונית מס זיכוי'],
+    dn:['شهادة إرسال','Delivery note','תעודת משלוח'], ord:['طلبية','Order','הזמנה'], oth:['أخرى','Other','אחר'], doc:['مستند','Document','מסמך'],
+    bill:['فاتورة مورّد','Supplier bill','חשבונית ספק'], exp:['مصروف','Expense','הוצאה']
+  };
+  var MON=['كانون الأول','Dec','בדצמבר'];
+  function t(k){ var v=T[k]; return v? v[L[S.lang]] : k; }
+  function kn(k){ return KN[k][L[S.lang]]; }
+  function money(n){ return '<bdi class="mono">₪ '+n.toLocaleString('en-US')+'</bdi>'; }
+  function d(day){ return day+' '+MON[L[S.lang]]; }
+  function dno(n){ return '<bdi dir="ltr" class="mono">'+n+'</bdi>'; }
+  function ph(label,size){ return '<span class="ph '+(size||'ph20')+'" aria-hidden="true">[icon: '+label+']</span>'; }
+  function thumb(lbl){ return '<span class="thumb" aria-hidden="true">'+(lbl||'thumb')+'</span>'; }
+  var CH='<span class="chev" aria-hidden="true">›</span>';
+
+  var NAMES={cust:'مزرعة الكرمل',sup:'مستورد الأغنام م.ض.',mill:'مطاحن الشمال',biz:'مزرعة الوادي'};
+  /* rows: k kind, no number, day, amt (money rows only), f file type (papers), cur current */
+  var R={
+    quote:{k:'quote',no:'QT-0012',day:2,amt:47200}, ti:{k:'ti',no:'300-0031',day:4,amt:47200}, tax:{k:'tax',no:'305-0052',day:15,amt:47200,cur:1},
+    ord:{k:'ord',no:'PO-4471',day:1,f:'pdf',paper:1}, dnInc:{k:'dn',no:'1187',day:12,f:'pdf',paper:1},
+    billOwn:{k:'tax',no:'4410',day:10,amt:23400,cur:1}, rec:{k:'rec',no:'9932',day:14,amt:15000}, cn:{k:'cn',no:'0187',day:16,amt:1170},
+    dn1:{k:'dn',no:'5521',day:8,f:'photo',paper:1}, dn2:{k:'dn',no:'5534',day:10,f:'photo',paper:1},
+    expOwn:{k:'tir',no:'20871',day:11,amt:3860,cur:1}, dnExp:{k:'dn',no:'66120',day:11,f:'photo',paper:1},
+    single:{k:'tax',no:'305-0060',day:16,amt:9440,cur:1}
+  };
+  function r(key,extra){ var o={},s=R[key],x; for(x in s) o[x]=s[x]; if(extra) for(x in extra) o[x]=extra[x]; return o; }
+
+  /* scenes: target inc|bill|exp|single; step page|pick|kind|apply|done|viewer */
+  var SCENES=[
+    {id:'inc',g:'1 · Income: tax invoice 305',label:'Page',tg:'inc',step:'page'},
+    {id:'inc-pick',g:'1 · Income: tax invoice 305',label:'Choose the file',tg:'inc',step:'pick'},
+    {id:'inc-kind',g:'1 · Income: tax invoice 305',label:'Kind (order read)',tg:'inc',step:'kind',file:'ord'},
+    {id:'inc-done',g:'1 · Income: tax invoice 305',label:'Linked: order + delivery note',tg:'inc',step:'done'},
+    {id:'bill',g:'2 · Supplier bill',label:'Page',tg:'bill',step:'page'},
+    {id:'bill-pick',g:'2 · Supplier bill',label:'Choose from To review',tg:'bill',step:'pick'},
+    {id:'bill-kind',g:'2 · Supplier bill',label:'Receipt → its payment',tg:'bill',step:'kind',file:'rec'},
+    {id:'bill-credit',g:'2 · Supplier bill',label:'Credit note → Apply',tg:'bill',step:'kind',file:'cn'},
+    {id:'bill-apply',g:'2 · Supplier bill',label:'Existing apply pane',tg:'bill',step:'apply'},
+    {id:'bill-done',g:'2 · Supplier bill',label:'Linked: receipt, credit, 2 delivery notes',tg:'bill',step:'done'},
+    {id:'exp',g:'3 · Expense: feed',label:'Page',tg:'exp',step:'page'},
+    {id:'exp-pick',g:'3 · Expense: feed',label:'Photo from To review',tg:'exp',step:'pick'},
+    {id:'exp-kind',g:'3 · Expense: feed',label:'Kind (delivery note read)',tg:'exp',step:'kind',file:'dnExp'},
+    {id:'exp-done',g:'3 · Expense: feed',label:'Linked',tg:'exp',step:'done'},
+    {id:'st-empty',g:'4 · States',label:'Empty (one document)',tg:'single',step:'page'},
+    {id:'st-upload',g:'4 · States',label:'Uploading',tg:'bill',step:'state',st:'up'},
+    {id:'st-read',g:'4 · States',label:'Reader read the number',tg:'bill',step:'state',st:'read'},
+    {id:'st-viewer',g:'4 · States',label:'Open a paper → Unlink',tg:'bill',step:'viewer'},
+    {id:'st-unlink',g:'4 · States',label:'Unlinked + Undo',tg:'bill',step:'state',st:'unlink'},
+    {id:'st-offline',g:'4 · States',label:'Offline',tg:'bill',step:'state',st:'offline'},
+    {id:'st-ro',g:'4 · States',label:'Accountant (read only)',tg:'bill',step:'state',st:'ro'},
+    {id:'st-error',g:'4 · States',label:'Upload or link failed',tg:'bill',step:'state',st:'error'}
+  ];
+  function scene(){ for(var i=0;i<SCENES.length;i++) if(SCENES[i].id===S.scene) return SCENES[i]; return SCENES[0]; }
+  var PICK={inc:'inc-pick',bill:'bill-pick',exp:'exp-pick',single:'inc-pick'};
+
+  /* rows of a target for a scene */
+  function rowsFor(sc){
+    var tg=sc.tg, A=S.alt;
+    if(tg==='inc'){
+      var base=[r('quote'),r('ti'),r('tax')];
+      if(sc.step==='done') return base.concat([r('ord',{flash:A!=='C'}),r('dnInc',{flash:1})]);
+      if(sc.step==='page'&&A==='C') return base.concat([r('ord',{sug:'docs'})]);
+      return base;
+    }
+    if(tg==='single') return [r('single')];
+    if(tg==='exp'){
+      if(sc.step==='done') return [r('expOwn'),r('dnExp',{flash:1})];
+      if(sc.step==='page'&&A==='C') return [r('expOwn'),r('dnExp',{sug:'review'})];
+      return [r('expOwn')];
+    }
+    /* bill */
+    if(sc.step==='done') return [r('billOwn'),r('rec',{flash:1}),r('cn',{flash:1}),r('dn1'),r('dn2',{flash:1})];
+    if(sc.step==='page'){ var b=[r('billOwn')]; if(A==='C') b.push(r('dn2',{sug:'review'}),r('rec',{sug:'review',pay:1,amt:0,f:'pdf'})); return b; }
+    if(sc.step==='state'){
+      var st=sc.st;
+      if(st==='up') return [r('billOwn'),r('dn1'),{k:null,f:'photo',time:'07:40',up:1}];
+      if(st==='read') return [r('billOwn'),r('dn1'),r('dn2',{flash:1})];
+      if(st==='unlink') return [r('billOwn'),r('dn1')];
+      if(st==='error') return [r('billOwn'),r('dn1'),{k:null,f:'photo',time:'07:40',fail:1}];
+      return [r('billOwn'),r('rec'),r('dn1'),r('dn2')];
+    }
+    return [r('billOwn'),r('dn1'),r('dn2')];
+  }
+
+  function rowHTML(x,ctx){
+    var cls='li', go='', title, sub, tail=CH;
+    if(x.sug){
+      var where=x.sug==='docs'?t('inDocs'):t('inReview');
+      title=kn(x.k)+' '+dno(x.no); sub=where+' · '+d(x.day);
+      var btn=x.pay? t('attachPayShort') : t('link');
+      var to=(S.scene==='inc'?'inc-done':S.scene==='exp'?'exp-done':'bill-done');
+      return '<div class="li sug" aria-label="Suggested"><span class="t"><b>'+title+'</b><span>'+sub+'</span></span><button class="b tonal sm" data-go="'+to+'">'+btn+'</button><button class="x" aria-label="'+t('dismiss')+'">'+ph('close','ph16')+'</button></div>';
+    }
+    if(x.up||x.fail||(x.k===null)){
+      title=(x.f==='photo'?t('photo'):t('pdf'))+' · <bdi class="mono">'+x.time+'</bdi>';
+      if(x.up){ sub='<span style="color:var(--primaryHover)">'+t('uploading')+'</span>'; tail=''; return '<div class="li"><span class="t"><b>'+title+'</b>'+sub+'</span><span class="prog" style="width:60%"></span></div>'; }
+      if(x.fail){ return '<div class="li fail" data-go="st-upload"><span class="t"><b>'+title+'</b><span>'+t('upFail')+' · '+t('tryAgain')+'</span></span></div>'; }
+    }
+    title=kn(x.k)+' '+dno(x.no);
+    if(x.paper) sub=d(x.day)+' · '+(x.f==='photo'?t('photo'):t('pdf'));
+    else sub=d(x.day)+' · '+money(x.amt);
+    if(x.cur){ cls+=' cur'; tail=''; }
+    else if(x.paper) go=' data-go="st-viewer"';
+    if(x.flash) cls+=' flash';
+    return '<div class="'+cls+'"'+go+(x.cur?' aria-current="page"':'')+'><span class="t"><b>'+title+'</b><span>'+sub+'</span></span>'+tail+'</div>';
+  }
+  function linkedBlock(sc,ctx){
+    var rows=rowsFor(sc), st=sc.st, A=S.alt;
+    var canLink=(A!=='B') && st!=='ro';
+    var off=(st==='offline');
+    var linkRow=canLink? '<div class="li act'+(off?' off':'')+'"'+(off?' aria-disabled="true"':' data-go="'+PICK[sc.tg]+'"')+'>'+t('add')+'</div>' : '';
+    var visible=rows.length>1;
+    if(!visible){ return linkRow? '<div class="list" style="margin-top:12px">'+linkRow+'</div>' : ''; }
+    var h='<h4 class="sh">'+t('linked')+'</h4><div class="list">';
+    rows.forEach(function(x){ h+=rowHTML(x,ctx); });
+    return h+linkRow+'</div>';
+  }
+
+  var THESIS={
+    A:{h:'A · Link from the page: a “Link a document” row ends the list',rec:true,
+      p:['The list you already read is where you add. Its last row, Link a document, opens a two-step pane in the same drawer (file → kind); the phone opens a picker sheet, then a form sheet. Upload, From To review (matches first) or From Documents. The reader preselects the kind and fills number and date. The button names the outcome: Link, Attach as receipt, Attach to the payment, or Apply (the existing credit pane). Portal also takes a file dropped on the section.',
+         'Best at: income side (customer’s order, a delivery note made elsewhere) and one-off links. Costs: a yard photo waiting in To review needs the target opened first. Learns from: QuickBooks’ attachment box on the transaction; the MUT-2132 list.',
+         'Recommended with B’s “Link to…” on To review and Documents as the second entry, and C’s matching used only to rank the pickers.']},
+    B:{h:'B · Link from the paper: “Link to…” on To review and Documents',rec:false,
+      p:['Files are linked where they wait. A To review file or a Documents item gets Link to…; a target search ranks Matches (same supplier or customer, read number or amount) above Bills, Expenses and Issued documents. The kind step is the same as A. The target page only lists links; with nothing linked it shows nothing.',
+         'Best at: batches (ten delivery-note photos from the yard). Costs: no way to start from the bill or invoice; a search step every time; empty pages give no way in. Learns from: Xero Files inbox “Add to”; QuickBooks Attachments list.']},
+    C:{h:'C · Suggest the link: a read file that matches waits on its target',rec:false,
+      p:['When the reader reads a file whose supplier or customer and number or amount match exactly one target, that target’s list ends with one dashed row: kind + number, “In To review”, Link and ✕. One tap links it with the read kind (a receipt reads Attach to the payment). The manual path is A’s row.',
+         'Best at: repeat suppliers whose papers carry the bill number; zero typing. Costs: reader accuracy next to money rows on a legal document page; matching rules to build and tune. Learns from: Xero auto-match (beta); MTB3A’s duplicate matching (MUT-1362).']}
+  };
+  var CAPS={
+    'inc':'Tax invoice 305-0052 to مزرعة الكرمل, issued from quote QT-0012 via transaction invoice 300-0031 (money chain, server order). A/C: Link a document is the last row. C: the customer’s order PO-4471 (forwarded by mail, read in Documents) waits as a dashed suggestion. B: the page has no way in.',
+    'inc-pick':'A/C: the pane (a Drawer on the document page; a pane swap inside bill and expense drawers). Matches pinned. B: the Documents library with Link to… on each item, and the target search with 305-0052 first.',
+    'inc-kind':'The reader read Order · PO-4471 · 1 Dec: chips preselected, number and date filled (✓). Button: Link. No amount on a paper.',
+    'inc-done':'Papers join after the money chain: date · file type, never an amount. The new rows tint once; no toast (A/C). B: “Linked to Tax invoice 305-0052 · Show” on the page it started from. Tap a paper → viewer.',
+    'bill':'Supplier bill 4410 from مستورد الأغنام م.ض.: ₪ 15,000 paid on 14 Dec, the payment still needs a receipt. The list holds the bill’s own file (current). C: two suggestions (delivery note 5534 photo, receipt 9932 → Attach to the payment).',
+    'bill-pick':'To review: the reader’s kind and number on each file, Matches first (same supplier). B: the same list is the To review page itself, Link to… opens the target search.',
+    'bill-kind':'Receipt on a bill whose payment needs one: the button reads “Attach to the payment of 14 Dec” and files it on that payment’s expense (today’s filing). It then shows as a money row (date · amount).',
+    'bill-credit':'Credit note chosen: the button becomes “Apply to this bill” and opens today’s apply pane (MUT-1800, BillCreditPane / bill_credit_section). No second way to apply a credit.',
+    'bill-apply':'The existing apply pane, file prefilled. After Apply the credit note row joins the list as a money row.',
+    'bill-done':'Bill own file (current) · receipt 9932 via the payment · credit note 0187 applied · two delivery notes (papers). Papers open the viewer; money rows open their record.',
+    'exp':'Expense: feed from مطاحن الشمال, ₪ 3,860, filed tax invoice/receipt 20871 is the current row. C: the delivery-note photo taken this morning waits as a suggestion.',
+    'exp-pick':'From To review: the 07:40 photo read as Delivery note 66120 from the same supplier and day sits under Matches.',
+    'exp-kind':'Delivery note preselected. Button: Link. (Had the expense no receipt and the kind been Receipt, the button would read Attach as receipt.)',
+    'exp-done':'The delivery note joins the list. The expense still needs nothing: a paper never clears Needs receipt by itself.',
+    'st-empty':'One document, nothing linked. A/C: the Link row alone, no heading. B: nothing at all (the cost of B).',
+    'st-upload':'Upload in progress: the row is there at once, 4 px progress, title by time. The person can leave; the link lands with the upload. (B: this state lives on the To review row.)',
+    'st-read':'The reader read it: the title becomes Delivery note 5534 with one tint; the live region announces it.',
+    'st-viewer':'A paper opens in the viewer. Unlink is a text action there (portal pane footer; phone viewer menu). Money rows have no Unlink.',
+    'st-unlink':'Unlink: no confirm; the row leaves; toast “Unlinked · Undo” (portal 6 s with drain bar; phone SnackBar). The file goes back to To review or Documents, never deleted.',
+    'st-offline':'Offline: list from cache; Link row disabled and says why on focus; the viewer’s Unlink disabled.',
+    'st-ro':'Accountant or staff without write rights, or a locked plan: the same list, no Link row, no Unlink.',
+    'st-error':'Upload failed: the row says Didn’t upload · Try again (whole row retries). Link refused: banner slot at the top of the drawer, row not added.'
+  };
+
+  /* ---------- desktop ---------- */
+  function chromeD(on){
+    var tabs=['home','income','expenses','customers'];
+    return '<div class="chrome"><span class="pchip"><i></i>'+NAMES.biz+' ▾</span><span class="pill">'+tabs.map(function(k){return '<span'+(k===on?' class="on"':'')+'>'+t(k)+'</span>';}).join('')+'</span><span class="you">ب</span></div>';
+  }
+  function drawerD(title,body,foot,opts){
+    opts=opts||{};
+    return '<div class="scrimd"></div><div class="drawer" role="dialog" aria-label="'+title+'"><div class="dh">'+(opts.back?'<button class="x" data-go="'+opts.back+'" aria-label="'+t('back')+'"><span style="display:inline-block'+(S.lang!=='en'?'':';transform:scaleX(-1)')+'">›</span></button>':'')+'<h3>'+title+'</h3><button class="x" aria-label="close">✕</button></div><div class="db">'+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';
+  }
+  function docPageD(sc){
+    var single=sc.tg==='single', no=single?'305-0060':'305-0052', amt=single?9440:47200, cust=single?'مزرعة الجليل':NAMES.cust;
+    var h=chromeD('income')+'<div class="pg"><div class="docpg"><div class="pdfcol"><div class="paper"><div class="pt"><div><h4>'+NAMES.biz+'</h4><div class="pl" style="width:140px"></div></div><div style="text-align:end"><b>'+kn('tax')+'</b><div class="mono">'+no+'</div></div></div>';
+    for(var i=0;i<4;i++) h+='<div class="pr"><span class="pl" style="width:'+(180-i*20)+'px"></span><span class="pl" style="width:60px"></span></div>';
+    h+='<div class="pl" style="width:70%;margin-top:30px"></div><div class="pl" style="width:50%"></div></div></div><div class="rail">';
+    h+='<span class="back">‹ '+t('documents')+'</span><h3>'+kn('tax')+' '+dno(no)+'</h3><div class="sline">'+t('toCollect')+' · '+money(amt)+'</div>';
+    h+='<dl class="facts"><dt>'+t('customer')+'</dt><dd dir="auto">'+cust+'</dd><dt>'+t('date')+'</dt><dd>'+d(single?16:15)+'</dd></dl>';
+    h+='<div class="ns"><h5>'+t('nextStep')+'</h5><div>'+kn('rec')+' · '+money(amt)+'</div></div>';
+    h+=linkedBlock(sc,'d')+'</div></div></div>';
+    h+='<div class="dbar"><button class="b sec">'+t('actions')+'</button><button class="b fill">'+t('recordPayment')+'</button></div>';
+    return h;
+  }
+  function billsPageD(){
+    var h=chromeD('expenses')+'<div class="pg"><div class="pghead"><h2>'+t('expenses')+'</h2></div><div class="tabs"><span>'+t('all')+'</span><span class="on">'+t('bills')+'</span><span>'+t('receipts')+'</span></div><div class="tbl">';
+    [[NAMES.sup,'4410',10,23400],['شركة الأعلاف الحديثة','A-772',6,6120],['بيطرة الشمال','118',3,1400]].forEach(function(b){ h+='<div class="tr"><span dir="auto">'+b[0]+'</span><span class="mono sub">'+dno(b[1])+'</span><span class="sub">'+d(b[2])+'</span><span class="amt">'+money(b[3])+'</span></div>'; });
+    return h+'</div></div>';
+  }
+  function expPageD(){
+    var h=chromeD('expenses')+'<div class="pg"><div class="pghead"><h2>'+t('expenses')+'</h2></div><div class="tabs"><span class="on">'+t('all')+'</span><span>'+t('bills')+'</span><span>'+t('receipts')+'</span></div><div class="tbl">';
+    [[NAMES.mill,t('feed'),11,3860],['محطة وقود الوادي','',10,412],[NAMES.sup,'',14,15000]].forEach(function(b){ h+='<div class="tr"><span dir="auto">'+b[0]+'</span><span class="sub">'+b[1]+'</span><span class="sub">'+d(b[2])+'</span><span class="amt">'+money(b[3])+'</span></div>'; });
+    return h+'</div></div>';
+  }
+  function toReviewPageD(sc,withState){
+    var h=chromeD('expenses')+'<div class="pg"><div class="pghead"><h2>'+t('expenses')+'</h2></div><div class="tabs"><span>'+t('all')+'</span><span>'+t('bills')+'</span><span class="on">'+t('receipts')+' · '+t('toReview')+'<span class="n mono">4</span></span></div><div class="list" style="max-width:720px">';
+    reviewItems(sc).forEach(function(it){ h+='<div class="li">'+thumb(it.f)+'<span class="t"><b>'+it.title+'</b><span>'+it.sub+'</span></span><button class="b sec sm"'+(it.go?' data-go="'+it.go+'"':'')+'>'+t('linkTo')+'</button></div>'; });
+    return h+'</div></div>';
+  }
+  function docsLibraryD(){
+    var h=chromeD('income')+'<div class="pg"><div class="pghead"><h2>'+t('documents')+'</h2></div><div class="list" style="max-width:720px">';
+    h+='<div class="li">'+thumb('PDF')+'<span class="t"><b>'+kn('ord')+' '+dno('PO-4471')+'</b><span dir="auto">'+NAMES.cust+' · '+d(1)+'</span></span><button class="b sec sm" data-go="inc-kind">'+t('linkTo')+'</button></div>';
+    h+='<div class="li">'+thumb('PDF')+'<span class="t"><b>'+kn('dn')+' '+dno('1187')+'</b><span>'+d(12)+'</span></span><button class="b sec sm">'+t('linkTo')+'</button></div>';
+    h+='<div class="li">'+thumb('PDF')+'<span class="t"><b>'+kn('doc')+'</b><span>'+d(9)+'</span></span><button class="b sec sm">'+t('linkTo')+'</button></div>';
+    return h+'</div></div>';
+  }
+  function reviewItems(sc){
+    var tg=sc.tg, it=[];
+    if(tg==='exp'){
+      it.push({m:1,f:'photo',title:kn('dn')+' '+dno('66120'),sub:'<span dir="auto">'+NAMES.mill+'</span> · '+d(11)+' · <bdi class="mono">07:40</bdi>',go:'exp-kind'});
+      it.push({f:'photo',title:t('photo')+' · <bdi class="mono">08:12</bdi>',sub:t('reading')});
+      it.push({f:'PDF',title:kn('doc'),sub:d(16)});
+    } else {
+      it.push({m:1,f:'PDF',title:kn('rec')+' '+dno('9932'),sub:'<span dir="auto">'+NAMES.sup+'</span> · '+d(14),go:'bill-kind'});
+      it.push({m:1,f:'PDF',title:kn('cn')+' '+dno('0187'),sub:'<span dir="auto">'+NAMES.sup+'</span> · '+d(16),go:'bill-credit'});
+      it.push({m:1,f:'photo',title:kn('dn')+' '+dno('5534'),sub:'<span dir="auto">'+NAMES.sup+'</span> · '+d(10),go:'bill-done'});
+      it.push({f:'photo',title:t('photo')+' · <bdi class="mono">08:12</bdi>',sub:t('reading')});
+    }
+    return it;
+  }
+  function pickBody(sc,ctx){
+    /* A/C file step */
+    var h='';
+    if(ctx==='d') h+='<div class="drop">'+ph('upload','ph20')+'<button class="b sec sm">'+t('upload')+'</button></div>';
+    else h+='<div class="two" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px"><button class="entry" style="justify-content:center;padding:0 6px;font-size:14px">'+t('scan')+'</button><button class="entry" style="justify-content:center;padding:0 6px;font-size:14px">'+t('photo')+'</button><button class="entry" style="justify-content:center;padding:0 6px;font-size:13px">'+t('file')+'</button></div>';
+    if(sc.tg==='inc'||sc.tg==='single'){
+      h+='<div class="gh">'+t('fromDocs')+' · '+t('matches')+'</div><div class="list">';
+      h+='<div class="li" data-go="inc-kind">'+thumb('PDF')+'<span class="t"><b>'+kn('ord')+' '+dno('PO-4471')+'</b><span dir="auto">'+NAMES.cust+' · '+d(1)+'</span></span>'+CH+'</div></div>';
+      h+='<div class="list" style="margin-top:8px"><div class="li act" style="color:var(--ink)">'+t('fromReview')+' <span class="mono" style="color:var(--muted);margin-inline-start:auto">4</span>'+CH+'</div></div>';
+      return h;
+    }
+    var items=reviewItems(sc);
+    h+='<div class="gh">'+t('fromReview')+' · '+t('matches')+'</div><div class="list">';
+    items.filter(function(i){return i.m;}).forEach(function(i){ h+='<div class="li" data-go="'+i.go+'">'+thumb(i.f)+'<span class="t"><b>'+i.title+'</b><span>'+i.sub+'</span></span>'+CH+'</div>'; });
+    h+='</div><div class="gh">'+t('newest')+'</div><div class="list">';
+    items.filter(function(i){return !i.m;}).forEach(function(i){ h+='<div class="li">'+thumb(i.f)+'<span class="t"><b>'+i.title+'</b><span>'+i.sub+'</span></span>'+CH+'</div>'; });
+    h+='</div><div class="list" style="margin-top:8px"><div class="li act" style="color:var(--ink)">'+t('fromDocs')+CH+'</div></div>';
+    return h;
+  }
+  function targetSearchBody(sc){
+    var q, m, rest;
+    if(sc.tg==='inc'){ q='الكرمل'; m={k:'tax',no:'305-0052',sub:'<bdi>'+NAMES.cust+'</bdi> · '+d(15),amt:47200,go:'inc-kind'}; rest=[[kn('ti'),'300-0031',NAMES.cust,4,47200],[kn('quote'),'QT-0012',NAMES.cust,2,47200]]; }
+    else if(sc.tg==='exp'){ q=''; m={k:'exp',no:'',sub:'<bdi>'+NAMES.mill+'</bdi> · '+t('feed')+' · '+d(11),amt:3860,go:'exp-kind'}; rest=[[kn('exp'),'',NAMES.mill,4,2950],[kn('bill'),'A-772','شركة الأعلاف الحديثة',6,6120]]; }
+    else { q=''; m={k:'bill',no:'4410',sub:'<bdi>'+NAMES.sup+'</bdi> · '+d(10),amt:23400,go:'bill-kind'}; rest=[[kn('exp'),'',NAMES.sup,14,15000],[kn('bill'),'4302',NAMES.sup,21,18900]]; }
+    var h='<div class="search'+(q?' filled':'')+'">'+ph('search','ph16')+(q?'<span dir="auto">'+q+'</span>':t('search'))+'</div>';
+    h+='<div class="gh">'+t('matches')+'</div><div class="list"><div class="li" data-go="'+m.go+'"><span class="t"><b>'+kn(m.k)+(m.no?' '+dno(m.no):'')+'</b><span>'+m.sub+'</span></span>'+money(m.amt)+CH+'</div></div>';
+    h+='<div class="gh">'+(sc.tg==='inc'?t('issued'):t('bills')+' · '+t('expenses'))+'</div><div class="list">';
+    rest.forEach(function(x){ h+='<div class="li"><span class="t"><b>'+x[0]+(x[1]?' '+dno(x[1]):'')+'</b><span><span dir="auto">'+x[2]+'</span> · '+d(x[3])+'</span></span>'+money(x[4])+CH+'</div>'; });
+    return h+'</div>';
+  }
+  var FILES={
+    ord:{k:'ord',no:'PO-4471',day:1,chips:['dn','ord','tax','rec','cn','oth'],btn:'link',done:'inc-done',head:'PURCHASE ORDER'},
+    rec:{k:'rec',no:'9932',day:14,chips:['dn','ord','tax','rec','cn','oth'],btn:'attachPay',done:'bill-done',head:'קבלה / RECEIPT'},
+    cn:{k:'cn',no:'0187',day:16,chips:['dn','ord','tax','rec','cn','oth'],btn:'applyBill',done:'bill-apply',head:'חשבונית מס זיכוי'},
+    dnExp:{k:'dn',no:'66120',day:11,chips:['dn','ord','tax','rec','cn','oth'],btn:'link',done:'exp-done',head:'תעודת משלוח'}
+  };
+  function kindBody(sc,ctx){
+    var f=FILES[sc.file];
+    var h='<div class="preview"><div class="hd" dir="ltr">'+f.head+'</div><div class="pl" style="width:60%"></div><div class="pl" style="width:80%"></div><div class="pl" style="width:45%"></div><div class="pl" style="width:70%"></div></div>';
+    h+='<div class="fl">'+t('kind')+'</div><div class="chips" role="radiogroup">';
+    f.chips.forEach(function(k){ h+='<button class="tc" role="radio" aria-pressed="'+(k===f.k)+'">'+kn(k)+'</button>'; });
+    h+='</div><div class="two"><div><div class="fl">'+t('number')+'</div><div class="field">'+dno(f.no)+'<span class="rd">✓</span></div></div><div><div class="fl">'+t('date')+'</div><div class="field">'+d(f.day)+'<span class="rd">✓</span></div></div></div>';
+    return h;
+  }
+  function kindBtn(sc){
+    var f=FILES[sc.file], lbl=f.btn==='attachPay'? t('attachPay')+d(14) : t(f.btn);
+    return '<button class="b fill" data-go="'+f.done+'">'+lbl+'</button>';
+  }
+  function applyBody(){
+    return '<div class="list"><div class="li cur"><span class="t"><b>'+kn('cn')+' '+dno('0187')+'</b><span><span dir="auto">'+NAMES.sup+'</span> · '+d(16)+'</span></span>'+money(1170)+'</div></div>'+
+      '<div class="fl">'+t('amount')+'</div><div class="field">'+money(1170)+'</div><div class="fl">'+t('creditLeft')+' · '+money(0)+'</div>';
+  }
+  function viewerBody(ctx){
+    return '<div class="preview" style="height:'+(ctx==='d'?'440px':'300px')+'"><div class="hd" dir="ltr">תעודת משלוח 5534</div>'+[60,80,45,70,55,75,40].map(function(w){return '<div class="pl" style="width:'+w+'%"></div>';}).join('')+'</div>'+
+      '<dl class="facts" style="margin-top:12px"><dt>'+t('kind')+'</dt><dd>'+kn('dn')+'</dd><dt>'+t('number')+'</dt><dd>'+dno('5534')+'</dd><dt>'+t('date')+'</dt><dd>'+d(10)+'</dd></dl>';
+  }
+  function billDrawerBody(sc){
+    var st=sc.st, h='';
+    if(st==='error') h+='<div class="banner err" role="alert">'+ph('error','ph16')+t('linkFail')+'</div>';
+    if(st==='offline') h+='<div class="banner info">'+ph('offline','ph16')+t('offline')+'</div>';
+    if(st==='ro') h+='<div class="lock">'+ph('lock','ph16')+t('readOnly')+'</div>';
+    var paid=(sc.step==='done'||st==='ro'||st==='offline');
+    h+='<div class="fig mono" style="font-size:24px">'+money(paid?7230:8400)+'</div><div class="sline">'+t('toPay')+' · '+t('amount')+' '+money(23400)+'</div>';
+    h+='<dl class="facts" style="margin-top:8px"><dt>'+t('supplier')+'</dt><dd dir="auto">'+NAMES.sup+'</dd><dt>'+t('date')+'</dt><dd>'+d(10)+'</dd></dl>';
+    h+='<h4 class="sh">'+t('payments')+'</h4><div class="list"><div class="li"><span class="t"><b>'+t('transfer')+'</b><span>'+d(14)+'</span></span>'+((sc.step==='done'||st==='ro'||st==='offline')?'':'<span class="badge warn">'+t('needsReceipt')+'</span>')+money(15000)+'</div></div>';
+    h+=linkedBlock(sc,'d');
+    return h;
+  }
+  function billFoot(sc){ if(sc.st==='ro') return ''; var off=sc.st==='offline'?' disabled':''; return '<button class="b sec"'+off+'>'+t('edit')+'</button><button class="b fill"'+off+'>'+t('pay')+'</button>'; }
+  function expDrawerBody(sc){
+    var h='<div class="fl">'+t('amount')+'</div><div class="field">'+money(3860)+'</div>';
+    h+='<div class="two"><div><div class="fl">'+t('supplier')+'</div><div class="field" dir="auto">'+NAMES.mill+'</div></div><div><div class="fl">'+t('category')+'</div><div class="field">'+t('feed')+'</div></div></div>';
+    h+='<div class="fl">'+t('date')+'</div><div class="field">'+d(11)+'</div>';
+    h+=linkedBlock(sc,'d');
+    return h;
+  }
+  function expFoot(){ return '<button class="b ghost l" style="color:var(--roseInk)">'+t('del')+'</button><button class="b sec">'+t('cancel')+'</button><button class="b fill">'+t('save')+'</button>'; }
+
+  function renderDesk(){
+    var sc=scene(), A=S.alt, h='', tg=sc.tg, step=sc.step;
+    var isB=(A==='B');
+    var inPage=(tg==='inc'||tg==='single');
+    var addTitle=t('add');
+    /* B's pick/kind happen on the paper's page */
+    if(isB && (step==='pick'||step==='kind')){
+      var page = inPage? docsLibraryD() : toReviewPageD(sc);
+      if(step==='pick') h=page+drawerD(t('linkTo'),targetSearchBody(sc),'');
+      else { var tgtName = inPage? kn('tax')+' '+dno('305-0052') : tg==='exp'? kn('exp')+' · '+NAMES.mill : kn('bill')+' '+dno('4410');
+        h=page+drawerD(t('linkTo')+' '+tgtName,kindBody(sc,'d'),'<button class="b sec">'+t('cancel')+'</button>'+kindBtn(sc)); }
+      document.getElementById('desk').innerHTML=h; return;
+    }
+    if(isB && sc.st==='up'){ document.getElementById('desk').innerHTML=toReviewPageD(sc).replace('<div class="list" style="max-width:720px">','<div class="list" style="max-width:720px"><div class="li">'+thumb('photo')+'<span class="t"><b>'+t('photo')+' · <bdi class="mono">07:40</bdi></b><span style="color:var(--primaryHover)">'+t('uploading')+'</span></span><span class="prog" style="width:60%"></span></div>'); return; }
+    if(inPage){
+      h=docPageD(sc);
+      if(step==='pick') h+=drawerD(addTitle,pickBody(sc,'d'),'');
+      else if(step==='kind') h+=drawerD(addTitle,kindBody(sc,'d'),'<button class="b sec">'+t('cancel')+'</button>'+kindBtn(sc),{back:'inc-pick'});
+      if(step==='done'&&isB) h+='<div class="toast" style="bottom:84px;inset-inline-start:40px">'+t('linkedTo')+kn('tax')+' '+dno('305-0052')+'<button>'+t('show')+'</button></div>';
+    } else if(tg==='bill'){
+      var page2=billsPageD(), title=NAMES.sup;
+      if(step==='pick') h=page2+drawerD(addTitle,pickBody(sc,'d'),'',{back:'bill'});
+      else if(step==='kind') h=page2+drawerD(addTitle,kindBody(sc,'d'),'<button class="b sec">'+t('cancel')+'</button>'+kindBtn(sc),{back:'bill-pick'});
+      else if(step==='apply') h=page2+drawerD(kn('cn')+' '+dno('0187'),applyBody(),'<button class="b sec">'+t('cancel')+'</button><button class="b fill" data-go="bill-done">'+t('apply')+money(1170)+'</button>',{back:'bill-credit'});
+      else if(step==='viewer') h=page2+drawerD(kn('dn')+' '+dno('5534'),viewerBody('d'),'<button class="b ghost l" data-go="st-unlink">'+t('unlink')+'</button><button class="b sec">'+t('download')+'</button>',{back:'bill-done'});
+      else h=page2+drawerD(title,billDrawerBody(sc),billFoot(sc));
+      if(sc.st==='unlink') h+='<div class="toast" style="bottom:24px;inset-inline-start:24px">'+t('unlinked')+'<button data-go="bill-done">'+t('undo')+'</button><span class="drain"><i></i></span></div>';
+      if(step==='done'&&isB) h+='<div class="toast" style="bottom:24px;inset-inline-start:24px">'+t('linkedTo')+kn('bill')+' '+dno('4410')+'<button>'+t('show')+'</button></div>';
+    } else {
+      var page3=expPageD();
+      if(step==='pick') h=page3+drawerD(addTitle,pickBody(sc,'d'),'',{back:'exp'});
+      else if(step==='kind') h=page3+drawerD(addTitle,kindBody(sc,'d'),'<button class="b sec">'+t('cancel')+'</button>'+kindBtn(sc),{back:'exp-pick'});
+      else h=page3+drawerD(kn('exp')+' · '+t('feed'),expDrawerBody(sc),expFoot());
+      if(step==='done'&&isB) h+='<div class="toast" style="bottom:24px;inset-inline-start:24px">'+t('linkedTo')+kn('exp')+'<button>'+t('show')+'</button></div>';
+    }
+    document.getElementById('desk').innerHTML=h;
+  }
+
+  /* ---------- phone ---------- */
+  var DEV={'16':{w:393,h:852,top:54,bot:34},'se':{w:375,h:667,top:22,bot:0}};
+  function statusP(){ var dv=DEV[S.dev]; return '<div class="status" style="height:'+dv.top+'px"><span class="mono">09:41</span><span>●●● ▮</span></div>'; }
+  function topP(title){ return '<div class="phd"><button class="ib" aria-label="'+t('back')+'"><span style="display:inline-block'+(S.lang==='en'?';transform:scaleX(-1)':'')+'">›</span></button><span class="ttl">'+title+'</span><button class="ib" aria-label="More">'+ph('overflow','ph16')+'</button></div>'; }
+  function pinP(inner){ var dv=DEV[S.dev]; return '<div class="pin" style="padding-bottom:'+(dv.bot+10)+'px">'+inner+'</div>'; }
+  function sheetP(title,body,foot,opts){
+    opts=opts||{}; var dv=DEV[S.dev];
+    return '<div class="pscrim"></div><div class="psheet" style="padding-bottom:'+(dv.bot+16)+'px">'+(opts.form?'':'<div class="grab"></div>')+'<div class="shh">'+(opts.back?'<button class="ib" data-go="'+opts.back+'" aria-label="'+t('back')+'"><span style="display:inline-block'+(S.lang==='en'?';transform:scaleX(-1)':'')+'">›</span></button>':'')+'<h5>'+title+'</h5>'+(opts.form?'<button class="ib" aria-label="close">✕</button>':'')+'</div>'+body+(foot?'<div style="margin-top:12px">'+foot+'</div>':'')+'</div>';
+  }
+  function renderPhone(){
+    var sc=scene(), A=S.alt, tg=sc.tg, step=sc.step, dv=DEV[S.dev], h=statusP(), body='', pin='', over='';
+    var isB=(A==='B'), inPage=(tg==='inc'||tg==='single');
+    if(sc.st==='offline') h+='<div class="offbar">'+ph('offline','ph16')+t('offline')+'</div>';
+    /* B pick/kind: on To review / Documents */
+    if(isB && (step==='pick'||step==='kind'||sc.st==='up')){
+      h+=topP(inPage? t('documents') : t('toReview'));
+      body='<div class="list">';
+      if(sc.st==='up') body+='<div class="li">'+thumb('photo')+'<span class="t"><b>'+t('photo')+' · <bdi class="mono">07:40</bdi></b><span style="color:var(--primaryHover)">'+t('uploading')+'</span></span><span class="prog" style="width:60%"></span></div>';
+      if(inPage) body+='<div class="li" data-go="inc-kind">'+thumb('PDF')+'<span class="t"><b>'+kn('ord')+' '+dno('PO-4471')+'</b><span dir="auto">'+NAMES.cust+' · '+d(1)+'</span></span>'+CH+'</div>';
+      else reviewItems(sc).forEach(function(i){ body+='<div class="li">'+thumb(i.f)+'<span class="t"><b>'+i.title+'</b><span>'+i.sub+'</span></span>'+CH+'</div>'; });
+      body+='</div>';
+      if(step==='pick') over=sheetP(t('linkTo'),targetSearchBody(sc),'');
+      else if(step==='kind') over=sheetP(t('linkTo'),kindBody(sc,'p'),kindBtn(sc).replace('class="b fill"','class="b fill" style="width:100%;min-height:52px"'),{form:true});
+      document.getElementById('phone').innerHTML=h+'<div class="pb">'+body+'</div>'+over;
+      return;
+    }
+    if(inPage){
+      var single=tg==='single';
+      h+=topP(kn('tax')+' '+dno(single?'305-0060':'305-0052'));
+      body='<div class="mini"><b>'+NAMES.biz+'</b><div class="pl" style="width:50%"></div><div class="pl" style="width:80%"></div><div class="pl" style="width:65%"></div><div class="pl" style="width:75%"></div><div class="pl" style="width:40%"></div></div>';
+      body+='<div class="ns"><div style="font-size:12.5px;color:var(--muted)">'+t('nextStep')+'</div><div style="font-size:15px;color:var(--ink)">'+kn('rec')+' · '+money(single?9440:47200)+'</div></div>';
+      body+=linkedBlock(sc,'p');
+      pin=pinP('<button class="b sec">'+t('actions')+'</button><button class="b fill">'+t('recordPayment')+'</button>');
+      if(step==='pick') over=sheetP(t('add'),pickBody(sc,'p'),'');
+      else if(step==='kind') over=sheetP(t('add'),kindBody(sc,'p'),kindBtn(sc).replace('class="b fill"','class="b fill" style="width:100%;min-height:52px"'),{form:true});
+    } else if(tg==='bill'){
+      if(step==='viewer'){
+        h+=topP(kn('dn')+' '+dno('5534'));
+        body=viewerBody('p')+'<div class="list" style="margin-top:12px"><div class="li act" data-go="st-unlink" style="color:var(--roseInk)">'+t('unlink')+'</div></div>';
+        document.getElementById('phone').innerHTML=h+'<div class="pb">'+body+'</div>'; return;
+      }
+      h+=topP(NAMES.sup);
+      body=(sc.st==='error'?'<div class="banner err">'+ph('error','ph16')+t('linkFail')+'</div>':'')+(sc.st==='ro'?'<div class="lock">'+ph('lock','ph16')+t('readOnly')+'</div>':'');
+      var paid=(step==='done'||sc.st==='ro'||sc.st==='offline');
+      body+='<div class="card"><div style="font-size:12.5px;color:var(--muted)">'+t('toPay')+'</div><div class="fig">'+money(paid?7230:8400)+'</div><div style="font-size:13px;color:var(--muted)">'+kn('bill')+' '+dno('4410')+' · '+money(23400)+'</div></div>';
+      body+='<div style="font-size:12.5px;color:var(--muted);margin:4px 2px">'+t('payments')+'</div><div class="list"><div class="li"><span class="t"><b>'+t('transfer')+'</b><span>'+d(14)+(paid?'':' · <span style="color:var(--butterInk)">'+t('needsReceipt')+'</span>')+'</span></span>'+money(15000)+'</div></div>';
+      body+=linkedBlock(sc,'p');
+      if(sc.st!=='ro') pin=pinP('<button class="b fill"'+(sc.st==='offline'?' disabled':'')+' style="min-height:52px">'+t('pay')+'</button>');
+      if(step==='pick') over=sheetP(t('add'),pickBody(sc,'p'),'');
+      else if(step==='kind') over=sheetP(t('add'),kindBody(sc,'p'),kindBtn(sc).replace('class="b fill"','class="b fill" style="width:100%;min-height:52px"'),{form:true});
+      else if(step==='apply') over=sheetP(kn('cn')+' '+dno('0187'),applyBody(),'<button class="b fill" data-go="bill-done" style="width:100%;min-height:52px">'+t('apply')+money(1170)+'</button>',{form:true});
+      if(sc.st==='unlink') over='<div class="snack" style="bottom:'+(dv.bot+84)+'px">'+t('unlinked')+'<button data-go="bill-done">'+t('undo')+'</button></div>';
+    } else {
+      h+=topP(kn('exp')+' · '+t('feed'));
+      body='<div class="card"><div class="fig">'+money(3860)+'</div><div style="font-size:13px;color:var(--muted)"><span dir="auto">'+NAMES.mill+'</span> · '+d(11)+'</div></div>';
+      body+=linkedBlock(sc,'p');
+      if(step==='pick') over=sheetP(t('add'),pickBody(sc,'p'),'');
+      else if(step==='kind') over=sheetP(t('add'),kindBody(sc,'p'),kindBtn(sc).replace('class="b fill"','class="b fill" style="width:100%;min-height:52px"'),{form:true});
+    }
+    if(isB && step==='done') over+='<div class="snack" style="bottom:'+(dv.bot+84)+'px">'+t('linkedTo')+(tg==='bill'?kn('bill')+' '+dno('4410'):tg==='exp'?kn('exp'):kn('tax')+' '+dno('305-0052'))+'<button>'+t('show')+'</button></div>';
+    document.getElementById('phone').innerHTML=h+'<div class="pb">'+body+'</div>'+pin+over;
+  }
+
+  function renderChrome(){
+    var th=THESIS[S.alt];
+    document.getElementById('thesis').innerHTML='<h2>'+th.h+(th.rec?'<span class="rec">Recommended</span>':'')+'</h2>'+th.p.map(function(p){return '<p>'+p+'</p>';}).join('');
+    var sc=document.getElementById('scenes'), h='', g='';
+    SCENES.forEach(function(s){ if(s.g!==g){ g=s.g; h+='<span class="grp">'+g+'</span>'; } h+='<button data-scene="'+s.id+'" aria-pressed="'+(s.id===S.scene)+'">'+s.label+'</button>'; });
+    sc.innerHTML=h;
+    document.getElementById('cap').textContent=CAPS[S.scene]||'';
+    var dv=DEV[S.dev]; document.getElementById('phoneLbl').textContent='Phone · '+(S.dev==='se'?'iPhone SE ':'iPhone 16 ')+'('+dv.w+'×'+dv.h+', real size; scaled only if the page is narrower)';
+    ['altSeg','langSeg','themeSeg','devSeg'].forEach(function(id){ var bs=document.getElementById(id).querySelectorAll('button'); for(var i=0;i<bs.length;i++){ var b=bs[i]; var v=b.getAttribute('data-alt')||b.getAttribute('data-lang')||b.getAttribute('data-theme')||b.getAttribute('data-dev'); b.setAttribute('aria-pressed',String(v===S.alt||v===S.lang||v===S.theme||v===S.dev)); } });
+  }
+  function applyLang(){
+    var dir=S.lang==='en'?'ltr':'rtl';
+    ['desk','phone'].forEach(function(id){ var el=document.getElementById(id); el.setAttribute('dir',dir); el.setAttribute('lang',S.lang); });
+    document.documentElement.setAttribute('data-theme',S.theme);
+  }
+  function fit(){
+    var f=document.getElementById('deskFit'), desk=document.getElementById('desk');
+    var w=f.clientWidth||900, s=Math.min(1,w/1280);
+    desk.style.transform='scale('+s+')'; f.style.height=Math.round(800*s)+'px';
+    var dv=DEV[S.dev], pf=document.getElementById('phoneFit'), fr=document.getElementById('phoneFrame');
+    var fw=dv.w+20, fh=dv.h+20; fr.style.width=fw+'px'; fr.style.height=fh+'px';
+    var pw=document.getElementById('phoneWrap').clientWidth||fw, ps=Math.min(1,pw/fw);
+    fr.style.transform='scale('+ps+')'; pf.style.width=Math.round(fw*ps)+'px'; pf.style.height=Math.round(fh*ps)+'px';
+  }
+  function render(){ applyLang(); renderChrome(); renderDesk(); renderPhone(); fit(); save(); }
+  function go(id){ if(!id) return; for(var i=0;i<SCENES.length;i++) if(SCENES[i].id===id){ S.scene=id; render(); return; } }
+
+  document.addEventListener('click',function(e){
+    var el=e.target;
+    while(el && el!==document && !(el.getAttribute && (el.getAttribute('data-go')||el.getAttribute('data-alt')||el.getAttribute('data-lang')||el.getAttribute('data-theme')||el.getAttribute('data-scene')||el.getAttribute('data-dev')))) el=el.parentNode;
+    if(!el||el===document) return;
+    var a;
+    if((a=el.getAttribute('data-alt'))){ S.alt=a; render(); return; }
+    if((a=el.getAttribute('data-lang'))){ S.lang=a; render(); return; }
+    if((a=el.getAttribute('data-theme'))){ S.theme=a; render(); return; }
+    if((a=el.getAttribute('data-dev'))){ S.dev=a; render(); return; }
+    if((a=el.getAttribute('data-scene'))){ go(a); return; }
+    if((a=el.getAttribute('data-go'))){ go(a); }
+  });
+  window.addEventListener('resize',fit);
+  render();
+})();
+</script>
+</body>
+</html>

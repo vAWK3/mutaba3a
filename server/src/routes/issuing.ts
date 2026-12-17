@@ -75,7 +75,7 @@ import { identityBlockOf as sharedIdentityBlockOf } from '../business-identity/r
 import { addressFromIssuer, asIssuerFieldError, identityPatchFromIssuer } from '../business-identity/write-through.js';
 import { openIdNumber, writeTaxIdentity } from '../tax-identity/service.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, FromQuoteView, QuoteConversionInput, QuoteConversionView, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, FromQuoteView, QuoteConversionInput, QuoteConversionView, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, OriginalRefusal, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
@@ -130,6 +130,7 @@ import { registerAllocationCheckRoutes } from './allocation-check.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { ComposedDocument } from '../issuing/compose.js';
+import { invoicesEarlierDocument } from '../issuing/receipt-invoice.js';
 
 /**
  * MUT-741 (ADR-287, AC4): the rules a document was issued under: the issuing core's version, the issuer's country and that
@@ -385,6 +386,22 @@ export interface IssuedPdf {
 }
 
 /** MUT-572: an allocation that didn't come back, as the answer the person can act on. Nothing was issued in any case. */
+/** MUT-2167 (ADR-642): a tax invoice the receipt it names can't take. A second one for the same receipt is a conflict. */
+function originalRefusedError(reason: OriginalRefusal): ApiError {
+  switch (reason) {
+    case 'RECEIPT_ALREADY_DOCUMENTED':
+      return new ApiError('CONFLICT', 'A tax invoice already documents this receipt', { field: 'appliesToDocumentId', reason });
+    case 'RECEIPT_PAYS_INVOICE':
+      return validationError(reason, 'This receipt pays an invoice; its tax document is that invoice', { field: 'appliesToDocumentId' });
+    case 'RECEIPT_REVERSED':
+      return validationError(reason, "This receipt's payment was reversed", { field: 'appliesToDocumentId' });
+    case 'CURRENCY_MISMATCH':
+      return validationError(reason, "A tax invoice for a receipt is in the receipt's currency", { field: 'currency' });
+    case 'AMOUNT_MISMATCH':
+      return validationError(reason, "A tax invoice for a receipt is for the receipt's amount", { field: 'lines' });
+  }
+}
+
 function allocationError(outcome: Exclude<AllocationOutcome, { kind: 'allocated' }>, heldKey: string): ApiError {
   switch (outcome.kind) {
     case 'not_connected':
@@ -535,8 +552,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
 
   /** MUT-1975 (ADR-627, D-B5): a quote is issued only while QUOTES is on (422 FEATURE_OFF, as cheques and payment lines). */
-  function assertQuotesOn(c: Context<AppEnv>, body: Pick<IssueBody, 'docType'>): void {
+  function assertQuotesOn(c: Context<AppEnv>, body: Pick<IssueBody, 'docType' | 'appliesToDocumentId'>): void {
     if (body.docType === 'QUOTE' && !c.get('quotes')) throw validationError('FEATURE_OFF', 'Quotes are not available yet', { field: 'docType' });
+    // MUT-2167 (ADR-642): a tax invoice for an earlier document is a flow-map step, issued only while DOCUMENT_FLOW is on.
+    if (invoicesEarlierDocument({ docType: body.docType, appliesToDocumentId: body.appliesToDocumentId ?? null }) && !c.get('documentFlow')) {
+      throw new ApiError('VALIDATION_FAILED', 'only a receipt or an invoice-receipt pays an earlier document', { field: 'appliesToDocumentId', reason: 'FIELD_NOT_ALLOWED_FOR_TYPE' });
+    }
   }
 
   /** MUT-1975: a conversion's target, checked before the document is composed (whose dealer rule would answer first). */
@@ -796,6 +817,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw new ApiError('CONFLICT', result.reason === 'QUOTE_CHANGED' ? 'The quote changed meanwhile; open it again' : result.reason === 'QUOTE_CANCELLED' ? 'This quote is cancelled' : 'This quote is fully converted', { reason: result.reason });
         case 'quote_share_exceeds':
           throw validationError('SHARE_EXCEEDS_REMAINING', 'This covers more than remains of the quote', { field: 'fromQuote.share', remaining: formatMoney({ minor: result.remainingMinor, currency: body.currency as Currency }) });
+        case 'original_refused':
+          throw originalRefusedError(result.reason);
         case 'plan_limit': {
           // MUT-731 (ADR-284): Starter's 3 documents a month are used up; nothing was issued and the key is released.
           const plan = input.usage!.plan;
@@ -1154,7 +1177,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(body.docType === 'RECEIPT' || !!body.customerId || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
-    needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document');
+    // MUT-2167 (ADR-642): a tax invoice may document a receipt (the money came first); `invoicesEarlierOn` checks the flag.
+    const invoicesEarlier = invoicesEarlierDocument({ docType: body.docType, appliesToDocumentId: body.appliesToDocumentId ?? null });
+    needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || invoicesEarlier || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document, and a tax invoice documents a receipt');
+    needs(!invoicesEarlier || (!body.fromEntry && !body.dueDate), invoicesEarlier && body.fromEntry ? 'fromEntry' : 'dueDate', 'a tax invoice for a receipt stands on the receipt: no entry and no due date');
     // MUT-1481: `payment` or `payments[]`, never both; a recorded entry or a bundle says how it was paid itself.
     if (body.payment && body.payments) throw validationError('PAYMENT_OR_PAYMENTS', 'Send payment or payments, not both', { field: 'payments' });
     const saysHowPaid = !!body.payment || !!body.payments || body.fromEntry?.kind === 'received' || !!body.fromBundle;

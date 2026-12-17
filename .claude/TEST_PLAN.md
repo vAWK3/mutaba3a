@@ -6841,6 +6841,12 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Release-QA: API only; the user-visible flows are MUT-2142's `portal.document-flow.*` and MUT-2156's phone features.
 - **MUT-2121 (API 1.462.0-mut2121, analytics 2.183.0, epic MUT-2120, ADR-638): default profile and hidden Personal (server).** `profile-visibility.test.ts` (predicate for Personal shown and hidden, business, firm, co-owned, someone else's Personal; `canHidePersonal`; the landing resolver's order and fall-throughs), `routes-me-profile-preferences.test.ts` (`/v1/me` fields, `PATCH /v1/me` set, clear, 422 foreign, unknown and hidden, 409 `NO_OTHER_PROFILE`, hiding clears a Personal default, stale default reads null, empty body and unknown key, 401), the store contract `store-contract-profile-preferences.ts` run on Memory and on Prisma (`test:db`, scratch database), `analytics-taxonomy.test.ts` (2.183.0 pin). Root suite files that import server code run after.
 
+
+## MUT-2167: a tax invoice for a receipt (server, ADR-642)
+- `routes-receipt-tax-invoice.test.ts` (memory store): every money figure (period, organization, client summaries) equal before and after the 305; VAT once, on the 305's date, in the VAT summary, its rows and the books band; one 305 per receipt (409); amount, client, currency mismatches; a receipt paying a tax invoice or a transaction invoice refused; no client → 404; due date refused; flag off refused; exempt dealer refused and no step; flow step (main, receipt's gross) and chain `DOCUMENTS_RECEIPT`; rules row for registered only.
+- Store contract `store-contract-issued-states.ts`: a receipt then its 305 read PAID on both stores; the Prisma view parity test (`test:db`) covers the re-created `issued_document_states`.
+- Units: `ledger-plan` (posts nothing, no Owed number), `settlement` (PAID, outstanding 0), `document-flow` (row and relation), journal (income and VAT once, customer nets to zero, no base), pack contract (WITHOUT_TAX_DOCUMENT only from a receipt to a tax invoice).
+- QA: owed with MUT-2169 (portal) and MUT-2170 (phone), which open the issue drawer from the step.
 ### 2026-12-17 - MUT-2135 Home review groups
 - `src/hosted/pages/__tests__/HomeReviewGroups.test.tsx` (groups by kind, rows without amounts, Show all and row links, UNKNOWN and STATEMENT lists, rows failing alone, empty inbox), `src/hosted/data/__tests__/reviewRows.test.ts` (`kindOfView`, `directionOfView('unknown')`, `groupCounts`). QA: `portal.home.review-groups` written, not run.
 ## MUT-2142 (portal next step and linked documents)
