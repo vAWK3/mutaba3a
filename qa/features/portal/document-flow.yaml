@@ -50,3 +50,27 @@ features:
       - Open a transaction invoice that has something to collect, with document flow off
     expect:
       - There is no Next step and no Linked documents; Record payment is the bar's main button
+  - id: receipt-then-tax-invoice
+    title: A receipt with no tax document offers Tax invoice as its next step and issues it for the receipt
+    tier: secondary
+    tickets: [MUT-2169]
+    steps:
+      - Open a receipt that has no tax document, with document flow on
+      - Choose the Tax invoice button
+      - Issue
+    expect:
+      - The main button reads Tax invoice and the rail shows the receipt's amount
+      - The issue drawer opens on Tax invoice with the receipt's client and one line for its amount
+      - The request carries the receipt as the document it is for
+  - id: transaction-invoice-then-tax-invoice
+    title: A transaction invoice offers Tax invoice in Actions and issues it for the open amount
+    tier: secondary
+    tickets: [MUT-2169]
+    steps:
+      - Open a transaction invoice with an open amount, with document flow on
+      - Choose Actions, then Tax invoice
+      - Issue
+    expect:
+      - Actions lists Tax invoice with the open amount in its first group
+      - The issue drawer opens on Tax invoice with the client and the open amount
+      - The request carries the transaction invoice as the document it is for
