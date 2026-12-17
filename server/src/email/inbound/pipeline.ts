@@ -5,7 +5,7 @@ import { hasFeature } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
-import { accountEmailSenderFor } from '../../receipt-email/account-sender.js';
+import { accountEmailSenderFor, senderProfileOf } from '../../receipt-email/account-sender.js';
 import { GMAIL_CONFIRMATION_TTL_MS, type GmailConfirmationBox } from '../../receipt-email/gmail-confirmations.js';
 import { senderEmailKey } from '../../receipt-email/senders.js';
 import { readSchemaOrder } from '../../receipts/extract/schema-order.js';
@@ -248,7 +248,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   if (!(await doorOpen(deps, sender.userId))) return log(deps, 'UNKNOWN_SENDER', { mode, reason: 'door_closed' });
   // MUT-1141: the person switched receipts by email off: nothing stored, no notice, nothing filed.
   if (!(await deps.store.receiptEmailSenders.enabledOf(sender.userId))) return log(deps, 'TURNED_OFF', { mode });
-  const organization = await deps.store.organizations.getById(sender.organizationId);
+  const organization = await senderProfileOf(deps.store, sender, access);
   if (!organization) return log(deps, 'UNKNOWN_SENDER', { mode, reason: 'profile_gone' });
 
   const plan = await payerPlanOf(deps.store, organization, now);
