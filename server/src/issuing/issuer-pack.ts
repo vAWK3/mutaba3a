@@ -1,6 +1,6 @@
 import { packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
-import { documentsDue, type DueItem } from './documents-due.js';
+import { documentsDue, type DocumentsDueInput, type DueItem } from './documents-due.js';
 import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import { foreignCurrencyOn, withIssuingCurrencies } from './foreign-currency.js';
 
@@ -44,4 +44,13 @@ export async function documentsDueOf(store: DueStore, organization: DueProfile):
   if (organization.issuesInvoicesElsewhere === true) return [];
   const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), duePackOf(store, organization)]);
   return documentsDue(inputs, pack);
+}
+
+/**
+ * MUT-2152: the due inputs (client preferences, dealer type) and the To issue items they give, from one read, for a
+ * document's next steps. While the profile issues elsewhere nothing is due (as `documentsDueOf`).
+ */
+export async function dueWithInputsOf(store: DueStore, organization: DueProfile): Promise<{ inputs: DocumentsDueInput; pack: JurisdictionPack; items: DueItem[] }> {
+  const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), duePackOf(store, organization)]);
+  return { inputs, pack, items: organization.issuesInvoicesElsewhere === true ? [] : documentsDue(inputs, pack) };
 }

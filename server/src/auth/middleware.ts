@@ -205,6 +205,8 @@ export type AppEnv = {
     supplierCredits: boolean;
     /** MUT-1975 (app-shell.ts, from QUOTES, ADR-627): quotes; off, issuing or converting one is 422 FEATURE_OFF. */
     quotes: boolean;
+    /** MUT-2152 (app-shell.ts, from DOCUMENT_FLOW, ADR-637): documents carry `nextSteps` and `chain`; off, both are absent. */
+    documentFlow: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

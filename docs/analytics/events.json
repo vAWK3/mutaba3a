@@ -1,5 +1,5 @@
 {
-  "version": "2.181.0",
+  "version": "2.182.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1984,6 +1984,36 @@
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote"], "description": "The document's type. MUT-1975 (contract 2.167.0): quote." },
         "state": { "type": "enum", "values": ["unpaid", "partly", "overdue", "paid", "cancelled", "credit_note", "open", "partly_converted", "converted", "expired"], "description": "Its state when the choice was made; cancelled covers a cancelled payment request and a document cancelled by a credit note. MUT-1975 (contract 2.167.0): a quote's open, partly_converted, converted, expired (and cancelled)." },
         "main": { "type": "boolean", "description": "True when it was the bar's main button, false for the Actions menu or a PDF page." }
+      }
+    },
+    "document_next_step_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2152 (epic MUT-2132, contract 2.182.0): a document page showed its main next step (the server's nextSteps.main), once per view. Sent only while document_flow is on. Never an amount, a client or a document.",
+      "properties": {
+        "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document the page shows." },
+        "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type the main step issues." },
+        "others_count": { "type": "integer", "description": "How many other steps sit behind it (nextSteps.others), 0 to 3." },
+        "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "nonprofit"], "description": "The profile's business type (the issuer's dealer type)." }
+      }
+    },
+    "document_next_step_taken": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2152 (epic MUT-2132, contract 2.182.0): a person started a document's next step (the issue form or Record payment opened from it). Once per start; never an amount, a client or a document.",
+      "properties": {
+        "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document the step was taken from." },
+        "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type the step issues." },
+        "action": { "type": "enum", "values": ["issue", "record_payment", "issue_from_quote"], "description": "The step's action (nextSteps' ISSUE, RECORD_PAYMENT, ISSUE_FROM_QUOTE)." },
+        "main": { "type": "boolean", "description": "True when it was the main step, false for an other step." },
+        "via": { "type": "enum", "values": ["bar", "menu", "card", "chain"], "description": "Where it was pressed: bar = the document page's main button, menu = Actions, card = a next-step card, chain = from a row of Linked documents." }
+      }
+    },
+    "document_chain_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2152 (epic MUT-2132, contract 2.182.0): a row of a document's Linked documents (the server's chain) was opened. Never a number, an amount or a document.",
+      "properties": {
+        "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document whose list it was." },
+        "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document opened." },
+        "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
       }
     },
     "document_sent": {

@@ -27880,6 +27880,8 @@ export interface paths {
                     amountMax?: string;
                     /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
                     count?: "only";
+                    /** @description MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152. */
+                    include?: "flow";
                     /** @description MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635. */
                     sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
                     limit?: number;
@@ -28258,7 +28260,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One issued document */
+        /**
+         * One issued document
+         * @description MUT-2152 (ADR-637): while `document_flow` is on, it carries `nextSteps` (the legal next steps from the jurisdiction pack's flow map) and `chain` (its linked documents). Since 1.461.0-mut2152.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -73366,6 +73371,16 @@ export interface components {
                     };
                     /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
                     quoteTargets: components["schemas"]["IssuedDocType"][];
+                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
+                    nextSteps?: {
+                        from: components["schemas"]["IssuedDocType"];
+                        /** @enum {string} */
+                        when: "OPEN";
+                        /** @enum {string} */
+                        action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
+                        to: components["schemas"]["IssuedDocType"];
+                        main: true | "BY_PREFERENCE" | unknown;
+                    }[];
                 }[];
                 /** @description The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none. */
                 clearance: {
@@ -73775,6 +73790,9 @@ export interface components {
             /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
             overdue: boolean;
             delivery: components["schemas"]["IssuedDelivery"];
+            nextSteps?: components["schemas"]["DocumentNextSteps"];
+            /** @description MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+            chain?: components["schemas"]["DocumentChainItem"][];
             /** @description MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481. */
             warnings?: components["schemas"]["IssueWarning"][];
         };
@@ -73905,6 +73923,62 @@ export interface components {
             emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
             /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
             sendCount: number;
+        };
+        /** @description MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+        DocumentNextSteps: {
+            main: components["schemas"]["DocumentNextStep"];
+            /** @description The other legal next steps, in the order offered. */
+            others: components["schemas"]["DocumentNextStep"][];
+        };
+        /** @description The main next step; null when nothing is left to do. */
+        DocumentNextStep: {
+            /**
+             * @description ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`).
+             * @enum {string}
+             */
+            action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /**
+             * Format: uuid
+             * @description The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+             */
+            appliesToDocumentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUE_FROM_QUOTE: the quote; null otherwise.
+             */
+            quoteId: string | null;
+            /** @description A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise. */
+            fromEntry: {
+                /** Format: uuid */
+                received: string;
+                /** Format: uuid */
+                shareOf: string | null;
+            } | null;
+            /** @description What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment. */
+            amount: string;
+            currency: string;
+        } | null;
+        DocumentChainItem: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /**
+             * @description OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+             * @enum {string}
+             */
+            state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
+            /**
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice).
+             * @enum {string}
+             */
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST";
+            /** @description The document this chain was read for. */
+            current: boolean;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentBase: {

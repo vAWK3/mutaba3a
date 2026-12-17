@@ -3204,3 +3204,7 @@ When one profile kind reads different words for the same keys, do not fork keys 
 
 ## A run on filing, not a second engine (MUT-1804, ADR-636)
 A feature that wants Books check findings at the moment something is filed starts a run of the same engine through the batch job (`startFilingRun`, trigger `ON_FILING`) and reads the newest run's findings for the item (`books-check/review-findings.ts`). Never compute findings on a read path and never store a second copy: ids, keys and dismissals stay the Books check's.
+
+## A legal flow is pack data, derived on the server (MUT-2152, ADR-637)
+What a document leads to (its next legal step) is a row of the jurisdiction pack's flow map (`DealerRule.nextSteps`), checked by the pack contract, and turned into each document's `nextSteps` by one pure function (`issuing/document-flow.ts`). Clients never decide a step: they open the issue form from the Step's fields. Money already recorded is a step only through `documentsDue`, never a second rule. A new document kind (delivery notes, MUT-2143) adds rows, not code paths.
+

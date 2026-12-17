@@ -74,6 +74,7 @@ live_label          = false
 # business_terms = false          # MUT-2035 (ADR-567): business profiles read To collect / Collected / To pay / Paid; on with the web and phone builds that have MUT-2035/2036 (Basel: next release)
 # business_home = false           # MUT-2043 (ADR-630): the phone's business Home; on with the phone build that has MUT-2044/2045
 # issue_first = false             # MUT-2151 (ADR-637): Issue document leads wherever income is added, on the suggested type; on with the web build that has MUT-2141 and the phone build that has MUT-2155
+# document_flow = false           # MUT-2152 (ADR-637): each document's next steps and linked documents; stays off until the pilot accountant has reviewed the flow map
 # section_tools = false           # MUT-1988 (ADR-562): the phone's Expenses and Income section tools; on with the phone build that has MUT-1989/1991
 # tax_details_required = false    # MUT-1853 (ADR-541): tax details required; on only after the phone build with MUT-1857/1858 is live
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
