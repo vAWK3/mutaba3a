@@ -10,6 +10,7 @@ paths:
   - src/hosted/pages/check/booksCheckFormat.ts
   - src/hosted/pages/check/reducedMotion.ts
   - src/hosted/pages/check/useCauseText.ts
+  - src/hosted/pages/check/useR17Text.ts
   - src/hosted/pages/check/booksCheck.css
   - src/hosted/components/BooksCheckBatchBanner.tsx
   - src/hosted/pages/home/BooksCheckGroup.tsx
@@ -165,3 +166,13 @@ features:
     expect:
       - The card leaves, the toast says Dismissed with Undo
       - A new check does not list the pair; Dismissed · 1 holds it for Restore
+  - id: r17-vat-at-risk
+    title: "VAT at risk is one Books check row with Open to Needs receipt on the period (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Books check with the VAT-at-risk finding for Nov–Dec
+      - Open the row and press Open
+    expect:
+      - The row says how many expenses need a receipt for Nov–Dec
+      - Open lands on Needs receipt narrowed to 2026-11-01 – 2026-12-31

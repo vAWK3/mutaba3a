@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { RequestsStub } from '../../support/requestsStub';
+import { PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
 
 /**
@@ -396,5 +397,19 @@ test("A client sees an accountant's request at the top of Home and accepts it fo
     await expect(page.getByText(/is shared with/)).toBeVisible();
     await expect(page.getByTestId('accountant-request-card')).toHaveCount(0);
     expect(requests.accepted).toEqual([{ id: '99999999-9999-4999-8999-999999999999', profileIds: [OFFICE_A] }]);
+  });
+});
+
+test('Home never shows the VAT that might be missed', { tag: '@portal.home.no-vat-at-risk' }, async ({ page, step }) => {
+  // MUT-1796: the same seven expenses as Needs receipt's VAT line; Home keeps to counts and names (no totals on Home).
+  const api = new VatAtRiskApi();
+  await step('Open Home', async () => {
+    await api.open(page, `/p/${VAT_PROFILE}`);
+    await expect(page.getByRole('region', { name: 'Needs receipt' })).toBeVisible();
+  });
+  await step('No VAT figure and no R17 text anywhere', async () => {
+    await expect(page.getByText(/might miss/i)).toHaveCount(0);
+    await expect(page.getByTestId('vat-at-risk-line')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('₪779');
   });
 });

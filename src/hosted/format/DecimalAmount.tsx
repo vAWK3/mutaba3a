@@ -16,11 +16,11 @@ const MISSING = '—';
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
-function formatterFor(language: Language, currency: Currency): Intl.NumberFormat {
-  const key = `${language}|${currency}`;
+function formatterFor(language: Language, currency: Currency, whole = false): Intl.NumberFormat {
+  const key = `${language}|${currency}|${whole ? 'whole' : 'exact'}`;
   let formatter = formatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(getLocale(language), { style: 'currency', currency });
+    formatter = new Intl.NumberFormat(getLocale(language), { style: 'currency', currency, ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) });
     formatters.set(key, formatter);
   }
   return formatter;
@@ -32,9 +32,10 @@ function formatterFor(language: Language, currency: Currency): Intl.NumberFormat
  */
 type IntlDecimal = number;
 
-export function formatDecimal(value: string, currency: Currency, language: Language): string {
+/** `whole` (MUT-1796): no fraction digits, for a figure that is stated in whole currency units (the VAT line's ₪779). */
+export function formatDecimal(value: string, currency: Currency, language: Language, whole = false): string {
   if (!DECIMAL.test(value)) return MISSING;
-  return formatterFor(language, currency).format(value as unknown as IntlDecimal);
+  return formatterFor(language, currency, whole).format(value as unknown as IntlDecimal);
 }
 
 /** True when the decimal string is exactly zero, in any spelling ("0", "0.00", "-0.00"). */

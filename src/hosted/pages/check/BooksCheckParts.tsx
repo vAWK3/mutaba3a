@@ -6,6 +6,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { minorStringToDecimal, type Candidate, type Group, type Row, type Side } from '../../data/booksCheckRules';
 import { useCauseText } from './useCauseText';
+import { useR17Text } from './useR17Text';
 import { sideAmountText } from './booksCheckFormat';
 import { Scene } from '../../components/Scene';
 import { prefersReducedMotion } from './reducedMotion';
@@ -46,14 +47,15 @@ export function SideCard({ side }: { side: Side }) {
 export function ReportRow({ row, selected, changed, onSelect }: { row: Row; selected: boolean; changed: boolean; onSelect: () => void }) {
   const { t, language } = useLanguage();
   const cause = useCauseText();
+  const r17 = useR17Text(row);
   const headline = row.headline;
-  const vendor = headline?.vendor ?? t('hosted.booksCheck.noVendor');
+  const vendor = r17?.headline ?? headline?.vendor ?? t('hosted.booksCheck.noVendor');
   const label = t('hosted.booksCheck.row', {
     vendor,
     amount: headline ? sideAmountText(headline, language) : '',
     date: headline ? formatDay(headline.date, language) : '',
     state: t(row.exact ? 'hosted.booksCheck.exact' : 'hosted.booksCheck.possible'),
-    cause: cause(row.cause),
+    cause: r17?.meta ?? cause(row.cause),
   });
   return (
     <li>
@@ -64,7 +66,7 @@ export function ReportRow({ row, selected, changed, onSelect }: { row: Row; sele
         {headline && <Amount side={headline} />}
         <span className="hp-bc-row-day">{formatDay(headline?.date ?? null, language)}</span>
         <Chip exact={row.exact} changed={changed} />
-        <span className="hp-bc-row-cause">{cause(row.cause)}</span>
+        <span className="hp-bc-row-cause">{r17?.meta ?? cause(row.cause)}</span>
       </button>
     </li>
   );

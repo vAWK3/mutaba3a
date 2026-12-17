@@ -959,6 +959,19 @@
       }
     },
     "expenses": {
+      "vatRisk": {
+        "line": "قد يفوتك {amount} من الضريبة",
+        "meta": { "zero": "{count} مصروف · {period}", "one": "مصروف واحد · {period}", "two": "مصروفان · {period}", "few": "{count} مصاريف · {period}", "many": "{count} مصروفًا · {period}", "other": "{count} مصروف · {period}" },
+        "countOnly": { "zero": "{count} مصروف ينقصه إيصال · {period}", "one": "مصروف واحد ينقصه إيصال · {period}", "two": "مصروفان ينقصهما إيصال · {period}", "few": "{count} مصاريف ينقصها إيصال · {period}", "many": "{count} مصروفًا ينقصه إيصال · {period}", "other": "{count} مصروف ينقصه إيصال · {period}" },
+        "a11y": { "zero": "قد يفوتك {amount} من الضريبة على {count} مصروف، {periodLong}", "one": "قد يفوتك {amount} من الضريبة على مصروف واحد، {periodLong}", "two": "قد يفوتك {amount} من الضريبة على مصروفين، {periodLong}", "few": "قد يفوتك {amount} من الضريبة على {count} مصاريف، {periodLong}", "many": "قد يفوتك {amount} من الضريبة على {count} مصروفًا، {periodLong}", "other": "قد يفوتك {amount} من الضريبة على {count} مصروف، {periodLong}" },
+        "add": "إضافة إيصالات",
+        "upload": "رفع",
+        "email": "إرسال بالبريد",
+        "share": "مشاركة القائمة",
+        "later": "لاحقًا",
+        "shareTitle": "إيصالات مطلوبة · {period}",
+        "toast": { "copied": "نُسخ العنوان", "listCopied": "نُسخت القائمة", "later": "لاحقًا" }
+      },
       "title": "المصاريف",
       "record": "تسجيل مصروف",
       "columns": {
@@ -1861,6 +1874,7 @@
         "R16": "بلا قسيمة"
       },
       "act": {
+        "R17": "فتح",
         "R10": "أجب",
         "R11": "ادفع",
         "R12": "أضف إيصالًا",

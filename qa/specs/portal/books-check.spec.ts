@@ -379,3 +379,32 @@ test('The Books check period is chosen at the top and remembered; a finding 5 mo
     await expect(aws()).toHaveCount(0);
   });
 });
+
+test('VAT at risk is one Books check row; Open lands on Needs receipt for the period', { tag: '@portal.books-check.r17-vat-at-risk' }, async ({ page, step }) => {
+  // MUT-1796 (R17, MUT-1795's finding): the same seven expenses as Needs receipt's VAT line.
+  const ids = [1, 2, 3, 4, 5, 6, 7].map((n) => BC.e(n));
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [],
+    booksCheck: booksCheckWorld({
+      findings: [{ id: 'aaaaaaaa-0000-4000-8000-0000000000f7', rule: 'R17', confidence: 'SUGGESTED', action: 'OPEN_NEEDS_RECEIPT', actionArgs: { periodKey: '2026-11', from: '2026-11-01', to: '2026-12-31' }, receiptIds: [], expenseIds: ids, candidates: [], subjectOn: '2026-12-31' }],
+    }),
+  });
+  await step('Open Books check', async () => {
+    await api.open(page, `${BASE}/check`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Books check' })).toBeVisible();
+  });
+  await step('One row says how many expenses need a receipt in the period', async () => {
+    const row = page.locator('button[data-rule="R17"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('7 expenses need a receipt · Nov–Dec');
+  });
+  await step('Open lands on Needs receipt narrowed to the period', async () => {
+    await page.locator('button[data-rule="R17"]').click();
+    await page.getByRole('button', { name: 'Open' }).click();
+    await expect(page).toHaveURL(/view=needs/);
+    await expect(page).toHaveURL(/from=2026-11-01/);
+    await expect(page).toHaveURL(/to=2026-12-31/);
+  });
+});

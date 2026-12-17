@@ -31,6 +31,7 @@ import { canAddClient } from '../../data/incomeAffordances';
 import { trackBillSuggestionActed } from '../../analytics/moneyLists';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
+import { VatAtRiskLine } from './VatAtRiskLine';
 import './statements.css';
 
 /**
@@ -137,6 +138,14 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   return (
     <>
       <SupplierDateBar view="needs" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
+      {/* MUT-1796: the VAT that might be lost on this period's rows; never an expense total, never on Home. */}
+      <VatAtRiskLine
+        profileId={profile.id}
+        canWrite={canWrite}
+        online={online}
+        rows={(everything.data?.groups ?? []).flatMap((g) => g.items)}
+        onFilter={(period) => setSearch({ ...search, from: period.start, to: period.end })}
+      />
       <QueryView
         queries={[needs]}
         data={needs.data}

@@ -1,5 +1,5 @@
 {
-  "version": "2.178.0",
+  "version": "2.179.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -28,6 +28,39 @@
     }
   },
   "events": {
+    "vat_at_risk_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1796 (epic MUT-1402, contract 2.179.0): the VAT line showed on Needs receipt, once per page view or screen visit. The state, how many expenses (bucketed) and the filer's rhythm; never an amount, a supplier or a month.",
+      "properties": {
+        "state": { "type": "enum", "values": ["ok", "count_only"], "description": "ok: the line named a VAT figure; count_only: it named only how many expenses need a receipt." },
+        "count_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many expenses, bucketed." },
+        "period_kind": { "type": "enum", "values": ["monthly", "bimonthly"], "description": "How the profile files VAT: a period of one month or of two." }
+      }
+    },
+    "vat_at_risk_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1796 (contract 2.179.0): the VAT line's figure was pressed, or Books check's VAT row was opened; both land on Needs receipt narrowed to the period.",
+      "properties": {
+        "place": { "type": "enum", "values": ["line", "books_check"], "description": "line: the figure on Needs receipt; books_check: the R17 row's Open." }
+      }
+    },
+    "vat_at_risk_add": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1796 (contract 2.179.0): a way to add receipts was chosen from the VAT line's Add receipts.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["upload", "scan", "email", "share_list"], "description": "Upload a file, scan with the phone camera, copy the receipts address, or share the period's list." }
+      }
+    },
+    "vat_at_risk_later": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1796 (contract 2.179.0): Later on the VAT line, once the server confirmed it. No properties.",
+      "properties": {}
+    },
+    "vat_at_risk_cleared": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1796 (contract 2.179.0): the last expense of the period left Needs receipt while the VAT line was on screen. No properties.",
+      "properties": {}
+    },
     "$pageview": {
       "emitters": ["landing"],
       "description": "A landing page was viewed. Sent by posthog-js in cookieless mode with the shared properties and the landing `$` allowance of docs/analytics/README.md rule 1 (URL, UTM, referrer, device type and the SDK's control properties), which every landing event shares; a referrer from the local app (/app) is dropped (ADR-090). No other properties."
@@ -1669,7 +1702,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0)." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
         "keep_side": { "type": "enum", "values": ["here", "other"], "description": "MUT-1364 (2.94.0): r8 only, the profile the person kept: here = the profile the report is in (the other profile's copy was deleted), other = the other profile. Never the profile's name." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
@@ -1690,7 +1723,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0)." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },

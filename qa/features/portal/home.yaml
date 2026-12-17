@@ -185,3 +185,11 @@ features:
       - One card at the top of Home names who asks, with their address and when it ends
       - The drawer opens over Home with the accountant's note and the person's own profiles, none ticked beyond the one choice
       - The request is accepted for the ticked profile, a toast says what is shared, and the card is gone
+  - id: no-vat-at-risk
+    title: "Home never shows the VAT at risk figure (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Home on the profile with seven expenses needing a receipt in the VAT period
+    expect:
+      - Home shows Needs receipt as a count and names, and no VAT figure, no "might miss" and no R17 text

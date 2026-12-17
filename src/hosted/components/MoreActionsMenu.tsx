@@ -13,6 +13,8 @@ export interface MoreAction {
   tone?: 'danger';
   /** MUT-1590: shown but not selectable (needs the server while offline). */
   disabled?: boolean;
+  /** MUT-1796: a small icon of the product's own set before the label (the VAT line's Add receipts menu). */
+  icon?: ReactNode;
 }
 
 export interface MoreActionsMenuProps {
@@ -60,6 +62,7 @@ export function MoreActionsMenu({ label, actions, buttonClassName, panelClassNam
                 action.onSelect();
               }}
             >
+              {action.icon}
               {action.label}
             </button>
           ))}

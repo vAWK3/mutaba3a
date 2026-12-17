@@ -37,6 +37,8 @@ import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene
 import { PairCard, type PairState } from './PairCard';
 import { useMe } from '../../session/me';
 import { useCauseText } from './useCauseText';
+import { useR17Text } from './useR17Text';
+import { trackVatAtRiskOpened } from '../../analytics/vatAtRisk';
 import './booksCheck.css';
 
 /**
@@ -287,7 +289,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
     else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
-    else if (action.type === 'writtenOff') void navigate({ to: `/p/${profileId}/owed`, search: { writtenOff: true } } as never);
+    else if (action.type === 'needsReceipt') {
+      trackVatAtRiskOpened('books_check');
+      void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'needs', from: action.from, to: action.to } } as never);
+    } else if (action.type === 'writtenOff') void navigate({ to: `/p/${profileId}/owed`, search: { writtenOff: true } } as never);
     else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
     else if (action.type === 'addPayslip') {
       void trackPortal('payroll_payslip_ask_opened', { source: 'books_check' });
@@ -551,6 +556,7 @@ function Pane({
 }) {
   const { t } = useLanguage();
   const cause = useCauseText();
+  const r17 = useR17Text(row);
   const action = row.action;
   const choosing = row.candidates.length > 1 && !row.exact;
   // The expense side is picked in the list below, so the pair shows the receipt and the chosen expense.
@@ -567,7 +573,7 @@ function Pane({
       {choosing && <CandidateList candidates={row.candidates} chosen={chosen} onChoose={onChoose} disabled={!canAct} />}
       <p className="hp-bc-pane-meta">
         <Chip exact={row.exact} changed={changed} />
-        <span className="hp-bc-cause">{cause(row.cause)}</span>
+        <span className="hp-bc-cause">{r17 ? [r17.headline, r17.meta].filter(Boolean).join(' · ') : cause(row.cause)}</span>
       </p>
       {!readOnly && (
         <div className="hp-bc-actions">
