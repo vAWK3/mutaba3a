@@ -1,5 +1,5 @@
 {
-  "version": "2.177.0",
+  "version": "2.178.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2148,7 +2148,8 @@
         "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "MUT-1623: an issued cheque's money: a bill payment (one or several cheques for bills) or an expense paid directly. Absent on a received cheque." },
         "read_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." },
         "other_bank": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): any cheque of the save carries a typed bank name (a bank outside the Israeli list). Never the name." },
-        "pays_owed": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the save applied the Owed the photo's reading suggested." }
+        "pays_owed": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the save applied the Owed the photo's reading suggested." },
+        "queued": { "type": "boolean", "description": "MUT-1833 (contract 2.178.0): true when the save waited offline on the phone and was sent later; sent once the server has it. Absent on a save sent right away." }
       }
     },
     "cheque_read": {
