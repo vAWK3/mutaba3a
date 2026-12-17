@@ -29,7 +29,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 
 | Section | Terms |
 |---|---|
-| Brand and places | 22 |
+| Brand and places | 32 |
 | People | 10 |
 | Profiles and account | 13 |
 | Money basics (shared) | 18 |
@@ -45,7 +45,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **254** |
+| **Total** | **264** |
 
 ## Settlements
 
@@ -121,7 +121,7 @@ gov.il refuses automated reads, so these rest on search extracts or secondary so
 
 Columns: register `common` (owner screens) or `accountant` (desk, ledger, exports). **(P)** = shared with personal profiles. "replaces" = variants shipping today (from the inventories and string files); "avoid" = never used.
 
-### Brand and places (22)
+### Brand and places (32)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -139,7 +139,17 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | messages (P) | Messages | الرسائل | הודעות | common | - | none: product word | - | - |  |
 | reports (P) | Reports | التقارير | דוחות | common | - | none: product word | ar: ملخّص (as report) · he: סיכום (as report) | - | A summary is a different thing (monthly-summary). |
 | documents-place | Documents | المستندات | מסמכים | common | - | none: product word | - | - |  |
-| to-review (P) | To review | للمراجعة | לבדיקה | common | - | none: product word | ar: بانتظار (for review), مهام · he: ממתין (for review), משימות · en: Waiting, Pending (for review), To-dos | - | Waiting words stay only for someone else's answer (pending). |
+| to-review (P) | To review | للمراجعة | לבדיקה | common | - | none: product word | ar: بانتظار (for review), مهام · he: ממתין (for review), משימות · en: Waiting, Pending (for review), To-dos | - | Waiting words stay only for someone else's answer (pending). On Home the groups are named by what they hold (review-expenses, review-income, review-unknown, review-statements); a bare To review is the whole inbox, or a status chip on an item already named (MUT-2092). |
+| this-month | This month | هذا الشهر | החודש הזה | common | - | none: product word | - | - | The business Home figures block (ADR-639). Hidden by default. |
+| show | Show | إظهار | הצגה | common | - | none: product word | - | - | Reveals the hidden month figures. Not Show all, which opens a list. |
+| hide | Hide | إخفاء | הסתרה | common | - | none: product word | - | - | Hides the month figures again. |
+| statement-day | Statement day of the month | يوم كشف الحساب في الشهر | יום דף החשבון בחודש | common | - | none: product word | - | - | The day a card or bank account usually has its statement (1 to 28), chosen or automatic. Never «يوم الكشف». |
+| recent-documents | Recent documents | آخر المستندات | מסמכים אחרונים | common | - | none: product word | - | - | Business Home list. «آخر» is the construct form of the same word as recent (الأخيرة). |
+| recent-customers | Recent customers | آخر الزبائن | לקוחות אחרונים | common | - | none: product word | - | - | Business Home list. A customer of the business is زبون. |
+| review-expenses | Expenses to review | مصاريف للمراجعة | הוצאות לבדיקה | common | - | none: product word | - | - | A To review group (expense scans). Never a bare To review on Home. |
+| review-income | Income to review | دخل للمراجعة | הכנסות לבדיקה | common | - | none: product word | - | - | A To review group (income documents). |
+| review-unknown | Income or expense? | دخل أم مصروف؟ | הכנסה או הוצאה? | common | - | none: product word | - | - | A To review group: the direction is not known yet. |
+| review-statements | Statements to review | كشوف الحساب للمراجعة | דפי חשבון לבדיקה | common | - | none: product word | - | - | A To review group (statement rows). Plural of كشف حساب is كشوف الحساب. |
 | in-out (P) | In & out | الداخل والخارج | הכנסות והוצאות | common | - | none: product word | - | - |  |
 | your-data (P) | Your data | بياناتك | הנתונים שלכם | common | - | none: product word | he: הנתונים | - | Hebrew needs the owner word. Plural address per D15. |
 | help (P) | Help | مساعدة | עזרה | common | - | none: product word | - | - |  |
