@@ -65,6 +65,7 @@
       "sections": {
         "details": "פרטים",
         "business": "פרטי העסק",
+        "brand": "מיתוג",
         "owners": "בעלים",
         "accountant": "רואה החשבון",
         "invoicing": "הפקת מסמכים",
@@ -1529,6 +1530,26 @@
       "limitUsed": "קריאות ה-AI נוצלו",
       "askHome": { "one": "מסמך אחד עם שדות חסרים ב-30 הימים האחרונים", "two": "שני מסמכים עם שדות חסרים ב-30 הימים האחרונים", "other": "{count} מסמכים עם שדות חסרים ב-30 הימים האחרונים" }
     },
+    "branding": {
+      "title": "מיתוג",
+      "tab": {"identity": "זהות", "documents": "מסמכים", "mail": "דואר", "invoicing": "הפקת מסמכים"},
+      "tabMissing": "חסר משהו",
+      "next": "הבא: {item}",
+      "contact": "טלפון או אימייל",
+      "contactHint": "לפחות אחד",
+      "brandColor": "צבע המותג",
+      "languages": "שפות המסמכים",
+      "locale": {"name": "השם ב{language}", "address": "הכתובת ב{language}", "tagline": "שורת תיאור"},
+      "identityFromBusiness": "שם, סוג ומספר",
+      "edit": "עריכה",
+      "disclaimer": "הסתייגות",
+      "replyTo": "תשובות יגיעו אל",
+      "social": {"linkedin": "LinkedIn", "instagram": "Instagram", "facebook": "Facebook", "x": "X"},
+      "save": "שמירה",
+      "saved": "נשמר",
+      "importPending": "מעדכנים מ-Malafat. נסו שוב בעוד כמה דקות.",
+      "readOnly": "רק שותף יכול לערוך"
+    },
     "malafat": {
       "label": "הצעה למשרדי עורכי דין ולמשרדי רואי חשבון",
       "businessCreated": "האם העסק הזה הוא עסק של עורכי דין או רואי חשבון? Malafat מאפשר לנהל לקוחות, מסמכים והסכמי שכר טרחה, ומתחבר לחשבון MTB3A.",
@@ -1542,6 +1563,7 @@
         "managed": "מנוהל ב-Malafat",
         "fix": "להשלמה ב-Malafat",
         "fixAria": "השלמת {item} ב-Malafat",
+        "fixHere": "להשלמה",
         "ready": "מוכן להפקה",
         "missingCount": "{n} חסרים",
         "missing": "חסר",
@@ -1559,7 +1581,7 @@
         "matterRequired": "בחרו תיק.",
         "noMatters": "אין תיקים ללקוח הזה. הוסיפו ב-Malafat.",
         "clientNotListed": "הלקוח לא ברשימה? הוסיפו אותו ב-Malafat.",
-        "item": {"firmName": "שם המשרד", "address": "כתובת", "phone": "טלפון", "email": "אימייל", "website": "אתר", "logo": "לוגו", "signature": "חתימה", "stamp": "חותמת", "footer": "כותרת תחתונה של המסמך", "vatId": "מספר עוסק או תאגיד", "dealerType": "סוג עוסק", "bank": "פרטי בנק", "language": "שפת המסמך", "numbering": "מספור", "taxAuthority": "רשות המסים"}
+        "item": {"firmName": "שם המשרד", "address": "כתובת", "phone": "טלפון", "email": "אימייל", "website": "אתר", "logo": "לוגו", "signature": "חתימה", "stamp": "חותמת", "footer": "כותרת תחתונה של המסמך", "vatId": "מספר עוסק או תאגיד", "dealerType": "סוג עוסק", "bank": "פרטי בנק", "language": "שפת המסמך", "numbering": "מספור", "taxAuthority": "רשות המסים", "contact": "טלפון או אימייל"}
     },
     "appDownload": {
       "platform": {

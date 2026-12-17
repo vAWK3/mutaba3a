@@ -136,6 +136,12 @@ describe('a Malafat firm (MUT-727)', () => {
     expect(result.current.malafat?.first.item).toBe('numbering');
   });
 
+  it('MUT-1883: an item fixed in MTB3A comes first, for a Bookkeeper too (no link from the server)', () => {
+    state.setup = { ...managed, missingItems: [{ item: 'address', source: 'brand', required: true, fixIn: 'MTB3A' }, { item: 'numbering', source: 'invoicing', required: true, fixIn: 'MALAFAT' }] } as unknown as IssuingSetup;
+    const { result } = renderHook(() => useSetupHint(firm('BOOKKEEPER')));
+    expect(result.current.malafat?.first.item).toBe('address');
+  });
+
   it('does nothing for a Submitter', () => {
     const { result } = renderHook(() => useSetupHint(firm('SUBMITTER')));
     expect(result.current.due).toBe(false);

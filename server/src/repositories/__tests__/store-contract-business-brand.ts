@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { defaultBusinessBrand } from '../../business-brand/defaults.js';
+import type { LedgerStore } from '../ports.js';
+
+/**
+ * MUT-1883 (ADR-542) contract, in memory and on Postgres: the business profile's brand (save with its version, the
+ * locales replaced, the audit row, the business identity version moved in the same write) and a kept brand pack's
+ * removal (the import script's last step). The Postgres store is shared with other suites, so each check reads only
+ * what it wrote.
+ */
+export function describeBusinessBrandStoreContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  const unique = () => Math.random().toString(36).slice(2, 10);
+  const at = (minute: number) => new Date(Date.UTC(1990, 4, 5, 8, minute));
+
+  async function profile(store: LedgerStore) {
+    const { personalOrganization } = await store.users.create({ email: `t-${unique()}@brand.ps`, displayName: 'Rana Haddad', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+    return personalOrganization.id;
+  }
+
+  describe(`${name} business brand store (MUT-1883)`, () => {
+    it('saves with the version it read, replaces the locales, writes the audit row and moves the business identity version', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      expect(await store.businessBrand.get(organizationId)).toBeNull();
+      const identity = await store.partnerEvents.businessIdentityVersion(organizationId);
+      const brand = { ...defaultBusinessBrand(organizationId, 'he'), brandColor: '#112233', locales: [{ locale: 'he' as const, firmName: 'חדאד', address: null, tagline: 'עיצוב' }] };
+      const audit = [{ organizationId, actorType: 'SYSTEM' as const, actorId: null, action: 'business_brand.saved', entityType: 'business_brand', entityId: organizationId, metadata: { fields: ['brandColor'] }, requestId: null }];
+      const first = await store.businessBrand.save({ brand, expectedVersion: 0, at: at(1), audit });
+      expect(first).toMatchObject({ kind: 'saved', record: { version: 1, brandColor: '#112233', documentLanguages: ['he'], locales: [{ locale: 'he', firmName: 'חדאד', address: null, tagline: 'עיצוב' }], pageLayout: { pageSize: 'A4', marginLeft: 2 } } });
+      expect(await store.partnerEvents.businessIdentityVersion(organizationId)).toBe(identity + 1);
+      expect((await store.audit.listByOrganization(organizationId, 10)).filter((r) => r.action === 'business_brand.saved')).toHaveLength(1);
+      expect(await store.businessBrand.save({ brand, expectedVersion: 0, at: at(2), audit: [] })).toEqual({ kind: 'stale', version: 1 });
+      const second = await store.businessBrand.save({ brand: { ...brand, locales: [{ locale: 'ar', firmName: 'حداد', address: 'الناصرة', tagline: null }] }, expectedVersion: 1, at: at(3), audit: [] });
+      expect(second).toMatchObject({ kind: 'saved', record: { version: 2, locales: [{ locale: 'ar', firmName: 'حداد' }] } });
+      expect((await store.businessBrand.get(organizationId))?.locales).toHaveLength(1);
+      expect(await store.businessBrand.changed(organizationId, at(4))).toBe(identity + 3);
+    });
+
+    it('keeps Malafat’s link templates on the profile’s Malafat connection', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MALAFAT')).toBeNull();
+      const integration = await store.integrations.connect({ organizationId, provider: 'MALAFAT', externalTenantId: `t-${unique()}`, displayName: 'Sader', connectedByApiKeyId: null, at: at(1) });
+      const links = { brand: 'https://m.app/b?tab={tab}', invoicing: 'https://m.app/i?f={field}' };
+      expect(await store.integrations.setFixLinks({ id: integration.id, links, at: at(2) })).toBe(true);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MALAFAT')).toEqual(links);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MTHOOL')).toBeNull();
+    });
+
+    it('brandPacks.remove answers false when there is none', async () => {
+      const store = await makeStore();
+      expect(await store.brandPacks.remove(await profile(store))).toBe(false);
+    });
+  });
+}

@@ -65,6 +65,7 @@
       "sections": {
         "details": "التفاصيل",
         "business": "تفاصيل المصلحة",
+        "brand": "الهوية التجارية",
         "owners": "المالكون",
         "accountant": "المحاسب",
         "invoicing": "الفوترة",
@@ -1561,6 +1562,26 @@
       "limitUsed": "استُخدمت كل القراءات بالذكاء الاصطناعي",
       "askHome": { "zero": "لا مستندات بخانات ناقصة في آخر 30 يومًا", "one": "مستند واحد بخانات ناقصة في آخر 30 يومًا", "two": "مستندان بخانات ناقصة في آخر 30 يومًا", "few": "{count} مستندات بخانات ناقصة في آخر 30 يومًا", "many": "{count} مستندًا بخانات ناقصة في آخر 30 يومًا", "other": "{count} مستند بخانات ناقصة في آخر 30 يومًا" }
     },
+    "branding": {
+      "title": "الهوية التجارية",
+      "tab": {"identity": "الهوية", "documents": "المستندات", "mail": "البريد", "invoicing": "الفوترة"},
+      "tabMissing": "ينقصه شيء",
+      "next": "التالي: {item}",
+      "contact": "الهاتف أو البريد",
+      "contactHint": "واحد على الأقل",
+      "brandColor": "لون العلامة التجارية",
+      "languages": "لغات المستندات",
+      "locale": {"name": "الاسم بـ{language}", "address": "العنوان بـ{language}", "tagline": "سطر تعريفي"},
+      "identityFromBusiness": "الاسم والنوع والرقم",
+      "edit": "تعديل",
+      "disclaimer": "إخلاء المسؤولية",
+      "replyTo": "الردود تصل إلى",
+      "social": {"linkedin": "LinkedIn", "instagram": "Instagram", "facebook": "Facebook", "x": "X"},
+      "save": "حفظ",
+      "saved": "حُفظ",
+      "importPending": "جارٍ النقل من Malafat. حاول مجددًا بعد دقائق.",
+      "readOnly": "التعديل للشريك فقط"
+    },
     "malafat": {
       "label": "اقتراح لمكاتب المحاماة والمحاسبة",
       "businessCreated": "هل هذا العمل مكتب محاماة أو محاسبة؟ يدير Malafat عملاءه ومستنداته واتفاقيات أتعابه، ويتّصل بحسابك في متابعة.",
@@ -1574,6 +1595,7 @@
         "managed": "يُدار في Malafat",
         "fix": "أكمِل في Malafat",
         "fixAria": "أكمِل {item} في Malafat",
+        "fixHere": "أكمِل",
         "ready": "جاهز للإصدار",
         "missingCount": "{n} ناقصة",
         "missing": "ناقص",
@@ -1591,7 +1613,7 @@
         "matterRequired": "اختر الملف.",
         "noMatters": "لا توجد ملفات لهذا الزبون. أضفه في Malafat.",
         "clientNotListed": "الزبون غير موجود؟ أضفه في Malafat.",
-        "item": {"firmName": "اسم المكتب", "address": "العنوان", "phone": "الهاتف", "email": "البريد الإلكتروني", "website": "الموقع", "logo": "الشعار", "signature": "التوقيع", "stamp": "الختم", "footer": "تذييل المستند", "vatId": "رقم الملف الضريبي أو الشركة", "dealerType": "نوع المشتغل", "bank": "بيانات البنك", "language": "لغة المستند", "numbering": "الترقيم", "taxAuthority": "سلطة الضرائب"}
+        "item": {"firmName": "اسم المكتب", "address": "العنوان", "phone": "الهاتف", "email": "البريد الإلكتروني", "website": "الموقع", "logo": "الشعار", "signature": "التوقيع", "stamp": "الختم", "footer": "تذييل المستند", "vatId": "رقم الملف الضريبي أو الشركة", "dealerType": "نوع المشتغل", "bank": "بيانات البنك", "language": "لغة المستند", "numbering": "الترقيم", "taxAuthority": "سلطة الضرائب", "contact": "الهاتف أو البريد"}
     },
     "appDownload": {
       "platform": {

@@ -2940,6 +2940,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/ReceiptCard.tsx` | the books-check chip (`libraryFlagOf`) | Receipts library (MUT-1054) |
 | `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
 | `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
+| `src/hosted/components/SectionTabs.tsx` | `SectionTab.current` (the page says which tab is lit; tabs of one route told apart by search) | Branding tabs (MUT-1883) |
 ## shops/index.ts — readShopOrder (MUT-1074)
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
 
@@ -3025,6 +3026,10 @@ MUT-1948 + MUT-1964 (option B): `TaxIdentityForm` reads first and edits one grou
 
 ## MalafatFixLink, MalafatMissing, MalafatInvoicing (MUT-727, epic MUT-713)
 `src/hosted/components/MalafatFix.tsx` (`MalafatFixLink`: Fix in Malafat in a new tab, counts `malafat_fix_opened`; `useMalafatReturn`: re-read the setup when the tab regains focus), `MalafatMissing.tsx` (the banner of what a Malafat firm lacks; links for a Partner, who completes it for a Bookkeeper), `src/hosted/pages/invoicing/MalafatInvoicing.tsx` (the read-only setup of a managed firm), `src/hosted/data/malafatFirm.ts` (roles and link rules).
+MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as Complete and opens its portal page in this tab with the router, for every role (`appFixOf`, `hrefOfAppFix`, `fixable` in `malafatFirm.ts`; `fixUrlOf` is Malafat's links only); both components take `profileId`.
+
+## BrandSection, BrandPanels (MUT-1883, layout B)
+`src/hosted/pages/brand/BrandSection.tsx`: the business's Branding section of the profile's settings page (`?tab=identity|documents|mail|invoicing` as `SectionTabs` links with `current`; missing dot; the one `next`). `BrandPanels.tsx`: the Identity, Documents and Mail forms (one fieldset each, so `locked` disables everything; only what changed is sent). Pure rules in `brandRules.ts`; data in `src/hosted/data/businessBrandQueries.ts` (`useBusinessBrand`, `useSaveBusinessBrand`, `brandSaveErrorKey`). Reuses `LogoPicker` (extracted from the setup's `LogoStep` in `InvoicingSteps.tsx`), `LetterheadDesign`, `LetterheadPreview`, `InvoicingSetupPage embedded`. Tests: `pages/brand/__tests__/`.
 
 ## ClientBookBand, OfficeWroteMark, OfficeReopenNotice (MUT-1728, epic MUT-1368)
 `pages/client-books/ClientBookBand.tsx` (the acting-for band: Back, ‹ › with position, name, read-only chip; Alt+arrow), `components/OfficeWroteMark.tsx` + `officeWriterText.ts` (the `office-wrote` icon with «Added by / Edited by ‹office›» as its label; `officeWroteWhen` for the long line), `components/OfficeReopenNotice.tsx` (a closed month refused for the office, Reopen with a reason). Rules in `pages/client-books/clientBookWriteRules.ts` (`canWriteClient`, `stepOf`, `travelSide`, `writerOf`, the desk order) and `travel.ts` (D2 direction). `EntriesTable` takes `canOpenRow` and `flashed`; `ExpenseDrawer` takes `officeReopen`. Styles: `components/officeBook.css`.

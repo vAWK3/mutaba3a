@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { useT } from '../../../lib/i18n/core';
 import type { HostedProfile, IssuerDetails, IssuingSetup } from '../../api/client';
@@ -7,11 +8,13 @@ import { MalafatMark } from '../../components/MalafatMark';
 import { MalafatMissing } from '../../components/MalafatMissing';
 import { useIssuerLogoUrl } from '../../data/issuingQueries';
 import { requiredMissing, type MissingItem, type MissingItemName } from '../../data/malafatFirm';
+import { profilePagePath } from '../../shell/youRoutes';
 
 /**
  * MUT-727 (epic MUT-713, ux F1, layout A): a Malafat firm's invoicing setup, read-only. Missing items first, each with its
  * Fix in Malafat link (a Partner); then what the next document prints, grouped as Malafat groups it: firm branding and
  * invoicing. Nothing here is edited; a row that was just fixed in Malafat tints once when the page re-reads.
+ * MUT-1883 (ADR-542): the branding is the profile's now, edited on its Branding page: the group's Edit opens it there.
  */
 const FLASH_MS = 1500;
 
@@ -77,9 +80,12 @@ export function MalafatInvoicing({ profile, setup, issuer }: { profile: HostedPr
     { key: 'taxAuthority', label: t('hosted.malafat.item.taxAuthority'), value: <span className={setup.steps.taxAuthority === 'done' ? undefined : 'hp-muted'}>{t(setup.steps.taxAuthority === 'done' ? 'hosted.malafat.connected' : 'hosted.malafat.notConnected')}</span> },
   ];
 
-  const group = (title: string, rows: Row[], id: string) => (
+  const group = (title: string, rows: Row[], id: string, action?: ReactNode) => (
     <section className="hp-mf-group" aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
+      <h3 id={id}>
+        {title}
+        {action}
+      </h3>
       <dl className="hp-mf-rows">
         {rows.map((row) => (
           <div key={row.key} className="hp-mf-row" data-testid={`malafat-row-${row.key}`} data-flash={fixed.has(row.key) || undefined}>
@@ -106,8 +112,15 @@ export function MalafatInvoicing({ profile, setup, issuer }: { profile: HostedPr
           </Badge>
         )}
       </p>
-      <MalafatMissing items={items} place="setup" />
-      {group(t('hosted.malafat.groupBrand'), brand, 'mf-brand')}
+      <MalafatMissing items={items} profileId={profile.id} place="setup" />
+      {group(
+        t('hosted.malafat.groupBrand'),
+        brand,
+        'mf-brand',
+        <Link className="hp-link hp-mf-edit" to={profilePagePath(profile.id, profile.id, 'brand')} search={{ tab: 'identity' } as never} data-testid="malafat-brand-edit">
+          {t('hosted.branding.edit')}
+        </Link>,
+      )}
       {group(t('hosted.malafat.groupInvoicing'), invoicing, 'mf-invoicing')}
     </div>
   );

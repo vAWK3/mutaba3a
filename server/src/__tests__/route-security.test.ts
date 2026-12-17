@@ -189,6 +189,9 @@ const BILL_OPERATIONS = [
 const BUSINESS_LOOKUP_OPERATIONS = ['GET /v1/business-lookup'];
 /** MUT-568 (ADR-260): issuing — session-only. */
 const ISSUING_OPERATIONS = [
+  // MUT-1883 (ADR-542): the business profile as one record and its brand's own fields.
+  'GET /v1/business-brand',
+  'PUT /v1/business-brand',
   'GET /v1/issuer',
   'PUT /v1/issuer',
   // MUT-646: the setup.

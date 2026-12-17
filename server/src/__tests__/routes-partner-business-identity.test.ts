@@ -289,6 +289,72 @@ describe('business_identity.changed: every change, from every door, reaches each
   });
 });
 
+const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+
+/** MUT-1883 (ADR-542): the read's `brand` block, its image routes, and brand changes on the change feed. */
+describe('the business identity’s brand block (MUT-1883)', () => {
+  async function ownedBusiness() {
+    const a = accountantHarness({ clientIdentity: { vault: VAULT }, oneBusinessIdentity: true, partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'] } });
+    const owner = await person(a, { displayName: 'Samer Haddad' });
+    expect((await a.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const profileId = await businessOf(a, owner);
+    await a.store.integrations.connect({ organizationId: profileId, provider: 'MTHOOL', externalTenantId: `mt-brand-${profileId}`, displayName: 'Haddad', connectedByApiKeyId: null, at: a.now() });
+    return { a, owner, profileId, on: owner.on(profileId) };
+  }
+
+  it('reads the defaults before anything is set: Malafat’s page layout, no images', async () => {
+    const { a, profileId } = await ownedBusiness();
+    const body = await read(await a.app.request(path(profileId, 'MTHOOL'), { headers: MTHOOL }));
+    expect(body.brand).toEqual({
+      contacts: { phone: null, email: null, website: null },
+      letterhead: null,
+      brandColor: null,
+      documentLanguages: ['ar'],
+      locales: [],
+      socialLinks: { linkedin: null, instagram: null, facebook: null, x: null },
+      replyToEmail: null,
+      disclaimer: null,
+      pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      images: { logo: null, signature: null, stamp: null },
+    });
+  });
+
+  it('carries the contacts, letterhead, brand and each image as sha256, type and a route that serves it; every brand change is on the feed', async () => {
+    const { a, profileId, on } = await ownedBusiness();
+    const versions = async () => (await a.store.partnerEvents.feed('MTHOOL', { afterSeq: 0, limit: 50, at: a.now() })).length;
+    const issuer = await a.app.request('/v1/issuer', json({ legalName: 'Samer Haddad', vatId: '123456782', dealerType: 'LICENSED', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }, on, 'PUT'));
+    expect(issuer.status, await issuer.clone().text()).toBe(200);
+    let seen = await versions();
+    expect((await a.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...on, 'content-type': 'image/png' }, body: PNG })).status).toBe(204);
+    expect(await versions()).toBe(seen + 1);
+    seen = await versions();
+    const saved = await a.app.request('/v1/business-brand', json({ brandColor: '#123456', replyToEmail: 'hello@haddad.studio', locales: { he: { firmName: 'חדאד', address: 'הרחוב הראשי 1', tagline: 'עיצוב' } } }, { ...on, 'if-match': '0' }, 'PUT'));
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(await versions()).toBe(seen + 1);
+    seen = await versions();
+    const details = await read(await a.app.request('/v1/issuer', { headers: on }));
+    expect((await a.app.request('/v1/issuer/defaults', json({ documentStyle: 'MODERN', ink: 'BLUE', defaultLanguage: 'he', pricesIncludeVat: false, footerNote: 'Thanks' }, { ...on, 'if-match': String(details.version) }, 'PUT'))).status).toBe(200);
+    expect(await versions()).toBe(seen + 1);
+
+    const body = await read(await a.app.request(path(profileId, 'MTHOOL'), { headers: MTHOOL }));
+    expect(body.brand).toMatchObject({
+      contacts: { phone: '0501234567', email: null, website: null },
+      letterhead: { documentStyle: 'MODERN', ink: 'BLUE', footerNote: 'Thanks' },
+      brandColor: '#123456',
+      replyToEmail: 'hello@haddad.studio',
+      locales: [{ locale: 'he', firmName: 'חדאד', address: 'הרחוב הראשי 1', tagline: 'עיצוב' }],
+      images: { logo: { sha256: expect.stringMatching(/^[0-9a-f]{64}$/), contentType: 'image/png', url: expect.stringContaining(`/partner/v1/MTHOOL/profiles/${profileId}/business-identity/images/logo`) }, signature: null, stamp: null },
+    });
+    expect(body.version).toBeGreaterThanOrEqual(4);
+    const image = await a.app.request(new URL(body.brand.images.logo.url).pathname, { headers: MTHOOL });
+    expect(image.status).toBe(200);
+    expect(image.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(PNG);
+    expect((await a.app.request(`/partner/v1/MTHOOL/profiles/${profileId}/business-identity/images/stamp`, { headers: MTHOOL })).status).toBe(404);
+    expect((await a.app.request(`/partner/v1/MTHOOL/profiles/${profileId}/business-identity/images/logo`)).status).toBe(401);
+  });
+});
+
 describe('POST /partner/v1/{provider}/profiles with business details', () => {
   const provision = (t: DelegatedHarness, body: Record<string, unknown>) => t.app.request('/partner/v1/MTHOOL/profiles', json(body, MTHOOL));
   const DETAILS = { businessType: 'COMPANY', legalName: 'Haddad Ltd', companyNumber: COMPANY_NO, withholdingFileNumber: '912345678', address: { line1: 'Main St 1', city: 'Nazareth', country: 'IL' } };

@@ -26,8 +26,7 @@ export const SCOPES = [
   'audit:read',
   // MUT-717 (ADR-367): Malafat reads a connected firm's expenses and receipts, never writes them.
   'expenses:read',
-  // MUT-1740 (ADR-513 d5): Malafat pushes a firm's brand pack (PUT /v1/integration/brand-pack).
-  'firm:write',
+  // MUT-1883 (ADR-542): `firm:write` (MUT-1740's brand-pack push) is retired: the push answers 410 and keys lost it.
   // MUT-1881/1882 (ADR-543): the people directory, who works where. Held by Mthool's key (and any app granted the directory).
   'people:read',
   'people:write',
@@ -71,7 +70,7 @@ export const MALAFAT_REQUIRED_SCOPES: readonly KeyScope[] = [
 ];
 
 /** MUT-717: scopes Malafat's integration uses when present, reported by GET /v1/integration but never required (a key issued before it keeps working). */
-export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'firm:write', 'business:read', 'business:write'];
+export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'business:read', 'business:write'];
 
 /** MUT-1881 (ADR-514 d2): Mthool's scope set; it reads and writes the people directory, and binds and disconnects its own tenant. */
 export const MTHOOL_REQUIRED_SCOPES: readonly KeyScope[] = ['integration:read', 'integration:write', 'people:read', 'people:write'];
