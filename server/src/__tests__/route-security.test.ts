@@ -261,6 +261,12 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issued-documents/{documentId}/convert-start',
   // MUT-1599: internal notes (a person's session only; never Malafat's delegated token or a key).
   'GET /v1/issued-documents/{documentId}/notes',
+  // MUT-2176: outside papers on an issued document, and the Matches read.
+  'POST /v1/issued-documents/{documentId}/papers',
+  'POST /v1/issued-documents/{documentId}/papers/{attachmentId}/complete',
+  'POST /v1/issued-documents/{documentId}/papers/{attachmentId}/link',
+  'DELETE /v1/issued-documents/{documentId}/papers/{attachmentId}',
+  'GET /v1/issuing/paper-matches',
   'POST /v1/issued-documents/{documentId}/notes',
   'PATCH /v1/issued-documents/{documentId}/notes/{noteId}',
   'DELETE /v1/issued-documents/{documentId}/notes/{noteId}',

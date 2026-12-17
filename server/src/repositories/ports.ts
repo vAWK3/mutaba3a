@@ -914,6 +914,12 @@ export interface CreateAttachmentInput {
   invoiceDate: IsoDate | null;
   uploadedByKeyId: string | null;
   requestId: string | null;
+  /** MUT-2176 (ADR-643): a paper linked to an issued document; absent on every other attachment. Its number and date are `invoiceNumber` and `invoiceDate`. */
+  issuedDocumentId?: string | null | undefined;
+  /** MUT-2176: DELIVERY_NOTE, ORDER, TAX_INVOICE, RECEIPT, CREDIT_NOTE or OTHER; set only on a paper (it stays set when the paper is unlinked). */
+  paperKind?: string | null | undefined;
+  linkedAt?: Date | null | undefined;
+  linkedByUserId?: string | null | undefined;
 }
 
 export interface AttachmentRecord extends CreateAttachmentInput, ScanState {
@@ -941,6 +947,20 @@ export interface AttachmentRepository {
   /** MUT-56: `generation` is the verified object's version; the scan and every download are pinned to it. */
   complete(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+  /**
+   * MUT-2176: a paper is uploaded by a person's session onto an issued document (the `attachments` domain is the API key's),
+   * so these two sit under the issuing write: the row with its object key, and the flip to READY.
+   */
+  createPaper(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord>;
+  completePaper(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
+  /** MUT-2176: the live papers linked to an issued document, in link order (`linkedAt`, then id), at most `limit`. */
+  papersOf(organizationId: string, issuedDocumentId: string, limit: number): Promise<AttachmentRecord[]>;
+  /** MUT-2176: how many live papers an issued document holds. */
+  countPapers(organizationId: string, issuedDocumentId: string): Promise<number>;
+  /** MUT-2176: link an unlinked paper (a live attachment with a `paperKind` and no document) to an issued document; `not_found` for anything else. */
+  linkPaper(organizationId: string, id: string, link: { issuedDocumentId: string; paperKind: string; number: string | null; date: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'linked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
+  /** MUT-2176: take a paper off an issued document; the file and its row stay, unlinked. `not_found` when it was not linked to that document. */
+  unlinkPaper(organizationId: string, id: string, issuedDocumentId: string): Promise<{ kind: 'unlinked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
 }
 
 /** MUT-56: which table a scan row lives in. */

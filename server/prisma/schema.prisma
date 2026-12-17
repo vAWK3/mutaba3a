@@ -1869,7 +1869,15 @@ model Attachment {
   scanEngine       String?          @db.VarChar(80)
   /// MUT-992: the employee an EMPLOYEE_DOCUMENT or PAYSLIP belongs to (a plain id; the employee row is soft-deleted).
   employeeId       String?          @db.Uuid
+  /// MUT-2176 (ADR-643): a paper from outside MTB3A linked to an issued document (delivery note, order, other). Issued documents are never deleted, so RESTRICT. A paper unlinked keeps its row (kind set, no document) and can be linked again.
+  issuedDocumentId String?          @db.Uuid
+  issuedDocument   IssuedDocument?  @relation(fields: [issuedDocumentId], references: [id], onDelete: Restrict)
+  /// MUT-2176: DELIVERY_NOTE, ORDER, TAX_INVOICE, RECEIPT, CREDIT_NOTE or OTHER (closed in code, a VARCHAR); set only on a paper. Its number and date are `invoiceNumber` and `invoiceDate`.
+  paperKind        String?          @db.VarChar(20)
+  linkedAt         DateTime?
+  linkedByUserId   String?          @db.Uuid
 
+  @@index([organizationId, issuedDocumentId, linkedAt])
   @@index([scanStatus, scanQueuedAt])
   @@index([organizationId, employeeId, createdAt])
   @@index([organizationId, customerId, createdAt])
@@ -3869,6 +3877,9 @@ model IssuedDocument {
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])
+  /// MUT-2176: papers linked to this document.
+  papers                  Attachment[]
+
   @@index([organizationId, customerId, documentDate])
   @@index([organizationId, documentDate])
   @@index([originalId])
