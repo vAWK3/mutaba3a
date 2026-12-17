@@ -17,22 +17,20 @@ class NoOcr implements OcrClient {
   }
 }
 
-function harness(over: Parameters<typeof accountantHarness>[0] = {}) {
+function harness(over: Parameters<typeof accountantHarness>[0] = {}, statementsOn = true) {
   const dispatcher = new InlineDispatcher();
   const h = accountantHarness({
     businessHome: true,
     invoicingForAll: true,
-    attachments: new MemoryAttachmentStorage(),
-    receiptReading: { ocr: new NoOcr(), dispatcher: { enqueue: async () => undefined } },
-    bankStatements: { dispatcher },
+    ...(statementsOn ? { attachments: new MemoryAttachmentStorage(), receiptReading: { ocr: new NoOcr(), dispatcher: { enqueue: async () => undefined } }, bankStatements: { dispatcher } } : {}),
     ...over,
   });
   h.setNow(new Date('2026-12-17T09:00:00Z'));
   return h;
 }
 
-async function setup(over: Parameters<typeof accountantHarness>[0] = {}) {
-  const h = harness(over);
+async function setup(over: Parameters<typeof accountantHarness>[0] = {}, statementsOn = true) {
+  const h = harness(over, statementsOn);
   const owner = await person(h, { displayName: 'Samer Haddad' });
   const profileId = await businessOf(h, owner);
   return { h, owner, profileId, on: owner.on(profileId) };
@@ -172,7 +170,7 @@ describe('GET /v1/bank-statements/schedule', () => {
   });
 
   it('404 where statements are off; 403 for a firm submitter; an owner and a bookkeeper read it', async () => {
-    const off = await setup({ attachments: undefined, bankStatements: undefined, receiptReading: undefined });
+    const off = await setup({}, false);
     expect((await schedule(off.h, off.on)).status).toBe(404);
     const { h, profileId } = await setup();
     const submitter = await person(h);
@@ -198,7 +196,7 @@ describe('GET /v1/profiles/{id}/home: statements', () => {
   });
 
   it('is null with no statement query where statements are off', async () => {
-    const { h, owner, profileId } = await setup({ attachments: undefined, bankStatements: undefined, receiptReading: undefined });
+    const { h, owner, profileId } = await setup({}, false);
     const spy = vi.spyOn(h.store.bankStatementReads, 'scheduleReads');
     const body = await read(await home(h, profileId, owner));
     expect(body.statements).toBeNull();
