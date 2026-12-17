@@ -1,5 +1,5 @@
 {
-  "version": "2.185.0",
+  "version": "2.186.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2700,8 +2700,8 @@
       }
     },
     "home_viewed": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2043 (contract 2.172.0): the business Home was shown with a fresh payload (GET /v1/profiles/{id}/home), once per load. Counts only.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): the business Home was shown with a fresh payload (GET /v1/profiles/{id}/home), once per load. Counts only. MUT-2145 (contract 2.186.0): the portal sends it too; its `cards` counts what Needs you holds (the review groups as one, plus one for every other kind that waits), `nudges` is 0 and `partial` is true when a section of the read failed.",
       "properties": {
         "profile_kind": { "type": "enum", "values": ["business", "firm"], "description": "The kind of Home's profile." },
         "cards": { "type": "integer", "description": "How many Needs you cards the payload carried (0 to 8), nudges excluded." },
@@ -2740,11 +2740,17 @@
       }
     },
     "home_document_opened": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2043 (contract 2.172.0): a row of the business Home's Documents section was opened. Never the document's number or customer.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2043 (contract 2.172.0): a row of the business Home's Documents section was opened. Never the document's number or customer. MUT-2145 (contract 2.186.0): the portal sends it for its Recent documents, issued and from a supplier.",
       "properties": {
-        "problem": { "type": "boolean", "description": "True when the row carried a problem chip (not sent, failed, cancelled)." }
+        "problem": { "type": "boolean", "description": "True when the row carried a problem chip (not sent, failed, cancelled)." },
+        "direction": { "type": "enum", "values": ["issued", "received"], "description": "MUT-2145 (contract 2.186.0): an issued document, or one from a supplier." }
       }
+    },
+    "home_customer_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2145 (epic MUT-2131, contract 2.186.0): a row of the portal Home's Recent customers was opened. Never the customer's name or id.",
+      "properties": {}
     },
     "home_accountant_opened": {
       "emitters": ["ios", "android"],

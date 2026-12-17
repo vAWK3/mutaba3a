@@ -574,6 +574,11 @@ export interface FakeApiSeed {
   requests?: RequestsStub;
   /** MUT-2084 (BUSINESS_HOME on): `/v1/me` names `business_home` and sends `notificationsUnread`; the bell's list and read mark answer with these rows (read: false until opened). */
   notifications?: StubNotification[];
+  /**
+   * MUT-2145 (BUSINESS_HOME on): `/v1/me` names `business_home`; GET /v1/profiles/{id}/home answers these sections (each its own
+   * status: a name in `errorIn` makes that section `error` with no items). Dates only, never an amount.
+   */
+  home?: StubHome;
   /** Further `/v1/me` features this world names (`accountant_threads`, ...), for a flag a spec needs and no seed field covers. */
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
@@ -1212,6 +1217,14 @@ const BILLING_OFF: Json = {
   currentPlan: null,
 };
 
+/** MUT-2145: the business Home read as the QA fake serves it. */
+export interface StubHome {
+  documents?: Array<{ id: string; kind: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CREDIT_NOTE' | 'RECEIPT' | 'PAYMENT_REQUEST' | 'QUOTE'; number: string; customerName: string | null; issuedOn: string; problem?: 'not_sent' | 'failed' | 'cancelled' | null }>;
+  received?: Array<{ id: string; kind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'OTHER' | null; party: string | null; receivedOn: string }>;
+  customers?: Array<{ id: string; name: string; lastActivityOn: string }>;
+  errorIn?: Array<'documents' | 'received' | 'customers'>;
+}
+
 /** MUT-2084: a row of GET /v1/me/notifications as the QA fake serves it. */
 export interface StubNotification {
   id: string;
@@ -1368,6 +1381,7 @@ export class FakeApi {
   private readonly writeOffOff: boolean;
   private readonly extraFeatures: string[];
   private notifications: StubNotification[] | null;
+  private home: StubHome | null;
   private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
@@ -1401,6 +1415,7 @@ export class FakeApi {
     this.writeOffOff = seed.writeOffOff === true;
     this.extraFeatures = seed.extraFeatures ?? [];
     this.notifications = seed.notifications ?? null;
+    this.home = seed.home ?? null;
     this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
@@ -1737,7 +1752,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-2083: present (true or false) only while BUSINESS_HOME is on
@@ -2346,6 +2361,21 @@ export class FakeApi {
     if (this.reminders && resource === 'profiles' && sub === 'prompts' && subId === 'rhythm' && method === 'POST') {
       this.reminders.askAnswered = true;
       return json({ timesShown: 1, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: false });
+    }
+    // MUT-2145: the business Home's one read; 404 without a seed (BUSINESS_HOME off)
+    if (this.home && resource === 'profiles' && sub === 'home' && method === 'GET') {
+      const failing = (name: 'documents' | 'received' | 'customers') => this.home?.errorIn?.includes(name) === true;
+      const section = <T>(name: 'documents' | 'received' | 'customers', items: T[] | undefined) => ({ status: failing(name) ? 'error' : 'ok', items: failing(name) ? [] : (items ?? []) });
+      return json({
+        profileId: id,
+        generatedAt: new Date().toISOString(),
+        needsYou: { status: 'ok', cards: [], overflow: {} },
+        documents: section('documents', this.home.documents?.map((d) => ({ problem: null, ...d }))),
+        received: section('received', this.home.received),
+        customers: section('customers', this.home.customers),
+        accountant: null,
+        statements: null,
+      });
     }
     if (this.reminders?.previous && resource === 'profiles' && sub === 'vat-periods' && action === 'done' && method === 'POST') {
       this.reminders.previous = { ...this.reminders.previous, state: 'CLIENT_DONE' };

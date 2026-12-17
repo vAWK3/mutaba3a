@@ -8,7 +8,7 @@ Wireframes: `wireframes.html`. A opens first, on desktop, phone browser, phone a
 - the In & out switch leaves the business Home, its link keeps working;
 - Income this month is money received, the number In & out and Reports show;
 - the figures hide on leaving, with no timer;
-- a statement is late from the 5th day after its day. Days 1 to 4 print the plain Due line with no mark.
+- a statement is late from the 6th day after its day (Basel: still due through day 5; expected on the 10th, late from the 16th). Days 1 to 5 print the plain Due line with no mark.
 
 **Not picked.** B (cards and tabs): an overdue customer could sit unseen behind a tab. C (one list): daily and monthly looked alike again, and there was no standing drop zone.
 
@@ -163,9 +163,9 @@ The lane is for everyone. The rest of the page (the band, the Needs you boxes, t
 
 | Server state, day | Line | Button | Order |
 |---|---|---|---|
-| LATE (from the 5th day after) | Due 10 December, with **Late** | Add, tonal | 1 |
+| LATE (from the 6th day after) | Due 10 December, with **Late** | Add, tonal | 1 |
 | TO_CONFIRM | To review | none; the row opens the statement | 2 |
-| DUE, 1 to 4 days past | Due 14 December, no mark | Add, tonal | 3 |
+| DUE, 1 to 5 days past | Due 14 December, no mark | Add, tonal | 3 |
 | DUE, today | Due today | Add, tonal | 4 |
 | DUE, later | Next 1 January | Add, outlined | 5 |
 | ADDED | Added 3 December · Next 3 January | none | 6 |
