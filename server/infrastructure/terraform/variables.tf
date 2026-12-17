@@ -808,6 +808,12 @@ variable "supplier_credits" {
   default     = false
 }
 
+variable "vat_at_risk_enabled" {
+  description = "MUT-1795 (epic MUT-1402, ADR-635): sets VAT_AT_RISK_ENABLED=true: the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk) and Books check R17. false (default) = the route answers 404 FEATURE_OFF and R17 never runs. Turn on with the portal and phone tickets (MUT-1796, MUT-1797)."
+  type        = bool
+  default     = false
+}
+
 variable "quotes" {
   description = "MUT-1975 (epic MUT-1588, ADR-627): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
   type        = bool

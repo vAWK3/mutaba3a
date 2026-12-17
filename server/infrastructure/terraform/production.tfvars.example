@@ -78,6 +78,7 @@ live_label          = false
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
 # supplier_credits = false        # MUT-1800 (ADR-529): supplier credits; on after QA with MUT-1809
+# vat_at_risk_enabled = false     # MUT-1795 (ADR-635): VAT at risk on Needs receipt and Books check R17; on with MUT-1796/1797
 # quotes = false                  # MUT-1975 (ADR-627): quotes; on once the phone build with quotes is in the stores (D-B5)
 # write_off = true                # MUT-1662 (ADR-537): Won't be paid; on by default, false hides it everywhere
 # payment_lines = false           # MUT-1481 (ADR-534): several payment lines on a receipt; on after QA with MUT-1415/MUT-1480

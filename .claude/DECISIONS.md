@@ -11725,3 +11725,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Supersedes.** ADR-513 d5 (branding from Malafat's pack). Malafat ADR-287 (the push). **Why:** one business, one record, one answer on every document. **Reversible:** yes, the old tables stay until MAL-1704. **Cost:** none new.
 
+## ADR-635: VAT at risk: the VAT that might be lost on Needs receipt in the period whose return is next due, and Books check R17 (MUT-1795, epic MUT-1402), 2026-12-17
+
+**Status:** Active, dark behind `VAT_AT_RISK_ENABLED` (Basel D1 = A, 2026-12-17: the shown figure includes the estimate; plan `.claude/designs/mut-1402/vat-reconcile/plan.md` T1-T6).
+
+**Context.** MUT-1402 shows the expenses missing a receipt but not what they cost a VAT-registered business: input VAT is claimed only against a tax invoice, so an expense without one may lose its VAT.
+
+**Decision.**
+1. **What counts.** The expenses Needs receipt lists (ADR-620's one query) dated in the VAT period whose return is next due: from a period's end until its filing due day (`pack.vat.periods.dueDate`, the 15th for monthly and bimonthly, 31 March for yearly) the period that just ended, after that the one holding today. Without receipt (marked) never counts.
+2. **Per expense.** STANDARD_RATED with VAT above 0 → recorded VAT; ZERO_RATED, EXEMPT, OUT_OF_SCOPE or a VAT of 0 → not counted; no VAT recorded in shekels → estimated at the standard rate of the expense's day, VAT inside the gross (`computeVat`); no VAT recorded in a foreign currency → `unknownCount` (never guessed); a Salaries-category expense with no VAT recorded → not counted.
+3. **Foreign recorded VAT** converts to shekels at the official (BOI) rate of the expense's day (ADR-004) and the answer names each rate (`fx[]`); no rate for the day → `unknownCount`, never 0.
+4. **States.** `NOT_REGISTERED` (personal profile, exempt dealer, non-profit), `NO_PERIOD` (period kind NONE), `RATE_MISSING` (no standard rate where an estimate is needed: count given, amounts null), `OK`.
+5. **API.** `GET /v1/expenses/vat-at-risk` → `{state, period{key,start,end}, count, vatMinor, recordedMinor, estimatedMinor, unknownCount, fx[]}`, amounts in agorot as strings; recorded and estimated stay apart so a client can show either. Roles as Needs receipt (the accountant reads; a firm's submitter is refused). Flag off → 404 `FEATURE_OFF`.
+6. **Books check R17.** One SUGGESTED finding per profile and period (`R17:p:<periodKey>`, action `OPEN_NEEDS_RECEIPT {periodKey, from, to}`), none at count 0. Its fingerprint is the period and the counted ids without versions (`DraftFinding.fingerprintParts`), so Later holds while the same expenses are counted and re-opens when one joins. `ENGINE_VERSION` 8. Home never reads R17 (no totals on Home).
+
+**Why:** the figure a business acts on before filing, kept honest: recorded and estimated apart, foreign never guessed, a missing rate never shown as 0. **Reversible:** yes, the flag; nothing is stored beyond the R17 findings.

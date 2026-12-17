@@ -23,6 +23,7 @@ import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResp
 import { idempotent } from '../idempotency.js';
 import { applyFinding, dismissFinding, fixAll, restoreFinding, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
 import { batchSummary } from '../books-check/batch.js';
+import type { VatAtRiskRates } from '../expenses/vat-at-risk-load.js';
 
 /**
  * MUT-1060 (epic MUT-1055, ADR-432): the books check's report.
@@ -67,6 +68,8 @@ export interface BooksCheckRouteOptions {
   writeOff?: boolean;
   /** MUT-1903 (FORM_101 on): R15's employees and accepted Form 101 years, beneath the guard. */
   form101?: Form101Source | null;
+  /** MUT-1795 (VAT_AT_RISK_ENABLED on): R17 reads the VAT at risk; `rates` = the official rates. Absent = off. */
+  vatAtRisk?: { rates: VatAtRiskRates } | null;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -261,7 +264,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(

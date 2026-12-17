@@ -4,6 +4,7 @@ import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSiblingRows, BooksCheckSnapshotRows, ExpenseReceiptRecord, ExpenseRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
+import { loadVatAtRisk, type VatAtRiskRates, type VatAtRiskStore } from '../expenses/vat-at-risk-load.js';
 import { taxIdentityStateOf } from '../tax-identity/service.js';
 import { monthsBack } from './rules/r4-no-receipt.js';
 import { siblingProfiles } from './siblings.js';
@@ -219,13 +220,19 @@ async function form101MissingFor(source: Form101Source | null, organization: Org
   return form101MissingOf(employees, accepted, today);
 }
 
+/** MUT-1795 (R17): where the VAT at risk is read; null while VAT_AT_RISK_ENABLED is off (R17 stays dark). */
+export interface VatAtRiskSource {
+  store: VatAtRiskStore;
+  rates: VatAtRiskRates;
+}
+
 export interface LoadedSnapshot {
   snapshot: Snapshot;
   fxSkipped: number;
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
@@ -234,7 +241,7 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the widest window (MUT-1654).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
-  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today) };
+  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today), vatAtRisk: vatAtRisk ? await loadVatAtRisk(vatAtRisk.store, vatAtRisk.rates, organization, now) : null };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

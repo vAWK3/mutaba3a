@@ -776,6 +776,8 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 
 - **R8 (MUT-1364, ADR-502, ENGINE_VERSION 4):** the same file (EXACT) or purchase (SUGGESTED) in two of one person's own profiles (`books-check/siblings.ts`: same creator, never an accountant grant, a share or a firm). Shown in both profiles' reports; Keep in {profile} deletes the other copy in whichever profile it is (owner of that profile only, 30-day Undo), Both are right is dismissed in both. Never in Fix all. The portal pair card is MUT-1365, the phone's MUT-1366.
 
+- **R17 VAT at risk (MUT-1795, ADR-635, ENGINE_VERSION 8, dark behind `VAT_AT_RISK_ENABLED`):** `GET /v1/expenses/vat-at-risk` counts the Needs receipt expenses in the VAT period whose return is next due and the VAT on them (recorded, foreign converted at the BOI rate of its day; estimated apart for shekel expenses with no VAT recorded; foreign unrecorded or without a rate = unknown), `server/src/expenses/vat-at-risk{,-load}.ts`; R17 is one finding per period, re-opening when an expense joins. Never on Home.
+
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).

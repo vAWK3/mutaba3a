@@ -17,6 +17,7 @@ import { r13Findings } from './rules/r13-cheque-no-image.js';
 import { r14Findings } from './rules/r14-written-off-invoiced.js';
 import { r15Findings } from './rules/r15-form101-missing.js';
 import { r16Findings } from './rules/r16-salary-no-payslip.js';
+import { r17Findings } from './rules/r17-vat-at-risk.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -95,10 +96,12 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r15 = r15Findings(snapshot.form101Missing ?? []);
   // MUT-1575: Salaries expenses with no payslip (PAYROLL on).
   const r16 = r16Findings(expenses, snapshot.salaryNoPayslipIds ?? new Set());
+  // MUT-1795: the VAT at risk in the period whose return is next due (VAT_AT_RISK_ENABLED on).
+  const r17 = r17Findings(snapshot);
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;
@@ -114,7 +117,9 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
  * The fingerprint covers every record the finding names: its receipts, its expenses and its candidates, and for R8 the
  * other profile's record (`otherRecordIds`), so a change on either side re-opens a dismissed pair.
  */
-function withFingerprint(draft: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>, others: ReadonlyMap<string, { id: string; version: number }>): Finding {
+function withFingerprint({ fingerprintParts, ...draft }: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>, others: ReadonlyMap<string, { id: string; version: number }>): Finding {
+  // MUT-1795 (R17): a finding that names its own parts is fingerprinted by them alone (no versions).
+  if (fingerprintParts) return { ...draft, dataFingerprint: dataFingerprint(fingerprintParts.map((id) => ({ id, version: 0 }))) };
   const ids = [
     ...draft.refs.receiptIds.map((id) => receipts.get(id)),
     ...[...draft.refs.expenseIds, ...draft.refs.candidates.map((c) => c.expenseId)].map((id) => expenses.get(id)),

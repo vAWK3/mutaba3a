@@ -14,6 +14,8 @@ import { todayFor } from '../agreements/compose.js';
 import { currentPeriod } from '../reminders/periods.js';
 import { vatPackFor } from '../vat-periods/pack.js';
 import { effectiveKind } from './vat-periods.js';
+import { loadVatAtRisk, type VatAtRiskRates } from '../expenses/vat-at-risk-load.js';
+import { VAT_AT_RISK_STATES } from '../expenses/vat-at-risk.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { assertProfileMatches, assertRange, decodeDateCursor, encodeDateCursor, serializeWithoutCurrencies, WithoutBucketCurrencySchema } from './without-bucket.js';
@@ -50,6 +52,29 @@ const VatPeriodNowSchema = z
     period: z.object({ periodKey: z.string(), kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']), startDate: z.string(), endDate: z.string() }).nullable(),
   })
   .openapi('VatPeriodNow');
+
+const minorString = (description: string) => z.string().regex(/^\d+$/).nullable().openapi({ description });
+
+const VatAtRiskSchema = z
+  .object({
+    state: z.enum(VAT_AT_RISK_STATES).openapi({
+      description:
+        'OK: the amounts are given. NOT_REGISTERED: a personal profile or a dealer with no VAT to reclaim (exempt, non-profit); nothing counted. NO_PERIOD: the profile files no VAT; nothing counted. RATE_MISSING: an estimate needed a standard VAT rate that is not known for the expense\u2019s day; `count` is given, the amounts are null (never 0).',
+    }),
+    period: z
+      .object({ key: z.string(), start: z.string().openapi({ format: 'date' }), end: z.string().openapi({ format: 'date' }) })
+      .nullable()
+      .openapi({ description: 'The VAT period counted: the one whose return is next due (the period that just ended, until its filing due day; after that the one that holds today). Null unless the state is OK or RATE_MISSING.' }),
+    count: z.number().int().openapi({ description: 'Expenses on Needs receipt dated in the period that carry VAT that might be lost, `unknownCount` included. Zero-rated, exempt, out-of-scope and Salaries expenses with no VAT recorded are not counted; nor are those marked Without receipt.' }),
+    vatMinor: minorString('recordedMinor + estimatedMinor, in minor units of the base currency (ILS agorot). Null unless OK.'),
+    recordedMinor: minorString('The VAT recorded on the counted expenses; a foreign currency converted at the official rate of the expense\u2019s day (`fx`). Null unless OK.'),
+    estimatedMinor: minorString('Shekel expenses with no VAT recorded, estimated at the standard rate of their day, VAT inside the amount paid. Null unless OK.'),
+    unknownCount: z.number().int().openapi({ description: 'Counted expenses with no amount that can be stated: a foreign currency with no VAT recorded, or no official rate for the day. Never priced at 0.' }),
+    fx: z
+      .array(z.object({ currency: z.enum(['USD', 'EUR', 'JOD']), date: z.string().openapi({ format: 'date' }), rate: z.string(), source: z.string(), publishedOn: z.string().openapi({ format: 'date' }) }))
+      .openapi({ description: 'The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense\u2019s day.' }),
+  })
+  .openapi('VatAtRisk');
 
 const NeedsInvoiceItemSchema = z
   .object({
@@ -154,7 +179,12 @@ const WithoutReceiptResponseSchema = z
   })
   .openapi('WithoutReceiptBucket');
 
-export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+/** MUT-1795 (VAT_AT_RISK_ENABLED): the VAT at risk; null = off (the route answers 404 FEATURE_OFF). */
+export interface NeedsReceiptVatAtRisk {
+  rates: VatAtRiskRates;
+}
+
+export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVatAtRisk | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   function assertRole(c: Context<AppEnv>): void {
@@ -330,6 +360,40 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const kind = view ? effectiveKind(view) : 'NONE';
       const period = kind === 'NONE' ? null : currentPeriod(kind, todayFor(organization, c.get('now')()), pack.vat.periods.latestEnded);
       return c.json({ period: period ? { periodKey: period.key, kind: period.kind, startDate: period.startDate, endDate: period.endDate } : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/expenses/vat-at-risk',
+      tags: ['Expenses'],
+      summary: 'The VAT that might be lost on expenses still needing a receipt, for the VAT period (MUT-1795)',
+      description:
+        'Counts the expenses on Needs receipt dated in the VAT period whose return is next due, and the VAT on them: recorded VAT (a foreign currency converted at the official rate of its day) and, apart, an estimate for shekel expenses with no VAT recorded. Amounts are in minor units of the base currency, as strings. The accountant reads it; 403 ROLE_NOT_PERMITTED for a firm\u2019s submitter. 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off. Before the expenses routes, so `vat-at-risk` is never read as an expense id.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: { description: 'The VAT at risk', content: { 'application/json': { schema: VatAtRiskSchema } } }, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!vatAtRisk) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'FEATURE_OFF' });
+      assertRole(c);
+      const { organization } = sessionAuth(c);
+      const risk = await loadVatAtRisk(store, vatAtRisk.rates, organization, c.get('now')());
+      const str = (v: bigint | null) => (v === null ? null : v.toString());
+      return c.json(
+        {
+          state: risk.state,
+          period: risk.period,
+          count: risk.count,
+          vatMinor: str(risk.vatMinor),
+          recordedMinor: str(risk.recordedMinor),
+          estimatedMinor: str(risk.estimatedMinor),
+          unknownCount: risk.unknownCount,
+          fx: risk.fx.map((f) => ({ ...f, currency: f.currency as 'USD' | 'EUR' | 'JOD' })),
+        },
+        200,
+      );
     },
   );
 

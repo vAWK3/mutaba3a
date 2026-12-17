@@ -559,6 +559,12 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
+   * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
+   * phone tickets (MUT-1796, MUT-1797).
+   */
+  VAT_AT_RISK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1975 (ADR-627): quotes (הצעת מחיר): the QUOTE document type, its convert and `quotes` in /v1/me features. Off
    * (the default, D-B5: until the phone build that knows quotes is in the stores): issuing or converting a quote is 422
    * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.

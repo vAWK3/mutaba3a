@@ -16262,6 +16262,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/expenses/vat-at-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VAT that might be lost on expenses still needing a receipt, for the VAT period (MUT-1795)
+         * @description Counts the expenses on Needs receipt dated in the VAT period whose return is next due, and the VAT on them: recorded VAT (a foreign currency converted at the official rate of its day) and, apart, an estimate for shekel expenses with no VAT recorded. Amounts are in minor units of the base currency, as strings. The accountant reads it; 403 ROLE_NOT_PERMITTED for a firm’s submitter. 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off. Before the expenses routes, so `vat-at-risk` is never read as an expense id.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The VAT at risk */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatAtRisk"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/expenses/{expenseId}/receipt-waived": {
         parameters: {
             query?: never;
@@ -69618,6 +69693,42 @@ export interface components {
                 endDate: string;
             } | null;
         };
+        VatAtRisk: {
+            /**
+             * @description OK: the amounts are given. NOT_REGISTERED: a personal profile or a dealer with no VAT to reclaim (exempt, non-profit); nothing counted. NO_PERIOD: the profile files no VAT; nothing counted. RATE_MISSING: an estimate needed a standard VAT rate that is not known for the expense’s day; `count` is given, the amounts are null (never 0).
+             * @enum {string}
+             */
+            state: "OK" | "NOT_REGISTERED" | "NO_PERIOD" | "RATE_MISSING";
+            /** @description The VAT period counted: the one whose return is next due (the period that just ended, until its filing due day; after that the one that holds today). Null unless the state is OK or RATE_MISSING. */
+            period: {
+                key: string;
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+            } | null;
+            /** @description Expenses on Needs receipt dated in the period that carry VAT that might be lost, `unknownCount` included. Zero-rated, exempt, out-of-scope and Salaries expenses with no VAT recorded are not counted; nor are those marked Without receipt. */
+            count: number;
+            /** @description recordedMinor + estimatedMinor, in minor units of the base currency (ILS agorot). Null unless OK. */
+            vatMinor: string | null;
+            /** @description The VAT recorded on the counted expenses; a foreign currency converted at the official rate of the expense’s day (`fx`). Null unless OK. */
+            recordedMinor: string | null;
+            /** @description Shekel expenses with no VAT recorded, estimated at the standard rate of their day, VAT inside the amount paid. Null unless OK. */
+            estimatedMinor: string | null;
+            /** @description Counted expenses with no amount that can be stated: a foreign currency with no VAT recorded, or no official rate for the day. Never priced at 0. */
+            unknownCount: number;
+            /** @description The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense’s day. */
+            fx: {
+                /** @enum {string} */
+                currency: "USD" | "EUR" | "JOD";
+                /** Format: date */
+                date: string;
+                rate: string;
+                source: string;
+                /** Format: date */
+                publishedOn: string;
+            }[];
+        };
         ReceiptWaivedResponse: {
             /** Format: uuid */
             id: string;
@@ -69684,6 +69795,7 @@ export interface components {
             R14: number;
             R15: number;
             R16: number;
+            R17: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -69764,15 +69876,15 @@ export interface components {
             };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15" | "R16";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13" | "R14" | "R15" | "R16" | "R17";
         /**
-         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`).
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`). OPEN_NEEDS_RECEIPT (R17, MUT-1795): nothing to apply; the client opens Needs receipt narrowed to the VAT period (`periodKey`, `from`, `to`).
          * @enum {string}
          */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101" | "ADD_PAYSLIP";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR" | "OPEN_WRITTEN_OFF" | "OPEN_FORM_101" | "ADD_PAYSLIP" | "OPEN_NEEDS_RECEIPT";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */

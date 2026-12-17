@@ -128,6 +128,8 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
   // MUT-1472: which card or bank account the statement is from.
   'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'GET /v1/expenses/vat-period', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  // MUT-1795 (ADR-635): the VAT at risk on Needs receipt.
+  'GET /v1/expenses/vat-at-risk',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
   'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/without-document',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
