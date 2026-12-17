@@ -4,7 +4,7 @@ import { buildHome } from './payload.js';
 import type { HomeCandidate } from './types.js';
 
 /** MUT-2043 (ADR-630): one slow or failing source never blanks Home. The sources are replaced; the store is never read. */
-const ctx = { organization: { id: 'p1' }, owner: false, canIssue: false, today: '2026-12-16', now: new Date('2026-12-16T08:00:00Z') } as unknown as HomeContext;
+const ctx = { organization: { id: 'p1' }, owner: false, canIssue: false, flags: { statements: false }, today: '2026-12-16', now: new Date('2026-12-16T08:00:00Z') } as unknown as HomeContext;
 const bill: HomeCandidate = { id: 'bill_due:b1', type: 'bill_due', urgency: 'due', dueOn: '2026-12-18', subject: { kind: 'bill', id: 'b1' }, target: { route: 'bill', params: { billId: 'b1' } } };
 
 describe('buildHome (MUT-2043)', () => {

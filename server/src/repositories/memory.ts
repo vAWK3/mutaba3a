@@ -3,6 +3,7 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
+import type { StatementScheduleReadRecord } from './ports.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -389,7 +390,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -473,8 +474,9 @@ import { pickOffice } from '../accountants/office.js';
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
+ * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 41;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 42;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -7231,7 +7233,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (fields.issuer && fields.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
       if (onDocuments) this.clearPrintedAccount(input.organizationId, null, at);
-      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, issuer: fields.issuer ?? null, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, issuer: fields.issuer ?? null, statementDay: null, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.paymentAccountMap.set(record.id, record);
       return { ...record };
     },
@@ -7271,6 +7273,8 @@ export class MemoryLedgerStore implements LedgerStore {
         if (a.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       }
       if (patch.issuer !== undefined) a.issuer = patch.issuer;
+      if (patch.statementDay != null && !(Number.isInteger(patch.statementDay) && patch.statementDay >= 1 && patch.statementDay <= 28)) throw new StateConflict('payment_accounts', 'statementDay is 1 to 28');
+      if (patch.statementDay !== undefined) a.statementDay = patch.statementDay;
       if (patch.currency !== undefined) a.currency = patch.currency;
       Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...a } };
@@ -8923,6 +8927,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => -compareByCreatedAtThenId(a, b))
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
+    scheduleReads: async (organizationId) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId && r.paymentAccountId && (r.status === 'DONE' || r.status === 'REVIEW' || r.status === 'CONFIRMED'))
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
+        .slice(0, SCHEDULE_READS_LIMIT)
+        .map((r) => ({ id: r.id, paymentAccountId: r.paymentAccountId!, status: r.status as StatementScheduleReadRecord['status'], createdAt: r.createdAt, periodTo: r.periodTo ?? null })),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
         .filter((r) => r.expiresAt !== null && r.expiresAt <= at && r.status !== 'CONFIRMED')

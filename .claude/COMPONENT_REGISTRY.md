@@ -3127,6 +3127,7 @@ MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as 
 
 `data/taxIdentityRules.ts` `isBusinessProfile(profile)`: a business as the server counts it, a profile typed Business or an owner-less firm Malafat syncs (type null, `business: true`). The Business details gates (`businessDetailsOpen`, `businessAddressOpen`, `taxIdentityApplies`) and the profile page's kind label read it; never test `type === 'BUSINESS'` alone for a business gate.
 
+Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `statementScheduleOf` (pure expected day and state of one account; constants `DEFAULT_DAY`, `LEARN_FROM_MONTHS`, `LATE_AFTER_DAYS`) and `schedule-load.ts` `loadStatementSchedule` (the one loader for `GET /v1/bank-statements/schedule` and Home `statements`). Reuse them for reminders; never recompute the day elsewhere.
 ## Profile visibility helpers (MUT-2121, MUT-2122, ADR-638)
 | Where | What |
 |---|---|

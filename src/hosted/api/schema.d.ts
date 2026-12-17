@@ -10350,7 +10350,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -37002,6 +37002,72 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When each card’s or bank account’s statement is expected, and whether it is in (MUT-2088)
+         * @description One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median of the first upload days of their newest 6 months with a confirmed statement, once there are at least two different months (`LEARNED`), else day 1 (`DEFAULT`). `state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The schedule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementSchedule"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -67964,6 +68030,12 @@ export interface components {
                 items: components["schemas"]["HomeDocument"][];
             };
             accountant: components["schemas"]["HomeAccountant"];
+            /** @description MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
+            statements: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                accounts: components["schemas"]["StatementScheduleItem"][];
+            } | null;
         };
         HomeCard: {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
@@ -68042,6 +68114,48 @@ export interface components {
                 at: string;
             } | null;
         } | null;
+        /** @description MUT-2088 (ADR-640): one live card or bank account’s statement day and whether it is in. Dates only, never an amount. */
+        StatementScheduleItem: {
+            /** Format: uuid */
+            paymentAccountId: string;
+            kind: components["schemas"]["PaymentAccountKind"];
+            label: string | null;
+            /** @description A card’s issuer; null on a bank account. */
+            issuer: string | null;
+            tail: string;
+            /** @description The day of the month the statement is expected. */
+            expectedDay: number;
+            /**
+             * @description DEFAULT: day 1 until learned. LEARNED: the median upload day of the person’s confirmed statements, from two different months. CHOSEN: the person set it.
+             * @enum {string}
+             */
+            source: "DEFAULT" | "LEARNED" | "CHOSEN";
+            /**
+             * @description ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: more than 5 days past the expected day.
+             * @enum {string}
+             */
+            state: "ADDED" | "TO_CONFIRM" | "DUE" | "LATE";
+            /**
+             * Format: date
+             * @description The day the open statement was (or the next one is) expected.
+             */
+            dueOn: string;
+            /**
+             * Format: date
+             * @description The day the newest confirmed statement was uploaded.
+             */
+            lastAddedOn: string | null;
+            /**
+             * Format: uuid
+             * @description With TO_CONFIRM: the upload waiting to be confirmed.
+             */
+            readId: string | null;
+        };
+        /**
+         * @description MUT-1472: a card, or a bank account. Since 1.337.0-mut1472.
+         * @enum {string}
+         */
+        PaymentAccountKind: "CARD" | "BANK";
         HomeRemindedRequest: {
             /** Format: uuid */
             customerId: string;
@@ -69891,11 +70005,6 @@ export interface components {
          * @enum {string}
          */
         ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED";
-        /**
-         * @description MUT-1472: a card, or a bank account. Since 1.337.0-mut1472.
-         * @enum {string}
-         */
-        PaymentAccountKind: "CARD" | "BANK";
         /** @enum {string} */
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
@@ -72434,6 +72543,8 @@ export interface components {
             tail: string;
             /** @description MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639. */
             issuer?: string | null;
+            /** @description MUT-2088 (ADR-640): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088. */
+            statementDay?: number | null;
             /** @description BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given. */
             bankCode: string | null;
             currency: components["schemas"]["Currency"] & unknown;
@@ -72495,6 +72606,8 @@ export interface components {
             label?: string | null;
             /** @description MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639. */
             issuer?: string | null;
+            /** @description MUT-2088 (ADR-640): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088. */
+            statementDay?: number | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
             bankCode?: string | null;
             currency?: components["schemas"]["Currency"] & unknown;
@@ -76156,6 +76269,9 @@ export interface components {
             duplicates: number;
             retried: number;
             rowsDeleted: number;
+        };
+        StatementSchedule: {
+            accounts: components["schemas"]["StatementScheduleItem"][];
         };
         StatementRead: {
             /** Format: uuid */
