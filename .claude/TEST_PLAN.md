@@ -6832,6 +6832,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Analytics contract 2.181.0: `analytics-taxonomy.test.ts` (new events, new properties, pinned hash).
 - Release-QA: none (API only); the flows are in MUT-2141 (portal) and MUT-2155 (phone).
 
+## MUT-2141 (portal issue first)
+- `IssueFirst.test.tsx`: header pair on/off, suggested chip and start event, exempt dealer chips, re-ask until tapped then keep, failed suggestion, `document_issued` props. `SegmentedControl.test.tsx`: chips layout.
+- Release-QA: `qa/features/portal/issue-first.yaml` (income-header, record-without-document, preference-wins, personal-unchanged; exempt manual); specs written, not run (sprint).
 ## MUT-2152: next steps and the chain (server)
 - Unit: `issuing/__tests__/document-flow.test.ts` (one case per flow-map row; exempt dealer never a tax document; part payment; partly issued and expired quote; paid elsewhere on a 305 and a 300; lump-sum share; quotes off; chain order, relations, states, cap of 50, cycles). Pack contract: `flow map` check with 8 broken packs (`pack.contract.test.ts`).
 - Routes: `routes-document-flow.test.ts` (flag off: fields absent everywhere; quote → transaction invoice → tax invoice/receipt; part payment and credit; list `include=flow`; paid elsewhere agrees with To issue; exempt; accountant read; other profile 404).
@@ -6839,6 +6842,11 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - **MUT-2121 (API 1.462.0-mut2121, analytics 2.183.0, epic MUT-2120, ADR-638): default profile and hidden Personal (server).** `profile-visibility.test.ts` (predicate for Personal shown and hidden, business, firm, co-owned, someone else's Personal; `canHidePersonal`; the landing resolver's order and fall-throughs), `routes-me-profile-preferences.test.ts` (`/v1/me` fields, `PATCH /v1/me` set, clear, 422 foreign, unknown and hidden, 409 `NO_OTHER_PROFILE`, hiding clears a Personal default, stale default reads null, empty body and unknown key, 401), the store contract `store-contract-profile-preferences.ts` run on Memory and on Prisma (`test:db`, scratch database), `analytics-taxonomy.test.ts` (2.183.0 pin). Root suite files that import server code run after.
 - **MUT-2123 (epic MUT-2120): mailed receipts file on the landing profile.** `routes-receipt-email-inbound.test.ts` (new describe): first business with no default, an account sender already on Personal follows the landing profile (row unchanged), a default beats the first business and a default on Personal keeps it, Personal only, a stale default is ignored, hidden Personal with another sender left alone.
 
+### 2026-12-17 - MUT-2135 Home review groups
+- `src/hosted/pages/__tests__/HomeReviewGroups.test.tsx` (groups by kind, rows without amounts, Show all and row links, UNKNOWN and STATEMENT lists, rows failing alone, empty inbox), `src/hosted/data/__tests__/reviewRows.test.ts` (`kindOfView`, `directionOfView('unknown')`, `groupCounts`). QA: `portal.home.review-groups` written, not run.
+## MUT-2142 (portal next step and linked documents)
+- `DocumentFlow.test.tsx`: main button and Next step from the server, others first in Actions, a made-up step renders, Send precedence, no steps, no chain events, chain order/current/cancelled, mapper, actions table with flow.
+- Release-QA: `qa/features/portal/document-flow.yaml` (next-step-bar, linked-documents, paid-nothing-left, flow-off); specs written, not run (sprint).
 ## MUT-2088 - Statement schedule (server)
 - Unit: `bank-statements/__tests__/statement-schedule.test.ts` (ring median, expected day source, DUE through day 5 and LATE from day 6, TO_CONFIRM, ADDED, early and catch-up uploads, zones, month and year ends, changed day mid-cycle).
 - Routes: `routes-statement-schedule.test.ts` (PATCH statementDay 0, 29, 1.5 refused; DEFAULT, LEARNED, CHOSEN; Undo and Delete; archived, unlinked and other-profile reads; order; 404 off, 403 submitter; Home `statements`: same rows, null with no query when off, failing source leaves the rest).
@@ -6852,3 +6860,5 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - AC4 failure isolation: `payload.test.ts` and the route test (each section alone answers `status: error`).
 - AC5 access: the route's existing access tests (404 flag off, 409 personal, 403 submitter and accountant) cover the same read.
 - AC6 contract: `openapi:check`; the phone parser reads keys by name (checked in `lib/domain/models/home_payload.dart`).
+- **MUT-2122 (epic MUT-2120, ADR-638 addendum): hidden Personal in aggregates.** `routes-hidden-personal.test.ts` (verdict and the mail's profile set, entries feed with and without a named profile, writable targets, `featureCountsOf`, unread counts, the bell's profile name, each shown vs hidden), `profile-visibility.test.ts` (`visibleOnly`, `visibleProfileIds` incl. the only-Personal-left case and zero reads while shown), `mcp-read-tools.test.ts` (`list_profiles` hidden), portal `visibleProfiles.test.ts`. No QA recorded (sprint mode).
+- **MUT-2123 (epic MUT-2120): mailed receipts file on the landing profile.** `routes-receipt-email-inbound.test.ts` (new describe): first business with no default, an account sender already on Personal follows the landing profile (row unchanged), a default beats the first business and a default on Personal keeps it, Personal only, a stale default is ignored, hidden Personal with another sender left alone.

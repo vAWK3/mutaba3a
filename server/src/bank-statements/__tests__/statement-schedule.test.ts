@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DAY, LATE_AFTER_DAYS, learnedDayOf, statementScheduleOf, type ScheduleInput, type ScheduleRead } from '../statement-schedule.js';
 
-/** MUT-2088 (ADR-641): the expected statement day and state of one payment account. Pure: no store, no clock. */
+/** MUT-2088 (ADR-640): the expected statement day and state of one payment account. Pure: no store, no clock. */
 const TZ = 'Asia/Jerusalem';
 let seq = 0;
 /** A read uploaded at local noon on `uploaded` (YYYY-MM-DD). */
@@ -42,6 +42,10 @@ describe('the expected day', () => {
   });
   it('confirmed statements uploaded in two different months: the learned day', () => {
     expect(run('2026-12-17', [confirmed('2026-10-12'), confirmed('2026-11-14')])).toMatchObject({ expectedDay: 14, source: 'LEARNED' });
+  });
+  it('three uploads in one evening count once: the regular months decide (first upload of each month)', () => {
+    const reads = ['2026-09-10', '2026-10-10', '2026-11-10', '2026-12-16', '2026-12-16', '2026-12-16'].map((d) => confirmed(d));
+    expect(run('2026-12-17', reads)).toMatchObject({ expectedDay: 10, source: 'LEARNED' });
   });
   it('only confirmed reads teach; one waiting to be confirmed does not', () => {
     expect(run('2026-12-17', [confirmed('2026-10-12'), read('REVIEW', '2026-11-20')])).toMatchObject({ expectedDay: 1, source: 'DEFAULT' });

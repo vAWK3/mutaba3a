@@ -119,7 +119,8 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const local = useIsLocalMode();
   // MUT-1491: with To review on, one group stands for the receipts, invoice copies and statements that wait.
   const reviewOn = useReviewInbox();
-  const reviewCount = useReviewCounts(profile.id, reviewOn).data?.total ?? 0;
+  const reviewCounts = useReviewCounts(profile.id, reviewOn).data;
+  const reviewCount = reviewCounts?.total ?? 0;
   const reviewing = !reviewOn && availability === 'on' ? toReview : 0;
   const overdue = summary.data ? overdueClientCount(summary.data) : 0;
   // MUT-660: null where invoicing is off (and on this device), so the group never shows there.
@@ -163,7 +164,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
       <>
         {toApprove > 0 && <ToApproveGroup profileId={profile.id} count={toApprove} />}
         {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
-        {reviewCount > 0 && <ReviewGroup profileId={profile.id} count={reviewCount} />}
+        {reviewCounts && reviewCount > 0 && <ReviewGroup profileId={profile.id} counts={reviewCounts} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {!reviewOn && statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
         {booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={booksCheckCount} />}

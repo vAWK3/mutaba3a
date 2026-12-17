@@ -64,7 +64,7 @@ export interface ApiShellDependencies {
   businessTerms?: boolean;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
-  /** MUT-2088 (ADR-641): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
+  /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
   statements?: boolean;
   /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): `issue_first` in /v1/me features; the apps lead with Issue document. Absent = off. */
   issueFirst?: boolean;

@@ -1,4 +1,4 @@
--- MUT-2088 (ADR-641, epic MUT-2085): the day of the month the person chose for an account's statement. Additive: one
+-- MUT-2088 (ADR-640, epic MUT-2085): the day of the month the person chose for an account's statement. Additive: one
 -- nullable column (metadata-only, no rewrite, no backfill; null = learning from their confirmed statements) and one
 -- CHECK every existing row satisfies. A learned day is never stored.
 ALTER TABLE "payment_accounts" ADD COLUMN IF NOT EXISTS "statementDay" SMALLINT;

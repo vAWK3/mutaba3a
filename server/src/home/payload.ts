@@ -40,7 +40,7 @@ export interface HomePayload {
   /** MUT-2163: recent customers. */
   customers: { status: 'ok' | 'error'; items: HomeCustomer[] };
   accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
-  /** MUT-2088 (ADR-641): null where statements are off. */
+  /** MUT-2088 (ADR-640): null where statements are off. */
   statements: { status: 'ok' | 'error'; accounts: StatementScheduleItem[] } | null;
 }
 

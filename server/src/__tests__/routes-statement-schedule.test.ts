@@ -7,7 +7,7 @@ import { accountantHarness, businessOf, idem, json, person, read, type Accountan
 import { reroleMember } from './helpers/roles.js';
 
 /**
- * MUT-2088 (ADR-641, epic MUT-2085): GET /v1/bank-statements/schedule, PATCH statementDay and `statements` on the
+ * MUT-2088 (ADR-640, epic MUT-2085): GET /v1/bank-statements/schedule, PATCH statementDay and `statements` on the
  * business Home. The clock is set per test (Asia/Jerusalem profiles); reads are seeded straight into the memory store
  * so each test names the day, period and state it needs.
  */

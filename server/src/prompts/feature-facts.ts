@@ -1,6 +1,7 @@
 import { daysBetween, todayIn, type IsoDate } from '../dates.js';
 import type { Ladder, LadderFacts, UsedFeature } from '../moments/ladder.js';
 import { ownedProfilesOf } from '../personal-profile.js';
+import { visibilityUserOf, visibleOnly } from '../profile-visibility.js';
 import { currentPeriod, recordsDueDate } from '../reminders/periods.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { effectiveKind } from '../routes/vat-periods.js';
@@ -26,9 +27,9 @@ export async function currentPeriodBounds(store: Pick<LedgerStore, 'vatPeriods'>
   return { startDate: `${String(year)}-${mm}-01`, endDate: `${String(year)}-${mm}-${String(last).padStart(2, '0')}` };
 }
 
-/** Counts only, over the profiles the person owns: nothing here carries an amount, a name or a vendor. */
+/** Counts only, over the profiles the person owns and shows (MUT-2122: not a hidden Personal): nothing here carries an amount, a name or a vendor. */
 export async function featureCountsOf(store: LedgerStore, userId: string, now: Date): Promise<{ missingReceipts: number; handEntered: number; sharedIn: number; businessProfiles: number }> {
-  const owned = await ownedProfilesOf(store, userId);
+  const owned = visibleOnly(await visibilityUserOf(store, userId), await ownedProfilesOf(store, userId), (o) => o);
   const [missing, entries] = await Promise.all([
     Promise.all(
       owned.map(async (organization) => {

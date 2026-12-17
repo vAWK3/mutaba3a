@@ -3,7 +3,7 @@ import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credit
 import { invoiceSplitOf, serializeInvoiceSplit } from '../income/invoice-split.js';
 import { lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { crossRates, type CachedFxRates, type FxRate } from '../fx-rates.js';
-import { verdictProfilesOf } from '../personal-profile.js';
+import { visibleVerdictProfilesOf } from '../profile-visibility.js';
 import { baseProfileOf, composeVerdict, type VerdictProfileInput } from '../summaries/verdict.js';
 import { SENTRY_RULES } from '../observability/sentry-rules.js';
 import type { VerdictUnavailableCode } from '../schemas.js';
@@ -295,7 +295,8 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       // MUT-361 (ADR-181): a LOCKED profile answers only its records export, so the verdict leaves it out (the person-level gate set the map).
       const entitlements = c.get('personEntitlements');
       const locked = new Set([...(entitlements ?? [])].filter(([, e]) => e.state === 'LOCKED').map(([id]) => id));
-      const all = await verdictProfilesOf(store, c.get('identity').user.id);
+      // MUT-2122: a hidden Personal is left out of the verdict (one predicate, profile-visibility.ts).
+      const all = await visibleVerdictProfilesOf(store, c.get('identity').user);
       const held = all.filter((p) => !locked.has(p.organization.id));
       // Review: base and calendar come from a profile that is shown, unless every one is locked.
       const baseRef = baseProfileOf((held.length > 0 ? held : all).map((p) => ({ ...p, createdAt: p.organization.createdAt })));

@@ -5079,7 +5079,7 @@ export const PaymentAccountSchema = z
     label: z.string().nullable().openapi({ description: 'The person’s name for it (≤ 40, e.g. "Isracard business"); never holds an account number.' }),
     tail: accountTail,
     issuer: z.string().nullable().optional().openapi({ description: 'MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639.' }),
-    statementDay: z.number().int().min(1).max(28).nullable().optional().openapi({ description: 'MUT-2088 (ADR-641): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088.' }),
+    statementDay: z.number().int().min(1).max(28).nullable().optional().openapi({ description: 'MUT-2088 (ADR-640): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088.' }),
     bankCode: z.string().nullable().openapi({ description: 'BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given.' }),
     currency: CurrencySchema.nullable(),
     isDefault: z.boolean().openapi({ description: 'The kind’s default: a new payment by this kind with no account named takes it. At most one per kind.' }),
@@ -5131,7 +5131,7 @@ export const UpdatePaymentAccountRequestSchema = z
   .object({
     label: accountLabelInput.nullable().optional(),
     issuer: accountIssuerInput.nullable().optional(),
-    statementDay: z.number().int().min(1).max(28).nullable().optional().openapi({ description: 'MUT-2088 (ADR-641): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088.' }),
+    statementDay: z.number().int().min(1).max(28).nullable().optional().openapi({ description: 'MUT-2088 (ADR-640): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088.' }),
     bankCode: bankCodeInput.nullable().optional(),
     currency: CurrencySchema.nullable().optional(),
     isDefault: z.boolean().optional(),
