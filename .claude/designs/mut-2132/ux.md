@@ -2,7 +2,7 @@
 
 ux-architect (epic-ops), 2026-12-17. Inputs: `shape.md`, `research.md`, `flow-map.md`, `code-survey-portal.md`, `code-survey-phone.md`, MUT-2140/2141/2142, `DESIGN.md`, `docs/i18n/glossary.md`, `mut-1956-customer-first.md`, `mut-1975-quote.md` §13, `mut-1584/ux.md` (document page, B picked), `mut-2041/ux.md` (phone business Home, Record sheet). Wireframes: `wireframes.html` (A/B/C, portal 1280 + iPhone 16, ar/en/he, light/dark, 16 scenes; checked in jsdom over 288 frames and in headless Chromium: no console errors).
 
-**Status:** waiting for Basel's pick (MUT-2140). **Recommended: A.** Decided before this pass (not re-asked): transaction invoice = فاتورة صفقة / חשבונית עסקה; Issue from quote (never Convert), Partly issued / Issued; Next step / الخطوة التالية / השלב הבא; Linked documents / مستندات مرتبطة / מסמכים קשורים; To issue, Without document; زبون for a business's customer.
+**Status:** **A picked** by Basel (inbox `mut-2140-1217181854`, 2026-12-17 19:30). The pick also approves the words Next step / الخطوة التالية / השלב הבא and Linked documents / مستندات مرتبطة / מסמכים קשורים, and four defaults: (1) a tapped type stays when the customer changes; (2) "why suggested" is an icon only (tooltip / long-press); (3) phone customer page = Issue document first, Record payment second, New Owed in the menu; (4) personal profiles keep money first. The refinement of A (components, states, a11y, /apple-design pass, changes vs the pick, MUT-2085 contract, per-ticket AC deltas) is **`ux-refined.md`**; where the two differ, `ux-refined.md` wins. Decided before this pass (not re-asked): transaction invoice = فاتورة صفقة / חשבונית עסקה; Issue from quote (never Convert), Partly issued / Issued; Next step / الخطوة التالية / השלב הבא; Linked documents / مستندات مرتبطة / מסמכים קשורים; To issue, Without document; زبون for a business's customer.
 
 ---
 
@@ -72,11 +72,11 @@ Nothing about Income › Documents layout, the Without document bucket or To att
 1. **Issue document** from any entry point. The drawer (portal, 480px, inline end) / issue screen (phone) opens **on the customer step** (MUT-1956): search, Recent (3), Add customer, Skip (private sale) where the type allows it.
    - From a customer page or a row that knows the customer: the step is already answered; the drawer opens with the customer chip.
 2. The **Document type** chips show only the types this business may issue (pack `issues`), the suggestion selected. Before a customer is picked, the suggestion is the business's last opening type; picking a customer re-suggests for that customer **until the person taps a chip**. After a tap, the person's choice stays even if they change the customer (fewest surprises).
-3. The selected chip carries the `[icon: suggested]` only when the suggestion came from data; tooltip (portal) / long-press (phone) says which source. A pack default gets no icon. A chosen type gets no icon.
+3. The selected chip carries the `[icon: suggested]` only for the three learned sources (client preference, last to this client, the business's last); tooltip (portal) / long-press (phone) says which. The profile's own default preference, a pack default, a preset or step type and a chosen type get no icon (`ux-refined.md` §0).
 4. Lines, payment, details as today (fold cards on the phone). Issue button names the type ("Issue transaction invoice").
 5. After issue: the document page opens with the MUT-1584 just-issued moment; its next step is already in the bar.
 
-**Suggestion order (server, one source):** customer `documentsPreference` (TAX_INVOICE_FIRST → Tax invoice; PAYMENT_REQUEST_FIRST → Transaction invoice; ON_PAYMENT → Tax invoice/receipt; NO_DOCUMENT → no suggestion from preference) → last **opening** type issued to that customer → last opening type issued by the business → pack `defaultType`. Opening = not issued as a next step of another document (credit notes, receipts against an invoice and documents issued from a quote don't count). Never a type the business may not issue.
+**Suggestion order (server, MUT-2151, five sources):** (1) `PREFERENCE`: customer `documentsPreference` (TAX_INVOICE_FIRST → Tax invoice; PAYMENT_REQUEST_FIRST → Transaction invoice; ON_PAYMENT → Tax invoice/receipt; NO_DOCUMENT → falls through) → (2) `LAST_TO_CLIENT`: last **opening** type issued to that customer → (3) `LAST_BY_BUSINESS`: last opening type issued by the business → (4) `PROFILE_PREFERENCE`: the profile's default documents preference (issuer details `defaultDocumentsPreference`) → (5) `DEFAULT`: pack `defaultType`. The suggested icon shows for (1)–(3) only. Opening = not issued as a next step of another document (credit notes, receipts against an invoice and documents issued from a quote don't count). Never a type the business may not issue.
 
 | Case | What shows | Scene |
 |---|---|---|
@@ -107,14 +107,18 @@ The page is MUT-1584 B (PDF first, rail on desktop, bottom bar). In A:
 | Document | Main | Others | Scene |
 |---|---|---|---|
 | Quote, partly issued (QT-0007, ₪ 29,000 left) | Issue from quote → customer's preferred target, remaining amount | other targets; Cancel quote | `doc-quote` |
-| Quote, issued in full / cancelled | none | (expired: Issue from quote stays as an other step) | — |
-| Transaction invoice, part paid (300-0012) | Record payment → Tax invoice/receipt for what is paid | Issue tax invoice for the open amount; Cancel transaction invoice | `doc-ti` |
+| Quote, issued in full / cancelled | none | — | — |
+| Quote, expired | none (nothing pressed) | Issue from quote, per target | — |
+| Transaction invoice, part paid (300-0012) | Record payment → Tax invoice/receipt for what is paid | none from the server (Cancel transaction invoice stays in Actions as today) | `doc-ti` |
+| ~~Transaction invoice → Tax invoice for the open amount~~ | **not offered**: waits on the accountant's Q2 (flow-map) | | — |
 | Tax invoice, something to collect, credited in part (305-0044) | Record payment → Receipt, ₪ 6,000 | Issue credit note | `doc-credit` |
-| Tax invoice, payment recorded elsewhere (305-0046) | **Issue for the recorded payment** → Receipt `fromEntry`, nothing counted twice | Issue credit note | `doc-elsewhere` |
+| Tax invoice, payment recorded elsewhere (305-0046) | **Issue for the recorded payment** → Receipt `fromEntry`, nothing counted twice | Record payment for what is still open (if any); Issue credit note | `doc-elsewhere` |
 | Tax invoice, collected in full (305-0040) | none | (Credit note stays in Actions, not as a step) | `doc-paid` |
 | Tax invoice/receipt, Receipt against an invoice, Credit note | none | — | — |
-| Receipt with no tax document (registered) | Tax invoice for the receipt's amount — **accountant to confirm** | — | — |
+| ~~Receipt with no tax document (registered) → Tax invoice~~ | **not offered**: waits on the accountant's Q1 (flow-map) | — | — |
 | Exempt: Transaction invoice (300-0004) | Record payment → Receipt | Cancel | `doc-exempt` |
+
+The clients render exactly what the server's `nextSteps {main, others}` and `chain[]` send (MUT-2152); no step logic on a device. Cancel items are today's Actions items, not server steps.
 
 Part payments: every step offers the amount still open; each payment its own document. The step re-reads after any payment anywhere (MUT-660 documents-due), so a payment recorded on Owed, the client page or a cheque updates it on next load / query invalidation.
 
@@ -154,16 +158,16 @@ Starting the next document: client, lines (or the quote's share line), the open 
 
 ---
 
-## 5. Analytics (PostHog 304889; contract `docs/analytics/events.json` first, minor bump; never names, numbers, amounts)
+## 5. Analytics (PostHog 304889; contract `docs/analytics/events.json` 2.181.0, MUT-2151 + MUT-2152; never names, numbers, amounts; the emitter carries the surface, so no `surface` property)
 
 | Event | When | Properties | Answers |
 |---|---|---|---|
-| `issue_document_started` (portal added by MUT-2103; phone exists) | drawer / screen opens | `from`: income_header · customer_page · owed_row · received_row · to_issue · special_corner · home · record_sheet · home_quick_action · next_step · document_menu · result_card · capture_keypad; `surface` | issuing starts from Issue, not income-then-issue |
-| `record_without_document_tapped` (new) | Record without document | `from`, `surface` | how often the secondary path is used |
+| `issue_document_started` (portal emitter added; phone exists) | drawer / screen opens | `from`: income_page · more · capture · income_header · customer_page · owed_row · received_row · to_issue · special_corner · home · record_sheet · home_quick_action · next_step · document_menu · result_card · capture_keypad; `suggested_source`: preference · last_to_client · last_by_business · profile_preference · default · none | issuing starts from Issue, not income-then-issue |
+| `record_without_document_tapped` (new) | Record without document | `from` (same enum) | how often the secondary path is used |
 | `issue_type_changed` (new) | the person taps a different chip | `suggested_type`, `to_type`, `type_source` | which suggestions are wrong, even when the person abandons |
-| `document_issued` (add props) | issued | `type_source`: preference · last_to_client · last_by_business · default · chosen · next_step; `type_kept` (bool); `suggested_type`; `customer_step` (MUT-1956) | ≥ 80% kept |
-| `document_next_step_shown` (new) | document page shows a step (once per view) | `from_type`, `to_type`, `others_count`, `business_type` | denominator |
-| `document_next_step_taken` (new) | a step is started | `from_type`, `to_type`, `main` (bool), `via`: bar · menu · card · chain | follow-ons from the step vs blank form |
+| `document_issued` (add props) | issued | `type_source`: preference · last_to_client · last_by_business · profile_preference · default · preset · chosen · next_step; `type_kept` (bool); `suggested_type`; `buyer_step`: chosen · added · skipped · preset (**not** `customer_step`: the contract bans "customer" in property names) | ≥ 80% kept |
+| `document_next_step_shown` (new) | document page shows a main step (once per view) | `from_type`, `to_type`, `others_count`, `business_type` | denominator |
+| `document_next_step_taken` (new) | a step is started | `from_type`, `to_type`, `action`: issue · record_payment · issue_from_quote; `main` (bool); `via`: bar · menu · card · chain | follow-ons from the step vs blank form |
 | `document_chain_opened` (new) | a linked row opened | `from_type`, `to_type`, `position` | linked documents are used |
 
 ---
@@ -185,7 +189,7 @@ Starting the next document: client, lines (or the quote's share line), the open 
 | `partlyIssued` / `issued` | صدر جزئيًا / صدر | Partly issued / Issued | הופקה חלקית / הופקה | approved |
 | `recordPayment` | تسجيل دفعة | Record payment | רישום תשלום | exists |
 | `issueForRecordedPayment` | إصدار للدفعة المسجّلة | Issue for the recorded payment | הפקה לתשלום שנרשם | new |
-| `issueTaxInvoice` | إصدار فاتورة ضريبية | Issue tax invoice | הפקת חשבונית מס | composed |
+| ~~`issueTaxInvoice`~~ | | | | dropped: its step (after a transaction invoice) is not offered (accountant Q2); any other `ISSUE` step uses `issueType` |
 | `issueCreditNote` | إصدار إشعار دائن | Issue credit note | הפקת חשבונית מס זיכוי | exists (wording per glossary) |
 | `cancelQuote` / `cancelTransactionInvoice` | إلغاء عرض السعر / إلغاء فاتورة الصفقة | Cancel quote / Cancel transaction invoice | ביטול הצעת המחיר / ביטול חשבונית העסקה | rename of "Cancel payment request" (glossary) |
 | `stepMeta` | {type} · {amount} | {type} · {amount} | {type} · {amount} | data |
@@ -216,7 +220,7 @@ No explainer lines anywhere. Digits Western; dates Levantine months (كانون 
 
 ## 8. The three alternatives (wireframes.html)
 
-| | **A · Issue + type chips (recommended)** | B · Type launcher | C · Customer first + chain stepper |
+| | **A · Issue + type chips (picked 2026-12-17)** | B · Type launcher | C · Customer first + chain stepper |
 |---|---|---|---|
 | Thesis | One Issue button; the type is a chip row with the suggestion chosen; the next step is the bar's main button; linked documents a grouped list | The button names the document (split button + launcher sheet); next step a card; linked documents behind a count row | Picking the customer sets the type; the document carries its chain as a stepper with the next document as a dashed node |
 | Best at | fewest new parts (MUT-1584 bar + drawer); grouped, bare rows; preference always applied after the customer | one tap for the regular butcher from his page | reading "where am I" in quote → transaction invoice → tax invoice/receipt |
@@ -224,7 +228,7 @@ No explainer lines anywhere. Digits Western; dates Levantine months (كانون 
 | Learns from | Morning, Zoho | Morning type picker, iCount New pop-up | QuickBooks progress summary, Shopify timeline |
 | Portal / phone size | M / M | M / M (+ launcher both) | L / L (stepper both) |
 
-**Recommendation: A.** It groups (one Linked documents list, other steps under Actions) and keeps rows bare, which is how Basel has picked before (MUT-1360, MUT-1496); it uses the document page he already picked (MUT-1584 B) without a second filled button; and the customer's preference applies wherever the customer is known, which is the point of MUT-2141.
+**Recommendation: A (picked by Basel 2026-12-17).** It groups (one Linked documents list, other steps under Actions) and keeps rows bare, which is how Basel has picked before (MUT-1360, MUT-1496); it uses the document page he already picked (MUT-1584 B) without a second filled button; and the customer's preference applies wherever the customer is known, which is the point of MUT-2141.
 
 ---
 
@@ -236,11 +240,13 @@ No explainer lines anywhere. Digits Western; dates Levantine months (كانون 
 
 ---
 
-## 10. Open product questions (each with my recommendation)
-1. **Pick A, B or C** (MUT-2140). *Recommended A.*
-2. **Should the type follow the customer after the person taps a chip?** *Recommended no*: once tapped, the person's choice stays (A step 2).
-3. **Show a "why" icon at all, or just preselect?** *Recommended the icon* (tooltip/long-press only), so a wrong guess can be understood; it costs no text.
-4. **Receipt first, tax invoice after (registered business)** as a main step: *recommended keep as drafted but behind the accountant's review* (flow-map Q1); off until confirmed.
-5. **Transaction invoice → Tax invoice before payment** as an other step: *recommended keep* (flow-map Q2), accountant to confirm.
-6. **Phone customer page order**: Issue document first, Record payment second, New Owed into the menu? *Recommended yes.*
-7. **Capture keypad (personal / keypad home)** keeps money first with the after-save offer: *recommended yes*; Issue first applies to the business Home and the Record sheet.
+## 10. Product questions: answered (Basel, 2026-12-17, with the pick)
+1. **A, B or C** (MUT-2140): **A.**
+2. **Type follows the customer after a tap?** **No**: a tapped type stays (approved default 1).
+3. **"Why" icon?** **Icon only**, tooltip / long-press (default 2). Shown for the three learned sources only; not for the profile's own preference or a default (`ux-refined.md` §0).
+4. **Receipt first, tax invoice after (registered business)**: **not offered**; waits on the accountant's Q1. The server leaves the row out (MUT-2152); the UI shows nothing.
+5. **Transaction invoice → Tax invoice before payment**: **not offered**; waits on the accountant's Q2. Removed from `doc-ti`.
+6. **Phone customer page order**: **yes**: Issue document, Record payment, New Owed in the menu (default 3).
+7. **Capture keypad keeps money first on personal**: **yes** (default 4).
+
+Still open, not Basel's to answer here: the accountant's Q1–Q3 (flow-map) and Basel's flow-map review (inbox `mut-2152-1217181249`), which gates turning `DOCUMENT_FLOW` on only.
