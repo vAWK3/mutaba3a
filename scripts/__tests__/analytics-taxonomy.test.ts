@@ -374,6 +374,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.178.0': '44408925aaf9ec354aa739df696d47d6c535d89bf38da69bae2041e1f25d8ebd',
   // MUT-1796 (epic MUT-1402): `events` adds vat_at_risk_shown (state, count_bucket, period_kind), _opened (place), _add (channel), _later and _cleared; books_check_finding_applied and _dismissed gain rules r14 to r17.
   '2.179.0': 'ef2efabca908009496638a6aafc977d1db3cd4b7ecc8a5e50cc19c1989a6de85',
+  // MUT-2117 / MUT-2118 (epic MUT-1402): review_suggestion_shown (rule r13, r18-r21); books_check_finding_applied and _dismissed gain the rules r18-r21.
+  '2.180.0': '4cc56a53608bd0a9bed469168f312722bba724d658ac5695a9a46608ceddff9d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -599,6 +601,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
       review_undo: ['portal', 'ios', 'android'],
+      review_suggestion_shown: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
       needs_receipt_month_waived: ['portal', 'ios', 'android'],

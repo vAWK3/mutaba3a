@@ -11759,3 +11759,46 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## MUT-1796: the VAT line is a read of MUT-1795 with no client-side maths (2026-12-17)
 **Decision:** the portal shows the server's `vatMinor` (recorded + estimated) in whole shekels, the count and the period; it never adds up expenses. `later` hides the line only; R17 stays in Books check, whose row reads the same query for its figure. The figure sits under the Needs receipt query key so every write that moves a row refetches both. Contract 2.179.0 (rules r14 to r17 added to the Books check events). **Why:** Basel's pick A; one source for the figure and the rows. **Reversible:** yes, the server flag hides it.
+
+## ADR-518: One partner registry: every connected app is a provider value with capabilities and a scope set per credential kind; a credential's scopes are requested ∩ the app's set for that kind ∩ what the owner approved (MUT-1750, MUT-1752; implements ADR-514 items 1–3), 2026-12-12
+
+**Status:** Proposed (epic-ops planner, MUT-1747; technical, RULES §3). Renumber at merge if taken.
+
+**Decision.**
+1. `server/src/partners/registry.ts` is the one table of connected apps: `PARTNER_APPS[provider] = { capabilities, scopes: { apiKey, delegated, device }, catalogNamespace, sells }`. `IntegrationProvider` gains `SONDOK` and `HR`. Adding an app is a registry entry, an enum value and catalog keys.
+2. **Capabilities** gate the provider-specific integration routes (`requireProvider(cap)`): Malafat `member_sync`, `brand_pack`, `step_up`, `delegation`; Sondok `devices`; HR `devices`, `hr_api`. Malafat behaviour (member sync, managed-by, entitlement rule 1, writability layer 1) keys on `provider === 'MALAFAT'`, never on "has an integration".
+3. **API keys name their app:** `api_keys.provider` (backfilled `MALAFAT`, NOT NULL after backfill). `GET /v1/integration` and `/bind` answer for the key's provider; `requiredScopes`/`optionalScopes` come from the registry (Malafat's lists are unchanged on the wire).
+4. **Scope vocabulary** grows by `hr:read`, `hr:write`, `hr:checkin`, `entitlements:read`, `entitlements:grant`, `ledger:post`; `issuing:device` stays device-only (MUT-1176). Each scope declares which credential kinds may hold it (`SCOPE_KINDS`); session-only scopes stay session-only.
+5. **One rule for every credential:** `effectiveScopes = requested ∩ registry[provider].scopes[kind] ∩ ownerApproved` (keys: operator-issued, so ownerApproved = requested; delegated OAuth: the person's consent; devices: the pairing owner's choice from the app's device set). Issuance refuses (never narrows silently) a scope outside the set: `SCOPE_NOT_ALLOWED_FOR_APP`.
+6. Delegated OAuth grants keep ADR-254's person-bound mechanics and gain partner scopes only for CONFIDENTIAL clients with a `provider`; `OAuthClient.provider` is set by the operator when registering a confidential client.
+7. A scope exists in the contract before a route enforces it; `ledger:post` is enforced only by MUT-1290, `hr:*` by the `hr-v1` routes (MUT-1754+).
+
+**Consequences.** Malafat's contract is unchanged except additive enum/scope values (contract minor bump). Scope table per provider and kind is published in openapi.yaml (`x-partner-scopes`) and in `.claude/designs/mut-1747/ux.md`.
+
+## ADR-519: One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12
+
+**Status:** Proposed (epic-ops planner, MUT-1747). Renumber at merge if taken.
+
+**Decision.**
+1. **Catalog** = `server/src/catalog/catalog.ts` (code, reviewed like plans.ts): items keyed `<namespace>.<feature>` (`mtb3a.*`, `legal.*`, `pos.*`, `hr.*`), each `{ key, app, kind: 'feature' | 'limit', limits?, sellers: Provider[] | ['MTB3A'] }`. Prices are not here (MUT-1748). An unknown key grants nothing.
+2. **Stored entitlements** = table `profile_entitlements` (organizationId, key, limits jsonb, source `OPERATOR | PARTNER | STRIPE | TRIAL`, sourceProvider, sourceRef, startsAt, endsAt, revokedAt, grantedBy, version). One live row per (profile, key, source) (partial unique index).
+3. **Derived entitlements**: plan features/limits (PLAN_FEATURES, PLAN_LIMITS + PlanLimitChange), the owner's UserFeatureGrant flags and Malafat rule 1 are mapped to `mtb3a.*` keys at read time by `entitlementsOf(profile)`. Nothing existing is copied into the table, so existing resolution is unchanged by construction (golden tests).
+4. **Precedence**: a key is on if any live source turns it on; limits take the most generous live source; a `revokedAt` row ends only its own source. MTB3A's answer wins over any app's cache.
+5. **Read API** `GET /v1/entitlements` (session on a profile, API key or delegated token with `entitlements:read`, device with `entitlements:read`) returns `{ profileId, version, items[] }`; `ETag: "<version>"`, `If-None-Match` → 304. `version` = a per-profile counter bumped on every change, derived changes included (plan change, grant, Stripe event).
+6. **Partner writes** `PUT|DELETE /v1/entitlements/{key}` with `entitlements:grant`, only for keys whose `sellers` include the caller's provider, on the caller's connected profile; idempotent on `Idempotency-Key`; audited. Operator grants via admin API + CLI `entitlements:grant`.
+7. **Change notifications**: an outbox (`partner_events`) written in the same transaction as the change; a per-minute job (and an immediate best-effort send after commit) POSTs `{ id, type: 'entitlements.changed', profileId, version, at }` to each CONNECTED integration's operator-registered https `webhookUrl`, signed `MTB3A-Signature: t=<unix>,v1=<hex hmac-sha256(secret, t + '.' + body)>` with a per-integration secret shown once; 5-minute tolerance; retries 1, 5, 15, 60 min then hourly for 72 h, then dead (operator view). The payload carries no amounts or personal data: apps re-read.
+
+**Consequences.** Malafat's Firestore `activeAddOns` becomes a cache filled from this API (MAL-1689). Suite billing (MUT-1748) adds prices and STRIPE rows per catalog item.
+
+## ADR-520: MTB3A is an OpenID Provider on its existing OAuth server: first-party clients only, ES256 id_tokens audience-bound per app, no consent screen for first-party apps, the business chosen on MTB3A and carried as `profile_id` (MUT-1753, MUT-1784; implements ADR-514 item 5; ADR-254 mechanics kept), 2026-12-12
+
+**Status:** Proposed (epic-ops planner, MUT-1747); items 6–7 decided by Basel 2026-12-12. Renumber at merge if taken.
+
+**Decision.**
+1. Discovery `/.well-known/openid-configuration`, JWKS `/.well-known/jwks.json`, scope `openid profile email` plus `mtb3a:profiles`, `/oauth/userinfo`; authorization code + PKCE S256 only; `id_token` signed ES256 with a `kid` from `OIDC_SIGNING_KEYS` (Secret Manager, JSON list of private JWKs; newest signs, all published; rotation = add, wait 24 h, drop).
+2. Only CONFIDENTIAL clients with `firstParty = true` and a `provider` may ask for `openid` (operator-registered; private_key_jwt as ADR-254). No dynamic registration for OIDC. First-party → no consent screen.
+3. Claims: `sub` = MTB3A user id; `email`, `email_verified`, `name`, `locale`; `profile_id` = the chosen business (only profiles with a CONNECTED integration for the client's provider where the user is a member); `profiles` (with `mtb3a:profiles`) = `[{ id, name, role }]` of those; `partner_sub` = the person's linked ExternalIdentity subject for that provider when one exists (so Malafat links existing users without matching by email).
+4. `aud` = client id; `azp` set; tokens 5 min; `nonce` echoed; `auth_time`, `amr` (`pwd`, `hwk` for passkey, `otp`, `mfa`). Two-step and passkeys stay MTB3A's.
+5. Sign in with Malafat into MTB3A stays for existing users (no longer the default); retired for new users once MAL-1691 ships (later ticket).
+6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
+7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.

@@ -5,7 +5,9 @@ import type { ReviewItem } from '../../api/client';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { minorStringToDecimal } from '../../format/minor';
+import { lineCount } from '../../data/reconcileFindings';
 import { DocumentKindChip } from './DocumentKindChip';
+import { FindingsMark } from './ReviewFindings';
 import { actionOf, chipLabel, chipOf, isConfirmable, reviewPathOf } from '../../data/reviewRows';
 import type { Currency } from '../../api/client';
 
@@ -76,6 +78,7 @@ export function ReviewRow({
       <div className="hp-review-state">
         {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
         {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
+        <FindingsMark count={lineCount(item.findings)} />
         {item.creditLeft && <span className="hp-review-chip">{t('hosted.credits.creditLeft', { amount: formatDecimal(minorStringToDecimal(item.creditLeft.amountMinor, item.creditLeft.currency as Currency), item.creditLeft.currency as Currency, language) })}</span>}
       </div>
       <div className="hp-review-act">

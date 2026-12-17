@@ -71,3 +71,20 @@
 .hp-credit-option-meta { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
 .hp-credit-amount { margin: 0; }
 .hp-credit-ask { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* MUT-2117: Books check findings on a To review item: a butter line under the field it concerns (warning, never rose). */
+.hp-finding-slot { display: flex; flex-direction: column; gap: var(--space-1); align-self: stretch; }
+.hp-finding-field { margin: 0; font-size: var(--text-label); color: var(--muted); border-radius: var(--radius-sm); }
+.hp-finding-field[data-fixed='true'] { animation: hp-field-fixed 600ms ease-out; }
+.hp-finding-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--warning-subtle); min-block-size: 2.75rem; animation: hp-finding-in 200ms ease-out; overflow: hidden; }
+.hp-finding-text { min-inline-size: 0; }
+.hp-finding-acts { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-finding-ignore, .hp-finding-more { min-block-size: 2.75rem; padding-inline: var(--space-2); border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.hp-finding-more { align-self: flex-start; }
+.hp-finding-mark { display: inline-flex; align-items: center; color: var(--text-secondary); }
+@keyframes hp-field-fixed { from { background: var(--m-mint, var(--success-subtle)); } to { background: transparent; } }
+@keyframes hp-finding-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-finding-line { animation: none; }
+  .hp-finding-field[data-fixed='true'] { animation: none; background: var(--m-mint, var(--success-subtle)); }
+}

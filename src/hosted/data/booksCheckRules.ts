@@ -6,11 +6,11 @@ import { currencyExponent } from '../../lib/utils';
  * the server finds and fixes, this file only groups what it sent and says which button a row has. Views never match.
  */
 
-export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'writtenoff', 'detail'] as const;
+export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'writtenoff', 'recon', 'detail'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'detail', R19: 'detail', R20: 'detail', R21: 'detail' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'recon', R19: 'recon', R20: 'recon', R21: 'recon' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -41,7 +41,7 @@ export interface Side {
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
 export interface Cause {
-  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R14' | 'R16' | 'R3' | 'R4' | 'same' | 'close';
+  key: 'R13' | 'R18' | 'R19' | 'R20' | 'R21' | 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R14' | 'R16' | 'R3' | 'R4' | 'same' | 'close';
   vars?: Record<string, string>;
 }
 
@@ -62,6 +62,10 @@ export type RowAction =
   | { type: 'addPayslip'; labelKey: string; expenseId: string; month: string }
   /** MUT-1796 (R17): opens Needs receipt narrowed to the VAT period. */
   | { type: 'needsReceipt'; labelKey: string; from: string; to: string }
+  /** MUT-2117 (R18): opens the bank or card statement read (at its row when `readId` is there); nothing is applied. */
+  | { type: 'statement'; labelKey: string; readId: string | null }
+  /** MUT-2117 (R13, R21): opens the cheques (To clear), where the photo is added and the bank row looked for. */
+  | { type: 'cheque'; labelKey: string }
   /** Files a picked file onto the expense. */
   | { type: 'addReceipt'; labelKey: string; expenseId: string }
   | { type: 'none' };
@@ -232,17 +236,33 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       return { ...done(side, [side], { key: receiptId ? 'R8r' : 'R8e' }, { type: 'none' }), pair };
     }
     // MUT-1903: R15 (no accepted Form 101 this year) is drawn by the employer's Form 101 surfaces (MUT-1905); none here yet.
-    // MUT-1804: R13 and R18–R21 are drawn by MUT-2117 (Q2 pick A); none here yet.
     case 'R13':
+      // MUT-2117: a live cheque with no photo; the cheque's own slot takes it (To clear).
+      return done(null, [], { key: 'R13' }, { type: 'cheque', labelKey: 'act.R13' });
     case 'R15':
-    case 'R18':
-    case 'R19':
-    case 'R20':
-    case 'R21':
       return done(null, [], null, { type: 'none' });
     case 'R17':
       // MUT-1796 (ADR-635): one finding per profile and VAT period; the row's words are the VAT line's (the figure comes from the same read), and Open lands on Needs receipt narrowed to the period.
       return done(null, [], null, { type: 'needsReceipt', labelKey: 'act.R17', from: str(args.from) ?? '', to: str(args.to) ?? '' });
+    case 'R18': {
+      // MUT-2117: a statement row nothing in the books stands for; the statement read opens at it.
+      const month = finding.subjectOn ?? '';
+      return done(null, [], { key: 'R18', vars: { date: month } }, { type: 'statement', labelKey: 'act.R18', readId: str(args.readId) });
+    }
+    case 'R19': {
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      return done(side, [side], { key: 'R19' }, { type: 'statement', labelKey: 'act.R19', readId: null });
+    }
+    case 'R20': {
+      // MUT-2117: the statement says how it was paid; the fix sets the expense's method and account to it (the same call as R7).
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      const accountId = (str(args.field) === 'paymentAccountId' ? str(args.value) : str(args.paymentAccountId)) ?? '';
+      return done(side, [side], { key: 'R20', vars: { accountId } }, { type: 'apply', labelKey: 'act.R20', vars: { accountId } });
+    }
+    case 'R21':
+      return done(null, [], { key: 'R21' }, { type: 'cheque', labelKey: 'act.R21' });
     case 'R14': {
       // MUT-1662: an owed item written off while its tax invoice stands: the finding carries what the row draws.
       const id = str(args.receivableId) ?? '';
@@ -306,7 +326,7 @@ export function summaryOf(findings: readonly BooksCheckFinding[]): Summary {
 
 /** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R8, R2+R5, R3, R4, R7). */
 export function kindCountsOf(byRule: Record<BooksCheckRule, number>): Record<Kind, number> {
-  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, detail: 0 };
+  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, detail: 0 };
   for (const rule of Object.keys(byRule) as BooksCheckRule[]) counts[KIND_OF_RULE[rule]] += byRule[rule];
   return counts;
 }
