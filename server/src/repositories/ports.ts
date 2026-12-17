@@ -29,6 +29,7 @@ import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.js';
+import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '../issuing/document-switches.js';
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -7274,7 +7275,7 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
  * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
  * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
  */
-export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'] as const;
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
@@ -7288,7 +7289,7 @@ export interface ReceiptKindRow {
 /** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill or a credit note (MUT-1799). */
 export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
   if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
-  return kind === 'BILL' || kind === 'CREDIT_NOTE' ? 2 : 1;
+  return kind === 'BILL' || kind === 'CREDIT_NOTE' || kind === 'DELIVERY_NOTE' || kind === 'ORDER' ? 2 : 1;
 }
 
 /** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
@@ -8269,6 +8270,8 @@ export interface IssuedDocumentLineRecord {
   vatMinor: bigint;
   /** MUT-667 (ADR-544): the line's net in the base currency on a foreign-currency document; null (or absent) otherwise. */
   netBaseMinor?: bigint | null;
+  /** MUT-2143 (ADR-639): a delivery-note line's unit of measure as typed; null (or absent) on every other line. */
+  unit?: string | null;
 }
 
 export interface IssuedPaymentDetails {
@@ -8408,6 +8411,8 @@ export interface IssuedDocumentRecord {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
+  exitTime?: string | null;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8489,6 +8494,8 @@ export interface IssueDocumentInput {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): a quote's valid-until date (the route defaults it); absent or null on every other type. */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
+  exitTime?: string | null;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
@@ -8880,6 +8887,14 @@ export interface IssuingRepository {
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
   offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-2143 (ADR-639): the person's own on/off per switchable document type; null when the profile has no issuer details. */
+  documentTypeSwitches(organizationId: string): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143: the person's changes (true or false: their choice; null: back to what is learned), applied under the row's lock. Null when the profile has no issuer details. */
+  setDocumentTypeSwitches(organizationId: string, changes: Partial<Record<SwitchableDocType, boolean | null>>, at: Date): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143 (pick C): what the business's own records say about the document types it needs (one cheap read). */
+  learnedSignals(organizationId: string): Promise<LearnedSignals>;
+  /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */
+  cancellationsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, IssuedDocumentCancellationRecord>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -9705,6 +9720,13 @@ export interface BillCursor {
   id: string;
 }
 
+export type FileOntoBillResult =
+  | { kind: 'filed'; receipt: ExpenseReceiptRecord }
+  | { kind: 'not_found' }
+  | { kind: 'already_filed' }
+  | { kind: 'not_ready' }
+  | { kind: 'bill_not_found' }
+  | { kind: 'too_many_receipts' };
 export type CreateBillResult = { kind: 'created'; bill: BillRecord } | { kind: 'receipt_not_found' } | { kind: 'receipt_not_ready' } | { kind: 'receipt_already_filed' };
 
 export type UpdateBillResult = { kind: 'updated'; bill: BillRecord } | { kind: 'stale'; bill: BillRecord } | { kind: 'has_payments'; bill: BillRecord } | { kind: 'not_found' };
@@ -9838,6 +9860,13 @@ export interface BillRepository {
   softDelete(organizationId: string, id: string, at: Date, audit: AuditEventInput[]): Promise<DeleteBillResult>;
   /** The live receipts filed to the bill. */
   receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
+  /**
+   * MUT-2177 (ADR-643): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
+   * locks. The bill's money is untouched. At most `maxReceipts` READY files on a bill.
+   */
+  fileReceipt(organizationId: string, billId: string, receiptId: string, maxReceipts: number): Promise<FileOntoBillResult>;
+  /** MUT-2177: unlink a paper: the receipt filed on this bill goes back to To review (the same file, the same row). */
+  unfileReceipt(organizationId: string, billId: string, receiptId: string): Promise<{ kind: 'unfiled'; receipt: ExpenseReceiptRecord } | { kind: 'not_found' }>;
   /** The live receipt ids filed to each of these bills, in one read (a list page); a bill with none is absent. */
   receiptIdsOf(organizationId: string, billIds: readonly string[]): Promise<Map<string, string[]>>;
   /** Every allocation on the bill with its payment, newest payment first (POSTED and REVERSED). */

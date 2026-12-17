@@ -1,5 +1,5 @@
 import type { PaymentMethod } from '../../../repositories/ports.js';
-import type { DealerType, StatutoryDocType } from '../../../issuing/types.js';
+import { isNoMoneyDocType, type DealerType, type StatutoryDocType } from '../../../issuing/types.js';
 import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import {
   BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, customerKeyOf, expenseAccount, incomeAccount,
@@ -138,8 +138,9 @@ const clip = (text: string) => [...text].slice(0, DETAILS_WIDTH).join('');
 const nonZero = (lines: JournalLine[]) => lines.filter((l) => l.minor !== 0n);
 
 function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: Map<string, BookAccount>, customers: Set<string>): JournalEntry | null {
-  // MUT-1975: a quote is never in the books (the source never pages one; this keeps the rule here too).
-  if (doc.docType === 'QUOTE') return null;
+  // MUT-1975: a quote is never in the books (the source never pages one; this keeps the rule here too). MUT-2143: nor a
+  // delivery note (goods handed over: the tax invoice that follows is the entry).
+  if (isNoMoneyDocType(doc.docType)) return null;
   const customer = customerKeyOf(doc.customerId);
   const buckets = incomeBuckets(doc);
   const incomeLines = (side: Side): JournalLine[] =>
@@ -175,7 +176,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
   const entry = (): JournalEntry => ({
     date: doc.documentDate,
     enteredAt: doc.issuedAt,
-    label: LABELS[doc.docType as StatutoryDocType],
+    label: LABELS[doc.docType as Exclude<StatutoryDocType, 'DELIVERY_NOTE'>],
     ref: { number: String(doc.number), type },
     base: base ? { number: String(base.number), type: statutoryCode(base.docType as StatutoryDocType) } : null,
     details: clip(typeof doc.customer.name === 'string' ? doc.customer.name : ''),

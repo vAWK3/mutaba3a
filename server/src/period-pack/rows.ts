@@ -1,4 +1,4 @@
-import { isStatutoryDocType } from '../issuing/types.js';
+import { isNoMoneyDocType, isStatutoryDocType } from '../issuing/types.js';
 import { approvalOf } from '../expenses/approval.js';
 import { spendCreditsBetween } from '../summaries/spend-credits.js';
 import { displayCategoryNames } from '../expenses/presets.js';
@@ -154,7 +154,7 @@ export function issuedBoundsOf(range: PeriodRange): { from: string; to: string }
 export async function collectIssued(store: LedgerStore, organizationId: string, range: PeriodRange, asOf: Date, lang: Lang): Promise<IssuedLine[]> {
   const { from, to } = issuedBoundsOf(range);
   // MUT-1975 (ADR-627): a quote is no accounting document; the period pack holds none.
-  const documents = (await store.issuing.inRange(organizationId, from, to)).filter((d) => d.issuedAt.getTime() <= asOf.getTime() && isStatutoryDocType(d.docType));
+  const documents = (await store.issuing.inRange(organizationId, from, to)).filter((d) => d.issuedAt.getTime() <= asOf.getTime() && isStatutoryDocType(d.docType) && !isNoMoneyDocType(d.docType));
   return documents.map((document) => {
     const title = DOC_TYPE_TITLES[lang][document.docType];
     const number = documentNumberLabel(document.docType, document.number);

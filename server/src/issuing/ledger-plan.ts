@@ -16,6 +16,7 @@ import type { VatTreatment } from '../vat.js';
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
  *    still owed into what was paid (the paid part, `creditNoteRefusal`); the stores release it (credit-split.ts)
  *  - quote (MUT-1975): nothing
+ *  - delivery note (MUT-2143, ADR-639): nothing (goods handed over, no money; its prices, if any, count nowhere)
  *  - 300 payment request (MUT-662): nothing from an Owed (it is linked, never takes it over); an ordinary Owed when
  *    issued with no entry. A 320 or 400 that applies a payment request posts only a Received paying its Owed.
  */
@@ -107,6 +108,9 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
       return { receivable: null, payments: received(input.appliesToDocumentId ? 'applies' : null), credit: null };
     case 'QUOTE':
       // MUT-1975 (ADR-627): a quote is an offer: it posts no Owed and no Received. Its conversions post their own plans.
+      return { receivable: null, payments: [], credit: null };
+    case 'DELIVERY_NOTE':
+      // MUT-2143 (ADR-639): goods handed over: no Owed, no Received. The tax invoice that follows posts the money.
       return { receivable: null, payments: [], credit: null };
     case 'CREDIT_NOTE':
       return {

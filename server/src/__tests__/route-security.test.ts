@@ -174,12 +174,18 @@ const BILL_OPERATIONS = [
   'GET /v1/bills/{billId}',
   'PATCH /v1/bills/{billId}',
   'DELETE /v1/bills/{billId}',
+  // MUT-2177: papers linked to a bill.
+  'GET /v1/bills/{billId}/link-matches',
+  'POST /v1/bills/{billId}/papers',
+  'DELETE /v1/bills/{billId}/papers/{receiptId}',
   'GET /v1/bill-payments',
   'POST /v1/bill-payments',
   'GET /v1/bill-payments/{billPaymentId}',
   'POST /v1/bill-payments/{billPaymentId}/reverse',
   // MUT-1468: an expense that was not paid yet made a bill (bills:write).
   'POST /v1/expenses/{expenseId}/make-bill',
+  // MUT-2177: the Matches group of the paper link picker.
+  'GET /v1/expenses/{expenseId}/link-matches',
   'GET /v1/summaries/payables',
   // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
   'GET /v1/summaries/vat',
@@ -257,6 +263,7 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issued-documents/{documentId}/notes',
   'POST /v1/issued-documents/{documentId}/notes',
   'PATCH /v1/issued-documents/{documentId}/notes/{noteId}',
+  'PATCH /v1/issuing/settings',
   'DELETE /v1/issued-documents/{documentId}/notes/{noteId}',
   'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore',
   // MUT-640: the PDF.

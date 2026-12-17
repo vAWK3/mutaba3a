@@ -5,7 +5,7 @@
 --    earlier documents covered (settlement.ts). Its due date is the Owed's.
 -- The view only; the parity test compares it with `deriveStates`.
 --
--- Rollback: CREATE OR REPLACE the view from 20261217210000_mut2167_receipt_tax_invoice_state (only while no such 305
+-- Rollback: CREATE OR REPLACE the view from 20261217220100_mut2143_delivery_notes (only while no such 305
 -- exists).
 
 CREATE OR REPLACE VIEW "issued_document_states" AS
@@ -82,7 +82,7 @@ CROSS JOIN LATERAL (
 -- settlementOf: settledMinor.
 CROSS JOIN LATERAL (
   SELECT CASE
-    WHEN d."docType" IN ('CREDIT_NOTE', 'QUOTE') THEN NULL
+    WHEN d."docType" IN ('CREDIT_NOTE', 'QUOTE', 'DELIVERY_NOTE') THEN NULL
     WHEN d."docType" = 'PAYMENT_REQUEST' THEN LEAST(pr."covered", d."grossMinor")
     WHEN d."docType" = 'RECEIPT' THEN d."grossMinor"
     WHEN cn."credited" >= d."grossMinor" THEN d."grossMinor"
@@ -95,7 +95,7 @@ CROSS JOIN LATERAL (
 -- settlementOf: settlement.
 CROSS JOIN LATERAL (
   SELECT CASE
-    WHEN d."docType" IN ('CREDIT_NOTE', 'QUOTE') THEN NULL
+    WHEN d."docType" IN ('CREDIT_NOTE', 'QUOTE', 'DELIVERY_NOTE') THEN NULL
     WHEN d."docType" = 'PAYMENT_REQUEST' THEN CASE
       WHEN x."id" IS NOT NULL THEN 'CANCELLED'
       WHEN pr."covered" >= d."grossMinor" THEN 'PAID'

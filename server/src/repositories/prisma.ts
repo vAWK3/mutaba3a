@@ -423,7 +423,8 @@ import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilte
 import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { NO_SIGNALS, parseSwitches, withSwitches } from '../issuing/document-switches.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { withReadRetry } from './prisma-read-retry.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
@@ -2374,6 +2375,31 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.issuerDetails.findMany({ where: { organizationId: { in: [...organizationIds] }, offerSendAfterIssue: true }, select: { organizationId: true } });
       return new Set(rows.map((row) => row.organizationId));
     },
+    // MUT-2143 (ADR-639): the document-type switches live on the issuer details row, written alone (never through putIssuer).
+    documentTypeSwitches: async (organizationId) => {
+      const row = await this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { documentTypeSwitches: true } });
+      return row ? parseSwitches(row.documentTypeSwitches) : null;
+    },
+    setDocumentTypeSwitches: async (organizationId, changes, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<Array<{ documentTypeSwitches: unknown }>>`SELECT "documentTypeSwitches" FROM "issuer_details" WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (!row) return null;
+        const next = withSwitches(parseSwitches(row.documentTypeSwitches), changes);
+        await tx.issuerDetails.update({ where: { organizationId }, data: { documentTypeSwitches: next as Prisma.InputJsonObject, updatedAt: at } });
+        return next;
+      }),
+    learnedSignals: async (organizationId) => {
+      const [row] = await this.prisma.$queryRaw<Array<{ documents: number; goodsLines: boolean; deliveryNotes: boolean }>>`
+        SELECT (SELECT COUNT(*)::int FROM "issued_documents" WHERE "organizationId" = ${organizationId}::uuid) AS "documents",
+          EXISTS (SELECT 1 FROM "issued_document_lines" WHERE "organizationId" = ${organizationId}::uuid AND "kind" = 'GOODS') AS "goodsLines",
+          EXISTS (SELECT 1 FROM "issued_documents" WHERE "organizationId" = ${organizationId}::uuid AND "docType" = 'DELIVERY_NOTE') AS "deliveryNotes"`;
+      return row ?? NO_SIGNALS;
+    },
+    cancellationsOf: async (organizationId, documentIds) => {
+      if (documentIds.length === 0) return new Map();
+      const rows = await this.prisma.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: [...documentIds] } } });
+      return new Map(rows.map((r) => [r.documentId, r]));
+    },
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -2787,7 +2813,7 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.issuedDocumentOriginal.createMany({ data: [{ documentId, organizationId, copyIndex: pdf.copyIndex, bytes: Buffer.from(pdf.bytes), sha256: pdf.sha256, createdAt: at }], skipDuplicates: true });
       return this.issuing.getOriginalPdf(organizationId, documentId);
     },
-    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, docType: { not: 'QUOTE' }, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
+    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, docType: { notIn: [...NO_MONEY_DOC_TYPES] }, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
     inRange: async (organizationId, from, to) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, documentDate: { gte: from, lte: to } },
@@ -2822,7 +2848,8 @@ export class PrismaLedgerStore implements LedgerStore {
         if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: replay, created: false } : { kind: 'not_found' };
         const d = await tx.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, receivableId: true, grossMinor: true, documentDate: true, validUntil: true } });
         if (!d) return { kind: 'not_found' };
-        if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return { kind: 'not_a_payment_request' };
+        // MUT-2143 (ADR-639): a delivery note is cancelled the same way (no money, nothing refers to it yet).
+        if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE' && d.docType !== 'DELIVERY_NOTE') return { kind: 'not_a_payment_request' };
         // R4: the request's Owed first, the order a 320 applying it takes. (FOR UPDATE on the document itself is refused
         // by its insert-only trigger's spirit; the Owed is the shared lock.) MUT-1975: a quote has no Owed; its own row is
         // the lock a conversion takes too (the triggers fire on UPDATE and DELETE only, so FOR UPDATE is allowed).
@@ -2833,7 +2860,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (d.docType === 'QUOTE') {
           const rows = (await quoteRowsOf(tx, organizationId, [documentId])).get(documentId);
           if (quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, rows?.conversions ?? [], null, d.documentDate).status === 'CONVERTED') return { kind: 'quote_converted' };
-        } else if (blocksCancel(await referringDocumentsOf(tx, organizationId, [documentId]).then((m) => m.get(documentId) ?? []))) return { kind: 'has_documents' };
+        } else if (d.docType === 'PAYMENT_REQUEST' && blocksCancel(await referringDocumentsOf(tx, organizationId, [documentId]).then((m) => m.get(documentId) ?? []))) return { kind: 'has_documents' };
         const counter = await tx.$queryRaw<Array<{ taken: number }>>`
           INSERT INTO "issued_cancellation_counters" ("organizationId", "next") VALUES (${organizationId}::uuid, 2)
           ON CONFLICT ("organizationId") DO UPDATE SET "next" = "issued_cancellation_counters"."next" + 1
@@ -5752,6 +5779,23 @@ export class PrismaLedgerStore implements LedgerStore {
         return { kind: 'deleted' as const, bill: deleted, changed: true };
       }, RECEIPT_TX_OPTIONS),
     receipts: async (organizationId, billId) => (await this.prisma.expenseReceipt.findMany({ where: { organizationId, billId, deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseReceipt),
+    fileReceipt: (organizationId, billId, receiptId, maxReceipts) =>
+      this.prisma.$transaction(async (tx) => {
+        const refused = await lockToReviewReceipt(tx, organizationId, receiptId);
+        if (refused) return refused;
+        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${RECEIPT_LOCK_TIMEOUT}'`);
+        const [bill] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "bills" WHERE "id" = ${billId}::uuid AND "organizationId" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+        if (!bill || bill.deletedAt) return { kind: 'bill_not_found' as const };
+        if ((await tx.expenseReceipt.count({ where: { organizationId, billId, status: 'READY', deletedAt: null } })) >= maxReceipts) return { kind: 'too_many_receipts' as const };
+        const receipt = await markReceiptFiled(tx, organizationId, receiptId, { billId });
+        return { kind: 'filed' as const, receipt };
+      }, RECEIPT_TX_OPTIONS),
+    unfileReceipt: (organizationId, billId, receiptId) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.expenseReceipt.updateMany({ where: { id: receiptId, organizationId, billId, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        if (count !== 1) return { kind: 'not_found' as const };
+        return { kind: 'unfiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })) };
+      }, RECEIPT_TX_OPTIONS),
     receiptIdsOf: async (organizationId, billIds) => {
       const ids = new Map<string, string[]>();
       if (billIds.length === 0) return ids;
@@ -9002,7 +9046,7 @@ async function suggestionFilledUnderLock(tx: Tx, receiptId: string, incoming: Re
 }
 
 /** MUT-255/389: the last step, under `lockToReviewReceipt`'s lock: FILED on `expenseId`, with whatever else `data` sets. */
-async function markReceiptFiled(tx: Tx, organizationId: string, receiptId: string, data: { expenseId: string } & Prisma.ExpenseReceiptUncheckedUpdateManyInput): Promise<ExpenseReceiptRecord> {
+async function markReceiptFiled(tx: Tx, organizationId: string, receiptId: string, data: Prisma.ExpenseReceiptUncheckedUpdateManyInput): Promise<ExpenseReceiptRecord> {
   const { count } = await tx.expenseReceipt.updateMany({
     where: { id: receiptId, organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
     data: { ...data, filingStatus: 'FILED', version: { increment: 1 } },
@@ -10201,7 +10245,7 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: Issu
     // MUT-667: the rates leave as canonical 8-decimal strings, never Decimal objects.
     fxRate: row.fxRate === null ? null : row.fxRate.toFixed(8),
     fxRateProposed: row.fxRateProposed === null ? null : row.fxRateProposed.toFixed(8),
-    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor })),
+    lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor, unit: l.unit })),
   };
 }
 
@@ -10840,6 +10884,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       dueDate: input.dueDate,
       // MUT-1975: a quote's valid-until date (the CHECK keeps it on quotes only).
       validUntil: input.validUntil ?? null,
+      // MUT-2143: a delivery note's exit time (the CHECK keeps it on delivery notes only).
+      exitTime: input.exitTime ?? null,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },
@@ -10858,6 +10904,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     vatRateBasisPoints: l.vatRateBasisPoints,
     vatMinor: l.vatMinor,
     netBaseMinor: lineBaseOf(composed, i),
+    unit: l.unit ?? null,
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
   // MUT-924 (ADR-552): a granted clearance is a row of its own, in the document's transaction (a refused issue leaves none).

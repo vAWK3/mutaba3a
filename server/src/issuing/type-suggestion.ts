@@ -29,9 +29,13 @@ export function preferenceType(preference: DocumentsPreference | null, rule: Pic
   return type !== null && rule.issues.includes(type) ? type : null;
 }
 
-/** The newest row whose type the dealer may issue (a credit note never opens a document; a quote only while quotes are on). */
-function lastOpening(rows: readonly { docType: IssuedDocType }[] | null, rule: TypeRule, quotesOn: boolean): IssuedDocType | null {
-  const allowed = (type: IssuedDocType) => type !== 'CREDIT_NOTE' && (quotesOn || type !== 'QUOTE') && rule.issues.includes(type);
+/**
+ * The newest row whose type the dealer may issue (a credit note never opens a document; a quote only while quotes are on).
+ * MUT-2143 (ADR-639, pick C): a delivery note only while it is on for the business, and only from the client's own rows
+ * (it is preselected per client; the business's last note says nothing about a new client).
+ */
+function lastOpening(rows: readonly { docType: IssuedDocType }[] | null, rule: TypeRule, quotesOn: boolean, deliveryNotesOn: boolean): IssuedDocType | null {
+  const allowed = (type: IssuedDocType) => type !== 'CREDIT_NOTE' && (quotesOn || type !== 'QUOTE') && (deliveryNotesOn || type !== 'DELIVERY_NOTE') && rule.issues.includes(type);
   return rows?.find((r) => allowed(r.docType))?.docType ?? null;
 }
 
@@ -46,12 +50,14 @@ export function suggestType(input: {
   profilePreference?: DocumentsPreference | null;
   rule: TypeRule;
   quotesOn: boolean;
+  /** MUT-2143: DELIVERY_NOTES is on and the business has the type on (switch or learned). */
+  deliveryNotesOn?: boolean;
 }): { docType: IssuedDocType; source: TypeSource } {
   const preferred = preferenceType(input.preference, input.rule);
   if (preferred) return { docType: preferred, source: 'PREFERENCE' };
-  const toClient = lastOpening(input.customerRows, input.rule, input.quotesOn);
+  const toClient = lastOpening(input.customerRows, input.rule, input.quotesOn, input.deliveryNotesOn === true);
   if (toClient) return { docType: toClient, source: 'LAST_TO_CLIENT' };
-  const byBusiness = lastOpening(input.businessRows, input.rule, input.quotesOn);
+  const byBusiness = lastOpening(input.businessRows, input.rule, input.quotesOn, false);
   if (byBusiness) return { docType: byBusiness, source: 'LAST_BY_BUSINESS' };
   const profile = preferenceType(input.profilePreference ?? null, input.rule);
   if (profile) return { docType: profile, source: 'PROFILE_PREFERENCE' };

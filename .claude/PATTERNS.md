@@ -1,3 +1,6 @@
+## A paper is a file with a kind, linked once on the record it belongs to (MUT-2177, ADR-643)
+Papers from outside MTB3A (delivery note, order, other) reuse the record that already holds a file (`ExpenseReceipt` on an expense or a bill; `Attachment` on an issued document) and never a link table. Their kinds sit in `NON_PROOF_KINDS`, so they carry no money. A list that shows them (`linked[]`) is derived by a pure builder over existing joins (`server/src/linked/linked-papers.ts`), bounded at 50, and a picker's "Matches" are only an ordering from the one matcher (`server/src/matching/document-match.ts`).
+
 # PATTERNS.md — Code Patterns & Conventions
 
 > **Purpose**: Document established patterns to ensure consistency.
@@ -3209,6 +3212,12 @@ A feature that wants Books check findings at the moment something is filed start
 A surface that starts a document calls `useIssueStart().start({from, customerId?, docType?})`, never builds the drawer's keys or fires `issue_document_started` itself. The drawer owns the type: preset > tapped chip > server suggestion > pack default, with the suggestion asked again on each client change until a chip is tapped. Types come from the rules' `issues`, never a list of ours.
 ## A legal flow is pack data, derived on the server (MUT-2152, ADR-637)
 What a document leads to (its next legal step) is a row of the jurisdiction pack's flow map (`DealerRule.nextSteps`), checked by the pack contract, and turned into each document's `nextSteps` by one pure function (`issuing/document-flow.ts`). Clients never decide a step: they open the issue form from the Step's fields. Money already recorded is a step only through `documentsDue`, never a second rule. A new document kind (delivery notes, MUT-2143) adds rows, not code paths.
+
+## A document type with no money goes through `isNoMoneyDocType` (MUT-2143, ADR-639)
+A reader of money (Owed, Received, settlement, VAT, income, metering, the period pack, the journal) skips `isNoMoneyDocType(docType)` (`issuing/types.ts`: a quote, a delivery note), never `docType !== 'QUOTE'`. A statutory output that must still list such a type (the uniform file lists a delivery note as 200) reads it through one funnel that zeroes its amounts (`withoutAmounts` in `uniform-file/export.ts`), so no writer can leak a price.
+
+## Which document types a business may issue: switches learned, the person wins (MUT-2143, ADR-639)
+A type that a business may turn on or off is a `SWITCHABLE_DOC_TYPES` entry with a reading of the business's own records (`issuing/document-switches.ts`); `documentTypeSettings(switches, signals)` answers `{enabled, source, offer}` and is the only place that decides. The person's choice is a key in `issuer_details.documentTypeSwitches` (JSON, no migration for a new type) and wins for good; null returns to the reading. Clients render `offer` (CHIP, MORE, HIDDEN) from the rules and never guess; the issue route refuses a type that is off.
 
 
 ## A tax document after the money: link, post nothing (MUT-2167, ADR-642)
