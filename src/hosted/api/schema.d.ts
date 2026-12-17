@@ -22198,6 +22198,92 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/expenses/{expenseId}/link-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To-review files that probably belong to this expense (MUT-2177)
+         * @description READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person's tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ranked files */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LinkMatches"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/expenses/{expenseId}/move-preview": {
         parameters: {
             query?: never;
@@ -40090,6 +40176,296 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/bills/{billId}/link-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To-review files that probably belong to this bill (MUT-2177)
+         * @description The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ranked files */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LinkMatches"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bills/{billId}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a paper to a bill: file a To-review receipt on it (MUT-2177)
+         * @description A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past 10 files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.467.0-mut2177.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkPaperRequest"];
+                };
+            };
+            responses: {
+                /** @description Linked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaperLinked"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bills/{billId}/papers/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a paper from a bill: the file goes back to To review (MUT-2177)
+         * @description The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.467.0-mut2177.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billId: string;
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unlinked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaperLinked"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/bill-payments": {
@@ -68107,7 +68483,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string|null} */
-            kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER" | "OTHER" | null;
             /** @description The vendor the person approved, else the one the reader suggested. */
             party: string | null;
             /** Format: date */
@@ -70055,7 +70431,7 @@ export interface components {
                 /** Format: uuid */
                 receiptId: string;
                 /** @enum {string|null} */
-                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER" | "OTHER" | null;
             }[];
             /** @description Needs receipt's rule: a document proves the payment unless it is a bill (חשבונית עסקה), a credit note or a tax invoice on its own. */
             proof: boolean;
@@ -70327,7 +70703,7 @@ export interface components {
          * @description MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign.
          * @enum {string|null}
          */
-        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER" | "OTHER" | null;
         NeedsInvoiceItem: {
             /** Format: uuid */
             id: string;
@@ -72100,6 +72476,8 @@ export interface components {
             } | null;
         };
         ExpenseDetail: components["schemas"]["Expense"] & {
+            /** @description MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177. */
+            linked?: components["schemas"]["LinkedItem"][];
             receipts: components["schemas"]["ExpenseReceipt"][];
             /** @description MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800. */
             credits?: {
@@ -72115,6 +72493,32 @@ export interface components {
                 /** Format: uuid */
                 receiptId: string | null;
             }[];
+        };
+        /** @description MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. Since 1.467.0-mut2177. */
+        LinkedItem: {
+            /**
+             * @description BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it.
+             * @enum {string}
+             */
+            source: "BILL_FILE" | "PAYMENT_RECEIPT" | "CREDIT" | "PAPER";
+            /**
+             * Format: uuid
+             * @description The file this row opens (GET /v1/receipts/{id}); null only for a credit with no file.
+             */
+            receiptId: string | null;
+            /** Format: uuid */
+            creditId: string | null;
+            /** Format: uuid */
+            billPaymentId: string | null;
+            kind: components["schemas"]["ReceiptDocumentKind"];
+            /** @description The number the document prints, when read. */
+            number: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string | null;
+            /** @enum {string|null} */
+            fileType: "PDF" | "IMAGE" | null;
+            /** @description The applied amount, on a CREDIT row only: a paper never carries money. */
+            amount: string | null;
         };
         ExpenseReceipt: {
             /** Format: uuid */
@@ -72270,7 +72674,7 @@ export interface components {
             /** @description MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing. */
             documentKind?: {
                 /** @enum {string} */
-                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE";
+                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER";
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
@@ -72314,6 +72718,15 @@ export interface components {
          * @enum {string|null}
          */
         ReceiptReading: "pending" | "done" | "failed" | null;
+        LinkMatches: {
+            items: components["schemas"]["LinkMatch"][];
+        };
+        /** @description MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. Since 1.467.0-mut2177. */
+        LinkMatch: {
+            receipt: components["schemas"]["ExpenseReceipt"];
+            /** @enum {string} */
+            matchedBy: "number" | "party_amount" | "recent";
+        };
         CreateExpenseRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. */
             occurredOn: string;
@@ -77115,7 +77528,7 @@ export interface components {
                 /** Format: uuid */
                 receiptId: string;
                 /** @enum {string|null} */
-                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+                kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER" | "OTHER" | null;
             }[];
             /** @description A tax invoice or tax invoice/receipt is filed to it. */
             vatDeductible: boolean;
@@ -77159,6 +77572,8 @@ export interface components {
             receiptId?: string;
         };
         BillDetail: components["schemas"]["Bill"] & {
+            /** @description MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177. */
+            linked?: components["schemas"]["LinkedItem"][];
             /** @description Newest paid first, POSTED and REVERSED */
             payments: components["schemas"]["BillPaymentOnBill"][];
             receipts: components["schemas"]["ExpenseReceipt"][];
@@ -77206,6 +77621,17 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
+        };
+        PaperLinked: {
+            receipt: components["schemas"]["ExpenseReceipt"];
+            linked: components["schemas"]["LinkedItem"][];
+        };
+        LinkPaperRequest: {
+            /**
+             * Format: uuid
+             * @description A READY To-review receipt of this profile.
+             */
+            receiptId: string;
         };
         UpdateBillRequest: {
             /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */

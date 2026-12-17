@@ -114,7 +114,8 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
     // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move, MUT-307 the decision; MUT-1448 Needs receipt and its No receipt mark, mounted whatever BANK_STATEMENTS says; MUT-1468 make-bill; MUT-1472 a vendor's last payment. MUT-1651 the Without receipt read and Needs receipt's month waive and unwaive, and the rest of the document-first pages (26 operations).
     // MUT-574 added POST /v1/expenses/{expenseId}/allocation-check (checks a received allocation number with the Tax Authority).
     // MUT-1795 added the VAT at risk read and its Later mark and undo.
-    expect(ops).toHaveLength(30);
+    // MUT-2177 added GET /v1/expenses/{expenseId}/link-matches.
+    expect(ops).toHaveLength(31);
     // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
     const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
     for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {

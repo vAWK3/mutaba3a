@@ -6518,6 +6518,23 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.organizationId === organizationId && r.billId === billId && !r.deletedAt)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
         .map((r) => ({ ...r })),
+    fileReceipt: async (organizationId, billId, receiptId, maxReceipts) => {
+      const r = this.expReceipts.get(receiptId);
+      const refused = toReviewRefusal(r, organizationId);
+      if (refused || !r) return refused ?? { kind: 'not_found' as const };
+      const bill = this.billMap.get(billId);
+      if (!bill || bill.organizationId !== organizationId || bill.deletedAt) return { kind: 'bill_not_found' as const };
+      const held = [...this.expReceipts.values()].filter((o) => o.organizationId === organizationId && o.billId === billId && o.status === 'READY' && !o.deletedAt).length;
+      if (held >= maxReceipts) return { kind: 'too_many_receipts' as const };
+      Object.assign(r, { billId, filingStatus: 'FILED', version: r.version + 1 });
+      return { kind: 'filed' as const, receipt: { ...r } };
+    },
+    unfileReceipt: async (organizationId, billId, receiptId) => {
+      const r = this.expReceipts.get(receiptId);
+      if (!r || r.organizationId !== organizationId || r.billId !== billId || r.deletedAt) return { kind: 'not_found' as const };
+      Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+      return { kind: 'unfiled' as const, receipt: { ...r } };
+    },
     receiptIdsOf: async (organizationId, billIds) => {
       const wanted = new Set(billIds);
       const ids = new Map<string, string[]>();

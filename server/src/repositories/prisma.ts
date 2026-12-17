@@ -5752,6 +5752,23 @@ export class PrismaLedgerStore implements LedgerStore {
         return { kind: 'deleted' as const, bill: deleted, changed: true };
       }, RECEIPT_TX_OPTIONS),
     receipts: async (organizationId, billId) => (await this.prisma.expenseReceipt.findMany({ where: { organizationId, billId, deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseReceipt),
+    fileReceipt: (organizationId, billId, receiptId, maxReceipts) =>
+      this.prisma.$transaction(async (tx) => {
+        const refused = await lockToReviewReceipt(tx, organizationId, receiptId);
+        if (refused) return refused;
+        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${RECEIPT_LOCK_TIMEOUT}'`);
+        const [bill] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "bills" WHERE "id" = ${billId}::uuid AND "organizationId" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+        if (!bill || bill.deletedAt) return { kind: 'bill_not_found' as const };
+        if ((await tx.expenseReceipt.count({ where: { organizationId, billId, status: 'READY', deletedAt: null } })) >= maxReceipts) return { kind: 'too_many_receipts' as const };
+        const receipt = await markReceiptFiled(tx, organizationId, receiptId, { billId });
+        return { kind: 'filed' as const, receipt };
+      }, RECEIPT_TX_OPTIONS),
+    unfileReceipt: (organizationId, billId, receiptId) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.expenseReceipt.updateMany({ where: { id: receiptId, organizationId, billId, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        if (count !== 1) return { kind: 'not_found' as const };
+        return { kind: 'unfiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })) };
+      }, RECEIPT_TX_OPTIONS),
     receiptIdsOf: async (organizationId, billIds) => {
       const ids = new Map<string, string[]>();
       if (billIds.length === 0) return ids;
@@ -9002,7 +9019,7 @@ async function suggestionFilledUnderLock(tx: Tx, receiptId: string, incoming: Re
 }
 
 /** MUT-255/389: the last step, under `lockToReviewReceipt`'s lock: FILED on `expenseId`, with whatever else `data` sets. */
-async function markReceiptFiled(tx: Tx, organizationId: string, receiptId: string, data: { expenseId: string } & Prisma.ExpenseReceiptUncheckedUpdateManyInput): Promise<ExpenseReceiptRecord> {
+async function markReceiptFiled(tx: Tx, organizationId: string, receiptId: string, data: Prisma.ExpenseReceiptUncheckedUpdateManyInput): Promise<ExpenseReceiptRecord> {
   const { count } = await tx.expenseReceipt.updateMany({
     where: { id: receiptId, organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
     data: { ...data, filingStatus: 'FILED', version: { increment: 1 } },

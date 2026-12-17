@@ -7274,7 +7274,7 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
  * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
  * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
  */
-export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'] as const;
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
@@ -7288,7 +7288,7 @@ export interface ReceiptKindRow {
 /** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill or a credit note (MUT-1799). */
 export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
   if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
-  return kind === 'BILL' || kind === 'CREDIT_NOTE' ? 2 : 1;
+  return kind === 'BILL' || kind === 'CREDIT_NOTE' || kind === 'DELIVERY_NOTE' || kind === 'ORDER' ? 2 : 1;
 }
 
 /** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
@@ -9705,6 +9705,13 @@ export interface BillCursor {
   id: string;
 }
 
+export type FileOntoBillResult =
+  | { kind: 'filed'; receipt: ExpenseReceiptRecord }
+  | { kind: 'not_found' }
+  | { kind: 'already_filed' }
+  | { kind: 'not_ready' }
+  | { kind: 'bill_not_found' }
+  | { kind: 'too_many_receipts' };
 export type CreateBillResult = { kind: 'created'; bill: BillRecord } | { kind: 'receipt_not_found' } | { kind: 'receipt_not_ready' } | { kind: 'receipt_already_filed' };
 
 export type UpdateBillResult = { kind: 'updated'; bill: BillRecord } | { kind: 'stale'; bill: BillRecord } | { kind: 'has_payments'; bill: BillRecord } | { kind: 'not_found' };
@@ -9838,6 +9845,13 @@ export interface BillRepository {
   softDelete(organizationId: string, id: string, at: Date, audit: AuditEventInput[]): Promise<DeleteBillResult>;
   /** The live receipts filed to the bill. */
   receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
+  /**
+   * MUT-2177 (ADR-643): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
+   * locks. The bill's money is untouched. At most `maxReceipts` READY files on a bill.
+   */
+  fileReceipt(organizationId: string, billId: string, receiptId: string, maxReceipts: number): Promise<FileOntoBillResult>;
+  /** MUT-2177: unlink a paper: the receipt filed on this bill goes back to To review (the same file, the same row). */
+  unfileReceipt(organizationId: string, billId: string, receiptId: string): Promise<{ kind: 'unfiled'; receipt: ExpenseReceiptRecord } | { kind: 'not_found' }>;
   /** The live receipt ids filed to each of these bills, in one read (a list page); a bill with none is absent. */
   receiptIdsOf(organizationId: string, billIds: readonly string[]): Promise<Map<string, string[]>>;
   /** Every allocation on the bill with its payment, newest payment first (POSTED and REVERSED). */

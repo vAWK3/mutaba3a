@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.466.0-mut2180
+  version: 1.467.0-mut2177
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5644,6 +5644,8 @@ components:
             - TAX_INVOICE_RECEIPT
             - CARD_SLIP
             - CREDIT_NOTE
+            - DELIVERY_NOTE
+            - ORDER
             - OTHER
             - null
         party:
@@ -10689,6 +10691,8 @@ components:
                   - TAX_INVOICE_RECEIPT
                   - CARD_SLIP
                   - CREDIT_NOTE
+                  - DELIVERY_NOTE
+                  - ORDER
                   - OTHER
                   - null
             required:
@@ -11316,6 +11320,8 @@ components:
         - TAX_INVOICE_RECEIPT
         - CARD_SLIP
         - CREDIT_NOTE
+        - DELIVERY_NOTE
+        - ORDER
         - OTHER
         - null
       description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign."
@@ -15901,6 +15907,12 @@ components:
         - $ref: "#/components/schemas/Expense"
         - type: object
           properties:
+            linked:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinkedItem"
+              maxItems: 50
+              description: "MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177."
             receipts:
               type: array
               items:
@@ -15941,6 +15953,64 @@ components:
               description: "MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - receipts
+    LinkedItem:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - BILL_FILE
+            - PAYMENT_RECEIPT
+            - CREDIT
+            - PAPER
+          description: "BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it."
+        receiptId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The file this row opens (GET /v1/receipts/{id}); null only for a credit with no file.
+        creditId:
+          type: string
+          nullable: true
+          format: uuid
+        billPaymentId:
+          type: string
+          nullable: true
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+        number:
+          type: string
+          nullable: true
+          description: The number the document prints, when read.
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        fileType:
+          type: string
+          nullable: true
+          enum:
+            - PDF
+            - IMAGE
+            - null
+        amount:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "The applied amount, on a CREDIT row only: a paper never carries money."
+      required:
+        - source
+        - receiptId
+        - creditId
+        - billPaymentId
+        - kind
+        - number
+        - date
+        - fileType
+        - amount
+      description: "MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. Since 1.467.0-mut2177."
     ExpenseReceipt:
       type: object
       properties:
@@ -16438,6 +16508,8 @@ components:
                 - TAX_INVOICE_RECEIPT
                 - CARD_SLIP
                 - CREDIT_NOTE
+                - DELIVERY_NOTE
+                - ORDER
             source:
               type: string
               enum:
@@ -16576,6 +16648,31 @@ components:
         - failed
         - null
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009)."
+    LinkMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkMatch"
+          maxItems: 20
+      required:
+        - items
+    LinkMatch:
+      type: object
+      properties:
+        receipt:
+          $ref: "#/components/schemas/ExpenseReceipt"
+        matchedBy:
+          type: string
+          enum:
+            - number
+            - party_amount
+            - recent
+      required:
+        - receipt
+        - matchedBy
+      description: "MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. Since 1.467.0-mut2177."
     CreateExpenseRequest:
       type: object
       properties:
@@ -28068,6 +28165,8 @@ components:
                   - TAX_INVOICE_RECEIPT
                   - CARD_SLIP
                   - CREDIT_NOTE
+                  - DELIVERY_NOTE
+                  - ORDER
                   - OTHER
                   - null
             required:
@@ -28180,6 +28279,12 @@ components:
         - $ref: "#/components/schemas/Bill"
         - type: object
           properties:
+            linked:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinkedItem"
+              maxItems: 50
+              description: "MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177."
             payments:
               type: array
               items:
@@ -28286,6 +28391,29 @@ components:
       required:
         - currency
         - amount
+    PaperLinked:
+      type: object
+      properties:
+        receipt:
+          $ref: "#/components/schemas/ExpenseReceipt"
+        linked:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedItem"
+          maxItems: 50
+      required:
+        - receipt
+        - linked
+    LinkPaperRequest:
+      type: object
+      properties:
+        receiptId:
+          type: string
+          format: uuid
+          description: A READY To-review receipt of this profile.
+      required:
+        - receiptId
+      additionalProperties: false
     UpdateBillRequest:
       type: object
       properties:
@@ -57248,6 +57376,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/link-matches:
+    get:
+      tags:
+        - Expenses
+      summary: To-review files that probably belong to this expense (MUT-2177)
+      description: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person's tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+      responses:
+        "200":
+          description: Ranked files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/expenses/{expenseId}/move-preview:
     get:
       tags:
@@ -69671,6 +69852,195 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/link-matches:
+    get:
+      tags:
+        - Bills
+      summary: To-review files that probably belong to this bill (MUT-2177)
+      description: "The \"Matches\" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      responses:
+        "200":
+          description: Ranked files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/papers:
+    post:
+      tags:
+        - Bills
+      summary: "Link a paper to a bill: file a To-review receipt on it (MUT-2177)"
+      description: "A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past 10 files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.467.0-mut2177."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkPaperRequest"
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperLinked"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/papers/{receiptId}:
+    delete:
+      tags:
+        - Bills
+      summary: "Unlink a paper from a bill: the file goes back to To review (MUT-2177)"
+      description: The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.467.0-mut2177.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+      responses:
+        "200":
+          description: Unlinked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperLinked"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

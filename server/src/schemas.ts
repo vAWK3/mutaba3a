@@ -6015,7 +6015,7 @@ export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED'])
 /** MUT-2029: one supplier document filed to an expense or a bill (a READY receipt and its kind; null = not read). */
 const SupplierDocumentSchema = z.object({
   receiptId: uuid,
-  kind: z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER']).nullable(),
+  kind: z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER']).nullable(),
 });
 
 /** MUT-2029 (epic MUT-2025): an expense's backing on a business profile, derived on read; absent on a personal profile. */
@@ -6133,7 +6133,7 @@ export const ReceiptSuggestionSchema = z
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
     referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
-    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
     paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
     cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
     paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
@@ -6151,7 +6151,7 @@ export const ReceiptReadingSchema = z.enum(['pending', 'done', 'failed']).openap
 export const ReceiptCaptureSchema = z.enum(['scanned', 'photo']).openapi('ReceiptCapture');
 
 /** MUT-1421: the kinds a scan can be (OTHER is a person's "none of these"; the reader never sets it). */
-export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER']).openapi('ReceiptDocumentKind', { description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign." });
+export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER']).openapi('ReceiptDocumentKind', { description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign." });
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
@@ -6186,7 +6186,31 @@ export const ExpenseReceiptSchema = z
   })
   .openapi('ExpenseReceipt');
 
+const LINKED_PAPERS_SINCE = 'Since 1.467.0-mut2177.';
+export const LinkedItemSchema = z
+  .object({
+    source: z.enum(['BILL_FILE', 'PAYMENT_RECEIPT', 'CREDIT', 'PAPER']).openapi({ description: 'BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it.' }),
+    receiptId: uuid.nullable().openapi({ description: 'The file this row opens (GET /v1/receipts/{id}); null only for a credit with no file.' }),
+    creditId: uuid.nullable(),
+    billPaymentId: uuid.nullable(),
+    kind: ReceiptDocumentKindSchema.nullable(),
+    number: z.string().nullable().openapi({ description: 'The number the document prints, when read.' }),
+    date: IsoDateSchema.nullable(),
+    fileType: z.enum(['PDF', 'IMAGE']).nullable(),
+    amount: AmountSchema.nullable().openapi({ description: 'The applied amount, on a CREDIT row only: a paper never carries money.' }),
+  })
+  .openapi('LinkedItem', { description: `MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. ${LINKED_PAPERS_SINCE}` });
+const linkedField = LinkedItemSchema.array().max(50).optional().openapi({ description: `MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in \`receipts\`). ${LINKED_PAPERS_SINCE}` });
+
+export const LinkPaperRequestSchema = z.object({ receiptId: uuid.openapi({ description: 'A READY To-review receipt of this profile.' }) }).strict().openapi('LinkPaperRequest');
+export const PaperLinkedSchema = z.object({ receipt: ExpenseReceiptSchema, linked: LinkedItemSchema.array().max(50) }).openapi('PaperLinked');
+export const LinkMatchSchema = z
+  .object({ receipt: ExpenseReceiptSchema, matchedBy: z.enum(['number', 'party_amount', 'recent']) })
+  .openapi('LinkMatch', { description: `MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. ${LINKED_PAPERS_SINCE}` });
+export const LinkMatchesSchema = z.object({ items: LinkMatchSchema.array().max(20) }).openapi('LinkMatches');
+
 export const ExpenseDetailSchema = ExpenseSchema.extend({
+  linked: linkedField,
   receipts: z.array(ExpenseReceiptSchema),
   credits: z.array(z.object({ id: uuid, creditId: uuid, reference: z.string().nullable(), issueDate: IsoDateSchema, amount: AmountSchema, receiptId: uuid.nullable() })).optional().openapi({ description: 'MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
 }).openapi('ExpenseDetail');
@@ -9658,6 +9682,7 @@ export const SupplierCreditIdParamSchema = z.object({ creditId: uuid });
 export const SupplierCreditApplicationParamSchema = z.object({ creditId: uuid, applicationId: uuid });
 
 export const BillDetailSchema = BillSchema.extend({
+  linked: linkedField,
   payments: z.array(BillPaymentOnBillSchema).openapi({ description: 'Newest paid first, POSTED and REVERSED' }),
   receipts: z.array(ExpenseReceiptSchema),
   credits: z.array(SupplierCreditLineSchema).optional().openapi({ description: 'MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
