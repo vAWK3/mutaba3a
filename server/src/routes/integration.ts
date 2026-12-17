@@ -258,8 +258,10 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       tags: ['Integration'],
       summary: 'Retired: Malafat’s brand-pack push (MUT-1883)',
       description:
-        'MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740.',
+        'MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call with the firm’s key (`integration:read`, which every Malafat key holds) is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740.',
       security: [{ apiKey: [] }],
+      // Any Malafat key holds integration:read (a required scope), so every caller of the old push reaches the 410.
+      middleware: [requireScope('integration:read')] as const,
       responses: {
         410: { description: 'GONE, details.reason BRAND_PACK_RETIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...errorResponses,

@@ -27,6 +27,8 @@ const ALLOWED_GETS = [
   'GET /v1/attachments',
   'GET /v1/attachments/{attachmentId}/download',
   // MUT-799 (TD-390): what a firm owes, read under the grant (bills:read; every bills write stays refused).
+  // MUT-1883: the business profile as one record (an accountant reads the issuing setup too).
+  'GET /v1/business-brand',
   'GET /v1/bill-payments',
   'GET /v1/bill-payments/{billPaymentId}',
   'GET /v1/bills',

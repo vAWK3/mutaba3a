@@ -108,12 +108,15 @@ export function businessBrandView(sources: BusinessBrandSources) {
   };
 }
 
-/** Reads every source of the view for one profile. `taxIdentities` is read only where Business details exist (a business profile). */
-export async function readBusinessBrand(store: Pick<LedgerStore, 'issuing' | 'taxIdentities' | 'businessBrand' | 'brandPacks'>, organization: Organization, oneIdentity: boolean) {
+/**
+ * Reads every source of the view for one profile. `withIdentity` false (an accountant's read-only door, which reaches
+ * Business details only through its own client route) reads the identity from the issuer copy.
+ */
+export async function readBusinessBrand(store: Pick<LedgerStore, 'issuing' | 'taxIdentities' | 'businessBrand' | 'brandPacks'>, organization: Organization, oneIdentity: boolean, withIdentity = true) {
   const [issuer, setup, identity, brand, pack] = await Promise.all([
     store.issuing.getIssuer(organization.id),
     store.issuing.getSetup(organization.id),
-    store.taxIdentities.get(organization.id),
+    withIdentity ? store.taxIdentities.get(organization.id) : null,
     store.businessBrand.get(organization.id),
     store.brandPacks.get(organization.id),
   ]);

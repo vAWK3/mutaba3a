@@ -52,7 +52,7 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       middleware: [requireScope('issuing:read')] as const,
       responses: { 200: { description: 'The business profile', content: { 'application/json': { schema: BusinessBrandSchema } } }, 404: errorResponse('Not a business profile'), 403: errorResponse('INSUFFICIENT_SCOPE') },
     }),
-    async (c) => c.json(await readBusinessBrand(store, profileOf(c), c.get('oneBusinessIdentity')), 200),
+    async (c) => c.json(await readBusinessBrand(store, profileOf(c), c.get('oneBusinessIdentity'), sessionAuth(c).access !== 'accountant'), 200),
   );
 
   app.openapi(
