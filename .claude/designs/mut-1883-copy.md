@@ -15,8 +15,8 @@ Layout B. Reused as they are: `hosted.malafat.item.{phone,email,website,logo,sig
 | tab.invoicing | Invoicing | الفوترة | הפקת מסמכים |
 | tabMissing (screen reader, dot) | Something is missing | ينقصه شيء | חסר משהו |
 | next | Next: {item} | التالي: {item} | הבא: {item} |
-| contact | Phone, email or website | الهاتف أو البريد أو الموقع | טלפון, אימייל או אתר |
-| contactHint (under the three fields) | At least one | واحد على الأقل | לפחות אחד |
+| contact | Phone or email | الهاتف أو البريد | טלפון או אימייל |
+| contactHint (under phone and email) | At least one | واحد على الأقل | לפחות אחד |
 | brandColor | Brand colour | لون العلامة التجارية | צבע המותג |
 | languages | Document languages | لغات المستندات | שפות המסמכים |
 | locale.name | Name in {language} | الاسم بـ{language} | השם ב{language} |
@@ -37,3 +37,6 @@ Layout B. Reused as they are: `hosted.malafat.item.{phone,email,website,logo,sig
 | `hosted.malafat.fixHere` (MTB3A fix button) | Complete | أكمِل | להשלמה |
 
 Phone (`mutaba3a-flutter`, ARB): `invoicingFixInMtb3a` en “Complete in MTB3A” · ar «أكمِل في متابعة» · he «להשלמה ב-מתאבעה».
+Phone: `invoicingItemContact` en “Phone or email” · ar «الهاتف أو البريد» · he «טלפון או אימייל».
+
+Basel approved "Phone or email" (portal and phone) on 2026-12-17, after the contact rule became phone or email.
