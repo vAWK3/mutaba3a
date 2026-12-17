@@ -2592,7 +2592,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-fig-head .hp-home-section-title { margin: 0; }
 .hp-fig-private { margin: var(--space-0-5) 0 0; color: var(--muted); font-size: var(--text-label); transition: opacity var(--hp-fig-fade) linear, visibility 0s linear var(--hp-fig-fade); }
 .hp-home-figures[data-open] .hp-fig-private { opacity: 0; visibility: hidden; }
-.hp-fig-button { grid-column: 2; grid-row: 1; white-space: nowrap; gap: var(--space-2); }
+.hp-fig-button { grid-column: 2; grid-row: 1; white-space: nowrap; }
+.hp-fig-button-face { display: inline-flex; align-items: center; gap: var(--space-2); }
 .hp-fig-slots, .hp-fig-failed { grid-column: 1 / -1; }
 .hp-fig-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); cursor: pointer; }
 .hp-home-figures[data-open] .hp-fig-slots { cursor: auto; }

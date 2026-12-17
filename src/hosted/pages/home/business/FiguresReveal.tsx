@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../../components/ui/Button';
@@ -33,6 +33,8 @@ const HIDE_MS = 150;
 const SLOW_MS = 400;
 /** A figure sits in the page, still covered, for this long before its cover starts to lift. */
 const AT_REST_MS = 20;
+/** Under reduced motion every figure and cover cross-fade at once for this long; `--duration-fade` is 0 there. */
+const REDUCED_FADE_MS = 150;
 const NONE = 0;
 const ALL = Number.POSITIVE_INFINITY;
 
@@ -254,8 +256,10 @@ function Reveal({ profile }: { profile: HostedProfile }) {
         keepLabelWhileLoading
         onClick={press}
       >
-        {want ? <VisibilityOffIcon size={20} aria-hidden="true" /> : <VisibilityIcon size={20} aria-hidden="true" />}
-        <span>{want && !loading ? t('hosted.auth.hide') : t('hosted.auth.show')}</span>
+        <span className="hp-fig-button-face">
+          {want ? <VisibilityOffIcon size={20} aria-hidden="true" /> : <VisibilityIcon size={20} aria-hidden="true" />}
+          <span>{want && !loading ? t('hosted.auth.hide') : t('hosted.auth.show')}</span>
+        </span>
       </Button>
     </section>
   );
@@ -285,15 +289,47 @@ function Slot({ label, lines, start, mounted, lifted, link }: SlotProps) {
       </span>
       {rows.map((line, i) => {
         const k = start + i;
-        return (
-          <span key={line?.currency ?? 'cover'} className="hp-fig-line" data-lifted={k < lifted || undefined} style={{ '--k': k } as CSSProperties}>
-            <span className="hp-fig-cover" aria-hidden="true" />
-            {line && k < mounted && <span className="hp-fig-value">{link(line)}</span>}
-          </span>
-        );
+        return <Line key={line?.currency ?? 'cover'} index={k} line={line} mounted={k < mounted} lifted={k < lifted} link={link} />;
       })}
     </div>
   );
+}
+
+/**
+ * One cover and the figure in front of it. Full motion is the stylesheet's transitions from `data-lifted`. Reduced motion
+ * zeroes every CSS transition (theme.css), so its one 150 ms cross-fade is run here, from wherever the fade was if it is
+ * turned back halfway, as `CountingAmount` runs its own.
+ */
+function Line({ index, line, mounted, lifted, link }: { index: number; line: FigureLine | null; mounted: boolean; lifted: boolean; link: SlotProps['link'] }) {
+  const reduced = usePrefersReducedMotion();
+  const cover = useRef<HTMLSpanElement>(null);
+  const value = useRef<HTMLSpanElement>(null);
+  const was = useRef(lifted);
+  useLayoutEffect(() => {
+    if (was.current === lifted) return;
+    was.current = lifted;
+    if (!reduced) return;
+    crossFade(cover.current, lifted ? 0 : 1);
+    crossFade(value.current, lifted ? 1 : 0);
+  }, [lifted, reduced, mounted]);
+  return (
+    <span className="hp-fig-line" data-lifted={lifted || undefined} style={{ '--k': index } as CSSProperties}>
+      <span className="hp-fig-cover" ref={cover} aria-hidden="true" />
+      {line && mounted && (
+        <span className="hp-fig-value" ref={value}>
+          {link(line)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Fades an element to `to` over the reduced-motion cross-fade, from the opacity it shows now. */
+function crossFade(element: HTMLElement | null, to: 0 | 1) {
+  if (!element || typeof element.animate !== 'function') return;
+  const from = getComputedStyle(element).opacity;
+  element.getAnimations().forEach((a) => a.cancel());
+  element.animate([{ opacity: from }, { opacity: String(to) }], { duration: REDUCED_FADE_MS, easing: 'linear' });
 }
 
 type Range = { from: string; to: string };
