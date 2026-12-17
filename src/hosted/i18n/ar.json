@@ -5171,6 +5171,7 @@
     "issueFirst": {
       "issueDocument": "إصدار مستند",
       "recordWithoutDocument": "تسجيل بلا مستند",
+      "suggestedName": "{type}، مقترح: {why}",
       "source": {
         "preference": "تفضيل الزبون",
         "lastToCustomer": "آخر مستند لهذا الزبون",

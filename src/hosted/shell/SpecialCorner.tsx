@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { AllocationCheckIcon, ChequeIcon, ConvertIcon, FileIcon, InsightsIcon, ReceiptIcon, SpecialIcon, StatementIcon, TaxInvoiceIcon, TripIcon } from '../../components/icons/generated';
+import { AllocationCheckIcon, ChequeIcon, ConvertIcon, InsightsIcon, ReceiptIcon, SpecialIcon, StatementIcon, TaxInvoiceIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
+import { IssueDocumentGlyph } from '../components/DirectionalIcons';
 import type { HostedProfile } from '../api/client';
 import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
 import { startQuickEntry, useQuickEntryCompletion } from '../analytics/quickEntryAnalytics';
@@ -28,8 +29,8 @@ export const SPECIAL_MENU_ID = 'hp-special-menu';
 const ICONS = { insights: InsightsIcon, convert: ConvertIcon, trip: TripIcon } as const;
 
 /** The phone's tile icons (`quick_entry_block.dart`), from the generated set. */
-const ENTRY_ICONS: Record<QuickEntryId, typeof FileIcon> = {
-  issue_document: FileIcon,
+const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
+  issue_document: IssueDocumentGlyph,
   invoice: TaxInvoiceIcon,
   cheque_in: ChequeIcon,
   cheque_out: ChequeIcon,

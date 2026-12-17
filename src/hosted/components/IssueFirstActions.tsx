@@ -2,6 +2,7 @@ import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import type { IssueFrom } from '../data/issueFirst';
 import { useIssueFirstLead } from '../data/useIssueFirstLead';
+import { IssueDocumentGlyph } from './DirectionalIcons';
 import { ADD_BUTTON_ATTR } from './IncomeDrawerHost';
 import { trackPortal } from '../analytics/portalAnalytics';
 
@@ -15,7 +16,10 @@ export function IssueFirstActions({ from, customerId, onRecord }: { from: IssueF
   return (
     <span className="hp-issue-first-actions">
       <Button variant="primary" size="sm" onClick={() => start({ from, ...(customerId ? { customerId } : {}) })} data-testid="issue-open">
-        {t('hosted.issueFirst.issueDocument')}
+        <span className="hp-issue-first-label">
+          <IssueDocumentGlyph size={20} />
+          {t('hosted.issueFirst.issueDocument')}
+        </span>
       </Button>
       <button
         type="button"

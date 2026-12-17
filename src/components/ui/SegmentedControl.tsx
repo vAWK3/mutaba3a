@@ -10,6 +10,12 @@ export interface SegmentedControlOption<T extends string> {
   disabled?: boolean;
   /** Why it is disabled, said to assistive tech and on hover ("Unlocks in December"). */
   hint?: string;
+  /** MUT-2141 (chips): a small mark after the label (the why-mark), hidden from assistive tech: `name` carries it in words. */
+  trailing?: ReactNode;
+  /** MUT-2141: the accessible name when it says more than the label ("Transaction invoice, suggested: …"). */
+  name?: string;
+  /** MUT-2141: a hover title that is not a disabled reason. */
+  tip?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -108,8 +114,8 @@ export function SegmentedControl<T extends string>({
             aria-checked={selected}
             aria-disabled={option.disabled || undefined}
             aria-description={option.hint}
-            aria-label={option.icon ? option.label : undefined}
-            title={option.hint ?? (option.icon ? option.label : undefined)}
+            aria-label={option.name ?? (option.icon ? option.label : undefined)}
+            title={option.hint ?? option.tip ?? (option.icon ? option.label : undefined)}
             data-selected={selected || undefined}
             tabIndex={selected ? 0 : -1}
             className="segmented-control-option"
@@ -117,6 +123,11 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
             {option.icon ?? option.label}
+            {option.trailing && (
+              <span className="segmented-control-trailing" aria-hidden="true">
+                {option.trailing}
+              </span>
+            )}
           </button>
         );
       })}

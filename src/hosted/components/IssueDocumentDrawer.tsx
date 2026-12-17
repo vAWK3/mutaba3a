@@ -34,7 +34,8 @@ import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transfer
 import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
-import { defaultTypeFor, defaultTypeOf, issuableTypesOf, issueFirstOn, sourceOf, typeProp, type IssueFrom, type TypeSource } from '../data/issueFirst';
+import { SuggestedGlyph } from './DirectionalIcons';
+import { LEARNED_SOURCES, defaultTypeFor, defaultTypeOf, issuableTypesOf, issueFirstOn, sourceOf, typeProp, type IssueFrom, type TypeSource } from '../data/issueFirst';
 import { AddClientView } from './AddClientView';
 import { issueClientInitial, type CustomerFormValues } from './customerFormValues';
 import { ProjectPicker } from './ProjectPicker';
@@ -223,6 +224,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     startedSent.current = true;
     void trackPortal('issue_document_started', { from: start.from, suggested_source: start.docType || !typeSuggestion.data ? 'none' : sourceOf(typeSuggestion.data) });
   }, [start.from, start.docType, typeSuggestion.isLoading, typeSuggestion.data]);
+  // MUT-2141 (D-2): the chosen chip says why it was chosen, for the three learned sources only; an icon, with the words as its name and title.
+  const learned = !chosenType && !start.docType && typeSuggestion.data && suggestedType === docType && LEARNED_SOURCES.includes(sourceOf(typeSuggestion.data)) ? sourceOf(typeSuggestion.data) : null;
+  const whyOption = (type: IssuedDocType) => {
+    if (!learned || type !== docType) return { value: type, label: typeLabel(type) };
+    const why = t(`hosted.issueFirst.source.${learned === 'preference' ? 'preference' : learned === 'last_to_client' ? 'lastToCustomer' : 'lastByBusiness'}`);
+    return { value: type, label: typeLabel(type), trailing: <SuggestedGlyph size={16} />, name: t('hosted.issueFirst.suggestedName', { type: typeLabel(type), why }), tip: why };
+  };
   const pickType = (type: IssuedDocType) => {
     if (type === docType) return;
     setChosenType(type);
@@ -1028,7 +1036,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             <span id={`${formId}-type`} className="hp-issue-label">
               {t('hosted.issue.type')}
             </span>
-            <SegmentedControl labelledBy={`${formId}-type`} {...(issueFirst ? { layout: 'chips' as const } : {})} value={docType} options={allowedTypes.map((type) => ({ value: type, label: typeLabel(type) }))} onChange={pickType} />
+            <SegmentedControl labelledBy={`${formId}-type`} {...(issueFirst ? { layout: 'chips' as const } : {})} value={docType} options={allowedTypes.map((type) => whyOption(type))} onChange={pickType} />
             {docType === 'PAYMENT_REQUEST' && (
               <p className="hp-muted" data-testid="issue-payment-request-note">
                 {t('hosted.issue.paymentRequestNote')}

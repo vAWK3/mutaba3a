@@ -91,6 +91,8 @@ describe('the issue drawer on the suggested type (MUT-2141)', () => {
     const drawer = within(await screen.findByRole('dialog', { name: 'Issue a document' }));
     await waitFor(() => expect(selected(drawer)).toBe('Transaction invoice'));
     expect(typeChips(drawer)).toEqual(['Tax invoice', 'Transaction invoice', 'Tax invoice/receipt', 'Receipt']);
+    // The learned source says why, as the chip's name; a default would not.
+    expect(drawer.getByRole('radio', { name: 'Transaction invoice, suggested: Your last document' })).toBeInTheDocument();
     expect(trackPortal.mock.calls.filter((c) => (c as unknown[])[0] === 'issue_document_started')).toEqual([['issue_document_started', { from: 'income_header', suggested_source: 'last_by_business' }]]);
   });
 

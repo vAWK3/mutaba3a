@@ -4046,3 +4046,4 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-issue-first-actions .btn { min-height: 2.75rem; }
 .hp-issue-first-record { min-height: 2.75rem; padding-inline: var(--space-1); }
 .hp-issue-first-skeleton { display: inline-block; inline-size: 7rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--surface-2); }
+.hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }

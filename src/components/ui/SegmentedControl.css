@@ -100,3 +100,6 @@
     transform: none;
   }
 }
+
+.segmented-control-trailing { display: inline-flex; margin-inline-start: var(--space-2); vertical-align: middle; }
+.segmented-control-trailing > svg { width: 1rem; height: 1rem; }
