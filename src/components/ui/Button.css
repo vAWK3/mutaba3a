@@ -107,6 +107,21 @@
   background-color: var(--surface-2);
 }
 
+/* Tonal Variant (MUT-2090): --accent-subtle ground, --on-accent-subtle ink */
+.btn-tonal {
+  background-color: var(--accent-subtle);
+  color: var(--on-accent-subtle);
+  border: 1px solid transparent;
+}
+
+.btn-tonal:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent-subtle) 86%, var(--on-accent-subtle));
+}
+
+.btn-tonal:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent-subtle) 76%, var(--on-accent-subtle));
+}
+
 /* Ghost Variant */
 .btn-ghost {
   background-color: transparent;

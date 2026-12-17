@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type CreatePaymentAccountRequest, type UpdatePaymentAccountRequest } from '../api/client';
 import { profileKey } from '../session/me';
+import { invalidateStatementSchedule } from './statementScheduleQueries';
 
 /** MUT-1472/1473: the profile's cards and bank accounts, and how a vendor was paid last. */
 const STALE_MS = 30_000;
@@ -14,7 +15,10 @@ export function useCreatePaymentAccount(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: CreatePaymentAccountRequest; idempotencyKey: string }) => api.createPaymentAccount(profileId, body, idempotencyKey),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: paymentAccountsKey(profileId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: paymentAccountsKey(profileId) });
+      invalidateStatementSchedule(queryClient, profileId);
+    },
   });
 }
 
@@ -22,7 +26,10 @@ export function useUpdatePaymentAccount(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ accountId, body, version }: { accountId: string; body: UpdatePaymentAccountRequest; version: number }) => api.updatePaymentAccount(profileId, accountId, body, version),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: paymentAccountsKey(profileId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: paymentAccountsKey(profileId) });
+      invalidateStatementSchedule(queryClient, profileId);
+    },
   });
 }
 

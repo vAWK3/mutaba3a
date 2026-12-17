@@ -1,5 +1,5 @@
 {
-  "version": "2.188.0",
+  "version": "2.189.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2788,6 +2788,22 @@
       "properties": {
         "problem": { "type": "boolean", "description": "True when the row carried a problem chip (not sent, failed, cancelled)." },
         "direction": { "type": "enum", "values": ["issued", "received"], "description": "MUT-2145 (contract 2.186.0): an issued document, or one from a supplier." }
+      }
+    },
+    "home_add_action": {
+      "emitters": ["portal"],
+      "description": "MUT-2090 (epic MUT-2085, contract 2.189.0): an action in the Home Add lane was started (a file picked for, or the income drawer opened). Never an account, a name or a day.",
+      "properties": {
+        "action": { "type": "enum", "values": ["receipt", "statement", "income"], "description": "Which action: Add receipt, Add statement, Add income." },
+        "due": { "type": "boolean", "description": "True when it is Add on a statement that was due or late; false otherwise." }
+      }
+    },
+    "statement_day_set": {
+      "emitters": ["portal"],
+      "description": "MUT-2090 (epic MUT-2085, contract 2.189.0): the person saved an account's statement day, from its Home row or the account's own drawer. Never the day itself, the account or its digits.",
+      "properties": {
+        "source_before": { "type": "enum", "values": ["default", "learned", "chosen", "auto"], "description": "Where the expected day came from before: day 1 until learned, learned from uploads, chosen by the person; auto when the account's drawer only knows it was not chosen." },
+        "to": { "type": "enum", "values": ["auto", "day"], "description": "Automatic again, or a day of the month (which one is never sent)." }
       }
     },
     "home_customer_opened": {

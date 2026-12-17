@@ -6,6 +6,10 @@ import { ApiError, apiErrorReason, type PaymentAccount, type PaymentAccountKind 
 import { useAttemptKey } from '../../data/attemptKey';
 import { accountFormError, accountName, accountRefusalField, livePaymentAccounts, preselectAccount, type Preselected } from '../../data/paymentAccountRules';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../../data/paymentAccountQueries';
+import { useStatementsAvailability } from '../../data/bankStatementQueries';
+import { dayChoice } from '../../data/statementRows';
+import { useSetStatementDay } from '../../data/statementScheduleQueries';
+import { StatementDay } from '../../pages/home/add/StatementDay';
 
 /**
  * MUT-1473 (ADR-482, pick B): the one quiet line after Card or Bank transfer, "Isracard •••• 4417 · Change". Change opens a
@@ -146,6 +150,25 @@ function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { pr
   const create = useCreatePaymentAccount(profileId);
   const update = useUpdatePaymentAccount(profileId);
   const attempt = useAttemptKey();
+  // MUT-2090: the statement day saves on its own press, so the version Save sends is the newest one the list holds.
+  const latest = usePaymentAccounts(profileId).data?.find((a) => a.id === account?.id);
+  const statementsOn = useStatementsAvailability(profileId).availability === 'on';
+  const setDay = useSetStatementDay(profileId);
+  const [day, setDayShown] = useState<number | null | undefined>(undefined);
+  const chosenDay = day === undefined ? (latest?.statementDay ?? account?.statementDay ?? null) : day;
+  const pickDay = (next: number | null) => {
+    if (!account) return;
+    setDay.mutate(
+      { accountId: account.id, day: next },
+      {
+        onSuccess: () => {
+          setDayShown(next);
+          void trackPortal('statement_day_set', { source_before: chosenDay === null ? 'auto' : 'chosen', to: dayChoice(next) });
+        },
+        onError: () => setError('generic'),
+      },
+    );
+  };
   const [tail, setTail] = useState(account?.tail ?? '');
   const [label, setLabel] = useState(account?.label ?? '');
   const [bankCode, setBankCode] = useState(account?.bankCode ?? '');
@@ -164,7 +187,7 @@ function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { pr
     if (local || localEdit) return;
     try {
       if (account) {
-        const saved = await update.mutateAsync({ accountId: account.id, version: account.version, body: { label: label.trim() || null, ...(kind === 'BANK' ? { bankCode: bankCode || null } : {}), isDefault } });
+        const saved = await update.mutateAsync({ accountId: account.id, version: latest?.version ?? account.version, body: { label: label.trim() || null, ...(kind === 'BANK' ? { bankCode: bankCode || null } : {}), isDefault } });
         onDone(saved);
       } else {
         const body = { kind, tail, ...(label.trim() ? { label: label.trim() } : {}), ...(kind === 'BANK' && bankCode ? { bankCode } : {}), ...(isDefault ? { isDefault: true } : {}) };
@@ -180,7 +203,7 @@ function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { pr
   const archive = async () => {
     if (!account) return;
     try {
-      onDone(await update.mutateAsync({ accountId: account.id, version: account.version, body: { archived: true } }));
+      onDone(await update.mutateAsync({ accountId: account.id, version: latest?.version ?? account.version, body: { archived: true } }));
     } catch (e) {
       fail(e);
     }
@@ -214,6 +237,7 @@ function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { pr
         <input id="hp-account-name" className={`input ${shown === 'labelNumber' || shown === 'label' ? 'input-error' : ''}`} dir="auto" autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} />
         {(shown === 'labelNumber' || shown === 'label') && <p className="form-error">{message(shown)}</p>}
       </div>
+      {account && statementsOn && <StatementDay chosen={chosenDay} pending={setDay.isPending} onPick={pickDay} focusFirst={false} />}
       <label className="hp-account-default">
         <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> {t('hosted.paymentAccounts.default')}
       </label>
