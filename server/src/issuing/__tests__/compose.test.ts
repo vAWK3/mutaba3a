@@ -35,7 +35,7 @@ const reason = (fn: () => unknown): unknown => {
 
 describe('document type codes', () => {
   it('match the uniform file and the allocation API', () => {
-    expect(DOC_TYPE_CODES).toEqual({ TAX_INVOICE: 305, TAX_INVOICE_RECEIPT: 320, CREDIT_NOTE: 330, RECEIPT: 400, PAYMENT_REQUEST: 300 });
+    expect(DOC_TYPE_CODES).toEqual({ TAX_INVOICE: 305, TAX_INVOICE_RECEIPT: 320, CREDIT_NOTE: 330, RECEIPT: 400, PAYMENT_REQUEST: 300, DELIVERY_NOTE: 200 });
     // MUT-1975: every type but the quote (no code) has one.
     expect(ISSUED_DOC_TYPES.filter((t) => t !== 'QUOTE').sort()).toEqual(Object.keys(DOC_TYPE_CODES).sort());
   });
@@ -151,6 +151,15 @@ describe('composeDocument', () => {
   it('refuses a document whose total is zero', () => {
     const line = base().lines[0]!;
     expect(reason(() => composeDocument(base({ lines: [{ ...line, unitPriceMinor: 0n }] })))).toBe('TOTAL_NOT_POSITIVE');
+  });
+
+  it('MUT-2143: a delivery note may total zero (no prices), carries no VAT and keeps each line\'s unit', () => {
+    const line = base().lines[0]!;
+    const none = composeDocument(base({ docType: 'DELIVERY_NOTE', lines: [{ ...line, unitPriceMinor: 0n, unit: 'head' }] }));
+    expect(none).toMatchObject({ netMinor: 0n, vatMinor: 0n, grossMinor: 0n, vatRateBasisPoints: 0 });
+    expect(none.lines[0]!.unit).toBe('head');
+    const priced = composeDocument(base({ docType: 'DELIVERY_NOTE', lines: [{ ...line, quantityMilli: 2_000n, unitPriceMinor: shekels(1200) }] }));
+    expect(priced).toMatchObject({ netMinor: shekels(2400), vatMinor: 0n, grossMinor: shekels(2400) });
   });
 });
 

@@ -27733,7 +27733,88 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Turn document types on or off for this business (MUT-2143)
+         * @description MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.468.0-mut2143.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssuingSettingsPatch"];
+                };
+            };
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuingSettings"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/issuing/starting-numbers/{docType}": {
@@ -27753,7 +27834,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -27935,7 +28016,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28141,7 +28222,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28251,7 +28332,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                     mode: "FULL" | "PERCENT" | "AMOUNT";
                     percent?: string;
@@ -28521,8 +28602,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a payment request (MUT-662) or a quote (MUT-1975)
-         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
+         * Cancel a payment request (MUT-662), a quote (MUT-1975) or a delivery note (MUT-2143)
+         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. MUT-2143 (ADR-639): a delivery note is cancelled the same way (its number stays used; `deliveryNote.status` CANCELLED). Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
          */
         post: {
             parameters: {
@@ -32323,6 +32404,440 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an upload of a paper onto an issued document (MUT-2176)
+         * @description A delivery note, an order or any other file from outside MTB3A, linked to this document when the upload starts. PUT the bytes to upload.url, then POST …/papers/{attachmentId}/complete; the row shows as UPLOADING until then. PDF, JPEG or PNG up to 10 MB, at most 50 papers a document (422 TOO_MANY_PAPERS). It carries no money. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.470.0-mut2176.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIssuedPaperRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreateIssuedPaperResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/papers/{attachmentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a paper upload (MUT-2176)
+         * @description Verifies the object and marks the paper READY (scanned like every attachment, ADR-381). 422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's. Idempotent once READY. Since 1.470.0-mut2176.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description READY */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedPaper"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/papers/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a paper from an issued document (MUT-2176)
+         * @description The file and its row stay, unlinked (nothing is deleted); POST …/link puts it back (Undo). 404 for a paper not linked to this document. Audited as issued_document.paper_unlinked. Since 1.470.0-mut2176.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unlinked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedPaper"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/papers/{attachmentId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link an unlinked paper to an issued document again (MUT-2176)
+         * @description Undo of an unlink, or moving a paper to another document: the paper keeps its kind, number and date. 404 for an attachment that is not an unlinked paper of this profile; 422 TOO_MANY_PAPERS. Audited as issued_document.paper_linked. Since 1.470.0-mut2176.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Linked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedPaper"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing/paper-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The issued documents a paper probably belongs to (MUT-2176)
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    party?: string;
+                    number?: string;
+                    /** @description The paper's amount, when it names one. */
+                    amount?: string;
+                    currency?: components["schemas"]["Currency"];
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ranked documents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedPaperMatches"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -68468,7 +68983,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
             number: string;
             customerName: string | null;
             /** Format: date */
@@ -71355,7 +71870,7 @@ export interface components {
             /** @enum {string} */
             source: "ISSUED" | "EXTERNAL";
             /** @enum {string} */
-            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
             number: string;
             /** @description MUT-1975 (N2): the quote this document was issued from, and the percent of a percent share; absent otherwise. Since 1.450.0-mut1975. */
             fromQuote?: {
@@ -71695,7 +72210,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
                 number: number;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
@@ -71703,7 +72218,7 @@ export interface components {
             /** @description OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request). */
             offers: {
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
                 /** Format: uuid */
                 appliesToDocumentId: string | null;
                 skipCustomer: boolean;
@@ -73907,6 +74422,7 @@ export interface components {
                 RECEIPT?: number;
                 PAYMENT_REQUEST?: number;
                 QUOTE?: number;
+                DELIVERY_NOTE?: number;
             };
         };
         IssuingStyles: {
@@ -73933,12 +74449,31 @@ export interface components {
              * @enum {string}
              */
             source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
+            /** @description MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.468.0-mut2143. */
+            prefill?: {
+                /**
+                 * Format: uuid
+                 * @description The delivery note the lines come from.
+                 */
+                fromDocumentId: string;
+                /** @description That note carried prices: start with prices shown. */
+                pricesShown: boolean;
+                lines: {
+                    description: string;
+                    /** @enum {string} */
+                    kind: "GOODS" | "SERVICE";
+                    quantity: string;
+                    unit: string | null;
+                    /** @description Null when the note had no prices. */
+                    unitPrice: string | null;
+                }[];
+            } | null;
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
          * @enum {string}
          */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
         /** @description MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743. */
         IssuingRules: {
             country: string;
@@ -73980,6 +74515,12 @@ export interface components {
                     /** @description MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975. */
                     hasValidUntil: boolean;
                     needsCustomer: boolean;
+                    /** @description MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.468.0-mut2143. */
+                    pricesOptional: boolean;
+                    /** @description MUT-2143: each line asks for a unit of measure. Since 1.468.0-mut2143. */
+                    hasUnit: boolean;
+                    /** @description MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.468.0-mut2143. */
+                    hasExitTime: boolean;
                 }[];
                 /** @description The business types offered, in the order shown (a subset of the closed DealerType list). */
                 dealerTypes: {
@@ -74012,6 +74553,8 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.468.0-mut2143. */
+                documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
                 /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
                 vatTreatments: {
                     /** @enum {string} */
@@ -74020,6 +74563,22 @@ export interface components {
                 }[];
             } | null;
         };
+        /** @description MUT-2143 (ADR-639). Since 1.468.0-mut2143. */
+        DocumentTypeSetting: {
+            type: components["schemas"]["IssuedDocType"];
+            /** @description The switch: the business can issue this type. */
+            enabled: boolean;
+            /**
+             * @description PERSON: the owner set the switch (it wins for good). INFERRED: read from the business's own records.
+             * @enum {string}
+             */
+            source: "INFERRED" | "PERSON";
+            /**
+             * @description Where the issue form offers the type: CHIP (a goods signal: a GOODS line or a delivery note issued; or the person turned it on), MORE (behind More types: nothing read either way), HIDDEN (proven services: 5 or more documents, every line a service; or the person turned it off). HIDDEN is gone everywhere, and issuing it is 422 DOCUMENT_TYPE_OFF.
+             * @enum {string}
+             */
+            offer: "CHIP" | "MORE" | "HIDDEN";
+        };
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
             /**
@@ -74027,12 +74586,21 @@ export interface components {
              * @enum {string}
              */
             managedBy?: "MALAFAT";
+            /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.468.0-mut2143. */
+            documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
         };
         IssuingCounter: {
             docType: components["schemas"]["IssuedDocType"];
             start: number;
             next: number;
             hasDocuments: boolean;
+        };
+        /** @description MUT-2143 (ADR-639). Since 1.468.0-mut2143. */
+        IssuingSettingsPatch: {
+            /** @description Per switchable type: true or false is the owner's choice, which wins for good; null returns it to what the records say; absent leaves it. */
+            documentTypes: {
+                DELIVERY_NOTE?: boolean | null;
+            };
         };
         StartingNumberRequest: {
             start: number;
@@ -74065,6 +74633,8 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
             }[];
             fx: components["schemas"]["IssuedFx"];
             /**
@@ -74220,7 +74790,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167.
+             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.
              */
             appliesToDocumentId?: string;
             /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
@@ -74325,6 +74895,8 @@ export interface components {
                 /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
                 note?: string | null;
             };
+            /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143. */
+            exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
             validUntil?: string;
             /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
@@ -74335,14 +74907,16 @@ export interface components {
                 kind: "GOODS" | "SERVICE";
                 /** @description Positive, up to 3 decimals, e.g. "40" or "1.5" */
                 quantity: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                unitPrice: string;
+                /** @description Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143. */
+                unitPrice?: string;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 discount?: string;
                 /** @description V1-a: overrides the document for this line */
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143. */
+                unit?: string;
             }[];
         };
         IssuePaymentLine: {
@@ -74402,6 +74976,8 @@ export interface components {
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
+            papers?: components["schemas"]["IssuedPaper"][];
             /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
             settled: string | null;
             /**
@@ -74524,6 +75100,43 @@ export interface components {
                 reason: string | null;
             } | null;
         } | null;
+        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
+        DeliveryNoteFacts: {
+            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
+            pricesShown: boolean;
+            /** @enum {string} */
+            status: "ISSUED" | "CANCELLED";
+            /** @description Null while it stands (and where a document is only issued, never read back). */
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
+        IssuedPaper: {
+            /**
+             * Format: uuid
+             * @description The attachment: its file is GET /v1/attachments/{id}/download.
+             */
+            id: string;
+            kind: components["schemas"]["IssuedPaperKind"];
+            /** @description The number the paper prints, as the person gave it. */
+            number: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string | null;
+            filename: string;
+            /** @enum {string} */
+            fileType: "PDF" | "IMAGE";
+            /** @enum {string} */
+            status: "UPLOADING" | "READY";
+            /** Format: date-time */
+            linkedAt: string | null;
+        };
+        /** @enum {string} */
+        IssuedPaperKind: "DELIVERY_NOTE" | "ORDER" | "TAX_INVOICE" | "RECEIPT" | "CREDIT_NOTE" | "OTHER";
         IssuedDelivery: {
             /**
              * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
@@ -74599,10 +75212,10 @@ export interface components {
              */
             state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
             /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount).
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount).
              * @enum {string}
              */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT";
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT" | "INVOICES_REQUEST";
             /** @description The document this chain was read for. */
             current: boolean;
         };
@@ -74635,6 +75248,8 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
             }[];
             /** Format: uuid */
             id: string;
@@ -74724,6 +75339,9 @@ export interface components {
             /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
             validUntil: string | null;
             quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
+            exitTime: string | null;
+            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
             /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
             fromQuote: {
                 /** Format: uuid */
@@ -75528,6 +76146,42 @@ export interface components {
         IssuedDocumentNoteInput: {
             /** @description The note, plain text: 1-2000 characters after trimming; newlines kept. */
             body: string;
+        };
+        CreateIssuedPaperResponse: {
+            paper: components["schemas"]["IssuedPaper"];
+            upload: {
+                /** Format: uri */
+                url: string;
+                /** @enum {string} */
+                method: "PUT";
+                headers: {
+                    [key: string]: string;
+                };
+                /** Format: date-time */
+                expiresAt: string;
+            };
+        };
+        CreateIssuedPaperRequest: {
+            filename: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+            kind: components["schemas"]["IssuedPaperKind"];
+            number?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date?: string | null;
+        };
+        /** @description MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. Since 1.470.0-mut2176. */
+        IssuedPaperMatches: {
+            items: {
+                /** Format: uuid */
+                documentId: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                documentDate: string;
+                /** @enum {string} */
+                matchedBy: "number" | "party_amount" | "recent";
+            }[];
         };
         FxRatesResponse: {
             base: components["schemas"]["Currency"];

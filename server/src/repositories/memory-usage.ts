@@ -1,7 +1,7 @@
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { PLAN_LIMITS } from '../billing/plans.js';
 import { capOf, NEAR_SHARE } from '../usage/caps.js';
-import { meterOf, USAGE_METERS, type UsageMeter } from '../usage/kinds.js';
+import { meterOf, UNMETERED_DOC_DETAILS, USAGE_METERS, type UsageMeter } from '../usage/kinds.js';
 import { BUCKET_COUNT } from '../usage/route-buckets.js';
 import { usageWeekOf } from '../usage/week.js';
 import type {
@@ -152,7 +152,7 @@ export class MemoryUsage implements UsageRepository {
     for (const e of this.events.values()) {
       if (e.subjectKey !== subjectKey || !months.includes(e.month)) continue;
       // MUT-1975: a quote is never in the documents a profile used.
-      if (e.kind === 'DOCUMENT_ISSUED' && e.detail === 'QUOTE') continue;
+      if (e.kind === 'DOCUMENT_ISSUED' && e.detail !== null && UNMETERED_DOC_DETAILS.includes(e.detail)) continue;
       const key = `${e.organizationId}:${e.month}:${e.kind}`;
       const g = groups.get(key) ?? { organizationId: e.organizationId, month: e.month, kind: e.kind, events: 0 };
       g.events += 1;

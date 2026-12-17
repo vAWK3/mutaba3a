@@ -29,6 +29,7 @@ import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.js';
+import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '../issuing/document-switches.js';
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -914,6 +915,12 @@ export interface CreateAttachmentInput {
   invoiceDate: IsoDate | null;
   uploadedByKeyId: string | null;
   requestId: string | null;
+  /** MUT-2176 (ADR-643): a paper linked to an issued document; absent on every other attachment. Its number and date are `invoiceNumber` and `invoiceDate`. */
+  issuedDocumentId?: string | null | undefined;
+  /** MUT-2176: DELIVERY_NOTE, ORDER, TAX_INVOICE, RECEIPT, CREDIT_NOTE or OTHER; set only on a paper (it stays set when the paper is unlinked). */
+  paperKind?: string | null | undefined;
+  linkedAt?: Date | null | undefined;
+  linkedByUserId?: string | null | undefined;
 }
 
 export interface AttachmentRecord extends CreateAttachmentInput, ScanState {
@@ -941,6 +948,20 @@ export interface AttachmentRepository {
   /** MUT-56: `generation` is the verified object's version; the scan and every download are pinned to it. */
   complete(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+  /**
+   * MUT-2176: a paper is uploaded by a person's session onto an issued document (the `attachments` domain is the API key's),
+   * so these two sit under the issuing write: the row with its object key, and the flip to READY.
+   */
+  createPaper(input: Omit<CreateAttachmentInput, 'storageKey'>, at: Date): Promise<AttachmentRecord>;
+  completePaper(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
+  /** MUT-2176: the live papers linked to an issued document, in link order (`linkedAt`, then id), at most `limit`. */
+  papersOf(organizationId: string, issuedDocumentId: string, limit: number): Promise<AttachmentRecord[]>;
+  /** MUT-2176: how many live papers an issued document holds. */
+  countPapers(organizationId: string, issuedDocumentId: string): Promise<number>;
+  /** MUT-2176: link an unlinked paper (a live attachment with a `paperKind` and no document) to an issued document; `not_found` for anything else. */
+  linkPaper(organizationId: string, id: string, link: { issuedDocumentId: string; paperKind: string; number: string | null; date: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'linked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
+  /** MUT-2176: take a paper off an issued document; the file and its row stay, unlinked. `not_found` when it was not linked to that document. */
+  unlinkPaper(organizationId: string, id: string, issuedDocumentId: string): Promise<{ kind: 'unlinked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
 }
 
 /** MUT-56: which table a scan row lives in. */
@@ -8269,6 +8290,8 @@ export interface IssuedDocumentLineRecord {
   vatMinor: bigint;
   /** MUT-667 (ADR-544): the line's net in the base currency on a foreign-currency document; null (or absent) otherwise. */
   netBaseMinor?: bigint | null;
+  /** MUT-2143 (ADR-639): a delivery-note line's unit of measure as typed; null (or absent) on every other line. */
+  unit?: string | null;
 }
 
 export interface IssuedPaymentDetails {
@@ -8408,6 +8431,8 @@ export interface IssuedDocumentRecord {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
+  exitTime?: string | null;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8489,6 +8514,8 @@ export interface IssueDocumentInput {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): a quote's valid-until date (the route defaults it); absent or null on every other type. */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
+  exitTime?: string | null;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
@@ -8678,7 +8705,7 @@ export type IssueResult =
   | { kind: 'original_refused'; reason: OriginalRefusal };
 
 /** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
-export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH';
+export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH' | 'REQUEST_SETTLED';
 
 /** MUT-1975 (ADR-627): what a quote's status is derived from (quote.ts `quoteFacts`). */
 export interface QuoteRows {
@@ -8880,6 +8907,14 @@ export interface IssuingRepository {
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
   offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-2143 (ADR-639): the person's own on/off per switchable document type; null when the profile has no issuer details. */
+  documentTypeSwitches(organizationId: string): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143: the person's changes (true or false: their choice; null: back to what is learned), applied under the row's lock. Null when the profile has no issuer details. */
+  setDocumentTypeSwitches(organizationId: string, changes: Partial<Record<SwitchableDocType, boolean | null>>, at: Date): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143 (pick C): what the business's own records say about the document types it needs (one cheap read). */
+  learnedSignals(organizationId: string): Promise<LearnedSignals>;
+  /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */
+  cancellationsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, IssuedDocumentCancellationRecord>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

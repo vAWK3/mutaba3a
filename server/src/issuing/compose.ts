@@ -2,7 +2,7 @@ import { validationError } from '../agreements/compose.js';
 import type { ComposePack } from '../jurisdictions/index.js';
 import { roundHalfUpDiv } from '../vat.js';
 import { convertMinor, type FxRateChoice } from './fx.js';
-import type { DealerType, IssuedDocType, LineKind } from './types.js';
+import { isNoMoneyDocType, type DealerType, type IssuedDocType, type LineKind } from './types.js';
 import { MAX_DESCRIPTION_LENGTH, MAX_LINES } from './types.js';
 
 /**
@@ -26,6 +26,8 @@ export interface ComposeLineInput {
   pricesIncludeVat?: boolean;
   /** No VAT on this line (e.g. a reimbursed fee). */
   vatExempt?: boolean;
+  /** MUT-2143 (ADR-639): a delivery-note line's unit of measure (the route allows it on that type only). */
+  unit?: string | null;
 }
 
 export interface ComposeInput {
@@ -134,11 +136,13 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   const exclusiveVat = spread(roundHalfUpDiv(exclusiveNet * BigInt(rate), BP), exclusiveIdx.map((i) => nets[i]!));
   const lineVat = lines.map((l, i) => (l.inclusive ? after[i]! - nets[i]! : l.vatExempt || rate === 0 ? 0n : exclusiveVat[exclusiveIdx.indexOf(i)]!));
   const netMinor = nets.reduce((sum, n) => sum + n, 0n);
-  if (netMinor <= 0n) throw validationError('TOTAL_NOT_POSITIVE', 'a document must be for more than zero');
+  // MUT-2143 (ADR-639): a delivery note's prices are optional (the pack's `pricesOptional`): with none it totals zero.
+  if (netMinor <= 0n && !(netMinor === 0n && input.pack.documentTypes[input.docType].pricesOptional)) throw validationError('TOTAL_NOT_POSITIVE', 'a document must be for more than zero');
   const vatMinor = lineVat.reduce((sum, v) => sum + v, 0n);
   const vatBearingNet = nets.reduce((sum, n, i) => (lines[i]!.vatExempt || rate === 0 ? sum : sum + n), 0n);
   // MUT-1975: nothing is reported from a quote, so it freezes no base-currency figures (its conversions take their own rate).
-  const fx = input.fx && input.docType !== 'QUOTE' ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
+  // MUT-2143: nor from a delivery note (no money).
+  const fx = input.fx && !isNoMoneyDocType(input.docType) ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
   return {
     lines: lines.map((l, i) => ({
       ...l.line,

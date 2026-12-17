@@ -1295,6 +1295,8 @@ export class FakeApi {
   private readonly verdicts: Record<string, Verdict | { refuse: 402 | 500 }>;
   /** MUT-333: set while the account is closing; then only Me, Keep my account and sign-out answer (403 ACCOUNT_CLOSING). */
   closure: { requestedAt: string; deleteAfter: string } | null;
+  /** MUT-2124 (ADR-638): the person's default profile (`PATCH /v1/me`), as /v1/me `user.defaultProfileId` reads it. */
+  defaultProfileId: string | null = null;
   /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
   readonly booksCheck: BooksCheckStub | null;
   /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
@@ -1752,7 +1754,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, defaultProfileId: this.defaultProfileId, personalHidden: false, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-2083: present (true or false) only while BUSINESS_HOME is on
@@ -2289,6 +2291,13 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-2124: the default profile; a profile the person has, else 422 as the server answers.
+    if (resource === 'me' && method === 'PATCH' && !id) {
+      const { defaultProfileId } = (e.body ?? {}) as { defaultProfileId?: string | null };
+      if (defaultProfileId && !this.profiles.some((p) => p.stub.id === defaultProfileId)) return json({ error: { code: 'VALIDATION_FAILED', message: 'Not one of your profiles', details: { reason: 'DEFAULT_NOT_FOUND' } } }, 422);
+      if (defaultProfileId !== undefined) this.defaultProfileId = defaultProfileId;
+      return json({ defaultProfileId: this.defaultProfileId, personalHidden: false });
+    }
     // MUT-2084: the bell's list and its read mark; 404 without a seed (BUSINESS_HOME off)
     if (resource === 'me' && id === 'notifications') {
       if (!this.notifications) return notFound();

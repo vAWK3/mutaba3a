@@ -25,7 +25,7 @@ import { NEXT_STEP_ACTIONS, NEXT_STEP_WHENS } from './jurisdictions/pack.js';
 import { DEFAULT_ISSUED_SORT, ISSUED_SORTS } from './issuing/list-filter.js';
 import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
-import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
+import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, MAX_UNIT_LENGTH, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
 import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_RATE_BASIS_POINTS, UPFRONT_TREATMENTS } from './agreements/contingency.js';
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
@@ -4884,7 +4884,7 @@ export const StatementDocumentTagSchema = z
     id: uuid.nullable().openapi({ description: 'The issued document; null for one issued elsewhere' }),
     source: z.enum(['ISSUED', 'EXTERNAL']),
     // MUT-1975: QUOTE for the type's completeness; a quote stands on no entry, so no statement line carries one.
-    docType: z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE']),
+    docType: z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE']),
     number: z.string(),
     fromQuote: z
       .object({ id: uuid, number: z.string().openapi({ description: 'As shown: QT-0007' }), percent: z.string().nullable() })
@@ -5490,7 +5490,7 @@ const incomeNotes = z.string().max(2000);
  * first; `canSkip` says whether a private sale may skip it. Since 1.433.0-mut1957.
  */
 // MUT-1975: QUOTE for the type's completeness; a next step never issues one.
-const NextStepDocTypeSchema = z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE']);
+const NextStepDocTypeSchema = z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE']);
 export const NextStepSchema = z
   .object({
     state: z.enum(['NONE', 'NEEDS_CUSTOMER', 'ISSUED', 'OFFER', 'WAITS']),
@@ -7687,11 +7687,12 @@ export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type
 
 /** MUT-1975 (ADR-627): when the quote fields arrived. */
 const QUOTE_SINCE = 'Since 1.450.0-mut1975.';
+const DELIVERY_NOTE_SINCE = 'Since 1.468.0-mut2143.';
 const DOCUMENT_FLOW_SINCE = 'Since 1.461.0-mut2152.';
 
 export const IssuedDocTypeSchema = z
-  .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'])
-  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don\'t know.' });
+  .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'])
+  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don\'t know.' });
 export const DealerTypeSchema = z.enum(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']).openapi('DealerType', { description: 'עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה' });
 export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('DocumentLanguage');
 
@@ -7994,6 +7995,18 @@ export const IssuingRulesQuerySchema = z.object({
   country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-743: ISO 3166-1 alpha-2. Absent: the issuer details’ country, or the default country before they are saved. Lets the setup ask about a country before anything is saved.' }),
 });
 
+/**
+ * MUT-2143 (ADR-639, Basel's pick C with the Document types switch; ux-refined §0): one switchable document type. The
+ * clients render `enabled` as the switch and `offer` in the issue form; they decide nothing themselves.
+ */
+export const DocumentTypeSettingSchema = z
+  .object({
+    type: IssuedDocTypeSchema,
+    enabled: z.boolean().openapi({ description: 'The switch: the business can issue this type.' }),
+    source: z.enum(['INFERRED', 'PERSON']).openapi({ description: 'PERSON: the owner set the switch (it wins for good). INFERRED: read from the business\'s own records.' }),
+    offer: z.enum(['CHIP', 'MORE', 'HIDDEN']).openapi({ description: 'Where the issue form offers the type: CHIP (a goods signal: a GOODS line or a delivery note issued; or the person turned it on), MORE (behind More types: nothing read either way), HIDDEN (proven services: 5 or more documents, every line a service; or the person turned it off). HIDDEN is gone everywhere, and issuing it is 422 DOCUMENT_TYPE_OFF.' }),
+  })
+  .openapi('DocumentTypeSetting', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 export const IssuingRulesSchema = z
   .object({
     country: z.string(),
@@ -8012,7 +8025,7 @@ export const IssuingRulesSchema = z
         languages: z.object({ available: z.array(z.string()), default: z.string() }).openapi({ description: 'Document languages offered (a subset of he, ar, en) and the one a new business starts with.' }),
         taxId: z.object({ scheme: z.string(), pattern: z.string(), maxLength: z.number().int() }).openapi({ description: 'How a typed tax number is masked: the regular expression (source) and the longest length. The server’s check is the authority (422 VAT_ID_INVALID).' }),
         vat: z.object({ perLineExemption: z.boolean() }).openapi({ description: 'Whether one line of a document may be marked VAT-exempt.' }),
-        documentTypes: z.array(z.object({ type: IssuedDocTypeSchema, vatBearing: z.boolean(), takesPayment: z.boolean(), hasDueDate: z.boolean(), hasValidUntil: z.boolean().openapi({ description: 'MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975.' }), needsCustomer: z.boolean() })).openapi({ description: 'Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on.' }),
+        documentTypes: z.array(z.object({ type: IssuedDocTypeSchema, vatBearing: z.boolean(), takesPayment: z.boolean(), hasDueDate: z.boolean(), hasValidUntil: z.boolean().openapi({ description: 'MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975.' }), needsCustomer: z.boolean(), pricesOptional: z.boolean().openapi({ description: `MUT-2143: lines may leave the price out (a delivery note): with none, no totals. ${DELIVERY_NOTE_SINCE}` }), hasUnit: z.boolean().openapi({ description: `MUT-2143: each line asks for a unit of measure. ${DELIVERY_NOTE_SINCE}` }), hasExitTime: z.boolean().openapi({ description: `MUT-2143: the form asks when the goods left (HH:mm, optional). ${DELIVERY_NOTE_SINCE}` }) })).openapi({ description: 'Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on.' }),
         dealerTypes: z
           .array(
             z.object({
@@ -8031,6 +8044,7 @@ export const IssuingRulesSchema = z
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
         clearance: z.object({ kind: z.string() }).nullable().openapi({ description: 'The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none.' }),
+        documentTypeSettings: z.array(DocumentTypeSettingSchema).optional().openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). \`issues\` lists a type whose offer is CHIP or MORE. Absent while the \`delivery_notes\` feature is off. ${DELIVERY_NOTE_SINCE}` }),
         vatTreatments: z
           .array(z.object({ value: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']), legendKey: z.string().nullable() }))
           .openapi({ description: 'MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.' }),
@@ -8054,6 +8068,15 @@ export const TypeSuggestionSchema = z
   .object({
     docType: IssuedDocTypeSchema,
     source: z.enum(['PREFERENCE', 'LAST_TO_CLIENT', 'LAST_BY_BUSINESS', 'PROFILE_PREFERENCE', 'DEFAULT']).openapi({ description: 'PREFERENCE: the client\'s documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. PROFILE_PREFERENCE: the profile\'s default documents preference (issuer details). DEFAULT: the jurisdiction pack\'s default for the dealer type. Clients show the suggested mark for the first three only.' }),
+    prefill: z
+      .object({
+        fromDocumentId: uuid.openapi({ description: 'The delivery note the lines come from.' }),
+        pricesShown: z.boolean().openapi({ description: 'That note carried prices: start with prices shown.' }),
+        lines: z.array(z.object({ description: z.string(), kind: z.enum(['GOODS', 'SERVICE']), quantity: z.string(), unit: z.string().nullable(), unitPrice: AmountSchema.nullable().openapi({ description: 'Null when the note had no prices.' }) })),
+      })
+      .nullable()
+      .optional()
+      .openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while \`delivery_notes\` is off. ${DELIVERY_NOTE_SINCE}` }),
   })
   .openapi('TypeSuggestion', { description: 'MUT-2151: the type a new document starts on (`docType` is always one the profile\'s dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says.' });
 
@@ -8118,7 +8141,22 @@ export const IssuingSetupSchema = z
   .openapi('IssuingSetup');
 
 export const IssuingCounterSchema = z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), next: z.number().int(), hasDocuments: z.boolean() }).openapi('IssuingCounter');
-export const IssuingSettingsSchema = z.object({ counters: z.array(IssuingCounterSchema), managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.' }) }).openapi('IssuingSettings');
+export const IssuingSettingsSchema = z
+  .object({
+    counters: z.array(IssuingCounterSchema),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.' }),
+    documentTypeSettings: z.array(DocumentTypeSettingSchema).optional().openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the \`delivery_notes\` feature is off, and before the issuer details exist. ${DELIVERY_NOTE_SINCE}` }),
+  })
+  .openapi('IssuingSettings');
+export const IssuingSettingsPatchSchema = z
+  .object({
+    documentTypes: z
+      .object({ DELIVERY_NOTE: z.boolean().nullable().optional() })
+      .strict()
+      .openapi({ description: 'Per switchable type: true or false is the owner\'s choice, which wins for good; null returns it to what the records say; absent leaves it.' }),
+  })
+  .strict()
+  .openapi('IssuingSettingsPatch', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 export const StartingNumberRequestSchema = z.object({ start: z.number().int().min(1).max(999_999_999) }).openapi('StartingNumberRequest');
 export const IssuedDocTypeParamSchema = z.object({ docType: IssuedDocTypeSchema });
 
@@ -8126,10 +8164,11 @@ const IssueLineRequestSchema = z.object({
   description: z.string().max(300),
   kind: z.enum(['GOODS', 'SERVICE']),
   quantity: z.string().openapi({ description: 'Positive, up to 3 decimals, e.g. "40" or "1.5"' }),
-  unitPrice: AmountSchema,
+  unitPrice: AmountSchema.optional().openapi({ description: `Required, except on a type whose rules say \`pricesOptional\` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional ${DELIVERY_NOTE_SINCE}` }),
   discount: AmountSchema.optional(),
   pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: overrides the document for this line' }),
   vatExempt: z.boolean().optional().openapi({ description: 'No VAT on this line' }),
+  unit: z.string().trim().min(1).max(MAX_UNIT_LENGTH).optional().openapi({ description: `MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say \`hasUnit\` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). ${DELIVERY_NOTE_SINCE}` }),
 });
 
 /** MUT-1615: the unsaved letterhead choices the preview PDF draws, on a fixed sample document. */
@@ -8232,7 +8271,7 @@ export const IssueDocumentRequestSchema = z
         description:
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
-    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt\'s client, currency and amount; it posts nothing (no Owed, no Received: the receipt\'s money is the income), links to the receipt\'s Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client\'s; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167.' }),
+    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt\'s client, currency and amount; it posts nothing (no Owed, no Received: the receipt\'s money is the income), links to the receipt\'s Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client\'s; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request\'s Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.' }),
     payment: z
       .object({
         method: PaymentMethodSchema,
@@ -8318,13 +8357,14 @@ export const IssueDocumentRequestSchema = z
       .openapi({
         description: `MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's \`quoteTargets\` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, \`details.field\`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (\`details.remaining\`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. ${QUOTE_SINCE}`,
       }),
+    exitTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm, 24-hour').optional().openapi({ description: `MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. ${DELIVERY_NOTE_SINCE}` }),
     validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
   .openapi('IssueDocumentRequest');
 
-const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema });
+const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema, unit: z.string().nullable().optional().openapi({ description: `MUT-2143: a delivery-note line's unit of measure; null on every other line. ${DELIVERY_NOTE_SINCE}` }) });
 
 /** MUT-1481 (ADR-534): one line of how a document was paid, as issued. */
 const IssuedPaymentLineSchema = z
@@ -8395,6 +8435,15 @@ export const QuoteFactsSchema = z
     cancellation: z.object({ number: z.number().int(), displayNumber: z.string(), cancelledAt: z.string().datetime(), reason: z.string().nullable() }).nullable(),
   })
   .openapi('QuoteFacts', { description: `MUT-1975 (ADR-627). ${QUOTE_SINCE}` });
+
+/** MUT-2143 (ADR-639): a delivery note's facts. It carries no money: no settlement, never in Owed, income or VAT. */
+export const DeliveryNoteFactsSchema = z
+  .object({
+    pricesShown: z.boolean().openapi({ description: 'It was issued with prices (printed; they count nowhere). False: no prices and no totals.' }),
+    status: z.enum(['ISSUED', 'CANCELLED']),
+    cancellation: z.object({ number: z.number().int(), displayNumber: z.string(), cancelledAt: z.string().datetime(), reason: z.string().nullable() }).nullable().openapi({ description: 'Null while it stands (and where a document is only issued, never read back).' }),
+  })
+  .openapi('DeliveryNoteFacts', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 
 /** MUT-662 (D18): cancelling a payment request. */
 export const CancelPaymentRequestSchema = z.object({ reason: z.string().trim().max(300).nullable().optional() }).openapi('CancelPaymentRequest');
@@ -8508,6 +8557,8 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
   validUntil: IsoDateSchema.nullable().openapi({ description: `MUT-1975: until when a quote stands; null on every other type. ${QUOTE_SINCE}` }),
   quote: QuoteFactsSchema.nullable().openapi({ description: `MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). ${QUOTE_SINCE}` }),
+  exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
+  deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
     .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })
     .nullable()
@@ -8557,13 +8608,61 @@ export const DocumentChainItemSchema = z
     displayNumber: z.string(),
     issuedAt: z.string().datetime(),
     state: z.enum(CHAIN_STATES).openapi({ description: 'OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).' }),
-    relation: z.enum(CHAIN_RELATIONS).openapi({ description: 'How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt\'s amount).' }),
+    relation: z.enum(CHAIN_RELATIONS).openapi({ description: 'How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt\'s amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice\'s open amount).' }),
     current: z.boolean().openapi({ description: 'The document this chain was read for.' }),
   })
   .openapi('DocumentChainItem');
 
 /** MUT-664 (D22), MUT-1605: every read of a document carries its state (the status line, the client page's Documents tab, the list). */
+const ISSUED_PAPERS_SINCE = 'Since 1.470.0-mut2176.';
+export const ISSUED_PAPER_KINDS = ['DELIVERY_NOTE', 'ORDER', 'TAX_INVOICE', 'RECEIPT', 'CREDIT_NOTE', 'OTHER'] as const;
+export const IssuedPaperKindSchema = z.enum(ISSUED_PAPER_KINDS).openapi('IssuedPaperKind');
+export const IssuedPaperSchema = z
+  .object({
+    id: uuid.openapi({ description: 'The attachment: its file is GET /v1/attachments/{id}/download.' }),
+    kind: IssuedPaperKindSchema,
+    number: z.string().nullable().openapi({ description: 'The number the paper prints, as the person gave it.' }),
+    date: IsoDateSchema.nullable(),
+    filename: z.string(),
+    fileType: z.enum(['PDF', 'IMAGE']),
+    status: z.enum(['UPLOADING', 'READY']),
+    linkedAt: z.string().datetime().nullable(),
+  })
+  .openapi('IssuedPaper', { description: `MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in \`chain\`. ${ISSUED_PAPERS_SINCE}` });
+export const CreateIssuedPaperRequestSchema = z
+  .object({
+    filename: z.string().min(1).max(200),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int().positive(),
+    kind: IssuedPaperKindSchema,
+    number: z.string().trim().min(1).max(80).nullable().optional(),
+    date: IsoDateSchema.nullable().optional(),
+  })
+  .strict()
+  .openapi('CreateIssuedPaperRequest');
+export const CreateIssuedPaperResponseSchema = z.object({ paper: IssuedPaperSchema, upload: CreateUploadResponseSchema.shape.upload }).openapi('CreateIssuedPaperResponse');
+export const IssuedPaperParamSchema = z.object({ documentId: uuid, attachmentId: uuid });
+export const IssuedPapersSchema = z.object({ items: IssuedPaperSchema.array().max(50) }).openapi('IssuedPapers');
+export const IssuedPaperMatchesQuerySchema = z
+  .object({
+    party: z.string().trim().max(200).optional(),
+    number: z.string().trim().max(80).optional(),
+    amount: AmountSchema.optional().openapi({ description: 'The paper\'s amount, when it names one.' }),
+    currency: CurrencySchema.optional(),
+    date: IsoDateSchema.optional(),
+  })
+  .openapi('IssuedPaperMatchesQuery');
+export const IssuedPaperMatchesSchema = z
+  .object({
+    items: z
+      .object({ documentId: uuid, docType: IssuedDocTypeSchema, number: z.number().int(), documentDate: IsoDateSchema, matchedBy: z.enum(['number', 'party_amount', 'recent']) })
+      .array()
+      .max(20),
+  })
+  .openapi('IssuedPaperMatches', { description: `MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. ${ISSUED_PAPERS_SINCE}` });
+
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
+  papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),
   settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.' }),
   outstanding: AmountSchema.nullable().openapi({ description: 'MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605.' }),

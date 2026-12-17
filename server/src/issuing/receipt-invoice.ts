@@ -53,3 +53,45 @@ export function receiptInvoiceRefusal(
 export function documentsReceipt(doc: Pick<IssuedDocumentRecord, 'docType' | 'receivableId' | 'shareReceivableId' | 'paymentId'>): boolean {
   return doc.docType === 'TAX_INVOICE' && doc.receivableId === null && doc.shareReceivableId === null && doc.paymentId !== null;
 }
+
+/**
+ * MUT-2168 (ADR-642, flow-map question 2, Basel 2026-12-17): a tax invoice for a transaction invoice's (300) open amount.
+ * It bills the 300's Owed (`shareReceivableId`), posts no Owed of its own, and closes the 300: it counts as covering the
+ * request (`referringToRequest`), so a later 320 or 400 against the 300 is refused (REQUEST_SETTLED) and the VAT counts
+ * once, from the 305 (through the 300's Owed, `outputVatRowsOf`). Payments after it are receipts against the 305.
+ *
+ * The 305 is for exactly what is left: the request's gross less what its documents cover, which must also be what its
+ * Owed still owes (no payment on it waits for its document; that one's tax invoice/receipt comes first). Both stores ask
+ * this under the Owed's lock, the lock every 320 or 400 against the request takes.
+ */
+export interface RequestInvoiceFacts {
+  request: Pick<IssuedDocumentRecord, 'docType' | 'customerId' | 'currency' | 'grossMinor' | 'receivableId'> | null;
+  cancelled: boolean;
+  /** What the request's live 320s, 400s and 305s cover. */
+  coveredMinor: bigint;
+  /** The request's Owed, locked: what it still owes (0 when settled). */
+  owedOutstandingMinor: bigint | null;
+}
+
+export function requestInvoiceRefusal(
+  facts: RequestInvoiceFacts,
+  input: Pick<IssueDocumentInput, 'customerId' | 'currency' | 'composed'>,
+): Extract<IssueResult, { kind: 'original_not_found' | 'original_refused' }> | null {
+  const { request } = facts;
+  if (!request || request.docType !== 'PAYMENT_REQUEST' || !request.receivableId || facts.owedOutstandingMinor === null || request.customerId !== input.customerId || facts.cancelled) return { kind: 'original_not_found' };
+  const open = request.grossMinor - facts.coveredMinor;
+  if (open <= 0n) return { kind: 'original_refused', reason: 'REQUEST_SETTLED' };
+  if (request.currency !== input.currency) return { kind: 'original_refused', reason: 'CURRENCY_MISMATCH' };
+  if (input.composed.grossMinor !== open || input.composed.grossMinor !== facts.owedOutstandingMinor) return { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
+  return null;
+}
+
+/** A tax invoice that bills a transaction invoice's open amount: no Owed of its own, a share of the request's. */
+export function billsRequestShare(doc: Pick<IssuedDocumentRecord, 'docType' | 'receivableId' | 'shareReceivableId'>): boolean {
+  return doc.docType === 'TAX_INVOICE' && doc.receivableId === null && doc.shareReceivableId !== null;
+}
+
+/** The Owed a document's money lands on: its own, or (MUT-2168) the request's a 305 bills. */
+export function owedOf(doc: Pick<IssuedDocumentRecord, 'docType' | 'receivableId' | 'shareReceivableId'>): string | null {
+  return doc.receivableId ?? (billsRequestShare(doc) ? doc.shareReceivableId : null);
+}

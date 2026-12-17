@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.467.0-mut2177
+  version: 1.470.0-mut2176
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5602,6 +5602,7 @@ components:
             - RECEIPT
             - PAYMENT_REQUEST
             - QUOTE
+            - DELIVERY_NOTE
         number:
           type: string
         customerName:
@@ -13069,6 +13070,7 @@ components:
             - RECEIPT
             - PAYMENT_REQUEST
             - QUOTE
+            - DELIVERY_NOTE
         number:
           type: string
         fromQuote:
@@ -13912,6 +13914,7 @@ components:
                 - RECEIPT
                 - PAYMENT_REQUEST
                 - QUOTE
+                - DELIVERY_NOTE
             number:
               type: integer
             documentDate:
@@ -13938,6 +13941,7 @@ components:
                   - RECEIPT
                   - PAYMENT_REQUEST
                   - QUOTE
+                  - DELIVERY_NOTE
               appliesToDocumentId:
                 type: string
                 nullable: true
@@ -19284,6 +19288,10 @@ components:
               type: integer
               minimum: 1
               maximum: 999999999
+            DELIVERY_NOTE:
+              type: integer
+              minimum: 1
+              maximum: 999999999
           additionalProperties: false
           description: The next number per document type, when moving from another tool
       required:
@@ -19337,6 +19345,50 @@ components:
             - PROFILE_PREFERENCE
             - DEFAULT
           description: "PREFERENCE: the client's documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. PROFILE_PREFERENCE: the profile's default documents preference (issuer details). DEFAULT: the jurisdiction pack's default for the dealer type. Clients show the suggested mark for the first three only."
+        prefill:
+          type: object
+          nullable: true
+          properties:
+            fromDocumentId:
+              type: string
+              format: uuid
+              description: The delivery note the lines come from.
+            pricesShown:
+              type: boolean
+              description: "That note carried prices: start with prices shown."
+            lines:
+              type: array
+              items:
+                type: object
+                properties:
+                  description:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - GOODS
+                      - SERVICE
+                  quantity:
+                    type: string
+                  unit:
+                    type: string
+                    nullable: true
+                  unitPrice:
+                    type: string
+                    nullable: true
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Null when the note had no prices.
+                required:
+                  - description
+                  - kind
+                  - quantity
+                  - unit
+                  - unitPrice
+          required:
+            - fromDocumentId
+            - pricesShown
+            - lines
+          description: "MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.468.0-mut2143."
       required:
         - docType
         - source
@@ -19350,7 +19402,8 @@ components:
         - RECEIPT
         - PAYMENT_REQUEST
         - QUOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+        - DELIVERY_NOTE
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
     IssuingRules:
       type: object
       properties:
@@ -19444,6 +19497,15 @@ components:
                     description: "MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975."
                   needsCustomer:
                     type: boolean
+                  pricesOptional:
+                    type: boolean
+                    description: "MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.468.0-mut2143."
+                  hasUnit:
+                    type: boolean
+                    description: "MUT-2143: each line asks for a unit of measure. Since 1.468.0-mut2143."
+                  hasExitTime:
+                    type: boolean
+                    description: "MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.468.0-mut2143."
                 required:
                   - type
                   - vatBearing
@@ -19451,6 +19513,9 @@ components:
                   - hasDueDate
                   - hasValidUntil
                   - needsCustomer
+                  - pricesOptional
+                  - hasUnit
+                  - hasExitTime
               description: "Each document type and what its form asks of the person. MUT-1975: QUOTE only while the `quotes` feature is on."
             dealerTypes:
               type: array
@@ -19545,6 +19610,11 @@ components:
               required:
                 - kind
               description: "The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none."
+            documentTypeSettings:
+              type: array
+              items:
+                $ref: "#/components/schemas/DocumentTypeSetting"
+              description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.468.0-mut2143."
             vatTreatments:
               type: array
               items:
@@ -19577,6 +19647,33 @@ components:
         - rulesVersion
         - rules
       description: "MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743."
+    DocumentTypeSetting:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/IssuedDocType"
+        enabled:
+          type: boolean
+          description: "The switch: the business can issue this type."
+        source:
+          type: string
+          enum:
+            - INFERRED
+            - PERSON
+          description: "PERSON: the owner set the switch (it wins for good). INFERRED: read from the business's own records."
+        offer:
+          type: string
+          enum:
+            - CHIP
+            - MORE
+            - HIDDEN
+          description: "Where the issue form offers the type: CHIP (a goods signal: a GOODS line or a delivery note issued; or the person turned it on), MORE (behind More types: nothing read either way), HIDDEN (proven services: 5 or more documents, every line a service; or the person turned it off). HIDDEN is gone everywhere, and issuing it is 422 DOCUMENT_TYPE_OFF."
+      required:
+        - type
+        - enabled
+        - source
+        - offer
+      description: MUT-2143 (ADR-639). Since 1.468.0-mut2143.
     IssuingSettings:
       type: object
       properties:
@@ -19589,6 +19686,11 @@ components:
           enum:
             - MALAFAT
           description: "MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726."
+        documentTypeSettings:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentTypeSetting"
+          description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.468.0-mut2143."
       required:
         - counters
     IssuingCounter:
@@ -19607,6 +19709,21 @@ components:
         - start
         - next
         - hasDocuments
+    IssuingSettingsPatch:
+      type: object
+      properties:
+        documentTypes:
+          type: object
+          properties:
+            DELIVERY_NOTE:
+              type: boolean
+              nullable: true
+          additionalProperties: false
+          description: "Per switchable type: true or false is the owner's choice, which wins for good; null returns it to what the records say; absent leaves it."
+      required:
+        - documentTypes
+      additionalProperties: false
+      description: MUT-2143 (ADR-639). Since 1.468.0-mut2143.
     StartingNumberRequest:
       type: object
       properties:
@@ -19676,6 +19793,10 @@ components:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
                 description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              unit:
+                type: string
+                nullable: true
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
             required:
               - index
               - description
@@ -19995,7 +20116,7 @@ components:
         appliesToDocumentId:
           type: string
           format: uuid
-          description: "A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167."
+          description: "A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168."
         payment:
           type: object
           properties:
@@ -20194,6 +20315,10 @@ components:
             - id
             - share
           description: "MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's `quoteTargets` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, `details.field`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (`details.remaining`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. Since 1.450.0-mut1975."
+        exitTime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: "MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143."
         validUntil:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -20220,7 +20345,7 @@ components:
               unitPrice:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143."
               discount:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
@@ -20231,11 +20356,15 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              unit:
+                type: string
+                minLength: 1
+                maxLength: 20
+                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143."
             required:
               - description
               - kind
               - quantity
-              - unitPrice
           minItems: 1
           maxItems: 200
       required:
@@ -20363,6 +20492,12 @@ components:
         - $ref: "#/components/schemas/IssuedDocumentBase"
         - type: object
           properties:
+            papers:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssuedPaper"
+              maxItems: 50
+              description: "MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176."
             settled:
               type: string
               nullable: true
@@ -20678,6 +20813,96 @@ components:
         - conversions
         - cancellation
       description: "MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975."
+    DeliveryNoteFacts:
+      type: object
+      nullable: true
+      properties:
+        pricesShown:
+          type: boolean
+          description: "It was issued with prices (printed; they count nowhere). False: no prices and no totals."
+        status:
+          type: string
+          enum:
+            - ISSUED
+            - CANCELLED
+        cancellation:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            cancelledAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
+              nullable: true
+          required:
+            - number
+            - displayNumber
+            - cancelledAt
+            - reason
+          description: Null while it stands (and where a document is only issued, never read back).
+      required:
+        - pricesShown
+        - status
+        - cancellation
+      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143."
+    IssuedPaper:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "The attachment: its file is GET /v1/attachments/{id}/download."
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          description: The number the paper prints, as the person gave it.
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        filename:
+          type: string
+        fileType:
+          type: string
+          enum:
+            - PDF
+            - IMAGE
+        status:
+          type: string
+          enum:
+            - UPLOADING
+            - READY
+        linkedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - kind
+        - number
+        - date
+        - filename
+        - fileType
+        - status
+        - linkedAt
+      description: "MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176."
+    IssuedPaperKind:
+      type: string
+      enum:
+        - DELIVERY_NOTE
+        - ORDER
+        - TAX_INVOICE
+        - RECEIPT
+        - CREDIT_NOTE
+        - OTHER
     IssuedDelivery:
       type: object
       properties:
@@ -20832,7 +21057,8 @@ components:
             - CREDITS
             - SETTLES_REQUEST
             - DOCUMENTS_RECEIPT
-          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount)."
+            - INVOICES_REQUEST
+          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount)."
         current:
           type: boolean
           description: The document this chain was read for.
@@ -20905,6 +21131,10 @@ components:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
                 description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              unit:
+                type: string
+                nullable: true
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
             required:
               - index
               - description
@@ -21072,6 +21302,12 @@ components:
           description: "MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975."
         quote:
           $ref: "#/components/schemas/QuoteFacts"
+        exitTime:
+          type: string
+          nullable: true
+          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
+        deliveryNote:
+          $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
           type: object
           nullable: true
@@ -21157,6 +21393,8 @@ components:
         - paymentRequest
         - validUntil
         - quote
+        - exitTime
+        - deliveryNote
         - fromQuote
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
     IssuedDocumentPage:
@@ -23031,6 +23269,102 @@ components:
       required:
         - body
       additionalProperties: false
+    CreateIssuedPaperResponse:
+      type: object
+      properties:
+        paper:
+          $ref: "#/components/schemas/IssuedPaper"
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - paper
+        - upload
+    CreateIssuedPaperRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+        - kind
+      additionalProperties: false
+    IssuedPaperMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              docType:
+                $ref: "#/components/schemas/IssuedDocType"
+              number:
+                type: integer
+              documentDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              matchedBy:
+                type: string
+                enum:
+                  - number
+                  - party_amount
+                  - recent
+            required:
+              - documentId
+              - docType
+              - number
+              - documentDate
+              - matchedBy
+          maxItems: 20
+      required:
+        - items
+      description: "MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. Since 1.470.0-mut2176."
     FxRatesResponse:
       type: object
       properties:
@@ -61371,6 +61705,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Issuing
+      summary: Turn document types on or off for this business (MUT-2143)
+      description: "MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.468.0-mut2143."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuingSettingsPatch"
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuingSettings"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/starting-numbers/{docType}:
     put:
       tags:
@@ -61385,7 +61777,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: path
       requestBody:
@@ -61571,7 +61963,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61794,7 +62186,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61954,7 +62346,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -62135,8 +62527,8 @@ paths:
     post:
       tags:
         - Issuing
-      summary: Cancel a payment request (MUT-662) or a quote (MUT-1975)
-      description: "D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation."
+      summary: Cancel a payment request (MUT-662), a quote (MUT-1975) or a delivery note (MUT-2143)
+      description: "D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. MUT-2143 (ADR-639): a delivery note is cancelled the same way (its number stays used; `deliveryNote.status` CANCELLED). Owner or bookkeeper. The same Idempotency-Key returns the same cancellation."
       security:
         - session: []
         - deviceSession: []
@@ -64793,6 +65185,316 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers:
+    post:
+      tags:
+        - Issuing
+      summary: Start an upload of a paper onto an issued document (MUT-2176)
+      description: A delivery note, an order or any other file from outside MTB3A, linked to this document when the upload starts. PUT the bytes to upload.url, then POST …/papers/{attachmentId}/complete; the row shows as UPLOADING until then. PDF, JPEG or PNG up to 10 MB, at most 50 papers a document (422 TOO_MANY_PAPERS). It carries no money. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIssuedPaperRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateIssuedPaperResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}/complete:
+    post:
+      tags:
+        - Issuing
+      summary: Finish a paper upload (MUT-2176)
+      description: Verifies the object and marks the paper READY (scanned like every attachment, ADR-381). 422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's. Idempotent once READY. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}:
+    delete:
+      tags:
+        - Issuing
+      summary: Unlink a paper from an issued document (MUT-2176)
+      description: The file and its row stay, unlinked (nothing is deleted); POST …/link puts it back (Undo). 404 for a paper not linked to this document. Audited as issued_document.paper_unlinked. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: Unlinked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}/link:
+    post:
+      tags:
+        - Issuing
+      summary: Link an unlinked paper to an issued document again (MUT-2176)
+      description: "Undo of an unlink, or moving a paper to another document: the paper keeps its kind, number and date. 404 for an attachment that is not an unlinked paper of this profile; 422 TOO_MANY_PAPERS. Audited as issued_document.paper_linked. Since 1.470.0-mut2176."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/paper-matches:
+    get:
+      tags:
+        - Issuing
+      summary: The issued documents a paper probably belongs to (MUT-2176)
+      description: "The \"Matches\" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: party
+          in: query
+        - schema:
+            type: string
+            maxLength: 80
+          required: false
+          name: number
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: The paper's amount, when it names one.
+          required: false
+          description: The paper's amount, when it names one.
+          name: amount
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: date
+          in: query
+      responses:
+        "200":
+          description: Ranked documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaperMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

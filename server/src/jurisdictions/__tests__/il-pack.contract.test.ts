@@ -13,7 +13,7 @@ import { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries } fr
  */
 describe('IL pack: what only Israel promises', () => {
   it('the Tax Authority codes, as the uniform file and the allocation API read them', () => {
-    expect(IL_DOC_TYPE_CODES).toEqual({ TAX_INVOICE: 305, TAX_INVOICE_RECEIPT: 320, CREDIT_NOTE: 330, RECEIPT: 400, PAYMENT_REQUEST: 300 });
+    expect(IL_DOC_TYPE_CODES).toEqual({ TAX_INVOICE: 305, TAX_INVOICE_RECEIPT: 320, CREDIT_NOTE: 330, RECEIPT: 400, PAYMENT_REQUEST: 300, DELIVERY_NOTE: 200 });
   });
 
   it('the core sort order (DOC_TYPE_RANK) equals ascending Israeli code order', () => {

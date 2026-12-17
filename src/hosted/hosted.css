@@ -3750,7 +3750,7 @@ div.hp-msg-row-main { cursor: default; }
 /* The (i) sits just before the control, so every switch in a box lines up at the row's end. */
 .hp-info-row { position: relative; display: flex; align-items: center; }
 .hp-info-row > .hp-you-row { flex: 1; min-width: 0; }
-.hp-info-row > .hp-you-row > .hp-you-row-text { margin-inline-end: 44px; }
+.hp-info-row > .hp-you-row > .hp-you-row-text { margin-inline-end: calc(var(--space-8) + var(--space-3)); }
 .hp-info-row > .hp-info-button { position: absolute; inset-block-start: calc(50% - 22px); inset-inline-end: calc(var(--space-3) + 36px + var(--space-1)); }
 .hp-you-row--control > .hp-info-button { margin-block: calc(-1 * var(--space-2)); }
 .hp-info-button { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius-pill); }
@@ -4123,7 +4123,7 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 /* MUT-2142: a next step's second line in the Actions menu, and the divider after the steps. */
-.hp-menu-item-text { display: grid; gap: 2px; text-align: start; }
+.hp-menu-item-text { display: grid; gap: var(--space-0-5); text-align: start; }
 .hp-menu-item-detail { font-size: var(--text-label); color: var(--muted); }
 .hp-menu-divider { border: 0; border-block-start: 1px solid var(--divider); margin: var(--space-1) 0; }
 /* MUT-2142: Next step and Linked documents in the document page's rail. */

@@ -48,6 +48,8 @@ const COMPRESSION = 'ZIP';
 const LEADING_CURRENCY = 'ILS';
 const NO_BRANCHES = 0;
 const UNIT = 'יחידה';
+/** D110 1263: a delivery note's line names its own unit (MUT-2143); every other line is a unit. */
+const unitOf = (line: { unit?: string | null }) => (line.unit?.trim() ? line.unit.trim() : UNIT);
 const BP = 10_000n;
 const MILLI = 1_000n;
 const SKU_WIDTH = 20;
@@ -84,8 +86,25 @@ export type UniformFileDocument = Pick<
  * shekel figures (`legalDocumentOf`), and its own total and currency go in C100 1217/1218.
  */
 export function inShekels(doc: UniformFileDocument): UniformFileDocument {
+  if (doc.docType === 'DELIVERY_NOTE') return withoutAmounts(doc);
   if (!doc.currency || !doc.baseCurrency) return doc;
   return legalDocumentOf(doc as UniformFileDocument & { currency: string; lines: UniformFileDocument['lines'] });
+}
+
+/**
+ * MUT-2143 (ADR-639): "delivery notes and return notes are managed in the software but carry no amounts" (Tax Authority,
+ * 1.31 outputs): a delivery note goes in as C100 200 and D110 lines with every amount 0, whatever prices it printed.
+ * Every writer (C100, D110, the documents report, the journal) reads the document through here, so none can leak one.
+ */
+export function withoutAmounts(doc: UniformFileDocument): UniformFileDocument {
+  const rest: UniformFileDocument = { ...doc };
+  delete rest.foreign;
+  return {
+    ...rest,
+    subtotalMinor: 0n, discountMinor: 0n, netMinor: 0n, vatRateBasisPoints: 0, vatMinor: 0n, grossMinor: 0n,
+    netBaseMinor: null, vatBaseMinor: null, grossBaseMinor: null, baseCurrency: null, fxRate: null,
+    lines: doc.lines.map((l) => ({ ...l, unitPriceMinor: 0n, discountMinor: 0n, netMinor: 0n, pricesIncludeVat: false, vatRateBasisPoints: 0, vatMinor: 0n, netBaseMinor: null })),
+  };
 }
 
 export interface UniformFileSoftware {
@@ -255,7 +274,9 @@ export class CatalogBuilder {
         this.items.set(key, item);
       }
       // Stock moves only for goods on documents that deliver or take them back; a payment request is not a sale.
-      if (line.kind !== 'GOODS' || doc.docType === 'PAYMENT_REQUEST') continue;
+      // MUT-2143: a delivery note's goods move with the tax invoice that follows (counting both would move them twice;
+      // open with the accountant on MUT-2148).
+      if (line.kind !== 'GOODS' || doc.docType === 'PAYMENT_REQUEST' || doc.docType === 'DELIVERY_NOTE') continue;
       const hundredths = roundHalfUpDiv(line.quantityMilli, 10n);
       if (doc.docType === 'CREDIT_NOTE') item.inHundredths += hundredths;
       else item.outHundredths += hundredths;
@@ -464,7 +485,7 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
         {
           1250: 'D110', 1252: vat, 1253: type, 1254: number, 1255: line.index,
           1256: base ? statutoryCode(base.docType) : null, 1257: base ? String(base.number) : null,
-          1258: line.kind === 'GOODS' ? TRANSACTION_SALE : TRANSACTION_SERVICE, 1259: catalog.get(itemKey(line))?.sku, 1260: line.description, 1263: UNIT,
+          1258: line.kind === 'GOODS' ? TRANSACTION_SALE : TRANSACTION_SERVICE, 1259: catalog.get(itemKey(line))?.sku, 1260: line.description, 1263: unitOf(line),
           1264: line.quantityMilli, 1265: unitMinor, 1266: -discountMinor, 1267: line.netMinor, 1268: line.vatRateBasisPoints,
           1272: date,
         },
