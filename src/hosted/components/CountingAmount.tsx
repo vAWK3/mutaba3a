@@ -27,6 +27,8 @@ export interface CountingAmountProps {
   currency: Currency;
   /** How long to wait after the last change before counting. */
   delayMs?: number;
+  /** MUT-1796: show whole currency units (no fraction digits), for a figure stated that way (the VAT line). */
+  whole?: boolean;
 }
 
 function crossFade(element: HTMLElement) {
@@ -34,13 +36,13 @@ function crossFade(element: HTMLElement) {
   element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'linear' });
 }
 
-export function CountingAmount({ value, currency, delayMs = 0 }: CountingAmountProps) {
+export function CountingAmount({ value, currency, delayMs = 0, whole = false }: CountingAmountProps) {
   const { language } = useLanguage();
   const reduced = usePrefersReducedMotion();
   const digits = useRef<HTMLSpanElement>(null);
   /** The minor units the digits show right now (mid-count included); undefined before the first paint. */
   const showing = useRef<number | null | undefined>(undefined);
-  const final = value === null ? DASH : formatDecimal(value, currency, language);
+  const final = value === null ? DASH : formatDecimal(value, currency, language, whole);
 
   useLayoutEffect(() => {
     const element = digits.current;
@@ -67,7 +69,7 @@ export function CountingAmount({ value, currency, delayMs = 0 }: CountingAmountP
           // The spring may overshoot a little; a figure never passes its target (no "-₪0.03" on the way to 0.00)
           const shown = Math.round(Math.min(Math.max(frame, Math.min(from, to)), Math.max(from, to)));
           showing.current = shown;
-          element.textContent = formatDecimal(minorToDecimal(shown, currency), currency, language);
+          element.textContent = formatDecimal(minorToDecimal(shown, currency), currency, language, whole);
         },
         onComplete: settle,
       });
@@ -76,7 +78,7 @@ export function CountingAmount({ value, currency, delayMs = 0 }: CountingAmountP
       clearTimeout(timer);
       controls?.stop();
     };
-  }, [value, final, currency, language, reduced, delayMs]);
+  }, [value, final, currency, language, reduced, delayMs, whole]);
 
   return (
     <bdi className="hp-amount">
