@@ -88,6 +88,7 @@ import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
 import type { SupportQueueFilter } from './data/operatorSupportQueries';
+import { visibleProfiles } from './data/visibleProfiles';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -536,7 +537,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Glance() {
       const search = parseGlance(omitShellOverlay(glanceRoute.useSearch()));
       const me = useMe();
-      const shell = glanceShellProfile(me.profiles, search.back?.split('/')[2], me);
+      const shell = glanceShellProfile(visibleProfiles(me, me.profiles), search.back?.split('/')[2], me);
       return (
         <HostedShell profile={shell}>
           <GlancePage search={search} setSearch={useReplaceSearch()} shell={shell} />

@@ -8,6 +8,7 @@ import { useMe } from '../session/me';
 import { Drawer } from './Drawer';
 import { ErrorIcon } from '../../components/icons/generated';
 import { ProfileKindLine } from './ProfileKindLine';
+import { visibleProfiles } from '../data/visibleProfiles';
 
 /**
  * MUT-503 (DR2, DR3, DR6, DR9), generalised by MUT-589: a drawer that moves one record to another of the person's
@@ -45,7 +46,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
   const me = useMe();
   const navigate = useNavigate();
 
-  const others = me.profiles.filter((p) => p.id !== profile.id).map((p) => ({ profile: p, gate: billingGateOf(me, p) }));
+  const others = visibleProfiles(me, me.profiles).filter((p) => p.id !== profile.id).map((p) => ({ profile: p, gate: billingGateOf(me, p) }));
   const noneOpen = others.every((o) => o.gate !== 'open');
 
   const submit = (event: React.FormEvent) => {
