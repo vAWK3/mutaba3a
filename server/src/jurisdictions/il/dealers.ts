@@ -27,13 +27,15 @@ const EXEMPT_QUOTE_TARGETS: readonly IssuedDocType[] = ['PAYMENT_REQUEST', 'RECE
  *
  * Basel answered the flow map's questions 1 and 2 on 2026-12-17 (yes). MUT-2167 (ADR-642): a registered business's
  * receipt that no tax document stands behind gets a tax invoice for its amount (main): it posts nothing, its VAT counts
- * once, from the 305. Not offered until MUT-2168: a tax invoice after a 300 (issuing links only a 320 or 400 to a 300,
- * so an unlinked 305 would leave it open and its 320 would report the VAT twice).
+ * once, from the 305. MUT-2168: a transaction invoice (300) with money still to collect may take a tax invoice for its
+ * open amount (other): it bills the 300's Owed and closes the 300, so no 320 after it reports the VAT twice.
  */
 const quoteSteps = (targets: readonly IssuedDocType[]): NextStepRule[] => targets.map((to) => ({ from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to, main: 'BY_PREFERENCE' }));
 const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   ...quoteSteps(REGISTERED_QUOTE_TARGETS),
   { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
+  // MUT-2168 (ADR-642, flow-map question 2, Basel 2026-12-17): a tax invoice for the open amount closes the 300.
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'ISSUE', to: 'TAX_INVOICE' },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
   // MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a receipt no tax document stands behind gets its tax invoice.

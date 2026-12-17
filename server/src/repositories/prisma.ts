@@ -411,7 +411,7 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
-import { invoicesEarlierDocument, receiptInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
@@ -420,7 +420,7 @@ import type { ListSearch } from '../search/list-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
-import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
+import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
@@ -10344,7 +10344,7 @@ async function findIssuedByKey(db: Tx | PrismaClient, organizationId: string, re
 /** MUT-662: the 320s and 400s referring to each payment request, with their credit notes: two reads, never per row. */
 async function referringDocumentsOf(db: Pick<PrismaClient, 'issuedDocument'>, organizationId: string, requestIds: readonly string[]): Promise<Map<string, ReferringDocument[]>> {
   const docs = await db.issuedDocument.findMany({
-    where: { organizationId, originalId: { in: [...requestIds] }, docType: { in: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] } },
+    where: { organizationId, originalId: { in: [...requestIds] }, docType: { in: ['TAX_INVOICE_RECEIPT', 'RECEIPT', 'TAX_INVOICE'] } },
     select: { id: true, docType: true, number: true, grossMinor: true, originalId: true },
     orderBy: { number: 'asc' },
   });
@@ -10463,6 +10463,32 @@ async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId
   );
   if (refusal) throw new IssueRefused(refusal);
   return receipt!.paymentId ?? paymentIds[0]!;
+}
+
+/**
+ * MUT-2168 (ADR-642): a tax invoice for a transaction invoice's open amount. Locks the request's Owed (the lock every 320
+ * or 400 against the request takes first), reads its cancellation and what its documents cover under it, and asks
+ * `requestInvoiceRefusal`. Answers the Owed the 305 bills.
+ */
+async function lockRequestInvoiceTx(tx: Tx, input: IssueDocumentInput, requestId: string): Promise<string> {
+  const { organizationId } = input;
+  const request = await tx.issuedDocument.findFirst({ where: { id: requestId, organizationId }, select: { docType: true, customerId: true, currency: true, grossMinor: true, receivableId: true } });
+  const owed = request?.docType === 'PAYMENT_REQUEST' && request.receivableId ? await lockReceivable(tx, request.receivableId) : null;
+  const [cancelled, referring] = await Promise.all([
+    tx.issuedDocumentCancellation.count({ where: { documentId: requestId } }),
+    referringDocumentsOf(tx, organizationId, [requestId]),
+  ]);
+  const refusal = requestInvoiceRefusal(
+    {
+      request,
+      cancelled: cancelled > 0,
+      coveredMinor: request ? paymentRequestFacts(request.grossMinor, referring.get(requestId) ?? [], null).coveredMinor : 0n,
+      owedOutstandingMinor: owed ? (owed.status === 'OPEN' ? owed.grossMinor - owed.paidMinor - owed.creditedMinor : 0n) : null,
+    },
+    input,
+  );
+  if (refusal) throw new IssueRefused(refusal);
+  return request!.receivableId!;
 }
 
 /** MUT-660: a live 305 (not fully cancelled by credit notes) or a 320 is linked to the entry; a receipt doesn't count. */
@@ -10624,28 +10650,38 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   let credited: CreditTarget | null = null;
   /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
   let documentsPaymentId: string | null = null;
+  /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills (it posts nothing of its own). */
+  let billsShareOf: string | null = null;
   if (originalId && input.docType === 'CREDIT_NOTE') {
     credited = await creditTargetTx(tx, input, originalId);
     originalReceivableId = credited.owed.id;
   } else if (originalId && invoicesEarlierDocument(input)) {
-    documentsPaymentId = await lockReceiptInvoiceTx(tx, input, originalId);
+    const kind = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId }, select: { docType: true } });
+    // MUT-2168 (ADR-642): a 305 for a transaction invoice's open amount bills a share of the request's Owed.
+    if (kind?.docType === 'PAYMENT_REQUEST') billsShareOf = await lockRequestInvoiceTx(tx, input, originalId);
+    else documentsPaymentId = await lockReceiptInvoiceTx(tx, input, originalId);
   } else if (originalId) {
-    // MUT-662: a 320 or 400 may apply a live payment request.
+    // MUT-662: a 320 or 400 may apply a live payment request. MUT-2168: a 400 may pay a 305 that bills a request's share.
     const types: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST'];
-    const original = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId, docType: { in: types } }, select: { id: true, docType: true, receivableId: true, customerId: true } });
-    if (!original?.receivableId || original.customerId !== input.customerId) throw new IssueRefused({ kind: 'original_not_found' });
+    const original = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId, docType: { in: types } }, select: { id: true, docType: true, receivableId: true, shareReceivableId: true, customerId: true, grossMinor: true } });
+    const owedId = original ? owedOf(original) : null;
+    if (!original || !owedId || original.customerId !== input.customerId) throw new IssueRefused({ kind: 'original_not_found' });
     if (original.docType === 'PAYMENT_REQUEST') {
       // R4: the request's Owed is locked before its cancellation is read, the order cancelling takes, so a 320 can't
       // land after a cancel passed its check (or the other way round).
-      await lockReceivable(tx, original.receivableId);
+      await lockReceivable(tx, owedId);
       if ((await tx.issuedDocumentCancellation.count({ where: { documentId: original.id } })) > 0) throw new IssueRefused({ kind: 'original_not_found' });
+      // MUT-2168: never more than its documents leave uncovered; nothing once a 305 billed the rest.
+      const covered = paymentRequestFacts(original.grossMinor, (await referringDocumentsOf(tx, organizationId, [original.id])).get(original.id) ?? [], null).coveredMinor;
+      const refusal = requestCoverRefusal(original.grossMinor, covered, input.composed.grossMinor);
+      if (refusal) throw new IssueRefused(refusal);
     }
     // MUT-660: a linked receipt names the invoice its payment already paid; it allocates nothing, so no outstanding check.
     if (!linked) {
-      const r = await lockReceivable(tx, original.receivableId);
+      const r = await lockReceivable(tx, owedId);
       const outstandingMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
       if (input.composed.grossMinor > outstandingMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
-      originalReceivableId = original.receivableId;
+      originalReceivableId = owedId;
     }
   }
   const from = await lockFromEntryTx(tx, input, expected);
@@ -10672,6 +10708,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   let shareReceivableId: string | null = null;
   let creditId: string | null = null;
   if (documentsPaymentId) paymentId = documentsPaymentId;
+  if (billsShareOf) shareReceivableId = billsShareOf;
   if (linked && from) {
     // MUT-660: linked only: the entry keeps its money; its version moves so a stale edit of it is caught.
     if (from.kind === 'receivable') await tx.receivable.update({ where: { id: from.id }, data: { version: { increment: 1 } } });

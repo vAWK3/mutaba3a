@@ -8676,7 +8676,7 @@ export type IssueResult =
   | { kind: 'original_refused'; reason: OriginalRefusal };
 
 /** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
-export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH';
+export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH' | 'REQUEST_SETTLED';
 
 /** MUT-1975 (ADR-627): what a quote's status is derived from (quote.ts `quoteFacts`). */
 export interface QuoteRows {

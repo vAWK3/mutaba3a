@@ -27,6 +27,7 @@ const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE_RECEIPT', main: 'BY_PREFERENCE' },
   { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'ISSUE', to: 'TAX_INVOICE' },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
   { from: 'RECEIPT', when: 'WITHOUT_TAX_DOCUMENT', action: 'ISSUE', to: 'TAX_INVOICE', main: true },
