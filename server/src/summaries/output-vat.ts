@@ -71,7 +71,7 @@ export function paymentIdsOf(d: Pick<IssuedDocumentRecord, 'paymentId' | 'paymen
 /**
  * MUT-1278: a tax invoice or tax invoice/receipt that no Owed stands behind: no Owed of its own or shared, and none of
  * its Received pays an Owed (`allocatedPayments`: the payments with a live allocation). Money received with no client
- * takes such a 320 (MUT-660 N1: linked, nothing posted), and MUT-2167 (ADR-638) a 305 issued for a receipt's amount (linked
+ * takes such a 320 (MUT-660 N1: linked, nothing posted), and MUT-2167 (ADR-642) a 305 issued for a receipt's amount (linked
  * to the receipt's Received, nothing posted; the receipt itself carries no VAT), counted on the 305's date: the VAT period
  * the accountant is still to confirm. Every other 305/320 is counted through its Owed
  * (`outputVatRowsOf`), so this never counts one twice.

@@ -3,7 +3,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
- * MUT-2167 (ADR-638, flow-map question 1, Basel 2026-12-17): a registered business's receipt with no tax document gets a
+ * MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a registered business's receipt with no tax document gets a
  * tax invoice (305) for its amount. The receipt's money is the income: the 305 posts nothing, so income is counted once,
  * and the VAT counts once, from the 305, on the 305's date (the receipt carries none). 18% VAT: 590.00 = 500.00 + 90.00.
  */

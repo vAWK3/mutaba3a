@@ -386,7 +386,7 @@ export interface IssuedPdf {
 }
 
 /** MUT-572: an allocation that didn't come back, as the answer the person can act on. Nothing was issued in any case. */
-/** MUT-2167 (ADR-638): a tax invoice the receipt it names can't take. A second one for the same receipt is a conflict. */
+/** MUT-2167 (ADR-642): a tax invoice the receipt it names can't take. A second one for the same receipt is a conflict. */
 function originalRefusedError(reason: OriginalRefusal): ApiError {
   switch (reason) {
     case 'RECEIPT_ALREADY_DOCUMENTED':
@@ -554,7 +554,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** MUT-1975 (ADR-627, D-B5): a quote is issued only while QUOTES is on (422 FEATURE_OFF, as cheques and payment lines). */
   function assertQuotesOn(c: Context<AppEnv>, body: Pick<IssueBody, 'docType' | 'appliesToDocumentId'>): void {
     if (body.docType === 'QUOTE' && !c.get('quotes')) throw validationError('FEATURE_OFF', 'Quotes are not available yet', { field: 'docType' });
-    // MUT-2167 (ADR-638): a tax invoice for an earlier document is a flow-map step, issued only while DOCUMENT_FLOW is on.
+    // MUT-2167 (ADR-642): a tax invoice for an earlier document is a flow-map step, issued only while DOCUMENT_FLOW is on.
     if (invoicesEarlierDocument({ docType: body.docType, appliesToDocumentId: body.appliesToDocumentId ?? null }) && !c.get('documentFlow')) {
       throw new ApiError('VALIDATION_FAILED', 'only a receipt or an invoice-receipt pays an earlier document', { field: 'appliesToDocumentId', reason: 'FIELD_NOT_ALLOWED_FOR_TYPE' });
     }
@@ -1177,7 +1177,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(body.docType === 'RECEIPT' || !!body.customerId || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
-    // MUT-2167 (ADR-638): a tax invoice may document a receipt (the money came first); `invoicesEarlierOn` checks the flag.
+    // MUT-2167 (ADR-642): a tax invoice may document a receipt (the money came first); `invoicesEarlierOn` checks the flag.
     const invoicesEarlier = invoicesEarlierDocument({ docType: body.docType, appliesToDocumentId: body.appliesToDocumentId ?? null });
     needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || invoicesEarlier || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document, and a tax invoice documents a receipt');
     needs(!invoicesEarlier || (!body.fromEntry && !body.dueDate), invoicesEarlier && body.fromEntry ? 'fromEntry' : 'dueDate', 'a tax invoice for a receipt stands on the receipt: no entry and no due date');

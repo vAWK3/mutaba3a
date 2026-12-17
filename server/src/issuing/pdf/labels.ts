@@ -27,7 +27,7 @@ export interface PdfLabels {
   matter: string;
   creditFor: string;
   receiptFor: string;
-  /** MUT-2167/2168 (ADR-638): a tax invoice for a receipt, or for a transaction invoice's open amount. */
+  /** MUT-2167/2168 (ADR-642): a tax invoice for a receipt, or for a transaction invoice's open amount. */
   forReceipt: string;
   forTransactionInvoice: string;
   colIndex: string;

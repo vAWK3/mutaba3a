@@ -49,7 +49,7 @@ export interface FlowDocument {
   /** A quote's facts; null on other types. */
   quote: { status: QuoteStatus; remainingMinor: bigint } | null;
   /**
-   * MUT-2167 (ADR-638): a receipt with a client whose money stands on its own (it pays no invoice or Owed, its Received is
+   * MUT-2167 (ADR-642): a receipt with a client whose money stands on its own (it pays no invoice or Owed, its Received is
    * posted) and that no tax invoice documents yet: its gross. Absent (or null) otherwise and on other types.
    */
   withoutTaxDocumentMinor?: bigint | null;
@@ -144,7 +144,7 @@ export function nextStepsOf(input: NextStepsInput): NextSteps {
 
 export const CHAIN_STATES = ['OPEN', 'PARTLY_COLLECTED', 'COLLECTED', 'CANCELLED', 'CREDITED', 'PARTLY_ISSUED', 'ISSUED', 'EXPIRED'] as const;
 export type ChainState = (typeof CHAIN_STATES)[number];
-/** MUT-2167 (ADR-638): DOCUMENTS_RECEIPT, a tax invoice for a receipt's amount. */
+/** MUT-2167 (ADR-642): DOCUMENTS_RECEIPT, a tax invoice for a receipt's amount. */
 export const CHAIN_RELATIONS = ['ROOT', 'ISSUED_FROM_QUOTE', 'PAYS', 'CREDITS', 'SETTLES_REQUEST', 'DOCUMENTS_RECEIPT'] as const;
 export type ChainRelation = (typeof CHAIN_RELATIONS)[number];
 /** The most documents a chain lists. */

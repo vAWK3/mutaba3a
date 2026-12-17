@@ -2330,6 +2330,10 @@ export interface UserRecord {
   getStartedDismissedAt: Date | null;
   /** MUT-1654 (ADR-497 D11): the Books check period the person last chose; null = the default (M3). */
   booksCheckWindow: BooksCheckWindow | null;
+  /** MUT-2121 (epic MUT-2120): the profile logging starts in, set by the person; null = none. A stale id (profile gone) reads as null in /v1/me. Optional so the signed-out portal's on-device snapshot format is unchanged. */
+  defaultProfileId?: string | null;
+  /** MUT-2121: true while the person has hidden their own Personal profile (profile-visibility.ts); absent = false. */
+  personalHidden?: boolean;
   /** MUT-762: the person's own phone number as typed (validated by routes/phone.ts); null = none. Personal data: never logged. */
   phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
@@ -2513,6 +2517,8 @@ export interface UserRepository {
   setLocale(id: string, locale: UserLocale, at: Date): Promise<UserRecord | null>;
   /** MUT-1654: remember the person's Books check period (last write wins); null when the person does not exist. */
   setBooksCheckWindow(id: string, window: BooksCheckWindow, at: Date): Promise<UserRecord | null>;
+  /** MUT-2121: the person's default profile and Personal's hidden flag; a key left out is unchanged, `defaultProfileId: null` clears. One atomic write. */
+  setProfilePreferences(id: string, prefs: { defaultProfileId?: string | null; personalHidden?: boolean }, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-237: a signed-in person changes their own password. One transaction under the same row-lock
    * discipline ADR-088 §7a added for `--lock`/redeem: sets the password (clearing any lockout), revokes
@@ -8660,12 +8666,12 @@ export type IssueResult =
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
   | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
   /**
-   * MUT-2167 (ADR-638): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
+   * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
    * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
    */
   | { kind: 'original_refused'; reason: OriginalRefusal };
 
-/** MUT-2167 (ADR-638): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
+/** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
 export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH';
 
 /** MUT-1975 (ADR-627): what a quote's status is derived from (quote.ts `quoteFacts`). */

@@ -11,7 +11,7 @@ Basel, 2026-12-17 ~20:50, on the flow map (`flow-map.md`): "Q1 yes, Q2 yes". MUT
 
 All behind `DOCUMENT_FLOW` (feature `document_flow`, off until the accountant reviews the flow map). No new screen: MUT-2142/2156 (pick A) render whatever step the server sends. mini-crm before phone.
 
-## Shared design (one ADR, planned ADR-638, renumber at merge)
+## Shared design (one ADR, planned ADR-642, renumber at merge)
 
 "A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once."
 

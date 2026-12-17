@@ -6832,14 +6832,25 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Analytics contract 2.181.0: `analytics-taxonomy.test.ts` (new events, new properties, pinned hash).
 - Release-QA: none (API only); the flows are in MUT-2141 (portal) and MUT-2155 (phone).
 
+## MUT-2141 (portal issue first)
+- `IssueFirst.test.tsx`: header pair on/off, suggested chip and start event, exempt dealer chips, re-ask until tapped then keep, failed suggestion, `document_issued` props. `SegmentedControl.test.tsx`: chips layout.
+- Release-QA: `qa/features/portal/issue-first.yaml` (income-header, record-without-document, preference-wins, personal-unchanged; exempt manual); specs written, not run (sprint).
 ## MUT-2152: next steps and the chain (server)
 - Unit: `issuing/__tests__/document-flow.test.ts` (one case per flow-map row; exempt dealer never a tax document; part payment; partly issued and expired quote; paid elsewhere on a 305 and a 300; lump-sum share; quotes off; chain order, relations, states, cap of 50, cycles). Pack contract: `flow map` check with 8 broken packs (`pack.contract.test.ts`).
 - Routes: `routes-document-flow.test.ts` (flag off: fields absent everywhere; quote → transaction invoice → tax invoice/receipt; part payment and credit; list `include=flow`; paid elsewhere agrees with To issue; exempt; accountant read; other profile 404).
 - Release-QA: API only; the user-visible flows are MUT-2142's `portal.document-flow.*` and MUT-2156's phone features.
+- **MUT-2121 (API 1.462.0-mut2121, analytics 2.183.0, epic MUT-2120, ADR-638): default profile and hidden Personal (server).** `profile-visibility.test.ts` (predicate for Personal shown and hidden, business, firm, co-owned, someone else's Personal; `canHidePersonal`; the landing resolver's order and fall-throughs), `routes-me-profile-preferences.test.ts` (`/v1/me` fields, `PATCH /v1/me` set, clear, 422 foreign, unknown and hidden, 409 `NO_OTHER_PROFILE`, hiding clears a Personal default, stale default reads null, empty body and unknown key, 401), the store contract `store-contract-profile-preferences.ts` run on Memory and on Prisma (`test:db`, scratch database), `analytics-taxonomy.test.ts` (2.183.0 pin). Root suite files that import server code run after.
 
 
-## MUT-2167: a tax invoice for a receipt (server, ADR-638)
+## MUT-2167: a tax invoice for a receipt (server, ADR-642)
 - `routes-receipt-tax-invoice.test.ts` (memory store): every money figure (period, organization, client summaries) equal before and after the 305; VAT once, on the 305's date, in the VAT summary, its rows and the books band; one 305 per receipt (409); amount, client, currency mismatches; a receipt paying a tax invoice or a transaction invoice refused; no client → 404; due date refused; flag off refused; exempt dealer refused and no step; flow step (main, receipt's gross) and chain `DOCUMENTS_RECEIPT`; rules row for registered only.
 - Store contract `store-contract-issued-states.ts`: a receipt then its 305 read PAID on both stores; the Prisma view parity test (`test:db`) covers the re-created `issued_document_states`.
 - Units: `ledger-plan` (posts nothing, no Owed number), `settlement` (PAID, outstanding 0), `document-flow` (row and relation), journal (income and VAT once, customer nets to zero, no base), pack contract (WITHOUT_TAX_DOCUMENT only from a receipt to a tax invoice).
 - QA: owed with MUT-2169 (portal) and MUT-2170 (phone), which open the issue drawer from the step.
+### 2026-12-17 - MUT-2135 Home review groups
+- `src/hosted/pages/__tests__/HomeReviewGroups.test.tsx` (groups by kind, rows without amounts, Show all and row links, UNKNOWN and STATEMENT lists, rows failing alone, empty inbox), `src/hosted/data/__tests__/reviewRows.test.ts` (`kindOfView`, `directionOfView('unknown')`, `groupCounts`). QA: `portal.home.review-groups` written, not run.
+## MUT-2142 (portal next step and linked documents)
+- `DocumentFlow.test.tsx`: main button and Next step from the server, others first in Actions, a made-up step renders, Send precedence, no steps, no chain events, chain order/current/cancelled, mapper, actions table with flow.
+- Release-QA: `qa/features/portal/document-flow.yaml` (next-step-bar, linked-documents, paid-nothing-left, flow-off); specs written, not run (sprint).
+- **MUT-2122 (epic MUT-2120, ADR-638 addendum): hidden Personal in aggregates.** `routes-hidden-personal.test.ts` (verdict and the mail's profile set, entries feed with and without a named profile, writable targets, `featureCountsOf`, unread counts, the bell's profile name, each shown vs hidden), `profile-visibility.test.ts` (`visibleOnly`, `visibleProfileIds` incl. the only-Personal-left case and zero reads while shown), `mcp-read-tools.test.ts` (`list_profiles` hidden), portal `visibleProfiles.test.ts`. No QA recorded (sprint mode).
+- **MUT-2123 (epic MUT-2120): mailed receipts file on the landing profile.** `routes-receipt-email-inbound.test.ts` (new describe): first business with no default, an account sender already on Personal follows the landing profile (row unchanged), a default beats the first business and a default on Personal keeps it, Personal only, a stale default is ignored, hidden Personal with another sender left alone.

@@ -1,5 +1,5 @@
 {
-  "version": "2.183.0",
+  "version": "2.185.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -969,7 +969,7 @@
         "type_kept": { "type": "boolean", "description": "MUT-2151 (contract 2.181.0): the person issued the type the form opened on (true), or changed it first (false). The measure of the suggestion: at least 80% kept. Absent from older senders." },
         "suggested_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "none"], "description": "MUT-2151 (contract 2.181.0): the type the server suggested when the form opened; none when it was not read. Absent from older senders." },
         "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
-        "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.183.0, epic MUT-2132, ADR-638): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." }
+        "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." }
       }
     },
     "record_without_document_tapped": {
@@ -993,7 +993,7 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote"], "description": "The document's type. MUT-1975 (contract 2.167.0): quote." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-2167/MUT-2168 (contract 2.183.0, ADR-638): amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented (a tax invoice for a receipt) and request_settled (a document against a transaction invoice a tax invoice closed). MUT-1952 (contract 2.155.0): every other code the issue path can answer. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable. MUT-1975 (contract 2.167.0): valid_until_invalid, not_a_quote and the quote convert codes." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-2167/MUT-2168 (contract 2.185.0, ADR-642): amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented (a tax invoice for a receipt) and request_settled (a document against a transaction invoice a tax invoice closed). MUT-1952 (contract 2.155.0): every other code the issue path can answer. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable. MUT-1975 (contract 2.167.0): valid_until_invalid, not_a_quote and the quote convert codes." },
         "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." },
         "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the VAT treatment the refused document asked for (standard when it asked for none)." }
       }
@@ -2015,6 +2015,31 @@
         "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document whose list it was." },
         "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document opened." },
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
+      }
+    },
+    "home_review_group_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2135 (epic MUT-2085, contract 2.184.0): a review group on Home was opened, by its Show all or by one of its rows. Never a name, an amount or a row.",
+      "properties": {
+        "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review." }
+      }
+    },
+    "personal_hidden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person hid their Personal profile (the switch on its settings page), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "personal_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person showed their hidden Personal profile again (Show Personal, or the switch), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "default_profile_chosen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person chose the profile logging starts in, once the server accepted it (a clearing is not sent). Never a name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["personal", "business"], "description": "Whether the chosen profile is the person's Personal profile or a business." },
+        "source": { "type": "enum", "values": ["settings", "first_entry", "invite"], "description": "Where the choice was made: Settings > Ways to record, the one-time question on the first expense or income (MUT-2134), or accepting a firm or owner invite." }
       }
     },
     "document_sent": {

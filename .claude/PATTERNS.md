@@ -3205,9 +3205,17 @@ When one profile kind reads different words for the same keys, do not fork keys 
 ## A run on filing, not a second engine (MUT-1804, ADR-636)
 A feature that wants Books check findings at the moment something is filed starts a run of the same engine through the batch job (`startFilingRun`, trigger `ON_FILING`) and reads the newest run's findings for the item (`books-check/review-findings.ts`). Never compute findings on a read path and never store a second copy: ids, keys and dismissals stay the Books check's.
 
+## Start an issue through `useIssueStart` (MUT-2141)
+A surface that starts a document calls `useIssueStart().start({from, customerId?, docType?})`, never builds the drawer's keys or fires `issue_document_started` itself. The drawer owns the type: preset > tapped chip > server suggestion > pack default, with the suggestion asked again on each client change until a chip is tapped. Types come from the rules' `issues`, never a list of ours.
 ## A legal flow is pack data, derived on the server (MUT-2152, ADR-637)
 What a document leads to (its next legal step) is a row of the jurisdiction pack's flow map (`DealerRule.nextSteps`), checked by the pack contract, and turned into each document's `nextSteps` by one pure function (`issuing/document-flow.ts`). Clients never decide a step: they open the issue form from the Step's fields. Money already recorded is a step only through `documentsDue`, never a second rule. A new document kind (delivery notes, MUT-2143) adds rows, not code paths.
 
 
-## A tax document after the money: link, post nothing (MUT-2167, ADR-638)
+## A tax document after the money: link, post nothing (MUT-2167, ADR-642)
 A tax invoice issued for money already documented by a receipt posts no ledger row: it carries `originalId` (the receipt) and `paymentId` (its Received), and its VAT is read from the document (`hasNoOwed`). One pure refusal (`receipt-invoice.ts`) is asked by both stores under the receipt's row lock and its Received's locks, so two racing issues can't both pass. Reuse it before adding a new posting path for "a document for money that is already in".
+## A profile is visible through one predicate (MUT-2121, ADR-638)
+Every list, pick, total and count that spans a person's profiles asks `isVisibleProfile(user, profile)` (`server/src/profile-visibility.ts`); nobody tests `personalHidden` or Personal by hand. A profile a person must land on is `resolveLandingProfile` (default, last used, first owned business, Personal). A per-person preference that names a profile stores the bare id with no foreign key and reads through `effectiveDefaultProfileId`, so a gone profile reads as none.
+
+## The document page renders the server's steps (MUT-2142)
+`nextSteps` and `chain` on an issued document are display data from the jurisdiction pack's flow map. A client names a step (`stepText`) and maps it to the drawer that takes it (`stepStart`); it never decides which step exists, its amount or its order. With them present `issuedActions` drops its own Record payment, Issue from quote and credit note items (`ctx.flow`); absent (an old server, the flag off) the table is as before.
+**Aggregates over profiles (MUT-2122).** A set of profiles or profile ids that feeds a total, a count or a cross-profile list goes through `visibleOnly(user, items, organizationOf)` or `visibleProfileIds(store, user, ids)` (a hidden Personal that is all that is left stays), or `visibleVerdictProfilesOf` for the Reports/mail set. Callers holding only a user id use `visibilityUserOf`. A profile the person names is never filtered, and an access check never uses these. The portal's twin is `visibleProfiles(me, me.profiles)` (`src/hosted/data/visibleProfiles.ts`).

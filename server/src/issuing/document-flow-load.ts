@@ -91,7 +91,7 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
 }
 
 /**
- * MUT-2167 (ADR-638): of the page's receipts, those a tax invoice may still document (`receiptInvoiceRefusal`'s own
+ * MUT-2167 (ADR-642): of the page's receipts, those a tax invoice may still document (`receiptInvoiceRefusal`'s own
  * rules, read in a fixed number of reads): with a client, paying no invoice, every Received posted and none allocated, and
  * no tax invoice naming it. Answers each one's gross. The store asks again under the receipt's lock when the 305 is issued.
  */

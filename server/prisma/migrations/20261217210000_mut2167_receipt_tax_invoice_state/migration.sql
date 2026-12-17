@@ -1,4 +1,4 @@
--- MUT-2167 (ADR-638): a tax invoice (305) issued for a receipt's amount (flow-map question 1) stands on no Owed: the
+-- MUT-2167 (ADR-642): a tax invoice (305) issued for a receipt's amount (flow-map question 1) stands on no Owed: the
 -- receipt's money came first. It is linked to the receipt's Received ("paymentId") with no "receivableId" or
 -- "shareReceivableId", and reads PAID for its gross from the day it is issued, as `settlementOf` derives it
 -- (issuing/settlement.ts, `documentsReceipt`). No other 305 has that shape. The view only; the parity test compares them.

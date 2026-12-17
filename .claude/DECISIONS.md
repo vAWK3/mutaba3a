@@ -479,6 +479,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-635 | VAT at risk: the VAT that might be lost on Needs receipt in the period whose return is next due, and Books check R17 (MUT-1795, epic MUT-1402), 2026-12-17 | Active, dark behind `VAT_AT_RISK_ENABLED` (Basel D1 = A, 2026-12-17: the shown figure includes the estimate; plan `.claude/designs/mut-1402/vat-reconcile/plan.… | 2026-12-17 |
 | ADR-636 | Statement-to-books reconciliation in the Books check: R13 revised, R18-R21, findings on To review items (MUT-1804, epic MUT-1402), 2026-12-17 | Active, dark behind `BOOKS_RECONCILE_ENABLED` (Basel D2 = A, 2026-12-17: on only after he has read one month of dry-run counts). Brief `.claude/designs/stateme… | 2026-12-17 |
 | ADR-637 | A document's next steps and its chain are derived on the server from the jurisdiction pack's flow map; clients render, never decide (MUT-2152, epic MUT-2132; builds on ADR-287, ADR-271, ADR-627, ADR-270), 2026-12-17 | Active, dark behind `DOCUMENT_FLOW` (Terraform `document_flow`, default false). On only after the pilot accountant has reviewed `.claude/designs/mut-2132/flow-… | 2026-12-17 |
+| ADR-638 | One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17 | Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122. | 2026-12-17 |
+| ADR-639 | The delivery note is an issued document with no money (MUT-2143, epic MUT-2133), 2026-12-17 | Proposed (epic-ops planner). Written in full by MUT-2143's builder; renumber at merge if taken. Behind `DELIVERY_NOTES` (default off; on only after a phone rel… | 2026-12-17 |
+| ADR-640 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Proposed (epic-ops planner; the product rule is Basel's, 2026-12-16). Renumber at merge if taken. | 2026-12-17 |
+| ADR-641 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken. | 2026-12-17 |
+| ADR-642 | A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17 | Accepted for the receipt (MUT-2167, 2026-12-17); the transaction-invoice part (item 3) is MUT-2168's. Behind `DOCUMENT_FLOW` (on in the next release, Basel 202… | 2026-12-17 |
+| ADR-643 | Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17 | Proposed (epic-ops planner). Written in full by the first server ticket to merge; renumber at merge if taken. Behind `LINKED_PAPERS` (default off). | 2026-12-17 |
 <!-- index:end -->
 
 ---
@@ -11776,7 +11782,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Decision.**
 1. **The flow map is pack data.** `DealerRule.nextSteps: NextStepRule[]` (`from`, `when: OPEN`, `action: ISSUE | RECORD_PAYMENT | ISSUE_FROM_QUOTE`, `to`, `main: true | BY_PREFERENCE`), Israel pack 1.5.0. The pack contract refuses a step to a type outside `issues` or one the dealer rule refuses, an exempt dealer's step to any tax document, Issue from quote other than from a quote into its `quoteTargets` (each target must be reachable), Record payment into a document that takes no payment, and two fixed main steps from one type.
 2. **Israel's table (draft for the accountant).** Registered: quote → Issue from quote into tax invoice, transaction invoice, tax invoice/receipt, the one the client's documents preference names first (TAX_INVOICE_FIRST → 305, PAYMENT_REQUEST_FIRST → 300, else → 320); transaction invoice (300) open → Record payment → tax invoice/receipt (main); tax invoice (305) with money to collect → Record payment → receipt (main), credit note (other). Exempt: quote → transaction invoice or receipt by preference; 300 open → Record payment → receipt. 320, 400 and credit notes end their chain. An expired quote keeps its steps as others, no main (MUT-1975 D-B4).
-3. **Not offered, by design, until the accountant answers flow-map questions 1 and 2:** a tax invoice after a 300 (issuing links only a 320 or 400 to a 300, so the 300 would stay open and its 320 would report the VAT twice) and a tax invoice after a registered business's receipt (a 305 is issued only for an Owed; one for a Received would post the income twice). Each needs an issuing change before it can be a row. **Update 2026-12-17 (Basel answered Q1 and Q2: yes):** both rows are planned in MUT-2167 (receipt → tax invoice, main) and MUT-2168 (300 → tax invoice for the open amount, other; the 300 closes); see ADR-638.
+3. **Not offered, by design, until the accountant answers flow-map questions 1 and 2:** a tax invoice after a 300 (issuing links only a 320 or 400 to a 300, so the 300 would stay open and its 320 would report the VAT twice) and a tax invoice after a registered business's receipt (a 305 is issued only for an Owed; one for a Received would post the income twice). Each needs an issuing change before it can be a row. **Update 2026-12-17 (Basel answered Q1 and Q2: yes):** both rows are planned in MUT-2167 (receipt → tax invoice, main) and MUT-2168 (300 → tax invoice for the open amount, other; the 300 closes); see ADR-642.
 4. **Money recorded elsewhere comes from To issue.** A payment recorded without its document that `documentsDue` applies to the document (ADR-270) becomes the main step `ISSUE … fromEntry {received, shareOf}`; the pack's own main step follows it. A 300's money to collect subtracts those payments (its own state counts only documents issued against it). So the step and To issue never disagree and money is never documented twice.
 5. **Pure core, batched loader.** `issuing/document-flow.ts` (`nextStepsOf`, `chainOf`, `chainStateOf`) is pure; `issuing/document-flow-load.ts` reads one `dueInputs` per request and walks the stored links (`originalId`, quote conversions, `paidByOf`) up to the root and down, a level at a time for a whole page (depth 4, at most 50 documents a chain). No migration; no new store method.
 6. **API.** `GET /v1/issued-documents/{id}` and the list with `include=flow` carry `nextSteps {main, others}` (each step: action, docType, appliesToDocumentId, quoteId, fromEntry, amount, currency) and `chain[]` (id, docType, number, displayNumber, issuedAt, state, relation ROOT | ISSUED_FROM_QUOTE | PAYS | CREDITS | SETTLES_REQUEST, current) while the flag is on; absent otherwise. `/v1/issuing/rules` carries `dealerTypes[].nextSteps` (display only). Issue from quote rows only while QUOTES is on. A profile that issues elsewhere or has no business type gets no step.
@@ -11784,7 +11790,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Why:** one table, contract-tested, that both apps render; the law changes in one place. **Reversible:** yes, the flag; the pack rows are data.
 
-## ADR-638: A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17
+## ADR-642: A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17
 
 **Status:** Accepted for the receipt (MUT-2167, 2026-12-17); the transaction-invoice part (item 3) is MUT-2168's. Behind `DOCUMENT_FLOW` (on in the next release, Basel 2026-12-17).
 
@@ -11807,7 +11813,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Why:** the bookkeeping directives (s.8, s.18, Addendum 12 for farmers) require delivery notes for goods leaving the business, with no price; the pilot farm needs them now. **Reversible:** yes, the flag.
 
-## ADR-640: Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17
+## ADR-643: Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17
 
 **Status:** Proposed (epic-ops planner). Written in full by the first server ticket to merge; renumber at merge if taken. Behind `LINKED_PAPERS` (default off).
 
@@ -11865,3 +11871,53 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. Sign in with Malafat into MTB3A stays for existing users (no longer the default); retired for new users once MAL-1691 ships (later ticket).
 6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
 7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.
+
+## ADR-638: One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17
+
+**Status:** Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122.
+
+**Context.** A user logged expenses meaning the business and landed on Personal twice: the phone's capture fell back to Personal on a device with no history, its default was per device and cleared on sign-out, the portal had no default, and mailed receipts filed on Personal. A person who only runs a business could not take Personal out of sight.
+
+**Decision (Basel, 2026-12-17).**
+1. **One default per person, on the server** (`users.defaultProfileId`), the same on every device and the portal. The device default (`DefaultCaptureProfileStore`) is retired; a leftover one is ignored.
+2. **Resolution order everywhere a profile must be picked:** the default, else the profile used last (phone: the last entry's profile; portal: the last opened in this browser), else the first owned business, else Personal, else Unsorted (phone only). `resolveLandingProfile` is the server's form of it.
+3. **The default beats last-used on phone cold launch.** This overrides MUT-68's "last-used target on cold launch" acceptance criterion and MUT-121's order: the setting reads "Logging starts in". Mid-session the draft keeps its target.
+4. **Hide Personal** (`users.personalHidden`): the profile, its records and its billing stay; it is omitted from every list, pick, total and count, never a landing or fallback target while another profile exists, and a direct link still opens it. Hiding needs another profile the person owns (409 `NO_OTHER_PROFILE`), and clears a default that points at Personal.
+5. **One predicate**, `isVisibleProfile(user, profile)` in `server/src/profile-visibility.ts`: false only for the person's own Personal while hidden. No surface filters by hand. Billing, trial, close account, data export, audit rows and operator tools stay unfiltered.
+6. **A default is a profile the person is a member of and can see** (422 `DEFAULT_NOT_FOUND` for a foreign or unknown id, 422 `DEFAULT_NOT_VISIBLE` for a hidden Personal). `defaultProfileId` carries no foreign key: a deleted profile or a firm the person left leaves a stale id that `/v1/me` reads as null, so no cascade code is needed on either store.
+7. **API:** `GET /v1/me` `user.defaultProfileId` and `user.personalHidden`; `PATCH /v1/me` writes either or both, idempotent, no audit row (a preference, like the Books check period). `/v1/me` still lists a hidden Personal in `profiles` so a client can offer Show Personal; clients leave it out of every other surface.
+
+**Why:** the setting a person reads as "starts in" must win, and "hidden" must mean the same on the portal, the phone, the mail and the reports. **Reversible:** yes; two columns.
+
+**Addendum (MUT-2122, 2026-12-17): the audit of aggregates.** Sites that ask the predicate: Reports' verdict and the monthly summary mail's covered profiles (`visibleVerdictProfilesOf`), `GET /v1/entries` with no profile named, `featureCountsOf` (missing receipts, hand-entered, shared-in), accountant unread counts (`unreadFromThreads`, `/v1/me` `unreadAccountantMessages` and `accountantUnread`, the moments' count, the deprecated received-messages list), the bell's thread items and its reminders (`profileNameFor`), `writableExpenseProfiles` (statement-row targets, the agent's suggestions), MCP `list_profiles` and the no-profile expense reads. Rules: the filter is `visibleOnly` / `visibleProfileIds` (ids are read only while Personal is hidden); **a hidden Personal that is all that is left stays in the set** (a person is never shown nothing); naming a profile (a query, a link, a thread id) always reaches it. Left unfiltered on purpose: `limits.ownedProfiles` (it is the plan cap's numerator), `ladderOf` (adoption facts, not a shown total), the daily check-in's "logged today" (logging on Personal is still logging), access checks (`ownedOrganizationsOf`, `agentProfiles`), billing and entitlements, close account, data export, receipt-email senders (MUT-2123). The portal mirrors the predicate in `src/hosted/data/visibleProfiles.ts` for Reports' other profiles, the conversation door, Move to profile, the review drawer's profile select, the accept-request drawer, the Glance shell profile and the receipt-email drawer; the chip sheet and landing are MUT-2124 and MUT-2125.
+## ADR-640: A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17
+
+**Status:** Proposed (epic-ops planner; the product rule is Basel's, 2026-12-16). Renumber at merge if taken.
+
+**Context.** Home says when each card's or bank account's statement is due. Nothing stores a cadence, and the printed period is not read from the PDF.
+
+**Decision.**
+1. Cadence belongs to the payment account, monthly, a day from 1 to 28. Day 1 until something better is known.
+2. After 2 confirmed statements on the account, the day is the median upload day of the newest 6, on a 28-day ring so month ends don't average to the middle. Only statements in the same profile count, whichever member uploaded them. No PostHog, no consent lookup.
+3. `payment_accounts.statementDay` holds a chosen day only and always wins; null means learning. The learned day is worked out on each read, so Undo and Delete correct it by themselves.
+4. The state (added, to confirm, due, late) is derived on read by one pure module. A statement uploaded but not confirmed is never late; an account that never had one is never late.
+5. Served by `GET /v1/bank-statements/schedule` (any profile) and as `statements` on the business Home read, from one loader. Dates only, never an amount (ADR-630).
+
+**Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th).
+
+**Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later.
+
+## ADR-641: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
+
+**Status:** Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken.
+
+**Override log.** MUT-657 and ADR-630 kept every amount off Home. A pilot business owner asked to see how the month is going from Home. This replaces that rule for one block, on business profiles only.
+
+**Decision.**
+1. The figures are hidden every time Home opens and again when the person leaves it or the app goes to the background. One tap hides them.
+2. One line says they are hidden for privacy.
+3. They are fetched when revealed and dropped when hidden. The Home read (`GET /v1/profiles/{id}/home`) still never carries an amount.
+4. Per currency, never added together, from the same source as the Income and Expenses pages.
+5. Only for roles that can read income. Analytics never carry an amount.
+
+**Consequences.** Every other part of Home stays without amounts. Personal profiles are unchanged.

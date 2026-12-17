@@ -5,7 +5,7 @@ import { mailOffToken } from '../email/mail-off-token.js';
 import { unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { MailSummaryProfile, Mailer, SendResult } from '../email/ports.js';
 import type { Logger } from '../logger.js';
-import { verdictProfilesOf } from '../personal-profile.js';
+import { visibilityUserOf, visibleVerdictProfilesOf } from '../profile-visibility.js';
 import type { LedgerStore, MonthlySummaryCandidate, Organization, UserLocale } from '../repositories/ports.js';
 import { readProfileFigures, type PostingDoor } from '../summaries/profile-figures.js';
 import { currentSubscription } from './checkout.js';
@@ -93,7 +93,7 @@ export interface CoveredProfile {
  * GRACE and not paused. Shared with You › Account's switch, so it shows on exactly when a mail would go.
  */
 export async function coveredProfilesOf(store: LedgerStore, userId: string, now: Date): Promise<CoveredProfile[]> {
-  const [held, billing] = await Promise.all([verdictProfilesOf(store, userId), memberProfilesForBilling(store, userId)]);
+  const [held, billing] = await Promise.all([visibilityUserOf(store, userId).then((user) => visibleVerdictProfilesOf(store, user)), memberProfilesForBilling(store, userId)]);
   const ids = new Set(held.map((p) => p.organization.id));
   const mine = billing.filter((p) => ids.has(p.organization.id));
   const entitlements = await entitlementsFor(store, mine, now);

@@ -170,7 +170,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     lines.push({ account: VAT_OUT.key, side, minor: vat });
   };
   const type = statutoryCode(doc.docType);
-  // MUT-2167 (ADR-638): only a credit note cites its base document; a tax invoice's receipt or transaction invoice is no base.
+  // MUT-2167 (ADR-642): only a credit note cites its base document; a tax invoice's receipt or transaction invoice is no base.
   const base = doc.docType === 'CREDIT_NOTE' && doc.originalId ? input.originals.get(doc.originalId) : undefined;
   const entry = (): JournalEntry => ({
     date: doc.documentDate,

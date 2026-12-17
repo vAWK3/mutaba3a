@@ -129,7 +129,7 @@ export async function seedStatusFixtures(store: LedgerStore): Promise<{ org: Org
   const receipt = await issue({ docType: 'RECEIPT', customerId: null });
   await copy(receipt.id, 'SHARE');
   docs.receipt = fixture(receipt.id, 'PAID', 'SHARED');
-  // MUT-2167 (ADR-638): a receipt first, then the tax invoice for its amount: the 305 stands on no Owed and reads paid.
+  // MUT-2167 (ADR-642): a receipt first, then the tax invoice for its amount: the 305 stands on no Owed and reads paid.
   const rcptFirst = await issue({ docType: 'RECEIPT', amount: 1_180 });
   const invForReceipt = await issue({ docType: 'TAX_INVOICE', appliesToDocumentId: rcptFirst.id, dueDate: null });
   docs.rcptFirst = fixture(rcptFirst.id, 'PAID');

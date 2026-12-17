@@ -25,7 +25,7 @@ const EXEMPT_QUOTE_TARGETS: readonly IssuedDocType[] = ['PAYMENT_REQUEST', 'RECE
  * receipt) per payment, which refers to it (ADR-271). A tax invoice (305) is paid by receipts (400) that refer to it, and
  * may be credited while money is still owed. A 320, a 400 and a credit note end their chain.
  *
- * Basel answered the flow map's questions 1 and 2 on 2026-12-17 (yes). MUT-2167 (ADR-638): a registered business's
+ * Basel answered the flow map's questions 1 and 2 on 2026-12-17 (yes). MUT-2167 (ADR-642): a registered business's
  * receipt that no tax document stands behind gets a tax invoice for its amount (main): it posts nothing, its VAT counts
  * once, from the 305. Not offered until MUT-2168: a tax invoice after a 300 (issuing links only a 320 or 400 to a 300,
  * so an unlinked 305 would leave it open and its 320 would report the VAT twice).
@@ -36,7 +36,7 @@ const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
-  // MUT-2167 (ADR-638, flow-map question 1, Basel 2026-12-17): a receipt no tax document stands behind gets its tax invoice.
+  // MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a receipt no tax document stands behind gets its tax invoice.
   { from: 'RECEIPT', when: 'WITHOUT_TAX_DOCUMENT', action: 'ISSUE', to: 'TAX_INVOICE', main: true },
 ];
 const EXEMPT_NEXT_STEPS: readonly NextStepRule[] = [

@@ -380,8 +380,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.181.0': '11170cccdabf50b6a2af2ff8811906bd474af6a608020e096a15da903e39fc77',
   // MUT-2152 (epic MUT-2132): document_next_step_shown (from_type, to_type, others_count, business_type), document_next_step_taken (from_type, to_type, action, main, via) and document_chain_opened (from_type, to_type, position); portal, ios, android.
   '2.182.0': 'c6cc22a3e9331015ca740eed84eb14e7d59ed87a86a732d59a61a71b2f2f53bc',
-  // MUT-2167 / MUT-2168 (epic MUT-2132, ADR-638): document_issued gains applies_to_type (receipt, transaction_invoice); the issue refusals gain amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented and request_settled.
-  '2.183.0': '3d6294e8bfda3382557c5c26b5bdc2ea20d144535af6ac5943733f1d117d19f6',
+  // MUT-2121 (epic MUT-2120): personal_hidden, personal_shown and default_profile_chosen (kind, source); portal, ios, android.
+  '2.183.0': '2601153dfe4813c032b8fb5affb2e3388180f123bc8ecbc2741969e4cbd3ace7',
+  // MUT-2135 (epic MUT-2085): home_review_group_opened (group), portal.
+  '2.184.0': 'd8cd0587fe53e0763a615f4e7c388d3a42760c83f2f747caecc0e20784e4a4dc',
+  // MUT-2167 / MUT-2168 (epic MUT-2132, ADR-642): document_issued gains applies_to_type (receipt, transaction_invoice); the issue refusals gain amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented and request_settled.
+  '2.185.0': '3a3622df2c35166621c5ddec36d7e7f20d8cee5c577d656a838de22560f3a614',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -594,6 +598,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_next_step_shown: ['portal', 'ios', 'android'],
       document_next_step_taken: ['portal', 'ios', 'android'],
       document_chain_opened: ['portal', 'ios', 'android'],
+      // MUT-2135 (contract 2.184.0): a Home review group opened.
+      home_review_group_opened: ['portal'],
+      // MUT-2121 (contract 2.183.0): the default profile and Hide Personal.
+      personal_hidden: ['portal', 'ios', 'android'],
+      personal_shown: ['portal', 'ios', 'android'],
+      default_profile_chosen: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
       // MUT-1582 (contract 2.84.0): business customers and the send after issuing.

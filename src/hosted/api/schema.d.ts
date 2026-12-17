@@ -33160,7 +33160,70 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set the profile logging starts in, and hide or show your Personal profile (MUT-2121)
+         * @description `defaultProfileId`: one of your visible profiles (a profile you belong to; your own Personal only while it is shown), or null to clear. `personalHidden`: true hides your own Personal profile from every list, pick, total and count (it stays, with its records and billing; `/v1/me` still lists it so a client can offer Show Personal), false shows it. A key left out is unchanged. Hiding needs another profile you own (409 NO_OTHER_PROFILE) and clears a default that points at Personal. A default that is not yours, or is a hidden Personal, is 422 VALIDATION_FAILED (`details.reason` DEFAULT_NOT_FOUND or DEFAULT_NOT_VISIBLE). Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Not open to a delegated token. Since 1.462.0-mut2121.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfilePreferencesRequest"];
+                };
+            };
+            responses: {
+                /** @description The two settings now, the default read as /v1/me reads it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfilePreferences"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NO_OTHER_PROFILE: Personal is the only profile you own */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: an empty body, an unknown key, or a default that is not one of your visible profiles */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/me/signup-choice": {
@@ -65897,6 +65960,9 @@ export interface components {
                 partner?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
                 roles: components["schemas"]["AccountRoles"];
+                /** Format: uuid */
+                defaultProfileId: string | null;
+                personalHidden: boolean;
             };
             profiles: components["schemas"]["HostedProfile"][];
             limits: components["schemas"]["ProfileLimits"];
@@ -73371,11 +73437,11 @@ export interface components {
                     };
                     /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
                     quoteTargets: components["schemas"]["IssuedDocType"][];
-                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
+                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue; WITHOUT_TAX_DOCUMENT (MUT-2167): a receipt no tax invoice documents yet. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
                     nextSteps?: {
                         from: components["schemas"]["IssuedDocType"];
                         /** @enum {string} */
-                        when: "OPEN";
+                        when: "OPEN" | "WITHOUT_TAX_DOCUMENT";
                         /** @enum {string} */
                         action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
                         to: components["schemas"]["IssuedDocType"];
@@ -73594,7 +73660,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).
+             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.463.0-mut2167.
              */
             appliesToDocumentId?: string;
             /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
@@ -73973,10 +74039,10 @@ export interface components {
              */
             state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
             /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice).
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount).
              * @enum {string}
              */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST";
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT";
             /** @description The document this chain was read for. */
             current: boolean;
         };
@@ -75130,6 +75196,16 @@ export interface components {
                 IN: number;
                 OUT: number;
             };
+        };
+        ProfilePreferences: {
+            /** Format: uuid */
+            defaultProfileId: string | null;
+            personalHidden: boolean;
+        };
+        UpdateProfilePreferencesRequest: {
+            /** Format: uuid */
+            defaultProfileId?: string | null;
+            personalHidden?: boolean;
         };
         SignupChoiceRequest: {
             /** @enum {string} */

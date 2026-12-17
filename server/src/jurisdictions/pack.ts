@@ -236,7 +236,7 @@ export type NextStepWhen = (typeof NEXT_STEP_WHENS)[number];
 
 export interface NextStepRule {
   readonly from: IssuedDocType;
-  /** MUT-2167 (ADR-638): WITHOUT_TAX_DOCUMENT: a receipt whose money stands on its own and no tax invoice documents yet. */
+  /** MUT-2167 (ADR-642): WITHOUT_TAX_DOCUMENT: a receipt whose money stands on its own and no tax invoice documents yet. */
   readonly when: NextStepWhen;
   readonly action: NextStepAction;
   readonly to: IssuedDocType;

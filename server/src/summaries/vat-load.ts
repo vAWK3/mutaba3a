@@ -29,7 +29,7 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
 
   // MUT-2076: the Owed whose tax event may fall in the period: posted in it, or a tax document or receipt dated in it.
   // MUT-1278: a tax invoice/receipt's Received too, so a 320 whose money pays an Owed is read through that Owed, and one whose money pays none is read on its own.
-  // MUT-2167 (ADR-638): a 305 for a receipt links that receipt's Received too; should the Received come to pay an Owed later,
+  // MUT-2167 (ADR-642): a 305 for a receipt links that receipt's Received too; should the Received come to pay an Owed later,
   // the 305 is read through that Owed and not on its own (`hasNoOwed`), so its VAT never counts twice.
   const receiptPayments = [...new Set(taxDocuments.flatMap(paymentIdsOf))];
   const receiptAllocations = (receiptPayments.length ? await store.payments.listAllocationsFor(organizationId, receiptPayments) : []).filter((a) => !a.releasedAt);

@@ -357,7 +357,7 @@ function cardText(line: Pick<IssuedPaymentLine, 'cardLast4' | 'cardIssuer'>): st
 
 /**
  * The line naming the document this one stands on: a credit note's tax invoice; a receipt's tax invoice (or payment
- * request); MUT-2167/2168 (ADR-638): a tax invoice's receipt, or its transaction invoice (numbered PR-…, `documentNumberLabel`).
+ * request); MUT-2167/2168 (ADR-642): a tax invoice's receipt, or its transaction invoice (numbered PR-…, `documentNumberLabel`).
  */
 function originalLabel(docType: IssuedDocumentRecord['docType'], number: string, l: Pick<PdfLabels, 'creditFor' | 'receiptFor' | 'forReceipt' | 'forTransactionInvoice'>): string {
   if (docType === 'CREDIT_NOTE') return l.creditFor;

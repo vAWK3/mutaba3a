@@ -1110,6 +1110,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { booksCheckWindow: window, updatedAt: at });
       return { ...u };
     },
+    setProfilePreferences: async (id, prefs, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { ...(prefs.defaultProfileId !== undefined ? { defaultProfileId: prefs.defaultProfileId } : {}), ...(prefs.personalHidden !== undefined ? { personalHidden: prefs.personalHidden } : {}), updatedAt: at });
+      return { ...u };
+    },
     setLocale: async (id, locale, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -3400,7 +3406,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const linked = mode === 'link';
     const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
     let originalReceivable: ReceivableRecord | null = null;
-    /** MUT-2167 (ADR-638): the receipt's Received a 305 for that receipt links to (it posts nothing). */
+    /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
     let documentsPaymentId: string | null = null;
     if (originalId && invoicesEarlierDocument(input)) {
       const receipt = docs.find((d) => d.id === originalId) ?? null;

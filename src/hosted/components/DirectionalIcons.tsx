@@ -1,0 +1,20 @@
+import { IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
+import type { IconProps } from '../../components/icons/generated/types';
+import { useDirection } from '../../lib/i18n/core';
+
+/** MUT-2141 (Claude Design, MUT-2132): the icons that have their own right-to-left drawing, picked by the reading direction. */
+export function IssueDocumentGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <IssueDocumentRtlIcon {...props} /> : <IssueDocumentIcon {...props} />;
+}
+
+export function QuoteGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <QuoteRtlIcon {...props} /> : <QuoteIcon {...props} />;
+}
+
+export function TransactionInvoiceGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <TransactionInvoiceRtlIcon {...props} /> : <TransactionInvoiceIcon {...props} />;
+}
+
+export function SuggestedGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <SuggestedRtlIcon {...props} /> : <SuggestedIcon {...props} />;
+}

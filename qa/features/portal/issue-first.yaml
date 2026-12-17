@@ -1,0 +1,68 @@
+app: portal
+area: issue-first
+title: Issue document leads on Income and the client page, on the type suggested for the client (MUT-2141)
+tier: secondary
+# MUT-2141 (epic MUT-2132, layout A, ISSUE_FIRST): the Issue document button first, Record without document as a text button,
+# the document type as chips with the server's suggestion chosen, a tapped type kept when the client changes. Not run yet:
+# written with the build (sprint 2026-12-17); QA runs it before the release.
+paths:
+  - src/hosted/components/IssueFirstActions.tsx
+  - src/hosted/data/useIssueFirstLead.ts
+  - src/hosted/data/issueFirst.ts
+  - src/hosted/data/issuingQueries.ts
+  - src/hosted/components/IssueOffer.tsx
+  - src/components/ui/SegmentedControl.tsx
+  - src/components/ui/SegmentedControl.css
+  - src/hosted/pages/income/IncomePage.tsx
+  - src/hosted/pages/views/ClientDetailPage.tsx
+  - src/hosted/pages/views/ReceivablesList.tsx
+features:
+  - id: income-header
+    title: Income leads with Issue document on the type suggested for the business, and Record without document beside it
+    tier: secondary
+    tickets: [MUT-2141]
+    steps:
+      - Open Income on a business that issues, with issue first on and a last-issued transaction invoice
+      - Choose Issue document
+      - Choose a client
+      - Choose Tax invoice/receipt, then another client
+    expect:
+      - The header shows Issue document as the primary button and Record without document as a text button
+      - The drawer opens with the client field focused and Transaction invoice chosen among the types as chips
+      - After a tap, changing the client keeps Tax invoice/receipt
+  - id: record-without-document
+    title: Record without document opens the Add income drawer
+    tier: secondary
+    tickets: [MUT-2141]
+    steps:
+      - Open Income on a business that issues, with issue first on
+      - Choose Record without document
+    expect:
+      - The Add income drawer opens
+  - id: preference-wins
+    title: A client with a documents preference opens on its type
+    tier: secondary
+    tickets: [MUT-2141]
+    steps:
+      - Open a client's page, on a business with issue first on and a preference for that client
+      - Choose Issue document
+    expect:
+      - The client is already chosen and the client's type is chosen
+  - id: exempt
+    title: An exempt dealer's Owed row offers a transaction invoice, never a tax invoice
+    tier: secondary
+    manual: true # the QA world has no exempt issuer; covered by IssueFirst.test.tsx
+    tickets: [MUT-2141]
+    steps:
+      - Open Income › Owed on an exempt dealer with issue first on
+      - Choose Issue document on an Owed row
+    expect:
+      - The row reads Issue document and the types are Receipt and Transaction invoice only
+  - id: personal-unchanged
+    title: A personal profile keeps Add income first
+    tier: secondary
+    tickets: [MUT-2141]
+    steps:
+      - Open Income on a personal profile, with issue first on
+    expect:
+      - Add income is the primary button and there is no Issue document or Record without document

@@ -828,6 +828,11 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { booksCheckWindow: window, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
+    setProfilePreferences: async (id, prefs, at) => {
+      const data = { ...(prefs.defaultProfileId !== undefined ? { defaultProfileId: prefs.defaultProfileId } : {}), ...(prefs.personalHidden !== undefined ? { personalHidden: prefs.personalHidden } : {}), updatedAt: at };
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setLocale: async (id, locale, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { locale, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -9887,6 +9892,8 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,
     booksCheckWindow: booksCheckWindowOf(row.booksCheckWindow),
+    defaultProfileId: row.defaultProfileId,
+    personalHidden: row.personalHidden,
     phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     mailPrefs: mailPrefsOf(row.mailPrefs),
@@ -10421,7 +10428,7 @@ async function lockBundleTx(tx: Tx, input: IssueDocumentInput, lines: readonly I
 }
 
 /**
- * MUT-2167 (ADR-638): a tax invoice for a receipt. Locks the receipt's row (so two 305s for one receipt queue and the
+ * MUT-2167 (ADR-642): a tax invoice for a receipt. Locks the receipt's row (so two 305s for one receipt queue and the
  * second sees the first), then its Received in id order (the order payment writers take, so an allocation racing this
  * waits), reads them again under the locks and asks `receiptInvoiceRefusal`. Answers the Received the 305 links to.
  */
@@ -10603,7 +10610,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
   let originalReceivableId: string | null = null;
   let credited: CreditTarget | null = null;
-  /** MUT-2167 (ADR-638): the receipt's Received a 305 for that receipt links to (it posts nothing). */
+  /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
   let documentsPaymentId: string | null = null;
   if (originalId && input.docType === 'CREDIT_NOTE') {
     credited = await creditTargetTx(tx, input, originalId);
