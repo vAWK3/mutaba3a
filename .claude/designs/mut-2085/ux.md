@@ -200,7 +200,7 @@ The party's name is one line with an ellipsis, `dir="auto"`. A document number n
 | Fetch over 400 ms | covers stay still; the existing loading mark shows in the Show button |
 | Fails | "Couldn't load · Try again" in the covers' place |
 | Nothing this month | ₪0.00, after Show |
-| No income or expense ever | no section |
+| New business: no documents, supplier documents or customers yet | no section |
 | One currency | one line per side |
 | Offline (app) | what is in memory, else "Offline" |
 | Pressed again halfway | turns back from where it is |

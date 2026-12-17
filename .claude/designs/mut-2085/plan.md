@@ -179,6 +179,7 @@ Events `home_viewed`, `home_document_opened {direction, problem}`, `home_custome
 4. Hidden: no digits, masks or aria values. Covers have one fixed size and are opaque; only their opacity changes, never blur. The figure is painted in front of the cover and isn't in the page before its cover starts to lift.
 5. Reversible halfway. Reduced motion: one 150 ms cross-fade for all, set by the component (`--duration-fade` is 0 there, `theme.css:144`), no rise, no stagger.
 6. Over 400 ms: covers stay still, the Button's spinner shows. Failure: one row with Try again.
+7. A new business gets no block: absent when the Home read's `documents`, `received` and `customers` are all empty and ok. That says so without asking for a figure. Any failed section: the block shows.
 Events `home_figures_revealed {surface}`, `home_figures_hidden {how}`. QA: `portal.home.figures-reveal` new. `DESIGN.md:141` and `home.yaml` `waiting` get the ADR-639 exception.
 
 ### MUT-2164 · Phone statements. M, sonnet
@@ -201,6 +202,7 @@ ARB keys only, split by meaning: `expensesViewToReview`, `invoiceInboxSegmentToR
 4. `lightImpact` once per Show, on the frame the first cover lifts: after the figures arrive, not on the tap. None on failure, offline, Hide, leaving, or turning back halfway.
 5. Reduced motion: one cross-fade over `MMotion.reduceMotionFade`, no rise, no stagger; the haptic stays.
 6. Offline: says Offline; never an old figure.
+7. Absent for a new business by the same test as the portal; a server without `received` and `customers` shows the block.
 
 ### Analytics, one contract for portal and phone
 - `home_viewed` and `home_document_opened` exist for ios and android (2.172.0). Add the emitter `portal`; never define them twice. `home_viewed` keeps `profile_kind, cards, nudges, partial` and gains optional `late_statements` (bool). `home_document_opened` keeps `problem` and gains optional `direction` (issued | received).
