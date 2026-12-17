@@ -539,7 +539,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       description:
         'The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. ' +
         'The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). ' +
-        'Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.465.0-mut2180. ' +
+        'Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. ' +
         'Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.465.0-mut2180
+  version: 1.466.0-mut2180
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5426,6 +5426,40 @@ components:
           required:
             - status
             - items
+        received:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - error
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeReceived"
+              maxItems: 5
+          required:
+            - status
+            - items
+          description: "MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163."
+        customers:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - error
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeCustomer"
+              maxItems: 5
+          required:
+            - status
+            - items
+          description: "MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163."
         accountant:
           $ref: "#/components/schemas/HomeAccountant"
         statements:
@@ -5450,6 +5484,8 @@ components:
         - generatedAt
         - needsYou
         - documents
+        - received
+        - customers
         - accountant
         - statements
     HomeCard:
@@ -5592,6 +5628,54 @@ components:
         - customerName
         - issuedOn
         - problem
+    HomeReceived:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          nullable: true
+          enum:
+            - RECEIPT
+            - BILL
+            - TAX_INVOICE
+            - TAX_INVOICE_RECEIPT
+            - CARD_SLIP
+            - CREDIT_NOTE
+            - OTHER
+            - null
+        party:
+          type: string
+          nullable: true
+          description: The vendor the person approved, else the one the reader suggested.
+        receivedOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - id
+        - kind
+        - party
+        - receivedOn
+    HomeCustomer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        lastActivityOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day the customer was last added, invoiced or had income recorded.
+      required:
+        - id
+        - name
+        - lastActivityOn
     HomeAccountant:
       type: object
       nullable: true
@@ -67508,7 +67592,7 @@ paths:
       tags:
         - Bank statements
       summary: Upload a bank or card statement to be read into its transactions (MUT-791)
-      description: "The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.465.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them."
+      description: "The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them."
       security:
         - session: []
         - deviceSession: []

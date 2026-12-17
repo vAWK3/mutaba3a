@@ -37135,7 +37135,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a bank or card statement to be read into its transactions (MUT-791)
-         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.465.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
+         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
          */
         post: {
             parameters: {
@@ -68031,6 +68031,18 @@ export interface components {
                 status: "ok" | "error";
                 items: components["schemas"]["HomeDocument"][];
             };
+            /** @description MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163. */
+            received: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeReceived"][];
+            };
+            /** @description MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163. */
+            customers: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeCustomer"][];
+            };
             accountant: components["schemas"]["HomeAccountant"];
             /** @description MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
             statements: {
@@ -68090,6 +68102,26 @@ export interface components {
              * @enum {string|null}
              */
             problem: "not_sent" | "failed" | "cancelled" | "awaiting_allocation" | null;
+        };
+        HomeReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string|null} */
+            kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
+            /** @description The vendor the person approved, else the one the reader suggested. */
+            party: string | null;
+            /** Format: date */
+            receivedOn: string;
+        };
+        HomeCustomer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The day the customer was last added, invoiced or had income recorded.
+             */
+            lastActivityOn: string;
         };
         /** @description Owners and co-owners only; null for staff. */
         HomeAccountant: {

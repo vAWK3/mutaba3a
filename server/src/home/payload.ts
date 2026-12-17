@@ -2,7 +2,9 @@ import type { HomeContext } from './context.js';
 import { rankHome, type RankedHome } from './rank.js';
 import { homeAccountant, type HomeAccountant } from './sources/accountant.js';
 import { loadStatementSchedule, type StatementScheduleItem } from '../bank-statements/schedule-load.js';
+import { homeCustomers, type HomeCustomer } from './sources/customers.js';
 import { homeDocuments, type HomeDocument } from './sources/documents.js';
+import { homeReceived, type HomeReceived } from './sources/received.js';
 import { businessDetailsCards, toIssueCards } from './sources/issuing.js';
 import { nudgeCards } from './sources/nudges.js';
 import { overdueOwedCards } from './sources/owed.js';
@@ -33,6 +35,10 @@ export interface HomePayload {
   generatedAt: string;
   needsYou: { status: 'ok' | 'partial'; cards: RankedHome['cards']; overflow: RankedHome['overflow'] };
   documents: { status: 'ok' | 'error'; items: HomeDocument[] };
+  /** MUT-2163: the newest filed receipts. */
+  received: { status: 'ok' | 'error'; items: HomeReceived[] };
+  /** MUT-2163: recent customers. */
+  customers: { status: 'ok' | 'error'; items: HomeCustomer[] };
   accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
   /** MUT-2088 (ADR-640): null where statements are off. */
   statements: { status: 'ok' | 'error'; accounts: StatementScheduleItem[] } | null;
@@ -73,9 +79,11 @@ export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<
     }
   };
 
-  const [cardResults, documents, accountant, statements] = await Promise.all([
+  const [cardResults, documents, received, customers, accountant, statements] = await Promise.all([
     Promise.all(Object.entries(sources).map(([name, source]) => guarded(name, () => source(ctx)))),
     guarded('documents', () => homeDocuments(ctx)),
+    guarded('received', () => homeReceived(ctx)),
+    guarded('customers', () => homeCustomers(ctx)),
     ctx.owner ? guarded('accountant', () => homeAccountant(ctx)) : Promise.resolve(null),
     ctx.flags.statements ? guarded('statements', () => loadStatementSchedule(ctx.store, ctx.organization, ctx.now)) : Promise.resolve(null),
   ]);
@@ -94,6 +102,8 @@ export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<
     generatedAt: ctx.now.toISOString(),
     needsYou: { status: partial ? 'partial' : 'ok', cards: ranked.cards, overflow: ranked.overflow },
     documents: documents.ok ? { status: 'ok', items: documents.value } : { status: 'error', items: [] },
+    received: received.ok ? { status: 'ok', items: received.value } : { status: 'error', items: [] },
+    customers: customers.ok ? { status: 'ok', items: customers.value } : { status: 'error', items: [] },
     accountant: accountant === null ? null : accountant.ok ? { status: 'ok', ...accountant.value } : { status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null },
     statements: statements === null ? null : statements.ok ? { status: 'ok', accounts: statements.value } : { status: 'error', accounts: [] },
   };

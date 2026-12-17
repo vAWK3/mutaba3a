@@ -219,3 +219,49 @@ describe('GET /v1/profiles/{id}/home: cheques (CHEQUES)', () => {
     expect(body.needsYou.cards.some((c: { type: string }) => c.type.startsWith('cheque'))).toBe(false);
   });
 });
+
+describe('GET /v1/profiles/{id}/home: Received and Customers (MUT-2163)', () => {
+  it('empty sections on a new business', async () => {
+    const { h, owner, profileId } = await setup();
+    const body = await read(await get(h, profileId, owner));
+    expect(body.received).toEqual({ status: 'ok', items: [] });
+    expect(body.customers).toEqual({ status: 'ok', items: [] });
+  });
+
+  it('at most five customers, newest first, with a name and a day only (no tax number, email, phone or amount)', async () => {
+    const { h, owner, profileId } = await setup();
+    const ids: string[] = [];
+    for (const name of ['Aya', 'Bashar', 'Carmel', 'Dana', 'Eli', 'Fadi']) {
+      const res = await h.app.request('/v1/customers', json({ name, email: `${name.toLowerCase()}@x.test`, phone: '0501234567' }, { ...owner.on(profileId), ...idem() }));
+      expect(res.status).toBe(201);
+      ids.push((await read(res)).id as string);
+    }
+    await owedOn(h, owner, profileId, ids[0]!, '2026-12-30');
+    const body = await read(await get(h, profileId, owner));
+    expect(body.customers.status).toBe('ok');
+    expect(body.customers.items).toHaveLength(5);
+    expect(body.customers.items.map((x: { id: string }) => x.id)).toContain(ids[0]);
+    for (const item of body.customers.items) expect(Object.keys(item).sort()).toEqual(['id', 'lastActivityOn', 'name']);
+    const text = JSON.stringify(body.customers) + JSON.stringify(body.received);
+    expect(text).not.toMatch(/x\.test|0501234567|taxId/);
+    expect(keysOf(body.customers).filter((k) => MONEY_KEYS.test(k))).toEqual([]);
+  });
+
+  it('an archived customer is not shown', async () => {
+    const { h, owner, profileId } = await setup();
+    const id = await customerOn(h, owner, profileId, 'Aya');
+    await h.store.customers.archive(profileId, id, h.now());
+    expect((await read(await get(h, profileId, owner))).customers.items).toEqual([]);
+  });
+
+  it('Customers failing alone answers status error, the rest intact', async () => {
+    const { h, owner, profileId } = await setup();
+    h.store.customers.listRecent = async () => {
+      throw new Error('customers down');
+    };
+    const body = await read(await get(h, profileId, owner));
+    expect(body.customers).toEqual({ status: 'error', items: [] });
+    expect(body.received.status).toBe('ok');
+    expect(body.needsYou.status).toBe('ok');
+  });
+});
