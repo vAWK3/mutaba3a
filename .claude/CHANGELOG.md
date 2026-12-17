@@ -4,6 +4,11 @@
 - Files: `server/prisma/schema.prisma` and the migration, `server/src/{profile-visibility,personal-profile,errors,schemas,app}.ts`, `routes/me.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `docs/analytics/events.json`, `docs/i18n/glossary.{json,md}`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 - Tests: `profile-visibility.test.ts`, `routes-me-profile-preferences.test.ts`, the store contract `store-contract-profile-preferences.ts` (Memory and Prisma), `analytics-taxonomy.test.ts`.
 - Not done (own tickets): the audit of aggregates (MUT-2122), email intake (MUT-2123), portal and phone UI (MUT-2124..2126), QA catalog (MUT-2127).
+## 2026-12-17 - Icons (MUT-2132): quote, transaction-invoice, issue-document and suggested
+- Why: epic Issue first needs a document-type icon set; Basel picked the Claude Design variants on 2026-12-17.
+- Changed: eight SVGs in `assets/icons/source/` (`quote`, `transaction-invoice`, `issue-document`, `suggested`, each with `-rtl`), byte-identical to the phone's; generated `QuoteIcon`/`QuoteRtlIcon`, `TransactionInvoiceIcon`/`TransactionInvoiceRtlIcon`, `IssueDocumentIcon`/`IssueDocumentRtlIcon`, `SuggestedIcon`/`SuggestedRtlIcon`. No slot wired, `DocTypeIcon` untouched.
+- Tests: `icons:generate`, `icons:check`.
+
 
 ## 2026-12-17 - Server (MUT-2151, epic MUT-2132): the document type the issue form opens on, behind ISSUE_FIRST
 - Why: Basel 2026-12-17 ("MUT-2132 fully completely"): a document starts the income, so the portal and the phone must open the issue form on the same type. One server answer, so they cannot drift.
