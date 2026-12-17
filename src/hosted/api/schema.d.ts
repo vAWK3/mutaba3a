@@ -37017,7 +37017,7 @@ export interface paths {
         };
         /**
          * When each card’s or bank account’s statement is expected, and whether it is in (MUT-2088)
-         * @description One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median upload day of their newest 6 confirmed statements once those were uploaded in at least two different months (`LEARNED`), else day 1 (`DEFAULT`). `state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.
+         * @description One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median upload day of their newest 6 confirmed statements once those were uploaded in at least two different months (`LEARNED`), else day 1 (`DEFAULT`). `state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (from the 5th day after the expected day). An account that never had a statement is DUE, never late. Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.
          */
         get: {
             parameters: {
@@ -68131,7 +68131,7 @@ export interface components {
              */
             source: "DEFAULT" | "LEARNED" | "CHOSEN";
             /**
-             * @description ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: more than 5 days past the expected day.
+             * @description ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: from the 5th day after the expected day.
              * @enum {string}
              */
             state: "ADDED" | "TO_CONFIRM" | "DUE" | "LATE";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DAY, LATE_AFTER_DAYS, learnedDayOf, statementScheduleOf, type ScheduleInput, type ScheduleRead } from '../statement-schedule.js';
+import { DEFAULT_DAY, learnedDayOf, statementScheduleOf, type ScheduleInput, type ScheduleRead } from '../statement-schedule.js';
 
 /** MUT-2088 (ADR-640): the expected statement day and state of one payment account. Pure: no store, no clock. */
 const TZ = 'Asia/Jerusalem';
@@ -133,7 +133,7 @@ describe('the state', () => {
   });
   it('a day changed mid-cycle takes effect at once', () => {
     const reads = [confirmed('2026-10-12'), confirmed('2026-11-12')];
-    expect(run('2026-12-17', reads, null)).toMatchObject({ expectedDay: 12, state: 'DUE', dueOn: '2026-12-12' });
-    expect(run('2026-12-17', reads, 25)).toMatchObject({ expectedDay: 25, source: 'CHOSEN', dueOn: '2026-12-25' });
+    expect(run('2026-12-16', reads, null)).toMatchObject({ expectedDay: 12, state: 'DUE', dueOn: '2026-12-12' });
+    expect(run('2026-12-16', reads, 25)).toMatchObject({ expectedDay: 25, source: 'CHOSEN', dueOn: '2026-12-25' });
   });
 });
