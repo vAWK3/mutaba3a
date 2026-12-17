@@ -7,7 +7,7 @@ export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
 /** A document type's name in the document's language: its ledger rows' title ("חשבונית מס 1042") and the PDF's. MUT-2037: the Tax Authority's own names (glossary). */
 export const DOC_TYPE_TITLES: Readonly<Record<DocumentLanguage, Readonly<Record<IssuedDocType, string>>>> = {
   he: { TAX_INVOICE: 'חשבונית מס', TAX_INVOICE_RECEIPT: 'חשבונית מס/קבלה', RECEIPT: 'קבלה', CREDIT_NOTE: 'חשבונית מס זיכוי', PAYMENT_REQUEST: 'חשבונית עסקה', QUOTE: 'הצעת מחיר', DELIVERY_NOTE: 'תעודת משלוח' },
-  // MUT-2143: «سند تسليم» is a DRAFT (Basel has not picked the Arabic name; glossary row delivery-note reads شهادة إرسال).
+  // MUT-2143: «سند تسليم», Basel's choice of 2026-12-18 (glossary row delivery-note).
   ar: { TAX_INVOICE: 'فاتورة ضريبية', TAX_INVOICE_RECEIPT: 'فاتورة ضريبية/إيصال', RECEIPT: 'إيصال', CREDIT_NOTE: 'إشعار دائن', PAYMENT_REQUEST: 'فاتورة صفقة', QUOTE: 'عرض سعر', DELIVERY_NOTE: 'سند تسليم' },
   en: { TAX_INVOICE: 'Tax invoice', TAX_INVOICE_RECEIPT: 'Tax invoice/receipt', RECEIPT: 'Receipt', CREDIT_NOTE: 'Credit note', PAYMENT_REQUEST: 'Transaction invoice', QUOTE: 'Quote', DELIVERY_NOTE: 'Delivery note' },
 };
@@ -66,8 +66,7 @@ export const QUOTE_SHARE_LINE: Readonly<Record<DocumentLanguage, { percent: (per
 };
 
 /**
- * MUT-2143 (ADR-639): the framed line under a delivery note's title (our choice; no legal text requires it). Arabic is a
- * draft until Basel picks the name and the arabic-copy-pass.
+ * MUT-2143 (ADR-639): the framed line under a delivery note's title (our choice; no legal text requires it).
  */
 export const DELIVERY_NOTE_NOTICE: Readonly<Record<DocumentLanguage, string>> = {
   he: 'אינה חשבונית מס',

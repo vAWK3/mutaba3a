@@ -20,7 +20,7 @@ export interface PdfLabels {
   due: string;
   /** MUT-1975: a quote's valid-until line. */
   validUntil: string;
-  /** MUT-2143 (ADR-639): a delivery note's exit time, its unit column, its two signature lines. Arabic is a draft. */
+  /** MUT-2143 (ADR-639): a delivery note's exit time, its unit column, its two signature lines. */
   exitTime: string;
   colUnit: string;
   issuerSignature: string;

@@ -11807,7 +11807,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-639: The delivery note is an issued document with no money, offered per business by a Document types switch whose starting value is learned (MUT-2143, epic MUT-2133), 2026-12-17
 
-**Status:** Accepted (MUT-2143 built and merged without QA, sprint 2026-12-17). Basel's pick C with a switch (2026-12-17 21:45). Behind `DELIVERY_NOTES` (default off; on only after a phone release that knows the type, as quotes). The Arabic name is not chosen: «سند تسليم» is printed as a draft (glossary row delivery-note still reads شهادة إرسال).
+**Status:** Accepted (MUT-2143 built and merged without QA, sprint 2026-12-17). Basel's pick C with a switch (2026-12-17 21:45). Behind `DELIVERY_NOTES` (default off; on only after a phone release that knows the type, as quotes). The Arabic name is «سند تسليم» (Basel, 2026-12-18; glossary row delivery-note).
 
 **Decision.**
 1. `DELIVERY_NOTE` (uniform-file code 200) joins `IssuedDocType` (its own migration, as the quote). Pack facts: `vatBearing: false`, `taxDocument: false`, `needsCustomer: true`, and three new facts every type now carries, `pricesOptional`, `hasUnit`, `hasExitTime` (true only here). Pack 1.7.0; every IL business type lists it in `issues` (a farmer may be licensed or exempt, Addendum 12).
