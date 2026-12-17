@@ -16,7 +16,7 @@
 | **Layout** | AppShell, SidebarNav, BrandMark, BrandLoader (page/section waits), BootSplash (landing Suspense fallback), TopBar, PageHeader, FeatureNoticeBanner, ClientsLayout (Clients split view), ClientWorkSection, ClientPaymentsSection, BREAKPOINTS + useIsSplitView |
 | **Drawers** | TransactionDrawer, ClientDrawer, ProjectDrawer, ExpenseDrawer, LegacyExpenseEditDrawer, ConversionDrawer (currency conversion logging), RecurringMarkPaidDrawer, BusinessProfileDrawer, OrphanedRecordsDrawer, PartialPaymentDrawer (Record payment) |
 | **Forms** | Input, Select, DatePicker, CurrencyInput, Textarea, Switch |
-| **Buttons** | Button, IconButton, RowActionsMenu, RecordPaymentButton |
+| **Buttons** | Button (variants primary, secondary, tonal (MUT-2090: the accent-tint weight for a due action beside a filled primary), ghost, danger), IconButton, RowActionsMenu, RecordPaymentButton |
 | **Table headers** | SortableHeader, RowActionsHeader |
 | **Table cells** | TruncatedTitle (a row's title: one line, opens the record, full text on hover and focus), CompactDate (a compact table's dd/mm/yyyy in the tabular figure face), `EMPTY_CELL` (the dash), `toIncomeRow` / `incomeColumns` (`/income`'s rows and columns) |
 | **Display** | Card, Badge, StatusBadge, EmptyState |
@@ -3144,3 +3144,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 | `src/hosted/data/visibleProfiles.ts` | `isVisibleProfile(me, profile)`, `visibleProfiles(me, me.profiles)`: the portal's twin, for every list, pick and cross-profile read except the chip sheet and landing (MUT-2124, MUT-2125). Usage: `visibleProfiles(me, me.profiles).filter(...)`. Test: `data/__tests__/visibleProfiles.test.ts`. |
 | `src/hosted/components/IssueFirstActions.tsx`, `src/hosted/data/useIssueFirstLead.ts`, `issueFirst.ts`, `SegmentedControl layout="chips"` | Issue document leads (MUT-2141): the header pair `IssueFirstActions` (+ skeleton), `useIssueFirstLead`, `useIssueStart` (issuingQueries), `useTypeSuggestion`; wrapping type chips are `SegmentedControl layout="chips"`, not a new component |
 | `src/hosted/pages/views/issued/LinkedDocuments.tsx`, `NextStep.tsx`, `documentFlow.ts`, `useWideRail.ts`; `MoreActionsMenu` `detail`/`dividerAfter` | The document page's server-driven steps (MUT-2142): `LinkedDocuments`, `NextStep`, `stepText`, `stepStart` (Step to `IssueStart`), `useWideRail` |
+
+## Home Add lane (MUT-2090)
+`src/hosted/pages/home/add/`: `AddLane` (three cards under an sr-only "Add" heading), `ReceiptsAction`, `IncomeAction`, `StatementsAction` (the statements card and its `StatementRow`s), `StatementDay` (Automatic + 1-28 grid, `aria-pressed`, arrows). `src/hosted/components/paymentAccounts/AccountName.tsx` (`<AccountName>`: "Isracard •••• 4821", the name in a `<bdi>`, the digits an LTR run that never shrinks) with `accountNaming.ts` (`useKindWord`, `accountText`). Pure rules in `src/hosted/data/statementRows.ts`; data in `statementScheduleQueries.ts` (`useStatementSchedule`, `useSetStatementDay`). Tests: `StatementsLane.test.tsx`, `statementRows.test.ts`.

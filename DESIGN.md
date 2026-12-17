@@ -236,3 +236,5 @@ Every reminder, notification, reminder mail and in-app offer of MUT-601 reads li
 - **Minimal copy:** no explainer clause ("MTB3A uses this only to…", "twice a week at most, never at night"); the rhythm and the cap are behaviour, not text.
 - **Enforced** by `reminderCopy.test.ts` (portal) and `reminder_copy_test.dart` (phone): length, `!`, emoji, banned phrases, variants per kind, lock-screen placeholders.
 - No reminder ships before Basel signs the deck off in a comment on MUT-602.
+
+- **Add lane (MUT-2090):** Home's Add lane is cards, one purpose line each. Issue document is the only filled button on the page (MUT-2145's lead card); every action in the lane is `Button variant="tonal"` (due or late) or `secondary` (quiet). A statement row reads "Isracard •••• 4821" through `AccountName`, a line under it (Due 10 Dec, Next 12 Jan), a `Late` badge only when the server says LATE, and a tonal Add. The day of the month is chosen in place (Automatic, then 1-28).
