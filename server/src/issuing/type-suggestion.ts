@@ -4,9 +4,9 @@ import type { IssuedDocType } from './types.js';
 /**
  * MUT-2151 (epic MUT-2132, ADR-637): the type the issue form opens on, one answer for the portal and the phone. In order:
  * the client's documents preference, the last opening document issued to that client, the last one this business issued,
- * the pack's default for its dealer type. Pure: the store hands it the rows (newest first).
+ * the profile's default documents preference, the pack's default for its dealer type. Pure: the store hands it the rows (newest first).
  */
-export type TypeSource = 'PREFERENCE' | 'LAST_TO_CLIENT' | 'LAST_BY_BUSINESS' | 'DEFAULT';
+export type TypeSource = 'PREFERENCE' | 'LAST_TO_CLIENT' | 'LAST_BY_BUSINESS' | 'PROFILE_PREFERENCE' | 'DEFAULT';
 
 /** What the issuer's dealer type allows, from the jurisdiction pack (`pack.dealer.types`). */
 export interface TypeRule {
@@ -36,12 +36,14 @@ function lastOpening(rows: readonly { docType: IssuedDocType }[] | null, rule: T
 }
 
 export function suggestType(input: {
-  /** The client's own preference; null = none (the profile default is not a client's choice). */
+  /** The client's own preference; null = none (then the profile's default preference comes after the history). */
   preference: DocumentsPreference | null;
   /** Opening documents issued to the client, newest first; null when no client was asked about. */
   customerRows: readonly { docType: IssuedDocType }[] | null;
   /** Opening documents the business issued, newest first. */
   businessRows: readonly { docType: IssuedDocType }[];
+  /** The profile's default documents preference (issuer details); null = none. */
+  profilePreference?: DocumentsPreference | null;
   rule: TypeRule;
   quotesOn: boolean;
 }): { docType: IssuedDocType; source: TypeSource } {
@@ -51,5 +53,7 @@ export function suggestType(input: {
   if (toClient) return { docType: toClient, source: 'LAST_TO_CLIENT' };
   const byBusiness = lastOpening(input.businessRows, input.rule, input.quotesOn);
   if (byBusiness) return { docType: byBusiness, source: 'LAST_BY_BUSINESS' };
+  const profile = preferenceType(input.profilePreference ?? null, input.rule);
+  if (profile) return { docType: profile, source: 'PROFILE_PREFERENCE' };
   return { docType: input.rule.defaultType, source: 'DEFAULT' };
 }

@@ -27261,7 +27261,7 @@ export interface paths {
         };
         /**
          * The document type the issue form opens on (MUT-2151)
-         * @description In order: the client's documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the jurisdiction pack's default for the dealer type. Never a type the dealer type may not issue (an exempt dealer's tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile's customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds.
+         * @description In order: the client's documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the profile's default documents preference, the jurisdiction pack's default for the dealer type. Never a type the dealer type may not issue (an exempt dealer's tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile's customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds.
          */
         get: {
             parameters: {
@@ -73298,10 +73298,10 @@ export interface components {
         TypeSuggestion: {
             docType: components["schemas"]["IssuedDocType"];
             /**
-             * @description PREFERENCE: the client's documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. DEFAULT: the jurisdiction pack's default for the dealer type. Clients show the suggested mark for the first three only.
+             * @description PREFERENCE: the client's documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. PROFILE_PREFERENCE: the profile's default documents preference (issuer details). DEFAULT: the jurisdiction pack's default for the dealer type. Clients show the suggested mark for the first three only.
              * @enum {string}
              */
-            source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "DEFAULT";
+            source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
         };
         /**
          * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.

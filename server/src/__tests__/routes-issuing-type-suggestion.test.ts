@@ -41,8 +41,27 @@ describe('GET /v1/issuing/type-suggestion (MUT-2151)', () => {
     const res = await h.app.request(`/v1/issuing/type-suggestion?customerId=${w.acme.id}`, { headers: w.on });
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, max-age=30');
-    expect(await read(res)).toEqual({ docType: 'TAX_INVOICE', source: 'DEFAULT' });
-    expect(await w.ask()).toEqual({ docType: 'TAX_INVOICE', source: 'DEFAULT' });
+    expect(await read(res)).toEqual({ docType: 'TAX_INVOICE_RECEIPT', source: 'PROFILE_PREFERENCE' });
+    expect(await w.ask()).toEqual({ docType: 'TAX_INVOICE_RECEIPT', source: 'PROFILE_PREFERENCE' });
+  });
+
+  it('the profile\'s default preference comes after the history; NO_DOCUMENT there leaves the pack default', async () => {
+    const h = harness();
+    const w = await world(h);
+    const issuer = await read(await h.app.request('/v1/issuer', { headers: w.on }));
+    const defaults = { documentStyle: issuer.documentStyle, ink: issuer.ink, defaultLanguage: issuer.defaultLanguage, pricesIncludeVat: issuer.pricesIncludeVat, paymentTermsDays: null, bankDetails: null, footerNote: null };
+    const setDefault = async (defaultDocumentsPreference: string, version: number) => expect((await h.app.request('/v1/issuer/defaults', json({ ...defaults, defaultDocumentsPreference }, { ...w.on, 'if-match': String(version) }, 'PUT'))).status).toBe(200);
+    await setDefault('PAYMENT_REQUEST_FIRST', issuer.version);
+    expect(await w.ask(w.acme.id)).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PROFILE_PREFERENCE' });
+    await w.issue('TAX_INVOICE', w.other.id);
+    expect(await w.ask(w.acme.id)).toEqual({ docType: 'TAX_INVOICE', source: 'LAST_BY_BUSINESS' });
+    await w.prefer(w.acme, 'PAYMENT_REQUEST_FIRST');
+    expect(await w.ask(w.acme.id)).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PREFERENCE' });
+    // NO_DOCUMENT as the profile default suggests nothing: a profile with no history gets the pack default.
+    const bare = await world(h);
+    const bareIssuer = await read(await h.app.request('/v1/issuer', { headers: bare.on }));
+    expect((await h.app.request('/v1/issuer/defaults', json({ ...defaults, defaultDocumentsPreference: 'NO_DOCUMENT' }, { ...bare.on, 'if-match': String(bareIssuer.version) }, 'PUT'))).status).toBe(200);
+    expect(await bare.ask()).toEqual({ docType: 'TAX_INVOICE', source: 'DEFAULT' });
   });
 
   it('the client\'s last opening document, then the business\'s last for anyone else and for no client', async () => {
@@ -103,7 +122,7 @@ describe('GET /v1/issuing/type-suggestion (MUT-2151)', () => {
   it('an exempt dealer is never suggested a tax invoice', async () => {
     const h = harness();
     const w = await world(h, { ...ISSUER, dealerType: 'EXEMPT', vatId: '039337423' });
-    expect(await w.ask(w.acme.id)).toEqual({ docType: 'RECEIPT', source: 'DEFAULT' });
+    expect(await w.ask(w.acme.id)).toEqual({ docType: 'RECEIPT', source: 'PROFILE_PREFERENCE' });
     await w.prefer(w.acme, 'TAX_INVOICE_FIRST');
     expect(await w.ask(w.acme.id)).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PREFERENCE' });
     const fresh = await read(await h.app.request(`/v1/customers/${w.acme.id}`, { headers: w.on }));

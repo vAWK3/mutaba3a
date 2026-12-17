@@ -58,4 +58,18 @@ describe('suggestType', () => {
     expect(suggestType({ ...base, customerRows: [row('QUOTE'), row('PAYMENT_REQUEST')] })).toEqual({ docType: 'PAYMENT_REQUEST', source: 'LAST_TO_CLIENT' });
     expect(suggestType({ ...base, quotesOn: true, customerRows: [row('QUOTE'), row('PAYMENT_REQUEST')] })).toEqual({ docType: 'QUOTE', source: 'LAST_TO_CLIENT' });
   });
+  it('after the history, the profile\'s default preference, then the pack default', () => {
+    expect(suggestType({ ...base, profilePreference: 'ON_PAYMENT' })).toEqual({ docType: 'TAX_INVOICE_RECEIPT', source: 'PROFILE_PREFERENCE' });
+    expect(suggestType({ ...base, profilePreference: 'PAYMENT_REQUEST_FIRST', customerRows: [], businessRows: [] })).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PROFILE_PREFERENCE' });
+    expect(suggestType({ ...base, profilePreference: 'NO_DOCUMENT' })).toEqual({ docType: 'TAX_INVOICE', source: 'DEFAULT' });
+    expect(suggestType({ ...base, profilePreference: null })).toEqual({ docType: 'TAX_INVOICE', source: 'DEFAULT' });
+  });
+  it('the history and the client\'s own preference come before the profile default', () => {
+    expect(suggestType({ ...base, profilePreference: 'ON_PAYMENT', businessRows: [row('RECEIPT')] })).toEqual({ docType: 'RECEIPT', source: 'LAST_BY_BUSINESS' });
+    expect(suggestType({ ...base, profilePreference: 'ON_PAYMENT', preference: 'PAYMENT_REQUEST_FIRST' })).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PREFERENCE' });
+  });
+  it('the profile default respects the dealer type', () => {
+    expect(suggestType({ ...base, rule: EXEMPT, profilePreference: 'TAX_INVOICE_FIRST' })).toEqual({ docType: 'PAYMENT_REQUEST', source: 'PROFILE_PREFERENCE' });
+    expect(suggestType({ ...base, rule: EXEMPT, profilePreference: 'ON_PAYMENT' })).toEqual({ docType: 'RECEIPT', source: 'PROFILE_PREFERENCE' });
+  });
 });

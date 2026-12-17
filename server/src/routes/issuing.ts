@@ -1647,7 +1647,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'The document type the issue form opens on (MUT-2151)',
       description:
-        'In order: the client\'s documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the jurisdiction pack\'s default for the dealer type. Never a type the dealer type may not issue (an exempt dealer\'s tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile\'s customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds.',
+        'In order: the client\'s documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the profile\'s default documents preference, the jurisdiction pack\'s default for the dealer type. Never a type the dealer type may not issue (an exempt dealer\'s tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile\'s customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: TypeSuggestionQuerySchema },
@@ -1668,7 +1668,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const dealer = pack.dealer.types.find((d) => d.value === issuer?.dealerType) ?? pack.dealer.types[0];
       if (!dealer) throw new ApiError('NOT_FOUND', 'Not found');
       c.header('cache-control', 'private, max-age=30');
-      return c.json(suggestType({ preference: customer?.documentsPreference ?? null, customerRows: toClient, businessRows: byBusiness, rule: dealer, quotesOn: c.get('quotes') }), 200);
+      return c.json(suggestType({ preference: customer?.documentsPreference ?? null, profilePreference: issuer?.defaultDocumentsPreference ?? null, customerRows: toClient, businessRows: byBusiness, rule: dealer, quotesOn: c.get('quotes') }), 200);
     },
   );
 
