@@ -99,6 +99,41 @@ const dealers: PackCheck = {
   },
 };
 
+/**
+ * MUT-2152 (ADR-637): the flow map. A wrong step issues a wrong legal document, so every step must be one the business
+ * may issue, an exempt dealer's never a tax document, a payment step's document must take a payment, Issue from quote
+ * only from a quote into its targets (and every target reachable), and each document at most one fixed main step.
+ */
+const flowMap: PackCheck = {
+  name: 'flow map: every next step is a document the business may issue, from a type it issues',
+  check: (pack) => {
+    const out: string[] = [];
+    for (const d of pack.dealer.types) {
+      const seen = new Set<string>();
+      for (const s of d.nextSteps) {
+        const key = `${s.from} ${s.action} ${s.to}`;
+        if (seen.has(key)) out.push(`${d.value}: ${key} twice`);
+        seen.add(key);
+        if (!d.issues.includes(s.from)) out.push(`${d.value}: a step from ${s.from}, which it does not issue`);
+        if (!d.issues.includes(s.to)) out.push(`${d.value}: a step to ${s.to}, which it does not issue`);
+        if (pack.dealer.refusal(d.value, s.to) !== null) out.push(`${d.value}: a step to ${s.to}, which the dealer rule refuses`);
+        if (d.exemptFromVat && pack.documentTypes[s.to]?.taxDocument) out.push(`${d.value} is exempt from VAT and steps to the tax document ${s.to}`);
+        if (s.action === 'ISSUE_FROM_QUOTE' && (s.from !== 'QUOTE' || !d.quoteTargets.includes(s.to))) out.push(`${d.value}: Issue from quote from ${s.from} to ${s.to}, not a quote into one of its targets`);
+        if (s.action !== 'ISSUE_FROM_QUOTE' && s.from === 'QUOTE') out.push(`${d.value}: a quote steps to ${s.to} other than by Issue from quote`);
+        if (s.action === 'RECORD_PAYMENT' && !pack.documentTypes[s.to]?.takesPayment) out.push(`${d.value}: Record payment issues ${s.to}, which takes no payment`);
+        if (s.from === s.to) out.push(`${d.value}: ${s.from} steps to itself`);
+      }
+      for (const t of d.quoteTargets) if (!d.nextSteps.some((s) => s.action === 'ISSUE_FROM_QUOTE' && s.to === t)) out.push(`${d.value}: no step issues its quote into ${t}`);
+      for (const from of new Set(d.nextSteps.map((s) => s.from))) {
+        const rows = d.nextSteps.filter((s) => s.from === from);
+        if (rows.filter((s) => s.main === true).length > 1) out.push(`${d.value}: ${from} has two main steps`);
+        if (rows.some((s) => s.main === true) && rows.some((s) => s.main === 'BY_PREFERENCE')) out.push(`${d.value}: ${from} has a main step and a main by preference`);
+      }
+    }
+    return out;
+  },
+};
+
 const languages: PackCheck = {
   name: 'languages: from the core list, the default among them',
   check: (pack) => {
@@ -220,7 +255,7 @@ const fixturePresent: PackCheck = {
 };
 
 /** Every check, in the order the suite reports them. */
-export const PACK_CHECKS: readonly PackCheck[] = [fixturePresent, identity, documentTypes, dealers, languages, taxId, datedRules, linesAddUp, hooks];
+export const PACK_CHECKS: readonly PackCheck[] = [fixturePresent, identity, documentTypes, dealers, flowMap, languages, taxId, datedRules, linesAddUp, hooks];
 
 /** Every violation of the contract, as `check: problem`. Empty: the pack passes. */
 export function packViolations(pack: JurisdictionPack, ctx: PackContext): string[] {

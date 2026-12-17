@@ -214,7 +214,7 @@ features:
     expect:
       - The drawer says Not a tax document, has Valid until in the due date's place and no documents meter line
       - The quote is issued as QT-0001 with its valid-until 30 days after its date, and no Owed is posted
-      - Its page reads Until <day month> as plain words, with Convert as the main button
+      - Its page reads Until <day month> as plain words, with Issue from quote as the main button
   - id: quote-unlimited-starter
     title: On Starter at 3 of 3 documents, quotes are still issued and never counted
     tier: secondary
@@ -227,54 +227,54 @@ features:
       - The quote drawer shows no cap notice; a tax invoice shows the usual cap notice
       - Both quotes are issued and the documents meter still reads 3 of 3
   - id: quote-convert-full
-    title: Convert a whole quote into a tax invoice as quoted
+    title: Issue a whole quote as a tax invoice, as quoted
     tier: secondary
     tickets: [MUT-1975]
     steps:
-      - Open quote QT-0007 and choose Convert
+      - Open quote QT-0007 and choose Issue from quote
       - Keep All and Tax invoice, then Issue the tax invoice
     expect:
-      - The drawer starts from the quote's lines, with the client locked and Remaining after ₪0.00, and never asks why
-      - The tax invoice is issued from the quote and names it (From quote QT-0007)
-      - The quote reads Converted with one conversion As quoted, and Convert is gone
+      - The drawer starts from the quote's lines, with the client locked and Remaining after issue ₪0.00, and never asks why
+      - The tax invoice is issued from the quote and names it (Issued from quote QT-0007)
+      - The quote reads Issued with one issued document As quoted, and Issue from quote is gone
   - id: quote-convert-partial
-    title: Convert 50% into a payment request, then the rest into a tax invoice
+    title: Issue 50% as a payment request, then the rest as a tax invoice
     tier: secondary
     tickets: [MUT-1975]
     steps:
-      - Open quote QT-0007, choose Convert, Payment request, Percent 50, and Issue the payment request
-      - Open the quote again, choose Convert, keep All and Tax invoice, and Issue the tax invoice
+      - Open quote QT-0007, choose Issue from quote, Payment request, Percent 50, and Issue the payment request
+      - Open the quote again, choose Issue from quote, keep All and Tax invoice, and Issue the tax invoice
     expect:
-      - The payment request has one share line for half the quote, and the quote reads 50% converted with Remaining ₪6,195.00
-      - The rest starts from one Remaining balance line; the quote then reads Converted with two conversions listed
+      - The payment request has one share line for half the quote, and the quote reads 50% issued with Remaining ₪6,195.00
+      - The rest starts from one Remaining balance line; the quote then reads Issued with two issued documents listed
   - id: quote-convert-negotiated
-    title: A lowered price asks why; Negotiated and a note are kept on the conversion
+    title: A lowered price asks why; Negotiated and a note are kept on the issued document
     tier: secondary
     tickets: [MUT-1975]
     steps:
-      - Open quote QT-0007 and choose Convert
+      - Open quote QT-0007 and choose Issue from quote
       - Lower the first line's price, choose Negotiated and write "Discount for early payment"
       - Issue the tax invoice and open the quote
     expect:
       - Why did it change? appears only after the change, and Issue waits for an outcome
-      - The conversion reads Negotiated with its change in percent and the note; the quote reads Converted
+      - The issued document reads Negotiated with its change in percent and the note; the quote reads Issued
   - id: quote-share-returned
     title: Cancelling a 50% payment request returns its share to the quote
     tier: secondary
     tickets: [MUT-1975]
     steps:
-      - Convert 50% of quote QT-0007 into a payment request
+      - Issue 50% of quote QT-0007 into a payment request
       - Cancel the payment request, then open the quote
     expect:
-      - The conversion is struck through and reads Returned
-      - Nothing is converted any more: the quote reads Until <day month> again and Convert is back
+      - The issued document is struck through and reads Returned
+      - Nothing is issued any more: the quote reads Until <day month> again and Issue from quote is back
   - id: quote-starter-cap-convert
-    title: On Starter at 3 of 3, converting meets the usual cap notice and leaves the quote as it was
+    title: On Starter at 3 of 3, issuing from a quote meets the usual cap notice and leaves the quote as it was
     tier: secondary
     tickets: [MUT-1975]
     steps:
-      - On a Starter profile with 3 documents this month, open quote QT-0007 and choose Convert
+      - On a Starter profile with 3 documents this month, open quote QT-0007 and choose Issue from quote
     expect:
       - The drawer opens with the usual cap notice and Upgrade in Issue's place; nothing is issued
-      - The quote still reads open with nothing converted
+      - The quote still reads open with nothing issued
 

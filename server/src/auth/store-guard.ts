@@ -91,6 +91,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-684 (D18): the person's own language pick, the same identity-row write.
     setLocale: { write: 'identity' },
     setBooksCheckWindow: { write: 'identity' },
+    // MUT-2121: the person's default profile and Hide Personal switch, the same identity-row write.
+    setProfilePreferences: { write: 'identity' },
     // MUT-535: the person's monthly summary choice from You › Account (identity row); the signed opt-out link writes
     // through the unguarded store, its token standing in for the session.
     setMonthlySummaryMail: { write: 'identity' },
@@ -741,6 +743,8 @@ export const STORE_ACCESS: StoreAccess = {
     documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
+    // MUT-2151: the type suggestion reads the newest opening documents' types.
+    openingTypeHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).
     getTaxConnection: { read: 'issuing' },
     putTaxConnection: { write: 'issuing' },

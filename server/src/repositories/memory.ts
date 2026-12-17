@@ -1111,6 +1111,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { booksCheckWindow: window, updatedAt: at });
       return { ...u };
     },
+    setProfilePreferences: async (id, prefs, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { ...(prefs.defaultProfileId !== undefined ? { defaultProfileId: prefs.defaultProfileId } : {}), ...(prefs.personalHidden !== undefined ? { personalHidden: prefs.personalHidden } : {}), updatedAt: at });
+      return { ...u };
+    },
     setLocale: async (id, locale, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -2721,6 +2727,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((d) => ({ documentDate: d.documentDate, dueDate: d.dueDate ?? null, receivableDueDate: (d.dueDate ?? null) === null && d.receivableId ? (this.recs.get(d.receivableId)?.dueDate ?? null) : null })),
+    openingTypeHistory: async (organizationId, customerId, limit) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && (customerId === null || d.customerId === customerId) && d.docType !== 'CREDIT_NOTE' && !d.originalId && !this.quoteConversions.has(d.id) && !this.issuedCancellations.has(d.id))
+        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((d) => ({ docType: d.docType })),
     moneyDocumentOn: async (organizationId, paymentId, shareOf) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && (x.docType === 'RECEIPT' || x.docType === 'TAX_INVOICE_RECEIPT') && ((x.paymentId === paymentId && (shareOf === undefined || x.shareReceivableId === shareOf)) || (shareOf === undefined && (x.paymentLines ?? []).some((l) => l.paymentId === paymentId))))
@@ -10054,7 +10066,7 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** ExpenseFilter `withReceipt` (Prisma: `receipts: { some: READY_RECEIPT }`): a READY receipt on the expense, not deleted. */
-  /** MUT-1421: Needs receipt's own question: a ready receipt that is proof of payment. A BILL (חשבון עסקה) never is. */
+  /** MUT-1421: Needs receipt's own question: a ready receipt that is proof of payment. A BILL (חשבונית עסקה) never is. */
   private hasProofReceipt(expenseId: string): boolean {
     for (const r of this.expReceipts.values()) if (r.expenseId === expenseId && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt && isProofKind(r.documentKind)) return true;
     return false;

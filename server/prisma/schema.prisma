@@ -455,6 +455,11 @@ model User {
   getStartedDismissedAt           DateTime?
   /// MUT-1654 (ADR-497 D11): the Books check period the person last chose: 'MONTH' | 'M3' | 'M12'; NULL = the default (M3).
   booksCheckWindow                String?    @db.VarChar(5)
+  /// MUT-2121 (epic MUT-2120, ADR-638): the profile logging starts in, one per person on every device. No foreign key on
+  /// purpose: a profile that is deleted or left stays as a stale id and /v1/me reads it as null. NULL = none chosen.
+  defaultProfileId                String?    @db.Uuid
+  /// MUT-2121: the person hid their own Personal profile (profile-visibility.ts isVisibleProfile); it stays, with its records and billing.
+  personalHidden                  Boolean    @default(false)
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-615 (ADR-384): the reminder mail categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`;
@@ -3378,7 +3383,7 @@ enum IssuedDocType {
   TAX_INVOICE_RECEIPT
   CREDIT_NOTE
   RECEIPT
-  /// MUT-662: חשבון עסקה (code 300), not a tax document.
+  /// MUT-662: חשבונית עסקה (code 300), not a tax document.
   PAYMENT_REQUEST
   /// MUT-1975 (ADR-627): הצעת מחיר, a price offer. No Tax Authority code: never allocated, never in VAT or any statutory file.
   QUOTE

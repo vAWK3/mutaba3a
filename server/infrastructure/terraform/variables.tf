@@ -778,6 +778,12 @@ variable "business_home" {
   default     = false
 }
 
+variable "issue_first" {
+  description = "MUT-2151 (epic MUT-2132, ADR-637): sets ISSUE_FIRST=true: `issue_first` in /v1/me features; the portal and the phone lead with Issue document wherever income is added, opening on the type GET /v1/issuing/type-suggestion answers. The route answers either way. No migration. false (default) = the apps keep today's entry points. Turn on with the web build that has MUT-2141 and the phone build that has MUT-2155 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "section_tools" {
   description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
   type        = bool
@@ -828,6 +834,12 @@ variable "books_reconcile_enabled" {
 
 variable "quotes" {
   description = "MUT-1975 (epic MUT-1588, ADR-627): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
+  type        = bool
+  default     = false
+}
+
+variable "document_flow" {
+  description = "MUT-2152 (epic MUT-2132, ADR-637): sets DOCUMENT_FLOW=true: each issued document carries `nextSteps` and `chain`, the rules carry each business type's flow map, /v1/me names `document_flow`. No migration. false (default) = the fields are absent. Turn on only after the accountant has reviewed the flow map (.claude/designs/mut-2132/flow-map.md) and with the portal/phone builds that show it (MUT-2142, MUT-2156)."
   type        = bool
   default     = false
 }

@@ -2330,6 +2330,10 @@ export interface UserRecord {
   getStartedDismissedAt: Date | null;
   /** MUT-1654 (ADR-497 D11): the Books check period the person last chose; null = the default (M3). */
   booksCheckWindow: BooksCheckWindow | null;
+  /** MUT-2121 (epic MUT-2120): the profile logging starts in, set by the person; null = none. A stale id (profile gone) reads as null in /v1/me. Optional so the signed-out portal's on-device snapshot format is unchanged. */
+  defaultProfileId?: string | null;
+  /** MUT-2121: true while the person has hidden their own Personal profile (profile-visibility.ts); absent = false. */
+  personalHidden?: boolean;
   /** MUT-762: the person's own phone number as typed (validated by routes/phone.ts); null = none. Personal data: never logged. */
   phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
@@ -2513,6 +2517,8 @@ export interface UserRepository {
   setLocale(id: string, locale: UserLocale, at: Date): Promise<UserRecord | null>;
   /** MUT-1654: remember the person's Books check period (last write wins); null when the person does not exist. */
   setBooksCheckWindow(id: string, window: BooksCheckWindow, at: Date): Promise<UserRecord | null>;
+  /** MUT-2121: the person's default profile and Personal's hidden flag; a key left out is unchanged, `defaultProfileId: null` clears. One atomic write. */
+  setProfilePreferences(id: string, prefs: { defaultProfileId?: string | null; personalHidden?: boolean }, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-237: a signed-in person changes their own password. One transaction under the same row-lock
    * discipline ADR-088 §7a added for `--lock`/redeem: sets the password (clearing any lockout), revokes
@@ -7261,7 +7267,7 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
 }
 
 /**
- * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
+ * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבונית עסקה /
  * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
  * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
  * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
@@ -8906,6 +8912,12 @@ export interface IssuingRepository {
    * due-date suggestion.
    */
   dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
+  /**
+   * MUT-2151 (epic MUT-2132): the types of the newest opening documents (newest issued first); `customerId` null = the whole
+   * profile. Opening = not a credit note, not issued against another document (`originalId`), not issued from a quote and
+   * not cancelled. Read-only, for the type suggestion.
+   */
+  openingTypeHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ docType: IssuedDocType }>>;
   /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.

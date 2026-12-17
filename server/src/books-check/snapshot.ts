@@ -17,7 +17,7 @@ import type { SnapBill, SnapExpense, SnapReceipt, Snapshot, SnapSibling } from '
  * run needs fetched first (MUT-1093, within a budget: what isn't in hand by then is skipped, never guessed).
  */
 
-/** MUT-1422 (R12): the kinds of document that prove a payment; a bill (חשבון עסקה) or a tax invoice alone does not. */
+/** MUT-1422 (R12): the kinds of document that prove a payment; a bill (חשבונית עסקה) or a tax invoice alone does not. */
 const PROOF_KINDS: ReadonlySet<string> = new Set(['RECEIPT', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP']);
 
 /** Expenses and receipts of the last 13 months (copies and pairs a year apart are still the same year's books). */

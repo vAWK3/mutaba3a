@@ -3,7 +3,7 @@ import type { JurisdictionPack } from '../pack.js';
 
 /**
  * MUT-568 (ADR-260), moved by MUT-741: Israel's document types. Codes are the Tax Authority's: the uniform file (מבנה אחיד
- * 1.31) and the allocation API use the same numbers. A payment request (MUT-662, חשבון עסקה) shows VAT so the
+ * 1.31) and the allocation API use the same numbers. A payment request (MUT-662, חשבונית עסקה) shows VAT so the
  * invoice-receipts that follow match it, but is not a tax document: never allocated, never in VAT or the tax totals.
  */
 export const IL_DOCUMENT_TYPES: JurisdictionPack['documentTypes'] = {

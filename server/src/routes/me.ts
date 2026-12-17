@@ -25,7 +25,10 @@ import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
-import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
+import { canHidePersonal, effectiveDefaultProfileId, isVisibleProfile } from '../profile-visibility.js';
+import { ApiError } from '../errors.js';
+import { memberProfilesOf } from '../personal-profile.js';
+import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, ProfilePreferencesSchema, UpdateProfilePreferencesRequestSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { canCoOwn, ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
@@ -40,7 +43,7 @@ import { consentStatesFor } from '../consent/view.js';
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
 
 /** GET /v1/me and the person's roles, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
-export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen']);
+export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'PATCH /v1/me', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen']);
 
 /** MUT-787 (ADR-363): the roles `/v1/me` reports, from the person's stored times. A choice is made once either side is recorded. */
 export const accountRolesOf = (user: Pick<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>) => ({
@@ -78,6 +81,48 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
       const { user, via } = c.get('identity');
       const me = await buildMeFor(c, store, user, terms, billing ? c.get('now')() : null);
       return c.json(via ? delegatedMe(me, via) : me, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/me',
+      tags: ['Sessions'],
+      summary: 'Set the profile logging starts in, and hide or show your Personal profile (MUT-2121)',
+      description:
+        '`defaultProfileId`: one of your visible profiles (a profile you belong to; your own Personal only while it is shown), or null to clear. `personalHidden`: true hides your own Personal profile from every list, pick, total and count (it stays, with its records and billing; `/v1/me` still lists it so a client can offer Show Personal), false shows it. A key left out is unchanged. ' +
+        'Hiding needs another profile you own (409 NO_OTHER_PROFILE) and clears a default that points at Personal. A default that is not yours, or is a hidden Personal, is 422 VALIDATION_FAILED (`details.reason` DEFAULT_NOT_FOUND or DEFAULT_NOT_VISIBLE). ' +
+        'Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Not open to a delegated token. Since 1.462.0-mut2121.',
+      security: PERSON,
+      request: { body: { content: { 'application/json': { schema: UpdateProfilePreferencesRequestSchema } }, required: true } },
+      responses: {
+        200: { description: 'The two settings now, the default read as /v1/me reads it', content: { 'application/json': { schema: ProfilePreferencesSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+        409: errorResponse('NO_OTHER_PROFILE: Personal is the only profile you own'),
+        422: errorResponse('VALIDATION_FAILED: an empty body, an unknown key, or a default that is not one of your visible profiles'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const body = c.req.valid('json');
+      const entries = await memberProfilesOf(store, user.id);
+      const hidden = body.personalHidden ?? user.personalHidden === true;
+      if (body.personalHidden === true && !canHidePersonal(user.id, entries)) {
+        throw new ApiError('NO_OTHER_PROFILE', 'Personal is the only profile you own; add a business before hiding it');
+      }
+      const after = { ...user, personalHidden: hidden };
+      let defaultProfileId = body.defaultProfileId;
+      if (typeof defaultProfileId === 'string') {
+        const entry = entries.find(({ organization }) => organization.id === defaultProfileId);
+        if (!entry) throw new ApiError('VALIDATION_FAILED', 'Choose one of your profiles', { fields: ['defaultProfileId'], reason: 'DEFAULT_NOT_FOUND' });
+        if (!isVisibleProfile(after, entry.organization)) throw new ApiError('VALIDATION_FAILED', 'That profile is hidden; show it first', { fields: ['defaultProfileId'], reason: 'DEFAULT_NOT_VISIBLE' });
+      } else if (defaultProfileId === undefined && hidden && user.defaultProfileId && entries.some(({ organization }) => organization.id === user.defaultProfileId && !isVisibleProfile(after, organization))) {
+        defaultProfileId = null;
+      }
+      const updated = (await store.users.setProfilePreferences(user.id, { ...(defaultProfileId !== undefined ? { defaultProfileId } : {}), ...(body.personalHidden !== undefined ? { personalHidden: body.personalHidden } : {}) }, c.get('now')())) ?? after;
+      return c.json({ defaultProfileId: effectiveDefaultProfileId(updated, entries), personalHidden: updated.personalHidden === true }, 200);
     },
   );
 
@@ -250,6 +295,10 @@ export async function buildMe(
   quotesOn = false,
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in features. */
   businessHomeOn = false,
+  /** MUT-2151 (ISSUE_FIRST, ADR-637): `issue_first` in features. */
+  issueFirstOn = false,
+  /** MUT-2152 (DOCUMENT_FLOW, ADR-637): `document_flow` in features: documents carry their next steps and chain. */
+  documentFlowOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -396,6 +445,10 @@ export async function buildMe(
   if (quotesOn && !features.includes('quotes')) features.push('quotes');
   // MUT-2043 (ADR-630): the phone's business Home, for everyone at once.
   if (businessHomeOn && !features.includes('business_home')) features.push('business_home');
+  // MUT-2151 (ADR-637): Issue document leads, for everyone at once.
+  if (issueFirstOn && !features.includes('issue_first')) features.push('issue_first');
+  // MUT-2152 (ADR-637): next steps and linked documents, for everyone at once (after the accountant's review).
+  if (documentFlowOn && !features.includes('document_flow')) features.push('document_flow');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
@@ -445,6 +498,9 @@ export async function buildMe(
       // MUT-787 (ADR-363): the account's roles, stored. `business` is the person's own choice (signup, a business
       // profile or You); `accountant` is the operator's. A client-book grant alone gives neither.
       roles: accountRolesOf(user),
+      // MUT-2121 (ADR-638): the profile logging starts in (null when it has left this list or is hidden) and the Hide Personal switch.
+      defaultProfileId: effectiveDefaultProfileId(user, loaded.map(({ organization, membership }) => ({ organization, role: membership.role }))),
+      personalHidden: user.personalHidden === true,
     },
     profiles,
     limits: { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
@@ -485,7 +541,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 export const buildMeFor = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'));
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
 function agentAccessView(on: boolean): { on: boolean } | null {

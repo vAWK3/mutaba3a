@@ -11,7 +11,7 @@ describe('document kind', () => {
     ['Hebrew receipt', ['נגריית אלפא בע"מ', 'קבלה מספר 4411', 'סה"כ 120.00'], 'RECEIPT'],
     ['Arabic receipt', ['مكتبة الأمل', 'إيصال رقم 4411', 'المجموع 120.00'], 'RECEIPT'],
     ['English receipt', ['Alpha Print', 'Receipt No. 4411', 'Total 120.00'], 'RECEIPT'],
-    ['Hebrew bill (חשבון עסקה)', ['נגריית אלפא בע"מ', 'חשבון עסקה 7731', 'סה"כ 585.00'], 'BILL'],
+    ['Hebrew bill (older spelling)', ['נגריית אלפא בע"מ', '\u05D7\u05E9\u05D1\u05D5\u05DF \u05E2\u05E1\u05E7\u05D4 7731', 'סה"כ 585.00'], 'BILL'],
     ['Hebrew bill (חשבונית עסקה)', ['נגריית אלפא בע"מ', 'חשבונית עסקה 7731', 'סה"כ 585.00'], 'BILL'],
     ['Arabic bill', ['مطبعة الأمل', 'فاتورة صفقة رقم 7731', 'المجموع 585.00'], 'BILL'],
     ['proforma', ['Alpha Print', 'Proforma Invoice 7731', 'Total 585.00'], 'BILL'],

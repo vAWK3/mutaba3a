@@ -516,7 +516,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       description:
         'One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median upload day of their newest 6 confirmed statements once those were uploaded in at least two different months (`LEARNED`), else day 1 (`DEFAULT`). ' +
         '`state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. ' +
-        'Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.461.0-mut2088.',
+        'Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: json('The schedule', z.object({ accounts: z.array(StatementScheduleItemSchema) }).openapi('StatementSchedule')), ...errorResponses },

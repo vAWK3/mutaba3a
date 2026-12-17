@@ -143,7 +143,7 @@ describe('LedgerCard Statement button (MUT-9, ADR-355 point 9)', () => {
 
 /** MUT-1975 (N2): an advance and the remainder each name their quote, so the card reads quote → advances → remainder. */
 describe('LedgerCard: documents issued from a quote', () => {
-  it('a payment request for 50% shows its own tag and "From quote QT-0007 · 50%", which opens the quote', async () => {
+  it('a payment request for 50% shows its own tag and "Issued from quote QT-0007 · 50%", which opens the quote', async () => {
     stubApi({
       [`GET /v1/customers/${C}/statement`]: () =>
         ok(page([
@@ -152,7 +152,7 @@ describe('LedgerCard: documents issued from a quote', () => {
     });
     renderCard();
     const tag = await screen.findByTestId('ledger-from-quote');
-    expect(tag).toHaveTextContent('From quote QT-0007 · 50%');
+    expect(tag).toHaveTextContent('Issued from quote QT-0007 · 50%');
     expect(tag).toHaveAttribute('href', `/p/${P}/documents/issued/q7`);
     expect(screen.getByRole('link', { name: 'Transaction invoice PR-0013' })).toBeInTheDocument();
   });
