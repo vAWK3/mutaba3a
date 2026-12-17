@@ -79,7 +79,7 @@ const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.nu
 const BooksCheckRunSchema = z
   .object({
     id: z.string().uuid(),
-    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE']),
+    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE', 'ON_FILING']),
     status: z.enum(['RUNNING', 'DONE', 'FAILED']),
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime().nullable(),
@@ -91,7 +91,7 @@ const NewestRunSchema = z
   .object({
     id: z.string().uuid(),
     status: z.enum(['RUNNING', 'DONE', 'FAILED']).openapi({ description: 'A RUNNING run older than 5 minutes died with its process and reads FAILED (reason STALE).' }),
-    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE']),
+    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE', 'ON_FILING']),
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime().nullable(),
     failure: z.object({ reason: z.enum(['STALE', 'ERROR']) }).nullable().openapi({ description: 'Only on a FAILED run: STALE = abandoned past the stale limit, ERROR = the check threw.' }),

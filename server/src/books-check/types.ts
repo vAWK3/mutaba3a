@@ -66,7 +66,8 @@ export type FindingAction =
 export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
 export type FindingStatus = (typeof FINDING_STATUSES)[number];
 
-export const RUN_TRIGGERS = ['BATCH', 'ON_DEMAND', 'MONTH_CLOSE'] as const;
+/** MUT-1804: ON_FILING = a receipt filed to To review alone, BOOKS_RECONCILE_ENABLED on. */
+export const RUN_TRIGGERS = ['BATCH', 'ON_DEMAND', 'MONTH_CLOSE', 'ON_FILING'] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 export type RunStatus = 'RUNNING' | 'DONE' | 'FAILED';
 

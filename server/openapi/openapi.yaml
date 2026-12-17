@@ -11476,6 +11476,7 @@ components:
             - BATCH
             - ON_DEMAND
             - MONTH_CLOSE
+            - ON_FILING
         status:
           type: string
           enum:
@@ -11626,6 +11627,7 @@ components:
                 - BATCH
                 - ON_DEMAND
                 - MONTH_CLOSE
+                - ON_FILING
             startedAt:
               type: string
               format: date-time
@@ -23087,6 +23089,28 @@ components:
           minimum: 0
           exclusiveMinimum: true
           description: The record's version, the If-Match of route and confirm.
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              rule:
+                $ref: "#/components/schemas/BooksCheckRule"
+              action:
+                $ref: "#/components/schemas/BooksCheckAction"
+              actionArgs:
+                type: object
+                additionalProperties:
+                  nullable: true
+            required:
+              - id
+              - rule
+              - action
+              - actionArgs
+          description: "MUT-1804 (BOOKS_RECONCILE_ENABLED): on GET /v1/review only (absent on the route and confirm answers). The Books check’s reconciliation findings (R18-R21) about this receipt’s expense, from the newest run: the same findings, ids and dismissals as Books check (apply and dismiss them there). Empty when none, for every other source, and while off: show nothing then."
       required:
         - id
         - source

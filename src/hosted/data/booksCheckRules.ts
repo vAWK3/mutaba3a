@@ -231,10 +231,10 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     }
     // MUT-1903: R15 (no accepted Form 101 this year) is drawn by the employer's Form 101 surfaces (MUT-1905); none here yet.
     // MUT-1795: R17 (VAT at risk) is drawn by MUT-1796's Books check row once Basel picks its design; none here yet.
+    // MUT-1804: R13 and R18–R21 are drawn by MUT-2117 (Q2 pick A); none here yet.
     case 'R13':
     case 'R15':
     case 'R17':
-    // MUT-1804: R18–R21 are drawn by MUT-2117 (Q2 pick A); none here yet.
     case 'R18':
     case 'R19':
     case 'R20':
