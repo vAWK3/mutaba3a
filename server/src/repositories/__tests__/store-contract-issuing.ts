@@ -1160,6 +1160,24 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.receivables.getById(w.a.id, pr.receivableId!)).toMatchObject({ status: 'SETTLED', paidMinor: shekels(1_180) });
     });
 
+    it('MUT-2151: openingTypeHistory is the newest opening documents, per client or for the profile, never another profile\'s', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue(), 1);
+      await w.issued(store, request(w, { customerId: w.other.id, customer: { name: 'Galil Services' } }), 2);
+      // Not opening: a credit note, a payment request that was cancelled.
+      await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', amount: 100, originalId: invoice.id, titlePrefix: 'חשבונית זיכוי' }), 3);
+      const cancelled = await w.issued(store, request(w), 4);
+      expect(await store.issuing.cancelPaymentRequest(w.a.id, cancelled.id, { reason: 'duplicate', requestKey: `k-${unique()}`, userId: w.user.id }, at(5))).toMatchObject({ kind: 'cancelled' });
+      const last = await w.issued(store, w.issue({ amount: 50 }), 6);
+      expect(last.docType).toBe('TAX_INVOICE');
+      expect(await store.issuing.openingTypeHistory(w.a.id, w.customer.id, 20)).toEqual([{ docType: 'TAX_INVOICE' }, { docType: 'TAX_INVOICE' }]);
+      expect(await store.issuing.openingTypeHistory(w.a.id, w.other.id, 20)).toEqual([{ docType: 'PAYMENT_REQUEST' }]);
+      expect(await store.issuing.openingTypeHistory(w.a.id, null, 20)).toEqual([{ docType: 'TAX_INVOICE' }, { docType: 'PAYMENT_REQUEST' }, { docType: 'TAX_INVOICE' }]);
+      expect(await store.issuing.openingTypeHistory(w.a.id, null, 1)).toEqual([{ docType: 'TAX_INVOICE' }]);
+      expect(await store.issuing.openingTypeHistory(w.b.id, null, 20)).toEqual([]);
+    });
+
     it('MUT-662 (D18): cancel is refused while a live 320 refers to it; otherwise a CX record, the Owed unchanged, idempotent', async () => {
       const store = await makeStore();
       const w = await world(store);

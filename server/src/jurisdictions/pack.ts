@@ -212,6 +212,31 @@ export interface DealerRule {
   readonly entryTypes: { readonly owed: readonly IssuedDocType[]; readonly received: readonly IssuedDocType[] };
   /** MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered. Empty when it issues no quote. */
   readonly quoteTargets: readonly IssuedDocType[];
+  /**
+   * MUT-2152 (ADR-637): the flow map, the legal next steps of each document this business type issues, in the order
+   * offered. `issuing/document-flow.ts` reads it; the pack contract refuses a step to a type outside `issues`, an
+   * exempt dealer's step to a tax document, and Issue from quote to anything but `quoteTargets`.
+   */
+  readonly nextSteps: readonly NextStepRule[];
+}
+
+/** MUT-2152: what a next step does: issue a document, record a payment and issue its money document, or issue from a quote. */
+export const NEXT_STEP_ACTIONS = ['ISSUE', 'RECORD_PAYMENT', 'ISSUE_FROM_QUOTE'] as const;
+export type NextStepAction = (typeof NEXT_STEP_ACTIONS)[number];
+
+/**
+ * MUT-2152 (ADR-637): one row of the flow map. `when` OPEN: the document still has something to do (a quote with a
+ * remainder, a transaction invoice or tax invoice with money to collect); a document with nothing left has no step.
+ * `main`: true is the main step; BY_PREFERENCE makes the row main when its type is the one the client's documents
+ * preference points at (one per document); absent, an other step. A payment recorded elsewhere is not a row: its step
+ * comes from `documentsDue`, so it never disagrees with To issue.
+ */
+export interface NextStepRule {
+  readonly from: IssuedDocType;
+  readonly when: 'OPEN';
+  readonly action: NextStepAction;
+  readonly to: IssuedDocType;
+  readonly main?: true | 'BY_PREFERENCE';
 }
 
 /**

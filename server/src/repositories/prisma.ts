@@ -2511,6 +2511,14 @@ export class PrismaLedgerStore implements LedgerStore {
       const dueOf = new Map(owed.map((r) => [r.id, r.dueDate]));
       return rows.map((r) => ({ documentDate: r.documentDate, dueDate: r.dueDate, receivableDueDate: r.receivableId ? (dueOf.get(r.receivableId) ?? null) : null }));
     },
+    openingTypeHistory: async (organizationId, customerId, limit) =>
+      this.prisma.$queryRaw<Array<{ docType: IssuedDocType }>>`SELECT d."docType"::text AS "docType" FROM "issued_documents" d
+        WHERE d."organizationId" = ${organizationId}::uuid
+          ${customerId === null ? Prisma.empty : Prisma.sql`AND d."customerId" = ${customerId}::uuid`}
+          AND d."docType" <> 'CREDIT_NOTE' AND d."originalId" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "quote_conversions" q WHERE q."documentId" = d."id")
+          AND NOT EXISTS (SELECT 1 FROM "issued_document_cancellations" x WHERE x."documentId" = d."id")
+        ORDER BY d."issuedAt" DESC, d."id" DESC LIMIT ${limit}`,
     moneyDocumentOn: async (organizationId, paymentId, shareOf) => {
       // MUT-1481: a payment on a later line of a document is that document's too (never a lump sum's share).
       const viaLines = shareOf === undefined ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId }, select: { documentId: true } })).map((l) => l.documentId) : [];

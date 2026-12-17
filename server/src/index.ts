@@ -454,6 +454,8 @@ const app = createApp({
   businessTerms: config.BUSINESS_TERMS,
   // MUT-2043 (ADR-630): the phone's business Home, dark unless BUSINESS_HOME.
   businessHome: config.BUSINESS_HOME,
+  // MUT-2151 (ADR-637): Issue document leads, dark unless ISSUE_FIRST.
+  issueFirst: config.ISSUE_FIRST,
   // MUT-1962 (ADR-554): one business identity, dark unless ONE_BUSINESS_IDENTITY (needs CLIENT_IDENTITY).
   oneBusinessIdentity: config.ONE_BUSINESS_IDENTITY,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
@@ -469,6 +471,8 @@ const app = createApp({
   booksReconcile: config.BOOKS_RECONCILE_ENABLED,
   // MUT-1975 (ADR-627): quotes, dark unless QUOTES (D-B5: on once the phone build is in the stores).
   quotes: config.QUOTES,
+  // MUT-2152 (ADR-637): next steps and linked documents, dark unless DOCUMENT_FLOW (on after the accountant reviews the flow map).
+  documentFlow: config.DOCUMENT_FLOW,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

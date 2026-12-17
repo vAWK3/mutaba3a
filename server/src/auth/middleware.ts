@@ -193,6 +193,8 @@ export type AppEnv = {
     businessTerms: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
     businessHome: boolean;
+    /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): /v1/me names `issue_first`. */
+    issueFirst: boolean;
     /** MUT-2001 (app-shell.ts, from ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
     accountantRequests: boolean;
     /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */
@@ -203,6 +205,8 @@ export type AppEnv = {
     supplierCredits: boolean;
     /** MUT-1975 (app-shell.ts, from QUOTES, ADR-627): quotes; off, issuing or converting one is 422 FEATURE_OFF. */
     quotes: boolean;
+    /** MUT-2152 (app-shell.ts, from DOCUMENT_FLOW, ADR-637): documents carry `nextSteps` and `chain`; off, both are absent. */
+    documentFlow: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

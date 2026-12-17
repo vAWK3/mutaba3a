@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.460.0-mut1164
+  version: 1.461.0-mut2152
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19036,6 +19036,34 @@ components:
         - days
         - source
       description: "MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607."
+    TypeSuggestion:
+      type: object
+      properties:
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        source:
+          type: string
+          enum:
+            - PREFERENCE
+            - LAST_TO_CLIENT
+            - LAST_BY_BUSINESS
+            - PROFILE_PREFERENCE
+            - DEFAULT
+          description: "PREFERENCE: the client's documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. PROFILE_PREFERENCE: the profile's default documents preference (issuer details). DEFAULT: the jurisdiction pack's default for the dealer type. Clients show the suggested mark for the first three only."
+      required:
+        - docType
+        - source
+      description: "MUT-2151: the type a new document starts on (`docType` is always one the profile's dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says."
+    IssuedDocType:
+      type: string
+      enum:
+        - TAX_INVOICE
+        - TAX_INVOICE_RECEIPT
+        - CREDIT_NOTE
+        - RECEIPT
+        - PAYMENT_REQUEST
+        - QUOTE
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
     IssuingRules:
       type: object
       properties:
@@ -19176,6 +19204,41 @@ components:
                     items:
                       $ref: "#/components/schemas/IssuedDocType"
                     description: "MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975."
+                  nextSteps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        from:
+                          $ref: "#/components/schemas/IssuedDocType"
+                        when:
+                          type: string
+                          enum:
+                            - OPEN
+                        action:
+                          type: string
+                          enum:
+                            - ISSUE
+                            - RECORD_PAYMENT
+                            - ISSUE_FROM_QUOTE
+                        to:
+                          $ref: "#/components/schemas/IssuedDocType"
+                        main:
+                          anyOf:
+                            - type: boolean
+                              enum:
+                                - true
+                            - type: string
+                              enum:
+                                - BY_PREFERENCE
+                            - nullable: true
+                      required:
+                        - from
+                        - when
+                        - action
+                        - to
+                        - main
+                    description: "MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152."
                 required:
                   - value
                   - labelKey
@@ -19226,16 +19289,6 @@ components:
         - rulesVersion
         - rules
       description: "MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743."
-    IssuedDocType:
-      type: string
-      enum:
-        - TAX_INVOICE
-        - TAX_INVOICE_RECEIPT
-        - CREDIT_NOTE
-        - RECEIPT
-        - PAYMENT_REQUEST
-        - QUOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
     IssuingSettings:
       type: object
       properties:
@@ -20052,6 +20105,13 @@ components:
               description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
             delivery:
               $ref: "#/components/schemas/IssuedDelivery"
+            nextSteps:
+              $ref: "#/components/schemas/DocumentNextSteps"
+            chain:
+              type: array
+              items:
+                $ref: "#/components/schemas/DocumentChainItem"
+              description: "MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
             warnings:
               type: array
               items:
@@ -20379,6 +20439,123 @@ components:
         - to
         - emailState
         - sendCount
+    DocumentNextSteps:
+      type: object
+      properties:
+        main:
+          $ref: "#/components/schemas/DocumentNextStep"
+        others:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentNextStep"
+          description: The other legal next steps, in the order offered.
+      required:
+        - main
+        - others
+      description: "MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
+    DocumentNextStep:
+      type: object
+      nullable: true
+      properties:
+        action:
+          type: string
+          enum:
+            - ISSUE
+            - RECORD_PAYMENT
+            - ISSUE_FROM_QUOTE
+          description: "ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`)."
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - description: The document the step issues.
+        appliesToDocumentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+        quoteId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUE_FROM_QUOTE: the quote; null otherwise."
+        fromEntry:
+          type: object
+          nullable: true
+          properties:
+            received:
+              type: string
+              format: uuid
+            shareOf:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - received
+            - shareOf
+          description: "A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise."
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment."
+        currency:
+          type: string
+      required:
+        - action
+        - docType
+        - appliesToDocumentId
+        - quoteId
+        - fromEntry
+        - amount
+        - currency
+      description: The main next step; null when nothing is left to do.
+    DocumentChainItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        displayNumber:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+            - OPEN
+            - PARTLY_COLLECTED
+            - COLLECTED
+            - CANCELLED
+            - CREDITED
+            - PARTLY_ISSUED
+            - ISSUED
+            - EXPIRED
+          description: OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+        relation:
+          type: string
+          enum:
+            - ROOT
+            - ISSUED_FROM_QUOTE
+            - PAYS
+            - CREDITS
+            - SETTLES_REQUEST
+          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice)."
+        current:
+          type: boolean
+          description: The document this chain was read for.
+      required:
+        - id
+        - docType
+        - number
+        - displayNumber
+        - issuedAt
+        - state
+        - relation
+        - current
     IssuedDocumentBase:
       type: object
       properties:
@@ -60537,6 +60714,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/type-suggestion:
+    get:
+      tags:
+        - Issuing
+      summary: The document type the issue form opens on (MUT-2151)
+      description: "In order: the client's documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the profile's default documents preference, the jurisdiction pack's default for the dealer type. Never a type the dealer type may not issue (an exempt dealer's tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile's customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The client being issued to; without one, the business's last opening document, then the default.
+          required: false
+          description: The client being issued to; without one, the business's last opening document, then the default.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TypeSuggestion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/setup:
     get:
       tags:
@@ -61074,6 +61307,15 @@ paths:
         - schema:
             type: string
             enum:
+              - flow
+            description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          required: false
+          description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          name: include
+          in: query
+        - schema:
+            type: string
+            enum:
               - date_desc
               - date_asc
               - amount_desc
@@ -61382,6 +61624,7 @@ paths:
       tags:
         - Issuing
       summary: One issued document
+      description: "MUT-2152 (ADR-637): while `document_flow` is on, it carries `nextSteps` (the legal next steps from the jurisdiction pack's flow map) and `chain` (its linked documents). Since 1.461.0-mut2152."
       security:
         - session: []
         - deviceSession: []

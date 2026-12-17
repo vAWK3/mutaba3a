@@ -533,6 +533,12 @@ const envSchema = z.object({
    */
   BUSINESS_HOME: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): Issue document leads wherever income is added, on the type suggested for the client.
+   * On, /v1/me names `issue_first` and the portal and the phone switch together; GET /v1/issuing/type-suggestion answers either way
+   * (read-only). Off (the default): the apps keep today's entry points. No migration.
+   */
+  ISSUE_FIRST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the
@@ -581,6 +587,13 @@ const envSchema = z.object({
    * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.
    */
   QUOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2152 (epic MUT-2132, ADR-637): each document's next steps and its chain of linked documents (`nextSteps` and
+   * `chain` on GET /v1/issued-documents/{id} and with `include=flow` on the list, `dealerTypes[].nextSteps` on the rules,
+   * `document_flow` in /v1/me features). Off (the default) until the accountant has reviewed the flow map
+   * (`.claude/designs/mut-2132/flow-map.md`): the fields are absent.
+   */
+  DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before

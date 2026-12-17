@@ -6824,3 +6824,16 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Business details on a Malafat firm (portal)
 - Unit: `taxIdentityRules.test.ts` (`isBusinessProfile` and the three gates), `profileSections.test.ts` (an owner-less firm opens Business details and Branding by role), `malafatItemCopy.test.ts` (item labels in ar/en/he).
+
+## Issue first: the type suggestion (MUT-2151, epic MUT-2132)
+- Unit: `server/src/issuing/__tests__/type-suggestion.test.ts` (each source, NO_DOCUMENT falls through, exempt mapping, rows outside the dealer's types, credit notes, quotes with QUOTES on and off).
+- Route: `routes-issuing-type-suggestion.test.ts` (default, last to client, last by business, preference, opening rules incl. cancelled and from-quote, exempt dealer, 404 for another profile's customer, accountant read, writes nothing); `route-security` and `accountant-route-matrix` list the route.
+- Store contract: `openingTypeHistory` in `store-contract-issuing.ts` (memory, and Prisma under `test:db`).
+- Analytics contract 2.181.0: `analytics-taxonomy.test.ts` (new events, new properties, pinned hash).
+- Release-QA: none (API only); the flows are in MUT-2141 (portal) and MUT-2155 (phone).
+
+## MUT-2152: next steps and the chain (server)
+- Unit: `issuing/__tests__/document-flow.test.ts` (one case per flow-map row; exempt dealer never a tax document; part payment; partly issued and expired quote; paid elsewhere on a 305 and a 300; lump-sum share; quotes off; chain order, relations, states, cap of 50, cycles). Pack contract: `flow map` check with 8 broken packs (`pack.contract.test.ts`).
+- Routes: `routes-document-flow.test.ts` (flag off: fields absent everywhere; quote → transaction invoice → tax invoice/receipt; part payment and credit; list `include=flow`; paid elsewhere agrees with To issue; exempt; accountant read; other profile 404).
+- Release-QA: API only; the user-visible flows are MUT-2142's `portal.document-flow.*` and MUT-2156's phone features.
+
