@@ -32,7 +32,7 @@ No generic document-link table: each paper keeps one link on the record it alrea
 | MUT-2178 | Portal: Linked documents on issued docs, bills, expenses; link/unlink | mini-crm | sonnet | M | 2176, 2177, 2142, pick | Backlog (pick) |
 | MUT-2179 | Phone: the same | mutaba3a-flutter | sonnet | M | 2176, 2177, 2178, 2156, pick | Backlog (pick) |
 
-Flag `LINKED_PAPERS` → feature `linked_papers` (default off). ADR planned ADR-640 (renumber at merge). Analytics: `paper_linked`, `paper_unlinked`, `linked_documents_opened` (one contract minor bump with whichever server ticket merges first).
+Flag `LINKED_PAPERS` → feature `linked_papers` (default off). ADR planned ADR-643 (renumber at merge). Analytics: `paper_linked`, `paper_unlinked`, `linked_documents_opened` (one contract minor bump with whichever server ticket merges first).
 
 ## Technical notes for the builders
 - MUT-2176: migration adds `attachments.issued_document_id` (FK, `ON DELETE` restrict; issued documents are never deleted), `linked_at`, `linked_by`; index `(organization_id, issued_document_id)`. Routes in `server/src/routes/attachments.ts` (or a new `issued-papers.ts`), schemas, OpenAPI; serializer adds `papers[]` in `serializers.ts` next to `chain`. Memory store twin. Tests: link/unlink, other client refused, read-only role, flag off.

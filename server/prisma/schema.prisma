@@ -4577,6 +4577,8 @@ model BankStatementRead {
   @@index([organizationId, fileSha256])
   @@index([status, leaseUntil])
   @@index([expiresAt])
+  /// MUT-2088: the statement schedule reads a profile's reads by account, newest first.
+  @@index([organizationId, paymentAccountId, createdAt])
   @@map("bank_statement_reads")
 }
 
@@ -6016,6 +6018,9 @@ model PaymentAccount {
   isDefault       Boolean            @default(false)
   /// MUT-1639 (ADR-501): CARD only, who issued the card (e.g. "Isracard"), <= 40, never a number (CHECK).
   issuer          String?            @db.VarChar(40)
+  /// MUT-2088 (ADR-640): the day of the month (1 to 28) the person chose for this account's statement; null = learning
+  /// from the statements they confirmed. Only a chosen day is stored (CHECK in the migration).
+  statementDay    Int?               @db.SmallInt
   /// MUT-1606 (ADR-488): a bank outside the Israeli list, by name (BANK only, CHECK).
   bankName        String?            @db.VarChar(60)
   /// MUT-1606 (ADR-488): the full transfer details, only on the one account printed on invoices (CHECKs in the migration).

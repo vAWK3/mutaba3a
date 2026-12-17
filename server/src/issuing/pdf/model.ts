@@ -248,7 +248,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   if (matter) meta.push({ label: l.matter, value: matter });
   // MUT-1975: «עפ״י הצעת מחיר QT-0007 · 50%»; never the outcome or the note (N7).
   if (options.fromQuote) meta.push({ label: l.perQuote, value: options.fromQuote.percent ? `${options.fromQuote.number} · ${options.fromQuote.percent}%` : options.fromQuote.number });
-  if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
+  if (options.originalNumber !== null) meta.push({ label: originalLabel(doc.docType, String(options.originalNumber), l), value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
   const typed = doc.lines.map((line) => roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, 1000n) - line.discountMinor);
   if (doc.discountMinor > 0n) {
@@ -370,4 +370,14 @@ function lineDetails(line: IssuedPaymentLine, l: PdfLabels): string[] {
 
 function cardText(line: Pick<IssuedPaymentLine, 'cardLast4' | 'cardIssuer'>): string {
   return [line.cardIssuer, line.cardLast4 ? `••••${line.cardLast4}` : null].filter((v): v is string => !!v).join(' ');
+}
+
+/**
+ * The line naming the document this one stands on: a credit note's tax invoice; a receipt's tax invoice (or payment
+ * request); MUT-2167/2168 (ADR-642): a tax invoice's receipt, or its transaction invoice (numbered PR-…, `documentNumberLabel`).
+ */
+function originalLabel(docType: IssuedDocumentRecord['docType'], number: string, l: Pick<PdfLabels, 'creditFor' | 'receiptFor' | 'forReceipt' | 'forTransactionInvoice'>): string {
+  if (docType === 'CREDIT_NOTE') return l.creditFor;
+  if (docType === 'TAX_INVOICE') return number.startsWith('PR-') ? l.forTransactionInvoice : l.forReceipt;
+  return l.receiptFor;
 }

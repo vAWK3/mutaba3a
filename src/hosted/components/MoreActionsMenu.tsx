@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { Fragment, type KeyboardEvent, type ReactNode } from 'react';
 import { usePopover } from '../shell/usePopover';
 
 /**
@@ -15,6 +15,10 @@ export interface MoreAction {
   disabled?: boolean;
   /** MUT-1796: a small icon of the product's own set before the label (the VAT line's Add receipts menu). */
   icon?: ReactNode;
+  /** MUT-2142: a second, quieter line under the label (a next step's `{type} · {amount}`). */
+  detail?: string;
+  /** MUT-2142: a divider follows this item (the end of the next steps group). */
+  dividerAfter?: boolean;
 }
 
 export interface MoreActionsMenuProps {
@@ -50,9 +54,9 @@ export function MoreActionsMenu({ label, actions, buttonClassName, panelClassNam
       </button>
       {open && (
         <div ref={panelRef} className={`hp-popover hp-grow-from-end ${placement === 'up' ? 'hp-menu-up' : ''} ${panelClassName ?? ''}`} role="menu" aria-label={label} onKeyDown={onKeyDown}>
-          {actions.map((action) => (
+          {actions.map((action, index) => (
+            <Fragment key={`${action.label}-${index}`}>
             <button
-              key={action.label}
               type="button"
               role="menuitem"
               className={`hp-menu-item press${action.tone === 'danger' ? ' hp-menu-item-danger' : ''}`}
@@ -63,8 +67,17 @@ export function MoreActionsMenu({ label, actions, buttonClassName, panelClassNam
               }}
             >
               {action.icon}
-              {action.label}
+              {action.detail ? (
+                <span className="hp-menu-item-text">
+                  {action.label}
+                  <small className="hp-menu-item-detail">{action.detail}</small>
+                </span>
+              ) : (
+                action.label
+              )}
             </button>
+            {action.dividerAfter && <hr className="hp-menu-divider" />}
+            </Fragment>
           ))}
         </div>
       )}

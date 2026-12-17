@@ -124,6 +124,8 @@ const flowMap: PackCheck = {
         // MUT-2143 (ADR-639): a type with no money (a quote, a delivery note) is never paid, so it never takes Record payment.
         if (s.action === 'RECORD_PAYMENT' && isNoMoneyDocType(s.from)) out.push(`${d.value}: Record payment from ${s.from}, which carries no money`);
         if (s.from === s.to) out.push(`${d.value}: ${s.from} steps to itself`);
+        // MUT-2167 (ADR-642): only a receipt is ever "without its tax document", and its one step is the tax invoice.
+        if ((s.when === 'WITHOUT_TAX_DOCUMENT') !== (s.from === 'RECEIPT') || (s.when === 'WITHOUT_TAX_DOCUMENT' && (s.action !== 'ISSUE' || s.to !== 'TAX_INVOICE'))) out.push(`${d.value}: ${s.from} ${s.when} ${s.action} ${s.to}: a receipt without its tax document steps only to Issue tax invoice`);
       }
       for (const t of d.quoteTargets) if (!d.nextSteps.some((s) => s.action === 'ISSUE_FROM_QUOTE' && s.to === t)) out.push(`${d.value}: no step issues its quote into ${t}`);
       for (const from of new Set(d.nextSteps.map((s) => s.from))) {

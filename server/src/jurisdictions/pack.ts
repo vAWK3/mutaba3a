@@ -237,9 +237,13 @@ export type NextStepAction = (typeof NEXT_STEP_ACTIONS)[number];
  * preference points at (one per document); absent, an other step. A payment recorded elsewhere is not a row: its step
  * comes from `documentsDue`, so it never disagrees with To issue.
  */
+export const NEXT_STEP_WHENS = ['OPEN', 'WITHOUT_TAX_DOCUMENT'] as const;
+export type NextStepWhen = (typeof NEXT_STEP_WHENS)[number];
+
 export interface NextStepRule {
   readonly from: IssuedDocType;
-  readonly when: 'OPEN';
+  /** MUT-2167 (ADR-642): WITHOUT_TAX_DOCUMENT: a receipt whose money stands on its own and no tax invoice documents yet. */
+  readonly when: NextStepWhen;
   readonly action: NextStepAction;
   readonly to: IssuedDocType;
   readonly main?: true | 'BY_PREFERENCE';

@@ -4,6 +4,7 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
+import type { StatementScheduleReadRecord } from './ports.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
 import { statementSummaryOf } from '../bank-statements/summary.js';
@@ -397,7 +398,7 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -410,6 +411,7 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
+import { invoicesEarlierDocument, receiptInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
@@ -6443,6 +6445,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault, onDocuments, ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
           if (patch.label !== undefined) data.label = patch.label;
           if (patch.issuer !== undefined) data.issuer = patch.issuer;
+          if (patch.statementDay !== undefined) data.statementDay = patch.statementDay;
           if (patch.bankCode !== undefined) data.bankCode = patch.bankCode;
           if (patch.currency !== undefined) data.currency = patch.currency;
           const { count } = await tx.paymentAccount.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
@@ -7376,6 +7379,15 @@ export class PrismaLedgerStore implements LedgerStore {
       ).map(toStatementRead),
     listFor: async (organizationId, limit) =>
       (await this.prisma.bankStatementRead.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
+    scheduleReads: async (organizationId) =>
+      (
+        await this.prisma.bankStatementRead.findMany({
+          where: { organizationId, paymentAccountId: { not: null }, status: { in: ['DONE', 'REVIEW', 'CONFIRMED'] } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: SCHEDULE_READS_LIMIT,
+          select: { id: true, paymentAccountId: true, status: true, createdAt: true, periodTo: true },
+        })
+      ).map((r) => ({ id: r.id, paymentAccountId: r.paymentAccountId!, status: r.status as StatementScheduleReadRecord['status'], createdAt: r.createdAt, periodTo: r.periodTo ? r.periodTo.toISOString().slice(0, 10) : null })),
     listExpired: async (at, limit) =>
       (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at }, status: { not: 'CONFIRMED' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
     remove: async (organizationId, id) => {
@@ -9197,6 +9209,7 @@ function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): Payment
     label: row.label,
     tail: row.tail,
     issuer: row.issuer,
+    statementDay: row.statementDay,
     bankCode: row.bankCode,
     bankName: row.bankName,
     branchCode: row.branchCode,
@@ -10453,6 +10466,32 @@ async function lockBundleTx(tx: Tx, input: IssueDocumentInput, lines: readonly I
   if (total !== input.composed.grossMinor) throw new IssueRefused({ kind: 'entry_mismatch', field: 'amount' });
 }
 
+/**
+ * MUT-2167 (ADR-642): a tax invoice for a receipt. Locks the receipt's row (so two 305s for one receipt queue and the
+ * second sees the first), then its Received in id order (the order payment writers take, so an allocation racing this
+ * waits), reads them again under the locks and asks `receiptInvoiceRefusal`. Answers the Received the 305 links to.
+ */
+async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId: string): Promise<string> {
+  const { organizationId } = input;
+  const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "issued_documents" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  if (locked.length === 0) throw new IssueRefused({ kind: 'original_not_found' });
+  const receipt = await tx.issuedDocument.findFirst({ where: { id: receiptId, organizationId }, select: { docType: true, customerId: true, currency: true, grossMinor: true, originalId: true, paymentId: true } });
+  const lines = await tx.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: receiptId, paymentId: { not: null } }, select: { paymentId: true } });
+  const paymentIds = [...new Set([...(receipt?.paymentId ? [receipt.paymentId] : []), ...lines.map((l) => l.paymentId!)])].sort();
+  if (paymentIds.length > 0) await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ANY(${paymentIds}::uuid[]) AND "organizationId" = ${organizationId}::uuid ORDER BY "id" FOR UPDATE`;
+  const [payments, allocations, documented] = await Promise.all([
+    tx.payment.findMany({ where: { id: { in: paymentIds }, organizationId }, select: { status: true } }),
+    tx.paymentAllocation.count({ where: { organizationId, paymentId: { in: paymentIds }, releasedAt: null } }),
+    tx.issuedDocument.count({ where: { organizationId, docType: 'TAX_INVOICE', originalId: receiptId } }),
+  ]);
+  const refusal = receiptInvoiceRefusal(
+    { receipt, moneyStands: paymentIds.length > 0 && payments.length === paymentIds.length && payments.every((p) => p.status === 'POSTED'), paysOwed: allocations > 0, documented: documented > 0 },
+    input,
+  );
+  if (refusal) throw new IssueRefused(refusal);
+  return receipt!.paymentId ?? paymentIds[0]!;
+}
+
 /** MUT-660: a live 305 (not fully cancelled by credit notes) or a 320 is linked to the entry; a receipt doesn't count. */
 async function hasTaxDocumentTx(tx: Tx, organizationId: string, item: Pick<NotForInvoiceItem, 'kind' | 'id'>): Promise<boolean> {
   const docs = await tx.issuedDocument.findMany({
@@ -10610,9 +10649,13 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
   let originalReceivableId: string | null = null;
   let credited: CreditTarget | null = null;
+  /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
+  let documentsPaymentId: string | null = null;
   if (originalId && input.docType === 'CREDIT_NOTE') {
     credited = await creditTargetTx(tx, input, originalId);
     originalReceivableId = credited.owed.id;
+  } else if (originalId && invoicesEarlierDocument(input)) {
+    documentsPaymentId = await lockReceiptInvoiceTx(tx, input, originalId);
   } else if (originalId) {
     // MUT-662: a 320 or 400 may apply a live payment request.
     const types: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST'];
@@ -10655,6 +10698,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   let lineLinks: Array<{ paymentId: string | null; chequeId: string | null }> = [];
   let shareReceivableId: string | null = null;
   let creditId: string | null = null;
+  if (documentsPaymentId) paymentId = documentsPaymentId;
   if (linked && from) {
     // MUT-660: linked only: the entry keeps its money; its version moves so a stale edit of it is caught.
     if (from.kind === 'receivable') await tx.receivable.update({ where: { id: from.id }, data: { version: { increment: 1 } } });

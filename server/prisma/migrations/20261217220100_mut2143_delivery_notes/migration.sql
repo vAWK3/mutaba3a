@@ -8,14 +8,14 @@
 --    a type absent from it follows what MTB3A learned (Basel's pick C, 2026-12-17). Default {}: nothing chosen yet.
 -- 3. The view `issued_document_states` (MUT-1641) mirrors settlement.ts: a delivery note carries no money, so it has no
 --    settlement, as a credit note and a quote (without this, a zero-gross note would read CANCELLED). Copied from
---    20261214210200_mut1975_quote_conversions with DELIVERY_NOTE added to the two "no settlement" lists; no column moves.
+--    20261217210000_mut2167_receipt_tax_invoice_state with DELIVERY_NOTE added to the two "no settlement" lists; no column moves.
 --
--- Rollback: CREATE OR REPLACE the view from 20261214210200_mut1975_quote_conversions, then
+-- Rollback: CREATE OR REPLACE the view from 20261217210000_mut2167_receipt_tax_invoice_state, then
 --   ALTER TABLE "issued_documents" DROP CONSTRAINT "issued_documents_exit_time_delivery_note_only";
 --   ALTER TABLE "issued_documents" DROP COLUMN "exitTime";
 --   ALTER TABLE "issued_document_lines" DROP COLUMN "unit";
 --   ALTER TABLE "issuer_details" DROP COLUMN "documentTypeSwitches";
--- (only before any delivery note is issued; the enum value stays, see 20261217210000_mut2143_doc_type).
+-- (only before any delivery note is issued; the enum value stays, see 20261217220000_mut2143_doc_type).
 
 ALTER TABLE "issued_documents" ADD COLUMN "exitTime" VARCHAR(5);
 ALTER TABLE "issued_documents" ADD CONSTRAINT "issued_documents_exit_time_delivery_note_only"
@@ -102,6 +102,8 @@ CROSS JOIN LATERAL (
     WHEN d."docType" = 'RECEIPT' THEN d."grossMinor"
     WHEN cn."credited" >= d."grossMinor" THEN d."grossMinor"
     WHEN d."docType" = 'TAX_INVOICE_RECEIPT' THEN d."grossMinor"
+    -- MUT-2167: a tax invoice for a receipt (documentsReceipt).
+    WHEN d."docType" = 'TAX_INVOICE' AND d."receivableId" IS NULL AND d."shareReceivableId" IS NULL AND d."paymentId" IS NOT NULL THEN d."grossMinor"
     ELSE LEAST(COALESCE(o."paidMinor" + o."creditedMinor", cn."credited"), d."grossMinor")
   END AS "settledMinor"
 ) sm
@@ -118,6 +120,7 @@ CROSS JOIN LATERAL (
     WHEN d."docType" = 'RECEIPT' THEN 'PAID'
     WHEN cn."credited" >= d."grossMinor" THEN 'CANCELLED'
     WHEN d."docType" = 'TAX_INVOICE_RECEIPT' THEN 'PAID'
+    WHEN d."docType" = 'TAX_INVOICE' AND d."receivableId" IS NULL AND d."shareReceivableId" IS NULL AND d."paymentId" IS NOT NULL THEN 'PAID'
     WHEN sm."settledMinor" >= d."grossMinor" THEN 'PAID'
     WHEN sm."settledMinor" > 0 THEN 'PARTLY_PAID'
     ELSE 'OPEN'

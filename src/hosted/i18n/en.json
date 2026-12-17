@@ -4872,6 +4872,11 @@
     "issueFirst": {
       "issueDocument": "Issue document",
       "recordWithoutDocument": "Record without document",
+      "nextStep": "Next step",
+      "linkedDocuments": "Linked documents",
+      "issueForRecordedPayment": "Issue for the recorded payment",
+      "issueType": "Issue {type}",
+      "stepMeta": "{type} · {amount}",
       "suggestedName": "{type}, suggested: {why}",
       "source": {
         "preference": "Customer's preference",

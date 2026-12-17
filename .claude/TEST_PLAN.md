@@ -6847,7 +6847,21 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Stores: `store-prisma-delivery-notes.test.ts` on memory and Postgres (unit and exit time round-trip, no settlement, cancellation, switches kept across an issuer save, learned signals; the view's settlement null priced or not; the exit-time CHECK). Run under `test:db` on a scratch DB.
 - Release-QA: API only; recorded flows come with MUT-2171 (portal) and MUT-2172 (phone).
 
+
+## MUT-2167: a tax invoice for a receipt (server, ADR-642)
+- `routes-receipt-tax-invoice.test.ts` (memory store): every money figure (period, organization, client summaries) equal before and after the 305; VAT once, on the 305's date, in the VAT summary, its rows and the books band; one 305 per receipt (409); amount, client, currency mismatches; a receipt paying a tax invoice or a transaction invoice refused; no client → 404; due date refused; flag off refused; exempt dealer refused and no step; flow step (main, receipt's gross) and chain `DOCUMENTS_RECEIPT`; rules row for registered only.
+- Store contract `store-contract-issued-states.ts`: a receipt then its 305 read PAID on both stores; the Prisma view parity test (`test:db`) covers the re-created `issued_document_states`.
+- Units: `ledger-plan` (posts nothing, no Owed number), `settlement` (PAID, outstanding 0), `document-flow` (row and relation), journal (income and VAT once, customer nets to zero, no base), pack contract (WITHOUT_TAX_DOCUMENT only from a receipt to a tax invoice).
+- QA: owed with MUT-2169 (portal) and MUT-2170 (phone), which open the issue drawer from the step.
 ### 2026-12-17 - MUT-2135 Home review groups
 - `src/hosted/pages/__tests__/HomeReviewGroups.test.tsx` (groups by kind, rows without amounts, Show all and row links, UNKNOWN and STATEMENT lists, rows failing alone, empty inbox), `src/hosted/data/__tests__/reviewRows.test.ts` (`kindOfView`, `directionOfView('unknown')`, `groupCounts`). QA: `portal.home.review-groups` written, not run.
+## MUT-2142 (portal next step and linked documents)
+- `DocumentFlow.test.tsx`: main button and Next step from the server, others first in Actions, a made-up step renders, Send precedence, no steps, no chain events, chain order/current/cancelled, mapper, actions table with flow.
+- Release-QA: `qa/features/portal/document-flow.yaml` (next-step-bar, linked-documents, paid-nothing-left, flow-off); specs written, not run (sprint).
+## MUT-2088 - Statement schedule (server)
+- Unit: `bank-statements/__tests__/statement-schedule.test.ts` (ring median, expected day source, DUE through day 5 and LATE from day 6, TO_CONFIRM, ADDED, early and catch-up uploads, zones, month and year ends, changed day mid-cycle).
+- Routes: `routes-statement-schedule.test.ts` (PATCH statementDay 0, 29, 1.5 refused; DEFAULT, LEARNED, CHOSEN; Undo and Delete; archived, unlinked and other-profile reads; order; 404 off, 403 submitter; Home `statements`: same rows, null with no query when off, failing source leaves the rest).
+- Store contract (memory and Prisma, run on a scratch database): `statementDay` round trip and CHECK, `scheduleReads` filter and scope. Root: local-mode migration 41 to 42, fingerprint.
+- Release-QA: none here (nothing visible); `portal.home.statements-due` (MUT-2090) records it.
 - **MUT-2122 (epic MUT-2120, ADR-638 addendum): hidden Personal in aggregates.** `routes-hidden-personal.test.ts` (verdict and the mail's profile set, entries feed with and without a named profile, writable targets, `featureCountsOf`, unread counts, the bell's profile name, each shown vs hidden), `profile-visibility.test.ts` (`visibleOnly`, `visibleProfileIds` incl. the only-Personal-left case and zero reads while shown), `mcp-read-tools.test.ts` (`list_profiles` hidden), portal `visibleProfiles.test.ts`. No QA recorded (sprint mode).
 - **MUT-2123 (epic MUT-2120): mailed receipts file on the landing profile.** `routes-receipt-email-inbound.test.ts` (new describe): first business with no default, an account sender already on Personal follows the landing profile (row unchanged), a default beats the first business and a default on Personal keeps it, Personal only, a stale default is ignored, hidden Personal with another sender left alone.

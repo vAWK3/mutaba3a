@@ -18,6 +18,8 @@ export interface ActionContext {
   canCredit: boolean;
   /** MUT-1975: a quote may convert here: the person may issue and the profile issues in MTB3A (not elsewhere, MUT-1296). */
   canConvert: boolean;
+  /** MUT-2142: the server sends the next steps (DOCUMENT_FLOW): Record payment, Issue from quote and the credit note are its steps, not items of ours. */
+  flow?: boolean;
 }
 
 type Doc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'delivery' | 'paymentRequest' | 'quote'>;
@@ -35,6 +37,7 @@ export function mainActionOf(doc: Doc, ctx: ActionContext): ActionId {
   if (isCancelled(doc)) return 'download';
   if (doc.docType === 'QUOTE' && doc.quote?.status === 'CANCELLED') return 'download';
   if (ctx.canSend && notOut(doc)) return 'send';
+  if (ctx.flow) return 'download';
   if (convertible(doc) && ctx.canConvert) return 'convert';
   if (isOwed(doc) && ctx.canRecordPayment) return 'record_payment';
   return 'download';
@@ -45,15 +48,15 @@ export function menuOf(doc: Doc, ctx: ActionContext): ActionId[] {
   const main = mainActionOf(doc, ctx);
   const items: ActionId[] = [];
   if (ctx.canIssue) {
-    if (isOwed(doc) && !isCancelled(doc) && ctx.canRecordPayment) items.push('record_payment');
-    if (convertible(doc) && ctx.canConvert) items.push('convert');
+    if (!ctx.flow && isOwed(doc) && !isCancelled(doc) && ctx.canRecordPayment) items.push('record_payment');
+    if (!ctx.flow && convertible(doc) && ctx.canConvert) items.push('convert');
     if (ctx.canSend) items.push(notOut(doc) ? 'send' : 'send_again');
   }
   items.push('view_pdf', 'download');
   if (ctx.canIssue) {
     items.push('print');
     if (doc.docType !== 'CREDIT_NOTE') items.push('similar');
-    if (ctx.canCredit && doc.docType !== 'QUOTE') items.push('credit_note');
+    if (!ctx.flow && ctx.canCredit && doc.docType !== 'QUOTE') items.push('credit_note');
     if (doc.paymentRequest && doc.paymentRequest.status !== 'CANCELLED' && doc.paymentRequest.status !== 'PAID') items.push('cancel_request');
     // N5: an open or partly converted quote may be cancelled (what is left no longer converts); a converted one has nothing left.
     if (convertible(doc)) items.push('cancel_quote');

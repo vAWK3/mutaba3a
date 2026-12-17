@@ -3,6 +3,7 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
+import type { StatementScheduleReadRecord } from './ports.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -389,7 +390,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -412,6 +413,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
+import { invoicesEarlierDocument, receiptInvoiceRefusal, receiptPaymentIds } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -474,8 +476,9 @@ import { pickOffice } from '../accountants/office.js';
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
+ * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 41;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 42;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -3430,7 +3433,23 @@ export class MemoryLedgerStore implements LedgerStore {
     const linked = mode === 'link';
     const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
     let originalReceivable: ReceivableRecord | null = null;
-    if (originalId) {
+    /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
+    let documentsPaymentId: string | null = null;
+    if (originalId && invoicesEarlierDocument(input)) {
+      const receipt = docs.find((d) => d.id === originalId) ?? null;
+      const paymentIds = receipt ? receiptPaymentIds(receipt) : [];
+      const refusal = receiptInvoiceRefusal(
+        {
+          receipt,
+          moneyStands: paymentIds.length > 0 && paymentIds.every((id) => this.pays.get(id)?.status === 'POSTED'),
+          paysOwed: [...this.allocs.values()].some((a) => paymentIds.includes(a.paymentId) && !a.releasedAt),
+          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === originalId),
+        },
+        input,
+      );
+      if (refusal) return refusal;
+      documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
+    } else if (originalId) {
       // MUT-662: a 320 or 400 may apply a live payment request; a credit note credits a tax invoice or (MUT-643) an
       // invoice-receipt.
       const credits = (d: IssuedDocumentRecord) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT';
@@ -3474,7 +3493,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const plan = ledgerPlan(input, number);
     const id = randomUUID();
     let receivableId: string | null = null;
-    let paymentId: string | null = null;
+    let paymentId: string | null = documentsPaymentId;
     let creditId: string | null = null;
     if (plan.receivable && fromReceivable) {
       // I1-a: the recorded Owed becomes the document's, with the document's VAT split.
@@ -7258,7 +7277,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (fields.issuer && fields.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
       if (onDocuments) this.clearPrintedAccount(input.organizationId, null, at);
-      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, issuer: fields.issuer ?? null, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, issuer: fields.issuer ?? null, statementDay: null, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.paymentAccountMap.set(record.id, record);
       return { ...record };
     },
@@ -7298,6 +7317,8 @@ export class MemoryLedgerStore implements LedgerStore {
         if (a.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       }
       if (patch.issuer !== undefined) a.issuer = patch.issuer;
+      if (patch.statementDay != null && !(Number.isInteger(patch.statementDay) && patch.statementDay >= 1 && patch.statementDay <= 28)) throw new StateConflict('payment_accounts', 'statementDay is 1 to 28');
+      if (patch.statementDay !== undefined) a.statementDay = patch.statementDay;
       if (patch.currency !== undefined) a.currency = patch.currency;
       Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...a } };
@@ -8950,6 +8971,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => -compareByCreatedAtThenId(a, b))
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
+    scheduleReads: async (organizationId) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId && r.paymentAccountId && (r.status === 'DONE' || r.status === 'REVIEW' || r.status === 'CONFIRMED'))
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
+        .slice(0, SCHEDULE_READS_LIMIT)
+        .map((r) => ({ id: r.id, paymentAccountId: r.paymentAccountId!, status: r.status as StatementScheduleReadRecord['status'], createdAt: r.createdAt, periodTo: r.periodTo ?? null })),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
         .filter((r) => r.expiresAt !== null && r.expiresAt <= at && r.status !== 'CONFIRMED')

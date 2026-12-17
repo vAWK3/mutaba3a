@@ -869,6 +869,7 @@ export function serializePaymentAccount(a: PaymentAccountRecord, view: PaymentAc
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
     ...(a.kind === 'CARD' ? { issuer: a.issuer ?? null } : {}),
+    statementDay: a.statementDay ?? null,
     ...(view === 'none' ? {} : { bankName: a.bankName, onDocuments: a.onDocuments }),
     ...(view === 'full' ? { branchCode: a.branchCode, accountNumber: a.accountNumber, holderName: a.holderName, iban: a.iban } : {}),
   };

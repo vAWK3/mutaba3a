@@ -1,7 +1,7 @@
 import { hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import { isLive } from './jurisdictions.js';
 import { issuingCurrenciesOf } from './foreign-currency.js';
-import type { NextStepAction } from '../jurisdictions/pack.js';
+import type { NextStepAction, NextStepWhen } from '../jurisdictions/pack.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from './types.js';
 import { isTypeOn, type DocumentTypeSetting } from './document-switches.js';
 
@@ -35,7 +35,7 @@ export interface IssuingRules {
       /** MUT-1975: what a quote converts into; empty while the `quotes` flag is off. */
       quoteTargets: IssuedDocType[];
       /** MUT-2152 (ADR-637): the flow map, display only; absent while `document_flow` is off. Issue from quote rows only while quotes are on. */
-      nextSteps?: Array<{ from: IssuedDocType; when: 'OPEN'; action: NextStepAction; to: IssuedDocType; main: true | 'BY_PREFERENCE' | null }>;
+      nextSteps?: Array<{ from: IssuedDocType; when: NextStepWhen; action: NextStepAction; to: IssuedDocType; main: true | 'BY_PREFERENCE' | null }>;
     }>;
     /** The tax authority's pre-issue clearance, or null where the country has none. */
     clearance: { kind: string } | null;

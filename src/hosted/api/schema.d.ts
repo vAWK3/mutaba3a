@@ -10350,7 +10350,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -27649,7 +27649,7 @@ export interface paths {
         head?: never;
         /**
          * Turn document types on or off for this business (MUT-2143)
-         * @description MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.463.0-mut2143.
+         * @description MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.465.0-mut2143.
          */
         patch: {
             parameters: {
@@ -27748,7 +27748,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.463.0-mut2143). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -27930,7 +27930,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.463.0-mut2143). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28136,7 +28136,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.463.0-mut2143). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28246,7 +28246,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.463.0-mut2143). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                     mode: "FULL" | "PERCENT" | "AMOUNT";
                     percent?: string;
@@ -37083,6 +37083,72 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When each card’s or bank account’s statement is expected, and whether it is in (MUT-2088)
+         * @description One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median of the first upload days of their newest 6 months with a confirmed statement, once there are at least two different months (`LEARNED`), else day 1 (`DEFAULT`). `state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The schedule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementSchedule"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -68045,6 +68111,12 @@ export interface components {
                 items: components["schemas"]["HomeDocument"][];
             };
             accountant: components["schemas"]["HomeAccountant"];
+            /** @description MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
+            statements: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                accounts: components["schemas"]["StatementScheduleItem"][];
+            } | null;
         };
         HomeCard: {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
@@ -68123,6 +68195,48 @@ export interface components {
                 at: string;
             } | null;
         } | null;
+        /** @description MUT-2088 (ADR-640): one live card or bank account’s statement day and whether it is in. Dates only, never an amount. */
+        StatementScheduleItem: {
+            /** Format: uuid */
+            paymentAccountId: string;
+            kind: components["schemas"]["PaymentAccountKind"];
+            label: string | null;
+            /** @description A card’s issuer; null on a bank account. */
+            issuer: string | null;
+            tail: string;
+            /** @description The day of the month the statement is expected. */
+            expectedDay: number;
+            /**
+             * @description DEFAULT: day 1 until learned. LEARNED: the median upload day of the person’s confirmed statements, from two different months. CHOSEN: the person set it.
+             * @enum {string}
+             */
+            source: "DEFAULT" | "LEARNED" | "CHOSEN";
+            /**
+             * @description ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: more than 5 days past the expected day.
+             * @enum {string}
+             */
+            state: "ADDED" | "TO_CONFIRM" | "DUE" | "LATE";
+            /**
+             * Format: date
+             * @description The day the open statement was (or the next one is) expected.
+             */
+            dueOn: string;
+            /**
+             * Format: date
+             * @description The day the newest confirmed statement was uploaded.
+             */
+            lastAddedOn: string | null;
+            /**
+             * Format: uuid
+             * @description With TO_CONFIRM: the upload waiting to be confirmed.
+             */
+            readId: string | null;
+        };
+        /**
+         * @description MUT-1472: a card, or a bank account. Since 1.337.0-mut1472.
+         * @enum {string}
+         */
+        PaymentAccountKind: "CARD" | "BANK";
         HomeRemindedRequest: {
             /** Format: uuid */
             customerId: string;
@@ -69972,11 +70086,6 @@ export interface components {
          * @enum {string}
          */
         ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED";
-        /**
-         * @description MUT-1472: a card, or a bank account. Since 1.337.0-mut1472.
-         * @enum {string}
-         */
-        PaymentAccountKind: "CARD" | "BANK";
         /** @enum {string} */
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
@@ -72515,6 +72624,8 @@ export interface components {
             tail: string;
             /** @description MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639. */
             issuer?: string | null;
+            /** @description MUT-2088 (ADR-640): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088. */
+            statementDay?: number | null;
             /** @description BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given. */
             bankCode: string | null;
             currency: components["schemas"]["Currency"] & unknown;
@@ -72576,6 +72687,8 @@ export interface components {
             label?: string | null;
             /** @description MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639. */
             issuer?: string | null;
+            /** @description MUT-2088 (ADR-640): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088. */
+            statementDay?: number | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
             bankCode?: string | null;
             currency?: components["schemas"]["Currency"] & unknown;
@@ -73455,7 +73568,7 @@ export interface components {
              * @enum {string}
              */
             source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
-            /** @description MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.463.0-mut2143. */
+            /** @description MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.465.0-mut2143. */
             prefill?: {
                 /**
                  * Format: uuid
@@ -73476,7 +73589,7 @@ export interface components {
             } | null;
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.463.0-mut2143). Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know.
          * @enum {string}
          */
         IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
@@ -73521,11 +73634,11 @@ export interface components {
                     /** @description MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975. */
                     hasValidUntil: boolean;
                     needsCustomer: boolean;
-                    /** @description MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.463.0-mut2143. */
+                    /** @description MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.465.0-mut2143. */
                     pricesOptional: boolean;
-                    /** @description MUT-2143: each line asks for a unit of measure. Since 1.463.0-mut2143. */
+                    /** @description MUT-2143: each line asks for a unit of measure. Since 1.465.0-mut2143. */
                     hasUnit: boolean;
-                    /** @description MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.463.0-mut2143. */
+                    /** @description MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.465.0-mut2143. */
                     hasExitTime: boolean;
                 }[];
                 /** @description The business types offered, in the order shown (a subset of the closed DealerType list). */
@@ -73544,11 +73657,11 @@ export interface components {
                     };
                     /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
                     quoteTargets: components["schemas"]["IssuedDocType"][];
-                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
+                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue; WITHOUT_TAX_DOCUMENT (MUT-2167): a receipt no tax invoice documents yet. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
                     nextSteps?: {
                         from: components["schemas"]["IssuedDocType"];
                         /** @enum {string} */
-                        when: "OPEN";
+                        when: "OPEN" | "WITHOUT_TAX_DOCUMENT";
                         /** @enum {string} */
                         action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
                         to: components["schemas"]["IssuedDocType"];
@@ -73559,7 +73672,7 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
-                /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.463.0-mut2143. */
+                /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.465.0-mut2143. */
                 documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
                 /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
                 vatTreatments: {
@@ -73569,7 +73682,7 @@ export interface components {
                 }[];
             } | null;
         };
-        /** @description MUT-2143 (ADR-639). Since 1.463.0-mut2143. */
+        /** @description MUT-2143 (ADR-639). Since 1.465.0-mut2143. */
         DocumentTypeSetting: {
             type: components["schemas"]["IssuedDocType"];
             /** @description The switch: the business can issue this type. */
@@ -73592,7 +73705,7 @@ export interface components {
              * @enum {string}
              */
             managedBy?: "MALAFAT";
-            /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.463.0-mut2143. */
+            /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.465.0-mut2143. */
             documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
         };
         IssuingCounter: {
@@ -73601,7 +73714,7 @@ export interface components {
             next: number;
             hasDocuments: boolean;
         };
-        /** @description MUT-2143 (ADR-639). Since 1.463.0-mut2143. */
+        /** @description MUT-2143 (ADR-639). Since 1.465.0-mut2143. */
         IssuingSettingsPatch: {
             /** @description Per switchable type: true or false is the owner's choice, which wins for good; null returns it to what the records say; absent leaves it. */
             documentTypes: {
@@ -73639,7 +73752,7 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
-                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.463.0-mut2143. */
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.465.0-mut2143. */
                 unit?: string | null;
             }[];
             fx: components["schemas"]["IssuedFx"];
@@ -73796,7 +73909,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).
+             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167.
              */
             appliesToDocumentId?: string;
             /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
@@ -73901,7 +74014,7 @@ export interface components {
                 /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
                 note?: string | null;
             };
-            /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.463.0-mut2143. */
+            /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.465.0-mut2143. */
             exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
             validUntil?: string;
@@ -73913,7 +74026,7 @@ export interface components {
                 kind: "GOODS" | "SERVICE";
                 /** @description Positive, up to 3 decimals, e.g. "40" or "1.5" */
                 quantity: string;
-                /** @description Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.463.0-mut2143. */
+                /** @description Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.465.0-mut2143. */
                 unitPrice?: string;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 discount?: string;
@@ -73921,7 +74034,7 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
-                /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.463.0-mut2143. */
+                /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.465.0-mut2143. */
                 unit?: string;
             }[];
         };
@@ -74104,7 +74217,7 @@ export interface components {
                 reason: string | null;
             } | null;
         } | null;
-        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.463.0-mut2143. */
+        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.465.0-mut2143. */
         DeliveryNoteFacts: {
             /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
             pricesShown: boolean;
@@ -74194,10 +74307,10 @@ export interface components {
              */
             state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
             /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice).
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount).
              * @enum {string}
              */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST";
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT";
             /** @description The document this chain was read for. */
             current: boolean;
         };
@@ -74230,7 +74343,7 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
-                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.463.0-mut2143. */
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.465.0-mut2143. */
                 unit?: string | null;
             }[];
             /** Format: uuid */
@@ -74321,7 +74434,7 @@ export interface components {
             /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
             validUntil: string | null;
             quote: components["schemas"]["QuoteFacts"];
-            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.463.0-mut2143. */
+            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.465.0-mut2143. */
             exitTime: string | null;
             deliveryNote: components["schemas"]["DeliveryNoteFacts"];
             /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
@@ -76316,6 +76429,9 @@ export interface components {
             duplicates: number;
             retried: number;
             rowsDeleted: number;
+        };
+        StatementSchedule: {
+            accounts: components["schemas"]["StatementScheduleItem"][];
         };
         StatementRead: {
             /** Format: uuid */

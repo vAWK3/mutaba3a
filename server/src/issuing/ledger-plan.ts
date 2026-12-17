@@ -9,7 +9,7 @@ import type { VatTreatment } from '../vat.js';
  * MUT-568 (D5): the ledger rows an issued document posts, worked out once for both stores. Both write them in the issue
  * transaction, under the document's id, so a document and its money land together or not at all.
  *
- *  - 305 tax invoice: an Owed
+ *  - 305 tax invoice: an Owed; MUT-2167 (ADR-642): nothing when it documents a receipt (`appliesToDocumentId`)
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
  *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
  *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
@@ -95,6 +95,8 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
   };
   switch (input.docType) {
     case 'TAX_INVOICE':
+      // MUT-2167 (ADR-642): a tax invoice for a receipt documents money already received: it posts nothing.
+      if (input.appliesToDocumentId) return { receivable: null, payments: [], credit: null };
       return { receivable: owed(requireCustomer(input)), payments: [], credit: null };
     case 'TAX_INVOICE_RECEIPT':
       // MUT-662: applying a payment request, it pays the request's Owed and posts no Owed of its own.
@@ -123,7 +125,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
 /** Whether the document posts a new Owed (the year counter is taken before any lock, review fix 7). */
 export function postsNewOwed(input: Pick<IssueDocumentInput, 'docType' | 'appliesToDocumentId' | 'fromEntry'>): boolean {
   if (input.fromEntry?.kind === 'receivable') return false;
-  if (input.docType === 'TAX_INVOICE') return true;
+  if (input.docType === 'TAX_INVOICE') return !input.appliesToDocumentId;
   if (input.docType === 'TAX_INVOICE_RECEIPT') return !input.appliesToDocumentId;
   return input.docType === 'PAYMENT_REQUEST' && !input.fromEntry;
 }
