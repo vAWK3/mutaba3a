@@ -1297,6 +1297,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1804 (ADR-636): Books check R18-R21 and findings on To review items; off = they find nothing.
+        dynamic "env" {
+          for_each = var.books_reconcile_enabled ? { BOOKS_RECONCILE_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1795 (ADR-635): the VAT at risk and Books check R17; off = the route answers 404 FEATURE_OFF.
+        dynamic "env" {
+          for_each = var.vat_at_risk_enabled ? { VAT_AT_RISK_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1662 (ADR-537): Won't be paid; on by default, WRITE_OFF=false turns its routes 404 and drops it from /v1/me.
         env {
           name  = "WRITE_OFF"

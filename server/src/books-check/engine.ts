@@ -17,7 +17,10 @@ import { r13Findings } from './rules/r13-cheque-no-image.js';
 import { r14Findings } from './rules/r14-written-off-invoiced.js';
 import { r15Findings } from './rules/r15-form101-missing.js';
 import { r16Findings } from './rules/r16-salary-no-payslip.js';
-import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
+import { r17Findings } from './rules/r17-vat-at-risk.js';
+import { r18Findings, r19Findings, r20Findings, r21Findings } from './rules/reconcile-rules.js';
+import { reconcile } from './reconcile.js';
+import { RULES, type EngineResult, type Finding, type RunCounts, type SnapExpense, type Snapshot } from './types.js';
 
 /**
  * MUT-1060 (epic MUT-1055, ADR-432, plan D1): the books check. Pure and deterministic: the same snapshot gives the same
@@ -88,17 +91,22 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r10 = r10Findings(expenses, snapshot.business, snapshot.paidWithSince);
   const r11 = r11Findings(bills, snapshot.business, snapshot.today);
   const r12 = r12Findings(bills, snapshot.business, snapshot.today);
-  const r13 = r13Findings();
+  // MUT-1804: R13 reads the cheques whatever BOOKS_RECONCILE_ENABLED says.
+  const r13 = r13Findings(snapshot.cheques ?? []);
   // MUT-1662: written off with a tax invoice still standing.
   const r14 = r14Findings([...snapshot.writtenOff].sort((a, b) => a.id.localeCompare(b.id)));
   // MUT-1903: employees with no accepted Form 101 for this tax year (FORM_101 on).
   const r15 = r15Findings(snapshot.form101Missing ?? []);
   // MUT-1575: Salaries expenses with no payslip (PAYROLL on).
   const r16 = r16Findings(expenses, snapshot.salaryNoPayslipIds ?? new Set());
+  // MUT-1795: the VAT at risk in the period whose return is next due (VAT_AT_RISK_ENABLED on).
+  const r17 = r17Findings(snapshot);
+  // MUT-1804 (BOOKS_RECONCILE_ENABLED on): statements against expenses and cheques, the pairs built once.
+  const reconciled = snapshot.reconcile ? reconcileOf(snapshot, expenses) : [];
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17, ...reconciled]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;
@@ -110,11 +118,21 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   return { findings, suppressed };
 }
 
+function reconcileOf(snapshot: Snapshot, expenses: readonly SnapExpense[]): DraftFinding[] {
+  const rows = [...(snapshot.statementRows ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+  const cheques = [...(snapshot.cheques ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+  const coverage = snapshot.coverage ?? [];
+  const rec = reconcile(rows, expenses, cheques);
+  return [...r18Findings(rows, rec), ...r19Findings(expenses, coverage, rec), ...r20Findings(expenses, rec), ...r21Findings(cheques, coverage, rec, snapshot.today)];
+}
+
 /**
  * The fingerprint covers every record the finding names: its receipts, its expenses and its candidates, and for R8 the
  * other profile's record (`otherRecordIds`), so a change on either side re-opens a dismissed pair.
  */
-function withFingerprint(draft: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>, others: ReadonlyMap<string, { id: string; version: number }>): Finding {
+function withFingerprint({ fingerprintParts, ...draft }: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>, others: ReadonlyMap<string, { id: string; version: number }>): Finding {
+  // MUT-1795 (R17): a finding that names its own parts is fingerprinted by them alone (no versions).
+  if (fingerprintParts) return { ...draft, dataFingerprint: dataFingerprint(fingerprintParts.map((id) => ({ id, version: 0 }))) };
   const ids = [
     ...draft.refs.receiptIds.map((id) => receipts.get(id)),
     ...[...draft.refs.expenseIds, ...draft.refs.candidates.map((c) => c.expenseId)].map((id) => expenses.get(id)),

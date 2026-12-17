@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAT Nudge Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1796/1797 (VAT at risk) + MUT-1804 entry point 1 (suggestions on To review). Tokens mirror MColors (Brand v2), same language as gaps/wireframes.html. */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --primary-solid: #5E439E; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --glass: rgba(255,252,247,.9); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --paper: #F7F3E6; --paper-ink: #3d3a30;
+  --sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.92); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --paper: #d9d3c0; --paper-ink: #2a281f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.92); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --paper: #d9d3c0; --paper-ink: #2a281f; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; text-wrap: balance; }
+.sub { color: var(--ink2); margin: 0; max-width: 100ch; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.opt p { margin: 0; font-size: 13px; color: var(--ink2); }
+.opt p b { color: var(--ink); font-weight: 600; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; }
+.bar { position: sticky; top: 0; z-index: 40; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; letter-spacing: .04em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 4px 10px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+.notes { font-size: 13px; color: var(--ink2); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+.notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.notes b { color: var(--ink); }
+.notes h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+
+/* frames */
+.desk { width: 1120px; height: 720px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 780px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; flex: none; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 24px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 30; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.mid { flex: 1; display: flex; justify-content: center; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill span { padding: 0 14px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill span.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.pg { position: absolute; inset: 72px 0 0; overflow: auto; padding: 8px 36px 40px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn:active { transform: scale(.97); }
+.btn.pri { background: var(--primary-solid); color: var(--on-primary); border-color: var(--primary-solid); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; border-radius: 10px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn.wide { width: 100%; min-height: 48px; }
+.lnk { font: inherit; background: none; border: 0; color: var(--primary-solid); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 4px; min-height: 36px; }
+.lnk.quiet { color: var(--ink2); font-weight: 500; }
+.lnk[disabled] { opacity: .45; cursor: not-allowed; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.vchip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.amt, .n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; direction: ltr; }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-lav { background: var(--lav); color: var(--lav-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.ph { border: 1px dashed var(--ink2); border-radius: 8px; display: inline-grid; place-items: center; font-size: 9px; color: var(--ink2); text-align: center; padding: 2px; line-height: 1.1; background: var(--field); flex: none; }
+.banner { display: flex; gap: 8px; align-items: center; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap; }
+.banner.warn { background: var(--butter); color: var(--butter-ink); }
+.anno { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 8px 12px; color: var(--lav-ink); background: var(--lav); font-size: 12px; margin: 10px 0; }
+
+/* filter bar (existing SupplierDateBar) */
+.fbarx { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.fchip { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--ink2); }
+.fchip.on { background: var(--lav); color: var(--lav-ink); border-color: var(--primary); font-weight: 600; }
+
+/* Q1: VAT line, card, group header */
+.vline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: var(--butter); color: var(--butter-ink); margin-bottom: 10px; position: relative; }
+.vline .fig { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font-weight: 700; font-size: 15px; text-align: start; }
+.vline .meta { font-size: 13px; opacity: .85; }
+.vline .btn { background: var(--surface); }
+.vline .lnk { color: var(--butter-ink); }
+.vcard { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; position: relative; }
+.vcard .big { font-size: 26px; font-weight: 700; color: var(--butter-ink); background: none; border: 0; padding: 0; font-family: var(--sans); cursor: pointer; text-align: start; }
+.vcard .acts3 { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.vcard .corner { position: absolute; top: 8px; inset-inline-end: 8px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.tile3 { border: 1px solid var(--line); border-radius: 14px; background: var(--field); min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.anchor { position: relative; display: inline-flex; }
+.menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; min-width: 200px; }
+.menu button { font: inherit; text-align: start; border: 0; background: none; color: var(--ink); padding: 8px 10px; border-radius: 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.menu button:hover { background: var(--field); }
+
+/* list */
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-weight: 500; font-size: 12px; color: var(--ink2); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr.gh td { background: var(--field); font-size: 12px; color: var(--ink2); padding: 6px 12px; font-weight: 600; }
+.tbl tr.gh.risk td { background: var(--butter); color: var(--butter-ink); }
+.tbl tr.gone td { background: var(--mint); opacity: .7; }
+.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; z-index: 20; font-size: 13px; white-space: nowrap; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast b { color: var(--primary); font-weight: 600; cursor: pointer; }
+.empty { text-align: center; padding: 50px 10px; color: var(--ink2); }
+
+/* drawer */
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 640px; background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); z-index: 10; display: flex; flex-direction: column; }
+.dh { padding: 16px 20px 10px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.dh h5 { margin: 0; font-size: 18px; }
+.db { padding: 14px 20px; overflow: auto; flex: 1; display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: start; }
+.df { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+.scrim { position: absolute; inset: 0; background: rgba(20,14,30,.25); z-index: 9; }
+.paper { background: var(--paper); color: var(--paper-ink); border-radius: 10px; padding: 12px; font-family: var(--mono); font-size: 10px; line-height: 1.5; border: 1px solid #cfc6a8; min-height: 260px; direction: ltr; text-align: left; }
+.f { margin-bottom: 10px; }
+.f .lab { font-size: 12px; color: var(--ink2); margin-bottom: 3px; }
+.inp { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); padding: 8px 12px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sug { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--butter); color: var(--butter-ink); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
+.sug .btn { background: var(--surface); }
+.sug .lnk { color: var(--butter-ink); font-weight: 500; }
+.phone .sug .btn, .phone .sug .lnk { min-height: 44px; }
+.inp.flash { background: var(--mint); color: var(--mint-ink); border-color: var(--mint-ink); }
+.more { font: inherit; font-size: 12px; border: 0; background: none; color: var(--primary-solid); font-weight: 600; cursor: pointer; padding: 2px 4px; }
+.sugs { border-radius: 12px; padding: 8px 10px; background: var(--field); margin: 0 0 10px; }
+.sec { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.sec h6 { margin: 0 0 4px; font-size: 13px; color: var(--ink2); }
+.tchip { font: inherit; font-size: 12px; border: 0; background: var(--butter); color: var(--butter-ink); border-radius: 999px; padding: 2px 10px; cursor: pointer; white-space: nowrap; }
+.gal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.gt { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; position: relative; cursor: pointer; }
+.gt.sel { outline: 2px solid var(--primary); }
+.gt .th { height: 110px; border-radius: 10px; background: var(--paper); margin-bottom: 6px; }
+.gt .mark { position: absolute; top: 12px; inset-inline-end: 12px; }
+
+/* phone */
+.pbar { position: absolute; top: 30px; inset-inline: 12px; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.pbar .chip { height: 40px; font-size: 13px; }
+.ppg { position: absolute; inset: 82px 0 0; overflow: auto; padding: 4px 14px 110px; }
+.fbar { position: absolute; bottom: 16px; inset-inline: 14px; height: 60px; border-radius: 30px; display: flex; justify-content: space-around; align-items: center; z-index: 5; font-size: 11px; color: var(--ink2); }
+.fbar span.on { color: var(--lav-ink); font-weight: 700; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; top: 90px; background: var(--surface); border-radius: 22px 22px 0 0; z-index: 12; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.sheet.low { top: auto; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 4px; }
+.sheet .sb { padding: 6px 16px 16px; overflow: auto; flex: 1; }
+.sheet .sf { padding: 10px 16px 22px; border-top: 1px solid var(--line); }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; }
+.prow .body { flex: 1; min-width: 0; }
+.prow .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.prow .btn { min-height: 44px; }
+.ghead { font-size: 12px; color: var(--ink2); font-weight: 600; margin: 10px 2px 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ghead.risk { position: sticky; top: 0; z-index: 2; background: var(--butter); color: var(--butter-ink); padding: 8px 10px; border-radius: 12px; margin-inline: 0; }
+.offl { position: absolute; top: 76px; inset-inline: 14px; z-index: 6; }
+.sheetrow { display: flex; gap: 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); min-height: 52px; }
+@media (prefers-reduced-motion: no-preference) { .fade { animation: fd .2s ease-out; } @keyframes fd { from { opacity: 0; } to { opacity: 1; } } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  var S = { lang: 'ar', theme: 'light', q: 'q1', alt: 'A', st1: 'many', st2: 'one', toastMsg: '', filtered: false, menu: false, expanded: false, sheet: true };
+
+  var T = {
+    en: {
+      title: 'VAT Nudge Wireframes',
+      sub: 'Basel picked A for both questions (2026-12-17). This is the refined A; B and C stay reachable, not chosen. MUT-1796 / MUT-1797 (VAT you might miss on expenses that need a receipt) and MUT-2117 / MUT-2118 (suggestions on a To review item; engine MUT-1804).',
+      lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', question: 'Question', alt: 'Alternative', state: 'State',
+      q1: 'Q1 VAT-at-risk line', q2: 'Q2 Suggestion on To review',
+      s_many: 'Many (7)', s_one: 'One', s_added: 'Receipt added', s_cleared: 'Last one cleared', s_rate: 'Rate missing', s_exempt: 'Exempt / personal', s_later: 'Later → Books check', s_monthly: 'Monthly filer',
+      s_readonly: 'Accountant (read-only)', s_offline: 'Offline (phone)', s2_r19: 'Not on statement (Amount)', s2_four: 'Four findings (+1)', listCopied: 'List copied', more: '+{n}',
+      s2_one: 'One suggestion', s2_two: 'Two (cheque)', s2_none: 'No suggestion', s2_fixed: 'After fix', s2_readonly: 'Accountant (read-only)', s2_offline: 'Offline (phone)',
+      desk: 'Portal, desktop (1120)', phone: 'Phone (375 pt)',
+      pHome: 'Home', pIn: 'Income', pOut: 'Expenses', pCust: 'Customers', pSpecial: 'Special', profile: 'Rana Studio', out: 'Expenses',
+      vReview: 'To review', vBills: 'Bills', vReceipts: 'Receipts', vNeeds: 'Needs receipt',
+      supplier: 'Supplier', date: 'Date', amount: 'Amount',
+      attach: 'Attach', noReceipt: 'No receipt', noReceiptMonth: 'No receipt for the month', attachReceipt: 'Attach',
+      line: 'You might miss {a} VAT', meta1: '1 expense', metaN: '{n} expenses', countOnly1: '1 expense needs a receipt', countOnlyN: '{n} expenses need a receipt',
+      add: 'Add receipts', later: 'Later', upload: 'Upload', scan: 'Scan', email: 'Email in', share: 'Share list', copied: 'Address copied',
+      period2: 'Nov–Dec', period1: 'Dec', earlier: 'Earlier', periodOld: 'Sep–Oct', vatMiss: 'VAT you might miss',
+      supplierF: 'Supplier', datesF: 'Dates', clear: 'Clear',
+      toastAttached: 'Receipt attached', undo: 'Undo', updated: 'Updated', ignored: 'Ignored',
+      emptyNeeds: 'Every expense has its receipt.',
+      check: 'Books check', checkOpen: 'Open', checkStand: 'Stand-in row: the finding uses the row MUT-2091 picks (wireframes pending). This page does not redesign Books check.',
+      r16: 'The statement says {acc}', r16fix: 'Set to {acc}', r15: 'Not on the {m} statement · {acc}', r14: 'On the {m} statement · no expense', link: 'Link',
+      r17: 'Cheque {no} · not on the bank statement', r13: 'Cheque {no} · no photo', addPhoto: 'Add photo', openSt: 'Open statement', ignore: 'Ignore',
+      toCheck: '{n} to check', checkSec: 'Check',
+      card: 'Card ··4821', nov: 'Nov', dec: 'Dec', method: 'Paid with', cash: 'Cash', chequeM: 'Cheque', vat: 'VAT', total: 'Amount', matched: 'Expense',
+      save: 'Save', reviewOf: 'Receipt', offline: 'Offline', chequeNo: 'Cheque no.', photo: 'Cheque photo', none: '—',
+      needsIcon: 'needs {x} icon',
+      dMonths: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      dMonthsLong: ['January','February','March','April','May','June','July','August','September','October','November','December']
+    },
+    ar: {
+      title: 'VAT Nudge Wireframes',
+      sub: 'اختار باسل البديل أ للسؤالين (17 كانون الأول 2026). هذا البديل أ بعد التحسين؛ ب وج للعرض فقط. النص العربي مسودة لـ arabic-copy-pass.',
+      lang: 'اللغة', theme: 'المظهر', light: 'فاتح', dark: 'داكن', question: 'السؤال', alt: 'البديل', state: 'الحالة',
+      q1: 'س1 سطر الضريبة', q2: 'س2 اقتراح على للمراجعة',
+      s_many: 'كثيرة (7)', s_one: 'واحد', s_added: 'أُضيف إيصال', s_cleared: 'آخر واحد', s_rate: 'لا نسبة ضريبة', s_exempt: 'معفى / شخصي', s_later: 'لاحقًا ← فحص الدفاتر', s_monthly: 'تقرير شهري',
+      s_readonly: 'محاسب (قراءة فقط)', s_offline: 'بلا اتصال (الهاتف)', s2_r19: 'غير موجود في الكشف (المبلغ)', s2_four: 'أربعة اقتراحات (+1)', listCopied: 'نُسخت القائمة', more: '+{n}',
+      s2_one: 'اقتراح واحد', s2_two: 'اقتراحان (شيك)', s2_none: 'بلا اقتراح', s2_fixed: 'بعد الإصلاح', s2_readonly: 'محاسب (قراءة فقط)', s2_offline: 'بلا اتصال (الهاتف)',
+      desk: 'البوابة، الحاسوب (1120)', phone: 'الهاتف (375 نقطة)',
+      pHome: 'الرئيسية', pIn: 'الدخل', pOut: 'المصاريف', pCust: 'الزبائن', pSpecial: 'ميزات خاصة', profile: 'استوديو رنا', out: 'المصاريف',
+      vReview: 'للمراجعة', vBills: 'فواتير', vReceipts: 'إيصالات', vNeeds: 'ينقصها إيصال',
+      supplier: 'المورّد', date: 'التاريخ', amount: 'المبلغ',
+      attach: 'إرفاق', noReceipt: 'بلا إيصال', noReceiptMonth: 'الشهر كله بلا إيصال', attachReceipt: 'إرفاق',
+      line: 'قد يفوتك {a} من الضريبة', meta1: 'مصروف واحد', metaN: '{n} مصاريف', countOnly1: 'مصروف واحد ينقصه إيصال', countOnlyN: '{n} مصاريف ينقصها إيصال',
+      add: 'إضافة إيصالات', later: 'لاحقًا', upload: 'رفع', scan: 'مسح', email: 'إرسال بالبريد', share: 'مشاركة القائمة', copied: 'نُسخ العنوان',
+      period2: 'تشرين الثاني–كانون الأول', period1: 'كانون الأول', earlier: 'قبل ذلك', periodOld: 'أيلول–تشرين الأول', vatMiss: 'ضريبة قد تفوتك',
+      supplierF: 'المورّد', datesF: 'التواريخ', clear: 'مسح الفلتر',
+      toastAttached: 'أُرفق الإيصال', undo: 'تراجع', updated: 'تم التحديث', ignored: 'تم التجاهل',
+      emptyNeeds: 'كل المصاريف معها إيصالات.',
+      check: 'فحص الدفاتر', checkOpen: 'فتح', checkStand: 'Stand-in row: the finding uses the row MUT-2091 picks (wireframes pending). This page does not redesign Books check.',
+      r16: 'في الكشف: {acc}', r16fix: 'تغيير إلى {acc}', r15: 'غير موجود في كشف {m} · {acc}', r14: 'في كشف {m} · بلا مصروف', link: 'ربط',
+      r17: 'شيك {no} · غير موجود في كشف البنك', r13: 'شيك {no} · بلا صورة', addPhoto: 'إضافة صورة', openSt: 'فتح الكشف', ignore: 'تجاهل',
+      toCheck: '{n} للفحص', checkSec: 'فحص',
+      card: 'بطاقة ··4821', nov: 'تشرين الثاني', dec: 'كانون الأول', method: 'طريقة الدفع', cash: 'نقدًا', chequeM: 'شيك', vat: 'الضريبة', total: 'المبلغ', matched: 'المصروف',
+      save: 'حفظ', reviewOf: 'إيصال', offline: 'بلا اتصال', chequeNo: 'رقم الشيك', photo: 'صورة الشيك', none: '—',
+      needsIcon: 'needs {x} icon',
+      dMonths: ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+      dMonthsLong: ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول']
+    }
+  };
+  function t(k, v) { var s = (T[S.lang][k] !== undefined ? T[S.lang][k] : T.en[k]); if (typeof s !== 'string') return s; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); }); return s; }
+  function amt(s) { return '<span class="amt">' + s + '</span>'; }
+  function money(m) { return '₪' + (m / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function whole(m) { return '₪' + Math.round(m / 100).toLocaleString('en-US'); }
+  function day(d, mo) { return '<span class="n">' + d + '</span> ' + t('dMonths')[mo - 1]; }
+  function ph(x, w, h) { return '<span class="ph" style="width:' + (w || 22) + 'px;height:' + (h || 22) + 'px" title="' + t('needsIcon', { x: x }) + '">' + t('needsIcon', { x: x }) + '</span>'; }
+
+  /* ---------- seed (ILS, VAT included at 18%) ---------- */
+  var ROWS = [
+    { id: 'naz', s: { en: 'Nazareth Paper', ar: 'ورق الناصرة' }, d: 5, m: 12, a: 236000 },
+    { id: 'partner', s: { en: 'Partner', ar: 'بارتنر' }, d: 10, m: 12, a: 12900 },
+    { id: 'paz', s: { en: 'Paz Yellow', ar: 'باز يلو' }, d: 3, m: 12, a: 31000 },
+    { id: 'depot', s: { en: 'Office Depot', ar: 'أوفيس ديبو' }, d: 28, m: 11, a: 64200 },
+    { id: 'ace', s: { en: 'ACE Hardware', ar: 'إيس للعدد' }, d: 21, m: 11, a: 118000 },
+    { id: 'bezeq', s: { en: 'Bezeq', ar: 'بيزك' }, d: 15, m: 11, a: 38900 },
+    { id: 'cellcom', s: { en: 'Cellcom', ar: 'سيلكوم' }, d: 2, m: 11, a: 9900 },
+    { id: 'hot', s: { en: 'HOT', ar: 'هوت' }, d: 18, m: 10, a: 24900, old: true },
+    { id: 'super', s: { en: 'Super-Pharm', ar: 'سوبر فارم' }, d: 9, m: 10, a: 8790, old: true }
+  ];
+  function nm(r) { return r.s[S.lang] || r.s.en; }
+  function vatOf(a) { return Math.round(a * 18 / 118); }
+  /* the rows each Q1 state still has */
+  function rowsNow() {
+    var st = S.st1;
+    return ROWS.filter(function (r) {
+      if (st === 'one') return r.old || r.id === 'cellcom';
+      if (st === 'added') return r.id !== 'naz';
+      if (st === 'cleared') return r.old;
+      return true;
+    });
+  }
+  function inPeriod(r) { return !r.old && (S.st1 !== 'monthly' || r.m === 12); }
+  function riskRows() { return rowsNow().filter(inPeriod); }
+  function risk() {
+    var rs = riskRows(), v = 0; rs.forEach(function (r) { v += vatOf(r.a); });
+    var show = S.st1 !== 'exempt' && S.st1 !== 'later' && rs.length > 0;
+    return { n: rs.length, vat: v, show: show, countOnly: S.st1 === 'rate', period: S.st1 === 'monthly' ? t('period1') : t('period2') };
+  }
+  function metaText(n) { return n === 1 ? t('meta1') : t('metaN', { n: n }); }
+  function headText(r) { return r.countOnly ? (r.n === 1 ? t('countOnly1') : t('countOnlyN', { n: r.n })) : t('line', { a: amt(whole(r.vat)) }); }
+
+  /* ---------- shared chrome ---------- */
+  function dir() { return S.lang === 'ar' ? 'rtl' : 'ltr'; }
+  function deskChrome() {
+    return '<div class="chrome"><div class="chip glass">' + t('profile') + ' ▾</div><div class="mid"><div class="pill glass">' +
+      '<span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span><span>' + t('pSpecial') + '</span></div></div><div class="island">R</div></div>';
+  }
+  function needsCount() { return rowsNow().length; }
+  function viewChips(active) {
+    var n = needsCount();
+    var v = [['vReview', 'review', 3], ['vBills', 'bills'], ['vReceipts', 'receipts']];
+    if (n > 0) v.push(['vNeeds', 'needs', n]);
+    return '<div class="views">' + v.map(function (x) {
+      return '<button class="vchip" data-q="' + (x[1] === 'review' ? 'q2' : x[1] === 'needs' ? 'q1' : '') + '" aria-pressed="' + (active === x[1]) + '">' + t(x[0]) + (x[2] ? ' · <span class="n">' + x[2] + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function toast(msg, extra) { return '<div class="toast" role="status"><span>' + msg + '</span>' + (extra || '') + '</div>'; }
+  function phoneChrome() { return '<div class="notch"></div><div class="pbar"><div class="chip glass">' + t('profile') + ' ▾</div><span class="grow"></span><div class="island" style="width:40px;height:40px">R</div></div>'; }
+  function fbar() { return '<div class="fbar glass"><span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span></div>'; }
+  function phoneChips(active) {
+    var n = needsCount();
+    var v = [['vReview', 'review', 3], ['vBills', 'bills']];
+    if (n > 0) v.push(['vNeeds', 'needs', n]);
+    return '<div class="views" style="flex-wrap:nowrap;overflow:auto">' + v.map(function (x) { return '<button class="vchip" data-q="' + (x[1] === 'review' ? 'q2' : x[1] === 'needs' ? 'q1' : '') + '" aria-pressed="' + (active === x[1]) + '">' + t(x[0]) + (x[2] ? ' · <span class="n">' + x[2] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  }
+
+  /* ---------- Q1 desktop ---------- */
+  function filterBar() {
+    var r = risk();
+    return '<div class="fbarx"><span class="fchip">' + t('supplierF') + ' ▾</span><span class="fchip' + (S.filtered ? ' on' : '') + '">' + (S.filtered ? r.period : t('datesF')) + ' ▾</span>' +
+      (S.filtered ? '<button class="lnk quiet" data-act="unfilter">' + t('clear') + '</button>' : '') + '</div>';
+  }
+  function addMenu() {
+    if (!S.menu) return '';
+    return '<div class="menu glass fade" role="menu"><button role="menuitem">' + ph('upload', 18, 18) + t('upload') + '</button><button role="menuitem" data-act="copied">' + ph('mail', 18, 18) + t('email') + '</button><button role="menuitem" data-act="listcopied">' + ph('share', 18, 18) + t('share') + '</button></div>';
+  }
+  function q1LineA() {
+    var r = risk(); if (!r.show) return '';
+    var acts = S.st1 === 'readonly' ? '' : '<span class="anchor"><button class="btn sm" data-act="menu" aria-expanded="' + S.menu + '">' + t('add') + ' ▾</button>' + addMenu() + '</span><button class="lnk" data-act="later">' + t('later') + '</button>';
+    return '<div class="vline fade"><button class="fig" data-act="filter" aria-label="' + t('line', { a: whole(r.vat) }) + '">' + headText(r) + '</button>' +
+      '<span class="meta">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</span><span class="grow"></span>' + acts + '</div>';
+  }
+  function q1CardB(phone) {
+    var r = risk(); if (!r.show) return '';
+    var big = r.countOnly ? '<button class="big" style="font-size:18px" data-act="filter">' + headText(r) + '</button>' : '<div class="muted">' + t('vatMiss') + '</div><button class="big" data-act="filter">' + amt(whole(r.vat)) + '</button>';
+    var meta = '<div class="muted">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</div>';
+    var acts = phone
+      ? '<div class="tiles3"><button class="tile3">' + ph('camera', 26, 26) + t('scan') + '</button><button class="tile3" data-act="copied">' + ph('mail', 26, 26) + t('email') + '</button><button class="tile3">' + ph('share', 26, 26) + t('share') + '</button></div>'
+      : '<div class="acts3"><button class="btn sm pri">' + ph('upload', 16, 16) + t('upload') + '</button><button class="btn sm" data-act="copied">' + ph('mail', 16, 16) + t('email') + '</button><button class="btn sm">' + ph('share', 16, 16) + t('share') + '</button></div>';
+    return '<div class="vcard fade"><button class="lnk quiet corner" data-act="later">' + t('later') + '</button>' + big + meta + acts + '</div>';
+  }
+  function deskTableRows(rows, gh) {
+    return rows.map(function (r) {
+      return '<tr><td>' + nm(r) + '</td><td>' + day(r.d, r.m) + '</td><td>' + amt(money(r.a)) + '</td><td class="acts"><button class="btn sm pri">' + t('attach') + '</button><button class="btn sm">' + t('noReceipt') + '</button></td></tr>';
+    }).join('');
+  }
+  function deskNeedsTable() {
+    var rows = rowsNow(); if (S.filtered) rows = rows.filter(inPeriod);
+    if (!rows.length) return '<div class="empty">' + t('emptyNeeds') + '</div>';
+    var head = '<thead><tr><th>' + t('supplier') + '</th><th>' + t('date') + '</th><th>' + t('amount') + '</th><th></th></tr></thead>';
+    var body = '';
+    if (S.alt === 'C' && S.q === 'q1') {
+      var r = risk(), cur = rows.filter(inPeriod), old = rows.filter(function (x) { return !inPeriod(x); });
+      if (cur.length) {
+        var label = r.period + ' · <span class="n">' + cur.length + '</span>' + (r.show && !r.countOnly ? ' · ' + t('line', { a: amt(whole(r.vat)) }) : '');
+        body += '<tr class="gh' + (r.show ? ' risk' : '') + '"><td colspan="3"><button class="lnk" style="color:inherit;min-height:24px;padding:0" data-act="filter">' + label + '</button></td><td class="acts">' + (r.show ? '<button class="lnk" style="color:inherit;min-height:24px" data-act="later">' + t('later') + '</button>' : '') + '</td></tr>' + deskTableRows(cur);
+      }
+      if (old.length) body += '<tr class="gh"><td colspan="4">' + (S.st1 === 'monthly' ? t('earlier') : t('periodOld')) + ' · <span class="n">' + old.length + '</span></td></tr>' + deskTableRows(old);
+    } else {
+      [12, 11, 10].forEach(function (mo) {
+        var g = rows.filter(function (x) { return x.m === mo; }); if (!g.length) return;
+        body += '<tr class="gh"><td colspan="3">' + t('dMonthsLong')[mo - 1] + ' <span class="n">2026</span></td><td class="acts"><button class="lnk quiet" style="min-height:24px">' + t('noReceiptMonth') + '</button></td></tr>' + deskTableRows(g);
+      });
+    }
+    return '<table class="tbl">' + head + '<tbody>' + body + '</tbody></table>';
+  }
+  function deskBooksCheck() {
+    var r = { n: 7, vat: 0 }; ROWS.forEach(function (x) { if (!x.old) r.vat += vatOf(x.a); });
+    return '<div class="head"><h4>' + t('check') + '</h4></div><div class="anno">' + t('checkStand') + '</div>' +
+      '<table class="tbl"><tbody><tr><td>' + ph('finding', 22, 22) + '</td><td style="width:100%">' + t('line', { a: amt(whole(r.vat)) }) + ' · <span class="n">7</span> · ' + t('period2') + '</td><td class="acts"><button class="btn sm pri" data-act="fromcheck">' + t('checkOpen') + '</button></td></tr>' +
+      '<tr><td>' + ph('finding', 22, 22) + '</td><td class="muted">… ' + (S.lang === 'ar' ? 'نتائج أخرى' : 'other findings') + '</td><td></td></tr></tbody></table>';
+  }
+  function deskQ1() {
+    var content;
+    if (S.st1 === 'later' && S.alt) {
+      content = deskBooksCheck();
+      return '<div class="desk" dir="' + dir() + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg">' + content + '</div>' + toast(t('later'), '<b>' + t('undo') + '</b>') + '</div>';
+    }
+    var top = S.alt === 'A' ? q1LineA() : S.alt === 'B' ? q1CardB(false) : '';
+    content = '<div class="head"><h4>' + t('out') + '</h4></div>' + viewChips('needs') + (needsCount() ? filterBar() + top + deskNeedsTable() : '<div class="empty">' + t('emptyNeeds') + '</div>');
+    var ov = S.st1 === 'added' ? toast(t('toastAttached') + ' · ' + nm(ROWS[0]), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg)) : '';
+    return '<div class="desk" dir="' + dir() + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg">' + content + '</div>' + ov + '</div>';
+  }
+
+  /* ---------- Q1 phone ---------- */
+  function phoneRows(rows) {
+    return rows.map(function (r) {
+      return '<div class="prow"><div class="body"><div class="top"><b>' + nm(r) + '</b>' + amt(money(r.a)) + '</div><div class="muted">' + day(r.d, r.m) + '</div></div><button class="btn sm pri">' + t('attachReceipt') + '</button></div>';
+    }).join('');
+  }
+  function phoneLineA() {
+    var r = risk(); if (!r.show) return '';
+    return '<div class="vline fade" style="flex-wrap:wrap"><button class="fig" data-act="filter">' + headText(r) + '</button><span class="meta" style="flex-basis:100%">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</span>' +
+      (S.st1 === 'readonly' ? '' : '<button class="btn sm" data-act="menu" style="min-height:44px">' + t('add') + '</button><span class="grow"></span><button class="lnk" data-act="later" style="min-height:44px"' + (S.st1 === 'offline' ? ' disabled' : '') + '>' + t('later') + '</button>') + '</div>';
+  }
+  function phoneNeedsList() {
+    var rows = rowsNow(); if (S.filtered) rows = rows.filter(inPeriod);
+    if (!rows.length) return '<div class="empty">' + t('emptyNeeds') + '</div>';
+    var h = '';
+    if (S.alt === 'C') {
+      var r = risk(), cur = rows.filter(inPeriod), old = rows.filter(function (x) { return !inPeriod(x); });
+      if (cur.length) h += '<div class="ghead' + (r.show ? ' risk' : '') + '"><button class="lnk" style="color:inherit;padding:0;min-height:28px" data-act="filter">' + r.period + ' · <span class="n">' + cur.length + '</span>' + (r.show && !r.countOnly ? ' · ' + t('line', { a: amt(whole(r.vat)) }) : '') + '</button><span class="grow"></span>' + (r.show ? '<button class="lnk" style="color:inherit;min-height:28px" data-act="later">' + t('later') + '</button>' : '') + '</div>' + phoneRows(cur);
+      if (old.length) h += '<div class="ghead">' + (S.st1 === 'monthly' ? t('earlier') : t('periodOld')) + ' · <span class="n">' + old.length + '</span></div>' + phoneRows(old);
+      return h;
+    }
+    [12, 11, 10].forEach(function (mo) {
+      var g = rows.filter(function (x) { return x.m === mo; }); if (!g.length) return;
+      h += '<div class="ghead">' + t('dMonthsLong')[mo - 1] + ' <span class="n">2026</span></div>' + phoneRows(g);
+    });
+    return h;
+  }
+  function phoneAddSheet() {
+    if (!S.menu || S.alt !== 'A') return '';
+    var it = [['camera', 'scan'], ['upload', 'upload'], ['mail', 'email'], ['share', 'share']];
+    return '<div class="scrim" data-act="menu"></div><div class="sheet low fade"><div class="grab"></div><div class="sb">' + it.map(function (x) { return '<div class="sheetrow"' + (x[1] === 'email' ? ' data-act="copied"' : '') + (x[1] === 'share' ? ' data-act="menu"' : '') + '>' + ph(x[0], 28, 28) + '<b>' + t(x[1]) + '</b></div>'; }).join('') + '</div></div>';
+  }
+  function phoneQ1() {
+    var inner, ov = '';
+    if (S.st1 === 'later') {
+      inner = phoneChips('needs') + phoneNeedsList();
+      ov = toast(t('later'), '<b>' + t('undo') + '</b>');
+    } else {
+      var top = S.alt === 'A' ? phoneLineA() : S.alt === 'B' ? q1CardB(true) : '';
+      inner = phoneChips('needs') + (S.filtered ? '<div class="fbarx"><span class="fchip on">' + risk().period + '</span><button class="lnk quiet" data-act="unfilter">' + t('clear') + '</button></div>' : '') + top + phoneNeedsList();
+      if (S.st1 === 'added') ov = toast(t('toastAttached'), '<b>' + t('undo') + '</b>');
+      else if (S.toastMsg) ov = toast(t(S.toastMsg));
+    }
+    var offl = S.st1 === 'offline' ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
+    return '<div class="phone" dir="' + dir() + '" lang="' + S.lang + '">' + phoneChrome() + offl + '<div class="ppg"' + (offl ? ' style="top:120px"' : '') + '><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + inner + '</div>' + fbar() + ov + phoneAddSheet() + '</div>';
+  }
+
+  /* ---------- Q2 data ---------- */
+  function item() {
+    if (S.st2 === 'two') return { id: 'naz', s: ROWS[0].s, a: 236000, d: 5, m: 12, method: 'cheque' };
+    if (S.st2 === 'r19') return { id: 'paz', s: ROWS[2].s, a: 31000, d: 3, m: 12, method: 'card' };
+    if (S.st2 === 'none') return { id: 'partner', s: ROWS[1].s, a: 12900, d: 10, m: 12, method: 'card' };
+    return { id: 'depot', s: ROWS[3].s, a: 64200, d: 28, m: 11, method: S.st2 === 'fixed' ? 'card' : 'cash' };
+  }
+  function sugs() {
+    if (S.st2 === 'none' || S.st2 === 'fixed') return [];
+    if (S.st2 === 'two') return [
+      { at: 'cheque', text: t('r13', { no: '<span class="n">004812</span>' }), fix: t('addPhoto') },
+      { at: 'cheque', text: t('r17', { no: '<span class="n">004812</span>' }), fix: t('openSt') }
+    ];
+    if (S.st2 === 'r19') return [{ at: 'amount', text: t('r15', { m: t('nov'), acc: '<span class="n">' + t('card') + '</span>' }), fix: t('openSt') }];
+    if (S.st2 === 'four') return [
+      { at: 'amount', text: t('r15', { m: t('nov'), acc: '<span class="n">' + t('card') + '</span>' }), fix: t('openSt') },
+      { at: 'method', text: t('r16', { acc: '<span class="n">' + t('card') + '</span>' }), fix: t('r16fix', { acc: t('card') }) },
+      { at: 'cheque', text: t('r13', { no: '<span class="n">004812</span>' }), fix: t('addPhoto') },
+      { at: 'cheque', text: t('r17', { no: '<span class="n">004812</span>' }), fix: t('openSt'), extra: true }
+    ];
+    return [{ at: 'method', text: t('r16', { acc: '<span class="n">' + t('card') + '</span>' }), fix: t('r16fix', { acc: t('card') }) }];
+  }
+  function sugLine(s) {
+    var ro = S.st2 === 'readonly', off = S.st2 === 'offline';
+    return '<div class="sug fade" role="note">' + ph('suggestion', 16, 16) + '<span>' + s.text + '</span><span class="grow"></span>' +
+      (ro ? '' : '<button class="btn sm" data-act="fix"' + (off ? ' disabled' : '') + '>' + s.fix + '</button><button class="lnk" data-act="ignore"' + (off ? ' disabled' : '') + '>' + t('ignore') + '</button>') + '</div>';
+  }
+  function shown() { return sugs().filter(function (s) { return !s.extra; }); }
+  function moreLink() { var n = sugs().length - shown().length; return n > 0 ? '<button class="more">' + t('more', { n: n }) + '</button>' : ''; }
+  function linesAt(where) { if (S.alt !== 'A') return ''; var l = shown().filter(function (s) { return s.at === where; }); var h = l.map(sugLine).join(''); var last = shown()[shown().length - 1]; return h + (last && last.at === where ? moreLink() : ''); }
+  function chipB() { var n = sugs().length; if (S.alt !== 'B' || !n) return ''; return '<button class="tchip" data-act="expand" aria-expanded="' + S.expanded + '">' + t('toCheck', { n: '<span class="n">' + n + '</span>' }) + ' ' + (S.expanded ? '▴' : '▾') + '</button>'; }
+  function listB() { if (S.alt !== 'B' || !S.expanded || !sugs().length) return ''; return '<div class="sugs fade">' + sugs().map(sugLine).join('') + '</div>'; }
+  function secC() { var s = sugs(); if (S.alt !== 'C' || !s.length) return ''; return '<div class="sec fade"><h6>' + t('checkSec') + ' · <span class="n">' + s.length + '</span></h6>' + s.map(sugLine).join('') + '</div>'; }
+  function methodText(it) { return it.method === 'cash' ? t('cash') : it.method === 'card' ? '<span class="n">' + t('card') + '</span>' : t('chequeM'); }
+  function fields(it) {
+    var h = '<div class="f"><div class="lab">' + t('supplier') + '</div><div class="inp">' + (it.s[S.lang] || it.s.en) + '</div></div>' +
+      '<div class="row2"><div class="f"><div class="lab">' + t('date') + '</div><div class="inp">' + day(it.d, it.m) + ' <span class="n">2026</span></div></div><div class="f"><div class="lab">' + t('total') + '</div><div class="inp">' + amt(money(it.a)) + '</div></div></div>' + linesAt('amount') +
+      '<div class="f"><div class="lab">' + t('vat') + ' <span class="n">18%</span></div><div class="inp">' + amt(money(vatOf(it.a))) + '</div></div>' +
+      '<div class="f"><div class="lab">' + t('method') + '</div><div class="inp' + (S.st2 === 'fixed' ? ' flash' : '') + '">' + methodText(it) + ' ▾</div>' + linesAt('method') + '</div>';
+    if (it.method === 'cheque' || S.st2 === 'four') h += '<div class="f"><div class="row2"><div><div class="lab">' + t('chequeNo') + '</div><div class="inp"><span class="n">004812</span></div></div><div><div class="lab">' + t('photo') + '</div><div class="inp muted">' + t('none') + '</div></div></div>' + linesAt('cheque') + '</div>';
+    return h + secC();
+  }
+  function tileMark(id) {
+    var has = (S.st2 === 'one' || S.st2 === 'readonly' || S.st2 === 'offline' || S.st2 === 'four') ? id === 'depot' : S.st2 === 'two' ? id === 'naz' : S.st2 === 'r19' ? id === 'paz' : false;
+    if (!has) return '';
+    if (S.alt === 'B') return '<span class="mark tchip">' + t('toCheck', { n: '<span class="n">' + (S.st2 === 'two' ? 2 : 1) + '</span>' }) + '</span>';
+    return '<span class="mark">' + ph('suggestion', 22, 22) + '</span>';
+  }
+
+  /* ---------- Q2 desktop ---------- */
+  function deskQ2() {
+    var it = item();
+    var tiles = [ROWS[3], ROWS[0], ROWS[1], ROWS[2], ROWS[4], ROWS[5]].slice(0, 6).map(function (r) {
+      return '<div class="gt' + (r.id === it.id ? ' sel' : '') + '"><div class="th"></div>' + tileMark(r.id) + '<b>' + nm(r) + '</b><div class="muted">' + amt(money(r.a)) + ' · ' + day(r.d, r.m) + '</div></div>';
+    }).join('');
+    var drawer = '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('reviewOf') + ' · ' + (it.s[S.lang] || it.s.en) + '</h5>' + chipB() + '<span class="grow"></span><span class="muted">' + day(it.d, it.m) + '</span></div>' +
+      '<div class="db"><div class="paper">' + (it.s.en).toUpperCase() + '<br>' + it.d + '/' + it.m + '/2026<br>------------------<br>TOTAL ILS ' + (it.a / 100).toFixed(2) + '<br>VAT 18% ' + (vatOf(it.a) / 100).toFixed(2) + (it.method === 'card' || it.id === 'depot' ? '<br>VISA ****4821' : '') + '</div><div>' + listB() + fields(it) + '</div></div>' +
+      '<div class="df">' + (S.st2 === 'readonly' ? '' : '<button class="btn pri">' + t('save') + '</button>') + '</div></div>';
+    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg), '<b>' + t('undo') + '</b>') : '';
+    return '<div class="desk" dir="' + dir() + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + t('out') + '</h4></div>' + viewChips('review') + '<div class="gal">' + tiles + '</div></div>' + drawer + ov + '</div>';
+  }
+
+  /* ---------- Q2 phone ---------- */
+  function phoneQ2() {
+    var it = item();
+    var list = [ROWS[3], ROWS[0], ROWS[2], ROWS[1]].map(function (r) {
+      return '<div class="prow" data-act="opensheet" style="cursor:pointer"><span class="ph" style="width:44px;height:56px;background:var(--paper)"></span><div class="body"><div class="top"><b>' + nm(r) + '</b>' + amt(money(r.a)) + '</div><div class="muted">' + day(r.d, r.m) + '</div></div>' + tileMark(r.id).replace('class="mark', 'class="') + '</div>';
+    }).join('');
+    var sheet = !S.sheet ? '' : '<div class="scrim" data-act="closesheet"></div><div class="sheet"><div class="grab"></div><div style="padding:0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">' + (it.s[S.lang] || it.s.en) + '</b>' + chipB() + '<span class="grow"></span>' + amt(money(it.a)) + '</div>' +
+      '<div class="sb">' + listB() + '<div class="paper" style="min-height:90px;margin-bottom:10px">' + it.s.en.toUpperCase() + ' · TOTAL ILS ' + (it.a / 100).toFixed(2) + '</div>' + fields(it) + '</div>' +
+      (S.st2 === 'readonly' ? '' : '<div class="sf"><button class="btn pri wide">' + t('save') + '</button></div>') + '</div>';
+    var off = S.st2 === 'offline' ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
+    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg), '<b>' + t('undo') + '</b>') : '';
+    return '<div class="phone" dir="' + dir() + '" lang="' + S.lang + '">' + phoneChrome() + off + '<div class="ppg"><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + phoneChips('review') + list + '</div>' + fbar() + sheet + ov + '</div>';
+  }
+
+  /* ---------- notes ---------- */
+  var ALTS = {
+    q1: {
+      A: { name: 'A · One quiet line atop the list', rec: true, thesis: 'The figure is a status of the list, so it sits on top of it: figure, count, period, Add receipts (existing upload / email-in / share in one menu), Later.', best: 'Calm; one action; rows unchanged (Simplicity, Purpose).', cost: 'Small; easy to scroll past on a long list.', learns: 'Xero / Expensify one-line status.' },
+      B: { name: 'B · Summary card with the three ways in', thesis: 'Seeing the figure is the moment to act: Upload (phone: Scan) · Email in · Share list inline.', best: 'Every channel one tap away; teaches the email-in address without a sentence.', cost: 'Heaviest; a big ₪ card reads like a dashboard total (closest to the no-totals feeling); repeats row actions.', learns: 'Dext Missing Paperwork + Request paperwork.' },
+      C: { name: 'C · Folded into the VAT-period group header', thesis: 'Group Needs receipt by VAT period (while VAT-registered); the current period\'s header carries the figure; rows keep Attach.', best: 'No new element; grouping carries it (feedback-no-clutter; grouping and mapping).', cost: 'Changes the list\'s grouping from statement month to VAT period (touches MUT-794 list and MUT-1652 month waive); other channels less visible.', learns: 'QBO grouped For review; bookkeeper period view.' }
+    },
+    q2: {
+      A: { name: 'A · Inline line under the field it concerns', rec: true, thesis: 'Put the suggestion where the mismatch is: under Paid with (R20), under the cheque block (R13/R21), under Amount (R18/R19). Tile/row get a small icon only.', best: 'Mapping; one-tap fix; nothing when fine; visible on the phone without scrolling.', cost: 'With 3 suggestions the form gets busier; lines spread, not one list.', learns: 'Xero / QBO suggestion beside the line; Expensify icon on the row.' },
+      B: { name: 'B · A chip that expands', thesis: 'One marker ("2 to check") on the tile and the drawer header; tap expands the lines from the chip.', best: 'Quietest drawer when closed; one marker for any count.', cost: 'One extra tap every time; a chip with a learned meaning (Basel rejected that pattern in MUT-1400).', learns: 'QBO expandable row (listed under Avoid).' },
+      C: { name: 'C · Grouped Check section at the bottom', thesis: 'One section above the footer lists every suggestion, like a mini Books check.', best: 'Organised; scannable (feedback-no-clutter).', cost: 'Far from the field it changes; on the phone below the form, so Save may come first; new word "Check" on the item.', learns: 'Expensify detail block; Dext Paperwork column.' }
+    }
+  };
+  var STATE_NOTES = {
+    q1_many: 'R17 OK, 7 expenses in Nov–Dec (bimonthly). Figure = VAT in whole shekels (₪779), 18% estimate included as one figure, no "≈" (D1). Never the expense total. Tap the figure: Dates filter = the period. Add receipts: menu anchored under the button (Upload · Email in · Share list).',
+    q1_one: 'OK, count 1 (Cellcom ₪99 → ₪15 VAT).',
+    q1_added: 'Nazareth Paper\'s receipt attached: the row collapses, the figure rolls ₪779 → ₪419 on the same frame (critically damped; reduced motion cross-fades), count 6, existing toast + Undo. An upload from the menu waits in To review; the figure drops only when it is filed.',
+    q1_cleared: 'Last one in the period cleared: the line collapses away (no "all done"). Older rows still show; the chip counts them.',
+    q1_rate: 'RATE_MISSING (MUT-1778), or a ₪0 figure: count only, never ₪0.',
+    q1_exempt: 'NOT_REGISTERED / NO_PERIOD (exempt dealer, personal profile), or the flag off: nothing.',
+    q1_later: 'Later: gone from Needs receipt until the next VAT period (server preference per profile and period; toast Later + Undo). Books check keeps R17 (desk: stand-in row, MUT-2091 picks the real row); Open lands on Needs receipt filtered to the period.',
+    q1_monthly: 'Monthly filer: period Dec; 3 expenses, ₪427. From the 1st until the due day (15th) the just-ended period stays.',
+    q1_readonly: 'NEW since the pick: accountant in client books (or no write): figure only; filtering works; no Add receipts, no Later (Later is the owner\'s).',
+    q1_offline: 'NEW since the pick: phone offline: last line from cache; Later disabled (server preference); Scan and Upload queue as today; Email in and Share list work.',
+    q2_one: 'R20: the expense says Cash; the matched card-statement row says Card ··4821. Fix applies at once (Books check apply), not on Save. Ignore = the shared dismissal. Field gets aria-describedby to the line.',
+    q2_r19: 'NEW placement since the pick: R19 under Amount: "Not on the Nov statement · Card ··4821" → Open statement (stacked drawer / pushed sheet; closing returns to the item). R18 ("On the Nov statement · no expense" → Link) sits in the same place.',
+    q2_two: 'Cheque 004812 for Nazareth Paper: R13 no photo (Add photo: the cheque block\'s scan/upload) and R21 cleared with no bank row (Open statement), both under the cheque block.',
+    q2_four: 'NEW since the pick: at most 3 lines per item; the rest is "+N" after the last line, opening Books check filtered to this item. Layout demo only (rare: the engine runs on the item\'s records).',
+    q2_none: 'No finding: the item looks exactly like To review today. No panel, no icon, no "all clear".',
+    q2_fixed: 'NEW feedback since the pick: after Set to Card ··4821 the field flashes mint (600 ms), the line collapses in place, toast Updated + Undo; phone lightImpact on the same frame.',
+    q2_readonly: 'Accountant in client books: lines without Fix or Ignore; no Save.',
+    q2_offline: 'Phone offline: lines from cache; Fix and Ignore disabled (44 pt targets kept).'
+  };
+
+  /* ---------- page ---------- */
+  function seg(group, items) {
+    return '<div class="seg" role="group">' + items.map(function (it) { return '<button data-set="' + group + '" data-val="' + it[0] + '" aria-pressed="' + (String(S[group]) === String(it[0])) + '">' + it[1] + '</button>'; }).join('') + '</div>';
+  }
+  function render() {
+    document.documentElement.lang = S.lang; document.documentElement.dir = dir();
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var st = S.q === 'q1'
+      ? seg('st1', ['many', 'one', 'added', 'cleared', 'rate', 'exempt', 'later', 'monthly', 'readonly', 'offline'].map(function (k) { return [k, t('s_' + k)]; }))
+      : seg('st2', ['one', 'r19', 'two', 'four', 'none', 'fixed', 'readonly', 'offline'].map(function (k) { return [k, t('s2_' + k)]; }));
+    var bar = '<div class="bar"><div class="grp"><span>' + t('lang') + '</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
+      '<div class="grp"><span>' + t('theme') + '</span>' + seg('theme', [['light', t('light')], ['dark', t('dark')]]) + '</div>' +
+      '<div class="grp"><span>' + t('question') + '</span>' + seg('q', [['q1', t('q1')], ['q2', t('q2')]]) + '</div>' +
+      '<div class="grp"><span>' + t('alt') + '</span>' + seg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) + '</div>' +
+      '<div class="grp"><span>' + t('state') + '</span>' + st + '</div></div>';
+    var alts = ALTS[S.q];
+    var opts = '<div class="opts" dir="ltr" lang="en">' + ['A', 'B', 'C'].map(function (k) {
+      var a = alts[k];
+      return '<button class="opt" data-set="alt" data-val="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + a.name + (a.rec ? '<span class="rec">picked · refined</span>' : '<span class="tag t-none" style="margin-inline-start:6px">not chosen</span>') + '</b><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
+    }).join('') + '</div>';
+    var stage = '<div class="stage"><div class="scroller"><p class="cap">' + t('desk') + '</p>' + (S.q === 'q1' ? deskQ1() : deskQ2()) + '</div><div><p class="cap">' + t('phone') + '</p>' + (S.q === 'q1' ? phoneQ1() : phoneQ2()) + '</div></div>';
+    var key = S.q === 'q1' ? 'q1_' + S.st1 : 'q2_' + S.st2;
+    var notes = '<div class="notes" dir="ltr" lang="en"><h3>State</h3>' + STATE_NOTES[key] + '<ul><li>Never on Home. Never the expense total. Card last 4 only.</li><li>Icon slots are labelled boxes ("needs … icon"); the icons come from our set or Claude Design after the pick.</li><li>Books check rows (R17 VAT at risk; R13, R18–R21 reconciliation) use the row MUT-2091 picks.</li></ul></div>';
+    document.getElementById('app').innerHTML = '<h1>' + t('title') + '</h1><p class="sub">' + t('sub') + '</p>' + bar + opts + stage + notes;
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-set],[data-act],[data-q]') : null;
+    if (!el || el.disabled) return;
+    S.toastMsg = '';
+    if (el.hasAttribute('data-set')) {
+      var g = el.getAttribute('data-set'); S[g] = el.getAttribute('data-val');
+      if (g === 'alt' || g === 'q' || g === 'st1' || g === 'st2') { S.menu = false; S.filtered = false; S.expanded = false; S.sheet = true; }
+    } else if (el.hasAttribute('data-act')) {
+      var a = el.getAttribute('data-act');
+      if (a === 'filter') S.filtered = true;
+      else if (a === 'unfilter') S.filtered = false;
+      else if (a === 'menu') S.menu = !S.menu;
+      else if (a === 'later') { S.st1 = 'later'; S.menu = false; }
+      else if (a === 'fromcheck') { S.st1 = 'many'; S.filtered = true; }
+      else if (a === 'copied') { S.toastMsg = 'copied'; S.menu = false; }
+      else if (a === 'listcopied') { S.toastMsg = 'listCopied'; S.menu = false; }
+      else if (a === 'fix') { S.st2 = S.st2 === 'one' ? 'fixed' : 'none'; S.expanded = false; }
+      else if (a === 'ignore') { S.st2 = 'none'; S.toastMsg = 'ignored'; S.expanded = false; }
+      else if (a === 'expand') S.expanded = !S.expanded;
+      else if (a === 'opensheet') S.sheet = true;
+      else if (a === 'closesheet') S.sheet = false;
+    } else if (el.getAttribute('data-q')) { S.q = el.getAttribute('data-q'); }
+    render();
+  });
+  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark'; } catch (err) { /* sandboxed */ }
+  render();
+})();
+</script>
+</body>
+</html>
