@@ -81,7 +81,8 @@ States come from the server (MUT-2088); the row only prints them.
 | ADDED | Added 3 December · Next 3 January | none |
 | DUE, later | Next 1 January | Add (outlined) |
 | DUE, today | Due today | Add (tonal) |
-| LATE | Due 10 December, with **Late** | Add (tonal) |
+| DUE, 1 to 4 days past | Due 10 December, no mark | Add (tonal) |
+| LATE, from the 5th day after | Due 10 December, with **Late** | Add (tonal) |
 | TO_CONFIRM | To review | none; the row opens the statement |
 
 - An account that never had a statement is DUE, never Late. No account at all: one Add statement with Choose file and no date.
@@ -278,7 +279,7 @@ Issued / To issue / Bills due / Needs receipt / Books check and the missing-fiel
 3. **Remove the In & out switch from the business Home?** *Recommended yes;* its link keeps working.
 4. **Hide the figures by themselves after a while?** *Recommended no:* a timer takes them away mid-read, and leaving already hides them.
 5. **What is "Income" this month: money that came in, or documents issued?** *Recommended money that came in,* the same number as In & out and Reports.
-6. **When is a statement late?** In the inbox already. The design holds either way; a few days' grace would make Late rarer and more believed.
+6. **When is a statement late?** Answered (A, 2026-12-17): 5 days after the expected day.
 
 ## 12. For the moments-designer
 - `[D? icon: card]`, `[D? icon: bank]`: missing in both sets; portal and phone; account rows wait for them.
