@@ -382,6 +382,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.182.0': 'c6cc22a3e9331015ca740eed84eb14e7d59ed87a86a732d59a61a71b2f2f53bc',
   // MUT-2121 (epic MUT-2120): personal_hidden, personal_shown and default_profile_chosen (kind, source); portal, ios, android.
   '2.183.0': '2601153dfe4813c032b8fb5affb2e3388180f123bc8ecbc2741969e4cbd3ace7',
+  // MUT-2175 (epic MUT-2175): paper_linked, paper_unlinked and linked_documents_opened; portal, ios, android.
+  '2.184.0': '88dcbf39bd77514d688578f61b7b0e1ea9c1a76bb7e74035b5040c9514ef4bd3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -598,6 +600,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       personal_hidden: ['portal', 'ios', 'android'],
       personal_shown: ['portal', 'ios', 'android'],
       default_profile_chosen: ['portal', 'ios', 'android'],
+      // MUT-2175 (contract 2.184.0): papers linked from outside MTB3A.
+      paper_linked: ['portal', 'ios', 'android'],
+      paper_unlinked: ['portal', 'ios', 'android'],
+      linked_documents_opened: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
       // MUT-1582 (contract 2.84.0): business customers and the send after issuing.

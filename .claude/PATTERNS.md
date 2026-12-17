@@ -1,3 +1,6 @@
+## A paper is a file with a kind, linked once on the record it belongs to (MUT-2177, ADR-640)
+Papers from outside MTB3A (delivery note, order, other) reuse the record that already holds a file (`ExpenseReceipt` on an expense or a bill; `Attachment` on an issued document) and never a link table. Their kinds sit in `NON_PROOF_KINDS`, so they carry no money. A list that shows them (`linked[]`) is derived by a pure builder over existing joins (`server/src/linked/linked-papers.ts`), bounded at 50, and a picker's "Matches" are only an ordering from the one matcher (`server/src/matching/document-match.ts`).
+
 # PATTERNS.md — Code Patterns & Conventions
 
 > **Purpose**: Document established patterns to ensure consistency.

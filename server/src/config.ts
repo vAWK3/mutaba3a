@@ -595,6 +595,12 @@ const envSchema = z.object({
    */
   DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2177 / MUT-2176 (LINKED_PAPERS, epic MUT-2175, ADR-640): papers from outside MTB3A linked into a document's story
+   * (`linked[]` on a bill and an expense, `papers[]` on an issued document, the link routes, `linked_papers` in /v1/me
+   * features). Off (the default): the fields are absent and the link routes answer 404.
+   */
+  LINKED_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

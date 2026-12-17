@@ -31,7 +31,11 @@ import {
   ExpenseIdParamSchema,
   MakeBillFromExpenseRequestSchema,
   IfMatchHeaderSchema,
+  LinkMatchesSchema,
+  LinkPaperRequestSchema,
   ListBillPaymentsQuerySchema,
+  PaperLinkedSchema,
+  ReceiptIdParamSchema,
   ListBillsQuerySchema,
   PayablesQuerySchema,
   PayablesSummarySchema,
@@ -39,6 +43,8 @@ import {
   UpdateBillRequestSchema,
 } from '../schemas.js';
 
+import { billSide, linkedOfBillLoad, matchesFor } from '../linked/linked-load.js';
+import { MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from '../expenses/compose.js';
 import { serializeSupplierCreditLine, serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -265,7 +271,93 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
       const [receipts, allocations] = await Promise.all([store.bills.receipts(organization.id, bill.id), store.bills.allocationsOfBill(organization.id, bill.id)]);
       const backing = await expenseBackingFor(store, organization, { bills: [bill] });
-      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), ...backing.bill(bill), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}) }, 200);
+      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), ...backing.bill(bill), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}), ...(c.get('linkedPapers') ? { linked: await linkedOfBillLoad(store, organization.id, bill, receipts, c.get('supplierCredits')) } : {}) }, 200);
+    },
+  );
+
+  // ---- MUT-2177 (epic MUT-2175, ADR-640): papers from outside MTB3A, linked to a bill ----
+
+  /** The paper routes exist only while LINKED_PAPERS is on. */
+  function papersOn(c: Context<AppEnv>): void {
+    if (!c.get('linkedPapers')) throw new ApiError('NOT_FOUND', 'Not found');
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bills/{billId}/link-matches',
+      tags: ['Bills'],
+      summary: 'To-review files that probably belong to this bill (MUT-2177)',
+      description: 'The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person\'s tap. 404 while LINKED_PAPERS is off. Since 1.463.0-mut2177.',
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { params: BillIdParamSchema },
+      responses: { 200: ok('Ranked files', LinkMatchesSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      papersOn(c);
+      const { organization } = businessAuth(c);
+      const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
+      const ranked = await matchesFor(store, organization.id, billSide(bill));
+      return c.json({ items: ranked.map((r) => ({ receipt: serializeExpenseReceipt(r.item), matchedBy: r.matchedBy })) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bills/{billId}/papers',
+      tags: ['Bills'],
+      summary: 'Link a paper to a bill: file a To-review receipt on it (MUT-2177)',
+      description: `A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past ${MAX_RECEIPTS_PER_EXPENSE} files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.463.0-mut2177.`,
+      security: PERSON,
+      middleware: [requireScope('bills:write')] as const,
+      request: { params: BillIdParamSchema, body: jsonBody(LinkPaperRequestSchema) },
+      responses: { 200: ok('Linked', PaperLinkedSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      papersOn(c);
+      const { organization, user, requestId } = businessAuth(c);
+      const billId = c.req.valid('param').billId;
+      const { receiptId } = c.req.valid('json');
+      const bill = await mustGetBill(organization.id, billId);
+      const file = await store.expenseReceipts.getById(organization.id, receiptId);
+      if (!file) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+      if (file.documentKind === 'CREDIT_NOTE' && c.get('supplierCredits')) throw new ApiError('CONFLICT', 'A credit note is applied, not filed on a bill', { reason: 'USE_SUPPLIER_CREDIT' });
+      const result = await store.bills.fileReceipt(organization.id, bill.id, receiptId, MAX_RECEIPTS_PER_EXPENSE);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+      if (result.kind === 'bill_not_found') throw new ApiError('NOT_FOUND', 'No such bill', { reason: 'BILL_NOT_FOUND' });
+      if (result.kind === 'already_filed') throw new ApiError('CONFLICT', 'This file is already filed', { reason: 'RECEIPT_ALREADY_FILED' });
+      if (result.kind === 'not_ready') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
+      if (result.kind === 'too_many_receipts') throw tooManyReceipts();
+      await store.audit.append(auditRow(organization, user.id, requestId, 'bill.paper_linked', 'bill', bill.id, { receiptId, kind: result.receipt.documentKind ?? null }));
+      const receipts = await store.bills.receipts(organization.id, bill.id);
+      return c.json({ receipt: serializeExpenseReceipt(result.receipt), linked: await linkedOfBillLoad(store, organization.id, bill, receipts, c.get('supplierCredits')) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/bills/{billId}/papers/{receiptId}',
+      tags: ['Bills'],
+      summary: 'Unlink a paper from a bill: the file goes back to To review (MUT-2177)',
+      description: 'The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.463.0-mut2177.',
+      security: PERSON,
+      middleware: [requireScope('bills:write')] as const,
+      request: { params: BillIdParamSchema.merge(ReceiptIdParamSchema) },
+      responses: { 200: ok('Unlinked', PaperLinkedSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      papersOn(c);
+      const { organization, user, requestId } = businessAuth(c);
+      const { billId, receiptId } = c.req.valid('param');
+      const bill = await mustGetBill(organization.id, billId);
+      const result = await store.bills.unfileReceipt(organization.id, bill.id, receiptId);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such paper on this bill', { reason: 'RECEIPT_NOT_FOUND' });
+      await store.audit.append(auditRow(organization, user.id, requestId, 'bill.paper_unlinked', 'bill', bill.id, { receiptId }));
+      const receipts = await store.bills.receipts(organization.id, bill.id);
+      return c.json({ receipt: serializeExpenseReceipt(result.receipt), linked: await linkedOfBillLoad(store, organization.id, bill, receipts, c.get('supplierCredits')) }, 200);
     },
   );
 

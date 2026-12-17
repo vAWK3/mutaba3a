@@ -473,6 +473,8 @@ const app = createApp({
   quotes: config.QUOTES,
   // MUT-2152 (ADR-637): next steps and linked documents, dark unless DOCUMENT_FLOW (on after the accountant reviews the flow map).
   documentFlow: config.DOCUMENT_FLOW,
+  // MUT-2175 (ADR-640): papers linked from outside MTB3A, dark unless LINKED_PAPERS.
+  linkedPapers: config.LINKED_PAPERS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

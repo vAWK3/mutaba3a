@@ -1305,6 +1305,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2175 (ADR-640): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
+        dynamic "env" {
+          for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}

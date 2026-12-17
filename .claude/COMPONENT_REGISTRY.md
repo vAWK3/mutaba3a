@@ -3125,3 +3125,5 @@ MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as 
 | `src/hosted/pages/review/ReviewFindings.tsx`, `useReviewFindings.tsx`, `src/hosted/data/reconcileFindings.ts`, `useAccountWord.ts` | Books check findings on a To review item (MUT-2117): `useReviewFindings` (`render(slot)`), `FindingLine`, `FindingsMark`; `linesOf`, `slotOf`, `fixOf`, `accountWordOf` ("Card ··4821"), `useAccountWord` |
 
 `data/taxIdentityRules.ts` `isBusinessProfile(profile)`: a business as the server counts it, a profile typed Business or an owner-less firm Malafat syncs (type null, `business: true`). The Business details gates (`businessDetailsOpen`, `businessAddressOpen`, `taxIdentityApplies`) and the profile page's kind label read it; never test `type === 'BUSINESS'` alone for a business gate.
+
+- **Shared document matcher (MUT-2177, ADR-640)**: `server/src/matching/document-match.ts` (`sameNumber`, `sameParty`, `matchedBy`, `rankMatches`): supplier credits and the paper pickers rank through it. Papers list: `server/src/linked/linked-papers.ts` (`linkedOfBill`, `linkedOfExpense`).

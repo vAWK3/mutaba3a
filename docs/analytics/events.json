@@ -1,5 +1,5 @@
 {
-  "version": "2.183.0",
+  "version": "2.184.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2014,6 +2014,37 @@
         "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document whose list it was." },
         "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document opened." },
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
+      }
+    },
+    "paper_linked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): a paper from outside MTB3A was linked to an issued document, a bill or an expense (the link pane's primary succeeded, or Undo put a link back). Never a number, an amount or a file name.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." },
+        "via": { "type": "enum", "values": ["page", "link_to", "drop", "undo"], "description": "page: the Link a document row on the target; link_to: Link to… from a file in To review or Documents; drop: a file dropped on the list; undo: Undo after an Unlink." },
+        "source": { "type": "enum", "values": ["upload", "to_review", "documents", "none"], "description": "Where the file came from; none for an Undo." },
+        "outcome": { "type": "enum", "values": ["linked", "attached_receipt", "attached_payment", "apply_credit"], "description": "linked: the paper link; attached_receipt: filed as the expense's or bill's receipt; attached_payment: filed on a payment's expense; apply_credit: the person left for the apply-credit pane (the credit itself is counted by its own event)." },
+        "reader_kind_kept": { "type": "enum", "values": ["yes", "no", "unread"], "description": "Whether the kind the reader preselected was kept; unread when nothing was read." },
+        "match_rank": { "type": "integer", "description": "The 1-based place in Matches when the file came from Matches; absent otherwise." }
+      }
+    },
+    "paper_unlinked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): Unlink was pressed on a paper. An Undo after it shows as paper_linked with via undo.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." }
+      }
+    },
+    "linked_documents_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): a row of Linked documents was opened on a bill or an expense, or a paper row on an issued document. Money rows on an issued document keep document_chain_opened.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "The list's owner." },
+        "row": { "type": "enum", "values": ["paper", "receipt", "credit_note", "bill_file"], "description": "Which kind of row." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other", "bill", "unread"], "description": "The opened document's kind." },
+        "position": { "type": "integer", "description": "Its place in the list, 1 for the first row." }
       }
     },
     "personal_hidden": {
