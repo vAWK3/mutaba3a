@@ -151,8 +151,11 @@ export function useRunBooksCheck(profileId: string) {
   });
 }
 
+/** What a fix, Ignore or Restore needs of a finding: its id (MUT-2117: a To review item carries only that and its action). */
+export type FindingRef = Pick<BooksCheckFinding, 'id'> & Partial<Pick<BooksCheckFinding, 'otherProfile'>>;
+
 export interface ApplyInput {
-  finding: BooksCheckFinding;
+  finding: FindingRef;
   /** A SUGGESTED match filed onto another of its candidates. */
   expenseId?: string;
   /** MUT-1365 (R8): the side of the pair to keep; the copy on the other side is deleted. */
@@ -160,7 +163,7 @@ export interface ApplyInput {
 }
 
 /** What an R8 delete changed in the other profile too: its report (the pair is gone there as well), receipts and expenses. */
-function refreshOtherProfile(queryClient: QueryClient, finding: BooksCheckFinding) {
+function refreshOtherProfile(queryClient: QueryClient, finding: FindingRef) {
   const other = finding.otherProfile?.id;
   if (!other) return;
   void queryClient.invalidateQueries({ queryKey: booksCheckKey(other, 'latest') });
@@ -186,7 +189,7 @@ export function useDismissFinding(profileId: string) {
   const queryClient = useQueryClient();
   const attempts = useAttemptKeys();
   return useMutation({
-    mutationFn: (finding: BooksCheckFinding) => api.booksCheckDismiss(profileId, finding.id, attempts.keyFor(`dismiss:${finding.id}`)),
+    mutationFn: (finding: FindingRef) => api.booksCheckDismiss(profileId, finding.id, attempts.keyFor(`dismiss:${finding.id}`)),
     onSuccess: (_done, finding) => {
       attempts.done(`dismiss:${finding.id}`);
       dropFromReport(queryClient, profileId, [finding.id]);
@@ -201,7 +204,7 @@ export function useRestoreFinding(profileId: string) {
   const queryClient = useQueryClient();
   const attempts = useAttemptKeys();
   return useMutation({
-    mutationFn: (finding: BooksCheckFinding) => api.booksCheckRestore(profileId, finding.id, attempts.keyFor(`restore:${finding.id}`)),
+    mutationFn: (finding: FindingRef) => api.booksCheckRestore(profileId, finding.id, attempts.keyFor(`restore:${finding.id}`)),
     onSuccess: (_done, finding) => {
       attempts.done(`restore:${finding.id}`);
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
