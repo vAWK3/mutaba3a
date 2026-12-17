@@ -4427,6 +4427,7 @@ export class PrismaLedgerStore implements LedgerStore {
     getById: (organizationId, id) => this.prisma.customer.findFirst({ where: { id, organizationId } }),
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };

@@ -1258,6 +1258,8 @@ export interface CustomerRepository {
   findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
   /** MUT-1726: the profile's oldest ACTIVE customer with exactly this name (the office links a client book by its legal name). */
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
+  /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
+  listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
 }
 
 export interface ProjectRepository {

@@ -6844,3 +6844,11 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Routes: `routes-statement-schedule.test.ts` (PATCH statementDay 0, 29, 1.5 refused; DEFAULT, LEARNED, CHOSEN; Undo and Delete; archived, unlinked and other-profile reads; order; 404 off, 403 submitter; Home `statements`: same rows, null with no query when off, failing source leaves the rest).
 - Store contract (memory and Prisma, run on a scratch database): `statementDay` round trip and CHECK, `scheduleReads` filter and scope. Root: local-mode migration 41 to 42, fingerprint.
 - Release-QA: none here (nothing visible); `portal.home.statements-due` (MUT-2090) records it.
+
+## MUT-2163 - Home Received and Customers (server)
+- AC1 received: `home/sources/recent.test.ts` (approved vendor, else suggested, else none; no money key), `routes-profile-home.test.ts` (empty section).
+- AC2 customers: `mergeRecentCustomers` (latest day per customer, ties, cap 5, archived dropped), `homeCustomers` (merge of the three sources, only id/name/day, documents only where the caller can issue), route test (at most five, no email/phone/tax number/amount keys, archived hidden).
+- AC3 store: contract `customers.listRecent` (newest first, ACTIVE only, profile-scoped, capped) on Memory and Postgres.
+- AC4 failure isolation: `payload.test.ts` and the route test (each section alone answers `status: error`).
+- AC5 access: the route's existing access tests (404 flag off, 409 personal, 403 submitter and accountant) cover the same read.
+- AC6 contract: `openapi:check`; the phone parser reads keys by name (checked in `lib/domain/models/home_payload.dart`).

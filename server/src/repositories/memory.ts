@@ -5238,6 +5238,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.custs.get(id);
       return c && c.organizationId === organizationId ? { ...c } : null;
     },
+    listRecent: async (organizationId, limit) =>
+      [...this.custs.values()]
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE')
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((c) => ({ ...c })),
     findByName: async (organizationId, name) => {
       const found = [...this.custs.values()]
         .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name)
