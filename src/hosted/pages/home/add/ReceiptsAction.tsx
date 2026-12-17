@@ -11,15 +11,15 @@ export function ReceiptsAction({ profileId }: { profileId: string }) {
   const { t } = useLanguage();
   const titleId = useId();
   return (
-    <section className="hp-home-action" aria-labelledby={titleId} data-testid="home-add-receipt">
+    <div className="hp-home-action" role="group" aria-labelledby={titleId} data-testid="home-add-receipt">
       <header className="hp-home-action-head">
         <ReceiptIcon size={20} className="hp-home-action-icon" />
-        <h2 id={titleId} className="hp-home-action-title">
+        <h3 id={titleId} className="hp-home-action-title">
           {t('hosted.home.add.receipt')}
-        </h2>
+        </h3>
       </header>
       <p className="hp-home-action-why">{t('hosted.home.add.receiptWhy')}</p>
       <ReceiptDropZone profileId={profileId} />
-    </section>
+    </div>
   );
 }

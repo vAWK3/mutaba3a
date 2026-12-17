@@ -46,7 +46,7 @@ describe('Home To review groups (MUT-2135)', () => {
     portal({ total: 6, unknownDirection: 1, byDirection: { IN: 0, OUT: 3 } }, {
       OUT: [out(1)],
       UNKNOWN: [reviewItem({ id: `invoice:${REVIEW_ID[2]}`, kind: 'INVOICE_COPY', direction: 'UNKNOWN', missing: ['DIRECTION'], opens: { kind: 'INVOICE_COPY', id: REVIEW_ID[2] } })],
-      STATEMENT: [reviewItem({ id: `statement:${REVIEW_ID[3]}`, kind: 'STATEMENT', direction: 'UNKNOWN', read: { party: 'Visa 4821', amountMinor: null, currency: 'ILS', date: null }, rows: 12, opens: { kind: 'STATEMENT', id: REVIEW_ID[3] } })],
+      STATEMENT: [reviewItem({ id: `statement:${REVIEW_ID[3]}`, kind: 'STATEMENT', direction: 'UNKNOWN', read: { party: null, amountMinor: null, currency: 'ILS', date: null }, account: { kind: 'CARD', label: 'Visa', tail: '4821' }, rows: 12, opens: { kind: 'STATEMENT', id: REVIEW_ID[3] } })],
     });
     const expenses = await screen.findByRole('region', { name: 'Expenses to review' });
     expect(within(expenses).getAllByText('3').length).toBeGreaterThan(0);
@@ -78,11 +78,20 @@ describe('Home To review groups (MUT-2135)', () => {
 
   it('a statement row shows its account and how many rows it holds', async () => {
     portal({ total: 1, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } }, {
-      STATEMENT: [reviewItem({ id: `statement:${REVIEW_ID[3]}`, kind: 'STATEMENT', direction: 'UNKNOWN', read: { party: 'Visa 4821', amountMinor: null, currency: 'ILS', date: null }, rows: 12, opens: { kind: 'STATEMENT', id: REVIEW_ID[3] } })],
+      STATEMENT: [reviewItem({ id: `statement:${REVIEW_ID[3]}`, kind: 'STATEMENT', direction: 'UNKNOWN', read: { party: null, amountMinor: null, currency: 'ILS', date: null }, account: { kind: 'CARD', label: 'Visa', tail: '4821' }, rows: 12, opens: { kind: 'STATEMENT', id: REVIEW_ID[3] } })],
     });
     const group = await screen.findByRole('region', { name: 'Statements to review' });
-    expect(await within(group).findByText('Visa 4821')).toBeInTheDocument();
+    // MUT-2090: the account as the product writes it everywhere, "Visa •••• 4821"
+    expect(await within(group).findByRole('link', { name: 'Visa •••• 4821' })).toBeInTheDocument();
     expect(within(group).getByText(/12 rows/)).toBeInTheDocument();
+  });
+
+  it('a statement with no linked account keeps the word Statement', async () => {
+    portal({ total: 1, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } }, {
+      STATEMENT: [reviewItem({ id: `statement:${REVIEW_ID[3]}`, kind: 'STATEMENT', direction: 'UNKNOWN', read: { party: null, amountMinor: null, currency: 'ILS', date: null }, account: null, rows: 4, opens: { kind: 'STATEMENT', id: REVIEW_ID[3] } })],
+    });
+    const group = await screen.findByRole('region', { name: 'Statements to review' });
+    expect(await within(group).findByRole('link', { name: 'Statement' })).toBeInTheDocument();
   });
 
   it('Show all opens the review on that group, and a row opens it on that item; both say which group', async () => {

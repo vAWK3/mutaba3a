@@ -64,8 +64,8 @@ export class ReviewApi {
       this.items[1] = { ...this.items[1]!, findings: [{ id: FINDING_R20, rule: 'R20', action: 'SET_FIELD', actionArgs: { expenseId: uuid(3), field: 'paidWith', value: 'CARD', paymentAccountId: CARD_ACCOUNT } }] } as Item;
       this.items[2] = { ...this.items[2]!, findings: [{ id: FINDING_R13, rule: 'R13', action: 'ADD_CHEQUE_IMAGE', actionArgs: { chequeId: uuid(4) } }, { id: FINDING_R21, rule: 'R21', action: 'REVIEW_CHEQUE', actionArgs: { chequeId: uuid(4) } }] } as Item;
     }
-    // MUT-2135: a statement read waiting: it holds both directions, so it counts in the total only.
-    if (options.statement) this.items.push({ id: `statement:${uuid(5)}`, source: 'STATEMENT', kind: 'STATEMENT', direction: 'UNKNOWN', profileId: PROFILE, read: { party: 'Isracard 4821', amountMinor: null, currency: 'ILS', date: null }, readState: 'READ', missing: [], alsoIn: null, rows: 12, expiresOn: '2026-12-16', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: uuid(5) }, documentKind: null, version: 1 } as Item);
+    // MUT-2135: a statement read waiting: it holds both directions, so it counts in the total only. MUT-2090: the server sends no party for it, only its linked account.
+    if (options.statement) this.items.push({ id: `statement:${uuid(5)}`, source: 'STATEMENT', kind: 'STATEMENT', direction: 'UNKNOWN', profileId: PROFILE, read: { party: null, amountMinor: null, currency: 'ILS', date: null }, account: { kind: 'CARD', label: 'Isracard', tail: '4821' }, readState: 'READ', missing: [], alsoIn: null, rows: 12, expiresOn: '2026-12-16', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: uuid(5) }, documentKind: null, version: 1 } as Item);
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
     if (options.claude) {
       this.items.push({

@@ -48,12 +48,12 @@ export function StatementsAction({ profile, schedule, today }: { profile: Hosted
   };
 
   return (
-    <section className="hp-home-action" aria-labelledby={titleId} data-testid="home-add-statement">
+    <div className="hp-home-action" role="group" aria-labelledby={titleId} data-testid="home-add-statement">
       <header className="hp-home-action-head">
         <StatementIcon size={20} className="hp-home-action-icon" />
-        <h2 id={titleId} className="hp-home-action-title">
+        <h3 id={titleId} className="hp-home-action-title">
           {t('hosted.statements.add')}
-        </h2>
+        </h3>
         {accounts.length > 3 && (
           <button type="button" className="hp-link-button hp-home-action-more" onClick={() => setAll(true)} aria-label={`${t('hosted.home.showAll')}, ${t('hosted.statements.add')}`}>
             {t('hosted.home.showAll')}
@@ -77,7 +77,7 @@ export function StatementsAction({ profile, schedule, today }: { profile: Hosted
           )}
         </>
       )}
-    </section>
+    </div>
   );
 }
 

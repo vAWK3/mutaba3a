@@ -12,12 +12,12 @@ export function IncomeAction({ onAddIncome }: { onAddIncome: () => void }) {
   const { t } = useLanguage();
   const titleId = useId();
   return (
-    <section className="hp-home-action" aria-labelledby={titleId} data-testid="home-add-income">
+    <div className="hp-home-action" role="group" aria-labelledby={titleId} data-testid="home-add-income">
       <header className="hp-home-action-head">
         <IncomeIcon size={20} className="hp-home-action-icon" />
-        <h2 id={titleId} className="hp-home-action-title">
+        <h3 id={titleId} className="hp-home-action-title">
           {t('hosted.home.add.income')}
-        </h2>
+        </h3>
       </header>
       <p className="hp-home-action-why">{t('hosted.home.add.incomeWhy')}</p>
       <Button
@@ -31,6 +31,6 @@ export function IncomeAction({ onAddIncome }: { onAddIncome: () => void }) {
       >
         {t('hosted.home.statements.add')}
       </Button>
-    </section>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../../../lib/i18n/core';
 import type { HostedProfile } from '../../../api/client';
@@ -32,6 +32,8 @@ export function AddLane({
   statements: boolean;
   lead?: ReactNode;
 }) {
+  const { t } = useLanguage();
+  const id = useId();
   const { writable } = useWriteGate();
   const local = useIsLocalMode();
   const receipts = writable && availability === 'on';
@@ -42,13 +44,16 @@ export function AddLane({
   return (
     <>
       {lead}
-      <div className="hp-home-add">
+      <section className="hp-home-add" aria-labelledby={id}>
+        <h2 id={id} className="sr-only">
+          {t('hosted.home.add.title')}
+        </h2>
         {receipts && <ReceiptsAction profileId={profile.id} />}
         {/* MUT-793: Add statement under Add receipt, where the server has statements on; absent when it is off for this person */}
         {statementsOn && schedule.status !== 'off' && <StatementsAction profile={profile} schedule={schedule} today={todayInZone(profile.timezone)} />}
         {availability === 'off' && <UnavailableAction local={local} />}
         {onAddIncome && !lead && <IncomeAction onAddIncome={onAddIncome} />}
-      </div>
+      </section>
     </>
   );
 }
@@ -56,13 +61,13 @@ export function AddLane({
 function UnavailableAction({ local }: { local: boolean }) {
   const { t } = useLanguage();
   return (
-    <section className="hp-home-action">
+    <div className="hp-home-action">
       <ReceiptsUnavailable />
       {local && (
         <Link to="/sign-in" className="hp-link-button">
           {t('hosted.local.signIn')}
         </Link>
       )}
-    </section>
+    </div>
   );
 }
