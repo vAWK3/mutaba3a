@@ -6,7 +6,7 @@ import type { CardMapRecord } from './records.js';
 
 /** MUT-1164: the card map's reads and its write, over the store and the profile's journal reader. */
 export async function readCardMap(store: LedgerStore, organization: Organization, record?: CardMapRecord) {
-  const [accounts, current, identity] = await Promise.all([readerFor(store, organization.id).accounts(organization.id), record ?? store.accountingExport.getCardMap(organization.id), store.taxIdentities.get(organization.id)]);
+  const [accounts, current, identity] = await Promise.all([readerFor(store).accounts(organization.id), record ?? store.accountingExport.getCardMap(organization.id), store.taxIdentities.get(organization.id)]);
   return { version: current.version, ...cardMapView(accounts, current.cards, { override: current.templateOverride, movementTypes: current.movementTypes, businessType: identity?.businessType ?? null }) };
 }
 
@@ -28,7 +28,7 @@ export async function writeCardMap(store: LedgerStore, organization: Organizatio
   const cards: Record<string, string | null> = {};
   const requested = Object.entries(patch.cards ?? {});
   if (requested.length > 0) {
-    const known = new Set((await readerFor(store, organization.id).accounts(organization.id)).map((a) => a.key));
+    const known = new Set((await readerFor(store).accounts(organization.id)).map((a) => a.key));
     for (const [key, raw] of requested) {
       const code = codeOf(raw, `cards.${key}`);
       // A card kept for an account that is gone (a deleted customer) may still be removed.
@@ -48,7 +48,7 @@ export async function writeCardMap(store: LedgerStore, organization: Organizatio
 }
 
 export async function missingFor(store: LedgerStore, organization: Organization, range: { from: string; to: string }, format: ExportFormat) {
-  const reader = readerFor(store, organization.id);
+  const reader = readerFor(store);
   const [{ entries }, accounts, record] = await Promise.all([reader.entries(organization.id, range.from, range.to), reader.accounts(organization.id), store.accountingExport.getCardMap(organization.id)]);
   return missingCards({ entries, accounts, cards: record.cards, movementTypes: record.movementTypes, format });
 }

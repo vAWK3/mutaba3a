@@ -100,6 +100,6 @@ export function derivedJournalReader(store: LedgerStore): JournalReader {
 }
 
 /** The reader for a profile: the derived one until MUT-1289 adds the stored reader and the books-open switch. */
-export function readerFor(store: LedgerStore, _organizationId: string): JournalReader {
+export function readerFor(store: LedgerStore): JournalReader {
   return derivedJournalReader(store);
 }
