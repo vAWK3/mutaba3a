@@ -94,4 +94,13 @@ describe('SegmentedControl', () => {
     );
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
   });
+
+  it('layout="chips" is the same radiogroup with no sliding thumb, and arrows still move the choice (MUT-2141)', () => {
+    const onChange = vi.fn();
+    const { container } = render(<SegmentedControl layout="chips" options={OPTIONS} value="en" onChange={onChange} ariaLabel="Type" />);
+    expect(container.querySelector('.segmented-control-chips')).not.toBeNull();
+    expect(container.querySelector('.segmented-control-thumb')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'English' }), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledWith('ar');
+  });
 });

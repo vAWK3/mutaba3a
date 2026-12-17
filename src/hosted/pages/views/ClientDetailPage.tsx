@@ -24,6 +24,8 @@ import { DocumentsList } from './DocumentsList';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
 import { PageHeader, StatusBadge } from './shared';
+import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
+import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 
 /**
  * Client detail (hosted-portal.md §7.3, MUT-664): Ledger card (the default: every movement with its document and the
@@ -76,6 +78,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
     const oldest = money[0];
     return oldest ? { amount: oldest.unallocated, more: money.length - 1, onApply: () => setSearch({ ...rest, settleClient: currency, applyPayment: oldest.id }) } : null;
   };
+  const first = useIssueFirstLead();
   const addButton = (header: boolean) =>
     kinds.length > 0 ? (
       <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
@@ -102,8 +105,20 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
                   {t('hosted.client.clientBook')} ›
                 </Link>
               )}
-              {recordPayment}
-              {addButton(true)}
+              {first.loading && <IssueFirstActionsSkeleton />}
+              {first.lead && kinds.length > 0 ? (
+                <>
+                  {recordPayment}
+                  <IssueFirstActions from="customer_page" customerId={client.id} onRecord={openAdd} />
+                </>
+              ) : (
+                !first.loading && (
+                  <>
+                    {recordPayment}
+                    {addButton(true)}
+                  </>
+                )
+              )}
             </span>
           </PageHeader>
           <OfficeWriterLine createdBy={client.createdBy} at={client.updatedAt} />

@@ -123,7 +123,7 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
           </Link>
         )}
         {writable && !elsewhere && customerId && (
-          <Button onClick={() => setDrawer({ customerId })} data-testid="issue-open">
+          <Button onClick={() => setDrawer({ customerId, from: 'customer_page' })} data-testid="issue-open">
             {t('hosted.issue.forThisClient')}
           </Button>
         )}

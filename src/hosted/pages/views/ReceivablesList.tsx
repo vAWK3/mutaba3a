@@ -19,6 +19,7 @@ import { canOpenOwed, isCancelledOwed, isSettleable } from '../../data/incomeAff
 import { SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
+import { issueFirstOn } from '../../data/issueFirst';
 import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
@@ -141,6 +142,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const setupHint = useSetupHint(profile);
   const finishSetup = writable && !elsewhere && setupHint.due;
   const [issueStart, setIssueStart] = useState<IssueStart | null>(null);
+  const issueFirst = issueFirstOn(useMe().user.features);
   const navigate = useNavigate();
   // MUT-648 (E4): an Owed with no document yet offers its tax invoice, in the Document column beside Attach (MUT-647);
   // an entry with an invoice issued elsewhere attached offers neither.
@@ -156,8 +158,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           data-testid={`issue-from-${r.id}`}
           onClick={(event) => {
             event.stopPropagation();
+            // MUT-2141: with issue first on the type is the suggestion, limited to what an Owed may become (an exempt dealer never gets a tax invoice).
             setIssueStart({
-              docType: 'TAX_INVOICE',
+              ...(issueFirst ? { from: 'owed_row' as const } : { docType: 'TAX_INVOICE' as const }),
               customerId: r.customerId,
               fromEntry: { kind: 'owed', id: r.id },
               pricesIncludeVat: true,
@@ -165,7 +168,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
             });
           }}
         >
-          {t('hosted.issue.offer.TAX_INVOICE')}
+          {issueFirst ? t('hosted.issueFirst.issueDocument') : t('hosted.issue.offer.TAX_INVOICE')}
         </Button>
       ) : finishSetup && r.issuable && !r.notForInvoice && setupHint.malafat ? (
         // MUT-727 (U5): on a Malafat firm Issue's place says what is missing there; it opens the drawer in that state.
@@ -208,7 +211,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       ) : null}
       </>
     ),
-    [canIssue, finishSetup, profile.id, setupHint.step, setupHint.malafat, t, nextOf, writable, elsewhere],
+    [canIssue, finishSetup, profile.id, setupHint.step, setupHint.malafat, t, nextOf, writable, elsewhere, issueFirst],
   );
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(
