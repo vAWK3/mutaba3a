@@ -370,6 +370,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.176.0': '86e8ca45fdbb707960e12e3e78778ba4d5de179f56426a701c61799cbc3751db',
   // MUT-1812 (epic MUT-1402): the five supplier-credit events (suggested, applied, kept, unapplied, refused) add the phone (ios, android) as emitters.
   '2.177.0': '2c54e9ff4bb4924119a2d9e3764817c61d3ede30350a82dda0dd49e092c01e59',
+  // MUT-1833 (epic MUT-1402): cheque_recorded gains `queued` (the phone's offline save, sent once the server has it).
+  '2.178.0': '44408925aaf9ec354aa739df696d47d6c535d89bf38da69bae2041e1f25d8ebd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

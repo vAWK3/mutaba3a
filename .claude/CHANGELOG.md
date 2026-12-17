@@ -1,3 +1,8 @@
+## 2026-12-17 - MUT-1833 (analytics): `cheque_recorded` gains `queued` (contract 2.178.0)
+- Why: the phone now keeps a cheque paid with a keypad expense in its offline queue and sends `cheque_recorded` once the server has it; `queued` tells those saves apart.
+- Changed: `cheque_recorded` adds optional boolean `queued`; contract 2.178.0 pinned. Stacked on MUT-1812's 2.177.0; merges after it.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-17 - MUT-1812 (analytics): the phone emits the five supplier-credit events (contract 2.177.0)
 - Why: the phone applies a supplier credit note like the portal (MUT-1809); the contract must list ios and android as emitters before the phone ships.
 - Changed: `supplier_credit_suggested`, `supplier_credit_applied`, `credit_note_kept`, `supplier_credit_unapplied`, `supplier_credit_refused` gain emitters ios and android; contract 2.177.0 pinned.
