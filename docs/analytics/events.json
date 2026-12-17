@@ -1,5 +1,5 @@
 {
-  "version": "2.189.0",
+  "version": "2.190.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2804,6 +2804,18 @@
       "emitters": ["portal"],
       "description": "MUT-2145 (epic MUT-2131, contract 2.186.0): a row of the portal Home's Recent customers was opened. Never the customer's name or id.",
       "properties": {}
+    },
+    "home_figures_revealed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2146 (epic MUT-2131, ADR-641, contract 2.190.0): Show was pressed on the business Home's This month block (not a retry after a failed read). The surface is the shared property. Never an amount: the figures are read only after this, and nothing of them is sent.",
+      "properties": {}
+    },
+    "home_figures_hidden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2146 (epic MUT-2131, ADR-641, contract 2.190.0): the business Home's This month figures were hidden again, once per hide. Never an amount.",
+      "properties": {
+        "how": { "type": "enum", "values": ["button", "escape", "left", "background"], "description": "Hide was pressed, Escape was pressed, the person left Home or changed profile, or the window or app went to the background." }
+      }
     },
     "home_accountant_opened": {
       "emitters": ["ios", "android"],

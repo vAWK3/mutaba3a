@@ -9,7 +9,7 @@ paths:
   - src/hosted/components/LandingNotices.tsx
 features:
   - id: waiting
-    title: Signed in on a personal profile (or without the business Home), the portal opens on home with an Add lane beside what is waiting (receipts to review, customers overdue by name), and no totals (MUT-657)
+    title: Signed in on a personal profile (or without the business Home), the portal opens on home with an Add lane beside what is waiting (receipts to review, customers overdue by name), and no totals (MUT-657; the business Home's This month, behind a reveal, is the one exception, MUT-2146)
     tier: core # every signed-in visit lands here
     tickets: [MUT-657]
     paths:
@@ -88,6 +88,26 @@ features:
     expect:
       - Each name in Recent documents and Recent customers is laid out right to left, whatever its own language
       - Needs you and the Recent headings use the same face as the page's text, not the display face
+  # MUT-2146 (epic MUT-2131, ADR-641): This month, covered until asked for. Written, not yet run: sprint 2026-12-17, one QA pass runs before the release.
+  - id: figures-reveal
+    title: A business owner reveals this month's income and expenses on Home, hides them again, and finds them hidden every time Home opens (MUT-2146)
+    tier: secondary
+    tickets: [MUT-2146]
+    paths:
+      - src/hosted/pages/home/business/FiguresReveal.tsx
+      - src/hosted/pages/home/business/figuresRules.ts
+      - src/hosted/pages/home/business/BusinessHome.tsx
+    steps:
+      - Open Home on a business that has income and expenses this month
+      - Look at This month, then press Show
+      - Press Hide, then Show again and press Escape
+      - Show again, leave for Expenses and come back with Home
+    expect:
+      - This month opens covered, with the privacy line and Show, and no digit is on the page
+      - Show reads the month and lists income and expenses per currency, never added, each figure a link
+      - Hide and Escape take the figures out of the page again, and the privacy line returns
+      - Coming back to Home finds the figures hidden
+      - Staff who can read neither income nor expenses, and a new business, get no This month block (covered by the portal tests)
   - id: review-groups
     title: Home's To review is four groups by what the row is (expenses, income, income or expense?, statements), each with its count, Show all and the newest two rows, and no amount (MUT-2135)
     tier: secondary

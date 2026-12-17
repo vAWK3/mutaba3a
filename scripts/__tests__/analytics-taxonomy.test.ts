@@ -394,6 +394,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.188.0': '4a2df62daa12c4290e21a10dc814fc0a717d78f05b31545956be4f73f1bd7602',
   // MUT-2171 (epic MUT-2133): issue_more_types_opened; document_issued gains lines_edited, lines_count, type_offer; issued_document_action gains cancel_note.
   '2.189.0': 'e2b11233d4ff76517a4bacdd9f906422a68af3701aa0b650be3d69fde852806e',
+  // MUT-2146 (epic MUT-2131, ADR-641): home_figures_revealed and home_figures_hidden {how}, never an amount.
+  '2.190.0': '451aa78ea539063fdf0e4e9303f202db231df4f4fa731d7f5c8fa73c9e69d0fa',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -971,6 +973,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_viewed: ['portal', 'ios', 'android'],
       home_document_opened: ['portal', 'ios', 'android'],
       home_customer_opened: ['portal'],
+      // MUT-2146 (contract 2.190.0): the reveal on This month; the phone sends them from MUT-2166.
+      home_figures_revealed: ['portal', 'ios', 'android'],
+      home_figures_hidden: ['portal', 'ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
     });

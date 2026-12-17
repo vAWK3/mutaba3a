@@ -140,7 +140,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | reports (P) | Reports | التقارير | דוחות | common | - | none: product word | ar: ملخّص (as report) · he: סיכום (as report) | - | A summary is a different thing (monthly-summary). |
 | documents-place | Documents | المستندات | מסמכים | common | - | none: product word | - | - |  |
 | to-review (P) | To review | للمراجعة | לבדיקה | common | - | none: product word | ar: بانتظار (for review), مهام · he: ממתין (for review), משימות · en: Waiting, Pending (for review), To-dos | - | Waiting words stay only for someone else's answer (pending). On Home the groups are named by what they hold (review-expenses, review-income, review-unknown, review-statements); a bare To review is the whole inbox, or a status chip on an item already named (MUT-2092). |
-| this-month | This month | هذا الشهر | החודש הזה | common | - | none: product word | - | - | The business Home figures block (ADR-639). Hidden by default. |
+| this-month | This month | هذا الشهر | החודש הזה | common | - | none: product word | - | - | The business Home figures block (ADR-641). Hidden by default. |
 | show | Show | إظهار | הצגה | common | - | none: product word | - | - | Reveals the hidden month figures. Not Show all, which opens a list. |
 | hide | Hide | إخفاء | הסתרה | common | - | none: product word | - | - | Hides the month figures again. |
 | statement-day | Statement day of the month | يوم كشف الحساب في الشهر | יום דף החשבון בחודש | common | - | none: product word | - | - | The day a card or bank account usually has its statement (1 to 28), chosen or automatic. Never «يوم الكشف». |

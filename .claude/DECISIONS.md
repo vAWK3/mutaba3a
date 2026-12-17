@@ -482,7 +482,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-638 | One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17 | Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122. | 2026-12-17 |
 | ADR-639 | The delivery note is an issued document with no money, offered per business by a Document types switch whose starting value is learned (MUT-2143, epic MUT-2133), 2026-12-17 | Accepted (MUT-2143 built and merged without QA, sprint 2026-12-17). Basel's pick C with a switch (2026-12-17 21:45). Behind `DELIVERY_NOTES` (default off; on o… | 2026-12-17 |
 | ADR-640 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads, and a statement is late only after 5 days; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Active. Built in MUT-2088. The plan called it ADR-638; that number went to MUT-2120 first, then 641 went to the Home reveal. The product rule is Basel's (D1 to… | 2026-12-17 |
-| ADR-641 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken. | 2026-12-17 |
+| ADR-641 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided (Basel, 2026-12-17). Portal built (MUT-2146); phone MUT-2166 not built. | 2026-12-17 |
 | ADR-642 | A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17 | Accepted: the receipt (MUT-2167, 2026-12-17) and the transaction invoice (MUT-2168, 2026-12-18). Behind `DOCUMENT_FLOW` (on in the next release, Basel 2026-12-… | 2026-12-17 |
 | ADR-643 | Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17 | Accepted (technical, RULES §3; written in full by MUT-2177, the first server ticket to merge). Behind `LINKED_PAPERS` (default off; `linked_papers` in `/v1/me`… | 2026-12-17 |
 <!-- index:end -->
@@ -11933,7 +11933,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-641: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
 
-**Status:** Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken.
+**Status:** Decided (Basel, 2026-12-17). Built on the portal in MUT-2146 (2026-12-18); the phone is MUT-2166, not built.
 
 **Override log.** MUT-657 and ADR-630 kept every amount off Home. A pilot business owner asked to see how the month is going from Home. This replaces that rule for one block, on business profiles only.
 
