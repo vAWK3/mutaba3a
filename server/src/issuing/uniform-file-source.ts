@@ -1,3 +1,4 @@
+import { owedOf } from './receipt-invoice.js';
 import type { IssuedDocumentRecord, LedgerStore } from '../repositories/ports.js';
 import type { UniformFilePage, UniformFileSource } from '../jurisdictions/index.js';
 import { DOC_TYPE_RANK, STATUTORY_DOC_TYPES, type IssuedDocType } from './types.js';
@@ -64,7 +65,8 @@ export function storeUniformFileSource(store: LedgerStore, organizationId: strin
       // A tax invoice counts as settled only when the file holds it (the range or before it).
       if (facts.docType === 'TAX_INVOICE' && facts.documentDate >= EARLIEST_ISSUING_DATE && facts.documentDate <= range.to) candidates.set(id, facts.receivableId);
     }
-    for (const d of documents) if (d.docType === 'TAX_INVOICE') candidates.set(d.id, d.receivableId);
+    // MUT-2168 (ADR-642): a 305 for a request's open amount posts its income once the request's Owed is settled.
+    for (const d of documents) if (d.docType === 'TAX_INVOICE') candidates.set(d.id, owedOf(d));
     const owedIds = [...new Set([...candidates.values()].flatMap((r) => (r ? [r] : [])))];
     const settledOwed = new Set<string>();
     for (let i = 0; i < owedIds.length; i += OWED_CHUNK) {

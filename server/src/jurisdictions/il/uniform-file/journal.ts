@@ -1,5 +1,5 @@
 import type { PaymentMethod } from '../../../repositories/ports.js';
-import type { DealerType, StatutoryDocType } from '../../../issuing/types.js';
+import { isNoMoneyDocType, type DealerType, type StatutoryDocType } from '../../../issuing/types.js';
 import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import {
   BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, customerKeyOf, expenseAccount, incomeAccount,
@@ -14,7 +14,9 @@ import { linesOfDocument } from '../../../issuing/payment-lines.js';
  *
  *  - 320 invoice-receipt:  Dr cash or bank (gross) / Cr income per VAT rate (net) / Cr output VAT. The customer is never touched.
  *  - 305 tax invoice:      Dr customer / Cr income / Cr output VAT, only when its Owed is settled (`settled`): an invoice is
- *                          issued against money already received. An open invoice posts nothing.
+ *                          issued against money already received. An open invoice posts nothing. MUT-2167: a 305 for a
+ *                          receipt stands on no Owed and is settled; with the receipt's Dr cash / Cr customer the income
+ *                          is counted once, by the 305.
  *  - 400 receipt:          Dr cash or bank / Cr customer; an exempt dealer (no invoices) Cr exempt income instead.
  *  - 330 credit note:      the income and VAT reversed against the customer (nothing when its tax invoice never posted income);
  *                          a refund (`refunds`) then Dr customer / Cr cash or bank.
@@ -136,8 +138,9 @@ const clip = (text: string) => [...text].slice(0, DETAILS_WIDTH).join('');
 const nonZero = (lines: JournalLine[]) => lines.filter((l) => l.minor !== 0n);
 
 function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: Map<string, BookAccount>, customers: Set<string>): JournalEntry | null {
-  // MUT-1975: a quote is never in the books (the source never pages one; this keeps the rule here too).
-  if (doc.docType === 'QUOTE') return null;
+  // MUT-1975: a quote is never in the books (the source never pages one; this keeps the rule here too). MUT-2143: nor a
+  // delivery note (goods handed over: the tax invoice that follows is the entry).
+  if (isNoMoneyDocType(doc.docType)) return null;
   const customer = customerKeyOf(doc.customerId);
   const buckets = incomeBuckets(doc);
   const incomeLines = (side: Side): JournalLine[] =>
@@ -168,11 +171,12 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     lines.push({ account: VAT_OUT.key, side, minor: vat });
   };
   const type = statutoryCode(doc.docType);
-  const base = doc.originalId ? input.originals.get(doc.originalId) : undefined;
+  // MUT-2167 (ADR-642): only a credit note cites its base document; a tax invoice's receipt or transaction invoice is no base.
+  const base = doc.docType === 'CREDIT_NOTE' && doc.originalId ? input.originals.get(doc.originalId) : undefined;
   const entry = (): JournalEntry => ({
     date: doc.documentDate,
     enteredAt: doc.issuedAt,
-    label: LABELS[doc.docType as StatutoryDocType],
+    label: LABELS[doc.docType as Exclude<StatutoryDocType, 'DELIVERY_NOTE'>],
     ref: { number: String(doc.number), type },
     base: base ? { number: String(base.number), type: statutoryCode(base.docType as StatutoryDocType) } : null,
     details: clip(typeof doc.customer.name === 'string' ? doc.customer.name : ''),

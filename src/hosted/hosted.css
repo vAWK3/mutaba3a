@@ -2543,6 +2543,46 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
   .hp-home-drop { display: none; }
   .hp-home-strip { grid-auto-columns: 96px; }
 }
+/* MUT-2145 (epic MUT-2131, layout A "Lane and page"): the business Home. The lane (348 px) stays in view beside the page.
+   Sticky `top` is the usual one under the top bar, or, when the lane is taller than the window, lower, so its foot shows
+   (its height comes from a ResizeObserver in BusinessHome). A phone browser is one column; nothing is held there. */
+.hp-home-business { display: grid; grid-template-columns: 348px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.hp-home-business > * { min-width: 0; }
+.hp-home-business:has(.hp-home-lane:empty) { grid-template-columns: minmax(0, 1fr); }
+.hp-home-lane { display: flex; flex-direction: column; gap: var(--space-3); position: sticky; top: min(var(--hp-chrome-top, var(--space-16)), calc(100dvh - var(--hp-lane-height, 0px) - var(--space-6))); }
+.hp-home-lane:empty { display: none; }
+.hp-home-lead { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-home-lead-why { margin: 0; font-size: var(--text-label); }
+.hp-home-lead .hp-link-button { color: var(--on-accent-subtle); }
+.hp-home-page { display: flex; flex-direction: column; gap: var(--space-5); container-type: inline-size; }
+.hp-home-figures-slot:empty { display: none; }
+/* Under .hp-home-page so it outranks theme.css's `:lang(ar) h2` / `:lang(he) h2` display faces, as `.hp-home-group-head h2` does. */
+.hp-home-page .hp-home-section-title { margin: 0 0 var(--space-2-5); font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
+.hp-home-needs > .hp-home-box + .hp-home-box { margin-top: var(--space-3); }
+.hp-home-box { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding-inline: var(--space-4); }
+.hp-home-box > * + * { border-top: 1px solid var(--divider); }
+.hp-home-box > .hp-home-group { border: 0; border-radius: 0; background: none; padding-inline: 0; padding-block: var(--space-3); }
+.hp-home-box > .hp-home-group[data-bare] { padding-block: var(--space-3); }
+.hp-home-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-height: 44px; padding-block: var(--space-2-5); color: var(--text); text-decoration: none; }
+.hp-home-line:hover .hp-home-line-title { text-decoration: underline; }
+.hp-home-line-title { min-width: 0; overflow-wrap: anywhere; font-weight: var(--weight-medium); }
+.hp-home-recents { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-5) var(--space-6); }
+.hp-home-recent { flex: 1 1 240px; min-width: 0; }
+.hp-home-recent:first-child { flex: 1.35 1 320px; }
+.hp-home-recent-list { list-style: none; margin: 0; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-home-recent-list li + li { border-top: 1px solid var(--divider); }
+.hp-home-recent-row { display: flex; flex-direction: column; justify-content: center; gap: var(--space-0-5); min-height: 52px; padding-block: var(--space-2); color: var(--text); text-decoration: none; }
+.hp-home-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-home-recent-sub { color: var(--muted); font-size: var(--text-label); }
+.hp-home-failed { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2-5) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--muted); }
+.hp-home-recent-list + .hp-home-failed { margin-top: var(--space-2); }
+.hp-home-figures-slot-phone { display: none; }
+@media (max-width: 760px) {
+  .hp-home-business { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .hp-home-lane { position: static; }
+  .hp-home-figures-slot-phone { display: block; }
+  .hp-home-figures-slot:not(.hp-home-figures-slot-phone) { display: none; }
+}
 /* MUT-647 + MUT-648: Issue a tax invoice and Attach share the Owed row's Document cell. */
 .hp-row-actions { display: inline-flex; gap: var(--space-2); align-items: center; }
 
@@ -3678,7 +3718,7 @@ div.hp-msg-row-main { cursor: default; }
 /* The (i) sits just before the control, so every switch in a box lines up at the row's end. */
 .hp-info-row { position: relative; display: flex; align-items: center; }
 .hp-info-row > .hp-you-row { flex: 1; min-width: 0; }
-.hp-info-row > .hp-you-row > .hp-you-row-text { margin-inline-end: 44px; }
+.hp-info-row > .hp-you-row > .hp-you-row-text { margin-inline-end: calc(var(--space-8) + var(--space-3)); }
 .hp-info-row > .hp-info-button { position: absolute; inset-block-start: calc(50% - 22px); inset-inline-end: calc(var(--space-3) + 36px + var(--space-1)); }
 .hp-you-row--control > .hp-info-button { margin-block: calc(-1 * var(--space-2)); }
 .hp-info-button { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius-pill); }
@@ -4051,7 +4091,7 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 /* MUT-2142: a next step's second line in the Actions menu, and the divider after the steps. */
-.hp-menu-item-text { display: grid; gap: 2px; text-align: start; }
+.hp-menu-item-text { display: grid; gap: var(--space-0-5); text-align: start; }
 .hp-menu-item-detail { font-size: var(--text-label); color: var(--muted); }
 .hp-menu-divider { border: 0; border-block-start: 1px solid var(--divider); margin: var(--space-1) 0; }
 /* MUT-2142: Next step and Linked documents in the document page's rail. */

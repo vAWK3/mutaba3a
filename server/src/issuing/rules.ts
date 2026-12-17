@@ -1,8 +1,9 @@
 import { hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import { isLive } from './jurisdictions.js';
 import { issuingCurrenciesOf } from './foreign-currency.js';
-import type { NextStepAction } from '../jurisdictions/pack.js';
+import type { NextStepAction, NextStepWhen } from '../jurisdictions/pack.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from './types.js';
+import { isTypeOn, type DocumentTypeSetting } from './document-switches.js';
 
 /**
  * MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer's
@@ -23,7 +24,7 @@ export interface IssuingRules {
     languages: { available: string[]; default: string };
     taxId: { scheme: string; pattern: string; maxLength: number };
     vat: { perLineExemption: boolean };
-    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean }>;
+    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean; pricesOptional: boolean; hasUnit: boolean; hasExitTime: boolean }>;
     dealerTypes: Array<{
       value: DealerType;
       labelKey: string;
@@ -34,12 +35,14 @@ export interface IssuingRules {
       /** MUT-1975: what a quote converts into; empty while the `quotes` flag is off. */
       quoteTargets: IssuedDocType[];
       /** MUT-2152 (ADR-637): the flow map, display only; absent while `document_flow` is off. Issue from quote rows only while quotes are on. */
-      nextSteps?: Array<{ from: IssuedDocType; when: 'OPEN'; action: NextStepAction; to: IssuedDocType; main: true | 'BY_PREFERENCE' | null }>;
+      nextSteps?: Array<{ from: IssuedDocType; when: NextStepWhen; action: NextStepAction; to: IssuedDocType; main: true | 'BY_PREFERENCE' | null }>;
     }>;
     /** The tax authority's pre-issue clearance, or null where the country has none. */
     clearance: { kind: string } | null;
     /** MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, with the legend key it prints; STANDARD only while the owner's gate is off. */
     vatTreatments: Array<{ value: 'STANDARD' | 'ZERO_RATED_EXPORT'; legendKey: string | null }>;
+    /** MUT-2143 (ADR-639, pick C): each switchable type's setting and where the issue form offers it; absent while DELIVERY_NOTES is off. */
+    documentTypeSettings?: DocumentTypeSetting[];
   } | null;
 }
 
@@ -48,11 +51,16 @@ export type PackFinder = (country: string) => JurisdictionPack | undefined;
 const registered: PackFinder = (country) => (hasPack(country) ? packFor(country) : undefined);
 
 /** `live` is the server's INVOICING_JURISDICTIONS: a country answers only when it is on that list AND has a pack. */
-/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off, the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false): IssuingRules {
+/**
+ * MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off,
+ * the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. MUT-2143:
+ * `documentTypes` is the profile's document-type settings while DELIVERY_NOTES is on (undefined while off): a switchable
+ * type shows only while enabled (offer CHIP or MORE; HIDDEN is gone everywhere).
+ */
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, documentTypes?: readonly DocumentTypeSetting[]): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
-  const shown = (type: IssuedDocType) => quotesOn || type !== 'QUOTE';
+  const shown = (type: IssuedDocType) => (quotesOn || type !== 'QUOTE') && (type !== 'DELIVERY_NOTE' || (documentTypes !== undefined && isTypeOn(type, documentTypes)));
   return {
     country,
     live: true,
@@ -69,7 +77,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       vat: { perLineExemption: pack.vat.perLineExemption },
       documentTypes: ISSUED_DOC_TYPES.filter(shown).map((type) => {
         const t = pack.documentTypes[type];
-        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer };
+        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer, pricesOptional: t.pricesOptional, hasUnit: t.hasUnit, hasExitTime: t.hasExitTime };
       }),
       dealerTypes: pack.dealer.types.map((d) => ({
         value: d.value,
@@ -83,6 +91,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       })),
       clearance: pack.clearance ? { kind: pack.clearance.kind } : null,
       vatTreatments: pack.vat.treatments.filter((t) => foreignOn || t.value === 'STANDARD').map((t) => ({ value: t.value, legendKey: t.legendKey })),
+      ...(documentTypes ? { documentTypeSettings: documentTypes.map((s) => ({ ...s })) } : {}),
     },
   };
 }

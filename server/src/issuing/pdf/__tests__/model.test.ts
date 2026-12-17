@@ -78,6 +78,6 @@ describe('view model: signature area (MUT-1618)', () => {
 
   it('a document from before MUT-1633 (no keys) has the digital mark only', () => {
     const s = sig(doc('en'), options());
-    expect(s).toEqual({ digital: { state: 'signed', label: 'Digitally signed', name: 'Barmajiyat Ltd.', date: '08/12/2026' }, image: null, signerName: null, stamp: null, handLine: null });
+    expect(s).toEqual({ digital: { state: 'signed', label: 'Digitally signed', name: 'Barmajiyat Ltd.', date: '08/12/2026' }, image: null, signerName: null, stamp: null, handLine: null, receiverLine: null });
   });
 });

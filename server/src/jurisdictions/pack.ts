@@ -196,6 +196,12 @@ export interface DocumentTypeFacts {
   readonly hasValidUntil: boolean;
   /** The form needs a client. */
   readonly needsCustomer: boolean;
+  /** MUT-2143 (ADR-639): prices may be left out (a delivery note): the document then has no totals. */
+  readonly pricesOptional: boolean;
+  /** MUT-2143: each line carries a unit of measure. */
+  readonly hasUnit: boolean;
+  /** MUT-2143: the form asks when the goods left (HH:mm, optional). */
+  readonly hasExitTime: boolean;
 }
 
 /** One business type a country offers (MUT-743): what it may issue, and what the issue drawer starts with. */
@@ -231,9 +237,13 @@ export type NextStepAction = (typeof NEXT_STEP_ACTIONS)[number];
  * preference points at (one per document); absent, an other step. A payment recorded elsewhere is not a row: its step
  * comes from `documentsDue`, so it never disagrees with To issue.
  */
+export const NEXT_STEP_WHENS = ['OPEN', 'WITHOUT_TAX_DOCUMENT'] as const;
+export type NextStepWhen = (typeof NEXT_STEP_WHENS)[number];
+
 export interface NextStepRule {
   readonly from: IssuedDocType;
-  readonly when: 'OPEN';
+  /** MUT-2167 (ADR-642): WITHOUT_TAX_DOCUMENT: a receipt whose money stands on its own and no tax invoice documents yet. */
+  readonly when: NextStepWhen;
   readonly action: NextStepAction;
   readonly to: IssuedDocType;
   readonly main?: true | 'BY_PREFERENCE';
@@ -241,7 +251,8 @@ export interface NextStepRule {
 
 /**
  * MUT-1975 (ADR-627): the document types the pack's authority files (those with a code), in core order. The uniform
- * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code.
+ * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code. MUT-2143: a
+ * delivery note has one (200) but no money: the money readers among them skip `isNoMoneyDocType` too.
  */
 export function statutoryTypes(pack: Pick<JurisdictionPack, 'documentTypes'>): IssuedDocType[] {
   return ISSUED_DOC_TYPES.filter((t) => pack.documentTypes[t].code !== null);

@@ -20,15 +20,17 @@ import type { PackFixture } from './types.js';
 const sha = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
 const shekels = (n: number): bigint => BigInt(Math.round(n * 100));
 
-const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
+const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE', 'DELIVERY_NOTE'];
 // MUT-2152 (ADR-637): the flow map, row by row (flow-map.md, the draft the accountant reviews).
 const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE', main: 'BY_PREFERENCE' },
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE_RECEIPT', main: 'BY_PREFERENCE' },
   { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'ISSUE', to: 'TAX_INVOICE' },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
+  { from: 'RECEIPT', when: 'WITHOUT_TAX_DOCUMENT', action: 'ISSUE', to: 'TAX_INVOICE', main: true },
 ];
 const EXEMPT_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
@@ -98,7 +100,8 @@ function uniformFileGolden() {
     {
       name: 'the uniform file: every document type in one file, INI.TXT and BKMVDATA.TXT bytes',
       actual: { ini: sha(file.ini), bkmv: sha(file.bkmv), records: file.totalRecords },
-      expected: { ini: '1834d9087f4e991931aa5b3e6c30756662822e70fddf5784aee8a7590f4eacdf', bkmv: '13ed4bb7105e5f5fdb8b40a189f081a9f38d36556b9dfc85a56630202ddfd342', records: 25 },
+      // MUT-2143: the delivery note (200, zero amounts) joins the file: 4 more records, the other documents' bytes as before.
+      expected: { ini: '1c311df1d15e20ff455d88351635fc7b545e8e7c6c351f8d936760cb46a43231', bkmv: 'ea7dfd1222eaecfdd553c089adab541664253d6d303342decfd7c39eac8ad447', records: 29 },
     },
   ];
 }
@@ -123,16 +126,17 @@ async function connectAndRefuseNext(h: AccountantHarness, on: Record<string, str
 export const IL_FIXTURE: PackFixture = {
   country: 'IL',
   expected: {
-    identity: { country: 'IL', version: '1.5.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
+    identity: { country: 'IL', version: '1.8.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
     documentTypes: {
-      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false },
-      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-      QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true },
+      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      DELIVERY_NOTE: { code: 200, vatBearing: false, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: true, hasUnit: true, hasExitTime: true },
     },
-    codeOrder: ['PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT'],
+    codeOrder: ['DELIVERY_NOTE', 'PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT'],
     vatOn: [
       ['2015-09-30', 1700], // before the table starts: the first rate
       ['2015-10-01', 1700],
@@ -142,7 +146,7 @@ export const IL_FIXTURE: PackFixture = {
     ],
     dealers: [
       registered('LICENSED'),
-      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'], nextSteps: EXEMPT_NEXT_STEPS },
+      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'], nextSteps: EXEMPT_NEXT_STEPS },
       registered('COMPANY'),
       registered('NONPROFIT'),
     ],

@@ -143,7 +143,12 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
       if (reading.transactions.length + reading.unreadable.length + (reading.undecided?.length ?? 0) > MAX_STATEMENT_ROWS) return done(await fail(record, 'too_many_rows'), { code: 'too_many_rows' });
       // MUT-1472 (ADR-482): a live account of the reading's kind with its last 4 digits is the statement's account.
       const kind = statementAccountKind(reading.kind);
-      const account = kind && reading.accountTail ? await scrubbed('store_failed', () => store.paymentAccounts.findByTail(record.organizationId, kind, reading.accountTail!)) : null;
+      // MUT-2180: the account the person pressed Add on counts only when the statement prints no digits, is of the same
+      // kind and is still live. Printed digits that match none never belong to the pressed account.
+      const pressed = kind && !reading.accountTail && record.paymentAccountId ? await scrubbed('store_failed', () => store.paymentAccounts.getById(record.organizationId, record.paymentAccountId!)) : null;
+      const account = kind && reading.accountTail
+        ? await scrubbed('store_failed', () => store.paymentAccounts.findByTail(record.organizationId, kind, reading.accountTail!))
+        : pressed && pressed.archivedAt === null && pressed.kind === kind ? pressed : null;
       // MUT-1361: never fails the read; any failure is today's rules-only read.
       const aiSuggestions = options.ai ? await statementAiStep({ store, logger, ...options.ai }, record, reading, at) : null;
       const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal, paymentAccountId: account?.id ?? null, aiSuggestions }, now()));

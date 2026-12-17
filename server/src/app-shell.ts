@@ -64,6 +64,8 @@ export interface ApiShellDependencies {
   businessTerms?: boolean;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
+  /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
+  statements?: boolean;
   /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): `issue_first` in /v1/me features; the apps lead with Issue document. Absent = off. */
   issueFirst?: boolean;
   /** MUT-2001 (ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
@@ -78,6 +80,10 @@ export interface ApiShellDependencies {
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain, and `document_flow` in /v1/me. Absent = off: the fields are absent. */
   documentFlow?: boolean;
+  /** MUT-2143 (DELIVERY_NOTES, ADR-639): the delivery note. Absent = off: issuing one is 422 FEATURE_OFF and the rules hide it. */
+  deliveryNotes?: boolean;
+  /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers, and `linked_papers` in /v1/me. Absent = off. */
+  linkedPapers?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -182,6 +188,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('businessHome', deps.businessHome ?? false);
+    c.set('statements', deps.statements ?? false);
     c.set('issueFirst', deps.issueFirst ?? false);
     c.set('accountantRequests', deps.accountantRequests ?? false);
     c.set('oneBusinessIdentity', deps.oneBusinessIdentity ?? false);
@@ -189,6 +196,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('supplierCredits', deps.supplierCredits ?? false);
     c.set('quotes', deps.quotes ?? false);
     c.set('documentFlow', deps.documentFlow ?? false);
+    c.set('deliveryNotes', deps.deliveryNotes ?? false);
+    c.set('linkedPapers', deps.linkedPapers ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

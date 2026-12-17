@@ -20,6 +20,11 @@ export interface PdfLabels {
   due: string;
   /** MUT-1975: a quote's valid-until line. */
   validUntil: string;
+  /** MUT-2143 (ADR-639): a delivery note's exit time, its unit column, its two signature lines. */
+  exitTime: string;
+  colUnit: string;
+  issuerSignature: string;
+  receivedBy: string;
   /** MUT-1975: the quote a document was issued from. */
   perQuote: string;
   allocation: string;
@@ -27,6 +32,9 @@ export interface PdfLabels {
   matter: string;
   creditFor: string;
   receiptFor: string;
+  /** MUT-2167/2168 (ADR-642): a tax invoice for a receipt, or for a transaction invoice's open amount. */
+  forReceipt: string;
+  forTransactionInvoice: string;
   colIndex: string;
   colDescription: string;
   colQty: string;
@@ -96,11 +104,17 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'תאריך',
     due: 'לתשלום עד',
     validUntil: 'בתוקף עד',
+    exitTime: 'שעת יציאה',
+    colUnit: 'יחידה',
+    issuerSignature: 'חתימת המנפיק',
+    receivedBy: 'חתימת המקבל',
     perQuote: 'עפ״י הצעת מחיר',
     allocation: 'מספר הקצאה',
     matter: 'תיק',
     creditFor: 'זיכוי לחשבונית מס',
     receiptFor: 'בגין חשבונית מס',
+    forReceipt: 'בגין קבלה',
+    forTransactionInvoice: 'בגין חשבונית עסקה',
     colIndex: '#',
     colDescription: 'תיאור',
     colQty: 'כמות',
@@ -157,11 +171,17 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'التاريخ',
     due: 'تاريخ الاستحقاق',
     validUntil: 'ساري حتى',
+    exitTime: 'ساعة الخروج',
+    colUnit: 'الوحدة',
+    issuerSignature: 'توقيع المُصدِر',
+    receivedBy: 'توقيع المستلم',
     perQuote: 'حسب عرض السعر',
     allocation: 'رقم التخصيص',
     matter: 'الملف',
     creditFor: 'إشعار دائن للفاتورة الضريبية',
     receiptFor: 'عن الفاتورة الضريبية',
+    forReceipt: 'عن الإيصال',
+    forTransactionInvoice: 'عن فاتورة الصفقة',
     colIndex: '#',
     colDescription: 'الوصف',
     colQty: 'الكمية',
@@ -218,11 +238,17 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'Date',
     due: 'Due date',
     validUntil: 'Valid until',
+    exitTime: 'Exit time',
+    colUnit: 'Unit',
+    issuerSignature: "Issuer's signature",
+    receivedBy: 'Received by',
     perQuote: 'Per quote',
     allocation: 'Allocation no.',
     matter: 'Matter',
     creditFor: 'Credit for tax invoice',
     receiptFor: 'For tax invoice',
+    forReceipt: 'For receipt',
+    forTransactionInvoice: 'For transaction invoice',
     colIndex: '#',
     colDescription: 'Description',
     colQty: 'Qty',

@@ -9,13 +9,14 @@ import type { VatTreatment } from '../vat.js';
  * MUT-568 (D5): the ledger rows an issued document posts, worked out once for both stores. Both write them in the issue
  * transaction, under the document's id, so a document and its money land together or not at all.
  *
- *  - 305 tax invoice: an Owed
+ *  - 305 tax invoice: an Owed; MUT-2167 (ADR-642): nothing when it documents a receipt (`appliesToDocumentId`)
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
  *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
  *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
  *    still owed into what was paid (the paid part, `creditNoteRefusal`); the stores release it (credit-split.ts)
  *  - quote (MUT-1975): nothing
+ *  - delivery note (MUT-2143, ADR-639): nothing (goods handed over, no money; its prices, if any, count nowhere)
  *  - 300 payment request (MUT-662): nothing from an Owed (it is linked, never takes it over); an ordinary Owed when
  *    issued with no entry. A 320 or 400 that applies a payment request posts only a Received paying its Owed.
  */
@@ -94,6 +95,8 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
   };
   switch (input.docType) {
     case 'TAX_INVOICE':
+      // MUT-2167 (ADR-642): a tax invoice for a receipt documents money already received: it posts nothing.
+      if (input.appliesToDocumentId) return { receivable: null, payments: [], credit: null };
       return { receivable: owed(requireCustomer(input)), payments: [], credit: null };
     case 'TAX_INVOICE_RECEIPT':
       // MUT-662: applying a payment request, it pays the request's Owed and posts no Owed of its own.
@@ -105,6 +108,9 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
       return { receivable: null, payments: received(input.appliesToDocumentId ? 'applies' : null), credit: null };
     case 'QUOTE':
       // MUT-1975 (ADR-627): a quote is an offer: it posts no Owed and no Received. Its conversions post their own plans.
+      return { receivable: null, payments: [], credit: null };
+    case 'DELIVERY_NOTE':
+      // MUT-2143 (ADR-639): goods handed over: no Owed, no Received. The tax invoice that follows posts the money.
       return { receivable: null, payments: [], credit: null };
     case 'CREDIT_NOTE':
       return {
@@ -119,7 +125,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
 /** Whether the document posts a new Owed (the year counter is taken before any lock, review fix 7). */
 export function postsNewOwed(input: Pick<IssueDocumentInput, 'docType' | 'appliesToDocumentId' | 'fromEntry'>): boolean {
   if (input.fromEntry?.kind === 'receivable') return false;
-  if (input.docType === 'TAX_INVOICE') return true;
+  if (input.docType === 'TAX_INVOICE') return !input.appliesToDocumentId;
   if (input.docType === 'TAX_INVOICE_RECEIPT') return !input.appliesToDocumentId;
   return input.docType === 'PAYMENT_REQUEST' && !input.fromEntry;
 }

@@ -53,9 +53,9 @@ describe('next steps: a registered business (licensed dealer, company, nonprofit
     expect(nextStepsOf(input(quote('OPEN'), { quotesOn: false }))).toEqual({ main: null, others: [] });
   });
 
-  it('an open transaction invoice: Record payment → tax invoice/receipt for what is open, and no tax invoice step', () => {
+  it('an open transaction invoice: Record payment → tax invoice/receipt for what is open; MUT-2168: a tax invoice for it, other', () => {
     const steps = nextStepsOf(input(doc({ docType: 'PAYMENT_REQUEST', outstandingMinor: 29_000n })));
-    expect(kinds(steps)).toEqual({ main: 'RECORD_PAYMENT TAX_INVOICE_RECEIPT', others: [] });
+    expect(kinds(steps)).toEqual({ main: 'RECORD_PAYMENT TAX_INVOICE_RECEIPT', others: ['ISSUE TAX_INVOICE'] });
     expect(steps.main).toMatchObject({ appliesToDocumentId: DOC, quoteId: null, fromEntry: null, amountMinor: 29_000n });
   });
 
@@ -82,8 +82,25 @@ describe('next steps: a registered business (licensed dealer, company, nonprofit
     expect(nextStepsOf(input(doc({ docType, settlement: docType === 'CREDIT_NOTE' ? null : 'PAID', outstandingMinor: null })))).toEqual({ main: null, others: [] });
   });
 
-  it('a receipt with no tax document is not followed by a tax invoice (flow map question 1, not offered)', () => {
+  it('MUT-2167 (flow map question 1, Basel yes): a receipt no tax document stands behind: Issue tax invoice for its amount, main', () => {
+    const steps = nextStepsOf(input(doc({ docType: 'RECEIPT', settlement: 'PAID', outstandingMinor: null, withoutTaxDocumentMinor: 59_000n })));
+    expect(kinds(steps)).toEqual({ main: 'ISSUE TAX_INVOICE', others: [] });
+    expect(steps.main).toMatchObject({ appliesToDocumentId: DOC, quoteId: null, fromEntry: null, amountMinor: 59_000n, currency: ILS });
+  });
+
+  it('MUT-2168: an open transaction invoice offers a tax invoice for its open amount (other); not while a payment on it waits for its document', () => {
+    expect(kinds(nextStepsOf(input(doc({ docType: 'PAYMENT_REQUEST', outstandingMinor: 59_000n }))))).toEqual({ main: 'RECORD_PAYMENT TAX_INVOICE_RECEIPT', others: ['ISSUE TAX_INVOICE'] });
+    const waiting = nextStepsOf(input(doc({ docType: 'PAYMENT_REQUEST', outstandingMinor: 59_000n }), { due: [paidElsewhere({ kind: 'TAX_INVOICE_RECEIPT' })] }));
+    expect([waiting.main, ...waiting.others].some((s) => s?.docType === 'TAX_INVOICE')).toBe(false);
+  });
+
+  it('MUT-2168: a tax invoice billing a request\'s share offers Record payment, no credit note', () => {
+    expect(kinds(nextStepsOf(input(doc({ ownsOwed: false }))))).toEqual({ main: 'RECORD_PAYMENT RECEIPT', others: [] });
+  });
+
+  it('MUT-2167: a receipt a tax invoice documents, or that pays an invoice (no `withoutTaxDocumentMinor`), has no step', () => {
     expect(nextStepsOf(input(doc({ docType: 'RECEIPT', settlement: 'PAID', outstandingMinor: null })))).toEqual({ main: null, others: [] });
+    expect(nextStepsOf(input(doc({ docType: 'RECEIPT', settlement: 'PAID', outstandingMinor: null, withoutTaxDocumentMinor: null })))).toEqual({ main: null, others: [] });
   });
 });
 
@@ -103,7 +120,7 @@ describe('next steps: an exempt dealer issues receipts only (never a tax documen
   });
 
   it('never a tax invoice, tax invoice/receipt or credit note, whatever the document', () => {
-    const docs = [quote('OPEN'), quote('EXPIRED'), doc({ docType: 'PAYMENT_REQUEST' }), doc({ docType: 'TAX_INVOICE' }), doc({ docType: 'RECEIPT', settlement: 'PAID', outstandingMinor: null })];
+    const docs = [quote('OPEN'), quote('EXPIRED'), doc({ docType: 'PAYMENT_REQUEST' }), doc({ docType: 'TAX_INVOICE' }), doc({ docType: 'RECEIPT', settlement: 'PAID', outstandingMinor: null, withoutTaxDocumentMinor: 59_000n })];
     const due = [paidElsewhere({ kind: 'TAX_INVOICE_RECEIPT' })];
     for (const d of docs) for (const preference of ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'] as const) {
       const steps = exempt(d, { preference, due });
@@ -243,5 +260,7 @@ describe('the chain', () => {
     expect(relationOf({ docType: 'CREDIT_NOTE', parent: { id: 'x', docType: 'TAX_INVOICE_RECEIPT', via: 'ORIGINAL' } })).toBe('CREDITS');
     expect(relationOf({ docType: 'RECEIPT', parent: { id: 'x', docType: 'PAYMENT_REQUEST', via: 'ORIGINAL' } })).toBe('SETTLES_REQUEST');
     expect(relationOf({ docType: 'RECEIPT', parent: { id: 'x', docType: 'TAX_INVOICE', via: 'PAID_BY' } })).toBe('PAYS');
+    expect(relationOf({ docType: 'TAX_INVOICE', parent: { id: 'x', docType: 'RECEIPT', via: 'ORIGINAL' } })).toBe('DOCUMENTS_RECEIPT');
+    expect(relationOf({ docType: 'TAX_INVOICE', parent: { id: 'x', docType: 'PAYMENT_REQUEST', via: 'ORIGINAL' } })).toBe('INVOICES_REQUEST');
   });
 });

@@ -396,7 +396,7 @@ export const STORE_ACCESS: StoreAccess = {
   customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -721,6 +721,11 @@ export const STORE_ACCESS: StoreAccess = {
     getSetup: { read: 'issuing' },
     logoOrganizationIds: { read: 'issuing' },
     offerSendOrganizationIds: { read: 'issuing' },
+    // MUT-2143 (ADR-639): the document-type switches (read with the rules, written by the owner), the learned signals, cancellations.
+    documentTypeSwitches: { read: 'issuing' },
+    setDocumentTypeSwitches: { write: 'issuing' },
+    learnedSignals: { read: 'issuing' },
+    cancellationsOf: { read: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
@@ -1014,6 +1019,9 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },
     receiptIdsOf: { read: 'bills' },
+    // MUT-2177 (ADR-643): a paper is filed on, and taken off, a bill under the bills write.
+    fileReceipt: { write: 'bills' },
+    unfileReceipt: { write: 'bills' },
     allocationsOfBill: { read: 'bills' },
     recordPayment: { write: 'bills' },
     findPaymentByClientRequestKey: { read: 'bills' },
@@ -1425,6 +1433,7 @@ export const STORE_ACCESS: StoreAccess = {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     listFor: { read: 'expenses' },
+    scheduleReads: { read: 'expenses' },
     remove: { write: 'expenses' },
     // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
     choices: { read: 'expenses' },

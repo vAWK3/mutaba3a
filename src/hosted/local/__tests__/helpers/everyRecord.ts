@@ -241,7 +241,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   // paymentAccounts (MUT-1472): a labelled card, and an archived bank account with its bank code, added by nobody known
   await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', issuer: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
   const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
-  await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
+  await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true, statementDay: 5 }, LATER); // MUT-2088 (format 42): a chosen statement day
   // MUT-1606 (format 32): the account printed on invoices, with its full transfer details
   await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '4417', bankCode: '12', currency: 'ILS', isDefault: true, createdByUserId: user.id, transfer: { bankName: 'Bank Hapoalim', branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417' }, onDocuments: true }, AT);
   // cheques (MUT-1443, format 34): a Received paid by a post-dated cheque, with its drawer, deposited; and a bare one bounced

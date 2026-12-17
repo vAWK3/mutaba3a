@@ -48,6 +48,13 @@ export interface FlowDocument {
   outstandingMinor: bigint | null;
   /** A quote's facts; null on other types. */
   quote: { status: QuoteStatus; remainingMinor: bigint } | null;
+  /**
+   * MUT-2167 (ADR-642): a receipt with a client whose money stands on its own (it pays no invoice or Owed, its Received is
+   * posted) and that no tax invoice documents yet: its gross. Absent (or null) otherwise and on other types.
+   */
+  withoutTaxDocumentMinor?: bigint | null;
+  /** MUT-2168: false on a tax invoice that bills a request's share (no Owed of its own): no credit note step. */
+  ownsOwed?: boolean;
 }
 
 export interface NextStepsInput {
@@ -93,6 +100,8 @@ function dueStepsOf(input: NextStepsInput): { steps: FlowStep[]; receivedMinor: 
  * document) is taken off here; a tax invoice's Owed already counts it.
  */
 function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint): bigint {
+  // MUT-2167: a receipt's step is its tax invoice, for the receipt's amount, while none documents it.
+  if (doc.docType === 'RECEIPT') return doc.withoutTaxDocumentMinor ?? 0n;
   if (doc.docType === 'QUOTE') return doc.quote && QUOTE_WITH_STEPS.includes(doc.quote.status) ? doc.quote.remainingMinor : 0n;
   if (doc.docType !== 'TAX_INVOICE' && doc.docType !== 'PAYMENT_REQUEST') return 0n;
   if (doc.settlement !== 'OPEN' && doc.settlement !== 'PARTLY_PAID') return 0n;
@@ -100,11 +109,22 @@ function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint): bigint 
   return open > 0n ? open : 0n;
 }
 
+/**
+ * MUT-2168 (ADR-642): rows the issue would refuse now. A 300's tax invoice waits while a payment on it still waits for
+ * its own document (that comes first); a credit note credits only a tax invoice with an Owed of its own.
+ */
+function withheld(doc: FlowDocument, to: string, receivedElsewhereMinor: bigint): boolean {
+  if (doc.docType === 'PAYMENT_REQUEST' && to === 'TAX_INVOICE') return receivedElsewhereMinor > 0n;
+  if (doc.docType === 'TAX_INVOICE' && to === 'CREDIT_NOTE') return doc.ownsOwed === false;
+  return false;
+}
+
 /** The flow map's rows for this document, main first by the rule (or the preference), the rest in the map's order. */
-function packStepsOf(input: NextStepsInput, openMinor: bigint): NextSteps {
+function packStepsOf(input: NextStepsInput, openMinor: bigint, receivedElsewhereMinor = 0n): NextSteps {
   const { doc, rule } = input;
   if (openMinor <= 0n) return NO_NEXT_STEPS;
-  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === 'OPEN' && rule!.issues.includes(r.to) && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE'));
+  const when = doc.docType === 'RECEIPT' ? 'WITHOUT_TAX_DOCUMENT' : 'OPEN';
+  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === when && rule!.issues.includes(r.to) && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE') && !withheld(doc, r.to, receivedElsewhereMinor));
   const preferred = preferredOf(input.preference, rows.filter((r) => r.main === 'BY_PREFERENCE').map((r) => r.to));
   // MUT-1975 D-B4: an expired quote may still be issued from, but nothing is pressed on the person: no main step.
   const expired = doc.docType === 'QUOTE' && doc.quote?.status === 'EXPIRED';
@@ -126,7 +146,7 @@ function packStepsOf(input: NextStepsInput, openMinor: bigint): NextSteps {
 export function nextStepsOf(input: NextStepsInput): NextSteps {
   if (!input.rule) return NO_NEXT_STEPS;
   const due = dueStepsOf(input);
-  const pack = packStepsOf(input, openMinorOf(input.doc, due.receivedMinor));
+  const pack = packStepsOf(input, openMinorOf(input.doc, due.receivedMinor), due.receivedMinor);
   // Money already in hand comes first: its document is owed now, whatever else is left to collect.
   const ordered = [...due.steps, ...(pack.main ? [pack.main] : [])];
   return { main: ordered[0] ?? null, others: [...ordered.slice(1), ...pack.others] };
@@ -136,7 +156,8 @@ export function nextStepsOf(input: NextStepsInput): NextSteps {
 
 export const CHAIN_STATES = ['OPEN', 'PARTLY_COLLECTED', 'COLLECTED', 'CANCELLED', 'CREDITED', 'PARTLY_ISSUED', 'ISSUED', 'EXPIRED'] as const;
 export type ChainState = (typeof CHAIN_STATES)[number];
-export const CHAIN_RELATIONS = ['ROOT', 'ISSUED_FROM_QUOTE', 'PAYS', 'CREDITS', 'SETTLES_REQUEST'] as const;
+/** MUT-2167 (ADR-642): DOCUMENTS_RECEIPT, a tax invoice for a receipt's amount; MUT-2168: INVOICES_REQUEST, one for a 300's open amount. */
+export const CHAIN_RELATIONS = ['ROOT', 'ISSUED_FROM_QUOTE', 'PAYS', 'CREDITS', 'SETTLES_REQUEST', 'DOCUMENTS_RECEIPT', 'INVOICES_REQUEST'] as const;
 export type ChainRelation = (typeof CHAIN_RELATIONS)[number];
 /** The most documents a chain lists. */
 export const CHAIN_LIMIT = 50;
@@ -182,6 +203,8 @@ export function relationOf(node: Pick<ChainNode, 'docType' | 'parent'>): ChainRe
   if (!node.parent) return 'ROOT';
   if (node.parent.via === 'QUOTE') return 'ISSUED_FROM_QUOTE';
   if (node.docType === 'CREDIT_NOTE') return 'CREDITS';
+  if (node.parent.docType === 'RECEIPT') return 'DOCUMENTS_RECEIPT';
+  if (node.parent.docType === 'PAYMENT_REQUEST' && node.docType === 'TAX_INVOICE') return 'INVOICES_REQUEST';
   return node.parent.docType === 'PAYMENT_REQUEST' ? 'SETTLES_REQUEST' : 'PAYS';
 }
 

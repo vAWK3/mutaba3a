@@ -13,6 +13,7 @@ import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
 import { planConfirm, statementMonthOf, type ConfirmPlan, type LinkedReceipt } from '../bank-statements/confirm.js';
+import { loadStatementSchedule, StatementScheduleItemSchema } from '../bank-statements/schedule-load.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -306,6 +307,7 @@ const ChoiceItemSchema = z
 
 const ChoicesRequestSchema = z.object({ choices: z.array(ChoiceItemSchema).min(1).max(2000) }).strict().openapi('StatementChoicesRequest');
 
+const UploadQuerySchema = z.object({ paymentAccountId: z.string().uuid().optional() });
 const ReadIdParamSchema = z.object({ readId: z.string().uuid() });
 const ReadJobRequestSchema = z.object({ readId: z.string().uuid() }).openapi('StatementReadJobRequest');
 const ReadJobResultSchema = z
@@ -508,17 +510,40 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
 
   app.openapi(
     createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/schedule',
+      tags: ['Bank statements'],
+      summary: 'When each card’s or bank account’s statement is expected, and whether it is in (MUT-2088)',
+      description:
+        'One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median of the first upload days of their newest 6 months with a confirmed statement, once there are at least two different months (`LEARNED`), else day 1 (`DEFAULT`). ' +
+        '`state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. ' +
+        'Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: json('The schedule', z.object({ accounts: z.array(StatementScheduleItemSchema) }).openapi('StatementSchedule')), ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { organization } = sessionAuth(c);
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ accounts: await loadStatementSchedule(store, organization, c.get('now')()) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: 'post',
       path: '/v1/bank-statements/reads',
       tags: ['Bank statements'],
       summary: 'Upload a bank or card statement to be read into its transactions (MUT-791)',
       description:
         'The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. ' +
-        'The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). ' +
+        'The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). ' +
+        'Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. ' +
         'Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,
-      request: { body: FILE_BODY },
+      request: { body: FILE_BODY, query: UploadQuerySchema },
       responses: {
         200: json('The same file was already being read, or read', StatementReadSchema),
         202: json('Reading', StatementReadSchema),
@@ -537,6 +562,12 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       if (bytes.length > MAX_ATTACHMENT_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 'The file is too large');
       const mimeType = invoiceFileType(bytes);
       if (!mimeType) throw new ApiError('VALIDATION_FAILED', 'A statement is a PDF, a JPEG or a PNG', { field: 'body', reason: 'STATEMENT_FILE_TYPE' });
+      const pressedAccountId = c.req.valid('query').paymentAccountId ?? null;
+      if (pressedAccountId) {
+        const pressed = await store.paymentAccounts.getById(organization.id, pressedAccountId);
+        if (!pressed) throw new ApiError('VALIDATION_FAILED', 'No such card or bank account on this profile', { field: 'paymentAccountId', reason: 'PAYMENT_ACCOUNT_NOT_FOUND' });
+        if (pressed.archivedAt !== null) throw new ApiError('VALIDATION_FAILED', 'That card or bank account was removed', { field: 'paymentAccountId', reason: 'ACCOUNT_ARCHIVED' });
+      }
       const fileSha256 = createHash('sha256').update(bytes).digest('hex');
       const stamp = await requestUsage(store, c, organization)();
       const cap = await assertScanRoom(c, stamp, now);
@@ -545,7 +576,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const key = statementStorageKey(organization.id, id);
       await files.write(key, bytes, mimeType);
       const created = await store.bankStatementReads
-        .create({ id, organizationId: organization.id, uploadedByUserId: user.id, storageKey: key, fileSha256, mimeType, sizeBytes: bytes.length, expiresAt: new Date(now.getTime() + STATEMENT_RETENTION_MS), at: now })
+        .create({ id, organizationId: organization.id, uploadedByUserId: user.id, storageKey: key, fileSha256, mimeType, sizeBytes: bytes.length, expiresAt: new Date(now.getTime() + STATEMENT_RETENTION_MS), at: now, paymentAccountId: pressedAccountId })
         .catch(async (error: unknown) => {
           await files.remove(key).catch(() => undefined);
           throw error;

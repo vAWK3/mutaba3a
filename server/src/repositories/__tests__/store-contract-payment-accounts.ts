@@ -144,6 +144,27 @@ export function describeLedgerStorePaymentAccountContract(name: string, makeStor
       expect(cleared).toMatchObject({ kind: 'updated', record: { paymentAccountId: null } });
     });
 
+    it('MUT-2180: a statement read is created with the account it was pressed on (or none); the same file again changes nothing', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const card = await store.paymentAccounts.create(input(p.organizationId, { tail: '7788' }), at(1));
+      const upload = (sha: string, paymentAccountId?: string | null) => {
+        const id = crypto.randomUUID();
+        return store.bankStatementReads.create({ id, organizationId: p.organizationId, uploadedByUserId: null as unknown as string, storageKey: `k/${id}`, fileSha256: sha.padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: new Date(Date.UTC(2027, 2, 1)), at: at(2), ...(paymentAccountId === undefined ? {} : { paymentAccountId }) });
+      };
+      const sha = `p${unique()}`;
+      const pressed = await upload(sha, card.id);
+      expect(pressed).toMatchObject({ kind: 'created', record: { status: 'PENDING', paymentAccountId: card.id } });
+      const plain = await upload(`q${unique()}`);
+      if (plain.kind !== 'created') throw new Error('not created');
+      expect(plain.record.paymentAccountId ?? null).toBeNull();
+      if (pressed.kind !== 'created') throw new Error('not created');
+      const stored = await store.bankStatementReads.get(p.organizationId, pressed.record.id);
+      expect(stored?.paymentAccountId).toBe(card.id);
+      const again = await upload(sha, null);
+      expect(again).toMatchObject({ kind: 'exists', record: { id: pressed.record.id, paymentAccountId: card.id } });
+    });
+
     // ---- MUT-1606 (ADR-488): the printed account and its full transfer details --------------------------------
     const full = { bankName: null, branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417' };
 
@@ -180,6 +201,65 @@ export function describeLedgerStorePaymentAccountContract(name: string, makeStor
       await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'CARD', tail: '4417', transfer: { bankName: 'Isracard' } }), at(2))).rejects.toThrow();
       await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '1111', bankCode: '12', transfer: full, onDocuments: true }), at(3))).rejects.toThrow();
       expect(await store.paymentAccounts.list(p.organizationId, { includeArchived: true })).toEqual([]);
+    });
+
+    it('MUT-2088: a chosen statement day round-trips, null goes back to learning, and 0 or 29 is refused', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const card = await store.paymentAccounts.create(input(p.organizationId), at(1));
+      expect(card.statementDay ?? null).toBeNull();
+      const chosen = await store.paymentAccounts.update(p.organizationId, card.id, card.version, { statementDay: 28 }, at(2));
+      if (chosen.kind !== 'updated') throw new Error('unreachable');
+      expect(chosen.record).toMatchObject({ statementDay: 28, version: 2 });
+      expect((await store.paymentAccounts.getById(p.organizationId, card.id))?.statementDay).toBe(28);
+      const cleared = await store.paymentAccounts.update(p.organizationId, card.id, 2, { statementDay: null }, at(3));
+      if (cleared.kind !== 'updated') throw new Error('unreachable');
+      expect(cleared.record.statementDay).toBeNull();
+      for (const bad of [0, 29]) await expect(store.paymentAccounts.update(p.organizationId, card.id, 3, { statementDay: bad }, at(4))).rejects.toThrow();
+      expect((await store.paymentAccounts.getById(p.organizationId, card.id))?.version).toBe(3);
+    });
+
+    it('MUT-2088: scheduleReads gives the profile’s DONE, REVIEW and CONFIRMED reads that name an account, newest first, without their rows', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const other = await profile(store);
+      const card = await store.paymentAccounts.create(input(p.organizationId), at(1));
+      const theirs = await store.paymentAccounts.create(input(other.organizationId), at(1));
+      const reading = { kind: 'bank', accountTail: null, statementDate: null, currency: 'ILS', transactions: [], unreadable: [], undecided: [], checks: [] } as never;
+      const make = async (organizationId: string, minute: number, finish: 'DONE' | 'FAILED' | 'PENDING', accountId: string | null) => {
+        const id = crypto.randomUUID();
+        const created = await store.bankStatementReads.create({ id, organizationId, uploadedByUserId: null as unknown as string, storageKey: `k/${id}`, fileSha256: unique().padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: new Date(Date.UTC(2027, 2, 1)), at: at(minute) });
+        if (created.kind !== 'created') throw new Error('not created');
+        if (finish === 'DONE') await store.bankStatementReads.finish(id, created.record.version, { status: 'DONE', result: reading, pagesDone: 1, pagesTotal: 1 }, at(minute));
+        if (finish === 'FAILED') await store.bankStatementReads.finish(id, created.record.version, { status: 'FAILED', failReason: 'UNREADABLE' }, at(minute));
+        if (accountId) await store.bankStatementReads.setPaymentAccount(organizationId, id, accountId, at(minute));
+        return id;
+      };
+      const older = await make(p.organizationId, 10, 'DONE', card.id);
+      const newer = await make(p.organizationId, 20, 'DONE', card.id);
+      await make(p.organizationId, 30, 'FAILED', card.id);
+      await make(p.organizationId, 31, 'PENDING', card.id);
+      await make(p.organizationId, 32, 'DONE', null);
+      await make(other.organizationId, 33, 'DONE', theirs.id);
+      const rows = await store.bankStatementReads.scheduleReads(p.organizationId);
+      expect(rows.map((r) => r.id)).toEqual([newer, older]);
+      expect(rows[0]).toEqual({ id: newer, paymentAccountId: card.id, status: 'DONE', createdAt: at(20), periodTo: null });
+      expect(Object.keys(rows[0]!).sort()).toEqual(['createdAt', 'id', 'paymentAccountId', 'periodTo', 'status']);
+    });
+
+    it('customers.listRecent (MUT-2163): the newest ACTIVE customers of the profile, newest first, capped', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const other = await profile(store);
+      const mk = (organizationId: string, name: string, minute: number) => store.customers.create({ organizationId, name, email: null, phone: null, notes: null, taxId: null }, at(minute));
+      const c1 = await mk(p.organizationId, 'One', 1);
+      const c2 = await mk(p.organizationId, 'Two', 2);
+      const gone = await mk(p.organizationId, 'Gone', 3);
+      const c4 = await mk(p.organizationId, 'Four', 4);
+      await mk(other.organizationId, 'Elsewhere', 5);
+      await store.customers.archive(p.organizationId, gone.id, at(6));
+      expect((await store.customers.listRecent(p.organizationId, 10)).map((c) => c.id)).toEqual([c4.id, c2.id, c1.id]);
+      expect((await store.customers.listRecent(p.organizationId, 2)).map((c) => c.id)).toEqual([c4.id, c2.id]);
     });
   });
 }

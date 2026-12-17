@@ -94,6 +94,17 @@ describe('MUT-662: payment request ledger rows', () => {
   });
 });
 
+describe('MUT-2167: a tax invoice for a receipt posts nothing', () => {
+  const composed = { lines: [], subtotalMinor: 50_000n, discountMinor: 0n, netMinor: 50_000n, vatRateBasisPoints: 1800, vatMinor: 9_000n, grossMinor: 59_000n, pricesIncludeVat: true };
+  const invoice = { docType: 'TAX_INVOICE', customerId: 'c1', currency: 'ILS', composed, titlePrefix: 'חשבונית מס', documentDate: '2026-11-05', dueDate: null, payment: null, appliesToDocumentId: 'rc1', fromEntry: null } as unknown as IssueDocumentInput;
+
+  it('no Owed (the receipt\'s Received is the income), no Received, no credit; no Owed number is taken', () => {
+    expect(ledgerPlan(invoice, 9)).toEqual({ receivable: null, payments: [], credit: null });
+    expect(postsNewOwed(invoice)).toBe(false);
+    expect(postsNewOwed({ ...invoice, appliesToDocumentId: null })).toBe(true);
+  });
+});
+
 describe('MUT-1975: a quote posts nothing', () => {
   const composed = { lines: [], subtotalMinor: 340_000n, discountMinor: 0n, netMinor: 340_000n, vatRateBasisPoints: 1800, vatMinor: 61_200n, grossMinor: 401_200n, pricesIncludeVat: false };
   const quote = { docType: 'QUOTE', customerId: 'c1', currency: 'ILS', composed, titlePrefix: 'הצעת מחיר', documentDate: '2026-12-14', dueDate: null, payment: null, appliesToDocumentId: null, fromEntry: null } as unknown as IssueDocumentInput;
@@ -101,5 +112,11 @@ describe('MUT-1975: a quote posts nothing', () => {
   it('no Owed, no Received, no credit', () => {
     expect(ledgerPlan(quote, 7)).toEqual({ receivable: null, payments: [], credit: null });
     expect(postsNewOwed(quote)).toBe(false);
+  });
+
+  it('MUT-2143: nor does a delivery note, priced or not', () => {
+    const note = { ...quote, docType: 'DELIVERY_NOTE', titlePrefix: 'תעודת משלוח' } as unknown as IssueDocumentInput;
+    expect(ledgerPlan(note, 3)).toEqual({ receivable: null, payments: [], credit: null });
+    expect(postsNewOwed(note)).toBe(false);
   });
 });

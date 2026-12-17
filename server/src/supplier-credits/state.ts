@@ -1,4 +1,5 @@
 import { billOutstanding } from '../bills/state.js';
+import { sameParty } from '../matching/document-match.js';
 import type { BillRecord, ExpenseRecord, SupplierCreditRecord, SupplierCreditRefusal } from '../repositories/ports.js';
 
 /**
@@ -29,11 +30,8 @@ export function expenseLeft(expense: Pick<ExpenseRecord, 'amountMinor'>, credite
   return expense.amountMinor - creditedMinor;
 }
 
-/** Vendor names compared as a person would: trimmed, case-folded, inner spaces collapsed. */
-export function sameVendorName(a: string | null | undefined, b: string | null | undefined): boolean {
-  const fold = (v: string | null | undefined) => (v ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-  return fold(a) !== '' && fold(a) === fold(b);
-}
+/** Vendor names compared as a person would (the shared matcher's `sameParty`, MUT-2175). */
+export const sameVendorName = sameParty;
 
 export type ApplicationTarget = { kind: 'bill'; bill: BillRecord | null } | { kind: 'expense'; expense: ExpenseRecord | null; creditedMinor: bigint };
 

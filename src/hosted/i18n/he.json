@@ -5641,8 +5641,13 @@
       "waiting": {
         "title": "ממתין לטיפול"
       },
-      "seeAll": "הצגת הכול",
+      "seeAll": "הצגת הכל",
       "showAll": "הצגת הכל",
+      "needs": { "title": "לטיפולך" },
+      "issue": { "why": "הצעת מחיר, חשבונית או קבלה ללקוח" },
+      "recent": { "documents": "מסמכים אחרונים", "customers": "לקוחות אחרונים", "fromSupplier": "מספק" },
+      "failed": "לא ניתן לטעון",
+      "retry": "נסו שוב",
       "toReview": {
         "title": "לבדיקה",
         "seeAll": "הצגת כל המסמכים לבדיקה",

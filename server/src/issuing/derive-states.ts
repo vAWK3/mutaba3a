@@ -1,8 +1,10 @@
-import type { FromQuoteView, IssuedDocumentRecord, LedgerStore, QuoteConversionView } from '../repositories/ports.js';
+import { owedOf } from './receipt-invoice.js';
+import type { FromQuoteView, IssuedDocumentCancellationRecord, IssuedDocumentRecord, LedgerStore, QuoteConversionView } from '../repositories/ports.js';
 import { deliveryOf, sendCountOf, type Delivery } from './delivery.js';
 import type { PaymentRequestFacts } from './payment-request.js';
 import { quoteFacts, type QuoteFacts } from './quote.js';
 import { stateOf, type DocumentState } from './settlement.js';
+import { isNoMoneyDocType } from './types.js';
 
 export interface DerivedState {
   document: IssuedDocumentRecord;
@@ -11,6 +13,8 @@ export interface DerivedState {
   quote: QuoteFacts<QuoteConversionView> | null;
   /** MUT-1975: the quote a document was converted from, and its share; null otherwise. */
   fromQuote: FromQuoteView | null;
+  /** MUT-2143: a delivery note's cancellation; null while it stands and on every other type. */
+  cancellation: IssuedDocumentCancellationRecord | null;
   state: DocumentState;
   delivery: Delivery;
   /** MUT-1641: SEND copies that did not fail or bounce. */
@@ -37,17 +41,19 @@ async function creditNotesOf(store: Pick<LedgerStore, 'issuing'>, organizationId
  */
 export async function deriveStates(store: Pick<LedgerStore, 'issuing' | 'receivables'>, organizationId: string, docs: readonly IssuedDocumentRecord[], today: string, customerId?: string): Promise<DerivedState[]> {
   if (docs.length === 0) return [];
-  const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && d.receivableId ? [d.receivableId] : []));
+  // MUT-2168: a 305 that bills a request's share reads the request's Owed.
+  const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && owedOf(d) ? [owedOf(d)!] : []));
   const hasInvoices = docs.some((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT');
   const customers = new Set(docs.map((d) => d.customerId));
   const noteScope = customerId ?? (customers.size === 1 ? ([...customers][0] ?? undefined) : undefined);
-  const [owed, creditNotes, facts, copies, quotes, fromQuotes] = await Promise.all([
+  const [owed, creditNotes, facts, copies, quotes, fromQuotes, cancellations] = await Promise.all([
     owedIds.length ? store.receivables.getByIds(organizationId, owedIds) : [],
     hasInvoices ? creditNotesOf(store, organizationId, noteScope) : [],
     store.issuing.paymentRequestFacts(organizationId, docs.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id)),
     store.issuing.copiesOf(organizationId, docs.map((d) => d.id)),
     store.issuing.quoteRows(organizationId, docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id)),
-    store.issuing.fromQuoteOf(organizationId, docs.filter((d) => d.docType !== 'QUOTE' && d.docType !== 'CREDIT_NOTE').map((d) => d.id)),
+    store.issuing.fromQuoteOf(organizationId, docs.filter((d) => !isNoMoneyDocType(d.docType) && d.docType !== 'CREDIT_NOTE').map((d) => d.id)),
+    store.issuing.cancellationsOf(organizationId, docs.filter((d) => d.docType === 'DELIVERY_NOTE').map((d) => d.id)),
   ]);
   const owedById = new Map(owed.map((r) => [r.id, r]));
   return docs.map((d) => {
@@ -58,8 +64,9 @@ export async function deriveStates(store: Pick<LedgerStore, 'issuing' | 'receiva
       document: d,
       request,
       fromQuote: fromQuotes.get(d.id) ?? null,
+      cancellation: cancellations.get(d.id) ?? null,
       quote: rows ? quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, rows.conversions, rows.cancellation, today) : null,
-      state: stateOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request, today),
+      state: stateOf(d, owedOf(d) ? (owedById.get(owedOf(d)!) ?? null) : null, creditNotes, request, today),
       delivery: deliveryOf(own),
       sendCount: sendCountOf(own),
     };

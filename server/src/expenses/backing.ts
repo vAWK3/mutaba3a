@@ -8,9 +8,9 @@ import type { ReceiptDocumentKind } from '../repositories/ports.js';
  *
  * Two rules, each defined once here:
  *  - **Proof of payment** is Needs receipt's rule (MUT-1421; `NO_PROOF_RECEIPT` in prisma.ts and the memory store read
- *    `NON_PROOF_KINDS`): any READY live receipt proves the payment unless it is a BILL (חשבונית עסקה), a CREDIT_NOTE or,
+ *    `NON_PROOF_KINDS`): any READY live receipt proves the payment unless it is a BILL (חשבונית עסקה), a CREDIT_NOTE, a DELIVERY_NOTE, an ORDER, OTHER (MUT-2177: papers carry no money; an unread kind still proves it) or,
  *    while `TAX_INVOICE_PROVES_PAYMENT` is false, a TAX_INVOICE alone (VAT law: a tax invoice bills, it does not say the
- *    money was paid; Books check R12 already reads it so). An unread kind or OTHER still proves it, as Needs receipt has
+ *    money was paid; Books check R12 already reads it so). An unread kind still proves it, as Needs receipt has
  *    always counted it; Books check doesn't (tech debt MUT-2040, ADR-620).
  *  - **Deductible VAT** (input VAT the business may claim) needs a tax invoice: a READY live receipt of kind TAX_INVOICE
  *    or TAX_INVOICE_RECEIPT. Nothing else, an unread kind included, makes VAT deductible. Which VAT is claimed stays the
@@ -22,7 +22,7 @@ import type { ReceiptDocumentKind } from '../repositories/ports.js';
  * review suggestion together.
  */
 export const TAX_INVOICE_PROVES_PAYMENT = false;
-export const NON_PROOF_KINDS: readonly ReceiptDocumentKind[] = ['BILL', 'CREDIT_NOTE', ...(TAX_INVOICE_PROVES_PAYMENT ? [] : (['TAX_INVOICE'] as const))];
+export const NON_PROOF_KINDS: readonly ReceiptDocumentKind[] = ['BILL', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER', ...(TAX_INVOICE_PROVES_PAYMENT ? [] : (['TAX_INVOICE'] as const))];
 export const TAX_INVOICE_KINDS = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT'] as const satisfies readonly ReceiptDocumentKind[];
 
 export const EXPENSE_AWAITING = ['NEEDS_RECEIPT', 'WITHOUT_RECEIPT'] as const;

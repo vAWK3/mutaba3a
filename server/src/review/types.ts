@@ -54,7 +54,7 @@ export interface ReviewItem {
   arrivedAt: string;
   opens: ReviewOpens;
   /** MUT-1421: what the reader or the person said the document is (a receipt only); null = not read: the row shows no kind chip. */
-  documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'OTHER' | null;
+  documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'DELIVERY_NOTE' | 'ORDER' | 'OTHER' | null;
   /** MUT-1826: a credit note applied in part and waiting in To review: what is left on its credit (minor units, ADR-004). Absent for every other row. */
   creditLeft?: { amountMinor: string; currency: string } | null;
   /** The record's own version, for If-Match on route and confirm. */

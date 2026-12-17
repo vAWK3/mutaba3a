@@ -41,6 +41,13 @@ const BILL = boundary(
 const TAX_INVOICE = boundary(alt('חשבונית מס', 'فاتورة ضريبية', 'فاتورة ضريبة', 'tax invoice'));
 const RECEIPT = boundary(alt('קבלה', 'ايصال', 'إيصال', 'receipt'));
 
+/**
+ * MUT-2177: a delivery note («תעודת משלוח», «תעודת מסירה», «سند تسليم», «شهادة إرسال», "delivery note") and an order («הזמנת רכש», «הזמנה מספר»,
+ * «طلبية», «أمر شراء», "purchase order"): papers that carry no money. Titles only. A bare «הזמנה» ("בגין הזמנה 7731" on a tax invoice) and a bare "PO" ("P.O. Box") are not words here.
+ */
+const DELIVERY_NOTE = boundary(alt('תעודת משלוח', 'תעודת מסירה', 'سند تسليم', 'سند التسليم', 'شهادة إرسال', 'شهادة ارسال', 'delivery note', 'delivery slip'));
+const ORDER = boundary(alt('הזמנת רכש', 'הזמנת עבודה', 'הזמנה מספר', 'הזמנה מס', 'طلبية', 'أمر شراء', 'امر شراء', 'purchase order', 'order confirmation'));
+
 const MASKED_CARD = /(?:[*xX•·]{2,}\s?\d{4}|\d{4}\s?[*xX•·]{2,}|\*{4,})/u;
 const APPROVAL = boundary(alt('אישור', 'מספר אישור', 'אושר', 'approval', 'approved', 'auth code', 'اعتماد', 'موافقة'));
 
@@ -59,6 +66,8 @@ function kindsOf(text: string): ReceiptDocumentKind[] {
   if (TAX_INVOICE.test(text)) found.push('TAX_INVOICE');
   // «קבלה» inside a tax invoice's «חשבונית מס» row is part of the title above; a row naming both is handled there.
   if (RECEIPT.test(text)) found.push('RECEIPT');
+  if (DELIVERY_NOTE.test(text)) found.push('DELIVERY_NOTE');
+  if (ORDER.test(text)) found.push('ORDER');
   return found;
 }
 
