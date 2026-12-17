@@ -58,6 +58,7 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { PageHeader } from './shared';
 import { useWriteOffOn } from '../../data/writeOffQueries';
+import { visibleProfiles } from '../../data/visibleProfiles';
 
 /**
  * Reports (MUT-175): what came in, where it went, who paid, and what the
@@ -129,7 +130,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const { writable } = useWriteGate();
   const today = todayInZone(profile.timezone);
   const ownProfile = useMemo(() => [profile], [profile]);
-  const others = useMemo(() => me.profiles.filter((p) => p.id !== profile.id && canReadReports(p)), [me.profiles, profile.id]);
+  const others = useMemo(() => visibleProfiles(me, me.profiles).filter((p) => p.id !== profile.id && canReadReports(p)), [me, profile.id]);
   const all = search.scope === 'all' && others.length > 0;
   const inView = useMemo(() => (all ? [profile, ...others] : ownProfile), [all, profile, others, ownProfile]);
 

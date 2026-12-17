@@ -367,7 +367,207 @@
     },
     "section": "Brand and places",
     "personal": "shared",
-    "note": "Waiting words stay only for someone else's answer (pending)."
+    "note": "Waiting words stay only for someone else's answer (pending). On Home the groups are named by what they hold (review-expenses, review-income, review-unknown, review-statements); a bare To review is the whole inbox, or a status chip on an item already named (MUT-2092)."
+  },
+  {
+    "id": "this-month",
+    "en": "This month",
+    "ar": "هذا الشهر",
+    "he": "החודש הזה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "The business Home figures block (ADR-639). Hidden by default."
+  },
+  {
+    "id": "show",
+    "en": "Show",
+    "ar": "إظهار",
+    "he": "הצגה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Reveals the hidden month figures. Not Show all, which opens a list."
+  },
+  {
+    "id": "hide",
+    "en": "Hide",
+    "ar": "إخفاء",
+    "he": "הסתרה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Hides the month figures again."
+  },
+  {
+    "id": "statement-day",
+    "en": "Statement day of the month",
+    "ar": "يوم كشف الحساب في الشهر",
+    "he": "יום דף החשבון בחודש",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "The day a card or bank account usually has its statement (1 to 28), chosen or automatic. Never «يوم الكشف»."
+  },
+  {
+    "id": "recent-documents",
+    "en": "Recent documents",
+    "ar": "آخر المستندات",
+    "he": "מסמכים אחרונים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Business Home list. «آخر» is the construct form of the same word as recent (الأخيرة)."
+  },
+  {
+    "id": "recent-customers",
+    "en": "Recent customers",
+    "ar": "آخر الزبائن",
+    "he": "לקוחות אחרונים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "Business Home list. A customer of the business is زبون."
+  },
+  {
+    "id": "review-expenses",
+    "en": "Expenses to review",
+    "ar": "مصاريف للمراجعة",
+    "he": "הוצאות לבדיקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "A To review group (expense scans). Never a bare To review on Home."
+  },
+  {
+    "id": "review-income",
+    "en": "Income to review",
+    "ar": "دخل للمراجعة",
+    "he": "הכנסות לבדיקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "A To review group (income documents)."
+  },
+  {
+    "id": "review-unknown",
+    "en": "Income or expense?",
+    "ar": "دخل أم مصروف؟",
+    "he": "הכנסה או הוצאה?",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "A To review group: the direction is not known yet."
+  },
+  {
+    "id": "review-statements",
+    "en": "Statements to review",
+    "ar": "كشوف الحساب للمراجعة",
+    "he": "דפי חשבון לבדיקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Brand and places",
+    "note": "A To review group (statement rows). Plural of كشف حساب is كشوف الحساب."
   },
   {
     "id": "in-out",

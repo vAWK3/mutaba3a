@@ -434,7 +434,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
    */
   async function targetsOf(c: Context<AppEnv>): Promise<{ targets: Organization[]; writableIds: string[] }> {
     const { organization, user } = sessionAuth(c);
-    const writable = await writableExpenseProfiles(store, user.id);
+    const writable = await writableExpenseProfiles(store, user);
     return { targets: [organization, ...writable.filter((o) => o.id !== organization.id)], writableIds: writable.map((o) => o.id) };
   }
 
