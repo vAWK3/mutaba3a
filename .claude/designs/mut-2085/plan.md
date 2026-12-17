@@ -107,13 +107,20 @@ Pure merge (ties, same customer in all three, archived); `listRecent` store cont
 
 What holds under every alternative. Layout, order and motion are filled in after the pick.
 
+### Issuing on Home follows MUT-2140's layout A (Basel, 2026-12-17)
+Source: `plan/mut-2132`, `.claude/designs/mut-2132/ux.md`.
+- A business that issues here: one filled button, Issue document, through `useIssueStart` (`from: home`). Record without document is a text button beside it and replaces Add income. Receipts and statements are secondary weight.
+- Issues elsewhere, or no right to issue: Add income. Personal profiles: no Issue document.
+- Type chips, the suggestion and the next step stay in the drawer and on the document page, never on Home.
+- Until MUT-2141 is merged, Issue document opens `?issueDocument`.
+
 ### Shared portal pieces (built by the first ticket that needs them)
 - `src/hosted/api/client.ts` `getProfileHome`, hook `src/hosted/data/profileHomeQueries.ts` `useProfileHome(profileId)`: business and firm profiles with `business_home`, never for a submitter or signed out. Each section reads its own `status`.
 - `useStatementSchedule(profileId)`: business profiles read it from `useProfileHome`; personal ones from `GET /v1/bank-statements/schedule` (404 or 403 = off). Invalidate both after an upload, Confirm, Undo, delete or a change to an account.
 - Home strings that break the glossary today ("Clients overdue", "See all") are fixed by MUT-2145.
 
 ### MUT-2090 · Portal Add lane. M, sonnet
-Splits `AddLane` (`HomeTodo.tsx:72`) into `pages/home/add/{ReceiptsAction,StatementsAction,IncomeAction}.tsx`. Keeps `ReceiptDropZone`, the scan-limit notice and Add income. Statement row: opens the upload for that account, or the read waiting to be confirmed. The day is chosen in the account's existing drawer (`PATCH statementDay`), reached from the row. Business profiles get Issue document through `useIssueStart` once MUT-2141 is merged, else `?issueDocument`. Personal profiles get the same lane without it. Events: `home_add_action {action, due}`, `statement_day_set {source}`. QA: `portal.home.statements-due` new; `waiting` and `upload` updated.
+Splits `AddLane` (`HomeTodo.tsx:72`) into `pages/home/add/{ReceiptsAction,StatementsAction,IncomeAction}.tsx`. Keeps `ReceiptDropZone` and the scan-limit notice. Income: as the layout A section above. Statement row: opens the upload for that account, or the read waiting to be confirmed. The day is chosen in the account's existing drawer (`PATCH statementDay`), reached from the row. Business profiles get Issue document through `useIssueStart` once MUT-2141 is merged, else `?issueDocument`. Personal profiles get the same lane without it. Events: `home_add_action {action, due}`, `statement_day_set {source}`. QA: `portal.home.statements-due` new; `waiting` and `upload` updated.
 
 ### MUT-2135 · Portal To review says what it is. S, sonnet
 `ReviewGroup.tsx` becomes up to four groups (expenses, income, statements, income or expense?) from `useReviewCounts`; statements = `total − IN − OUT − unknown`. Newest few items per group with the row's first missing chip (`review.chip.*`). `/review` accepts `?view=unknown` and `?view=statements` (`router.tsx:458`, `data/filters.ts`). Server: `GET /v1/review` already filters `direction=UNKNOWN` and `kind`. Independent of MUT-2145, can ship first. Event `home_review_group_opened {group}`. QA: `portal.home.review-groups` new.

@@ -18,7 +18,7 @@ Owners, co-owners and staff of a **business profile** on the portal, desktop fir
 ## Basel's decisions in force
 - D1 one purpose line per action, no how-it-works text; the cadence line is data. D2 cadence per card or bank account. D3 expected day 1 until learned from 2 confirmed statements (median day of the person's own uploads, no analytics); a chosen day wins. Receipts and income carry no cadence. **A late statement is the only status mark in the lane.** (2026-12-16)
 - Figures on a business Home sit behind a reveal: hidden by default, motion so it feels like a moment, never always on, and one line says it is for privacy (2026-12-17).
-- Issue document leads on a business that issues here; recording without a document is secondary (MUT-2141). Words: Issue from quote; חשבונית עסקה.
+- Issue document leads on a business that issues here; recording without a document is a text button beside it (MUT-2140 layout A, picked 2026-12-17; built by MUT-2141). Words: Issue from quote; חשבונית עסקה.
 - MUT-2147 (features and add-ons) is Later: the wireframe only shows where it would go.
 
 ## Success (PostHog 304889; today Home sends nothing, so this is the first baseline)
