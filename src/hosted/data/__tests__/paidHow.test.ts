@@ -41,4 +41,13 @@ describe('the due date of Not paid yet', () => {
     expect(effectiveDueOn('', '2026-12-08', 30)).toBe('2027-01-07');
     expect(effectiveDueOn('2026-12-20', '2026-12-08', 30)).toBe('2026-12-20');
   });
+
+  it('is empty, never a throw, while the expense date is cleared or half typed (MUTABA3A-WEB-D)', async () => {
+    const { effectiveDueOn } = await import('../paidHow');
+    expect(effectiveDueOn('', '', 30)).toBe('');
+    expect(effectiveDueOn('', '2026-12', 30)).toBe('');
+    expect(effectiveDueOn('', '2026-13-45', 30)).toBe('');
+    expect(effectiveDueOn('', '2026-12-08', Number.NaN)).toBe('');
+    expect(effectiveDueOn('2026-12-20', '', 30)).toBe('2026-12-20');
+  });
 });

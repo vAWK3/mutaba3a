@@ -60,6 +60,12 @@ function utc(isoDate: string): number {
   return Date.UTC(y!, m! - 1, d!);
 }
 
+/** A real calendar date written YYYY-MM-DD ('2026-02-30', '2026-12' and '' are not). */
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return new Date(utc(value)).toISOString().slice(0, 10) === value;
+}
+
 /** A calendar date `days` later (or earlier), YYYY-MM-DD. */
 export function addDays(isoDate: string, days: number): string {
   return new Date(utc(isoDate) + days * DAY_MS).toISOString().slice(0, 10);

@@ -1,3 +1,8 @@
+## 2026-12-17 - Fix (portal): Not paid yet due date no longer throws while the expense date is cleared (Sentry MUTABA3A-WEB-D)
+- Why: clearing or half-typing the expense date on the receipt form made `effectiveDueOn` call `addDays` with an invalid date, a `RangeError: Invalid Date` on render (1 user, portal 0.31.0, 2026-12-12).
+- Changed: `effectiveDueOn` returns an empty due date unless the expense date is a real YYYY-MM-DD and the term is finite; new `isIsoDate` in `billRules.ts`.
+- Files: `src/hosted/data/billRules.ts`, `src/hosted/data/paidHow.ts`, `src/hosted/data/__tests__/paidHow.test.ts`.
+- Tests: `paidHow.test.ts` (cleared, partial, impossible date, NaN term). No schema or flag change; no QA flow re-run (the form's logic is otherwise unchanged).
 ## 2026-12-17 - MUT-1164 (server): the accountant's card map per business profile (epic MUT-1162, accounting-software export)
 - Why: every line of an accounting-software import names the accountant's own cards; kept once per profile they stop the monthly re-mapping. Behind `ACCOUNTING_EXPORT` (default off).
 - Server (API 1.460.0-mut1164): `GET|PUT /v1/profiles/{profileId}/accounting-export/card-map` and `GET .../missing?from&to&format`. Owner, co-owner and an ACTIVE accountant read and write; a submitter, an ended grant and an API key are 403, a personal profile 404. PUT takes any subset of cards, `templateOverride` and `movementTypes`; If-Match on `version` (stale = 412 `PRECONDITION_FAILED`, new code); codes trimmed, at most 15 characters. Audit `accounting_export.card_map_changed` carries keys and setting names, never codes.
