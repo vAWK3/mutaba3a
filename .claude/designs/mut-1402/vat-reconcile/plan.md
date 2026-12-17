@@ -149,3 +149,26 @@ Each ticket's "Plan (epic-ops planner)" comment holds the full plan; summaries:
 ### MUT-1796 / MUT-1797 / MUT-2117 / MUT-2118
 Planned to the layer below the UI here; each waits for its pick. After the pick the ux-architect refines, the
 moments-designer decides on stills/motion/haptics, and these move to Planned.
+
+## After Basel's picks (2026-12-17 08:55): Q1 = A, Q2 = A, D1 = A, D2 = all defaults
+
+- Refined A is in `ux.md` (§2 Q1, §3 Q2, §4 apple-design pass, §5 eight refinements sent back once as inbox
+  decision mut-1796-1217084112, §6 copy deck, §7 events, §8 QA ids). Wireframes v2 at the same link.
+- MUT-1795 gains the Later preference (`/v1/expenses/vat-at-risk/later`, `VATLINE:p:<periodKey>` in
+  BooksCheckDismissal) and the "return next due" period rule; relayed to its builder.
+- **Moments pass:** nothing for Claude Design (README in `state/claude-design/MUT-1402-vat-reconcile/`). Motion in
+  code: portal `UI_SPRING` (`src/lib/motion/presets.ts`) for the figure morph and line height, 150 ms fades,
+  `captureRowExit`; reuse `CountUp`'s morph from `components/reports/HeroFigures.tsx` with no count-up on first paint
+  (`countOnMount={false}` or lift to `src/hosted/format/`); new keyframe `hp-field-fixed` (mint → transparent, 600 ms,
+  ease-out; static mint under reduced motion). Phone `MMotion.settleSpring` / `settleDuration` (350 ms),
+  `MotionAwareSize`, `MMotion.reduceMotionFade`; haptics: existing Attach `lightImpact` only (1797), `lightImpact` on
+  a confirmed fix (2118, as `books_check/finding_sheet.dart`). Sound: none. ux.md §2's "150 ms" roll is superseded by
+  these springs.
+- Icons: portal `UploadIcon`, `EmailInIcon`, `ShareIcon`, `BooksCheckIcon` (line + tile mark), `StatementIcon`
+  (R18–R21) and `ChequeIcon` (R13) only if the Books check row uses per-rule icons, `ReceiptIcon` for R17 likewise;
+  phone `MScanIcon`, `MUploadIcon`, `MEmailInIcon`, `MShareIcon`, `MBooksCheckIcon`, `MStatementIcon`, `MChequeIcon`,
+  `MReceiptIcon`.
+- **Books check rows vs MUT-2091/2094:** new rule rows (R17 in 1796, R13/R18–R21 in 2117, phone in 1797/2118) use
+  the Books check row that exists when they are built: MUT-2091's (portal) / MUT-2094's (phone) if merged, otherwise
+  today's (`pages/check/BooksCheckParts.tsx` / `books_check/finding_sheet.dart`). 2091/2094 restyle every rule row,
+  new ones included. So 2117 and 2118 no longer wait on those picks; only the order 1804 → 2117 → 2118 holds.
