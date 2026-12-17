@@ -1,5 +1,5 @@
 {
-  "version": "2.176.0",
+  "version": "2.177.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -170,7 +170,7 @@
       }
     },
     "supplier_credit_suggested": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1809 (epic MUT-1402, contract 2.125.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
       "properties": {
         "match": {
@@ -183,7 +183,7 @@
       }
     },
     "supplier_credit_applied": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1809 (contract 2.125.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
       "properties": {
         "match": {
@@ -199,7 +199,7 @@
       }
     },
     "credit_note_kept": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1809 (contract 2.125.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
       "properties": {
         "source": {
@@ -213,7 +213,7 @@
       }
     },
     "supplier_credit_unapplied": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1809 (contract 2.125.0): an applied credit was undone, once the server confirmed it.",
       "properties": {
         "via": { "type": "enum", "values": ["toast", "line"], "description": "The Undo on the toast right after, or Remove on the credit's line later." },
@@ -222,7 +222,7 @@
       }
     },
     "supplier_credit_refused": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1809 (contract 2.125.0): the server refused to apply a supplier credit.",
       "properties": {
         "reason": {

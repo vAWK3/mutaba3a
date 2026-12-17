@@ -368,6 +368,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.175.0': '08917c16c0bad65d35a04a68815fa53d6f9777371771edda15a058d64fefdaf7',
   // MUT-1883 (ADR-542): `events` adds brand_saved (tab, fields); malafat_fix_opened gains fix_in and the contact and tax_identity items; profile_settings_opened gains the brand section.
   '2.176.0': '86e8ca45fdbb707960e12e3e78778ba4d5de179f56426a701c61799cbc3751db',
+  // MUT-1812 (epic MUT-1402): the five supplier-credit events (suggested, applied, kept, unapplied, refused) add the phone (ios, android) as emitters.
+  '2.177.0': '2c54e9ff4bb4924119a2d9e3764817c61d3ede30350a82dda0dd49e092c01e59',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -669,11 +671,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
       // MUT-1809: supplier credit notes (portal).
-      supplier_credit_suggested: ['portal'],
-      supplier_credit_applied: ['portal'],
-      credit_note_kept: ['portal'],
-      supplier_credit_unapplied: ['portal'],
-      supplier_credit_refused: ['portal'],
+      supplier_credit_suggested: ['portal', 'ios', 'android'],
+      supplier_credit_applied: ['portal', 'ios', 'android'],
+      credit_note_kept: ['portal', 'ios', 'android'],
+      supplier_credit_unapplied: ['portal', 'ios', 'android'],
+      supplier_credit_refused: ['portal', 'ios', 'android'],
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],

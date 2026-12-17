@@ -1,3 +1,8 @@
+## 2026-12-17 - MUT-1812 (analytics): the phone emits the five supplier-credit events (contract 2.177.0)
+- Why: the phone applies a supplier credit note like the portal (MUT-1809); the contract must list ios and android as emitters before the phone ships.
+- Changed: `supplier_credit_suggested`, `supplier_credit_applied`, `credit_note_kept`, `supplier_credit_unapplied`, `supplier_credit_refused` gain emitters ios and android; contract 2.177.0 pinned.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-17 - (server): Get started's "Share with your accountant" counts invites on co-owned profiles and Malafat firms
 - Why: Basel saw 5 of 6 with the accountant step open although two accountants are shared on his Malafat firm (Sader Law Firm). The step read invites only on profiles the person created (`ownedProfilesOf`), so a Malafat firm's partner or a co-owner never saw an invite tick it.
 - Fixed: the accountant fact (and the step's "owns a profile" gate) read `ownedOrCoOwnedProfilesOf`, the same owners `ownsProfile` lets manage sharing. The other steps are unchanged.
