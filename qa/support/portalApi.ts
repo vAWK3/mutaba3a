@@ -907,6 +907,17 @@ interface StubIssuing {
   /** MUT-1909: each document's log and notes (deleted notes keep their `deletedAt`). */
   events?: Map<string, Record<string, Json>[]>;
   notes?: Map<string, Record<string, Json>[]>;
+  /** MUT-1883: the brand's own fields (PUT /v1/business-brand); the contacts, letterhead and images stay the issuer's. */
+  brand?: StubBrand;
+}
+interface StubBrand {
+  version: number;
+  brandColor: string | null;
+  documentLanguages: string[];
+  locales: Record<string, { firmName: string | null; address: string | null; tagline: string | null }>;
+  socialLinks: Record<'linkedin' | 'instagram' | 'facebook' | 'x', string | null>;
+  replyToEmail: string | null;
+  disclaimer: string | null;
 }
 const ISSUER_DEFAULTS = { country: 'IL', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', pricesIncludeVat: false, paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true };
 const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST'] as const;
@@ -2432,7 +2443,7 @@ export class FakeApi {
       this.customers.push(created);
       return json(created, 201);
     }
-    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents') return this.issuingAnswer(e, resource, id, sub, subId, action);
+    if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents' || resource === 'business-brand') return this.issuingAnswer(e, resource, id, sub, subId, action);
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
@@ -3020,8 +3031,14 @@ export class FakeApi {
     const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING']), ...((this.taxDetailsRequired || this.oneIdentity) && this.identity && (this.identity.gapsOf(profileId!).length > 0 || (this.oneIdentity && !this.addresses.has(profileId!))) ? ['TAX_IDENTITY'] : [])]);
     // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
     const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
+    // MUT-1883: the name and address are fixed in MTB3A (Business details), for every role; the invoicing items in Malafat.
+    const inMtb3a = (item: string) => item === 'firmName' || item === 'address';
     const missingItems = () =>
-      [...(managed ?? [])].map((item) => ({ item, source: item === 'firmName' || item === 'address' ? 'brand' : 'invoicing', required: true, ...(partner ? { fixUrl: `https://haddad.malafat.app/admin/settings/${item === 'firmName' || item === 'address' ? 'firm-branding?tab=identity' : 'invoicing?tab=invoicing'}&focus=${item}&returnTo=${encodeURIComponent(e.query.get('returnTo') ?? '')}` } : {}) }));
+      [...(managed ?? [])].map((item) =>
+        inMtb3a(item)
+          ? { item, source: 'brand', required: true, fixIn: 'MTB3A', fixUrl: `https://app.mtb3a.com/p/${profileId}/profiles/${profileId}/business` }
+          : { item, source: 'invoicing', required: true, fixIn: 'MALAFAT', ...(partner ? { fixUrl: `https://haddad.malafat.app/admin/settings/invoicing?tab=invoicing&focus=${item}&returnTo=${encodeURIComponent(e.query.get('returnTo') ?? '')}` } : {}) },
+      );
     const setup = () => {
       const missing = missingOf();
       const done = (ok: boolean) => (ok ? 'done' : 'todo');
@@ -3043,6 +3060,7 @@ export class FakeApi {
       });
     };
     const { method } = e;
+    if (resource === 'business-brand') return this.brandAnswer(e, profile.stub, state, ifMatch, managed);
     if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
@@ -3125,6 +3143,59 @@ export class FakeApi {
       if (method === 'GET') return state.logo ? { status: 200, contentType: state.logo.type, body: state.logo.bytes } : notFound();
     }
     return notFound();
+  }
+
+  /**
+   * MUT-1883: GET|PUT /v1/business-brand: the business profile as one record, from the issuer details, the images and the
+   * brand's own fields, with the tiers as the server computes them. The profile's owners (a firm's Partners) save; a
+   * Bookkeeper is 403 READ_ONLY_PROFILE; a stale If-Match is 409 VERSION_MISMATCH.
+   */
+  private brandAnswer(e: Logged, stub: StubProfile, state: StubIssuing, ifMatch: number | null, managed: Set<string> | null) {
+    const brand = (state.brand ??= { version: 0, brandColor: null, documentLanguages: ['he'], locales: {}, socialLinks: { linkedin: null, instagram: null, facebook: null, x: null }, replyToEmail: null, disclaimer: null });
+    if (e.method === 'PUT') {
+      if (!(stub.role === 'OWNER' || (stub.role === undefined && stub.owned !== false))) return json({ error: { code: 'FORBIDDEN', message: 'Only an owner', details: { reason: 'READ_ONLY_PROFILE' } } }, 403);
+      if (ifMatch !== brand.version) return conflict('VERSION_MISMATCH');
+      const body = (e.body ?? {}) as Record<string, Json>;
+      if (body.brandColor !== undefined) brand.brandColor = body.brandColor as string | null;
+      if (body.documentLanguages !== undefined) brand.documentLanguages = body.documentLanguages as string[];
+      if (body.replyToEmail !== undefined) brand.replyToEmail = body.replyToEmail as string | null;
+      if (body.disclaimer !== undefined) brand.disclaimer = body.disclaimer as string | null;
+      if (body.socialLinks) brand.socialLinks = { ...brand.socialLinks, ...(body.socialLinks as Record<string, string | null>) };
+      for (const [language, fields] of Object.entries((body.locales ?? {}) as Record<string, Record<string, string | null> | null>)) {
+        brand.locales[language] = fields === null ? { firmName: null, address: null, tagline: null } : { firmName: null, address: null, tagline: null, ...brand.locales[language], ...fields };
+      }
+      brand.version += 1;
+    }
+    const issuer = state.issuer;
+    const text = (key: string) => (typeof issuer?.[key] === 'string' && (issuer[key] as string).trim() ? (issuer[key] as string) : null);
+    const contacts = { phone: text('phone'), email: text('email'), website: text('website') };
+    const images = { logo: !!state.logo, signature: !!state.signImages.signature, stamp: !!state.signImages.stamp };
+    const address = managed?.has('address') || !text('address') ? null : { line1: text('address')!, city: text('city') ?? '' };
+    const essential = [...(managed?.has('firmName') || !text('legalName') ? ['legalName'] : []), ...(address ? [] : ['address']), ...(contacts.phone || contacts.email ? [] : ['contact'])];
+    const recommended = [...(images.logo ? [] : ['logo']), ...(brand.brandColor ? [] : ['brandColor']), ...(images.signature ? [] : ['signature']), ...(images.stamp ? [] : ['stamp'])];
+    return json({
+      profileId: stub.id,
+      version: brand.version,
+      identity: { legalName: text('legalName'), tradeName: null, businessType: 'COMPANY', number: text('vatId') ? { kind: 'companyNumber', last4: text('vatId')!.slice(-4) } : null, address },
+      contacts,
+      images,
+      letterhead: issuer ? { documentStyle: issuer.documentStyle ?? 'PROFESSIONAL', ink: issuer.ink ?? 'BLACK', accent: issuer.accent ?? null, signerName: issuer.signerName ?? null, signLine: issuer.signLine ?? false, footerNote: issuer.footerNote ?? null } : null,
+      brandColor: brand.brandColor,
+      documentLanguages: brand.documentLanguages,
+      locales: Object.entries(brand.locales).map(([locale, fields]) => ({ locale, ...fields })),
+      socialLinks: brand.socialLinks,
+      replyToEmail: brand.replyToEmail,
+      disclaimer: brand.disclaimer,
+      pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      issuerVersion: issuer?.version ?? null,
+      importPending: false,
+      tiers: { essential, recommended, next: recommended[0] ?? null },
+    });
+  }
+
+  /** MUT-1883: the business details the latest issued document on a profile was issued with (its snapshot, ADR-260). */
+  issuedIssuerOf(profileId: string): Record<string, Json> | null {
+    return (this.issuing?.get(profileId)?.docs[0]?.issuer as Record<string, Json> | undefined) ?? null;
   }
 
   /** MUT-570: issued documents as the server answers them: 18% VAT, gap-free numbers per type, an Owed per tax invoice. */
