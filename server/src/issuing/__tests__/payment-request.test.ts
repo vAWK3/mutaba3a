@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksCancel, paymentRequestFacts, type ReferringDocument } from '../payment-request.js';
+import { blocksCancel, paymentRequestFacts, requestCoverRefusal, type ReferringDocument } from '../payment-request.js';
 import { documentNumberLabel } from '../labels.js';
 
 /** MUT-662: a payment request's status, derived from the invoice-receipts and receipts that refer to it. */
@@ -37,5 +37,18 @@ describe('documentNumberLabel', () => {
     expect(documentNumberLabel('PAYMENT_REQUEST', 7)).toBe('PR-0007');
     expect(documentNumberLabel('CANCELLATION', 2)).toBe('CX-0002');
     expect(documentNumberLabel('TAX_INVOICE', 1044)).toBe('1044');
+  });
+});
+
+describe('MUT-2168: requestCoverRefusal', () => {
+  it('a 320 or 400 covers at most what the request\'s documents leave; nothing once a 305 billed the rest', () => {
+    expect(requestCoverRefusal(1_000n, 400n, 600n)).toBeNull();
+    expect(requestCoverRefusal(1_000n, 400n, 700n)).toEqual({ kind: 'exceeds_outstanding', outstandingMinor: 600n });
+    expect(requestCoverRefusal(1_000n, 1_000n, 1n)).toEqual({ kind: 'original_refused', reason: 'REQUEST_SETTLED' });
+  });
+
+  it('a 305 referring to a request covers it', () => {
+    const facts = paymentRequestFacts(1_000n, [{ id: 't', docType: 'TAX_INVOICE', number: 1, grossMinor: 1_000n, creditedMinor: 0n }], null);
+    expect(facts).toMatchObject({ status: 'PAID', coveredMinor: 1_000n });
   });
 });
