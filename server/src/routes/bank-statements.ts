@@ -13,6 +13,7 @@ import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
 import { planConfirm, statementMonthOf, type ConfirmPlan, type LinkedReceipt } from '../bank-statements/confirm.js';
+import { loadStatementSchedule, StatementScheduleItemSchema } from '../bank-statements/schedule-load.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -505,6 +506,28 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (used >= cap) throw scanLimit(stamp, now, c.get('planCheckout') ?? false, used, cap);
     return cap;
   }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/schedule',
+      tags: ['Bank statements'],
+      summary: 'When each card’s or bank account’s statement is expected, and whether it is in (MUT-2088)',
+      description:
+        'One row per live account of the profile (archived ones are absent). `expectedDay` (1 to 28) is the person’s chosen day (`CHOSEN`, set with PATCH /v1/payment-accounts/{id} `statementDay`), else the median of the first upload days of their newest 6 months with a confirmed statement, once there are at least two different months (`LEARNED`), else day 1 (`DEFAULT`). ' +
+        '`state`: ADDED (this month’s is in), TO_CONFIRM (uploaded, waiting for Confirm; `readId` names it), DUE, or LATE (more than 5 days past the expected day). An account that never had a statement is DUE, never late. ' +
+        'Order: LATE, TO_CONFIRM, DUE, ADDED, then `dueOn`, then creation. Dates only, never an amount. 404 where statements are off; 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.463.0-mut2088.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: json('The schedule', z.object({ accounts: z.array(StatementScheduleItemSchema) }).openapi('StatementSchedule')), ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { organization } = sessionAuth(c);
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ accounts: await loadStatementSchedule(store, organization, c.get('now')()) }, 200);
+    },
+  );
 
   app.openapi(
     createRoute({

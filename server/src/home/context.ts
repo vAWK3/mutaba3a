@@ -18,6 +18,8 @@ export interface HomeFlags {
   taxIdentity: boolean;
   /** ACCOUNTANT_REQUESTS (ADR-626): pending connection requests count in the Accountant section. */
   accountantRequests: boolean;
+  /** MUT-2088 (ADR-640): statements are on here (app.ts `statementsOn`): the Home read carries the statement schedule. */
+  statements: boolean;
 }
 
 export interface HomeContext {

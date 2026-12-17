@@ -1425,6 +1425,7 @@ export const STORE_ACCESS: StoreAccess = {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     listFor: { read: 'expenses' },
+    scheduleReads: { read: 'expenses' },
     remove: { write: 'expenses' },
     // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
     choices: { read: 'expenses' },
