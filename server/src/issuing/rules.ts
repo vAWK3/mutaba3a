@@ -3,6 +3,7 @@ import { isLive } from './jurisdictions.js';
 import { issuingCurrenciesOf } from './foreign-currency.js';
 import type { NextStepAction } from '../jurisdictions/pack.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from './types.js';
+import { isTypeOn, type DocumentTypeSetting } from './document-switches.js';
 
 /**
  * MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer's
@@ -40,6 +41,8 @@ export interface IssuingRules {
     clearance: { kind: string } | null;
     /** MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, with the legend key it prints; STANDARD only while the owner's gate is off. */
     vatTreatments: Array<{ value: 'STANDARD' | 'ZERO_RATED_EXPORT'; legendKey: string | null }>;
+    /** MUT-2143 (ADR-639, pick C): each switchable type's setting and where the issue form offers it; absent while DELIVERY_NOTES is off. */
+    documentTypeSettings?: DocumentTypeSetting[];
   } | null;
 }
 
@@ -51,12 +54,13 @@ const registered: PackFinder = (country) => (hasPack(country) ? packFor(country)
 /**
  * MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off,
  * the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. MUT-2143:
- * `deliveryNotesOn` is DELIVERY_NOTES and the profile's switch (or what MTB3A learned) together; off, the delivery note is hidden.
+ * `documentTypes` is the profile's document-type settings while DELIVERY_NOTES is on (undefined while off): a switchable
+ * type shows only while enabled (offer CHIP or MORE; HIDDEN is gone everywhere).
  */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, deliveryNotesOn = false): IssuingRules {
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, documentTypes?: readonly DocumentTypeSetting[]): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
-  const shown = (type: IssuedDocType) => (quotesOn || type !== 'QUOTE') && (deliveryNotesOn || type !== 'DELIVERY_NOTE');
+  const shown = (type: IssuedDocType) => (quotesOn || type !== 'QUOTE') && (type !== 'DELIVERY_NOTE' || (documentTypes !== undefined && isTypeOn(type, documentTypes)));
   return {
     country,
     live: true,
@@ -87,6 +91,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       })),
       clearance: pack.clearance ? { kind: pack.clearance.kind } : null,
       vatTreatments: pack.vat.treatments.filter((t) => foreignOn || t.value === 'STANDARD').map((t) => ({ value: t.value, legendKey: t.legendKey })),
+      ...(documentTypes ? { documentTypeSettings: documentTypes.map((s) => ({ ...s })) } : {}),
     },
   };
 }

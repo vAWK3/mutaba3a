@@ -20,6 +20,11 @@ export interface PdfLabels {
   due: string;
   /** MUT-1975: a quote's valid-until line. */
   validUntil: string;
+  /** MUT-2143 (ADR-639): a delivery note's exit time, its unit column, its two signature lines. Arabic is a draft. */
+  exitTime: string;
+  colUnit: string;
+  issuerSignature: string;
+  receivedBy: string;
   /** MUT-1975: the quote a document was issued from. */
   perQuote: string;
   allocation: string;
@@ -96,6 +101,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'תאריך',
     due: 'לתשלום עד',
     validUntil: 'בתוקף עד',
+    exitTime: 'שעת יציאה',
+    colUnit: 'יחידה',
+    issuerSignature: 'חתימת המנפיק',
+    receivedBy: 'חתימת המקבל',
     perQuote: 'עפ״י הצעת מחיר',
     allocation: 'מספר הקצאה',
     matter: 'תיק',
@@ -157,6 +166,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'التاريخ',
     due: 'تاريخ الاستحقاق',
     validUntil: 'ساري حتى',
+    exitTime: 'ساعة الخروج',
+    colUnit: 'الوحدة',
+    issuerSignature: 'توقيع المُصدِر',
+    receivedBy: 'توقيع المستلم',
     perQuote: 'حسب عرض السعر',
     allocation: 'رقم التخصيص',
     matter: 'الملف',
@@ -218,6 +231,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'Date',
     due: 'Due date',
     validUntil: 'Valid until',
+    exitTime: 'Exit time',
+    colUnit: 'Unit',
+    issuerSignature: "Issuer's signature",
+    receivedBy: 'Received by',
     perQuote: 'Per quote',
     allocation: 'Allocation no.',
     matter: 'Matter',

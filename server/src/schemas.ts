@@ -7969,6 +7969,18 @@ export const IssuingRulesQuerySchema = z.object({
   country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-743: ISO 3166-1 alpha-2. Absent: the issuer details’ country, or the default country before they are saved. Lets the setup ask about a country before anything is saved.' }),
 });
 
+/**
+ * MUT-2143 (ADR-639, Basel's pick C with the Document types switch; ux-refined §0): one switchable document type. The
+ * clients render `enabled` as the switch and `offer` in the issue form; they decide nothing themselves.
+ */
+export const DocumentTypeSettingSchema = z
+  .object({
+    type: IssuedDocTypeSchema,
+    enabled: z.boolean().openapi({ description: 'The switch: the business can issue this type.' }),
+    source: z.enum(['INFERRED', 'PERSON']).openapi({ description: 'PERSON: the owner set the switch (it wins for good). INFERRED: read from the business\'s own records.' }),
+    offer: z.enum(['CHIP', 'MORE', 'HIDDEN']).openapi({ description: 'Where the issue form offers the type: CHIP (a goods signal: a GOODS line or a delivery note issued; or the person turned it on), MORE (behind More types: nothing read either way), HIDDEN (proven services: 5 or more documents, every line a service; or the person turned it off). HIDDEN is gone everywhere, and issuing it is 422 DOCUMENT_TYPE_OFF.' }),
+  })
+  .openapi('DocumentTypeSetting', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 export const IssuingRulesSchema = z
   .object({
     country: z.string(),
@@ -8006,6 +8018,7 @@ export const IssuingRulesSchema = z
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
         clearance: z.object({ kind: z.string() }).nullable().openapi({ description: 'The tax authority’s pre-issue clearance (Israel: IL_ALLOCATION); null where the country has none.' }),
+        documentTypeSettings: z.array(DocumentTypeSettingSchema).optional().openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). \`issues\` lists a type whose offer is CHIP or MORE. Absent while the \`delivery_notes\` feature is off. ${DELIVERY_NOTE_SINCE}` }),
         vatTreatments: z
           .array(z.object({ value: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']), legendKey: z.string().nullable() }))
           .openapi({ description: 'MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.' }),
@@ -8102,28 +8115,22 @@ export const IssuingSetupSchema = z
   .openapi('IssuingSetup');
 
 export const IssuingCounterSchema = z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), next: z.number().int(), hasDocuments: z.boolean() }).openapi('IssuingCounter');
-/** MUT-2143 (ADR-639, pick C): one switchable document type: on or off, and whether the person chose or MTB3A learned it. */
-export const DocumentTypeSwitchSchema = z
-  .object({
-    type: IssuedDocTypeSchema,
-    on: z.boolean(),
-    source: z.enum(['SWITCH', 'LEARNED']).openapi({ description: 'SWITCH: the person turned it on or off (always wins). LEARNED: from the business\'s own records (a delivery note: it has issued goods lines).' }),
-    learned: z.boolean().openapi({ description: 'What the records say, whatever the person chose.' }),
-  })
-  .openapi('DocumentTypeSwitch');
 export const IssuingSettingsSchema = z
   .object({
     counters: z.array(IssuingCounterSchema),
     managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.' }),
-    documentTypes: z.array(DocumentTypeSwitchSchema).optional().openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE) on or off for this business. Absent while the \`delivery_notes\` feature is off, and before the issuer details exist. ${DELIVERY_NOTE_SINCE}` }),
+    documentTypeSettings: z.array(DocumentTypeSettingSchema).optional().openapi({ description: `MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the \`delivery_notes\` feature is off, and before the issuer details exist. ${DELIVERY_NOTE_SINCE}` }),
   })
   .openapi('IssuingSettings');
-export const DocumentTypeSwitchRequestSchema = z
+export const IssuingSettingsPatchSchema = z
   .object({
-    type: z.enum(['DELIVERY_NOTE']).openapi({ description: 'A switchable document type.' }),
-    on: z.boolean().nullable().openapi({ description: 'true or false: the person\'s choice, which always wins; null: back to what MTB3A learned.' }),
+    documentTypes: z
+      .object({ DELIVERY_NOTE: z.boolean().nullable().optional() })
+      .strict()
+      .openapi({ description: 'Per switchable type: true or false is the owner\'s choice, which wins for good; null returns it to what the records say; absent leaves it.' }),
   })
-  .openapi('DocumentTypeSwitchRequest');
+  .strict()
+  .openapi('IssuingSettingsPatch', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 export const StartingNumberRequestSchema = z.object({ start: z.number().int().min(1).max(999_999_999) }).openapi('StartingNumberRequest');
 export const IssuedDocTypeParamSchema = z.object({ docType: IssuedDocTypeSchema });
 

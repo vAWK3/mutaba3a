@@ -20,7 +20,7 @@ import type { PackFixture } from './types.js';
 const sha = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
 const shekels = (n: number): bigint => BigInt(Math.round(n * 100));
 
-const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
+const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE', 'DELIVERY_NOTE'];
 // MUT-2152 (ADR-637): the flow map, row by row (flow-map.md, the draft the accountant reviews).
 const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE', main: 'BY_PREFERENCE' },
@@ -123,16 +123,17 @@ async function connectAndRefuseNext(h: AccountantHarness, on: Record<string, str
 export const IL_FIXTURE: PackFixture = {
   country: 'IL',
   expected: {
-    identity: { country: 'IL', version: '1.5.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
+    identity: { country: 'IL', version: '1.6.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
     documentTypes: {
-      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false },
-      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-      QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true },
+      TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+      DELIVERY_NOTE: { code: 200, vatBearing: false, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: true, hasUnit: true, hasExitTime: true },
     },
-    codeOrder: ['PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT'],
+    codeOrder: ['DELIVERY_NOTE', 'PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT'],
     vatOn: [
       ['2015-09-30', 1700], // before the table starts: the first rate
       ['2015-10-01', 1700],
@@ -142,7 +143,7 @@ export const IL_FIXTURE: PackFixture = {
     ],
     dealers: [
       registered('LICENSED'),
-      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'], nextSteps: EXEMPT_NEXT_STEPS },
+      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'], nextSteps: EXEMPT_NEXT_STEPS },
       registered('COMPANY'),
       registered('NONPROFIT'),
     ],

@@ -51,8 +51,10 @@ function markBox(k: Kit, size: number): Node {
   return { width: 80, table: { widths: ['*'], body: [[k.text(k.vm.mark, { bold: true, fontSize: size, alignment: 'center', noWrap: true, margin: [4, 2, 4, 2] })]] }, layout: { hLineColor: () => k.vm.ink, vLineColor: () => k.vm.ink } };
 }
 
-function totalsBlock(k: Kit, opts: { boxed: boolean; grandSize: number; width: number }): Node {
+function totalsBlock(k: Kit, opts: { boxed: boolean; grandSize: number; width: number }): Node | null {
   const { vm } = k;
+  // MUT-2143: a delivery note without prices has no totals.
+  if (!vm.grand) return null;
   const rows = [
     ...vm.totals.map((t) => k.pair(t.label, t.value, { margin: [0, 2, 0, 2] })),
     { ...k.rule(opts.boxed ? 2 : 1.5, [0, 4, 0, 4], opts.width) },
@@ -88,8 +90,11 @@ function closing(k: Kit, size = 9): Node[] {
 function linesTable(k: Kit, opts: { widths: (string | number)[]; withUnitPrice: boolean; grid: boolean; headerRule: number; padding: number }): Node {
   const { vm } = k;
   const body = lineRows(k, { withUnitPrice: opts.withUnitPrice, header: { bold: true, fontSize: 9 }, cell: {} });
+  // MUT-2143: a delivery note's unit column after the quantity, its money columns only with prices.
+  const [index, description, quantity, ...money] = opts.widths;
+  const widths = vm.delivery ? [index, description, quantity, 56, ...(vm.delivery.pricesShown ? money : [])] : opts.widths;
   return {
-    table: { headerRows: 1, widths: opts.widths, body },
+    table: { headerRows: 1, widths, body },
     rtl: vm.rtl,
     layout: {
       hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i === 1 ? opts.headerRule : opts.grid || i === 0 || i === node.table.body.length ? 1 : 0.5),
@@ -130,7 +135,7 @@ const MODERN: StyleDefinition = {
     const logoCol = { width: '*', stack: [logo ?? { text: '' }] };
     const top = { columns: vm.rtl ? [markBox(k, 9), logoCol] : [logoCol, markBox(k, 9)] };
     const strip = {
-      columns: [...vm.meta, vm.grand].map((m) => ({ stack: [k.text(m.label, { fontSize: 8 }), k.num(m.value, { bold: true, fontSize: 12, alignment: k.start })] })),
+      columns: [...vm.meta, ...(vm.grand ? [vm.grand] : [])].map((m) => ({ stack: [k.text(m.label, { fontSize: 8 }), k.num(m.value, { bold: true, fontSize: 12, alignment: k.start })] })),
       columnGap: 12,
       margin: [0, 6, 0, 10],
     };

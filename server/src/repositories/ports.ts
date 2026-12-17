@@ -8875,8 +8875,8 @@ export interface IssuingRepository {
   offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-2143 (ADR-639): the person's own on/off per switchable document type; null when the profile has no issuer details. */
   documentTypeSwitches(organizationId: string): Promise<DocumentTypeSwitches | null>;
-  /** MUT-2143: one type's switch: true or false is the person's choice, null returns it to what was learned. Null when the profile has no issuer details. */
-  setDocumentTypeSwitch(organizationId: string, type: SwitchableDocType, on: boolean | null, at: Date): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143: the person's changes (true or false: their choice; null: back to what is learned), applied under the row's lock. Null when the profile has no issuer details. */
+  setDocumentTypeSwitches(organizationId: string, changes: Partial<Record<SwitchableDocType, boolean | null>>, at: Date): Promise<DocumentTypeSwitches | null>;
   /** MUT-2143 (pick C): what the business's own records say about the document types it needs (one cheap read). */
   learnedSignals(organizationId: string): Promise<LearnedSignals>;
   /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */

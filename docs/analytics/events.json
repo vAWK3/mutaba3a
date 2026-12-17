@@ -937,13 +937,13 @@
       "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): the author deleted an internal note on a document.",
       "properties": {}
     },
-    "document_type_switched": {
+    "document_types_setting_changed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2143 (contract 2.183.0, epic MUT-2133, Basel's pick C): the person turned a switchable document type on or off for the business, or back to automatic (PATCH /v1/issuing/settings/document-types answered 200). Once per change. Sent only while delivery_notes is on.",
+      "description": "MUT-2143 (contract 2.183.0, epic MUT-2133, Basel's pick C): the owner turned a switchable document type on or off in Document types (PATCH /v1/issuing/settings answered 200). Once per change. Sent only while delivery_notes is on.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["delivery_note"], "description": "The switchable type (today only the delivery note)." },
-        "state": { "type": "enum", "values": ["on", "off", "automatic"], "description": "What the person chose: on, off, or back to what MTB3A learned." },
-        "learned": { "type": "boolean", "description": "What MTB3A had learned from the business's records at the time (so a switch against the reading is visible)." }
+        "on": { "type": "boolean", "description": "The switch's new value." },
+        "was_source": { "type": "enum", "values": ["inferred", "person"], "description": "Where the value came from before the change: read from the records (inferred) or set by the person earlier." }
       }
     },
     "document_issued": {

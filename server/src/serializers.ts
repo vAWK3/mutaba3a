@@ -41,6 +41,7 @@ import type {
   PaymentAccountRecord,
   PaymentAccountSummary,
   OwnerInviteRecord,
+  IssuedDocumentCancellationRecord,
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
   IssuedPaymentLine,

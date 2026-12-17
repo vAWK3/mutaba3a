@@ -428,6 +428,7 @@ import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceiva
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
+import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
 
 /**
@@ -674,6 +675,8 @@ export class MemoryLedgerStore implements LedgerStore {
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
    */
   private readonly issuerMap = new Map<string, IssuerDetailsRecord>();
+  /** MUT-2143 (ADR-639): the person's document-type switches, per profile (the issuer details row's JSON in Postgres). */
+  private readonly documentTypeSwitchMap = new Map<string, DocumentTypeSwitches>();
   private readonly issuedCounterMap = new Map<string, IssuedDocumentCounterRecord>();
   /** MUT-646 */
   private readonly issuingSetupMap = new Map<string, IssuingSetupRecord>();
@@ -2566,6 +2569,27 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     logoOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => !!this.issuingSetupMap.get(id)?.logoId)),
     offerSendOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => this.issuerMap.get(id)?.offerSendAfterIssue === true)),
+    documentTypeSwitches: async (organizationId) => (this.issuerMap.has(organizationId) ? { ...(this.documentTypeSwitchMap.get(organizationId) ?? {}) } : null),
+    setDocumentTypeSwitches: async (organizationId, changes, at) => {
+      const issuer = this.issuerMap.get(organizationId);
+      if (!issuer) return null;
+      const next = withSwitches(this.documentTypeSwitchMap.get(organizationId) ?? {}, changes);
+      this.documentTypeSwitchMap.set(organizationId, next);
+      issuer.updatedAt = at;
+      return { ...next };
+    },
+    learnedSignals: async (organizationId) => {
+      const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
+      return { documents: docs.length, goodsLines: docs.some((d) => d.lines.some((l) => l.kind === 'GOODS')), deliveryNotes: docs.some((d) => d.docType === 'DELIVERY_NOTE') };
+    },
+    cancellationsOf: async (organizationId, documentIds) => {
+      const out = new Map<string, IssuedDocumentCancellationRecord>();
+      for (const id of documentIds) {
+        const c = this.issuedCancellations.get(id);
+        if (c && c.organizationId === organizationId) out.set(id, { ...c });
+      }
+      return out;
+    },
     markSetup: async (organizationId, mark, at) => {
       const r = this.setupRow(organizationId);
       r[mark] ??= at;
@@ -2981,7 +3005,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: { ...replay }, created: false } : { kind: 'not_found' };
       const d = this.issuedDocMap.get(documentId);
       if (!d || d.organizationId !== organizationId) return { kind: 'not_found' };
-      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return { kind: 'not_a_payment_request' };
+      // MUT-2143 (ADR-639): a delivery note is cancelled the same way.
+      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE' && d.docType !== 'DELIVERY_NOTE') return { kind: 'not_a_payment_request' };
       const existing = this.issuedCancellations.get(documentId);
       if (existing) return { kind: 'already_cancelled', cancellation: { ...existing } };
       // MUT-1975 (N5): a partly converted quote may be cancelled (it closes what is left); a converted one has nothing left.
@@ -3645,6 +3670,7 @@ export class MemoryLedgerStore implements LedgerStore {
       requestKey: input.requestKey,
       dueDate: input.dueDate,
       validUntil: input.validUntil ?? null,
+      exitTime: input.exitTime ?? null,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,
@@ -3658,6 +3684,7 @@ export class MemoryLedgerStore implements LedgerStore {
         vatRateBasisPoints: l.vatRateBasisPoints,
         vatMinor: l.vatMinor,
         netBaseMinor: lineBaseOf(composed, i),
+        unit: l.unit ?? null,
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
