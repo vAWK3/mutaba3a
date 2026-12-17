@@ -1,6 +1,7 @@
 import { hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import { isLive } from './jurisdictions.js';
 import { issuingCurrenciesOf } from './foreign-currency.js';
+import type { NextStepAction } from '../jurisdictions/pack.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from './types.js';
 
 /**
@@ -32,6 +33,8 @@ export interface IssuingRules {
       entryTypes: { owed: IssuedDocType[]; received: IssuedDocType[] };
       /** MUT-1975: what a quote converts into; empty while the `quotes` flag is off. */
       quoteTargets: IssuedDocType[];
+      /** MUT-2152 (ADR-637): the flow map, display only; absent while `document_flow` is off. Issue from quote rows only while quotes are on. */
+      nextSteps?: Array<{ from: IssuedDocType; when: 'OPEN'; action: NextStepAction; to: IssuedDocType; main: true | 'BY_PREFERENCE' | null }>;
     }>;
     /** The tax authority's pre-issue clearance, or null where the country has none. */
     clearance: { kind: string } | null;
@@ -45,8 +48,8 @@ export type PackFinder = (country: string) => JurisdictionPack | undefined;
 const registered: PackFinder = (country) => (hasPack(country) ? packFor(country) : undefined);
 
 /** `live` is the server's INVOICING_JURISDICTIONS: a country answers only when it is on that list AND has a pack. */
-/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off, the quote is hidden. */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false): IssuingRules {
+/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off, the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. */
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
   const shown = (type: IssuedDocType) => quotesOn || type !== 'QUOTE';
@@ -76,6 +79,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
         defaultType: d.defaultType,
         entryTypes: { owed: [...d.entryTypes.owed], received: [...d.entryTypes.received] },
         quoteTargets: quotesOn ? [...d.quoteTargets] : [],
+        ...(flowOn ? { nextSteps: d.nextSteps.filter((s) => shown(s.from) && shown(s.to)).map((s) => ({ from: s.from, when: s.when, action: s.action, to: s.to, main: s.main ?? null })) } : {}),
       })),
       clearance: pack.clearance ? { kind: pack.clearance.kind } : null,
       vatTreatments: pack.vat.treatments.filter((t) => foreignOn || t.value === 'STANDARD').map((t) => ({ value: t.value, legendKey: t.legendKey })),

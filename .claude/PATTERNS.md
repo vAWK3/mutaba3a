@@ -3207,3 +3207,8 @@ A feature that wants Books check findings at the moment something is filed start
 
 ## Start an issue through `useIssueStart` (MUT-2141)
 A surface that starts a document calls `useIssueStart().start({from, customerId?, docType?})`, never builds the drawer's keys or fires `issue_document_started` itself. The drawer owns the type: preset > tapped chip > server suggestion > pack default, with the suggestion asked again on each client change until a chip is tapped. Types come from the rules' `issues`, never a list of ours.
+## A legal flow is pack data, derived on the server (MUT-2152, ADR-637)
+What a document leads to (its next legal step) is a row of the jurisdiction pack's flow map (`DealerRule.nextSteps`), checked by the pack contract, and turned into each document's `nextSteps` by one pure function (`issuing/document-flow.ts`). Clients never decide a step: they open the issue form from the Step's fields. Money already recorded is a step only through `documentsDue`, never a second rule. A new document kind (delivery notes, MUT-2143) adds rows, not code paths.
+
+## A profile is visible through one predicate (MUT-2121, ADR-638)
+Every list, pick, total and count that spans a person's profiles asks `isVisibleProfile(user, profile)` (`server/src/profile-visibility.ts`); nobody tests `personalHidden` or Personal by hand. A profile a person must land on is `resolveLandingProfile` (default, last used, first owned business, Personal). A per-person preference that names a profile stores the bare id with no foreign key and reads through `effectiveDefaultProfileId`, so a gone profile reads as none.

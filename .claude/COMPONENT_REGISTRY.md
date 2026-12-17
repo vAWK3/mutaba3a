@@ -1844,6 +1844,8 @@ import { LanguageIcon } from '../../components/icons/generated';
 <LanguageIcon size={16} className="settings-label-icon" />
 ```
 
+MUT-2132 added `QuoteIcon`, `TransactionInvoiceIcon`, `IssueDocumentIcon` and `SuggestedIcon`, each with a `…RtlIcon` drawing chosen by reading direction (never CSS mirroring). Not wired to any slot yet.
+
 A named sub-part survives codegen as `data-part="<name>"` (never a raw `id` —
 collides across repeated instances of the same icon on one page), for
 `playIconFeedback` (MUT-337) to target.

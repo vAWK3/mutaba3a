@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.460.0-mut1164
+  version: 1.462.0-mut2121
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -328,6 +328,12 @@ components:
               $ref: "#/components/schemas/TwoFactorState"
             roles:
               $ref: "#/components/schemas/AccountRoles"
+            defaultProfileId:
+              type: string
+              nullable: true
+              format: uuid
+            personalHidden:
+              type: boolean
           required:
             - id
             - email
@@ -344,6 +350,8 @@ components:
             - features
             - twoFactor
             - roles
+            - defaultProfileId
+            - personalHidden
         profiles:
           type: array
           items:
@@ -1315,6 +1323,7 @@ components:
                 - STATEMENT_TOO_LONG
                 - ORGANIZATION_MISMATCH
                 - CONFLICT
+                - NO_OTHER_PROFILE
                 - PRECONDITION_FAILED
                 - PLAN_LIMIT
                 - OPERATION_IN_PROGRESS
@@ -19204,6 +19213,41 @@ components:
                     items:
                       $ref: "#/components/schemas/IssuedDocType"
                     description: "MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975."
+                  nextSteps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        from:
+                          $ref: "#/components/schemas/IssuedDocType"
+                        when:
+                          type: string
+                          enum:
+                            - OPEN
+                        action:
+                          type: string
+                          enum:
+                            - ISSUE
+                            - RECORD_PAYMENT
+                            - ISSUE_FROM_QUOTE
+                        to:
+                          $ref: "#/components/schemas/IssuedDocType"
+                        main:
+                          anyOf:
+                            - type: boolean
+                              enum:
+                                - true
+                            - type: string
+                              enum:
+                                - BY_PREFERENCE
+                            - nullable: true
+                      required:
+                        - from
+                        - when
+                        - action
+                        - to
+                        - main
+                    description: "MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152."
                 required:
                   - value
                   - labelKey
@@ -20070,6 +20114,13 @@ components:
               description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
             delivery:
               $ref: "#/components/schemas/IssuedDelivery"
+            nextSteps:
+              $ref: "#/components/schemas/DocumentNextSteps"
+            chain:
+              type: array
+              items:
+                $ref: "#/components/schemas/DocumentChainItem"
+              description: "MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
             warnings:
               type: array
               items:
@@ -20397,6 +20448,123 @@ components:
         - to
         - emailState
         - sendCount
+    DocumentNextSteps:
+      type: object
+      properties:
+        main:
+          $ref: "#/components/schemas/DocumentNextStep"
+        others:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentNextStep"
+          description: The other legal next steps, in the order offered.
+      required:
+        - main
+        - others
+      description: "MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
+    DocumentNextStep:
+      type: object
+      nullable: true
+      properties:
+        action:
+          type: string
+          enum:
+            - ISSUE
+            - RECORD_PAYMENT
+            - ISSUE_FROM_QUOTE
+          description: "ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`)."
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - description: The document the step issues.
+        appliesToDocumentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+        quoteId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUE_FROM_QUOTE: the quote; null otherwise."
+        fromEntry:
+          type: object
+          nullable: true
+          properties:
+            received:
+              type: string
+              format: uuid
+            shareOf:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - received
+            - shareOf
+          description: "A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise."
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment."
+        currency:
+          type: string
+      required:
+        - action
+        - docType
+        - appliesToDocumentId
+        - quoteId
+        - fromEntry
+        - amount
+        - currency
+      description: The main next step; null when nothing is left to do.
+    DocumentChainItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        displayNumber:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+            - OPEN
+            - PARTLY_COLLECTED
+            - COLLECTED
+            - CANCELLED
+            - CREDITED
+            - PARTLY_ISSUED
+            - ISSUED
+            - EXPIRED
+          description: OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+        relation:
+          type: string
+          enum:
+            - ROOT
+            - ISSUED_FROM_QUOTE
+            - PAYS
+            - CREDITS
+            - SETTLES_REQUEST
+          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice)."
+        current:
+          type: boolean
+          description: The document this chain was read for.
+      required:
+        - id
+        - docType
+        - number
+        - displayNumber
+        - issuedAt
+        - state
+        - relation
+        - current
     IssuedDocumentBase:
       type: object
       properties:
@@ -23190,6 +23358,28 @@ components:
         - total
         - unknownDirection
         - byDirection
+    ProfilePreferences:
+      type: object
+      properties:
+        defaultProfileId:
+          type: string
+          nullable: true
+          format: uuid
+        personalHidden:
+          type: boolean
+      required:
+        - defaultProfileId
+        - personalHidden
+    UpdateProfilePreferencesRequest:
+      type: object
+      properties:
+        defaultProfileId:
+          type: string
+          nullable: true
+          format: uuid
+        personalHidden:
+          type: boolean
+      additionalProperties: false
     SignupChoiceRequest:
       type: object
       properties:
@@ -61148,6 +61338,15 @@ paths:
         - schema:
             type: string
             enum:
+              - flow
+            description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          required: false
+          description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          name: include
+          in: query
+        - schema:
+            type: string
+            enum:
               - date_desc
               - date_asc
               - amount_desc
@@ -61456,6 +61655,7 @@ paths:
       tags:
         - Issuing
       summary: One issued document
+      description: "MUT-2152 (ADR-637): while `document_flow` is on, it carries `nextSteps` (the legal next steps from the jurisdiction pack's flow map) and `chain` (its linked documents). Since 1.461.0-mut2152."
       security:
         - session: []
         - deviceSession: []
@@ -64828,6 +65028,51 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Sessions
+      summary: Set the profile logging starts in, and hide or show your Personal profile (MUT-2121)
+      description: "`defaultProfileId`: one of your visible profiles (a profile you belong to; your own Personal only while it is shown), or null to clear. `personalHidden`: true hides your own Personal profile from every list, pick, total and count (it stays, with its records and billing; `/v1/me` still lists it so a client can offer Show Personal), false shows it. A key left out is unchanged. Hiding needs another profile you own (409 NO_OTHER_PROFILE) and clears a default that points at Personal. A default that is not yours, or is a hidden Personal, is 422 VALIDATION_FAILED (`details.reason` DEFAULT_NOT_FOUND or DEFAULT_NOT_VISIBLE). Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Not open to a delegated token. Since 1.462.0-mut2121."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfilePreferencesRequest"
+      responses:
+        "200":
+          description: The two settings now, the default read as /v1/me reads it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfilePreferences"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "NO_OTHER_PROFILE: Personal is the only profile you own"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: an empty body, an unknown key, or a default that is not one of your visible profiles"
           content:
             application/json:
               schema:

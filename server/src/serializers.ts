@@ -25,6 +25,8 @@ import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { QuoteFacts } from './issuing/quote.js';
 import type { DocumentState } from './issuing/settlement.js';
+import type { DocumentFlow } from './issuing/document-flow-load.js';
+import type { FlowStep } from './issuing/document-flow.js';
 import type { Delivery } from './issuing/delivery.js';
 import type { DocumentEvent } from './issuing/document-events.js';
 import { copyLabel } from './issuing/copies.js';
@@ -1116,6 +1118,18 @@ export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts:
     dueDate: state.dueDate,
     overdue: state.overdue,
     delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to, emailState: delivery.emailState, sendCount },
+  };
+}
+
+function serializeFlowStep(s: FlowStep) {
+  return { action: s.action, docType: s.docType, appliesToDocumentId: s.appliesToDocumentId, quoteId: s.quoteId, fromEntry: s.fromEntry, amount: formatMoney({ minor: s.amountMinor, currency: s.currency as Currency }), currency: s.currency };
+}
+
+/** MUT-2152 (ADR-637): a document's next steps and chain, as `nextSteps` and `chain` on its read. */
+export function serializeDocumentFlow(flow: DocumentFlow) {
+  return {
+    nextSteps: { main: flow.nextSteps.main ? serializeFlowStep(flow.nextSteps.main) : null, others: flow.nextSteps.others.map(serializeFlowStep) },
+    chain: flow.chain.map((i) => ({ id: i.id, docType: i.docType, number: i.number, displayNumber: documentNumberLabel(i.docType, i.number), issuedAt: i.issuedAt.toISOString(), state: i.state, relation: i.relation, current: i.current })),
   };
 }
 

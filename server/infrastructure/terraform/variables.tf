@@ -838,6 +838,12 @@ variable "quotes" {
   default     = false
 }
 
+variable "document_flow" {
+  description = "MUT-2152 (epic MUT-2132, ADR-637): sets DOCUMENT_FLOW=true: each issued document carries `nextSteps` and `chain`, the rules carry each business type's flow map, /v1/me names `document_flow`. No migration. false (default) = the fields are absent. Turn on only after the accountant has reviewed the flow map (.claude/designs/mut-2132/flow-map.md) and with the portal/phone builds that show it (MUT-2142, MUT-2156)."
+  type        = bool
+  default     = false
+}
+
 variable "write_off" {
   description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
   type        = bool
