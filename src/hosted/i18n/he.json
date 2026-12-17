@@ -934,9 +934,9 @@
     "expenses": {
       "vatRisk": {
         "line": "ייתכן שיתפספס לך מע״מ של {amount}",
-        "meta": { "one": "הוצאה אחת · {period}", "other": "{count} הוצאות · {period}" },
-        "countOnly": { "one": "להוצאה אחת חסרה קבלה · {period}", "other": "ל-{count} הוצאות חסרה קבלה · {period}" },
-        "a11y": { "one": "ייתכן שיתפספס לך מע״מ של {amount} על הוצאה אחת, {periodLong}", "other": "ייתכן שיתפספס לך מע״מ של {amount} על {count} הוצאות, {periodLong}" },
+        "meta": { "one": "הוצאה אחת · {period}", "two": "שתי הוצאות · {period}", "other": "{count} הוצאות · {period}" },
+        "countOnly": { "one": "להוצאה אחת חסרה קבלה · {period}", "two": "לשתי הוצאות חסרה קבלה · {period}", "other": "ל-{count} הוצאות חסרה קבלה · {period}" },
+        "a11y": { "one": "ייתכן שיתפספס לך מע״מ של {amount} על הוצאה אחת, {periodLong}", "two": "ייתכן שיתפספס לך מע״מ של {amount} על שתי הוצאות, {periodLong}", "other": "ייתכן שיתפספס לך מע״מ של {amount} על {count} הוצאות, {periodLong}" },
         "add": "הוספת קבלות",
         "upload": "העלאה",
         "email": "שליחה במייל",

@@ -11756,3 +11756,6 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. `ENGINE_VERSION` 9. Open-only actions (`OPEN_NEEDS_RECEIPT`, `REVIEW_*`, `ADD_CHEQUE_IMAGE`) are refused before the freshness read, since their fingerprints are their own parts.
 
 **Why:** the four records of one payment (document, expense, statement, cheque) checked against each other with the engine, keys and dismissals people already use. **Reversible:** yes, the flag; R13 alone stays.
+
+## MUT-1796: the VAT line is a read of MUT-1795 with no client-side maths (2026-12-17)
+**Decision:** the portal shows the server's `vatMinor` (recorded + estimated) in whole shekels, the count and the period; it never adds up expenses. `later` hides the line only; R17 stays in Books check, whose row reads the same query for its figure. The figure sits under the Needs receipt query key so every write that moves a row refetches both. Contract 2.178.0 (rules r14 to r17 added to the Books check events). **Why:** Basel's pick A; one source for the figure and the rows. **Reversible:** yes, the server flag hides it.
