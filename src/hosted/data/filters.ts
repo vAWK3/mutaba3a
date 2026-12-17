@@ -241,11 +241,11 @@ function reviewItemId(value: unknown): string | undefined {
 
 /** MUT-1491: To review's own search: the view (all, income, expenses). */
 export interface ReviewPageSearch {
-  view?: 'income' | 'expenses';
+  view?: 'income' | 'expenses' | 'unknown' | 'statements';
   /** MUT-1630: the open item's id (`<source>:<uuid>`), the review drawer's URL key (`review` is the shell's own key). */
   item?: string;
 }
-export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses'] as const), item: reviewItemId(raw.item) });
+export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses', 'unknown', 'statements'] as const), item: reviewItemId(raw.item) });
 
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
