@@ -109,7 +109,7 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
     trackMoreItemOpened(id);
     startQuickEntry(id);
     const target = quickEntryTarget(profileId, id, connected);
-    if ('overlay' in target) void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...omitShellOverlay(prev), issueDocument: true }), replace: true } as never);
+    if ('overlay' in target) void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...omitShellOverlay(prev), [target.overlay]: true }), replace: true } as never);
     else void navigate({ to: target.to, search: target.search, replace: true } as never);
   };
 

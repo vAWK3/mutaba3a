@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/i18n/core';
 import { useToast } from '../components/Toast';
@@ -97,7 +96,6 @@ export function useInvoiceFiles(profileId: string) {
       const entry = byId.get(result.id);
       if (!entry) continue;
       if (result.status === 'ready') {
-        markQuickEntrySaved();
         const invoice = result.invoice as IncomeInvoice;
         patch(entry.key, { state: invoice.scanStatus === 'PENDING' ? 'checking' : 'reading', percent: 100, duplicate: result.duplicateOf !== null, error: null, retry: false });
       } else if (result.reason === 'PLAN_LIMIT') {
