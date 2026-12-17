@@ -34,7 +34,7 @@ export const StatementScheduleItemSchema = z
     tail: z.string().regex(/^\d{4}$/),
     expectedDay: z.number().int().min(1).max(28).openapi({ description: 'The day of the month the statement is expected.' }),
     source: z.enum(['DEFAULT', 'LEARNED', 'CHOSEN']).openapi({ description: 'DEFAULT: day 1 until learned. LEARNED: the median upload day of the person’s confirmed statements, from two different months. CHOSEN: the person set it.' }),
-    state: z.enum(['ADDED', 'TO_CONFIRM', 'DUE', 'LATE']).openapi({ description: 'ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: from the 5th day after the expected day.' }),
+    state: z.enum(['ADDED', 'TO_CONFIRM', 'DUE', 'LATE']).openapi({ description: 'ADDED: this month’s is in. TO_CONFIRM: uploaded, waiting for Confirm. DUE: expected, not late (an account that never had a statement is never late). LATE: more than 5 days past the expected day.' }),
     dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ format: 'date', description: 'The day the open statement was (or the next one is) expected.' }),
     lastAddedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().openapi({ format: 'date', description: 'The day the newest confirmed statement was uploaded.' }),
     readId: z.string().uuid().nullable().openapi({ description: 'With TO_CONFIRM: the upload waiting to be confirmed.' }),
