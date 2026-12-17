@@ -11,6 +11,10 @@ paths:
   - src/hosted/pages/review/review.css
   - src/hosted/data/reviewRows.ts
   - src/hosted/data/reviewQueries.ts
+  - src/hosted/pages/review/ReviewFindings.tsx
+  - src/hosted/pages/review/useReviewFindings.tsx
+  - src/hosted/data/reconcileFindings.ts
+  - src/hosted/data/useAccountWord.ts
 features:
   - id: drawer-walk
     title: Open an item in the wide drawer, walk the list with › and J, confirm with Enter and land on the next item
@@ -112,3 +116,47 @@ features:
       - Open Needs receipt
     expect:
       - The expense is still in Needs receipt (proved by server tests routes-credit-note.test.ts; recorded by hand in the release pass)
+  - id: suggestion-method
+    title: The statement's method sits as one line under Paid with on a To review item, with its fix (MUT-2117)
+    tier: secondary
+    tickets: [MUT-2117, MUT-1804]
+    steps:
+      - Open To review on a profile with the reconciliation on, where one item's expense is paid on a card the statement names
+      - Open that item
+    expect:
+      - The item's row carries a small Books check mark; the drawer shows, under Paid with, "The statement says Card ··4821" with Set to Card ··4821 and Ignore
+      - No account number anywhere, only the card's last 4 digits
+  - id: suggestion-fix-undo
+    title: Set to the card applies at once through the Books check's own call; Undo brings it back (MUT-2117)
+    tier: secondary
+    tickets: [MUT-2117]
+    steps:
+      - Open the item and press Set to Card ··4821
+      - Press Undo in the toast
+    expect:
+      - POST /v1/books-check/findings/{id}/apply is called once, the line collapses and the toast reads Updated with Undo
+      - Undo calls the finding's undo and the line returns
+  - id: suggestion-none
+    title: An item with no finding shows no line, no mark and no "all clear" (MUT-2117)
+    tier: secondary
+    tickets: [MUT-2117]
+    steps:
+      - Open the item the statement agrees with
+    expect:
+      - The drawer has no suggestion line and its row has no mark
+  - id: suggestion-cheque
+    title: A cheque item shows its two lines under the cheque block (MUT-2117)
+    tier: secondary
+    tickets: [MUT-2117]
+    steps:
+      - Open the cheque item (no photo, cleared, no bank row)
+    expect:
+      - 'Cheque · no photo with Add photo, and Cheque · not on the bank statement with Open statement'
+  - id: suggestion-ignore-shared
+    title: Ignore on a suggestion is the Books check's own dismissal (MUT-2117)
+    tier: secondary
+    tickets: [MUT-2117]
+    steps:
+      - Open the item and press Ignore
+    expect:
+      - POST /v1/books-check/findings/{id}/dismiss is called for that finding, the line collapses, the toast reads Ignored with Undo

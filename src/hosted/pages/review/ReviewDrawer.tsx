@@ -15,6 +15,7 @@ import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
 import { applyAmountError } from '../../data/supplierCreditRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { CreditNotePanel } from './CreditNotePanel';
+import { useReviewFindings } from './useReviewFindings';
 import { DocumentKindChip } from './DocumentKindChip';
 import { useCreditNoteReview } from './useCreditNoteReview';
 
@@ -51,6 +52,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
   const profile = useProfile();
   const { writable } = useWriteGate();
   const creditsOn = useSupplierCreditsOn();
+  const findings = useReviewFindings({ profileId, item, writable });
   const place = placeInWalk(items, item.id);
   const action = actionOf(item);
   const chip = chipOf(item);
@@ -154,10 +156,13 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
           {item.opens.kind === 'RECEIPT' && <ReviewOriginal profileId={profileId} receiptId={item.opens.id} />}
           <div className="hp-review-drawer-read">
             <p className="hp-review-sub">{sub}</p>
-            {amount && (
-              <p className="hp-review-drawer-amount">
-                <bdi>{amount}</bdi>
-              </p>
+            {findings.render(
+              'amount',
+              amount ? (
+                <p className="hp-review-drawer-amount">
+                  <bdi>{amount}</bdi>
+                </p>
+              ) : undefined,
             )}
             {alsoIn && (
               <p className="hp-review-also" role="note">
@@ -192,6 +197,8 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
               </div>
             </fieldset>
             {creditMode && credit.state === 'ready' && <CreditNotePanel credit={credit} />}
+            {findings.render('paidWith')}
+            {findings.render('cheque')}
           </div>
         </div>
       </div>

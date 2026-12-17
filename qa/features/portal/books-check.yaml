@@ -176,3 +176,13 @@ features:
     expect:
       - The row says how many expenses need a receipt for Nov–Dec
       - Open lands on Needs receipt narrowed to 2026-11-01 – 2026-12-31
+  - id: reconcile-same-as-review
+    title: Books check lists the same R13 and R18–R21 findings, with the same ids, that To review showed on an item (MUT-2117)
+    tier: secondary
+    manual: true
+    tickets: [MUT-2117, MUT-1804]
+    steps:
+      - On the reconciliation seed, note the findings To review showed on the items
+      - Open Books check and check again
+    expect:
+      - The statements group lists the same findings (R20 Set to the card, R19 and R21 Open), R13 under the cheques group; Ignore on either surface removes it from both

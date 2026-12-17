@@ -35,7 +35,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
 import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene } from './BooksCheckParts';
 import { PairCard, type PairState } from './PairCard';
-import { useMe } from '../../session/me';
+import { useMe, useProfile } from '../../session/me';
+import { useAccountWord } from '../../data/useAccountWord';
 import { useCauseText } from './useCauseText';
 import { useR17Text } from './useR17Text';
 import { trackVatAtRiskOpened } from '../../analytics/vatAtRisk';
@@ -118,6 +119,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const fileInput = useRef<HTMLInputElement>(null);
   const addFor = useRef<Row | null>(null);
 
+  // MUT-2117: R20's row names the account; ask for the accounts only when one is on the page.
+  useAccountWord(profileId, (data.findings ?? []).some((f) => f.rule === 'R20'));
   const state = pageStateOf(data);
   // MUT-1662: R14 is a write-off surface: it hides with WRITE_OFF.
   const writeOffOn = useWriteOffOn();
@@ -289,6 +292,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
     else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
+    else if (action.type === 'statement') void navigate({ to: `/p/${profileId}/expenses/statements${action.readId ? `/${action.readId}` : ''}` } as never);
+    else if (action.type === 'cheque') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'clear' } } as never);
     else if (action.type === 'needsReceipt') {
       trackVatAtRiskOpened('books_check');
       void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'needs', from: action.from, to: action.to } } as never);
@@ -561,7 +566,9 @@ function Pane({
   const choosing = row.candidates.length > 1 && !row.exact;
   // The expense side is picked in the list below, so the pair shows the receipt and the chosen expense.
   const sides = choosing ? row.sides.filter((side) => side.of !== 'expense') : row.sides;
-  const label = action.type === 'none' ? '' : t(`hosted.booksCheck.${action.labelKey}`, 'vars' in action && action.vars ? action.vars : {});
+  const accountWord = useAccountWord(useProfile().id);
+  const actionVars = 'vars' in action && action.vars ? { ...action.vars, ...(action.vars.accountId !== undefined ? { account: accountWord(action.vars.accountId) ?? '' } : {}) } : {};
+  const label = action.type === 'none' ? '' : t(`hosted.booksCheck.${action.labelKey}`, actionVars);
   const pairLike = row.finding.rule === 'R1' || row.finding.rule === 'R2' || row.finding.rule === 'R5' || row.finding.rule === 'R6';
   return (
     <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule}>

@@ -6816,3 +6816,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/pages/__tests__/VatAtRiskLine.test.tsx`: figure/meta/aria, figure filters the list, count only, hidden states, read-only, Later and Undo calls, Share list copy.
 - Release-QA (recorded once and passing on the stub): `portal.expenses.vat-at-risk-line|filter|drops|cleared|count-only|exempt|add|later|read-only`, `portal.home.no-vat-at-risk`, `portal.books-check.r17-vat-at-risk`.
 - Not covered here: the figure's spring roll (visual), dark mode, Hebrew; the stale `portal.statements.needs-receipt` spec (button renamed in MUT-2035) is not this ticket's.
+
+## MUT-2117: findings on a To review item
+- Unit: `reconcileFindings.test.ts` (slots, cap of 3 and "+N", hidden ids, R20 target, fixes, Levantine month), `booksCheckRules.test.ts` (R13, R18-R21 rows).
+- Release-QA: `portal.review.suggestion-method|fix-undo|none|cheque|ignore-shared` (stub `ReviewApi({ reconcile: true })`); `portal.books-check.reconcile-same-as-review` is manual (the server's identity is MUT-1804's unit test).

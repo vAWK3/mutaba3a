@@ -38,19 +38,32 @@ const CREDIT_RECEIPT = uuid(6);
 /** MUT-1826: a second open bill of the same supplier, for "Other bill…" (the `otherBill` option). */
 export const OTHER_BILL = uuid(5);
 
+/** MUT-2117: the findings and the card account the reconcile option plays. */
+export const FINDING_R20 = uuid(2).replace(/^2/, 'a');
+export const FINDING_R13 = uuid(3).replace(/^3/, 'b');
+export const FINDING_R21 = uuid(4).replace(/^4/, 'c');
+export const CARD_ACCOUNT = uuid(1);
+
 export interface Logged { method: string; path: string; body: Record<string, unknown> | null }
 
 export class ReviewApi {
   readonly log: Logged[] = [];
+  private readonly removed = new Map<string, { item: Item; finding: { id: string } }>();
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
   /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean } = {}) {
     if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
+    // MUT-2117: BOOKS_RECONCILE_ENABLED on: the second receipt's expense is paid on a card the statement names (R20), the third is a cheque
+    // with no photo that cleared with no bank row (R13, R21), the first has nothing to say.
+    if (options.reconcile) {
+      this.items[1] = { ...this.items[1]!, findings: [{ id: FINDING_R20, rule: 'R20', action: 'SET_FIELD', actionArgs: { expenseId: uuid(3), field: 'paidWith', value: 'CARD', paymentAccountId: CARD_ACCOUNT } }] } as Item;
+      this.items[2] = { ...this.items[2]!, findings: [{ id: FINDING_R13, rule: 'R13', action: 'ADD_CHEQUE_IMAGE', actionArgs: { chequeId: uuid(4) } }, { id: FINDING_R21, rule: 'R21', action: 'REVIEW_CHEQUE', actionArgs: { chequeId: uuid(4) } }] } as Item;
+    }
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
     if (options.claude) {
       this.items.push({
@@ -74,7 +87,7 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/books-check') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
@@ -169,6 +182,24 @@ export class ReviewApi {
     if (this.options.credits) {
       const credits = this.answerCredits(method, url, body);
       if (credits) return credits;
+    }
+    if (this.options.reconcile) {
+      if (method === 'GET' && url.pathname === '/v1/payment-accounts') return json({ items: [{ id: CARD_ACCOUNT, kind: 'CARD', label: 'Isracard', tail: '4821', bankCode: null, currency: 'ILS', isDefault: true, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }] });
+      const finding = url.pathname.match(/^\/v1\/books-check\/findings\/([^/]+)\/(apply|dismiss|restore|undo)$/);
+      if (method === 'POST' && finding) {
+        const item = this.items.find((i) => ((i.findings ?? []) as { id: string }[]).some((f) => f.id === finding[1]));
+        if (finding[2] === 'apply' || finding[2] === 'dismiss') {
+          if (item) this.removed.set(finding[1]!, { item, finding: ((item.findings ?? []) as { id: string }[]).find((f) => f.id === finding[1])! });
+          if (item) item.findings = ((item.findings ?? []) as { id: string }[]).filter((f) => f.id !== finding[1]);
+        } else if (finding[2] === 'restore' || finding[2] === 'undo') {
+          const back = this.removed.get(finding[1]!);
+          if (back) back.item.findings = [...((back.item.findings ?? []) as unknown[]), back.finding];
+        }
+        return json(finding[2] === 'undo' ? { undone: true, finding: { id: finding[1] } } : { finding: { id: finding[1] }, affected: {} });
+      }
+      if (method === 'POST' && url.pathname === '/v1/books-check/runs') {
+        return json({ run: { id: uuid(9), status: 'DONE' } }, 201);
+      }
     }
     if (method === 'GET' && url.pathname === '/v1/review/counts') return json(this.counts());
     if (method === 'GET' && url.pathname === '/v1/review') {
