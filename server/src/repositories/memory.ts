@@ -474,7 +474,7 @@ import { pickOffice } from '../accountants/office.js';
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
- * 42 (MUT-2088, ADR-638): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
+ * 42 (MUT-2088, ADR-641): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
  */
 export const CURRENT_STORE_SNAPSHOT_VERSION = 42;
 

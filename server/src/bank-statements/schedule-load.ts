@@ -5,7 +5,7 @@ import { PaymentAccountKindSchema } from '../schemas.js';
 import { statementScheduleOf, type StatementDaySource, type StatementState } from './statement-schedule.js';
 
 /**
- * MUT-2088 (ADR-638): one loader for both reads of the statement schedule (`GET /v1/bank-statements/schedule` and
+ * MUT-2088 (ADR-641): one loader for both reads of the statement schedule (`GET /v1/bank-statements/schedule` and
  * `statements` on the business Home). One account list and one narrow reads query; dates only, never an amount, and
  * nothing here is logged (no tail, label or day).
  */
@@ -39,7 +39,7 @@ export const StatementScheduleItemSchema = z
     lastAddedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().openapi({ format: 'date', description: 'The day the newest confirmed statement was uploaded.' }),
     readId: z.string().uuid().nullable().openapi({ description: 'With TO_CONFIRM: the upload waiting to be confirmed.' }),
   })
-  .openapi('StatementScheduleItem', { description: 'MUT-2088 (ADR-638): one live card or bank account’s statement day and whether it is in. Dates only, never an amount.' });
+  .openapi('StatementScheduleItem', { description: 'MUT-2088 (ADR-641): one live card or bank account’s statement day and whether it is in. Dates only, never an amount.' });
 
 export async function loadStatementSchedule(store: LedgerStore, organization: Pick<Organization, 'id' | 'timezone'>, now: Date): Promise<StatementScheduleItem[]> {
   const today = todayIn(organization.timezone, now);

@@ -471,7 +471,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-630 | The business Home payload is one server route with ranked cards, no amounts and fail-soft per source; Remind keeps only the last reminder date (MUT-2043, epic MUT-2041; builds on ADR-601, ADR-532, ADR-487), 2026-12-16 | Active. | 2026-12-16 |
 | ADR-631 | The bell lists accountant messages, document inquiries, accountant requests and pushed reminders, derived per source; a dot, not a count (MUT-2083, epic MUT-2041; amends ADR-601 d3 "open"; builds on ADR-630, ADR-531, ADR-508), 2026-12-16 | Active. | 2026-12-16 |
 | ADR-634 | One business record holds the branding: MTB3A has every field of Malafat's brand pack, edited in MTB3A only, in three tiers; the brand-pack push is retired (MUT-1883, epic MUT-1747; builds on ADR-542, ADR-557; supersedes ADR-513 d5), 2026-12-17 | Active. | 2026-12-17 |
-| ADR-638 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Proposed (plan; Basel's D1 to D3 of 2026-12-16 decided). Renumber at merge if taken. | 2026-12-17 |
+| ADR-641 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads, and a statement is late only 5 days after it; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Active (built; renumbered from the plan's ADR-638, taken by MUT-2120). | 2026-12-17 |
 | ADR-639 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided by Basel 2026-12-17; not built. Renumber at merge if taken. | 2026-12-17 |
 <!-- index:end -->
 
@@ -11809,22 +11809,23 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
 7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.
 
-## ADR-638: A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17
+## ADR-641: A payment account's expected statement day is chosen by the person or learned from their confirmed uploads, and a statement is late only 5 days after it; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17
 
-**Status:** Proposed (epic-ops planner; the product rule is Basel's, 2026-12-16). Renumber at merge if taken.
+**Status:** Active. Built in MUT-2088. The plan called it ADR-638; that number went to MUT-2120 first. The product rule is Basel's (D1 to D3 of 2026-12-16), changed by him on 2026-12-17 (inbox `mut-2088-1217185412`, answer A): a 5-day grace and a two-month learning rule.
 
-**Context.** Home says when each card's or bank account's statement is due. Nothing stores a cadence, and the printed period is not read from the PDF.
+**Context.** Home says when each card's or bank account's statement is due. Nothing stored a cadence, and the printed period is not read from the PDF.
 
 **Decision.**
-1. Cadence belongs to the payment account, monthly, a day from 1 to 28. Day 1 until something better is known.
-2. After 2 confirmed statements on the account, the day is the median upload day of the newest 6, on a 28-day ring so month ends don't average to the middle. Only statements in the same profile count, whichever member uploaded them. No PostHog, no consent lookup.
-3. `payment_accounts.statementDay` holds a chosen day only and always wins; null means learning. The learned day is worked out on each read, so Undo and Delete correct it by themselves.
-4. The state (added, to confirm, due, late) is derived on read by one pure module. A statement uploaded but not confirmed is never late; an account that never had one is never late.
-5. Served by `GET /v1/bank-statements/schedule` (any profile) and as `statements` on the business Home read, from one loader. Dates only, never an amount (ADR-630).
+1. Cadence belongs to the payment account, monthly, a day from 1 to 28. Day 1 until something better is known (`DEFAULT`).
+2. **Learning.** The day is learned (`LEARNED`) only when the account's newest 6 confirmed statements were uploaded in **at least two different months** (the profile's local month of the upload). Two uploads in one month still give day 1. The learned day is the median upload day on a 28-day ring, so month ends don't average to the middle. Only statements of the same profile count, whichever member uploaded them. No PostHog, no consent lookup.
+3. `payment_accounts.statementDay` holds a chosen day only (`CHOSEN`) and always wins; null means learning. The learned day is worked out on each read, so Undo and Delete correct it by themselves.
+4. **State**, derived on read by one pure module (`bank-statements/statement-schedule.ts`): `ADDED`, `TO_CONFIRM`, `DUE`, `LATE`. A statement is `LATE` only once **5 full days** have passed after the expected day (`LATE_AFTER_DAYS = 5`): the expected day and the five after it are `DUE`, the sixth is `LATE`. A statement uploaded but not confirmed is never late (`TO_CONFIRM`); an account that never had one is never late; one with no confirmed statement in 13 months stops being late.
+5. A statement answers an expected day when its period ends after the previous expected day, or when it was uploaded in the 7 days before the day and its period ends at most 45 days before the upload.
+6. Served by `GET /v1/bank-statements/schedule` (any profile) and as `statements` on the business Home read, from one loader. Dates only, never an amount (ADR-630).
 
-**Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th).
+**Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th); no grace (a person who uploads a day after their usual day is not late).
 
-**Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later.
+**Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later. The thresholds are constants in the module, each a one-line change.
 
 ## ADR-639: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
 

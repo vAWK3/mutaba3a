@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DAY, LATE_AFTER_DAYS, learnedDayOf, statementScheduleOf, type ScheduleInput, type ScheduleRead } from '../statement-schedule.js';
 
-/** MUT-2088 (ADR-638): the expected statement day and state of one payment account. Pure: no store, no clock. */
+/** MUT-2088 (ADR-641): the expected statement day and state of one payment account. Pure: no store, no clock. */
 const TZ = 'Asia/Jerusalem';
 let seq = 0;
 /** A read uploaded at local noon on `uploaded` (YYYY-MM-DD). */

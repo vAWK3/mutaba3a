@@ -436,7 +436,7 @@ export function addCustomerCountry(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, custs: new Map([...custs].map(([id, c]) => [id, { ...c, country: null }])) } };
 }
 
-/** MUT-2088 (ADR-638), 41 → 42: a payment account gains `statementDay`, the day the person chose; null on every account a device holds (learning). */
+/** MUT-2088 (ADR-641), 41 → 42: a payment account gains `statementDay`, the day the person chose; null on every account a device holds (learning). */
 export function addStatementDay(snapshot: StoredSnapshot): StoredSnapshot {
   const accounts = snapshot.maps.paymentAccounts as Map<string, PaymentAccountRecord>;
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, statementDay: null }])) } };

@@ -1,7 +1,7 @@
 import { addDays, addMonths, clampDay, compareIsoDates, daysBetween, localDateHourIn, monthOf, type IsoDate } from '../dates.js';
 
 /**
- * MUT-2088 (ADR-638, epic MUT-2085): when each card's or bank account's statement is expected, and whether it is in.
+ * MUT-2088 (ADR-641, epic MUT-2085): when each card's or bank account's statement is expected, and whether it is in.
  * Pure: the caller passes today, the profile's zone, the account and its reads; nothing is read or logged here.
  */
 

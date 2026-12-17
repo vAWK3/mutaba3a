@@ -18,7 +18,7 @@ export interface HomeFlags {
   taxIdentity: boolean;
   /** ACCOUNTANT_REQUESTS (ADR-626): pending connection requests count in the Accountant section. */
   accountantRequests: boolean;
-  /** MUT-2088 (ADR-638): statements are on here (app.ts `statementsOn`): the Home read carries the statement schedule. */
+  /** MUT-2088 (ADR-641): statements are on here (app.ts `statementsOn`): the Home read carries the statement schedule. */
   statements: boolean;
 }
 
