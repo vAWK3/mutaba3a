@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { ApiError, type TaxIdentity } from '../../api/client';
+import { ApiError, type Me, type TaxIdentity } from '../../api/client';
 import { me as meOf, profile } from '../../__tests__/harness';
 import {
   asksTrack,
+  businessAddressOpen,
+  businessDetailsOpen,
+  isBusinessProfile,
   dealerTypeOf,
   draftOf,
   hasValidCheckDigit,
@@ -12,6 +15,7 @@ import {
   saveProblemOf,
   setupAnswerOf,
   setupComplete,
+  taxIdentityApplies,
   trackAfterTypeChange,
   typePromptDue,
   withholdingUnusual,
@@ -151,5 +155,38 @@ describe('the Home prompt', () => {
     expect(typePromptDue(withFlag(shared), shared)).toBe(false);
     const personal = { ...profile({ id: 'p2', type: 'PERSONAL', owned: true }) };
     expect(typePromptDue(withFlag(business('MISSING')), personal)).toBe(false);
+  });
+});
+
+describe('a business as the server counts it', () => {
+  const meWith = (features: string[]): Me => ({ user: { id: 'u1', features }, clients: [], profiles: [] }) as unknown as Me;
+  const on = meWith(['client_identity', 'one_business_identity']);
+  const typed = profile({ type: 'BUSINESS', business: true, owned: true });
+  // A firm Malafat syncs: no owner, so no type (the type column is tied to the owner), and the server still says business.
+  const malafatFirm = profile({ type: null, business: true, owned: true, managedInMalafat: true, role: 'OWNER' });
+  const personal = profile({ type: 'PERSONAL', business: false, owned: true });
+  const builtIn = profile({ type: null, business: false, isPersonalDefault: true, owned: true });
+
+  it('is a typed Business, or an owner-less firm the server calls a business', () => {
+    expect(isBusinessProfile(typed)).toBe(true);
+    expect(isBusinessProfile(malafatFirm)).toBe(true);
+    expect(isBusinessProfile(personal)).toBe(false);
+    expect(isBusinessProfile(builtIn)).toBe(false);
+    expect(isBusinessProfile(null)).toBe(false);
+  });
+
+  it('opens Business details, the address and the tax answers on the firm, as on a typed business', () => {
+    for (const rule of [businessDetailsOpen, businessAddressOpen, taxIdentityApplies]) {
+      expect(rule(on, typed)).toBe(true);
+      expect(rule(on, malafatFirm)).toBe(true);
+      expect(rule(on, personal)).toBe(false);
+      expect(rule(on, builtIn)).toBe(false);
+    }
+  });
+
+  it('stays closed on the firm while the server does not hold the routes', () => {
+    const off = meWith([]);
+    expect(businessDetailsOpen(off, malafatFirm)).toBe(false);
+    expect(taxIdentityApplies(off, malafatFirm)).toBe(false);
   });
 });

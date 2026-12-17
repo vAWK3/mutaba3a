@@ -1595,7 +1595,7 @@
         "matterRequired": "בחרו תיק.",
         "noMatters": "אין תיקים ללקוח הזה. הוסיפו ב-Malafat.",
         "clientNotListed": "הלקוח לא ברשימה? הוסיפו אותו ב-Malafat.",
-        "item": {"firmName": "שם המשרד", "address": "כתובת", "phone": "טלפון", "email": "אימייל", "website": "אתר", "logo": "לוגו", "signature": "חתימה", "stamp": "חותמת", "footer": "כותרת תחתונה של המסמך", "vatId": "מספר עוסק או תאגיד", "dealerType": "סוג עוסק", "bank": "פרטי בנק", "language": "שפת המסמך", "numbering": "מספור", "taxAuthority": "רשות המסים", "contact": "טלפון או אימייל"}
+        "item": {"firmName": "שם המשרד", "address": "כתובת", "phone": "טלפון", "email": "אימייל", "website": "אתר", "logo": "לוגו", "signature": "חתימה", "stamp": "חותמת", "footer": "כותרת תחתונה של המסמך", "vatId": "מספר עוסק או תאגיד", "dealerType": "סוג עוסק", "bank": "פרטי בנק", "language": "שפת המסמך", "numbering": "מספור", "taxAuthority": "רשות המסים", "contact": "טלפון או אימייל", "taxIdentity": "פרטי מס"}
     },
     "appDownload": {
       "platform": {
