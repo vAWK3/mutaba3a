@@ -366,6 +366,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.174.0': '161a80cd026767bd9782f4b6fd46d474035091e9ea51afeacb9d6c3337a8887f',
   // MUT-1883 (ADR-542): `serverEvents` drops firm_brand_synced: Malafat's brand-pack push is retired (410), nothing sends it.
   '2.175.0': '08917c16c0bad65d35a04a68815fa53d6f9777371771edda15a058d64fefdaf7',
+  // MUT-1883 (ADR-542): `events` adds brand_saved (tab, fields); malafat_fix_opened gains fix_in and the contact and tax_identity items; profile_settings_opened gains the brand section.
+  '2.176.0': '86e8ca45fdbb707960e12e3e78778ba4d5de179f56426a701c61799cbc3751db',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -689,6 +691,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
       malafat_fix_opened: ['portal', 'ios', 'android'],
       malafat_setup_returned: ['portal', 'ios', 'android'],
+      // MUT-1883: a Save on the business's Branding page.
+      brand_saved: ['portal'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).

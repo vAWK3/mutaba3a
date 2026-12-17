@@ -1,5 +1,5 @@
 {
-  "version": "2.175.0",
+  "version": "2.176.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1839,8 +1839,16 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0): a profile's settings page opened on one section (the You area: a profile's settings live behind its chip). Once per section opened. Never the profile's name or id. The surface is the shared property.",
       "properties": {
-        "section": { "type": "enum", "values": ["details", "business", "owners", "accountant", "invoicing", "employees", "categories", "members"], "description": "Which section is open (Details when the page opens without one)." },
+        "section": { "type": "enum", "values": ["details", "business", "brand", "owners", "accountant", "invoicing", "employees", "categories", "members"], "description": "Which section is open (Details when the page opens without one). brand (the business's Branding) since 2.176.0 (MUT-1883)." },
         "entry": { "type": "enum", "values": ["chip", "gear", "deeplink"], "description": "How the page was reached: the chip's labelled row for the current profile, the gear on another profile's row, or an address (an old link, a mail, a section switch inside the page)." }
+      }
+    },
+    "brand_saved": {
+      "emitters": ["portal"],
+      "description": "MUT-1883 (ADR-542, contract 2.176.0): a partner saved the business's branding on one tab of its Branding page (one event per Save that changed something; an image saves on its own and is not counted here). Never a value, a name, a link or a colour.",
+      "properties": {
+        "tab": { "type": "enum", "values": ["identity", "documents", "mail"], "description": "The tab saved: Identity (contacts, colour, languages), Documents (letterhead, footer, disclaimer) or Mail (reply-to, social links)." },
+        "fields": { "type": "integer", "description": "How many fields the save changed." }
       }
     },
     "more_item_opened": {
@@ -2114,9 +2122,10 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-727 (epic MUT-713, ADR-513, contract 2.113.0): a Partner pressed Fix in Malafat beside an item a Malafat firm lacks to issue (the link opens Malafat on that field). Never a value, a name or the link.",
       "properties": {
-        "item": { "type": "enum", "values": ["firm_name", "address", "vat_id", "dealer_type", "numbering", "footer"], "description": "The missing item." },
+        "item": { "type": "enum", "values": ["firm_name", "address", "contact", "vat_id", "dealer_type", "numbering", "footer", "tax_identity"], "description": "The missing item. contact and tax_identity since 2.176.0 (MUT-1883)." },
         "source": { "type": "enum", "values": ["brand", "invoicing"], "description": "brand = Malafat's firm branding; invoicing = Malafat's invoicing section." },
-        "place": { "type": "enum", "values": ["setup", "drawer", "toast", "owed"], "description": "Where the link sat: the Invoicing page, the issue drawer, the save toast, an Owed row." }
+        "place": { "type": "enum", "values": ["setup", "drawer", "toast", "owed"], "description": "Where the link sat: the Invoicing page, the issue drawer, the save toast, an Owed row." },
+        "fix_in": { "type": "enum", "values": ["mtb3a", "malafat"], "description": "MUT-1883 (ADR-542, contract 2.176.0): where the link opens: a page of MTB3A (branding, Business details; any role, this tab) or Malafat's field (a Partner, a new tab). Absent before 2.176.0, when every link was Malafat's." }
       }
     },
     "malafat_setup_returned": {

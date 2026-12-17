@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type StubRequest } from '../../../__tests__/harness';
+import type { BusinessBrand, HostedProfile, IssuerDetails, IssuingSetup } from '../../../api/client';
+
+/** MUT-1883 (layout B): the business's Branding page, on the profile's settings page. */
+
+const SHOP = 'd5555555-5555-4555-8555-555555555555';
+
+const SETUP: IssuingSetup = { steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' }, canIssue: true, missing: [], fields: [], introSeen: true, hasLogo: false, hasSignature: false, hasStamp: false, country: 'IL', countryLocked: false, liveJurisdictions: ['IL'] };
+
+const ISSUER = {
+  legalName: 'Safa Garage Ltd',
+  vatId: '515555555',
+  country: 'IL',
+  dealerType: 'COMPANY',
+  address: 'Main St 1',
+  city: 'Nazareth',
+  phone: '04-6000000',
+  email: null,
+  website: null,
+  ink: 'BLACK',
+  documentStyle: 'PROFESSIONAL',
+  pricesIncludeVat: false,
+  defaultLanguage: 'he',
+  paymentTermsDays: 30,
+  bankDetails: 'Bank 12',
+  footerNote: 'Thank you',
+  offerAfterSave: true,
+  defaultDocumentsPreference: 'ON_PAYMENT',
+  offerSendAfterIssue: false,
+  accent: null,
+  signLine: false,
+  signerName: null,
+  version: 4,
+} as unknown as IssuerDetails;
+
+function brandOf(over: Partial<BusinessBrand> = {}): BusinessBrand {
+  return {
+    profileId: SHOP,
+    version: 2,
+    identity: { legalName: 'Safa Garage Ltd', tradeName: null, businessType: 'COMPANY', number: { kind: 'companyNumber', last4: '5555' }, address: { line1: 'Main St 1', city: 'Nazareth' } },
+    contacts: { phone: '04-6000000', email: null, website: null },
+    images: { logo: false, signature: false, stamp: false },
+    letterhead: { documentStyle: 'PROFESSIONAL', ink: 'BLACK', accent: null, signerName: null, signLine: false, footerNote: 'Thank you' },
+    brandColor: null,
+    documentLanguages: ['he'],
+    locales: [],
+    socialLinks: { linkedin: null, instagram: null, facebook: null, x: null },
+    replyToEmail: null,
+    disclaimer: null,
+    pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+    issuerVersion: 4,
+    importPending: false,
+    tiers: { essential: [], recommended: ['logo'], next: 'logo' },
+    ...over,
+  } as BusinessBrand;
+}
+
+function portal(path: string, { brand = brandOf(), shop = {}, routes = {} }: { brand?: BusinessBrand; shop?: Partial<HostedProfile>; routes?: Parameters<typeof stubApi>[0] } = {}) {
+  const business = profile({ id: SHOP, name: 'Safa Garage', writerOfRecord: null, owned: true, type: 'BUSINESS', version: 1, ...shop });
+  const account = me([business]);
+  account.user.features = [...account.user.features, 'invoicing', 'business_details', 'one_business_identity'];
+  const api = stubApi({
+    'GET /v1/me': () => ok(account),
+    ...emptyProfileRoutes(),
+    'GET /v1/issuing/setup': () => ok(SETUP),
+    'GET /v1/issuer': () => ok(ISSUER),
+    'GET /v1/business-brand': () => ok(brand),
+    ...routes,
+  });
+  return { ...renderPortal(`/p/${SHOP}/profiles/${SHOP}/brand${path}`), api };
+}
+
+const section = () => screen.findByTestId('brand-section');
+const lastCall = (calls: StubRequest[], key: string) => calls.filter((c) => `${c.method} ${c.url.pathname}` === key).at(-1);
+
+describe('Branding (MUT-1883)', () => {
+  it('shows the four tabs, the next suggestion, and a dot on Identity while an essential is missing', async () => {
+    portal('', { brand: brandOf({ contacts: { phone: null, email: null, website: null }, tiers: { essential: ['contact'], recommended: ['logo'], next: 'logo' } }) });
+    const page = await section();
+    const tabs = within(page).getByRole('navigation', { name: 'Branding' });
+    expect(within(tabs).getAllByRole('link').map((link) => link.textContent)).toEqual(['Identity', 'Documents', 'Mail', 'Invoicing']);
+    expect(within(tabs).getByRole('link', { name: /Identity/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(tabs).getByRole('img', { name: 'Something is missing' })).toBeInTheDocument();
+    expect(within(page).getByTestId('brand-next')).toHaveTextContent('Next: Logo');
+    expect(within(page).getByTestId('brand-contact-hint')).toHaveTextContent('At least one');
+  });
+
+  it('saves a changed phone through the issuer details, contacts only with one business identity', async () => {
+    const { user, api } = portal('?tab=identity', { routes: { 'PUT /v1/issuer': () => ok({ ...ISSUER, phone: '04-6111111', version: 5 }) } });
+    const page = await section();
+    const phone = within(page).getByLabelText('Phone');
+    await user.clear(phone);
+    await user.type(phone, '04-6111111');
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/issuer')).toBe(1));
+    const put = lastCall(api.calls, 'PUT /v1/issuer')!;
+    expect(put.body).toEqual({ country: 'IL', phone: '04-6111111', email: null, website: null });
+    expect(put.headers.get('If-Match')).toBe('4');
+    expect(api.count('PUT /v1/business-brand')).toBe(0);
+  });
+
+  it('refuses to clear both the phone and the email', async () => {
+    const { user, api } = portal('?tab=identity');
+    const page = await section();
+    await user.clear(within(page).getByLabelText('Phone'));
+    await user.click(within(page).getByTestId('brand-save'));
+    expect(await within(page).findByRole('alert')).toHaveTextContent('At least one');
+    expect(api.count('PUT /v1/issuer')).toBe(0);
+  });
+
+  it('saves the brand colour and a language’s name with the record’s version', async () => {
+    const { user, api } = portal('?tab=identity', { routes: { 'PUT /v1/business-brand': () => ok(brandOf({ version: 3 })) } });
+    const page = await section();
+    await user.click(within(page).getByTestId('brand-colour-green'));
+    await user.type(within(page).getByLabelText('Name in Hebrew'), 'ספא מוסך');
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    const put = lastCall(api.calls, 'PUT /v1/business-brand')!;
+    expect(put.body).toEqual({ brandColor: '#0f5c55', locales: { he: { firmName: 'ספא מוסך' } } });
+    expect(put.headers.get('If-Match')).toBe('2');
+  });
+
+  it('saves the footer with the letterhead and the disclaimer as the brand’s, invoicing defaults as they stand', async () => {
+    const { user, api } = portal('?tab=documents', {
+      routes: { 'PUT /v1/issuer/defaults': () => ok({ ...ISSUER, footerNote: 'Paid with thanks', version: 5 }), 'PUT /v1/business-brand': () => ok(brandOf({ version: 3, disclaimer: 'Terms apply' })) },
+    });
+    const page = await section();
+    const footer = within(page).getByLabelText('Footer note');
+    await user.clear(footer);
+    await user.type(footer, 'Paid with thanks');
+    await user.type(within(page).getByLabelText('Disclaimer'), 'Terms apply');
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(lastCall(api.calls, 'PUT /v1/issuer/defaults')!.body).toMatchObject({ footerNote: 'Paid with thanks', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', pricesIncludeVat: false, paymentTermsDays: 30, bankDetails: 'Bank 12' });
+    expect(lastCall(api.calls, 'PUT /v1/business-brand')!.body).toEqual({ disclaimer: 'Terms apply' });
+  });
+
+  it('saves social links as https and the reply-to address', async () => {
+    const { user, api } = portal('?tab=mail', { routes: { 'PUT /v1/business-brand': () => ok(brandOf({ version: 3 })) } });
+    const page = await section();
+    await user.type(within(page).getByLabelText('Replies go to'), 'office@safa.co.il');
+    await user.type(within(page).getByLabelText('LinkedIn'), 'linkedin.com/company/safa');
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(lastCall(api.calls, 'PUT /v1/business-brand')!.body).toEqual({ replyToEmail: 'office@safa.co.il', socialLinks: { linkedin: 'https://linkedin.com/company/safa' } });
+  });
+
+  it('says so and saves nothing while Malafat’s last brand pack is being moved', async () => {
+    portal('?tab=mail', { brand: brandOf({ importPending: true }) });
+    const page = await section();
+    expect(within(page).getByTestId('brand-import-pending')).toHaveTextContent('Updating from Malafat. Try again in a few minutes.');
+    expect(within(page).getByTestId('brand-save')).toBeDisabled();
+    expect(within(page).getByLabelText('LinkedIn')).toBeDisabled();
+  });
+
+  it('names a refusal that arrives while the import runs', async () => {
+    const { user } = portal('?tab=mail', { routes: { 'PUT /v1/business-brand': () => fail(409, 'CONFLICT', { reason: 'BRAND_IMPORT_PENDING' }) } });
+    const page = await section();
+    await user.type(within(page).getByLabelText('Replies go to'), 'office@safa.co.il');
+    await user.click(within(page).getByTestId('brand-save'));
+    expect(await within(page).findByTestId('brand-save-error')).toHaveTextContent('Updating from Malafat.');
+  });
+
+  it('is read-only for a Malafat firm’s Bookkeeper', async () => {
+    portal('?tab=identity', { shop: { owned: false, role: 'BOOKKEEPER', managedInMalafat: true, writerOfRecord: 'MALAFAT' } });
+    const page = await section();
+    expect(within(page).getByTestId('brand-read-only')).toHaveTextContent('Only a partner can edit');
+    expect(within(page).getByLabelText('Phone')).toBeDisabled();
+    expect(within(page).getByTestId('brand-save')).toBeDisabled();
+    expect(within(page).queryByTestId('brand-next')).toBeNull();
+  });
+
+  it('links the identity row to Business details', async () => {
+    portal('?tab=identity');
+    const page = await section();
+    expect(within(page).getByTestId('brand-identity-row')).toHaveTextContent('Safa Garage Ltd');
+    expect(within(page).getByTestId('brand-identity-edit')).toHaveAttribute('href', `/p/${SHOP}/profiles/${SHOP}/business`);
+  });
+});

@@ -4,7 +4,7 @@ import { todayLocalISO } from '../format/dates';
 import { useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { SETUP_STEPS, type SetupStep } from '../pages/invoicing/setupSteps';
-import { fixUrlOf, isManagedInMalafat, mayAskOnMalafatFirm, onMalafatFirm, requiredMissing, type MissingItem } from '../data/malafatFirm';
+import { fixable, isManagedInMalafat, mayAskOnMalafatFirm, onMalafatFirm, requiredMissing, type MissingItem } from '../data/malafatFirm';
 
 /**
  * MUT-722 (ADR-278): where invoicing is available on a profile but its setup can't issue yet, saving a shekel income
@@ -57,7 +57,7 @@ export interface SetupHint {
   due: boolean;
   /** Where Set up opens the setup. */
   step: SetupStep;
-  /** MUT-727: on a Malafat firm the hint names what Malafat lacks (first item first) instead of sending to the setup. */
+  /** MUT-727: on a Malafat firm the hint names what Malafat lacks (first item first) instead of sending to the setup. MUT-1883: `first` is the first one the person can fix (an MTB3A item for every role). */
   malafat: { items: MissingItem[]; first: MissingItem } | null;
   /** True once a day: the save moment shows the hint, and the day is remembered (showing it counts, AC2). */
   takeToday: () => boolean;
@@ -70,7 +70,7 @@ export function useSetupHint(profile: HintProfile): SetupHint {
   const due = available && setup.data !== undefined && !setup.data.canIssue;
   const step = setup.data ? firstMissingStep(setup.data) : 'details';
   const items = isManagedInMalafat(setup.data) ? requiredMissing(setup.data?.missingItems) : [];
-  const malafat = due && items.length > 0 ? { items, first: items.find((i) => fixUrlOf(i)) ?? items[0]! } : null;
+  const malafat = due && items.length > 0 ? { items, first: items.find(fixable) ?? items[0]! } : null;
   const takeToday = () => {
     if (!due || !me) return false;
     const key = setupHintKey(me.user.id, profile.id);

@@ -1,0 +1,18 @@
+/* MUT-1883 (layout B): the business's Branding page. Tabs are SectionTabs; the rest is the setup's form vocabulary. */
+.hp-brand { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.hp-brand-next { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+.hp-brand-tabs .hp-section-tabs { margin: 0; }
+.hp-brand-tabs .hp-section-tab-dot { display: inline-block; inline-size: 8px; block-size: 8px; margin-inline-start: var(--space-1); border-radius: var(--radius-pill); background: var(--warning); vertical-align: middle; }
+.hp-brand-fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-brand-fieldset > legend { padding: 0; margin-bottom: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
+.hp-brand-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-brand-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-brand-row-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.hp-brand-row-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-brand-languages { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.hp-brand-check { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-body); }
+.hp-brand-locale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-brand-colour-chip { inline-size: 28px; block-size: 28px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); margin-inline-start: var(--space-2); }
+@media (max-width: 759px) {
+  .hp-brand-locale { grid-template-columns: 1fr; }
+}

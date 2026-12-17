@@ -179,6 +179,9 @@ export type IssuerDetails = Schemas['IssuerDetails'];
 export type IssuerDetailsRequest = Schemas['IssuerDetailsRequest'];
 export type IssuerDefaultsRequest = Schemas['IssuerDefaultsRequest'];
 export type IssuingSetup = Schemas['IssuingSetup'];
+/** MUT-1883 (ADR-542): the business profile as one record, and a partial update of the brand's own fields. */
+export type BusinessBrand = Schemas['BusinessBrand'];
+export type BusinessBrandUpdate = Schemas['UpdateBusinessBrandRequest'];
 /** MUT-1615: the letterhead picker's preview request, and which of the two sign images a call is about. */
 export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
 export type SignImageKind = 'signature' | 'stamp';
@@ -1318,6 +1321,10 @@ export const api = {
     request<IssuerDetails>('PUT', '/v1/issuer', { profileId, body, ...(version === null ? {} : { ifMatchVersion: String(version) }) }),
   saveIssuerDefaults: (profileId: string, version: number, body: IssuerDefaultsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer/defaults', { profileId, body, ifMatchVersion: String(version) }),
+  /** MUT-1883: the business profile as one record (404 on a personal profile). */
+  businessBrand: (profileId: string, signal?: AbortSignal) => request<BusinessBrand>('GET', '/v1/business-brand', { profileId, signal }),
+  /** MUT-1883: a partial update of the brand's own fields; `version` is the record's (409 VERSION_MISMATCH when stale, BRAND_IMPORT_PENDING while a pack is kept). */
+  saveBusinessBrand: (profileId: string, version: number, body: BusinessBrandUpdate) => request<BusinessBrand>('PUT', '/v1/business-brand', { profileId, body, ifMatchVersion: String(version) }),
   issuingSettings: (profileId: string, signal?: AbortSignal) => request<IssuingSettings>('GET', '/v1/issuing/settings', { profileId, signal }),
   answerNumbering: (profileId: string, body: IssuingNumberingRequest) => request<IssuingSetup>('PUT', '/v1/issuing/numbering', { profileId, body }),
   /** The current logo's bytes; 404 when there is none. */

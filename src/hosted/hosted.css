@@ -3848,7 +3848,8 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-mf { display: grid; gap: var(--space-4); }
 .hp-mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
 .hp-mf-managed { font-weight: var(--weight-medium); }
-.hp-mf-group h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); }
+.hp-mf-group h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.hp-mf-edit { font-weight: 400; font-size: var(--text-label); }
 .hp-mf-rows { display: grid; margin: 0; }
 .hp-mf-row { display: grid; grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 44px; border-block-end: 1px solid var(--border); }
 .hp-mf-row dt { color: var(--muted); font-size: var(--text-label); }

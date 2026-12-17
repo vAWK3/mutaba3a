@@ -252,7 +252,7 @@ function LegacyDetailsStep({ profileId, issuer, setup, onPreview, onDone }: Deta
   );
 }
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * MUT-1964 (ONE_BUSINESS_IDENTITY): Invoicing step 1 asks only what is the letterhead's own (country, phone or email,
@@ -388,8 +388,27 @@ function ContactsStep({ profileId, issuer, setup, identity, onPreview, onDone }:
 
 /** Step 2: the logo, optional. Checked here for size; the server checks it is an image the PDF can print. */
 export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & { hasLogo: boolean }) {
-  const t = useT();
   const save = useSaveIssuerLogo(profileId);
+  return (
+    <form
+      className="hp-setup-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onDone();
+      }}
+    >
+      <LogoPicker save={save} hasLogo={hasLogo} onSaved={() => onPreview({})} />
+      <StepActions pending={save.isPending} onLater={hasLogo ? undefined : onDone} />
+    </form>
+  );
+}
+
+/**
+ * The logo's hint, Choose (or Replace and Remove) and what refused it; each choice saves at once. The setup's logo step
+ * and the Branding page's Identity tab (MUT-1883) share it; the caller holds the save, so its own actions can wait on it.
+ */
+export function LogoPicker({ save, hasLogo, onSaved }: { save: ReturnType<typeof useSaveIssuerLogo>; hasLogo: boolean; onSaved?: () => void }) {
+  const t = useT();
   const picker = useRef<HTMLInputElement>(null);
   const [tooLarge, setTooLarge] = useState(false);
   const notImage = save.error instanceof ApiError && (apiErrorReason(save.error) === 'LOGO_NOT_AN_IMAGE' || save.error.status === 413);
@@ -400,17 +419,11 @@ export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & 
     if (!file) return;
     setTooLarge(file.size > LOGO_MAX_BYTES);
     if (file.size > LOGO_MAX_BYTES) return;
-    save.mutate(file, { onSuccess: () => onPreview({}) });
+    save.mutate(file, { onSuccess: () => onSaved?.() });
   };
 
   return (
-    <form
-      className="hp-setup-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onDone();
-      }}
-    >
+    <>
       <p className="hp-muted">{t('hosted.invoicing.logo.hint')}</p>
       <input ref={picker} type="file" accept="image/png,image/jpeg" className="sr-only" data-testid="logo-file" onChange={pick} tabIndex={-1} aria-hidden="true" />
       <div className="hp-setup-actions">
@@ -418,7 +431,7 @@ export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & 
           {save.isPending ? t('hosted.invoicing.logo.uploading') : t(hasLogo ? 'hosted.invoicing.logo.replace' : 'hosted.invoicing.logo.choose')}
         </Button>
         {hasLogo && (
-          <Button type="button" variant="ghost" onClick={() => save.mutate(null)} disabled={save.isPending}>
+          <Button type="button" variant="ghost" onClick={() => save.mutate(null, { onSuccess: () => onSaved?.() })} disabled={save.isPending}>
             {t('hosted.invoicing.logo.remove')}
           </Button>
         )}
@@ -435,8 +448,7 @@ export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & 
       ) : (
         <SaveError error={save.error} />
       )}
-      <StepActions pending={save.isPending} onLater={hasLogo ? undefined : onDone} />
-    </form>
+    </>
   );
 }
 

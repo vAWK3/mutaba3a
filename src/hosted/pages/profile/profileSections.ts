@@ -3,6 +3,7 @@ import { ownersSectionVisible } from '../../data/profileRules';
 import { isSubmitter, maySeeTeamPage, maySeeMembers } from '../../data/roleAccess';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
 import { parseSetupStepSearch } from '../../components/setupHint';
+import { parseBrandTabSearch } from '../brand/brandRules';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
 import { employeesOpen, parseEmployeesSearch } from '../employees/employeeRules';
 import { parseSharingSearch, sharingOpen } from '../sharing/sharingRules';
@@ -12,9 +13,11 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
  * it, then what it does: Details · Business details · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
  * Members. Firm is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
+ * MUT-1883: Branding follows Business details, on a business profile whose issuing answers, for its owners and a Malafat
+ * firm's Partners and Bookkeepers (a Bookkeeper reads it).
  *
- * `invoicing` is the caller's answer (it needs the issuing setup and the invoice inbox, both queries); `writable` is the
- * billing gate for this profile.
+ * `invoicing` is the caller's answer (it needs the issuing setup and the invoice inbox, both queries); `issuing` says the
+ * setup itself answered (Branding saves through the issuer routes); `writable` is the billing gate for this profile.
  */
 export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'team' };
 
@@ -22,6 +25,7 @@ export interface ProfileSectionGates {
   local: boolean;
   writable: boolean;
   invoicing: boolean;
+  issuing?: boolean;
 }
 
 /** Personal (the built-in one or an owned Personal profile): Details and Categories only (AC 2). */
@@ -34,6 +38,7 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   const owner = profile.owned === true;
   // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
   section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
+  section('brand', !gates.local && !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));
   // MUT-727: on a Malafat firm the Invoicing section is read-only for a Bookkeeper too (the server's gate answers).
@@ -58,6 +63,6 @@ export function markRepeatsName(name: string, markLabel: string): boolean {
 export function parseProfilePageSearch(raw: Record<string, unknown>): ProfilePageSearchShape {
   const back = backOf(raw.back);
   const entry = raw.entry === 'chip' || raw.entry === 'gear' ? raw.entry : undefined;
-  return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}) };
+  return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...parseBrandTabSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}) };
 }
-export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & { back?: string; entry?: 'chip' | 'gear' };
+export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear' };

@@ -752,7 +752,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <Button type="button" variant="secondary" onClick={onClose}>
                 {t('common.cancel')}
               </Button>
-              {fix && <MalafatFixLink item={fix} items={setup.data?.missingItems} place="drawer" variant="primary" />}
+              {fix && <MalafatFixLink item={fix} items={setup.data?.missingItems} place="drawer" profileId={profile.id} variant="primary" />}
             </div>
           </div>
         ) : (
@@ -869,7 +869,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         )}
         <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null || helpOpen}>
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
-          {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
+          {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} profileId={profile.id} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
           {fxUnavailable && (
