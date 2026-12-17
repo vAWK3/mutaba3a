@@ -1911,6 +1911,13 @@ export const PhoneSchema = z
   })
   .openapi({ type: 'string', example: '+972 50 123 4567' });
 
+/** MUT-2121: a key left out is unchanged; `defaultProfileId: null` clears the default. */
+export const UpdateProfilePreferencesRequestSchema = z
+  .object({ defaultProfileId: z.string().uuid().nullable().optional(), personalHidden: z.boolean().optional() })
+  .strict()
+  .refine((body) => body.defaultProfileId !== undefined || body.personalHidden !== undefined, { message: 'Send defaultProfileId, personalHidden or both' })
+  .openapi('UpdateProfilePreferencesRequest');
+export const ProfilePreferencesSchema = z.object({ defaultProfileId: z.string().uuid().nullable(), personalHidden: z.boolean() }).openapi('ProfilePreferences');
 export const SetOwnPhoneRequestSchema = z.object({ phone: PhoneSchema.nullable() }).strict().openapi('SetOwnPhoneRequest');
 export const OwnPhoneSchema = z.object({ phone: z.string().nullable() }).openapi('OwnPhone');
 export const SetClientContactRequestSchema = z.object({ contactPhone: PhoneSchema.nullable() }).strict().openapi('SetClientContactRequest');
@@ -2163,6 +2170,17 @@ export const MeSchema = z
       twoFactor: TwoFactorStateSchema,
       /** MUT-787 (ADR-363): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
       roles: AccountRolesSchema,
+      /**
+       * MUT-2121 (epic MUT-2120, ADR-638): the profile logging starts in, one per person on every device and the portal
+       * (PATCH /v1/me). Null = none chosen, or the chosen profile has left this list (deleted, a firm the person left) or
+       * is a hidden Personal: clients then fall to their last used, the first owned business, then Personal. Additive since 1.462.0-mut2121.
+       */
+      defaultProfileId: z.string().uuid().nullable(),
+      /**
+       * MUT-2121: the person hid their own Personal profile (PATCH /v1/me). `profiles` still lists it (so clients can offer
+       * Show Personal); a client leaves it out of every list, pick, total and count while this is true. Additive since 1.462.0-mut2121.
+       */
+      personalHidden: z.boolean(),
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),

@@ -2028,6 +2028,24 @@
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
       }
     },
+    "personal_hidden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person hid their Personal profile (the switch on its settings page), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "personal_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person showed their hidden Personal profile again (Show Personal, or the switch), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "default_profile_chosen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person chose the profile logging starts in, once the server accepted it (a clearing is not sent). Never a name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["personal", "business"], "description": "Whether the chosen profile is the person's Personal profile or a business." },
+        "source": { "type": "enum", "values": ["settings", "first_entry", "invite"], "description": "Where the choice was made: Settings > Ways to record, the one-time question on the first expense or income (MUT-2134), or accepting a firm or owner invite." }
+      }
+    },
     "document_sent": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",

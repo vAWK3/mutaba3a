@@ -479,6 +479,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-635 | VAT at risk: the VAT that might be lost on Needs receipt in the period whose return is next due, and Books check R17 (MUT-1795, epic MUT-1402), 2026-12-17 | Active, dark behind `VAT_AT_RISK_ENABLED` (Basel D1 = A, 2026-12-17: the shown figure includes the estimate; plan `.claude/designs/mut-1402/vat-reconcile/plan.… | 2026-12-17 |
 | ADR-636 | Statement-to-books reconciliation in the Books check: R13 revised, R18-R21, findings on To review items (MUT-1804, epic MUT-1402), 2026-12-17 | Active, dark behind `BOOKS_RECONCILE_ENABLED` (Basel D2 = A, 2026-12-17: on only after he has read one month of dry-run counts). Brief `.claude/designs/stateme… | 2026-12-17 |
 | ADR-637 | A document's next steps and its chain are derived on the server from the jurisdiction pack's flow map; clients render, never decide (MUT-2152, epic MUT-2132; builds on ADR-287, ADR-271, ADR-627, ADR-270), 2026-12-17 | Active, dark behind `DOCUMENT_FLOW` (Terraform `document_flow`, default false). On only after the pilot accountant has reviewed `.claude/designs/mut-2132/flow-… | 2026-12-17 |
+| ADR-638 | One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17 | Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122. | 2026-12-17 |
 <!-- index:end -->
 
 ---
@@ -11864,3 +11865,20 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. Sign in with Malafat into MTB3A stays for existing users (no longer the default); retired for new users once MAL-1691 ships (later ticket).
 6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
 7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.
+
+## ADR-638: One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17
+
+**Status:** Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122.
+
+**Context.** A user logged expenses meaning the business and landed on Personal twice: the phone's capture fell back to Personal on a device with no history, its default was per device and cleared on sign-out, the portal had no default, and mailed receipts filed on Personal. A person who only runs a business could not take Personal out of sight.
+
+**Decision (Basel, 2026-12-17).**
+1. **One default per person, on the server** (`users.defaultProfileId`), the same on every device and the portal. The device default (`DefaultCaptureProfileStore`) is retired; a leftover one is ignored.
+2. **Resolution order everywhere a profile must be picked:** the default, else the profile used last (phone: the last entry's profile; portal: the last opened in this browser), else the first owned business, else Personal, else Unsorted (phone only). `resolveLandingProfile` is the server's form of it.
+3. **The default beats last-used on phone cold launch.** This overrides MUT-68's "last-used target on cold launch" acceptance criterion and MUT-121's order: the setting reads "Logging starts in". Mid-session the draft keeps its target.
+4. **Hide Personal** (`users.personalHidden`): the profile, its records and its billing stay; it is omitted from every list, pick, total and count, never a landing or fallback target while another profile exists, and a direct link still opens it. Hiding needs another profile the person owns (409 `NO_OTHER_PROFILE`), and clears a default that points at Personal.
+5. **One predicate**, `isVisibleProfile(user, profile)` in `server/src/profile-visibility.ts`: false only for the person's own Personal while hidden. No surface filters by hand. Billing, trial, close account, data export, audit rows and operator tools stay unfiltered.
+6. **A default is a profile the person is a member of and can see** (422 `DEFAULT_NOT_FOUND` for a foreign or unknown id, 422 `DEFAULT_NOT_VISIBLE` for a hidden Personal). `defaultProfileId` carries no foreign key: a deleted profile or a firm the person left leaves a stale id that `/v1/me` reads as null, so no cascade code is needed on either store.
+7. **API:** `GET /v1/me` `user.defaultProfileId` and `user.personalHidden`; `PATCH /v1/me` writes either or both, idempotent, no audit row (a preference, like the Books check period). `/v1/me` still lists a hidden Personal in `profiles` so a client can offer Show Personal; clients leave it out of every other surface.
+
+**Why:** the setting a person reads as "starts in" must win, and "hidden" must mean the same on the portal, the phone, the mail and the reports. **Reversible:** yes; two columns.
