@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hide Personal: wireframes (draft)</title><style>
+:root{--bg:#FBF8F3;--surface:#FFF;--surface2:#F3EFE8;--text:#1F1B2E;--muted:#5B5670;--line:#E6E0D6;--ctl:#B9B2C4;--accent:#5B4BC4;--accentSubtle:#ECE8FB;--onSub:#3E3290;--draft:#B4235A;--ring1:#5B4BC4;--ring2:#2E8F6B;--ring3:#C77A2B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Thmanyah Sans","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;font-size:16px;line-height:1.5}
+header.top{max-width:1240px;margin:0 auto;padding:24px 16px 8px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+header.top div{flex:1 1 420px}
+h1{font-size:22px;margin:0 0 4px}header.top p{margin:0;color:var(--muted);font-size:14px}
+.lang{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.lang button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;color:var(--muted)}
+.lang button.on{background:var(--accentSubtle);color:var(--onSub)}
+.draft{color:var(--draft);font-weight:600}
+section.opt{max-width:1240px;margin:0 auto;padding:16px;border-top:1px solid var(--line)}
+section.opt h2{font-size:18px;margin:0 0 2px}
+section.opt .note{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.pair{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--muted);margin:0 0 6px}
+.desk{flex:1 1 640px;min-width:0}
+.win{border:1px solid var(--line);border-radius:18px;background:var(--bg);height:430px;position:relative;overflow:hidden}
+.phone{width:290px;height:560px;border:10px solid #111;border-radius:38px;background:var(--bg);position:relative;overflow:hidden}
+.frame{display:none;position:absolute;inset:0}.frame.on{display:block}
+.chip{position:absolute;top:14px;inset-inline-start:16px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;display:flex;gap:8px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ring1)}.dot.g{background:var(--ring2)}.dot.o{background:var(--ring3)}
+.pill{position:absolute;top:14px;inset-inline-start:50%;transform:translateX(-50%);display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;font-size:13px}
+[dir=rtl] .pill{transform:translateX(50%)}
+.pill span{padding:6px 12px;border-radius:999px;color:var(--muted)}.pill span.on{background:var(--accentSubtle);color:var(--onSub)}
+.body{position:absolute;top:70px;inset-inline:24px;bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line);font-size:14px}
+.row:first-child{border-top:0}.row .v{margin-inline-start:auto;color:var(--muted)}
+.ghost{display:inline-block;height:10px;border-radius:6px;background:var(--surface2);width:90px}
+.sw{margin-inline-start:auto;width:44px;height:26px;border-radius:999px;background:var(--ctl);position:relative;cursor:pointer;border:0;padding:0}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sw.on{background:var(--accent)}.sw.on::after{inset-inline-start:21px}
+.pop{position:absolute;top:56px;inset-inline-start:16px;width:300px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(20,10,40,.16);padding:6px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(20,10,40,.12);padding:14px 12px 18px}
+.pr{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 10px;border-radius:10px;font-size:14px}
+.pr.cur{background:var(--accentSubtle);color:var(--onSub)}
+.pr .mk{margin-inline-start:auto;font-size:12px;color:var(--muted)}
+.pr.cur .mk{color:var(--onSub)}
+.lnk{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;font-size:13px;cursor:pointer;min-height:44px;padding:0 6px}
+.pr .lnk{margin-inline-start:6px}
+.foot{border-top:1px solid var(--line);margin-top:4px;padding-top:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;font:inherit;font-size:15px;font-weight:600;border:1px solid transparent;cursor:pointer}
+.btn.p{background:var(--accent);color:#fff}.btn.s{background:var(--surface);color:var(--text);border-color:var(--ctl)}
+.dlg{position:absolute;inset:0;background:rgba(20,10,40,.28);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg .box{background:var(--surface);border-radius:18px;padding:20px;width:340px;max-width:100%}
+.dlg h4{margin:0 0 14px;font-size:18px}.dlg .btns{display:flex;gap:8px}.dlg .btns .btn{flex:1}
+.tabbar{position:absolute;bottom:0;inset-inline:0;height:62px;border-top:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted)}
+.tabbar .chip{position:static}
+.nav{position:absolute;top:0;inset-inline:0;padding:40px 16px 10px;font-weight:600;border-bottom:1px solid var(--line);background:var(--surface)}
+.phone .body{top:96px;inset-inline:14px}
+.toast{position:absolute;bottom:16px;inset-inline:16px;background:#1F1B2E;color:#fff;border-radius:12px;padding:12px 14px;font-size:13.5px;display:flex;gap:10px;align-items:center}
+.toast .lnk{color:#cfc7ff;margin-inline-start:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl td,.tbl th{border-top:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}
+.tbl th{color:var(--muted);font-weight:500;font-size:13px}
+.bar{display:flex;gap:8px;margin:0 0 8px}
+.bar button{border:1px solid var(--ctl);background:var(--surface);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--ctl);flex:0 0 auto;background:var(--surface)}.rad.on{border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface);background:var(--accent)}
+.sub{font-size:13px;color:var(--muted);margin:0 2px 6px}.tag{font-size:11px;color:var(--muted);margin-inline-start:auto}
+</style></head><body>
+<header class="top"><div><h1 data-en="Hide Personal · wireframes" data-ar="إخفاء شخصي · مخططات">Hide Personal · wireframes</h1>
+<p><span class="draft" data-en="Draft for approval." data-ar="مسودة للاعتماد.">Draft for approval.</span> <span data-en="Desktop portal and Flutter phone, three options for where the control lives. Click the switches, links and Hide / Show to step through. Copy is a draft." data-ar="بوابة سطح المكتب وتطبيق الهاتف، ثلاثة خيارات لمكان التحكم. اضغط على المفاتيح والروابط للتنقل. النصوص مسودة.">Desktop portal and Flutter phone, three options for where the control lives. Click the switches, links and Hide / Show to step through. Copy is a draft.</span></p></div>
+<div class="lang" style="flex:0 0 auto"><button id="l-en" class="on" onclick="setLang('en')">EN</button><button id="l-ar" onclick="setLang('ar')">عربي</button></div></header>
+
+<section class="opt"><h2 data-en="0 · Landing: no new screen" data-ar="٠ · الوجهة: بلا شاشة جديدة">0 · Landing: no new screen</h2>
+<p class="note" data-en="Same in all three options. Copy-free." data-ar="نفسه في الخيارات الثلاثة. بلا نصوص.">Same in all three options. Copy-free.</p>
+<table class="tbl"><tr><th>Surface</th><th>Today</th><th>Proposed</th></tr>
+<tr><td>Default profile</td><td>Phone only, per device, cleared on sign-out. Portal has none.</td><td>One setting on the account, "Logging starts in", in Settings › Ways to record on the portal and the phone (D). Hidden Personal is never a choice, and hiding it clears a default that points at it.</td></tr>
+<tr><td>Portal <code>/</code></td><td>Oldest owned business, Personal last. Nothing remembered.</td><td>The default, else the profile opened last in this browser, else the first owned business, else Personal.</td></tr>
+<tr><td>Phone capture, cold launch</td><td>Last entry's profile on this device, else the device default, else Personal.</td><td>The default, else last entry's profile, else the first owned business, else Personal. Mid-session the draft keeps its target.</td></tr>
+<tr><td>Phone pickers</td><td>Personal pinned first (E, step 1).</td><td>Last used first (E, step 2). Hidden Personal is omitted everywhere, in counts and totals too.</td></tr></table></section>
+
+<div id="opts"></div>
+
+<script>
+const L={en:{
+ yours:'Yours',pers:'Personal',hide:'Hide',show:'Show Personal',hideP:'Hide Personal',keep:'Keep',hideQ:'Hide Personal?',hidden:'Personal hidden',undo:'Undo',name:'Name',cur:'Currency',settings:'Profiles',personal:'Personal',home:'Home',income:'Income',exp:'Expenses',cust:'Customers',ils:'ILS',newb:'Atelier Noor saved',ways:'Ways to record',starts:'Logging starts in'},
+ar:{yours:'ملفك',pers:'شخصي',hide:'إخفاء',show:'إظهار شخصي',hideP:'إخفاء شخصي',keep:'إبقاء',hideQ:'إخفاء شخصي؟',hidden:'تم إخفاء شخصي',undo:'تراجع',name:'الاسم',cur:'العملة',settings:'الملفات',personal:'شخصي',home:'الرئيسية',income:'الدخل',exp:'المصروفات',cust:'الزبائن',ils:'شيكل',newb:'تم حفظ أتيليه نور',ways:'طرق التسجيل',starts:'التسجيل يبدأ في'}};
+let lang='en';
+const t=k=>L[lang][k];
+const T=k=>`<span data-k="${k}">${t(k)}</span>`;
+const pillF=()=>`<div class="pill"><span class="on">${T('home')}</span><span>${T('income')}</span><span>${T('exp')}</span><span>${T('cust')}</span></div>`;
+const chip=(n,c='')=>`<div class="chip"><i class="dot ${c}"></i>${n} ▾</div>`;
+const rows=(personal,hideBtn)=>`
+ <div class="pr cur"><i class="dot"></i>Rana Studio<span class="mk">${T('yours')}</span></div>
+ <div class="pr"><i class="dot g"></i>Atelier Noor<span class="mk">${T('yours')}</span></div>
+ ${personal?`<div class="pr"><i class="dot o"></i>${T('pers')}<span class="mk">${hideBtn?'':T('pers')}</span>${hideBtn?`<button class="lnk" onclick="go(this,1)">${T('hide')}</button>`:''}</div>`:''}`;
+const showRowF=()=>`<div class="foot"><button class="lnk" onclick="go(this,0)">${T('show')}</button></div>`;
+const homeBody=`<div class="body"><div class="card"><div class="row"><span class="ghost"></span><span class="v"><span class="ghost" style="width:50px"></span></span></div><div class="row"><span class="ghost"></span><span class="v"><span class="ghost" style="width:50px"></span></span></div><div class="row"><span class="ghost"></span><span class="v"><span class="ghost" style="width:50px"></span></span></div></div></div>`;
+const settingsRowsF=()=>`<div class="card"><div class="row">${T('name')}<span class="v">${T('personal')}</span></div><div class="row">${T('cur')}<span class="v">${T('ils')}</span></div></div>`;
+function hiddenDesk(){return `${pillF()}${chip('Rana Studio')}${homeBody}<div class="pop">${rows(false,false)}${showRowF()}</div>`}
+function hiddenPhone(){return `<div class="body" style="top:20px">${homeBody.replace('class="body"','')}</div><div class="sheet">${rows(false,false)}${showRowF()}</div><div class="tabbar">${chip('Rana Studio')}</div>`}
+const O={
+ A:{title:['A · A switch on Personal’s settings page','أ · مفتاح في صفحة إعدادات شخصي'],note:['Hide sits with the other settings of Personal. Show Again is the sheet’s footer row.','الإخفاء مع بقية إعدادات شخصي. وإعادة الإظهار في أسفل القائمة.'],
+  d1:()=>`${pillF()}${chip(T('pers'),'o')}<div class="body"><h3 style="margin:0 0 10px">${T('personal')}</h3>${settingsRowsF()}<div class="card"><div class="row">${T('hideP')}<button class="sw" onclick="go(this,1)" aria-label="hide"></button></div></div></div>`,
+  p1:()=>`<div class="nav">‹ ${T('settings')} · ${T('personal')}</div><div class="body">${settingsRowsF()}<div class="card"><div class="row">${T('hideP')}<button class="sw" onclick="go(this,1)" aria-label="hide"></button></div></div></div>`},
+ B:{title:['B · A Hide action on Personal’s row in the sheet','ب · إجراء إخفاء على صف شخصي في القائمة'],note:['No settings page involved. One tap from where the profile is chosen.','بلا صفحة إعدادات. نقرة واحدة من مكان اختيار الملف.'],
+  d1:()=>`${pillF()}${chip('Rana Studio')}${homeBody}<div class="pop">${rows(true,true)}</div>`,
+  p1:()=>`<div class="body" style="top:20px">${homeBody.replace('class="body"','')}</div><div class="sheet">${rows(true,true)}</div><div class="tabbar">${chip('Rana Studio')}</div>`},
+ C:{title:['C · Ask once, after the first business is saved','ج · سؤال مرة واحدة بعد حفظ أول نشاط'],note:['Only when Personal has no entries. Keep leaves it; the switch from A stays as the way back.','فقط إن لم يكن في شخصي أي قيد. الإبقاء يتركه، ومفتاح (أ) يبقى للتراجع.'],
+  d1:()=>`${pillF()}${chip('Atelier Noor','g')}${homeBody}<div class="dlg"><div class="box"><h4>${T('hideQ')}</h4><div class="btns"><button class="btn p" onclick="go(this,1)">${T('hide')}</button><button class="btn s">${T('keep')}</button></div></div></div>`,
+  p1:()=>`<div class="body" style="top:20px">${homeBody.replace('class="body"','')}</div><div class="tabbar">${chip('Atelier Noor','g')}</div><div class="dlg"><div class="box"><h4>${T('hideQ')}</h4><div class="btns"><button class="btn p" onclick="go(this,1)">${T('hide')}</button><button class="btn s">${T('keep')}</button></div></div></div>`}
+};
+function build(){const root=document.getElementById('opts');root.innerHTML='';
+ for(const k of ['A','B','C']){const o=O[k];const i=lang==='en'?0:1;
+  root.insertAdjacentHTML('beforeend',`<section class="opt" id="o${k}"><h2>${o.title[i]}</h2><p class="note">${o.note[i]}</p>
+  <div class="bar"><button onclick="setStep('${k}',0)">1</button><button onclick="setStep('${k}',1)">2</button></div>
+  <div class="pair"><div class="desk"><p class="cap">Desktop</p><div class="win"><div class="frame on">${o.d1()}</div><div class="frame">${hiddenDesk()}<div class="toast">${T('hidden')}<button class="lnk" onclick="go(this,0)">${T('undo')}</button></div></div></div></div>
+  <div><p class="cap">Phone</p><div class="phone"><div class="frame on">${o.p1()}</div><div class="frame">${hiddenPhone()}</div></div></div></div></section>`);}
+ extra();for(const k in state)setStep(k,state[k]);}
+
+const rad=(on)=>`<span class="rad ${on?'on':''}"></span>`;
+const startsList=(withPersonal)=>`<p class="sub">${T('starts')}</p><div class="card">
+ <div class="row">${rad(true)}<i class="dot"></i>Rana Studio</div>
+ <div class="row">${rad(false)}<i class="dot g"></i>Atelier Noor</div>
+ ${withPersonal?`<div class="row">${rad(false)}<i class="dot o"></i>${T('pers')}</div>`:''}</div>`;
+const pickRows=(order)=>order.map((n,i)=>`<div class="pr ${i===0?'cur':''}"><i class="dot ${n[1]}"></i>${n[0]}${n[2]?`<span class="mk">${n[2]}</span>`:''}</div>`).join('');
+function extra(){const i=lang==='en'?0:1,root=document.getElementById('opts');
+ root.insertAdjacentHTML('beforeend',`<section class="opt" id="oD"><h2>${['D · Default profile: one server-side setting, Settings › '+t('ways'),'د · الملف الافتراضي: إعداد واحد على الخادم، الإعدادات › '+t('ways')][i]}</h2><p class="note">${['Replaces the phone’s per-device default and adds it to the portal. Step 1: Personal shown. Step 2: Personal hidden, so it is not listed.','يحل محل الافتراضي الخاص بكل جهاز ويضيفه إلى البوابة. الخطوة ١: شخصي ظاهر. الخطوة ٢: شخصي مخفي فلا يُعرض.'][i]}</p>
+ <div class="bar"><button onclick="setStep('D',0)">1</button><button onclick="setStep('D',1)">2</button></div>
+ <div class="pair"><div class="desk"><p class="cap">Desktop</p><div class="win">
+  <div class="frame on">${pillF()}${chip('Rana Studio')}<div class="body"><h3 style="margin:0 0 10px">${T('ways')}</h3>${startsList(true)}</div></div>
+  <div class="frame">${pillF()}${chip('Rana Studio')}<div class="body"><h3 style="margin:0 0 10px">${T('ways')}</h3>${startsList(false)}</div></div></div></div>
+ <div><p class="cap">Phone</p><div class="phone">
+  <div class="frame on"><div class="nav">‹ ${T('ways')}</div><div class="body">${startsList(true)}</div></div>
+  <div class="frame"><div class="nav">‹ ${T('ways')}</div><div class="body">${startsList(false)}</div></div></div></div></div></section>`);
+ root.insertAdjacentHTML('beforeend',`<section class="opt" id="oE"><h2>${['E · Phone pickers: last used first','هـ · منتقيات الهاتف: الأخير استخداماً أولاً'][i]}</h2><p class="note">${['Target picker, move-receipt sheet, group form. Step 1: today, Personal pinned first. Step 2: proposed, the last used first, Personal in server order (omitted when hidden).','منتقي الوجهة، ونقل الإيصال، ونموذج المجموعة. الخطوة ١: اليوم، شخصي أولاً. الخطوة ٢: المقترح، الأخير استخداماً أولاً.'][i]}</p>
+ <div class="bar"><button onclick="setStep('E',0)">1</button><button onclick="setStep('E',1)">2</button></div>
+ <div class="pair"><div><p class="cap">Phone</p><div class="phone">
+  <div class="frame on"><div class="sheet" style="top:auto">${pickRows([[T('pers'),'o',''],['Rana Studio','',''],['Atelier Noor','g','']])}</div></div>
+  <div class="frame"><div class="sheet" style="top:auto">${pickRows([['Atelier Noor','g',''],['Rana Studio','',''],[T('pers'),'o','']])}</div></div></div></div></div></section>`);}
+const state={A:0,B:0,C:0,D:0,E:0};
+function setStep(k,n){state[k]=n;document.querySelectorAll(`#o${k} .win .frame, #o${k} .phone .frame`).forEach((f,i)=>f.classList.toggle('on',(i%2)===n));}
+function go(el,n){const k=el.closest('section').id.slice(1);setStep(k,n);}
+function setLang(l){lang=l;document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
+ document.getElementById('l-en').classList.toggle('on',l==='en');document.getElementById('l-ar').classList.toggle('on',l==='ar');
+ document.querySelectorAll('[data-en]').forEach(e=>e.textContent=e.dataset[l]);build();}
+build();
+</script></body></html>
