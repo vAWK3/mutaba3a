@@ -11946,3 +11946,9 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** Every other part of Home stays without amounts. Personal profiles are unchanged.
 
+
+### MUT-2178 addendum to ADR-643 (2026-12-18, technical, RULES §3)
+- **Upload in flight:** a bill's or expense's file goes through the library at once (start, PUT, complete); the link runs when it lands, in the list's own state, so the pane may close first. An issued document's upload goes straight onto the document (MUT-2176). No server change.
+- **Library file to an issued document:** `POST /v1/issued-documents/{id}/papers/from-receipt` copies the file into a paper and keeps the original (the two tables stay separate; Unlink and Undo then behave as on any paper). A filed receipt moved to a bill goes back to To review first (refile null).
+- **Link to… targets:** `GET /v1/receipts/{id}/link-targets?q=` returns Matches plus the newest 100 bills, expenses and issued documents filtered by `q`, 20 per group; the matcher is the shared one.
+- **Panes** swap inside the Linked documents section (no drawer on a drawer); their state is the component's, not a search param.

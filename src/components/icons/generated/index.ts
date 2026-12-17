@@ -63,6 +63,8 @@ export { MoveIcon } from './MoveIcon';
 export { NeedsReviewIcon } from './NeedsReviewIcon';
 export { OfficeWroteIcon } from './OfficeWroteIcon';
 export { OfflineIcon } from './OfflineIcon';
+export { OrderIcon } from './OrderIcon';
+export { OrderRtlIcon } from './OrderRtlIcon';
 export { OverflowIcon } from './OverflowIcon';
 export { PasswordIcon } from './PasswordIcon';
 export { PendingIcon } from './PendingIcon';

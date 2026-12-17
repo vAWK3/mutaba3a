@@ -6895,3 +6895,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/data/__tests__/deliveryNote.test.ts`: the offer split (chip, More types, hidden), quantities per unit as typed (exact, most used first, at most three), the unit bucket, the month's standing notes, the prefill mapping, the 24-hour clock in the profile's zone.
 - `src/hosted/components/__tests__/DeliveryNote.test.tsx`: the drawer by `offer` (S1-S5, More types outside the radiogroup, focus on the revealed chip, `issue_more_types_opened`), the note's body and request (no payment, VAT or due date; quantity error; unit; `document_issued` props), Add and Remove prices, the prefill with its mark, the footer number, the refusal banner, and the Document types switch (value, PATCH body, event, failure, feature off).
 - QA written, not run: `portal.delivery-note.switch-owner`, `offer-chip-more-hidden`, `issue-note`, `prefill-last-note`, `note-page-actions`, `lists-and-month` (`qa/features/portal/delivery-note.yaml`).
+
+## MUT-2178 — Linked papers (portal, server gaps)
+- Units: `linkedPapers.test.ts` (outcome table, waiting payments, visibility matrix); `LinkedPapers.test.tsx` (Link row alone, read-only, paper row without an amount, Unlink with Undo, the link pane from To review).
+- Server: `routes-paper-links.test.ts`, `routes-paper-from-receipt.test.ts`.
+- QA: `qa/features/portal/linked-papers.yaml`, `qa/specs/portal/linked-papers.spec.ts` written, not run (sprint); `link-from-issued` is manual until the issuing fake has papers.

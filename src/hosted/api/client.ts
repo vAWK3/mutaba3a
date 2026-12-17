@@ -293,6 +293,10 @@ export type Bill = Schemas['Bill'];
 /** MUT-1491: a To review row (MUT-1489). */
 export type ReviewItem = Schemas['ReviewItem'];
 export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
+/** MUT-2178: Linked papers. */
+export type IssuedPaper = Schemas['IssuedPaper'];
+export type LinkTarget = Schemas['LinkTarget'];
+export type LinkedItem = Schemas['LinkedItem'];
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ProfileHome = Schemas['HomePayload'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
@@ -1764,6 +1768,27 @@ export const api = {
   attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
     request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+
+  // Linked papers (MUT-2175, ADR-643): papers from outside MTB3A beside an issued document, a bill or an expense; 404 while LINKED_PAPERS is off.
+  linkBillPaper: (profileId: string, billId: string, receiptId: string) =>
+    request<Schemas['PaperLinked']>('POST', `/v1/bills/${encodeURIComponent(billId)}/papers`, { profileId, body: { receiptId } }),
+  unlinkBillPaper: (profileId: string, billId: string, receiptId: string) =>
+    request<Schemas['PaperLinked']>('DELETE', `/v1/bills/${encodeURIComponent(billId)}/papers/${encodeURIComponent(receiptId)}`, { profileId }),
+  billLinkMatches: (profileId: string, billId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/bills/${encodeURIComponent(billId)}/link-matches`, { profileId, signal }),
+  expenseLinkMatches: (profileId: string, expenseId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}/link-matches`, { profileId, signal }),
+  startIssuedPaper: (profileId: string, documentId: string, body: Schemas['CreateIssuedPaperRequest']) =>
+    request<Schemas['CreateIssuedPaperResponse']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers`, { profileId, body }),
+  completeIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}/complete`, { profileId }),
+  unlinkIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}`, { profileId }),
+  relinkIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}/link`, { profileId }),
+  issuedPaperFromReceipt: (profileId: string, documentId: string, body: Schemas['PaperFromReceiptRequest']) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/from-receipt`, { profileId, body }),
+  issuedPaperMatches: (profileId: string, query: Query<'/v1/issuing/paper-matches'> = {}, signal?: AbortSignal) => request<Get<'/v1/issuing/paper-matches'>>('GET', '/v1/issuing/paper-matches', { profileId, query, signal }),
+  receiptLinkTargets: (profileId: string, receiptId: string, q: string, signal?: AbortSignal) =>
+    request<Schemas['LinkTargets']>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}/link-targets`, { profileId, query: q ? { q } : {}, signal }),
 
   // Supplier credits (MUT-1800, MUT-1809): business profiles, session only; 404 while SUPPLIER_CREDITS is off.
   supplierCreditSuggest: (profileId: string, query: { receiptId?: string; creditId?: string; vendor?: string; currency?: Currency; amount?: string; issueDate?: string }) =>

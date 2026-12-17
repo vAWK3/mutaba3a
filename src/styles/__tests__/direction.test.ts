@@ -185,6 +185,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/ReviewGroup.tsx': { auto: 1 }, // MUT-2092: a review group's profile name
   'src/hosted/pages/home/business/RecentLists.tsx': { ltr: 1 }, // MUT-2131: a document number
   'src/hosted/pages/views/issued/LinkedDocuments.tsx': { ltr: 1 }, // MUT-2142: a linked document's number
+  'src/hosted/components/linked/PaperTitle.tsx': { ltr: 2 }, // MUT-2178: a paper's number
+  'src/hosted/components/linked/LinkToDrawer.tsx': { auto: 1 }, // MUT-2178: a target's name
+  'src/hosted/components/linked/LinkPane.tsx': { auto: 2, ltr: 1 }, // MUT-2178: a file's name, and the number a person types
   'src/hosted/pages/employees/ClientPayroll.tsx': { auto: 1 }, // MUT-996: an employee's name
   'src/hosted/pages/upload-link/UploadLinkPage.tsx': { auto: 2 }, // MUT-998: the employee's name and the file name
   'src/hosted/pages/employees/EmployeeDocuments.tsx': { auto: 1 }, // MUT-995: who uploaded a document

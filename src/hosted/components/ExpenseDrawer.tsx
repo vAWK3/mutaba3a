@@ -16,6 +16,9 @@ import { ErrorIcon } from '../../components/icons/generated';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { CreditLineRow } from './credits/CreditLineRow';
+import { LinkedPapers } from './linked/LinkedPapers';
+import { expenseNeedsReceipt, paperRowOf } from '../data/linkedPapers';
+import { useLinkedPapersOn } from '../data/linkedPapersQueries';
 import { billsWritable } from '../data/billRules';
 import { QueuedReceipts } from './ReceiptPickButton';
 import { Drawer, ReadOnlyFields } from './Drawer';
@@ -421,6 +424,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const locked = readOnly || postedBy !== null || approvedLock;
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
+  const papersOn = useLinkedPapersOn();
   const officeWriter = existingExpense ? writerOf(existingExpense, officeReopen ? null : me?.user.id) : null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
@@ -581,6 +585,17 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
             ))}
           </ul>
         </section>
+      )}
+      {/* MUT-2178 (ADR-643): Linked documents, with outside papers, while LINKED_PAPERS is on. */}
+      {mode === 'edit' && papersOn && existingExpense?.linked && (
+        <LinkedPapers
+          profileId={profileId}
+          target={{ type: 'expense', id: existingExpense.id }}
+          rows={existingExpense.linked.map((item) => paperRowOf(item.source, item))}
+          context={{ creditsOn: false /* MUT-2178: the portal has no apply pane for an expense yet; a credit note links */, billOpen: false, waiting: [], expenseNeedsReceipt: expenseNeedsReceipt(existingExpense) }}
+          canWrite={!locked && !readOnly}
+          onReread={() => void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) })}
+        />
       )}
     </Drawer>
   );

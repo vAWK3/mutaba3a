@@ -32844,6 +32844,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/{documentId}/papers/from-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a To-review file to an issued document as a paper (MUT-2178)
+         * @description Copies a READY file of this profile's receipts library (waiting in To review, or filed) into a paper of this document (its kind, number and date as given); the original stays where it is, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.471.0-mut2178.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaperFromReceiptRequest"];
+                };
+            };
+            responses: {
+                /** @description Linked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedPaper"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipts/{receiptId}/link-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a To-review file could be linked (MUT-2178)
+         * @description The Link to… picker: Matches first (the shared matcher against what the reader found on the file, ±14 days), then the profile's newest supplier bills, expenses and issued documents, filtered by `q` (name, number or amount), at most 20 each. Read only; 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 404 while LINKED_PAPERS is off. Since 1.471.0-mut2178.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Name, number or amount. */
+                    q?: string;
+                };
+                header?: never;
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Targets */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LinkTargets"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/fx-rates": {
         parameters: {
             query?: never;
@@ -76182,6 +76361,40 @@ export interface components {
                 /** @enum {string} */
                 matchedBy: "number" | "party_amount" | "recent";
             }[];
+        };
+        PaperFromReceiptRequest: {
+            /**
+             * Format: uuid
+             * @description A READY To-review file of this profile (an expense receipt or an outside paper waiting in the library).
+             */
+            receiptId: string;
+            kind: components["schemas"]["IssuedPaperKind"];
+            number?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date?: string | null;
+        };
+        /** @description MUT-2178: where a To-review file could be linked, for the Link to… picker. `matches` is the shared matcher's ranking over the other three (a copy of those rows, best first); nothing links without a person's tap. Bills and issued documents are empty on a profile that has none. Since 1.471.0-mut2178. */
+        LinkTargets: {
+            matches: components["schemas"]["LinkTarget"][];
+            bills: components["schemas"]["LinkTarget"][];
+            expenses: components["schemas"]["LinkTarget"][];
+            issued: components["schemas"]["LinkTarget"][];
+        };
+        LinkTarget: {
+            /** @enum {string} */
+            type: "bill" | "expense" | "issued";
+            /** Format: uuid */
+            id: string;
+            /** @description The supplier or customer, or the expense title. */
+            title: string | null;
+            /** @description The bill reference or the document number. */
+            number: string | null;
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
         };
         FxRatesResponse: {
             base: components["schemas"]["Currency"];

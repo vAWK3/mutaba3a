@@ -2903,7 +2903,9 @@
     "official": "uniform file code 200 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut ar «شهادة الإرسال»",
     "replaces": {
       "en": [],
-      "ar": ["شهادة إرسال"],
+      "ar": [
+        "شهادة إرسال"
+      ],
       "he": []
     },
     "avoid": {
@@ -6669,5 +6671,196 @@
     "section": "Documents (official names: S1 to S5)",
     "personal": "business",
     "note": "A line's quantity; with a unit on a delivery note (head رأس / ראש, kg كغم / ק״ג). MUT-2171."
+  },
+  {
+    "id": "linked-documents",
+    "en": "Linked documents",
+    "ar": "مستندات مرتبطة",
+    "he": "מסמכים קשורים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Approved with MUT-2132. The list on a document, a bill and an expense."
+  },
+  {
+    "id": "link-document",
+    "en": "Link a document",
+    "ar": "ربط مستند",
+    "he": "קישור מסמך",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Action row and pane title. Verbal noun."
+  },
+  {
+    "id": "link-to",
+    "en": "Link to…",
+    "ar": "ربط بـ…",
+    "he": "קישור ל…",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Action on a To review file."
+  },
+  {
+    "id": "unlink",
+    "en": "Unlink",
+    "ar": "إزالة الربط",
+    "he": "הסרת הקישור",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Avoid «إلغاء الربط»: إلغاء is the cancelled-document word (ملغى)."
+  },
+  {
+    "id": "unlinked",
+    "en": "Unlinked",
+    "ar": "أُزيل الربط",
+    "he": "הקישור הוסר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Toast after Unlink."
+  },
+  {
+    "id": "linked-state",
+    "en": "Linked",
+    "ar": "مرتبط",
+    "he": "מקושר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "A file already linked to this target."
+  },
+  {
+    "id": "attach-as-receipt",
+    "en": "Attach as receipt",
+    "ar": "إرفاق كإيصال",
+    "he": "צירוף כקבלה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Filing; clears Needs receipt. Uses attach (إرفاق)."
+  },
+  {
+    "id": "matches",
+    "en": "Matches",
+    "ar": "يطابق",
+    "he": "תואם",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "Picker group heading."
+  },
+  {
+    "id": "order",
+    "en": "Order",
+    "ar": "طلبية",
+    "he": "הזמנה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "أمر شراء"
+      ],
+      "he": []
+    },
+    "section": "Actions (buttons)",
+    "personal": "shared",
+    "note": "A buyer's order (purchase order). Avoid «أمر شراء» (formal, rare) and «طلب» (also request)."
   }
 ]

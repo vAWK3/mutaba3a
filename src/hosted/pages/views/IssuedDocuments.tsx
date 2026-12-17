@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -16,7 +16,7 @@ import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument } from '../../data/issuedQueries';
+import { issuedKey, openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { useCustomer } from '../../data/queries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
@@ -49,7 +49,9 @@ import { useIssuingRules } from '../../data/issuingRules';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { stateLabel } from '../../components/stateLabel';
 import { quotesOn } from '../../data/quotes';
-import { LinkedDocuments } from './issued/LinkedDocuments';
+import { ChainRows, LinkedDocuments } from './issued/LinkedDocuments';
+import { LinkedPapers } from '../../components/linked/LinkedPapers';
+import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 import { NextStep } from './issued/NextStep';
 import { stepStart, stepText, typeProp, type FlowStep } from './issued/documentFlow';
 import { useWideRail } from './issued/useWideRail';
@@ -233,6 +235,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const [paying, setPaying] = useState(false);
   // MUT-1975: Cancel quote opens in place under the title.
   const [quoteCancelOpen, setQuoteCancelOpen] = useState(false);
+  const papersOn = useLinkedPapersOn();
+  const queryClient = useQueryClient();
   // MUT-2171: a delivery note's cancel panel, and whether its Document types switch still offers the type (Issue a similar document).
   const [noteCancelOpen, setNoteCancelOpen] = useState(false);
   const issuingRules = useIssuingRules(profile.id);
@@ -364,7 +368,23 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       void trackPortal('document_chain_opened', { from_type: typeProp(d.docType), to_type: typeProp(item.docType), position });
       openDocument(item.id);
     };
-    const linked = ctx.flow ? <LinkedDocuments chain={d.chain} onOpen={openLinked} /> : null;
+    // MUT-2178 (ADR-643): with LINKED_PAPERS on the list also holds outside papers and the Link a document row.
+    const chain = d.chain && d.chain.length >= 2 ? d.chain : [];
+    const linked =
+      papersOn && d.papers !== undefined ? (
+        <LinkedPapers
+          profileId={profile.id}
+          target={{ type: 'issued', id: d.id }}
+          rows={d.papers.map((p) => ({ key: `PAPER:${p.id}`, row: 'paper' as const, kind: p.kind, number: p.number, date: p.date, fileType: p.fileType, fileId: p.id }))}
+          leadRows={chain.length > 0 ? <ChainRows chain={chain} onOpen={openLinked} /> : undefined}
+          leadCount={Math.max(0, chain.length - 1)}
+          context={{ creditsOn: false, billOpen: false, waiting: [], expenseNeedsReceipt: false }}
+          canWrite={ctx.canIssue}
+          onReread={() => void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id) })}
+        />
+      ) : ctx.flow ? (
+        <LinkedDocuments chain={d.chain} onOpen={openLinked} />
+      ) : null;
     const openHistory = (via: 'delivery' | 'row') => {
       if (!historyCounted.current) {
         historyCounted.current = true;

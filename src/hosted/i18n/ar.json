@@ -2011,6 +2011,52 @@
         "starterPair": "مستند آخر للدفعة نفسها"
       }
     },
+    "linkedDocs": {
+      "add": "ربط مستند",
+      "linkTo": "ربط بـ…",
+      "link": "ربط",
+      "unlink": "إزالة الربط",
+      "unlinked": "أُزيل الربط",
+      "undo": "تراجع",
+      "linkedTo": "رُبط بـ{type} {number}",
+      "show": "عرض",
+      "source": {
+        "upload": "رفع ملف",
+        "toReview": "من «للمراجعة» · {count}",
+        "documents": "من المستندات"
+      },
+      "matches": "يطابق",
+      "already": "مرتبط",
+      "kind": "نوع المستند",
+      "number": "الرقم",
+      "date": "التاريخ",
+      "payment": "الدفعة",
+      "attachAsReceipt": "إرفاق كإيصال",
+      "attachToPayment": "إرفاق بدفعة {date}",
+      "applyToBill": "تطبيق الرصيد على هذه الفاتورة",
+      "applyToExpense": "تطبيق الرصيد على هذا المصروف",
+      "fileType": {
+        "label": "نوع الملف",
+        "pdf": "PDF",
+        "photo": "صورة"
+      },
+      "uploadFailed": "لم يُرفع",
+      "linkFailed": "تعذّر الربط. حاول مجددًا.",
+      "search": "ابحث باسم أو رقم أو مبلغ",
+      "noResults": "لا نتائج",
+      "more": "عرض المزيد",
+      "groups": {
+        "bills": "فواتير الموردين",
+        "expenses": "المصاريف",
+        "issued": "المستندات الصادرة"
+      },
+      "drop": "أفلت للربط",
+      "dropCount": "{n} من {total}",
+      "untitled": "مستند",
+      "results": "{count} نتيجة",
+      "billWord": "فاتورة مورّد",
+      "expenseWord": "مصروف"
+    },
     "receipts": {
       "kind": {
           "label": "النوع",
@@ -2020,6 +2066,8 @@
           "TAX_INVOICE_RECEIPT": "فاتورة ضريبية/إيصال",
           "CARD_SLIP": "قسيمة بطاقة",
           "CREDIT_NOTE": "إشعار دائن",
+          "DELIVERY_NOTE": "سند تسليم",
+          "ORDER": "طلبية",
           "OTHER": "أخرى"
         },
       "listLabel": "المستندات",

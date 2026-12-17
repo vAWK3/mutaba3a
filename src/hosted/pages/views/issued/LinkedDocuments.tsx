@@ -12,41 +12,51 @@ import type { ChainItem } from './documentFlow';
  * document says so (status only when wrong). Hidden when the chain is a single document.
  */
 export function LinkedDocuments({ chain, onOpen }: { chain: readonly ChainItem[] | undefined; onOpen: (item: ChainItem, position: number) => void }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   if (!chain || chain.length < 2) return null;
   return (
     <div data-testid="linked-documents">
       <RowGroup label={t('hosted.issueFirst.linkedDocuments')}>
-        {chain.map((item, index) => {
-          const wrong = item.state === 'CANCELLED' || item.state === 'CREDITED';
-          const type = t(`hosted.issue.types.${item.docType}`);
-          const stateWord = item.state === 'CREDITED' ? t('hosted.issue.state.CANCELLED_BY_CREDIT_NOTE') : item.docType === 'QUOTE' ? t('hosted.issue.state.QUOTE_CANCELLED') : t('hosted.issue.state.CANCELLED');
-          return (
-            <RowButton
-              key={item.id}
-              current={item.current}
-              inert={item.current}
-              lead={item.docType === 'QUOTE' ? <QuoteGlyph size={20} /> : item.docType === 'PAYMENT_REQUEST' ? <TransactionInvoiceGlyph size={20} /> : <DocTypeIcon type={item.docType} />}
-              label={
-                <span className={wrong ? 'hp-linked-title' : undefined} aria-label={wrong ? `${type} ${item.displayNumber}, ${stateWord}` : undefined}>
-                  {type} <bdi dir="ltr">{item.displayNumber}</bdi>
-                </span>
-              }
-              sub={formatDay(item.issuedAt.slice(0, 10), language)}
-              tail={
-                wrong ? (
-                  <span className="hp-linked-row-tail">
-                    <Badge variant="neutral" size="sm">
-                      {item.state === 'CREDITED' ? t('hosted.issue.state.CANCELLED') : stateWord}
-                    </Badge>
-                  </span>
-                ) : undefined
-              }
-              onClick={() => onOpen(item, index + 1)}
-            />
-          );
-        })}
+        <ChainRows chain={chain} onOpen={onOpen} />
       </RowGroup>
     </div>
+  );
+}
+
+/** MUT-2178: the chain's rows alone, so Linked documents with outside papers can put its papers after them. */
+export function ChainRows({ chain, onOpen }: { chain: readonly ChainItem[]; onOpen: (item: ChainItem, position: number) => void }) {
+  const { t, language } = useLanguage();
+  return (
+    <>
+      {chain.map((item, index) => {
+        const wrong = item.state === 'CANCELLED' || item.state === 'CREDITED';
+        const type = t(`hosted.issue.types.${item.docType}`);
+        const stateWord = item.state === 'CREDITED' ? t('hosted.issue.state.CANCELLED_BY_CREDIT_NOTE') : item.docType === 'QUOTE' ? t('hosted.issue.state.QUOTE_CANCELLED') : t('hosted.issue.state.CANCELLED');
+        return (
+          <RowButton
+            key={item.id}
+            current={item.current}
+            inert={item.current}
+            lead={item.docType === 'QUOTE' ? <QuoteGlyph size={20} /> : item.docType === 'PAYMENT_REQUEST' ? <TransactionInvoiceGlyph size={20} /> : <DocTypeIcon type={item.docType} />}
+            label={
+              <span className={wrong ? 'hp-linked-title' : undefined} aria-label={wrong ? `${type} ${item.displayNumber}, ${stateWord}` : undefined}>
+                {type} <bdi dir="ltr">{item.displayNumber}</bdi>
+              </span>
+            }
+            sub={formatDay(item.issuedAt.slice(0, 10), language)}
+            tail={
+              wrong ? (
+                <span className="hp-linked-row-tail">
+                  <Badge variant="neutral" size="sm">
+                    {item.state === 'CREDITED' ? t('hosted.issue.state.CANCELLED') : stateWord}
+                  </Badge>
+                </span>
+              ) : undefined
+            }
+            onClick={() => onOpen(item, index + 1)}
+          />
+        );
+      })}
+    </>
   );
 }
