@@ -37,6 +37,7 @@ import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpir
 import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { isTypeOn, switchStates, type DocumentTypeSwitchState } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
 import { deriveStates } from '../issuing/derive-states.js';
@@ -108,6 +109,7 @@ import {
   IssuingSetupQuerySchema,
   IssuingStylesSchema,
   IssuingSettingsSchema,
+  DocumentTypeSwitchRequestSchema,
   DueSuggestionQuerySchema,
   TypeSuggestionQuerySchema,
   TypeSuggestionSchema,
@@ -119,7 +121,7 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
-import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
+import { formatQuantity, percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -539,6 +541,40 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     if (body.docType === 'QUOTE' && !c.get('quotes')) throw validationError('FEATURE_OFF', 'Quotes are not available yet', { field: 'docType' });
   }
 
+  /**
+   * MUT-2143 (ADR-639, pick C): the lines of the client's newest delivery note that stands (not cancelled), to start the
+   * next one from. Null when the client has none.
+   */
+  async function lastDeliveryNoteLines(organizationId: string, customerId: string) {
+    const page = await store.issuing.list(organizationId, { docType: 'DELIVERY_NOTE', customerId }, { limit: 10, cursor: null });
+    const cancelled = await store.issuing.cancellationsOf(organizationId, page.items.map((d) => d.id));
+    const note = page.items.find((d) => !cancelled.has(d.id));
+    if (!note) return null;
+    const currency = note.currency as Currency;
+    const pricesShown = note.grossMinor > 0n;
+    return {
+      fromDocumentId: note.id,
+      pricesShown,
+      lines: note.lines.map((l) => ({ description: l.description, kind: l.kind === 'SERVICE' ? ('SERVICE' as const) : ('GOODS' as const), quantity: formatQuantity(l.quantityMilli), unit: l.unit ?? null, unitPrice: pricesShown ? formatMoney({ minor: l.unitPriceMinor, currency }) : null })),
+    };
+  }
+
+  /** MUT-2143 (ADR-639, pick C): this profile's document-type switches, as the person set them or MTB3A learned them. */
+  async function switchStatesOf(organizationId: string): Promise<DocumentTypeSwitchState[]> {
+    const [switches, signals] = await Promise.all([store.issuing.documentTypeSwitches(organizationId), store.issuing.learnedSignals(organizationId)]);
+    return switchStates(switches ?? {}, signals);
+  }
+
+  /**
+   * MUT-2143 (ADR-639): a delivery note is issued only while DELIVERY_NOTES is on (422 FEATURE_OFF, as quotes) and while
+   * the profile's switch (or, untouched, what MTB3A learned) has the type on (422 DOCUMENT_TYPE_OFF).
+   */
+  async function assertDeliveryNoteOn(c: Context<AppEnv>, organization: Organization, body: Pick<IssueBody, 'docType'>): Promise<void> {
+    if (body.docType !== 'DELIVERY_NOTE') return;
+    if (!c.get('deliveryNotes')) throw validationError('FEATURE_OFF', 'Delivery notes are not available yet', { field: 'docType' });
+    if (!isTypeOn('DELIVERY_NOTE', await switchStatesOf(organization.id))) throw validationError('DOCUMENT_TYPE_OFF', 'Delivery notes are turned off for this business', { field: 'docType' });
+  }
+
   /** MUT-1975: a conversion's target, checked before the document is composed (whose dealer rule would answer first). */
   function assertConvertTarget(c: Context<AppEnv>, body: IssueBody, issuer: IssuerDetailsRecord): void {
     if (!body.fromQuote) return;
@@ -606,7 +642,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const issued: ConvertStart = {
       pricesIncludeVat,
       discountMinor: body.discount ? parseAmount(body.discount, body.currency as Currency, 'discount') : 0n,
-      lines: body.lines.map((l) => ({ description: l.description, kind: l.kind, quantityMilli: parseQuantity(l.quantity), unitPriceMinor: parseAmount(l.unitPrice, body.currency as Currency, 'unitPrice'), discountMinor: l.discount ? parseAmount(l.discount, body.currency as Currency, 'discount') : 0n, pricesIncludeVat: l.pricesIncludeVat ?? pricesIncludeVat, vatExempt: l.vatExempt === true })),
+      lines: body.lines.map((l) => ({ description: l.description, kind: l.kind, quantityMilli: parseQuantity(l.quantity), unitPriceMinor: parseAmount(l.unitPrice ?? '0', body.currency as Currency, 'unitPrice'), discountMinor: l.discount ? parseAmount(l.discount, body.currency as Currency, 'discount') : 0n, pricesIncludeVat: l.pricesIncludeVat ?? pricesIncludeVat, vatExempt: l.vatExempt === true })),
     };
     // A VAT flag means nothing on an exempt line or with no VAT at all: never read as a change.
     const plain = (s: ConvertStart): ConvertStart => ({ ...s, lines: s.lines.map((l) => ({ ...l, pricesIncludeVat: l.vatExempt || rateZero ? false : l.pricesIncludeVat })) });
@@ -631,6 +667,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
       const body = splitBundle(request);
       assertQuotesOn(c, body);
+      await assertDeliveryNoteOn(c, organization, body);
       const { user } = sessionAuth(c);
       const now = c.get('now')();
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
@@ -661,7 +698,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       assertConvertTarget(c, body, issuer);
-      const { documentDate, composed, vatTreatment, validUntil } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const { documentDate, composed, vatTreatment, validUntil, exitTime } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1975 (ADR-627): a conversion's share and outcome, checked before anything is numbered.
@@ -693,6 +730,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         notes: body.notes ?? null,
         dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
         validUntil,
+        ...(exitTime ? { exitTime } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
@@ -1170,6 +1208,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(!body.fromEntry || body.docType !== 'QUOTE', 'fromEntry', 'a quote is not issued for an entry');
     needs(body.docType === 'QUOTE' || body.validUntil === undefined, 'validUntil', 'only a quote has a valid-until date');
     const validUntil = body.docType === 'QUOTE' ? (body.validUntil ?? defaultValidUntil(documentDate)) : null;
+    // MUT-2143 (ADR-639): a delivery note stands on no entry; only it carries an exit time and units, and its prices are optional.
+    const facts = packFor(issuer.country).documentTypes[body.docType];
+    needs(!body.fromEntry || body.docType !== 'DELIVERY_NOTE', 'fromEntry', 'a delivery note is not issued for an entry');
+    needs(facts.hasExitTime || body.exitTime === undefined, 'exitTime', 'only a delivery note has an exit time');
+    needs(facts.hasUnit || body.lines.every((l) => l.unit === undefined), 'unit', 'only a delivery note\'s lines carry a unit');
+    needs(facts.pricesOptional || body.lines.every((l) => l.unitPrice !== undefined), 'unitPrice', 'every line of this document needs a price');
+    const exitTime = facts.hasExitTime ? (body.exitTime ?? null) : null;
     if (validUntil !== null && validUntilRefusal(documentDate, validUntil)) {
       throw validationError('VALID_UNTIL_INVALID', `A quote stands from its date (${documentDate}) for at most ${QUOTE_VALIDITY_MAX_DAYS} days`, { field: 'validUntil' });
     }
@@ -1191,13 +1236,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         description: l.description,
         kind: l.kind,
         quantityMilli: parseQuantity(l.quantity),
-        unitPriceMinor: parseAmount(l.unitPrice, base, 'unitPrice'),
+        unitPriceMinor: l.unitPrice === undefined ? 0n : parseAmount(l.unitPrice, base, 'unitPrice'),
         discountMinor: l.discount ? parseAmount(l.discount, base, 'discount') : 0n,
         ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
         ...(l.vatExempt ? { vatExempt: true } : {}),
+        ...(l.unit?.trim() ? { unit: l.unit.trim() } : {}),
       })),
     };
-    return { documentDate, composed: composeDocument(input), validUntil };
+    return { documentDate, composed: composeDocument(input), validUntil, exitTime };
   }
 
   /**
@@ -1669,7 +1715,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const dealer = pack.dealer.types.find((d) => d.value === issuer?.dealerType) ?? pack.dealer.types[0];
       if (!dealer) throw new ApiError('NOT_FOUND', 'Not found');
       c.header('cache-control', 'private, max-age=30');
-      return c.json(suggestType({ preference: customer?.documentsPreference ?? null, profilePreference: issuer?.defaultDocumentsPreference ?? null, customerRows: toClient, businessRows: byBusiness, rule: dealer, quotesOn: c.get('quotes') }), 200);
+      // MUT-2143 (ADR-639, pick C): a client whose last opening document was a delivery note gets one again, with its lines.
+      const deliveryNotesOn = c.get('deliveryNotes') && isTypeOn('DELIVERY_NOTE', await switchStatesOf(organization.id));
+      const suggestion = suggestType({ preference: customer?.documentsPreference ?? null, profilePreference: issuer?.defaultDocumentsPreference ?? null, customerRows: toClient, businessRows: byBusiness, rule: dealer, quotesOn: c.get('quotes'), deliveryNotesOn });
+      if (!c.get('deliveryNotes')) return c.json(suggestion, 200);
+      const prefill = suggestion.docType === 'DELIVERY_NOTE' && customer ? await lastDeliveryNoteLines(organization.id, customer.id) : null;
+      return c.json({ ...suggestion, prefill }, 200);
     },
   );
 
@@ -1714,11 +1765,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const asked = c.req.valid('query').country;
       const country = asked ?? (await store.issuing.getIssuer(organization.id))?.country ?? DEFAULT_COUNTRY;
-      c.header('cache-control', 'private, max-age=300');
+      // MUT-2143 (ADR-639): the delivery note shows only while DELIVERY_NOTES is on and the profile has it on (switch or learned).
+      // The cache is short so a switch shows within a minute (clients refetch the rules after changing it).
+      const deliveryNotesOn = c.get('deliveryNotes') && isTypeOn('DELIVERY_NOTE', await switchStatesOf(organization.id));
+      c.header('cache-control', `private, max-age=${c.get('deliveryNotes') ? 60 : 300}`);
       // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
       // MUT-1975 (ADR-627): the quote shows only while QUOTES is on.
       // MUT-2152 (ADR-637): the flow map shows only while DOCUMENT_FLOW is on.
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow')), 200);
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow'), deliveryNotesOn), 200);
     },
   );
 
@@ -1751,18 +1805,46 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      const counters = await store.issuing.counters(organization.id);
-      const byType = new Map(counters.map((k) => [k.docType, k]));
-      return c.json(
-        {
-          counters: ISSUED_DOC_TYPES.map((docType) => {
-            const k = byType.get(docType);
-            return { docType, start: k?.start ?? 1, next: k?.next ?? 1, hasDocuments: !!k && k.next > k.start };
-          }),
-          ...(managedByOf(organization, c.get('malafatFirmIssuing')) ? { managedBy: 'MALAFAT' as const } : {}),
-        },
-        200,
-      );
+      return c.json(await settingsOf(c, organization), 200);
+    },
+  );
+
+  /** GET /v1/issuing/settings: the counters, and (MUT-2143, while DELIVERY_NOTES is on) the document-type switches. */
+  async function settingsOf(c: Context<AppEnv>, organization: Organization) {
+    const [counters, switches] = await Promise.all([store.issuing.counters(organization.id), c.get('deliveryNotes') ? store.issuing.documentTypeSwitches(organization.id) : null]);
+    const byType = new Map(counters.map((k) => [k.docType, k]));
+    return {
+      // MUT-2143: the delivery note's counter shows only while DELIVERY_NOTES is on (older clients list every counter).
+      counters: ISSUED_DOC_TYPES.filter((t) => t !== 'DELIVERY_NOTE' || c.get('deliveryNotes')).map((docType) => {
+        const k = byType.get(docType);
+        return { docType, start: k?.start ?? 1, next: k?.next ?? 1, hasDocuments: !!k && k.next > k.start };
+      }),
+      ...(managedByOf(organization, c.get('malafatFirmIssuing')) ? { managedBy: 'MALAFAT' as const } : {}),
+      ...(switches ? { documentTypes: switchStates(switches, await store.issuing.learnedSignals(organization.id)) } : {}),
+    };
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/issuing/settings/document-types',
+      tags: ['Issuing'],
+      summary: 'Turn a document type on or off for this business (MUT-2143)',
+      description:
+        "MUT-2143 (ADR-639, Basel's pick C): a switchable document type (today only DELIVERY_NOTE) is on when MTB3A learned the business needs it (a delivery note: it has issued goods lines), unless the person turned it on or off here, which always wins; `on: null` returns it to what was learned. Owner or bookkeeper (who may change the invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Answers the settings. Since 1.462.0-mut2143.",
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:write')] as const,
+      request: { body: jsonBody(DocumentTypeSwitchRequestSchema) },
+      responses: { 200: json('The settings', IssuingSettingsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'setup');
+      if (!c.get('deliveryNotes')) throw validationError('FEATURE_OFF', 'Delivery notes are not available yet', { field: 'type' });
+      const { type, on } = c.req.valid('json');
+      const saved = await store.issuing.setDocumentTypeSwitch(organization.id, type, on, c.get('now')());
+      if (!saved) throw new ApiError('CONFLICT', 'Save the business details first', { reason: 'ISSUER_DETAILS_REQUIRED' });
+      await audit(c, 'issuing.document_type_switched', 'issuer_details', organization.id, { type, on });
+      return c.json(await settingsOf(c, organization), 200);
     },
   );
 
@@ -1807,6 +1889,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = splitBundle(c.req.valid('json'));
       assertQuotesOn(c, body);
+      await assertDeliveryNoteOn(c, organization, body);
       const now = c.get('now')();
       // MUT-1607: a transfer that would be refused at issue is refused here too.
       await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
@@ -1944,7 +2027,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           covers: money(coversMinor),
           remainingAfter: money(remainingAfterMinor),
           start: {
-            lines: start.lines.map((l) => ({ description: l.description, kind: l.kind, quantity: quantityText(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), pricesIncludeVat: l.pricesIncludeVat, vatExempt: l.vatExempt })),
+            lines: start.lines.map((l) => ({ description: l.description, kind: l.kind, quantity: formatQuantity(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), pricesIncludeVat: l.pricesIncludeVat, vatExempt: l.vatExempt })),
             discount: money(start.discountMinor),
             pricesIncludeVat: start.pricesIncludeVat,
           },
@@ -2077,8 +2160,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const derived = await deriveStates(store, organization.id, docs, today, customerId);
     // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
     const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
-    return derived.map(({ document, request, quote, fromQuote, state, delivery, sendCount }) => {
-      const read = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote);
+    return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
+      const read = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
       const own = flows?.get(document.id);
       return own ? { ...read, ...serializeDocumentFlow(own) } : read;
     });

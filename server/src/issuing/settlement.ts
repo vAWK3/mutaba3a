@@ -1,3 +1,4 @@
+import { isNoMoneyDocType } from './types.js';
 import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import type { PaymentRequestFacts } from './payment-request.js';
 
@@ -11,7 +12,8 @@ import type { PaymentRequestFacts } from './payment-request.js';
  * `OLDEST_FIRST`) and the credit notes against it. Pure. A credit note itself has no settlement.
  *
  * | Document            | settled                                  | settlement                                     |
- * | credit note, quote  | null                                     | null                                           |
+ * | credit note, quote, | null                                     | null                                           |
+ * | delivery note       |                                          |                                                |
  * | receipt             | gross                                    | PAID (money documents are paid when issued)    |
  * | invoice-receipt     | gross                                    | CANCELLED when credit notes cover the gross    |
  * |                     |                                          | (MUT-643), else PAID                           |
@@ -22,8 +24,8 @@ import type { PaymentRequestFacts } from './payment-request.js';
 export type Settlement = 'OPEN' | 'PARTLY_PAID' | 'PAID' | 'CANCELLED';
 
 export function settlementOf(doc: IssuedDocumentRecord, owed: ReceivableRecord | null, creditNotes: readonly IssuedDocumentRecord[], request: PaymentRequestFacts | null = null): { settledMinor: bigint | null; settlement: Settlement | null } {
-  // MUT-1975: a quote is an offer, not money owed: its own facts are quote.ts's.
-  if (doc.docType === 'CREDIT_NOTE' || doc.docType === 'QUOTE') return { settledMinor: null, settlement: null };
+  // MUT-1975: a quote is an offer, not money owed: its own facts are quote.ts's. MUT-2143: a delivery note carries no money.
+  if (doc.docType === 'CREDIT_NOTE' || isNoMoneyDocType(doc.docType)) return { settledMinor: null, settlement: null };
   if (doc.docType === 'PAYMENT_REQUEST') {
     // A payment request is not money in: its settlement is what the documents issued against it cover (MUT-662).
     const covered = request?.coveredMinor ?? 0n;

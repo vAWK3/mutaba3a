@@ -4,7 +4,7 @@ import type { LimitsTable } from '../billing/plan-limits.js';
 import { PLAN_LIMITS } from '../billing/plans.js';
 import { capOf, NEAR_SHARE } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
-import { meterOf, USAGE_METERS, USAGE_PLANS, type UsageKind, type UsageMeter, type UsagePlan } from '../usage/kinds.js';
+import { meterOf, UNMETERED_DOC_DETAILS, USAGE_METERS, USAGE_PLANS, type UsageKind, type UsageMeter, type UsagePlan } from '../usage/kinds.js';
 import { BUCKET_COUNT, type StatusClass } from '../usage/route-buckets.js';
 import { usageWeekOf } from '../usage/week.js';
 import type {
@@ -207,7 +207,7 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
       return { items, nextAfter: keys.length > query.limit ? (page.at(-1) ?? null) : null };
     },
     byProfile: async (subjectKey, months) => {
-      const rows = await prisma().usageEvent.groupBy({ by: ['organizationId', 'month', 'kind'], where: { subjectKey, month: { in: [...months] }, NOT: { kind: 'DOCUMENT_ISSUED', detail: 'QUOTE' } }, _count: { _all: true }, orderBy: [{ month: 'asc' }, { kind: 'asc' }] });
+      const rows = await prisma().usageEvent.groupBy({ by: ['organizationId', 'month', 'kind'], where: { subjectKey, month: { in: [...months] }, NOT: { kind: 'DOCUMENT_ISSUED', detail: { in: [...UNMETERED_DOC_DETAILS] } } }, _count: { _all: true }, orderBy: [{ month: 'asc' }, { kind: 'asc' }] });
       return rows.map((r) => ({ organizationId: r.organizationId, month: r.month, kind: r.kind as UsageKind, events: r._count._all }));
     },
     firstEventsOf: async (subjectKeys, kinds) => {

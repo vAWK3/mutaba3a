@@ -1070,6 +1070,8 @@ export function serializeComposedTotals(d: { currency: string; subtotalMinor: bi
       pricesIncludeVat: l.pricesIncludeVat,
       vatRateBasisPoints: l.vatRateBasisPoints,
       vat: amt(l.vatMinor, d.currency),
+      // MUT-2143 (ADR-639): a delivery-note line's unit; null on every other line.
+      unit: l.unit ?? null,
     })),
   };
 }
@@ -1108,10 +1110,10 @@ export function fxOfDocument(d: Pick<IssuedDocumentRecord, 'baseCurrency' | 'fxR
 }
 
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
-export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
+export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null, cancellation: IssuedDocumentCancellationRecord | null = null) {
   const currency = d.currency as Currency;
   return {
-    ...serializeIssuedDocument(d, facts, quote, fromQuote),
+    ...serializeIssuedDocument(d, facts, quote, fromQuote, cancellation),
     settled: state.settledMinor === null ? null : formatMoney({ minor: state.settledMinor, currency }),
     settlement: state.settlement,
     outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
@@ -1222,7 +1224,16 @@ export function serializeQuoteFacts(f: QuoteFacts<QuoteConversionView>, currency
 }
 
 /** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). MUT-1975: a quote's too. */
-export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null) {
+/** MUT-2143 (ADR-639): a delivery note's facts; its cancellation only where the caller read it (a document read back). */
+function serializeDeliveryNote(d: IssuedDocumentRecord, cancellation: IssuedDocumentCancellationRecord | null) {
+  return {
+    pricesShown: d.grossMinor > 0n,
+    status: cancellation ? ('CANCELLED' as const) : ('ISSUED' as const),
+    cancellation: cancellation ? { number: cancellation.number, displayNumber: documentNumberLabel('CANCELLATION', cancellation.number), cancelledAt: cancellation.cancelledAt.toISOString(), reason: cancellation.reason } : null,
+  };
+}
+
+export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null, quote: QuoteFacts<QuoteConversionView> | null = null, fromQuote: FromQuoteView | null = null, cancellation: IssuedDocumentCancellationRecord | null = null) {
   return {
     ...serializeComposedTotals(d),
     id: d.id,
@@ -1268,6 +1279,8 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
           }
         : null,
     quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
+    exitTime: d.exitTime ?? null,
+    deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };
 }

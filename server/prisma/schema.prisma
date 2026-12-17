@@ -3382,6 +3382,8 @@ enum IssuedDocType {
   PAYMENT_REQUEST
   /// MUT-1975 (ADR-627): הצעת מחיר, a price offer. No Tax Authority code: never allocated, never in VAT or any statutory file.
   QUOTE
+  /// MUT-2143 (ADR-639): תעודת משלוח (code 200), goods handed over. No money: never allocated, never in VAT; in the uniform file with zero amounts.
+  DELIVERY_NOTE
 }
 
 /// MUT-1621: whether a customer is a person or a business.
@@ -3605,6 +3607,9 @@ model IssuerDetails {
   defaultDocumentsPreference DocumentsPreference @default(ON_PAYMENT)
   /// MUT-1621: after issuing, clients offer the Send drawer (off by default; exposed only with DOCUMENT_SEND).
   offerSendAfterIssue        Boolean             @default(false)
+  /// MUT-2143 (ADR-639, Basel's pick C): the person's own on/off per switchable document type, e.g. {"DELIVERY_NOTE": true}.
+  /// A type absent from the map follows what MTB3A learned (issuing/document-switches.ts); the switch always wins.
+  documentTypeSwitches       Json                @default("{}")
   /// MUT-1633 (ADR-495): a key in issuing/types ACCENTS; null = the style's default (or blue while `ink` is BLUE).
   accent                     String?             @db.VarChar(16)
   /// MUT-1633: print a line to sign by hand at the end of each document.
@@ -3842,6 +3847,9 @@ model IssuedDocument {
   /// MUT-1975 (ADR-627): YYYY-MM-DD, until when a quote stands (default its date + 30 days). Set on a quote and only on a
   /// quote (CHECK issued_documents_valid_until_quote_only). Past it the quote reads Expired; it is never changed.
   validUntil              String?       @db.VarChar(10)
+  /// MUT-2143 (ADR-639): HH:mm (24-hour), when the goods left (Addendum 12: the carrier's copy). Delivery notes only
+  /// (CHECK issued_documents_exit_time_delivery_note_only); optional there.
+  exitTime                String?       @db.VarChar(5)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -3954,6 +3962,8 @@ model IssuedDocumentLine {
   /// MUT-667 (ADR-544): the line's net in the base currency (shekels) on a foreign-currency document; the lines add up
   /// to the document's subtotal in shekels (largest remainder). Null on a base-currency document.
   netBaseMinor       BigInt?
+  /// MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg); delivery-note lines only, null elsewhere.
+  unit               String? @db.VarChar(32)
 
   @@id([documentId, index])
   @@index([organizationId])

@@ -844,6 +844,12 @@ variable "document_flow" {
   default     = false
 }
 
+variable "delivery_notes" {
+  description = "MUT-2143 (epic MUT-2133, ADR-639): sets DELIVERY_NOTES=true: the delivery note (תעודת משלוח, code 200) in the rules and the issue route, the document-type switches in /v1/issuing/settings, `delivery_notes` in /v1/me. Needs the mut2143 migrations. false (default) = the type is hidden and issuing one is 422 FEATURE_OFF. Turn on only with a phone build that knows the type in the stores (MUT-2172) and the portal (MUT-2171)."
+  type        = bool
+  default     = false
+}
+
 variable "write_off" {
   description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
   type        = bool

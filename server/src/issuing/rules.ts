@@ -23,7 +23,7 @@ export interface IssuingRules {
     languages: { available: string[]; default: string };
     taxId: { scheme: string; pattern: string; maxLength: number };
     vat: { perLineExemption: boolean };
-    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean }>;
+    documentTypes: Array<{ type: IssuedDocType; vatBearing: boolean; takesPayment: boolean; hasDueDate: boolean; hasValidUntil: boolean; needsCustomer: boolean; pricesOptional: boolean; hasUnit: boolean; hasExitTime: boolean }>;
     dealerTypes: Array<{
       value: DealerType;
       labelKey: string;
@@ -48,11 +48,15 @@ export type PackFinder = (country: string) => JurisdictionPack | undefined;
 const registered: PackFinder = (country) => (hasPack(country) ? packFor(country) : undefined);
 
 /** `live` is the server's INVOICING_JURISDICTIONS: a country answers only when it is on that list AND has a pack. */
-/** MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off, the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false): IssuingRules {
+/**
+ * MUT-667: `foreignOn` is the profile owner's `issuing_foreign_currency` gate. MUT-1975: `quotesOn` is the QUOTES flag; off,
+ * the quote is hidden. MUT-2152: `flowOn` is DOCUMENT_FLOW; on, each business type carries its flow map. MUT-2143:
+ * `deliveryNotesOn` is DELIVERY_NOTES and the profile's switch (or what MTB3A learned) together; off, the delivery note is hidden.
+ */
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, deliveryNotesOn = false): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
-  const shown = (type: IssuedDocType) => quotesOn || type !== 'QUOTE';
+  const shown = (type: IssuedDocType) => (quotesOn || type !== 'QUOTE') && (deliveryNotesOn || type !== 'DELIVERY_NOTE');
   return {
     country,
     live: true,
@@ -69,7 +73,7 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
       vat: { perLineExemption: pack.vat.perLineExemption },
       documentTypes: ISSUED_DOC_TYPES.filter(shown).map((type) => {
         const t = pack.documentTypes[type];
-        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer };
+        return { type, vatBearing: t.vatBearing, takesPayment: t.takesPayment, hasDueDate: t.hasDueDate, hasValidUntil: t.hasValidUntil, needsCustomer: t.needsCustomer, pricesOptional: t.pricesOptional, hasUnit: t.hasUnit, hasExitTime: t.hasExitTime };
       }),
       dealerTypes: pack.dealer.types.map((d) => ({
         value: d.value,

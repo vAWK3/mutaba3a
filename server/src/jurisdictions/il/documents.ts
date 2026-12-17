@@ -7,14 +7,18 @@ import type { JurisdictionPack } from '../pack.js';
  * invoice-receipts that follow match it, but is not a tax document: never allocated, never in VAT or the tax totals.
  */
 export const IL_DOCUMENT_TYPES: JurisdictionPack['documentTypes'] = {
-  TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
-  TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-  CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
-  RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false },
-  PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
+  TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+  TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+  CREDIT_NOTE: { code: 330, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+  RECEIPT: { code: 400, vatBearing: false, taxDocument: false, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: false, pricesOptional: false, hasUnit: false, hasExitTime: false },
+  PAYMENT_REQUEST: { code: 300, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
   // MUT-1975 (ADR-627): הצעת מחיר. The uniform file (1.31) has no type for it, so no code: never allocated, never in
   // VAT, PCN874, the uniform file or the journal. It shows VAT so the invoice it becomes matches.
-  QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true },
+  QUOTE: { code: null, vatBearing: true, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: true, needsCustomer: true, pricesOptional: false, hasUnit: false, hasExitTime: false },
+  // MUT-2143 (ADR-639): תעודת משלוח (bookkeeping directives s.8, Addendum 12). Quantity and unit per line, no price or
+  // VAT required; prices, when given, are printed but count nowhere. Never allocated (VAT Law s.47 is tax invoices only).
+  // In the uniform file as 200 with zero amounts ("אין בהן ציון סכומים").
+  DELIVERY_NOTE: { code: 200, vatBearing: false, taxDocument: false, takesPayment: false, hasDueDate: false, hasValidUntil: false, needsCustomer: true, pricesOptional: true, hasUnit: true, hasExitTime: true },
 };
 
 /**

@@ -1,6 +1,6 @@
 import { deriveStates } from '../../issuing/derive-states.js';
 import { documentNumberLabel } from '../../issuing/labels.js';
-import type { IssuedDocType } from '../../issuing/types.js';
+import { isNoMoneyDocType, type IssuedDocType } from '../../issuing/types.js';
 import type { HomeContext } from '../context.js';
 
 /** The business Home's Documents section shows the newest five (ux.md §3). */
@@ -33,7 +33,7 @@ export async function homeDocuments(ctx: HomeContext): Promise<HomeDocument[]> {
   const derived = await deriveStates(store, organization.id, page.items, today);
   return derived.map(({ document: d, state, delivery }) => {
     const failed = (delivery.emailState === 'FAILED' || delivery.emailState === 'BOUNCED') && delivery.state !== 'SENT';
-    const chases = d.docType !== 'CREDIT_NOTE' && d.docType !== 'QUOTE';
+    const chases = d.docType !== 'CREDIT_NOTE' && !isNoMoneyDocType(d.docType);
     const problem: HomeDocumentProblem | null = state.settlement === 'CANCELLED' ? 'cancelled' : failed ? 'failed' : chases && delivery.state === 'NOT_SENT' ? 'not_sent' : null;
     const name = (d.customer as { name?: unknown }).name;
     return { id: d.id, kind: d.docType, number: documentNumberLabel(d.docType, d.number), customerName: typeof name === 'string' && name.trim() ? name : null, issuedOn: d.documentDate, problem };

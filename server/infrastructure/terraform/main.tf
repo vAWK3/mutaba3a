@@ -1305,6 +1305,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2143 (ADR-639): the delivery note; off = issuing one is 422 FEATURE_OFF and the rules hide it.
+        dynamic "env" {
+          for_each = var.delivery_notes ? { DELIVERY_NOTES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}

@@ -196,6 +196,12 @@ export interface DocumentTypeFacts {
   readonly hasValidUntil: boolean;
   /** The form needs a client. */
   readonly needsCustomer: boolean;
+  /** MUT-2143 (ADR-639): prices may be left out (a delivery note): the document then has no totals. */
+  readonly pricesOptional: boolean;
+  /** MUT-2143: each line carries a unit of measure. */
+  readonly hasUnit: boolean;
+  /** MUT-2143: the form asks when the goods left (HH:mm, optional). */
+  readonly hasExitTime: boolean;
 }
 
 /** One business type a country offers (MUT-743): what it may issue, and what the issue drawer starts with. */
@@ -241,7 +247,8 @@ export interface NextStepRule {
 
 /**
  * MUT-1975 (ADR-627): the document types the pack's authority files (those with a code), in core order. The uniform
- * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code.
+ * file, the journal, the detailed VAT report and the period pack read only these; a quote has no code. MUT-2143: a
+ * delivery note has one (200) but no money: the money readers among them skip `isNoMoneyDocType` too.
  */
 export function statutoryTypes(pack: Pick<JurisdictionPack, 'documentTypes'>): IssuedDocType[] {
   return ISSUED_DOC_TYPES.filter((t) => pack.documentTypes[t].code !== null);
