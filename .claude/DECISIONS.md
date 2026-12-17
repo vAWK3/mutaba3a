@@ -472,6 +472,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-631 | The bell lists accountant messages, document inquiries, accountant requests and pushed reminders, derived per source; a dot, not a count (MUT-2083, epic MUT-2041; amends ADR-601 d3 "open"; builds on ADR-630, ADR-531, ADR-508), 2026-12-16 | Active. | 2026-12-16 |
 | ADR-634 | One business record holds the branding: MTB3A has every field of Malafat's brand pack, edited in MTB3A only, in three tiers; the brand-pack push is retired (MUT-1883, epic MUT-1747; builds on ADR-542, ADR-557; supersedes ADR-513 d5), 2026-12-17 | Active. | 2026-12-17 |
 | ADR-638 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Proposed (plan; Basel's D1 to D3 of 2026-12-16 decided). Renumber at merge if taken. | 2026-12-17 |
+| ADR-639 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided by Basel 2026-12-17; not built. Renumber at merge if taken. | 2026-12-17 |
 <!-- index:end -->
 
 ---
@@ -11824,3 +11825,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th).
 
 **Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later.
+
+## ADR-639: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
+
+**Status:** Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken.
+
+**Override log.** MUT-657 and ADR-630 kept every amount off Home. A pilot business owner asked to see how the month is going from Home. This replaces that rule for one block, on business profiles only.
+
+**Decision.**
+1. The figures are hidden every time Home opens and again when the person leaves it or the app goes to the background. One tap hides them.
+2. One line says they are hidden for privacy.
+3. They are fetched when revealed and dropped when hidden. The Home read (`GET /v1/profiles/{id}/home`) still never carries an amount.
+4. Per currency, never added together, from the same source as the Income and Expenses pages.
+5. Only for roles that can read income. Analytics never carry an amount.
+
+**Consequences.** Every other part of Home stays without amounts. Personal profiles are unchanged.

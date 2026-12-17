@@ -71,7 +71,7 @@ An account that never had a statement is never late, and one left alone for 13 m
 **Risks.** Migration restarts the shared dev server: warn before merge. `contract version`, snapshot and ADR numbers collide with parallel branches: take the next free at merge.
 **Cost.** One indexed query and one account list per read.
 
-## New server ticket · Home read gains recent customers and received documents
+## MUT-2163 · Server: Home read gains recent customers and received documents
 
 **Repo** mini-crm (`server/`). **Parent** MUT-2131. **Size** S. **Build** sonnet. **Flag** `BUSINESS_HOME` (already on). **Depends on** nothing; lands before or after MUT-2088 (both add one section to `home/payload.ts`).
 
@@ -102,3 +102,36 @@ customers: { status: ok|error, items: [{ id, name, lastActivityOn }] }          
 ### Tests
 Pure merge (ties, same customer in all three, archived); `listRecent` store contract; route per role; failing source; payload has no `Minor` key.
 **QA.** None visible; `portal.home.business` (MUT-2145) records it. **Analytics.** None.
+
+## Tickets that wait for the pick (MUT-2144)
+
+What holds under every alternative. Layout, order and motion are filled in after the pick.
+
+### Shared portal pieces (built by the first ticket that needs them)
+- `src/hosted/api/client.ts` `getProfileHome`, hook `src/hosted/data/profileHomeQueries.ts` `useProfileHome(profileId)`: business and firm profiles with `business_home`, never for a submitter or signed out. Each section reads its own `status`.
+- `useStatementSchedule(profileId)`: business profiles read it from `useProfileHome`; personal ones from `GET /v1/bank-statements/schedule` (404 or 403 = off). Invalidate both after an upload, Confirm, Undo, delete or a change to an account.
+- Home strings that break the glossary today ("Clients overdue", "See all") are fixed by MUT-2145.
+
+### MUT-2090 · Portal Add lane. M, sonnet
+Splits `AddLane` (`HomeTodo.tsx:72`) into `pages/home/add/{ReceiptsAction,StatementsAction,IncomeAction}.tsx`. Keeps `ReceiptDropZone`, the scan-limit notice and Add income. Statement row: opens the upload for that account, or the read waiting to be confirmed. The day is chosen in the account's existing drawer (`PATCH statementDay`), reached from the row. Business profiles get Issue document through `useIssueStart` once MUT-2141 is merged, else `?issueDocument`. Personal profiles get the same lane without it. Events: `home_add_action {action, due}`, `statement_day_set {source}`. QA: `portal.home.statements-due` new; `waiting` and `upload` updated.
+
+### MUT-2135 · Portal To review says what it is. S, sonnet
+`ReviewGroup.tsx` becomes up to four groups (expenses, income, statements, income or expense?) from `useReviewCounts`; statements = `total − IN − OUT − unknown`. Newest few items per group with the row's first missing chip (`review.chip.*`). `/review` accepts `?view=unknown` and `?view=statements` (`router.tsx:458`, `data/filters.ts`). Server: `GET /v1/review` already filters `direction=UNKNOWN` and `kind`. Independent of MUT-2145, can ship first. Event `home_review_group_opened {group}`. QA: `portal.home.review-groups` new.
+
+### MUT-2145 · Portal business Home. L, sonnet
+Places the lane, the waiting groups, recent documents (issued and received merged by date on the client, with a word for which) and recent customers. Keeps the existing waiting groups: the server's cards cover less (no approvals, month close or invoices to review). A section that is empty isn't drawn; one that failed shows one retry row. Documents open over the page; customers open their page. Staff: sections follow the Home read's own rules. Events `home_viewed`, `home_document_opened {direction}`, `home_customer_opened`. QA: `portal.home.business`, `business-new`, `section-error` new; `waiting` becomes the personal case. Depends on MUT-2163, MUT-2090, MUT-2135, MUT-2141.
+
+### MUT-2146 · Portal reveal. M, sonnet
+`pages/home/FiguresReveal.tsx`. No server work: `GET /v1/summaries/activity` for the month is **fetched on reveal only**, so a hidden figure is never in the page or the cache (`gcTime: 0`, dropped on hide). Same source as In & out. Hides on leaving Home, `visibilitychange` to hidden, `pagehide`, and its own button. Hidden state has no numbers, masked digits or aria values. Shown only where the role can read income. Per currency, `DecimalAmount`, never summed. Event `home_figures_revealed {surface}` and `home_figures_hidden {how}`. QA: `portal.home.figures-reveal` new. ADR-639.
+
+### MUT-2164 · Phone statements. M, sonnet
+`HomePayload.statements` parsed leniently; section in `home/sections/`; Statement in `record_entries.dart:38` using the existing Statement entry. Day picker in `payment_accounts_sheet.dart`. Absent when the key is missing.
+
+### MUT-2165 · Phone To review names. S, sonnet
+ARB keys only, split by meaning: `expensesViewToReview`, `invoiceInboxSegmentToReview*`, `reviewTitle` on Capture, `receiptReviewCheck` (he). Places in `code-survey-phone.md` §3.
+
+### MUT-2166 · Phone reveal. M, sonnet
+Own provider over `/v1/summaries/activity`, `autoDispose`, memory only. Hides through the lifecycle hook at `app.dart:425` (`hidden` and `paused`) and on leaving Home. `ExcludeSemantics` isn't enough: while hidden the figures aren't in the tree. Reduced motion: `MMotion.reduceMotionFade`.
+
+### Build order
+MUT-2088 and MUT-2163 now · MUT-2092 · then MUT-2135 → MUT-2090 → MUT-2145 → MUT-2146, and on the phone MUT-2165 → MUT-2164 → MUT-2166 after MUT-2092. One portal builder at a time: all four touch `HomeTodo.tsx` or its styles.
