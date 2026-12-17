@@ -31,7 +31,7 @@ export function AddInvoicesDrawer({ profile, onClose }: { profile: HostedProfile
 const reviewable = (item: IncomeInvoice | undefined): boolean => item !== undefined && item.scanStatus !== 'PENDING' && (item.reading === 'done' || item.reading === 'failed');
 
 /** The batch to walk: the ids of this drop's rows that are ready, in drop order; `settled` once nothing is still on its way. */
-export function batchOf(rows: UploadRow[], items: IncomeInvoice[]): { ids: string[]; settled: boolean } {
+function batchOf(rows: UploadRow[], items: IncomeInvoice[]): { ids: string[]; settled: boolean } {
   const byId = new Map(items.map((item) => [item.id, item]));
   const ids: string[] = [];
   let settled = true;
