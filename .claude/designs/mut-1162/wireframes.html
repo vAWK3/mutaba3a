@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounting export wireframes</title>
+<style>
+/* Tokens: the portal's theme.css roles with mutaba3a-theme.css values (MUT-1162 wireframes). */
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--surface-hover:#F7F3FC;
+  --text:#392F4B;--muted:#564E68;--placeholder:#8a84a0;
+  --border:#E6E2ED;--border-strong:#B9B2C6;--border-control:#9C95AB;--divider:#E6E2EDcc;
+  --accent:#795DBA;--accent-solid:#5E439E;--accent-text:#5E439E;--accent-subtle:#E0D7FF;--on-accent-subtle:#4D387E;--on-accent:#FFFCF7;
+  --success:#00513E;--success-subtle:#BAEBD4;--warning:#67450A;--warning-subtle:#F6E8B3;--error:#742B35;--error-subtle:#FFCED5;
+  --overlay:rgba(34,27,45,.38);--shadow-3:0 12px 40px rgba(34,27,45,.18);
+  --radius-xs:4px;--radius-sm:12px;--radius-md:14px;--radius-lg:18px;--radius-pill:999px;
+  --font:"Thmanyah Sans",system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Sans Hebrew",sans-serif;
+  --font-heading:"Thmanyah Serif Display",var(--font);
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ease-spring:cubic-bezier(.2,.9,.25,1);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--surface-hover:#352D45;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8f88a0;
+    --border:#4B435A;--border-strong:#6d6680;--border-control:#837b95;--divider:#4B435Acc;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;--on-accent:#221B2D;
+    --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;
+    --overlay:rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--surface-hover:#352D45;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8f88a0;
+  --border:#4B435A;--border-strong:#6d6680;--border-control:#837b95;--divider:#4B435Acc;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;--on-accent:#221B2D;
+  --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;
+  --overlay:rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5}
+button,select,input{font:inherit;color:inherit}
+.num,.code{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* Wireframe controls (not product UI) */
+.wf-bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.wf-bar h1{font-size:15px;margin:0 8px 0 0;font-weight:700}
+.wf-group{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wf-group span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.wf-group button{border:1px solid var(--border-control);background:var(--bg);border-radius:var(--radius-pill);padding:4px 10px;font-size:13px;cursor:pointer;min-height:32px}
+.wf-group button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);border-color:var(--accent)}
+.wf-thesis{max-width:1240px;margin:14px auto 0;padding:0 16px;font-size:14px;color:var(--muted)}
+.wf-thesis b{color:var(--text)}
+.wf-log{max-width:1240px;margin:6px auto 0;padding:0 16px;font:12px/1.4 var(--font-mono);color:var(--muted);min-height:18px}
+.wf-stage{padding:12px 16px 48px;display:flex;justify-content:center}
+
+/* The portal frame */
+.frame{container-type:inline-size;position:relative;width:100%;max-width:1240px;min-height:720px;background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--radius-lg);overflow:hidden}
+.frame.phone{max-width:375px;min-height:760px}
+.chrome{display:flex;gap:8px;align-items:center;padding:12px 16px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--border);font-size:15px;font-weight:500}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block}
+.pill{display:flex;gap:2px;padding:4px;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--border)}
+.pill a{padding:8px 14px;border-radius:var(--radius-pill);font-size:14px;color:var(--muted);text-decoration:none}
+.pill a.on{background:var(--text);color:var(--bg)}
+.page{padding:4px 24px 32px}
+.back{color:var(--accent-text);text-decoration:none;font-size:13px}
+h2.title{font-family:var(--font-heading);font-size:20px;font-weight:700;margin:4px 0 2px}
+.line{font-size:13px;color:var(--muted);margin:0}
+.body{display:grid;grid-template-columns:300px 1fr;gap:24px;margin-top:16px;align-items:start}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px}
+.box h3{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:500}
+.sel{width:100%;min-height:44px;border:1px solid var(--border-control);background:var(--surface-2);border-radius:var(--radius-sm);padding:0 12px}
+.totals{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin:0}
+.totals dt{color:var(--muted)}.totals dd{margin:0}
+.dlrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid var(--divider);padding:6px 0;flex-wrap:wrap}
+.dlrow:first-of-type{border-top:0}
+.dlrow .name{font-weight:500}
+.dlrow .sub{display:block;font-size:13px;color:var(--muted)}
+.dlrow .sub.err{color:var(--error)}
+.btn{min-height:44px;padding:0 16px;border-radius:var(--radius-pill);border:1px solid var(--border-control);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn-sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn-primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.btn-warn{background:var(--warning-subtle);border-color:var(--warning);color:var(--warning)}
+.btn:active,.rowbtn:active,.linkbtn:active{transform:scale(.97)}
+.linkbtn{background:none;border:0;color:var(--accent-text);cursor:pointer;padding:6px 0;min-height:44px;font-size:14px;text-align:start}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--surface-2);border:1px solid var(--border);flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:var(--radius-pill);padding:8px 14px;cursor:pointer;font-size:14px;min-height:38px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;font-size:14px;margin-top:12px}
+.table th{font-weight:500;color:var(--muted);text-align:start;font-size:13px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.table td{padding:12px;border-bottom:1px solid var(--divider)}
+.table tr:last-child td{border-bottom:0}
+.amt{text-align:end;white-space:nowrap}
+.rowbtn{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:0 14px;cursor:pointer;font-weight:500;text-align:start}
+.rowbtn .chev{color:var(--muted)}
+[dir="rtl"] .chev{display:inline-block;transform:scaleX(-1)}
+.badge{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:var(--radius-pill);font-size:12px;font-weight:500}
+.badge-warn{background:var(--warning-subtle);color:var(--warning)}
+.badge-ok{background:var(--success-subtle);color:var(--success)}
+.badge-n{background:var(--surface-2);color:var(--muted)}
+
+/* Export controls */
+.fmt{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;background:var(--surface)}
+.fmt label{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 14px;border-top:1px solid var(--divider);cursor:pointer}
+.fmt label:first-child{border-top:0}
+.fmt label.on{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.fmt input{accent-color:var(--accent-solid);width:18px;height:18px}
+.fmt .tpl{padding:0 14px 12px;background:var(--accent-subtle)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field>span{font-size:13px;color:var(--muted)}
+.fname{font:12px var(--font-mono);color:var(--muted);direction:ltr;unicode-bidi:isolate;word-break:break-all}
+.refusal{background:var(--error-subtle);color:var(--error);border-radius:var(--radius-md);padding:12px 14px;margin:0 0 14px}
+.refusal strong{display:block;margin-bottom:4px}
+.refusal ul{list-style:none;margin:0;padding:0}
+.refusal li button{background:none;border:0;color:var(--error);text-decoration:underline;cursor:pointer;min-height:36px;padding:0;text-align:start}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:var(--radius-md);padding:10px 14px;margin:12px 0}
+.banner-err{background:var(--error-subtle);color:var(--error)}
+.banner-warn{background:var(--warning-subtle);color:var(--warning)}
+
+/* Card map */
+.map-group{margin:0 0 16px}
+.map-group h4{font-size:13px;color:var(--muted);font-weight:500;margin:0 0 6px}
+.rows{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);overflow:hidden}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:6px 14px;border-top:1px solid var(--divider)}
+.mrow:first-child{border-top:0}
+.mrow .lbl{flex:1;min-width:0}
+.mrow .lbl small{display:block;color:var(--muted);font-size:12px}
+.mrow input{width:120px;min-height:40px;border:1px solid var(--border-control);background:var(--surface-2);border-radius:var(--radius-sm);padding:0 10px;font-family:var(--font-mono);text-align:center}
+.mrow input::placeholder{color:var(--placeholder)}
+.mrow.miss input{border-color:var(--error);border-width:2px;background:var(--error-subtle)}
+.mrow.hl{animation:flash 1.2s var(--ease-spring)}
+@keyframes flash{0%{background:var(--accent-subtle)}100%{background:var(--surface)}}
+.mapsum{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}
+.addcust{padding:4px 14px}
+
+/* Map as a table (B) */
+.mtable .mrow{display:grid;grid-template-columns:1fr 140px 110px;min-height:48px}
+.mtable .state{font-size:12px;text-align:end}
+
+/* Drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:min(480px,100%);background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow-3);animation:in-end .32s var(--ease-spring)}
+[dir="rtl"] .drawer{animation-name:in-end-rtl}
+@keyframes in-end{from{transform:translateX(100%)}to{transform:none}}
+@keyframes in-end-rtl{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border)}
+.dhead h3{margin:0;font-size:16px;font-weight:600}
+.dhead p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);cursor:pointer;font-size:18px}
+.dbody{flex:1;overflow:auto;padding:16px 20px}
+.dfoot{padding:12px 20px;border-top:1px solid var(--border);background:var(--bg);display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sect{font-size:13px;color:var(--muted);font-weight:500;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.toast{position:absolute;bottom:20px;inset-inline-start:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:var(--radius-pill);z-index:40;font-size:14px;animation:fade .2s}
+[dir="rtl"] .toast{transform:translateX(50%)}
+.savebar{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-md);padding:10px 14px;margin-top:12px;box-shadow:var(--shadow-3)}
+.exportbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;margin-top:12px}
+.exportbar .field{margin:0;flex:1;min-width:160px}
+.settings{display:grid;grid-template-columns:260px 1fr;gap:24px;margin-top:16px}
+.navlist{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);overflow:hidden;align-self:start}
+.navlist a{min-height:48px;display:flex;align-items:center;padding:0 14px;border-top:1px solid var(--divider);color:var(--text);text-decoration:none}
+.navlist a:first-child{border-top:0}
+.navlist a.on{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.slot{border:1px dashed var(--border-strong);border-radius:var(--radius-sm);color:var(--muted);font-size:12px;padding:6px 10px}
+@media (prefers-reduced-motion: reduce){.drawer,.scrim,.toast,.mrow.hl{animation:fade .15s}}
+
+/* 760 px: one column; drawer fills */
+@container (max-width: 760px){
+  .page{padding:4px 16px 24px}
+  .body,.settings,.cols{grid-template-columns:1fr}
+  .pill{display:none}
+  .mtable .mrow{grid-template-columns:1fr 120px}
+  .mtable .state{display:none}
+  .table .hide-s{display:none}
+  .exportbar{flex-direction:column;align-items:stretch}
+}
+</style>
+</head>
+<body>
+<div class="wf-bar" dir="ltr">
+  <h1>MUT-1162 · Accounting export</h1>
+  <div class="wf-group" data-g="alt"><span>Alt</span><button data-v="A">A · Drawer</button><button data-v="B">B · Export tab</button><button data-v="C">C · Export first ★</button></div>
+  <div class="wf-group" data-g="role"><span>Who</span><button data-v="acct">Accountant</button><button data-v="owner">Owner</button></div>
+  <div class="wf-group" data-g="scene"><span>State</span><button data-v="ready">All mapped</button><button data-v="missing">3 missing</button><button data-v="first">First time</button><button data-v="error">Server error</button><button data-v="personal">Personal profile</button></div>
+  <div class="wf-group" data-g="lang"><span>Lang</span><button data-v="ar">ع</button><button data-v="en">EN</button><button data-v="he">עב</button></div>
+  <div class="wf-group" data-g="theme"><span>Theme</span><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div class="wf-group" data-g="vp"><span>Width</span><button data-v="desk">Desktop</button><button data-v="phone">375</button></div>
+  <div class="wf-group" data-g="later"><span>Later formats</span><button data-v="off">Off</button><button data-v="on">On</button></div>
+</div>
+<p class="wf-thesis" id="thesis" dir="ltr"></p>
+<p class="wf-log" id="log" dir="ltr"></p>
+<div class="wf-stage"><div id="frame" class="frame"></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var L = { ar: 0, en: 1, he: 2 };
+  var T = {
+    pillAcct: ['دفاتر العملاء', 'Client books', 'ספרי לקוחות'],
+    pillMsg: ['الرسائل', 'Messages', 'הודעות'],
+    pillMine: ['دفاتري', 'My books', 'הספרים שלי'],
+    pillHome: ['الرئيسية', 'Home', 'בית'],
+    pillIncome: ['الدخل', 'Income', 'הכנסות'],
+    pillExp: ['المصروفات', 'Expenses', 'הוצאות'],
+    pillCust: ['الزبائن', 'Customers', 'לקוחות'],
+    back: ['دفاتر العملاء', 'Client books', 'ספרי לקוחות'],
+    clientNo: ['رقم العميل', 'Client no.', 'מס׳ לקוח'],
+    dealer: ['مشتغل مرخّص', 'Licensed dealer', 'עוסק מורשה'],
+    personal: ['ملف شخصي', 'Personal profile', 'פרופיל אישי'],
+    period: ['الفترة', 'Period', 'תקופה'],
+    spent: ['صُرف', 'Spent', 'הוצא'],
+    received: ['وصل', 'Received', 'התקבל'],
+    downloads: ['تنزيلات', 'Downloads', 'הורדות'],
+    excelReport: ['تقرير Excel', 'Excel report', 'דוח Excel'],
+    receiptsZip: ['الإيصالات (zip)', 'Receipts (zip)', 'קבלות (zip)'],
+    entries: ['القيود', 'Entries', 'רשומות'],
+    invoices: ['الفواتير', 'Invoices', 'חשבוניות'],
+    customers: ['الزبائن', 'Customers', 'לקוחות'],
+    exportTab: ['تصدير', 'Export', 'ייצוא'],
+    exportTitle: ['تصدير للمحاسبة', 'Accounting export', 'ייצוא להנהלת חשבונות'],
+    format: ['الصيغة', 'Format', 'פורמט'],
+    fmtFile: ['חשבשבת · ملف', 'חשבשבת file', 'חשבשבת · קובץ'],
+    fmtExcel: ['חשבשבת · Excel', 'חשבשבת Excel', 'חשבשבת · Excel'],
+    fmtRivhit: ['רווחית', 'רווחית', 'רווחית'],
+    fmtHisul: ['חיסולית · 6111', 'חיסולית · 6111', 'חיסולית · 6111'],
+    tplDouble: ['مزدوج', 'Double', 'כפולה'],
+    tplSingle: ['أحادي', 'One-sided', 'חד צדדית'],
+    download: ['تنزيل', 'Download', 'הורדה'],
+    cards: ['البطاقات', 'Cards', 'כרטיסים'],
+    allCards: ['كل البطاقات', 'All cards', 'כל הכרטיסים'],
+    cardNo: ['رقم البطاقة', 'Card no.', 'מס׳ כרטיס'],
+    save: ['حفظ', 'Save', 'שמירה'],
+    saveDl: ['حفظ وتنزيل', 'Save and download', 'שמירה והורדה'],
+    saved: ['حُفظت البطاقات', 'Cards saved', 'הכרטיסים נשמרו'],
+    downloaded: ['نُزِّل الملف', 'Downloaded', 'הקובץ ירד'],
+    errDl: ['تعذّر التنزيل', "Couldn't download", 'ההורדה נכשלה'],
+    retry: ['حاول مجددًا', 'Try again', 'נסו שוב'],
+    missingOnly: ['الناقصة', 'Missing', 'חסרים'],
+    all: ['الكل', 'All', 'הכול'],
+    mapped: ['مُعيَّنة', 'Set', 'הוגדר'],
+    optional: ['اختياري', 'Optional', 'רשות'],
+    show: ['اعرضها', 'Show', 'הצגה'],
+    complete: ['أكمل البطاقات', 'Add cards', 'השלמת כרטיסים'],
+    unsaved: ['تعديلات غير محفوظة', 'Unsaved changes', 'שינויים שלא נשמרו'],
+    addCust: ['بطاقة لزبون', 'Card for a customer', 'כרטיס ללקוח'],
+    gIncome: ['الدخل', 'Income', 'הכנסות'],
+    gVat: ['ضريبة القيمة المضافة', 'VAT', 'מע״מ'],
+    gMoney: ['الصندوق والبنك', 'Cash and bank', 'קופה ובנק'],
+    gPay: ['الدفعات', 'Payments', 'תשלומים'],
+    gCust: ['الزبائن', 'Customers', 'לקוחות'],
+    gCat: ['فئات المصروفات', 'Expense categories', 'קטגוריות הוצאות'],
+    gMove: ['أنواع الحركة', 'Movement types', 'סוגי תנועה'],
+    inc18: ['دخل 18%', 'Income 18%', 'הכנסות 18%'],
+    inc0: ['دخل 0%', 'Income 0%', 'הכנסות 0%'],
+    vatOut: ['ضريبة المخرجات', 'Output VAT', 'מע״מ עסקאות'],
+    vatIn: ['ضريبة المدخلات', 'Input VAT', 'מע״מ תשומות'],
+    cash: ['الصندوق', 'Cash', 'קופה'],
+    bank: ['البنك', 'Bank', 'בנק'],
+    sup: ['الموردون', 'Suppliers', 'ספקים'],
+    custGen: ['زبون عام', 'Any customer', 'לקוח כללי'],
+    fuel: ['وقود', 'Fuel', 'דלק'],
+    wood: ['خشب ومواد خام', 'Wood and materials', 'עץ וחומרי גלם'],
+    tools: ['أدوات', 'Tools', 'כלי עבודה'],
+    phoneC: ['اتصالات', 'Phone and internet', 'תקשורת'],
+    rent: ['إيجار', 'Rent', 'שכירות'],
+    vehicle: ['صيانة مركبة', 'Vehicle upkeep', 'אחזקת רכב'],
+    hosp: ['ضيافة', 'Hospitality', 'כיבוד'],
+    mvExp: ['المصروفات', 'Expenses', 'הוצאות'],
+    mvDoc: ['المستندات الصادرة', 'Issued documents', 'מסמכים שהופקו'],
+    mvCred: ['الإشعارات الدائنة', 'Credit notes', 'הודעות זיכוי'],
+    p1: ['أيلول–تشرين الأول 2026', 'September–October 2026', 'ספטמבר–אוקטובר 2026'],
+    p2: ['تشرين الأول 2026', 'October 2026', 'אוקטובר 2026'],
+    p3: ['أيلول 2026', 'September 2026', 'ספטמבר 2026'],
+    p4: ['تموز–آب 2026', 'July–August 2026', 'יולי–אוגוסט 2026'],
+    y2026: ['2026', '2026', '2026'],
+    sharing: ['المشاركة', 'Sharing', 'שיתוף'],
+    accountants: ['المحاسبون', 'Accountants', 'רואי חשבון'],
+    links: ['روابط برمز', 'Links with a PIN', 'קישורים עם קוד'],
+    active: ['نشط', 'Active', 'פעיל'],
+    dlPeriod: ['تنزيل فترة', 'Download a period', 'הורדת תקופה'],
+    from: ['من', 'From', 'מ־'],
+    to: ['إلى', 'To', 'עד'],
+    profileSettings: ['ملف العمل', 'Business profile', 'פרופיל העסק'],
+    sDetails: ['التفاصيل', 'Details', 'פרטים'],
+    sAccountant: ['المحاسب', 'Accountant', 'רואה חשבון'],
+    sIssuing: ['إصدار المستندات', 'Issuing', 'הפקת מסמכים'],
+    noShares: ['لا روابط', 'No links', 'אין קישורים'],
+    hdDate: ['التاريخ', 'Date', 'תאריך'],
+    hdWhat: ['البيان', 'Description', 'תיאור'],
+    hdCat: ['الفئة', 'Category', 'קטגוריה'],
+    hdAmt: ['المبلغ', 'Amount', 'סכום'],
+    taxInv: ['فاتورة ضريبية 0147', 'Tax invoice 0147', 'חשבונית מס 0147']
+  };
+  function t(k) { var v = T[k]; return v ? v[L[S.lang]] : k; }
+  function missingLine(n) {
+    if (S.lang === 'ar') {
+      if (n === 1) return 'تنقص بطاقة واحدة';
+      if (n === 2) return 'تنقص بطاقتان';
+      if (n <= 10) return 'تنقص ' + n + ' بطاقات';
+      return 'تنقص ' + n + ' بطاقة';
+    }
+    if (S.lang === 'he') return n === 1 ? 'חסר כרטיס אחד' : 'חסרים ' + n + ' כרטיסים';
+    return n === 1 ? '1 card missing' : n + ' cards missing';
+  }
+
+  var GROUPS = ['gIncome', 'gVat', 'gMoney', 'gPay', 'gCust', 'gCat', 'gMove'];
+  var BASE = [
+    ['inc18', 'gIncome', '40018'], ['inc0', 'gIncome', '40000'],
+    ['vatOut', 'gVat', '22201'], ['vatIn', 'gVat', '22301'],
+    ['cash', 'gMoney', '18001'], ['bank', 'gMoney', '18101'],
+    ['sup', 'gPay', '30000'],
+    ['custGen', 'gCust', '20000'],
+    ['fuel', 'gCat', '60110'], ['wood', 'gCat', '60120'], ['tools', 'gCat', '60130'], ['phoneC', 'gCat', '60140'],
+    ['rent', 'gCat', '60150'], ['vehicle', 'gCat', '60160'], ['hosp', 'gCat', '60170'],
+    ['mvExp', 'gMove', 'חו'], ['mvDoc', 'gMove', 'חש'], ['mvCred', 'gMove', 'זכ']
+  ];
+  var CUSTOMERS = [['c1', 'شركة النور للأثاث م.ض.', '20014'], ['c2', 'بلدية الناصرة', '']];
+
+  var S = { alt: 'C', role: 'acct', scene: 'ready', lang: 'ar', theme: 'light', vp: 'desk', later: 'off',
+    drawer: null, tab: 'entries', fmt: 'file', tpl: 'single', period: 'p1', filter: 'all', toast: null,
+    refused: false, err: false, erred: false, dlDone: false, dirty: {}, hl: null, cards: [] };
+
+  function seed() {
+    S.cards = BASE.map(function (b) { return { id: b[0], g: b[1], code: b[2], req: true, label: b[0] }; })
+      .concat(CUSTOMERS.map(function (c) { return { id: c[0], g: 'gCust', code: c[2], req: false, name: c[1] }; }));
+    if (S.scene === 'missing') ['hosp', 'vehicle', 'mvCred'].forEach(function (id) { card(id).code = ''; });
+    if (S.scene === 'first') S.cards.forEach(function (c) { c.code = ''; });
+    S.drawer = null; S.refused = false; S.err = false; S.erred = false; S.dlDone = false; S.dirty = {}; S.toast = null; S.filter = 'all'; S.hl = null;
+    if (S.alt === 'B') S.tab = 'export'; else S.tab = 'entries';
+  }
+  function card(id) { for (var i = 0; i < S.cards.length; i++) if (S.cards[i].id === id) return S.cards[i]; return null; }
+  function missing() { return S.cards.filter(function (c) { return c.req && !c.code.trim(); }); }
+  function labelOf(c) { return c.name ? '<bdi dir="auto">' + esc(c.name) + '</bdi>' : esc(t(c.label)); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function isPersonal() { return S.scene === 'personal'; }
+
+  var logLines = [];
+  function track(name, props) {
+    logLines.unshift(name + ' ' + JSON.stringify(props));
+    logLines = logLines.slice(0, 3);
+    document.getElementById('log').textContent = 'PostHog → ' + logLines.join('   ·   ');
+  }
+  function surface() { return S.role === 'acct' ? 'client_books' : 'owner_period'; }
+  function fmtKey() { return S.fmt === 'file' ? 'hashavshevet_file' : S.fmt === 'excel' ? 'hashavshevet_excel' : S.fmt; }
+  function fileName() {
+    var p = { p1: '2026-09-10', p2: '2026-10', p3: '2026-09', p4: '2026-07-08' }[S.period] || '2026';
+    var pre = S.role === 'acct' ? '1042-' : '';
+    if (S.fmt === 'excel') return pre + 'hashavshevet-' + (S.tpl === 'double' ? 'double' : 'one-sided') + '-' + p + '.xls';
+    if (S.fmt === 'hisul') return pre + 'hisulit-6111-2026.xls';
+    if (S.fmt === 'rivhit') return pre + 'rivhit-' + p + '.zip';
+    return pre + 'hashavshevet-' + p + '.zip';
+  }
+
+  /* ---------- shared pieces ---------- */
+  function chrome() {
+    var items = S.role === 'acct' ? [['pillAcct', 1], ['pillMsg'], ['pillMine']] : [['pillHome', 1], ['pillIncome'], ['pillExp'], ['pillCust']];
+    var chip = S.role === 'acct' ? '' : '<span class="chip"><i></i><bdi dir="auto">أبو خليل للنجارة</bdi> ▾</span>';
+    return '<div class="chrome">' + chip + '<nav class="pill">' + items.map(function (i) {
+      return '<a href="#" class="' + (i[1] ? 'on' : '') + '" tabindex="-1">' + t(i[0]) + '</a>';
+    }).join('') + '</nav></div>';
+  }
+  function clientHeader() {
+    var type = isPersonal() ? t('personal') : t('dealer');
+    var name = isPersonal() ? 'خليل عودة' : 'أبو خليل للنجارة';
+    return '<a href="#" class="back" tabindex="-1">‹ ' + t('back') + '</a>' +
+      '<h2 class="title"><bdi dir="auto">خليل عودة</bdi> · <bdi dir="auto">' + name + '</bdi></h2>' +
+      '<p class="line">' + type + (isPersonal() ? '' : ' · ' + t('clientNo') + ' <span class="num">1042</span>') + '</p>';
+  }
+  function periodOptions() {
+    var opts = S.fmt === 'hisul' ? ['y2026'] : ['p1', 'p2', 'p3', 'p4'];
+    return opts.map(function (p) { return '<option value="' + p + '"' + (S.period === p ? ' selected' : '') + '>' + t(p) + '</option>'; }).join('');
+  }
+  function periodSelect(act) {
+    return '<label class="field"><span>' + t('period') + '</span><select class="sel" data-change="' + (act || 'period') + '">' + periodOptions() + '</select></label>';
+  }
+  function formatList() {
+    var f = [['file', 'fmtFile'], ['excel', 'fmtExcel']];
+    if (S.later === 'on') f.push(['rivhit', 'fmtRivhit'], ['hisul', 'fmtHisul']);
+    return '<div class="field"><span>' + t('format') + '</span><div class="fmt" role="radiogroup" aria-label="' + t('format') + '">' + f.map(function (x) {
+      var on = S.fmt === x[0];
+      var tpl = on && x[0] === 'excel' ? '<div class="tpl">' + tplSeg() + '</div>' : '';
+      return '<label class="' + (on ? 'on' : '') + '"><input type="radio" name="fmt" value="' + x[0] + '" data-change="fmt"' + (on ? ' checked' : '') + '>' + t(x[1]) + '</label>' + tpl;
+    }).join('') + '</div></div>';
+  }
+  function formatSelect() {
+    var f = [['file', 'fmtFile'], ['excel', 'fmtExcel']];
+    if (S.later === 'on') f.push(['rivhit', 'fmtRivhit'], ['hisul', 'fmtHisul']);
+    return '<select class="sel" data-change="fmt" aria-label="' + t('format') + '">' + f.map(function (x) {
+      return '<option value="' + x[0] + '"' + (S.fmt === x[0] ? ' selected' : '') + '>' + t(x[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+  function tplSeg() {
+    return '<div class="seg" role="group" aria-label="Excel">' + [['single', 'tplSingle'], ['double', 'tplDouble']].map(function (x) {
+      return '<button data-act="tpl" data-v="' + x[0] + '" aria-pressed="' + (S.tpl === x[0]) + '">' + t(x[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function refusalBlock() {
+    var m = missing();
+    if (!S.refused || !m.length) return '<div data-live="refusal"></div>';
+    return '<div data-live="refusal"><div class="refusal" role="alert"><strong>' + missingLine(m.length) + '</strong><ul>' +
+      m.slice(0, 8).map(function (c) { return '<li><button data-act="go" data-v="' + c.id + '">' + esc(t(c.g)) + ' · ' + labelOf(c) + '</button></li>'; }).join('') +
+      (m.length > 8 ? '<li>+' + (m.length - 8) + '</li>' : '') + '</ul></div></div>';
+  }
+  function errBanner() {
+    return S.err ? '<div class="banner banner-err" role="alert"><span>' + t('errDl') + '</span><button class="btn btn-sm" data-act="dl">' + t('retry') + '</button></div>' : '';
+  }
+  function mapRow(c, opts) {
+    var miss = c.req && !c.code.trim() && (S.refused || opts.always);
+    var st = opts.table ? '<span class="state" data-state="' + c.id + '">' + (c.code.trim() ? '<span class="badge badge-ok">' + t('mapped') + '</span>' : c.req ? '<span class="badge badge-warn">' + t('missingOnly') + '</span>' : '<span class="badge badge-n">' + t('optional') + '</span>') + '</span>' : '';
+    return '<div class="mrow' + (miss ? ' miss' : '') + (S.hl === c.id ? ' hl' : '') + '" id="row-' + c.id + '" data-row="' + c.id + '"><span class="lbl">' + labelOf(c) + (c.req ? '' : '<small>' + t('optional') + '</small>') + '</span>' +
+      '<input id="in-' + c.id + '" data-card="' + c.id + '" value="' + esc(c.code) + '" placeholder="' + t('cardNo') + '" aria-label="' + esc(c.name || t(c.label)) + '" dir="ltr" autocomplete="off">' + st + '</div>';
+  }
+  function mapGroups(opts) {
+    opts = opts || {};
+    return GROUPS.map(function (g) {
+      var rows = S.cards.filter(function (c) {
+        if (c.g !== g) return false;
+        if (opts.onlyMissing) return c.req && (!c.code.trim() || S.dirty[c.id]);
+        return true;
+      });
+      if (!rows.length) return '';
+      var add = g === 'gCust' && !opts.onlyMissing ? '<button class="linkbtn addcust" data-act="noop">+ ' + t('addCust') + '</button>' : '';
+      return '<section class="map-group"><h4>' + t(g) + '</h4><div class="rows' + (opts.table ? ' mtable' : '') + '">' + rows.map(function (c) { return mapRow(c, opts); }).join('') + add + '</div></section>';
+    }).join('');
+  }
+  function sidePane(extra) {
+    return '<aside class="side">' +
+      '<div class="box">' + periodSelect('noop') + '<dl class="totals"><dt>' + t('spent') + '</dt><dd class="num">₪ 48,215.40</dd><dt>' + t('received') + '</dt><dd class="num">₪ 96,730.00</dd></dl></div>' +
+      '<div class="box"><h3>' + t('downloads') + '</h3>' +
+      '<div class="dlrow"><span class="name">' + t('excelReport') + '<span class="sub">87</span></span><button class="btn btn-sm" data-act="noop">' + t('download') + '</button></div>' +
+      '<div class="dlrow"><span class="name">' + t('receiptsZip') + '<span class="sub">64 · 38 MB</span></span><button class="btn btn-sm" data-act="noop">' + t('download') + '</button></div>' +
+      (extra || '') + '</div></aside>';
+  }
+  function entriesTable() {
+    var rows = [
+      ['28/10', 'محطة دلك – الناصرة', 'fuel', '₪ 412.50'],
+      ['25/10', 'منجرة الجليل للأخشاب', 'wood', '₪ 6,840.00'],
+      ['21/10', null, null, '₪ 11,800.00'],
+      ['17/10', 'بيزك', 'phoneC', '₪ 189.90'],
+      ['09/10', 'مقهى أبو ماهر', 'hosp', '₪ 96.00']
+    ];
+    return '<table class="table"><thead><tr><th>' + t('hdDate') + '</th><th>' + t('hdWhat') + '</th><th class="hide-s">' + t('hdCat') + '</th><th class="amt">' + t('hdAmt') + '</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td class="num">' + r[0] + '</td><td>' + (r[1] ? '<bdi dir="auto">' + r[1] + '</bdi>' : t('taxInv') + ' · <bdi dir="auto">شركة النور للأثاث</bdi>') + '</td><td class="hide-s">' + (r[2] ? t(r[2]) : '—') + '</td><td class="amt num"><bdi>' + r[3] + '</bdi></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function segTabs(withExport) {
+    var tabs = ['entries', 'invoices', 'customers'];
+    if (withExport) tabs.push('export');
+    return '<div class="seg" role="tablist">' + tabs.map(function (k) {
+      return '<button role="tab" data-act="tab" data-v="' + k + '" aria-pressed="' + (S.tab === k) + '">' + t(k === 'export' ? 'exportTab' : k) + '</button>';
+    }).join('') + '</div>';
+  }
+  function drawer(title, sub, body, foot) {
+    return '<div class="scrim" data-act="close"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="dhead"><div><h3>' + title + '</h3>' + (sub ? '<p>' + sub + '</p>' : '') + '</div><button class="x" data-act="close" aria-label="✕">✕</button></div><div class="dbody">' + body + '</div>' + (foot ? '<div class="dfoot">' + foot + '</div>' : '') + '</div>';
+  }
+  function clientSub() { return S.role === 'acct' ? '<bdi dir="auto">أبو خليل للنجارة</bdi> · <span class="num">1042</span>' : ''; }
+
+  /* ---------- owner's Sharing page (A, C) ---------- */
+  function ownerSharing(extraRow) {
+    return '<a href="#" class="back" tabindex="-1">‹ ' + t('profileSettings') + '</a><h2 class="title">' + t('sharing') + '</h2>' +
+      '<div class="cols"><div class="box"><h3>' + t('accountants') + '</h3><div class="dlrow"><span class="name"><bdi dir="auto">مكتب حداد للمحاسبة</bdi><span class="sub">' + t('active') + '</span></span></div></div>' +
+      '<div class="box"><h3>' + t('links') + '</h3><p class="line">' + t('noShares') + '</p></div></div>' +
+      '<div class="box" style="margin-top:16px"><h3>' + t('dlPeriod') + '</h3><div class="cols" style="margin-top:0">' +
+      '<label class="field"><span>' + t('from') + '</span><select class="sel"><option>' + t('p3') + '</option></select></label>' +
+      '<label class="field"><span>' + t('to') + '</span><select class="sel"><option>' + t('p2') + '</option></select></label></div>' +
+      '<div class="dlrow"><span class="name">' + t('excelReport') + '</span><button class="btn btn-sm" data-act="noop">' + t('download') + '</button></div>' +
+      '<div class="dlrow"><span class="name">' + t('receiptsZip') + '</span><button class="btn btn-sm" data-act="noop">' + t('download') + '</button></div>' +
+      (isPersonal() ? '' : extraRow) + '</div>';
+  }
+
+  /* ---------- A: drawer with export + map together ---------- */
+  function altA() {
+    var entry = isPersonal() ? '' : '<div class="dlrow"><button class="rowbtn" data-act="openA">' + t('exportTitle') + ' <span class="chev">›</span></button></div>';
+    var page = S.role === 'acct'
+      ? clientHeader() + '<div class="body">' + sidePane(entry) + '<section>' + segTabs(false) + entriesTable() + '</section></div>'
+      : ownerSharing(entry);
+    var d = '';
+    if (S.drawer === 'A') {
+      var m = missing();
+      var body = periodSelect() + formatList() + errBanner() + refusalBlock() +
+        '<p class="fname">' + fileName() + '</p>' +
+        '<div class="sect"><span>' + t('cards') + '</span><span data-live="count">' + (m.length ? '<span class="badge badge-warn">' + missingLine(m.length) + '</span>' : '') + '</span></div>' +
+        mapGroups({});
+      d = drawer(t('exportTitle'), clientSub(), body, '<span></span><button class="btn btn-primary" data-act="dl">' + t('download') + '</button>');
+    }
+    return '<div class="page">' + page + '</div>' + d;
+  }
+
+  /* ---------- B: dedicated Export tab / settings section ---------- */
+  function exportPaneB() {
+    var m = missing();
+    var bar = '<div class="exportbar">' + '<label class="field"><span>' + t('period') + '</span><select class="sel" data-change="period">' + periodOptions() + '</select></label>' +
+      '<label class="field"><span>' + t('format') + '</span>' + formatSelect() + '</label>' +
+      (S.fmt === 'excel' ? '<div class="field"><span>Excel</span>' + tplSeg() + '</div>' : '') +
+      '<div class="field" style="flex:0"><span class="fname">' + fileName() + '</span><button class="btn btn-primary" data-act="dl">' + t('download') + '</button></div></div>';
+    var warn = '<div data-live="bwarn">' + (S.refused && m.length ? '<div class="banner banner-err" role="alert"><strong>' + missingLine(m.length) + '</strong><button class="btn btn-sm" data-act="filter" data-v="missing">' + t('show') + '</button></div>' : '') + '</div>';
+    var chips = '<div class="mapsum"><h3 style="margin:0 0 0 8px;font-size:16px">' + t('cards') + '</h3><div class="seg">' +
+      '<button data-act="filter" data-v="all" aria-pressed="' + (S.filter === 'all') + '">' + t('all') + ' <span class="num">' + S.cards.length + '</span></button>' +
+      '<button data-act="filter" data-v="missing" aria-pressed="' + (S.filter === 'missing') + '">' + t('missingOnly') + ' <span class="num" data-live="mcount">' + m.length + '</span></button></div></div>';
+    var save = '<div data-live="savebar">' + saveBar() + '</div>';
+    return bar + errBanner() + warn + chips + mapGroups({ table: true, onlyMissing: S.filter === 'missing', always: S.filter === 'missing' }) + save;
+  }
+  function saveBar() {
+    var n = Object.keys(S.dirty).length;
+    return n ? '<div class="savebar"><span>' + t('unsaved') + ' · <span class="num">' + n + '</span></span><button class="btn btn-primary" data-act="save">' + t('save') + '</button></div>' : '';
+  }
+  function altB() {
+    if (S.role === 'acct') {
+      var tabs = segTabs(!isPersonal());
+      var main = S.tab === 'export' && !isPersonal() ? exportPaneB() : entriesTable();
+      return '<div class="page">' + clientHeader() + '<div class="body">' + sidePane('') + '<section>' + tabs + main + '</section></div></div>';
+    }
+    var nav = ['sDetails', 'sIssuing', 'sAccountant'];
+    var navHtml = '<nav class="navlist">' + nav.map(function (k) { return '<a href="#" tabindex="-1">' + t(k) + ' <span class="chev">›</span></a>'; }).join('') +
+      (isPersonal() ? '' : '<a href="#" class="on" tabindex="-1">' + t('exportTitle') + '</a>') + '</nav>';
+    var pane = isPersonal() ? '<div class="box">' + t('sDetails') + '</div>' : '<section><h2 class="title">' + t('exportTitle') + '</h2>' + exportPaneB() + '</section>';
+    return '<div class="page"><h2 class="title"><bdi dir="auto">' + (isPersonal() ? 'خليل عودة' : 'أبو خليل للنجارة') + '</bdi></h2><div class="settings">' + navHtml + pane + '</div></div>';
+  }
+
+  /* ---------- C: export row first; map only when something is missing ---------- */
+  function exportRowC() {
+    var m = missing();
+    var sub = S.dlDone ? '<span class="sub">' + t('downloaded') + '</span>' : S.err ? '<span class="sub err">' + t('errDl') + '</span>' :
+      m.length ? '<span class="sub err" data-live="csub">' + missingLine(m.length) + '</span>' : '<span class="sub fname">' + fileName() + '</span>';
+    var btn = m.length ? '<button class="btn btn-sm btn-warn" data-act="dl">' + t('complete') + '</button>' :
+      '<button class="btn btn-sm" data-act="dl">' + (S.err ? t('retry') : t('download')) + '</button>';
+    return '<div class="dlrow" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="name">' + t('exportTitle') + sub + '</span>' + btn + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + formatSelect() + (S.fmt === 'excel' ? tplSeg() : '') + '</div>' +
+      '<button class="linkbtn" data-act="openMap">' + t('allCards') + ' <span class="chev">›</span></button></div>';
+  }
+  function altC() {
+    var row = isPersonal() ? '' : exportRowC();
+    var page = S.role === 'acct'
+      ? clientHeader() + '<div class="body">' + sidePane(row) + '<section>' + segTabs(false) + entriesTable() + '</section></div>'
+      : ownerSharing(row);
+    var d = '';
+    if (S.drawer === 'fix') {
+      var m = missing();
+      d = drawer('<span data-live="dtitle">' + (m.length ? missingLine(m.length) : t('cards')) + '</span>', clientSub() + ' · ' + t(S.period) + ' · ' + t(S.fmt === 'excel' ? 'fmtExcel' : 'fmtFile'),
+        mapGroups({ onlyMissing: true, always: true }),
+        '<button class="linkbtn" data-act="openMap">' + t('allCards') + '</button><button class="btn btn-primary" data-act="saveDl">' + t('saveDl') + '</button>');
+    } else if (S.drawer === 'map') {
+      d = drawer(t('cards'), clientSub(), mapGroups({}), '<span></span><button class="btn btn-primary" data-act="save">' + t('save') + '</button>');
+    }
+    return '<div class="page">' + page + '</div>' + d;
+  }
+
+  var THESIS = {
+    A: '<b>A · One drawer.</b> "Accounting export" is a row under the period downloads; it opens one drawer with period, format and Download on top and the whole card map below, saving as you type. Best at: one place for everything. Costs: a long drawer every month for a map touched once. Learns from: Morning (cards in settings) but keeps them beside the button.',
+    B: '<b>B · A place of its own.</b> An "Export" tab on the client book (owner: a section in the business profile) with an export bar and the map as a full table, filters All / Missing, a sticky Save bar. Best at: first-time bulk mapping of 20+ cards. Costs: a new tab for a monthly one-press job; the export sits away from the other period downloads. Learns from: Dext / Xero account-code tables.',
+    C: '<b>C · Export first (recommended).</b> The export is a fourth row in the period downloads, format remembered per client. All mapped: one press downloads. Anything missing: the row says so before you press, and the button opens a drawer with only the missing cards; "Save and download" finishes in one step. The full map is one level deeper ("All cards"). Best at: the hundredth month. Costs: bulk editing lives one tap in. Learns from: Xero (block and list before generating) and iCount (format remembered).'
+  };
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    Array.prototype.forEach.call(document.querySelectorAll('.wf-group'), function (g) {
+      var key = g.getAttribute('data-g');
+      Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(S[key] === b.getAttribute('data-v'))); });
+    });
+    var f = document.getElementById('frame');
+    f.className = 'frame' + (S.vp === 'phone' ? ' phone' : '');
+    f.setAttribute('dir', S.lang === 'en' ? 'ltr' : 'rtl');
+    f.setAttribute('lang', S.lang);
+    var html = chrome() + (S.alt === 'A' ? altA() : S.alt === 'B' ? altB() : altC());
+    if (S.toast) html += '<div class="toast" role="status">' + S.toast + '</div>';
+    f.innerHTML = html;
+    document.getElementById('thesis').innerHTML = THESIS[S.alt] + (S.role === 'owner' ? ' <b>Owner:</b> same parts in the Sharing page\'s "Download a period" (B: a section of the business profile); no client number in the file name.' : '');
+    if (S.hl) {
+      var el = document.getElementById('in-' + S.hl);
+      if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+    } else if (S.drawer) {
+      var first = f.querySelector('.drawer input, .drawer select, .drawer button');
+      if (first) first.focus();
+    }
+  }
+  function live() {
+    var m = missing();
+    var f = document.getElementById('frame');
+    var r = f.querySelector('[data-live="refusal"]');
+    if (r) r.outerHTML = refusalBlock();
+    var c = f.querySelector('[data-live="count"]');
+    if (c) c.innerHTML = m.length ? '<span class="badge badge-warn">' + missingLine(m.length) + '</span>' : '';
+    var mc = f.querySelector('[data-live="mcount"]');
+    if (mc) mc.textContent = m.length;
+    var dt = f.querySelector('[data-live="dtitle"]');
+    if (dt) dt.textContent = m.length ? missingLine(m.length) : t('cards');
+    var bw = f.querySelector('[data-live="bwarn"]');
+    if (bw && S.refused) bw.innerHTML = m.length ? '<div class="banner banner-err" role="alert"><strong>' + missingLine(m.length) + '</strong><button class="btn btn-sm" data-act="filter" data-v="missing">' + t('show') + '</button></div>' : '';
+    S.cards.forEach(function (cd) {
+      var row = f.querySelector('[data-row="' + cd.id + '"]');
+      if (row) row.classList.toggle('miss', cd.req && !cd.code.trim() && (S.refused || S.drawer === 'fix' || S.filter === 'missing'));
+    });
+    var sb = f.querySelector('[data-live="savebar"]');
+    if (sb) sb.innerHTML = saveBar();
+  }
+
+  function download() {
+    var m = missing();
+    S.dlDone = false;
+    if (m.length) {
+      S.refused = true;
+      track('accounting_export_refused', { surface: surface(), format: fmtKey(), missing_count: m.length });
+      if (S.alt === 'C') { S.drawer = 'fix'; S.hl = null; }
+      if (S.alt === 'B') S.filter = 'missing';
+      render();
+      return;
+    }
+    if (S.scene === 'error' && !S.erred) { S.erred = true; S.err = true; render(); return; }
+    S.err = false; S.refused = false; S.dlDone = true;
+    track('accounting_export_downloaded', { surface: surface(), format: fmtKey() });
+    S.toast = t('downloaded');
+    if (S.alt === 'C') S.drawer = null;
+    render();
+    clearToast();
+  }
+  function saveMap(quiet) {
+    var n = Object.keys(S.dirty).length;
+    if (n) track('card_map_saved', { surface: surface(), changed_count: n });
+    S.dirty = {};
+    if (!quiet && n) { S.toast = t('saved'); clearToast(); }
+  }
+  var toastTimer = null;
+  function clearToast() {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { S.toast = null; var el = document.querySelector('.toast'); if (el) el.remove(); }, 2400);
+  }
+
+  document.addEventListener('click', function (e) {
+    var wf = e.target.closest('.wf-group button');
+    if (wf) {
+      var key = wf.parentNode.getAttribute('data-g');
+      S[key] = wf.getAttribute('data-v');
+      if (key === 'alt' || key === 'scene' || key === 'role') seed();
+      if (key === 'later' && S.later === 'off' && (S.fmt === 'rivhit' || S.fmt === 'hisul')) { S.fmt = 'file'; S.period = 'p1'; }
+      render();
+      return;
+    }
+    var a = e.target.closest('[data-act]');
+    if (!a) return;
+    var act = a.getAttribute('data-act'), v = a.getAttribute('data-v');
+    if (act === 'noop') return;
+    if (act === 'openA') { S.drawer = 'A'; S.hl = null; render(); }
+    else if (act === 'openMap') { S.drawer = 'map'; S.hl = null; render(); }
+    else if (act === 'close') {
+      saveMap(true); /* closing saves what changed (Survives interruptions) */
+      S.drawer = null; S.hl = null; render();
+    }
+    else if (act === 'dl') { if (S.alt === 'A') saveMap(true); download(); }
+    else if (act === 'saveDl') { saveMap(true); S.hl = null; download(); }
+    else if (act === 'save') { saveMap(false); if (S.alt === 'C') S.drawer = null; render(); }
+    else if (act === 'tab') { S.tab = v; render(); }
+    else if (act === 'filter') { S.filter = v; render(); }
+    else if (act === 'tpl') { S.tpl = v; render(); }
+    else if (act === 'go') { S.hl = v; render(); }
+  });
+  document.addEventListener('input', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-card');
+    if (!id) return;
+    card(id).code = e.target.value;
+    S.dirty[id] = true;
+    S.hl = null;
+    live();
+  });
+  document.addEventListener('change', function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute('data-change');
+    if (!k || k === 'noop') return;
+    if (k === 'fmt') {
+      S.fmt = e.target.value;
+      if (S.fmt === 'hisul') S.period = 'y2026'; else if (S.period === 'y2026') S.period = 'p1';
+      S.refused = false; S.err = false; S.dlDone = false;
+    }
+    if (k === 'period') { S.period = e.target.value; S.refused = false; S.dlDone = false; }
+    S.hl = null;
+    render();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && S.drawer) { saveMap(true); S.drawer = null; render(); }
+  });
+
+  seed();
+  render();
+})();
+</script>
+</body>
+</html>

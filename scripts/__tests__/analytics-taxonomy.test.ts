@@ -368,8 +368,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.175.0': '08917c16c0bad65d35a04a68815fa53d6f9777371771edda15a058d64fefdaf7',
   // MUT-1883 (ADR-542): `events` adds brand_saved (tab, fields); malafat_fix_opened gains fix_in and the contact and tax_identity items; profile_settings_opened gains the brand section.
   '2.176.0': '86e8ca45fdbb707960e12e3e78778ba4d5de179f56426a701c61799cbc3751db',
-  // MUT-2117 / MUT-2118 (epic MUT-1402): review_suggestion_shown (rule r13, r18-r21); books_check_finding_applied and _dismissed gain the rules r14-r21 (2.177.0 and 2.178.0 are the sibling branches').
-  '2.179.0': '61cd404ac00df8fc70fbfd44ed70160371e7081cbb3b57af7c5261b0d6e180b2',
+  // MUT-1812 (epic MUT-1402): the five supplier-credit events (suggested, applied, kept, unapplied, refused) add the phone (ios, android) as emitters.
+  '2.177.0': '2c54e9ff4bb4924119a2d9e3764817c61d3ede30350a82dda0dd49e092c01e59',
+  // MUT-1833 (epic MUT-1402): cheque_recorded gains `queued` (the phone's offline save, sent once the server has it).
+  '2.178.0': '44408925aaf9ec354aa739df696d47d6c535d89bf38da69bae2041e1f25d8ebd',
+  // MUT-1796 (epic MUT-1402): `events` adds vat_at_risk_shown (state, count_bucket, period_kind), _opened (place), _add (channel), _later and _cleared; books_check_finding_applied and _dismissed gain rules r14 to r17.
+  '2.179.0': 'ef2efabca908009496638a6aafc977d1db3cd4b7ecc8a5e50cc19c1989a6de85',
+  // MUT-2117 / MUT-2118 (epic MUT-1402): review_suggestion_shown (rule r13, r18-r21); books_check_finding_applied and _dismissed gain the rules r18-r21.
+  '2.180.0': '4cc56a53608bd0a9bed469168f312722bba724d658ac5695a9a46608ceddff9d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -598,6 +604,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
       needs_receipt_month_waived: ['portal', 'ios', 'android'],
+      vat_at_risk_shown: ['portal', 'ios', 'android'],
+      vat_at_risk_opened: ['portal', 'ios', 'android'],
+      vat_at_risk_add: ['portal', 'ios', 'android'],
+      vat_at_risk_later: ['portal', 'ios', 'android'],
+      vat_at_risk_cleared: ['portal', 'ios', 'android'],
       needs_receipt_unwaived: ['portal', 'ios', 'android'],
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
@@ -671,11 +682,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
       // MUT-1809: supplier credit notes (portal).
-      supplier_credit_suggested: ['portal'],
-      supplier_credit_applied: ['portal'],
-      credit_note_kept: ['portal'],
-      supplier_credit_unapplied: ['portal'],
-      supplier_credit_refused: ['portal'],
+      supplier_credit_suggested: ['portal', 'ios', 'android'],
+      supplier_credit_applied: ['portal', 'ios', 'android'],
+      credit_note_kept: ['portal', 'ios', 'android'],
+      supplier_credit_unapplied: ['portal', 'ios', 'android'],
+      supplier_credit_refused: ['portal', 'ios', 'android'],
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],
