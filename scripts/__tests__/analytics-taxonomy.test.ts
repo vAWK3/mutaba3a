@@ -386,6 +386,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.184.0': 'd8cd0587fe53e0763a615f4e7c388d3a42760c83f2f747caecc0e20784e4a4dc',
   // MUT-2167 / MUT-2168 (epic MUT-2132, ADR-642): document_issued gains applies_to_type (receipt, transaction_invoice); the issue refusals gain amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented and request_settled.
   '2.185.0': '3a3622df2c35166621c5ddec36d7e7f20d8cee5c577d656a838de22560f3a614',
+  // MUT-2145 (epic MUT-2131): home_viewed and home_document_opened gain the portal (home_document_opened gains direction); home_customer_opened, portal.
+  '2.186.0': '9e61f80b162790283e3397014dfe3367148009ae5b2e73c348f8a17226975005',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -950,7 +952,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
       ),
       // MUT-2043 (epic MUT-2041): the phone's business Home and Record sheet; the bell on the phone and the portal.
-      ...Object.fromEntries(['app_opened', 'home_viewed', 'home_card_shown', 'home_card_tapped', 'home_nudge_tapped', 'home_quick_action_tapped', 'home_document_opened', 'home_accountant_opened', 'record_sheet_opened', 'record_sheet_entry_tapped', 'home_page_changed'].map((e) => [e, ['ios', 'android']])),
+      ...Object.fromEntries(['app_opened', 'home_card_shown', 'home_card_tapped', 'home_nudge_tapped', 'home_quick_action_tapped', 'home_accountant_opened', 'record_sheet_opened', 'record_sheet_entry_tapped', 'home_page_changed'].map((e) => [e, ['ios', 'android']])),
+      // MUT-2145 (contract 2.186.0): the portal's business Home sends these two as well; home_customer_opened is the portal's alone.
+      home_viewed: ['portal', 'ios', 'android'],
+      home_document_opened: ['portal', 'ios', 'android'],
+      home_customer_opened: ['portal'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
     });

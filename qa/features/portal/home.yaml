@@ -9,7 +9,7 @@ paths:
   - src/hosted/components/LandingNotices.tsx
 features:
   - id: waiting
-    title: Signed in, the portal opens on home with an Add lane beside what is waiting (receipts to review, clients overdue by name), and no totals (MUT-657)
+    title: Signed in on a personal profile (or without the business Home), the portal opens on home with an Add lane beside what is waiting (receipts to review, customers overdue by name), and no totals (MUT-657)
     tier: core # every signed-in visit lands here
     tickets: [MUT-657]
     paths:
@@ -23,12 +23,71 @@ features:
       - Sign in and open the portal at /
       - Look at the Add lane and the Waiting lane
       - Open a receipt to review from the strip, then come back with Home in the pill
-      - Open an overdue client, then come back and choose See all under Clients overdue
+      - Open an overdue client, then come back and choose Show all under Customers overdue
     expect:
       - / lands on the first profile's home, titled Home, with Home lit first in the pill
-      - The Add lane has Drop receipts here, Add receipt and Add income; the Waiting lane has To review (2) as a strip of cards and Clients overdue (2) with the most late client first and "N days late"
+      - The Add lane has Drop receipts here, Add receipt and Add income; the Waiting lane has To review (2) as a strip of cards and Customers overdue (2) with the most late client first and "N days late"
       - No amount shows anywhere on the page (no totals on home)
       - A receipt card opens its review page; a client opens its page; See all opens Owed at /owed
+  # MUT-2145 (epic MUT-2131, layout A "Lane and page"): the business Home. Written, not yet run: sprint 2026-12-17, one QA pass runs before the release.
+  - id: business
+    title: A business owner issues a document from Home, sees what needs them, and opens a recent document or customer, with no amount on the page (MUT-2145)
+    tier: secondary
+    tickets: [MUT-2145]
+    paths:
+      - src/hosted/pages/home/business/BusinessHome.tsx
+      - src/hosted/pages/home/business/LeadCard.tsx
+      - src/hosted/pages/home/business/NeedsYou.tsx
+      - src/hosted/pages/home/business/RecentLists.tsx
+      - src/hosted/pages/home/business/useHomeViewed.ts
+      - src/hosted/pages/home/useWaiting.ts
+      - src/hosted/data/homeRecent.ts
+      - src/hosted/data/profileHomeQueries.ts
+    steps:
+      - Sign in on a business that issues here, with the business Home on, and open Home
+      - Look at the lane, then Recent documents and Recent customers
+      - Open a recent issued document, come back with Home, and open a recent customer
+      - Choose Issue document
+    expect:
+      - The lane leads with Issue document and Record without document beside it; Add income is not drawn; there is no In & out switch
+      - Recent documents lists the newest five, issued and from a supplier, by day, and Recent customers the newest five; no amount shows anywhere
+      - A document opens its page and a customer opens their page
+      - Issue document opens the issue drawer
+  - id: business-new
+    title: A new business sees Issue document, the receipt actions and Needs you saying nothing waits, with no empty box (MUT-2145)
+    tier: secondary
+    tickets: [MUT-2145]
+    paths:
+      - src/hosted/pages/home/business/BusinessHome.tsx
+      - src/hosted/pages/home/business/RecentLists.tsx
+    steps:
+      - Sign in on a business with no documents, supplier documents or customers yet and open Home
+    expect:
+      - Issue document and Record without document show, and Needs you reads "Nothing needs you right now."
+      - Recent documents and Recent customers are not drawn
+  - id: section-error
+    title: A section of Home that fails is one row with Try again; the lane, Needs you and the other section stay (MUT-2145)
+    tier: secondary
+    tickets: [MUT-2145]
+    paths:
+      - src/hosted/pages/home/business/RecentLists.tsx
+    steps:
+      - Open Home on a business whose documents read fails but whose customers read works
+    expect:
+      - Recent documents is one row, "Couldn't load", with Try again
+      - Recent customers lists the customers, and the lane and Needs you are as usual
+  - id: business-rtl
+    title: The business Home reads right to left, with names on the page's side and headings in the body face (MUT-2145)
+    tier: secondary
+    tickets: [MUT-2145]
+    paths:
+      - src/hosted/pages/home/business/RecentLists.tsx
+      - src/hosted/pages/home/business/NeedsYou.tsx
+    steps:
+      - Open Home on a business in Hebrew with documents and customers
+    expect:
+      - Each name in Recent documents and Recent customers is laid out right to left, whatever its own language
+      - Needs you and the Recent headings use the same face as the page's text, not the display face
   - id: review-groups
     title: Home's To review is four groups by what the row is (expenses, income, income or expense?, statements), each with its count, Show all and the newest two rows, and no amount (MUT-2135)
     tier: secondary

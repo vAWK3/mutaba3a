@@ -5279,6 +5279,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.custs.get(id);
       return c && c.organizationId === organizationId ? { ...c } : null;
     },
+    listRecent: async (organizationId, limit) =>
+      [...this.custs.values()]
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE')
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((c) => ({ ...c })),
     findByName: async (organizationId, name) => {
       const found = [...this.custs.values()]
         .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name)
@@ -8911,6 +8917,7 @@ export class MemoryLedgerStore implements LedgerStore {
         id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
         mimeType: input.mimeType, sizeBytes: input.sizeBytes, status: 'PENDING', failReason: null, pagesTotal: null, pagesDone: 0, attempts: 0, leaseUntil: null,
         firstClaimedAt: null, windows: [], result: null, expiresAt: input.expiresAt, version: 1, createdAt: input.at, updatedAt: input.at,
+        paymentAccountId: input.paymentAccountId ?? null,
       };
       this.statementReadMap.set(record.id, record);
       return { kind: 'created', record: this.statementReadCopy(record) };

@@ -28,13 +28,15 @@ if (typeof window !== 'undefined') {
     })),
   });
 
-  // Mock ResizeObserver
+  // Mock ResizeObserver (a `function`, not an arrow: code under test calls `new ResizeObserver(...)`)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).ResizeObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-  }));
+  (globalThis as any).ResizeObserver = vi.fn().mockImplementation(function () {
+    return {
+      observe: vi.fn(),
+      unobserve: vi.fn(),
+      disconnect: vi.fn(),
+    };
+  });
 
   // Mock URL.createObjectURL and URL.revokeObjectURL
   URL.createObjectURL = vi.fn(() => 'blob:mock-url');
