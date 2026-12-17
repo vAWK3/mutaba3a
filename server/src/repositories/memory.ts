@@ -7261,6 +7261,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (a.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       }
       if (patch.issuer !== undefined) a.issuer = patch.issuer;
+      if (patch.statementDay != null && !(Number.isInteger(patch.statementDay) && patch.statementDay >= 1 && patch.statementDay <= 28)) throw new StateConflict('payment_accounts', 'statementDay is 1 to 28');
       if (patch.statementDay !== undefined) a.statementDay = patch.statementDay;
       if (patch.currency !== undefined) a.currency = patch.currency;
       Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
