@@ -18,7 +18,10 @@ import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
 import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
-import { setupKey, useIssuer, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
+import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
+import { splitByOffer } from '../data/documentTypes';
+import { EXIT_TIME, clockIn, linesFromPrefill, notesTotal, positiveNoteQuantity, unitKind, validNotePrice, type NoteLine } from '../data/deliveryNote';
+import { DeliveryNoteFields } from './issuing/DeliveryNoteFields';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -77,7 +80,7 @@ export interface IssueStart {
   docType?: IssuedDocType;
   /** A credit note: the tax invoice it credits (its lines come too). */
   originalId?: string;
-  /** A receipt: the open tax invoice it pays; a receipt or invoice-receipt: the payment request it settles (MUT-662). */
+  /** A receipt: the open tax invoice it pays; a receipt or invoice-receipt: the payment request it settles (MUT-662). A tax invoice (MUT-2167/2168): the receipt it documents, or the transaction invoice whose open amount it bills. */
   appliesToDocumentId?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
@@ -108,6 +111,8 @@ export interface IssueStart {
   from?: IssueFrom;
   /** MUT-2141: a type preset by a next step says so (`type_source: next_step`); any other preset is `preset`. */
   typeSource?: 'next_step';
+  /** MUT-2171: a similar delivery note starts from this note's lines (quantities, units, prices) and address; they count as the person's. */
+  note?: { lines: NoteLine[]; pricesShown: boolean };
 }
 
 /** MUT-1967: the drawer's second view: what opened it, the client it updates (null creates one), and the new client's start. */
@@ -129,6 +134,7 @@ export interface Line {
   vatExempt?: boolean;
 }
 
+const EMPTY_NOTE_LINE: NoteLine = { description: '', quantity: '', unit: '', unitPrice: '' };
 const EMPTY_LINE: Line = { description: '', kind: 'SERVICE', quantity: '1', unitPrice: '', discount: '' };
 const DECIMAL = /^\d{1,13}(\.\d{1,2})?$/;
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
@@ -207,6 +213,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const issueFirst = issueFirstOn(me?.user.features) && !quote;
   const ruleTypes = issueFirst ? issuableTypesOf(rules.data, issuer.data?.dealerType).filter((type) => type !== 'CREDIT_NOTE' || start.originalId) : [];
   const allowedTypes = quote ? targets : (entryTypes ?? (ruleTypes.length > 0 ? ruleTypes : [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]));
+  // MUT-2171 (pick C): a type behind More types is not a chip until the person opens it (or it is the type in use); HIDDEN never comes (the rules' `issues` leave it out).
+  const offered = splitByOffer(allowedTypes, rules.data);
+  const [moreOpened, setMoreOpened] = useState(false);
   // MUT-2141 (D-1): the suggestion is asked again on each client change until the person taps a type; a preset type is never asked.
   const [chosenType, setChosenType] = useState<IssuedDocType | null>(null);
   const typeSuggestion = useTypeSuggestion(profile.id, customerId, issueFirst && !start.docType);
@@ -286,6 +295,21 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   // MUT-1975: a quote stands until its valid-until; a conversion starts from the server's lines for the type and share.
   const isQuote = docType === 'QUOTE';
+  // MUT-2171 (epic MUT-2133, pick C): a delivery note has its own body: address, date and exit time, lines with a unit, prices optional, no VAT.
+  const isDelivery = docType === 'DELIVERY_NOTE';
+  const [noteEdited, setNoteEdited] = useState<NoteLine[] | null>(start.note?.lines ?? null);
+  const [notePrices, setNotePrices] = useState<boolean | null>(start.note ? start.note.pricesShown : null);
+  const [addressTyped, setAddressTyped] = useState<string | null>(null);
+  const [exitTime, setExitTime] = useState(() => clockIn(profile.timezone));
+  const [firstNumber, setFirstNumber] = useState<string | null>(null);
+  const counters = useIssuingCounters(profile.id);
+  const noteCounter = counters.data?.counters.find((c) => c.docType === 'DELIVERY_NOTE') ?? null;
+  // The customer's last note's lines start an untouched note (the server's prefill); the person's own edit wins for good.
+  const prefill = isDelivery && noteEdited === null ? (typeSuggestion.data?.prefill ?? null) : null;
+  const noteLines: NoteLine[] = noteEdited ?? (prefill ? linesFromPrefill(prefill) : [{ ...EMPTY_NOTE_LINE, quantity: '' }]);
+  const pricesShown = notePrices ?? prefill?.pricesShown ?? false;
+  const noteValid =
+    noteLines.length > 0 && noteLines.every((l) => l.description.trim() && positiveNoteQuantity(l.quantity) && (!pricesShown || validNotePrice(l.unitPrice))) && (exitTime === '' || EXIT_TIME.test(exitTime)) && (firstNumber === null || /^[1-9]\d{0,8}$/.test(firstNumber));
   const validUntil = validOverride ?? addDays(documentDate, start.validDays ?? QUOTE_VALID_DAYS);
   const validInvalid = isQuote && validUntilError(documentDate, validUntil);
   const share = quote ? shareOf(shareInput, exponent) : null;
@@ -307,6 +331,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-1967: the picked client is read whatever the currency (its number shows beside it; a business without one is fixed in place).
   const customerQuery = useCustomer(profile.id, customerId, customerId !== '');
   const customer = customerQuery.data ?? null;
+  const noteAddress = addressTyped ?? customer?.address ?? '';
   const vatBearing = rules.data?.rules?.documentTypes.find((d) => d.type === docType)?.vatBearing ?? false;
   const treatable = foreignOn && vatBearing && !exempt && docType !== 'CREDIT_NOTE';
   const abroadCountry = customer?.country && customer.country !== home ? customer.country : null;
@@ -343,7 +368,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const answerProfile = useUpdateProfile(profile.id);
 
   const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
-  const linesValid = lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
+  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
     linesValid && (!needsCustomer || customerId) && !asksCountry && startReady && !validInvalid
       ? {
@@ -358,7 +383,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(hasDueDate && dueDate ? { dueDate } : {}),
           ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
           ...(start.originalId && docType === 'CREDIT_NOTE' ? { originalId: start.originalId } : {}),
-          ...(start.appliesToDocumentId && takesPayment ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
+          ...(start.appliesToDocumentId && (takesPayment || docType === 'TAX_INVOICE') ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
           // A Received this document takes over already says how the money came in.
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
@@ -368,15 +393,24 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
           pricesIncludeVat,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
-          lines: lines.map((l) => ({
-            description: l.description.trim(),
-            kind: l.kind,
-            quantity: l.quantity.trim(),
-            unitPrice: money(l.unitPrice)!,
-            ...(l.discount.trim() ? { discount: money(l.discount)! } : {}),
-            ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
-            ...(l.vatExempt ? { vatExempt: true } : {}),
-          })),
+          ...(isDelivery && exitTime ? { exitTime } : {}),
+          lines: isDelivery
+            ? noteLines.map((l) => ({
+                description: l.description.trim(),
+                kind: 'GOODS' as const,
+                quantity: l.quantity.trim(),
+                ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
+                ...(pricesShown ? { unitPrice: money(l.unitPrice)! } : {}),
+              }))
+            : lines.map((l) => ({
+                description: l.description.trim(),
+                kind: l.kind,
+                quantity: l.quantity.trim(),
+                unitPrice: money(l.unitPrice)!,
+                ...(l.discount.trim() ? { discount: money(l.discount)! } : {}),
+                ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
+                ...(l.vatExempt ? { vatExempt: true } : {}),
+              })),
         }
       : null;
 
@@ -589,7 +623,28 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       }
     }
     const sent: IssueDocumentRequest = manual && allocationNumber ? { ...chosen, manualAllocation: { number: allocationNumber, forNumber: manual.nextNumber } } : chosen;
+    if (isDelivery && !(await settleNoteExtras())) return;
     send(sent);
+  };
+
+  // MUT-2171: what typed on a delivery note outside the request: the client's address (saved on the client) and a first number (the type's starting number).
+  const settleNoteExtras = async (): Promise<boolean> => {
+    try {
+      if (customer && addressTyped !== null && addressTyped.trim() !== (customer.address ?? '')) {
+        const saved = await api.updateCustomer(profile.id, customer.id, customer.version, { address: addressTyped.trim() || null });
+        queryClient.setQueryData(profileKey(profile.id, 'customer', saved.id), saved);
+      }
+      // A document number (a count), not an amount: a validated digit string.
+      // eslint-disable-next-line no-restricted-syntax
+      const first = firstNumber === null ? null : Number(firstNumber);
+      if (first !== null && Number.isInteger(first) && first >= 1 && noteCounter && !noteCounter.hasDocuments && first !== noteCounter.next) {
+        await api.setStartingNumber(profile.id, 'DELIVERY_NOTE', first);
+        await queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'issuing', 'counters') });
+      }
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const send = (sent: IssueDocumentRequest, via?: 'continue') => {
@@ -612,6 +667,17 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
             // MUT-1975 (contract 2.161.0): buckets and codes only, never the note, a number or an amount.
             ...(doc.docType === 'QUOTE' && doc.validUntil ? { valid_days: validDaysBucket(doc.documentDate, doc.validUntil) } : {}),
+            // MUT-2171 (contract 2.189.0): a delivery note's own facts; buckets and booleans only, never a line, a quantity or a price.
+            ...(doc.docType === 'DELIVERY_NOTE'
+              ? {
+                  prices_shown: pricesShown,
+                  lines_prefilled: prefill !== null && noteEdited === null,
+                  lines_edited: noteEdited !== null,
+                  lines_count: Math.min(noteLines.length, 10),
+                  unit_kind: unitKind(noteLines.map((l) => l.unit)),
+                  type_offer: offered.chips.includes('DELIVERY_NOTE') ? 'chip' : 'more_types',
+                }
+              : {}),
             ...(quote && sent.fromQuote
               ? conversionProps(quote, sent.fromQuote.share.mode, previewQuote ?? { covers: '0', remainingAfter: '1', amended: doc.fromQuote ? doc.fromQuote.outcome !== 'AS_QUOTED' : false, deltaPercent: '0' }, doc.fromQuote && doc.fromQuote.outcome !== 'AS_QUOTED' ? doc.fromQuote.outcome : (sent.fromQuote.outcome as QuoteOutcome | undefined) ?? null, doc.documentDate)
               : {}),
@@ -677,6 +743,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
 
   const typeLabel = (type: IssuedDocType) => t(`hosted.issue.types.${type}`);
+  const moreRevealed = moreOpened || offered.more.includes(docType);
+  const shownTypes = moreRevealed ? [...offered.chips, ...offered.more] : offered.chips;
+  const openMore = () => {
+    setMoreOpened(true);
+    void trackPortal('issue_more_types_opened', { ...(start.from ? { from: start.from } : {}) });
+    // The first revealed chip takes focus, unselected: one more tap chooses it.
+    window.requestAnimationFrame(() => document.getElementById(`${formId}-types`)?.querySelectorAll<HTMLElement>('[role="radio"]')[offered.chips.length]?.focus());
+  };
   // The entry fixes the client and the amount: those stay as they are (the server refuses a mismatch).
   const linked = !!start.fromEntry;
   const blocked = setup.data ? !setup.data.canIssue : false;
@@ -805,6 +879,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           </div>
         ) : (
           <div className="hp-issue-footer">
+            {isDelivery && noteCounter && (
+              <NoteNumberMeta next={noteCounter.next} changeable={!noteCounter.hasDocuments} value={firstNumber} onChange={setFirstNumber} tried={tried} />
+            )}
             <p className="hp-issue-final">{t('hosted.issue.final')}</p>
             {/* Refused, the footer's own Upgrade to Solo button is the one offer; the line doesn't repeat it as a link. */}
             {/* MUT-1975 (D-B3): a quote never counts toward the documents meter, so no meter line by its Issue. */}
@@ -956,8 +1033,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <IssueRefusalBanner
                 tone={refusedHeld ? 'warning' : 'error'}
                 icon={refusedHeld ? <PendingIcon className="hp-banner-icon" /> : refusalCode === 'TAX_AUTHORITY_UNAVAILABLE' || refusalCode === 'NETWORK' ? <OfflineIcon className="hp-banner-icon" /> : <ErrorIcon className="hp-banner-icon" />}
-                message={refusalText}
-                actions={bannerActions}
+                message={isDelivery && !refusedHeld ? t('hosted.deliveryNote.refused') : refusalText}
+                actions={isDelivery && !refusedHeld ? [{ id: 'retry', label: t('hosted.issue.fx.tryAgain'), onClick: retry, waitSeconds: refusalError?.retryAfterSeconds ?? null }] : bannerActions}
                 onAsk={canAsk ? () => setHelpOpen(true) : null}
                 askLabel={heldWithAccountant ? t('hosted.issue.refusals.actions.askAccountant') : undefined}
                 original={original}
@@ -1036,7 +1113,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             <span id={`${formId}-type`} className="hp-issue-label">
               {t('hosted.issue.type')}
             </span>
-            <SegmentedControl labelledBy={`${formId}-type`} {...(issueFirst ? { layout: 'chips' as const } : {})} value={docType} options={allowedTypes.map((type) => whyOption(type))} onChange={pickType} />
+            <div className="hp-issue-chiprow" id={`${formId}-types`}>
+              <SegmentedControl labelledBy={`${formId}-type`} {...(issueFirst ? { layout: 'chips' as const } : {})} value={docType} options={shownTypes.map((type) => whyOption(type))} onChange={pickType} />
+              {/* MUT-2171: More types is a button outside the radiogroup; it turns into the chips behind it, where it was. */}
+              {!moreRevealed && offered.more.length > 0 && (
+                <button type="button" className="hp-more-types press" onClick={openMore} data-testid="issue-more-types">
+                  {t('hosted.deliveryNote.moreTypes')}
+                </button>
+              )}
+            </div>
             {docType === 'PAYMENT_REQUEST' && (
               <p className="hp-muted" data-testid="issue-payment-request-note">
                 {t('hosted.issue.paymentRequestNote')}
@@ -1061,6 +1146,32 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           )}
 
+          {isDelivery && (
+            <DeliveryNoteFields
+              idBase={formId}
+              address={noteAddress}
+              onAddress={setAddressTyped}
+              date={documentDate}
+              maxDate={today}
+              onDate={setDocumentDate}
+              exitTime={exitTime}
+              onExitTime={setExitTime}
+              lines={noteLines}
+              onLines={setNoteEdited}
+              pricesShown={pricesShown}
+              onPricesShown={(on) => {
+                setNoteEdited(noteLines);
+                setNotePrices(on);
+              }}
+              fromLast={prefill !== null}
+              units={[...new Set([t('hosted.deliveryNote.unitHead'), t('hosted.deliveryNote.unitKg'), ...noteLines.map((l) => l.unit.trim()).filter(Boolean)])]}
+              currency={currency}
+              total={preview.data?.gross ?? notesTotal(noteLines)}
+              tried={tried}
+              onClearEmpty={() => ({ ...EMPTY_NOTE_LINE })}
+            />
+          )}
+          {!isDelivery && (
           <section className="hp-issue-lines" aria-labelledby={`${formId}-lines`}>
             <div className="hp-issue-lines-head">
               <h3 id={`${formId}-lines`}>{t('hosted.issue.lines')}</h3>
@@ -1153,7 +1264,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               </Button>
             )}
           </section>
+          )}
 
+          {!isDelivery && (
           <div className="hp-issue-dates">
             <Input label={t('hosted.issue.date')} id={`${formId}-date`} type="date" value={documentDate} max={today} onChange={(e) => setDocumentDate(e.target.value)} />
             {hasDueDate && (
@@ -1180,6 +1293,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               />
             )}
           </div>
+          )}
 
           {lineShown && <TransferLine profile={profile} docType={docType} choice={transferChoice} onChoice={(next) => { setChoice(next); setTransferWriteFailed(false); }} showErrors={tried} disabled={issue.isPending} writeFailed={transferWriteFailed} />}
 
@@ -1271,6 +1385,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </section>
           )}
 
+          {!isDelivery && (
           <dl className="hp-issue-totals" data-testid="issue-totals" aria-live="polite">
             <div>
               <dt>{t('hosted.issue.net')}</dt>
@@ -1285,6 +1400,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <dd>{preview.data ? formatDecimal(preview.data.gross, currency, language) : '—'}</dd>
             </div>
           </dl>
+          )}
           {foreign && (
             <ShekelEquivalent
               fx={fx}
@@ -1315,6 +1431,37 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 }
 
 /** MUT-1975: a line differs from the one the conversion started with (the server decides "amended"; this only marks the line). */
+/**
+ * MUT-2171: the delivery note's number in the footer (`رقم 7`); before the first note ever, Change opens the First number
+ * field (the type's starting number, written when the note is issued).
+ */
+function NoteNumberMeta({ next, changeable, value, onChange, tried }: { next: number; changeable: boolean; value: string | null; onChange: (value: string | null) => void; tried: boolean }) {
+  const { t } = useLanguage();
+  const shown = value !== null && /^\d+$/.test(value) ? value : String(next);
+  return (
+    <div className="hp-note-number" data-testid="delivery-note-number">
+      <span dir="auto">{t('hosted.deliveryNote.numberMeta', { n: shown })}</span>
+      {changeable && value === null && (
+        <button type="button" className="hp-link-button" onClick={() => onChange(String(next))} data-testid="delivery-note-number-change">
+          {t('hosted.deliveryNote.change')}
+        </button>
+      )}
+      {changeable && value !== null && (
+        <Input
+          label={t('hosted.deliveryNote.firstNumber')}
+          id="hp-note-first-number"
+          value={value}
+          dir="ltr"
+          inputMode="numeric"
+          maxLength={9}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+          error={tried && !/^[1-9]\d*$/.test(value) ? t('hosted.issue.numberInvalid') : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
 function lineChanged(line: Line, from: Line | undefined): boolean {
   if (!from) return true;
   const same = (a: string, b: string) => a.trim() === b.trim();

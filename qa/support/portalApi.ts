@@ -78,7 +78,9 @@ export interface StubStatementLink {
 }
 
 export interface TypeSuggestionStub {
-  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'PAYMENT_REQUEST' | 'QUOTE';
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'PAYMENT_REQUEST' | 'QUOTE' | 'DELIVERY_NOTE';
+  /** MUT-2171: a DELIVERY_NOTE suggestion carries the client's last note's lines (the server's `prefill`). */
+  prefill?: { fromDocumentId: string; pricesShown: boolean; lines: { description: string; kind: 'GOODS' | 'SERVICE'; quantity: string; unit: string | null; unitPrice: string | null }[] } | null;
   source: 'PREFERENCE' | 'LAST_TO_CLIENT' | 'LAST_BY_BUSINESS' | 'PROFILE_PREFERENCE' | 'DEFAULT';
 }
 
@@ -589,6 +591,8 @@ export interface FakeApiSeed {
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-2141 (ISSUE_FIRST, pair with `extraFeatures: ['issue_first']`): GET /v1/issuing/type-suggestion answers `byCustomer[customerId]`, else `business`. Absent: the pack default. */
   typeSuggestion?: { business?: TypeSuggestionStub; byCustomer?: Record<string, TypeSuggestionStub> };
+  /** MUT-2171 (DELIVERY_NOTES, epic MUT-2133): the Document types switch of the delivery note: where the issue form offers it, and who set it. The rules, GET and PATCH /v1/issuing/settings answer it. Absent: the feature is off. */
+  documentTypes?: { offer: 'CHIP' | 'MORE' | 'HIDDEN'; source?: 'INFERRED' | 'PERSON' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -853,7 +857,9 @@ interface StubIssuedOwed {
 
 /** MUT-1585: one issued document a spec seeds on the Documents list. Money in decimals, dates as YYYY-MM-DD. */
 export interface StubIssuedSeed {
-  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST' | 'QUOTE';
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST' | 'QUOTE' | 'DELIVERY_NOTE';
+  /** MUT-2171: a delivery note's lines (quantity and unit, no prices), when the goods left, and whether it was cancelled. */
+  note?: { lines: Array<{ description: string; quantity: string; unit: string }>; exitTime?: string; cancelled?: boolean };
   /** MUT-1975: a quote's lines (prices before VAT); its gross is theirs plus 18%. */
   lines?: Array<{ description: string; unitPrice: string }>;
   /** MUT-1975: a quote's valid-until (default: its date + 30 days). */
@@ -1295,6 +1301,10 @@ export class FakeApi {
   private readonly verdicts: Record<string, Verdict | { refuse: 402 | 500 }>;
   /** MUT-333: set while the account is closing; then only Me, Keep my account and sign-out answer (403 ACCOUNT_CLOSING). */
   closure: { requestedAt: string; deleteAfter: string } | null;
+  /** MUT-2124 (ADR-638): the person's default profile (`PATCH /v1/me`), as /v1/me `user.defaultProfileId` reads it. */
+  defaultProfileId: string | null = null;
+  /** MUT-2125 (ADR-638): `user.personalHidden`, set by `PATCH /v1/me`; /v1/me still lists the hidden Personal. */
+  personalHidden = false;
   /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
   readonly booksCheck: BooksCheckStub | null;
   /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
@@ -1387,6 +1397,7 @@ export class FakeApi {
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly typeSuggestions: NonNullable<FakeApiSeed['typeSuggestion']>;
+  private docTypes: FakeApiSeed['documentTypes'];
   /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
   private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
   private readonly issuerBankDetails: string | null;
@@ -1421,6 +1432,7 @@ export class FakeApi {
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     this.typeSuggestions = seed.typeSuggestion ?? {};
+    this.docTypes = seed.documentTypes;
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -1645,7 +1657,9 @@ export class FakeApi {
     if (given) return json(given);
     const month = this.today.slice(0, 7);
     const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
-    return json(verdictBody(this.profiles.map((p) => ({ profileId: p.stub.id, name: p.stub.name })), { from: q('from') ?? `${month}-01`, to: q('to') ?? lastDay, asOf: this.today }));
+    // MUT-2125: like the server, a hidden Personal is not in the Glance.
+    const shown = this.profiles.filter((p) => !(this.personalHidden && p.stub.personalDefault));
+    return json(verdictBody(shown.map((p) => ({ profileId: p.stub.id, name: p.stub.name })), { from: q('from') ?? `${month}-01`, to: q('to') ?? lastDay, asOf: this.today }));
   }
 
   /** MUT-175: a profile's Reports answers normally again (after a `refuse`). */
@@ -1752,7 +1766,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, defaultProfileId: this.defaultProfileId, personalHidden: this.personalHidden, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-2083: present (true or false) only while BUSINESS_HOME is on
@@ -2289,6 +2303,17 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-2124: the default profile; a profile the person has, else 422 as the server answers.
+    // MUT-2125: personalHidden; hiding needs another owned profile (409 NO_OTHER_PROFILE) and clears a default on Personal.
+    if (resource === 'me' && method === 'PATCH' && !id) {
+      const { defaultProfileId, personalHidden } = (e.body ?? {}) as { defaultProfileId?: string | null; personalHidden?: boolean };
+      if (defaultProfileId && !this.profiles.some((p) => p.stub.id === defaultProfileId)) return json({ error: { code: 'VALIDATION_FAILED', message: 'Not one of your profiles', details: { reason: 'DEFAULT_NOT_FOUND' } } }, 422);
+      if (personalHidden === true && !this.profiles.some((p) => p.stub.owned && !p.stub.personalDefault && p.stub.type !== 'PERSONAL')) return json({ error: { code: 'CONFLICT', message: 'Personal is the only profile you own', details: { reason: 'NO_OTHER_PROFILE' } } }, 409);
+      if (defaultProfileId !== undefined) this.defaultProfileId = defaultProfileId;
+      if (personalHidden !== undefined) this.personalHidden = personalHidden;
+      if (this.personalHidden && this.profiles.some((p) => p.stub.id === this.defaultProfileId && p.stub.personalDefault)) this.defaultProfileId = null;
+      return json({ defaultProfileId: this.defaultProfileId, personalHidden: this.personalHidden });
+    }
     // MUT-2084: the bell's list and its read mark; 404 without a seed (BUSINESS_HOME off)
     if (resource === 'me' && id === 'notifications') {
       if (!this.notifications) return notFound();
@@ -3028,6 +3053,19 @@ export class FakeApi {
         if (d.noEmail) this.noEmailDocs.add(id);
         const settled = d.settlement ?? 'PAID';
         // MUT-1975: a seeded quote carries its own lines (before VAT), owes nothing and stands until its valid-until.
+        // MUT-2171: a seeded delivery note carries quantities and units, owes nothing and prints no money.
+        if (d.docType === 'DELIVERY_NOTE') {
+          const totals = this.composeDoc({ docType: 'DELIVERY_NOTE', pricesIncludeVat: false, lines: (d.note?.lines ?? [{ description: 'Goods', quantity: '1', unit: '' }]).map((l) => ({ description: l.description, kind: 'GOODS', quantity: l.quantity, unit: l.unit })) });
+          state.docs.push({
+            ...totals, style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
+            id, docType: 'DELIVERY_NOTE', number: d.number, documentDate: d.documentDate, issuedAt: `${d.documentDate}T10:00:00.000Z`, currency: 'ILS', language: 'en',
+            customerId: d.customerId ?? null, customer: { name: d.customerName, address: 'Wadi Rd 4' }, allocationNumber: null, allocationSource: null, receivableId: null, originalId: null, paymentDetails: null, coreVersion: '1.0.0',
+            exitTime: d.note?.exitTime ?? null,
+            deliveryNote: { pricesShown: false, status: d.note?.cancelled ? 'CANCELLED' : 'ISSUED', cancellation: d.note?.cancelled ? { number: 1, displayNumber: 'CX-0001', cancelledAt: `${d.documentDate}T12:00:00.000Z`, reason: null } : null },
+            delivery: { state: d.delivery ?? 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
+          });
+          return;
+        }
         if (d.docType === 'QUOTE') {
           const totals = this.composeDoc({ docType: 'QUOTE', pricesIncludeVat: false, lines: (d.lines ?? [{ description: 'Services', unitPrice: d.gross }]).map((l) => ({ description: l.description, kind: 'SERVICE', quantity: '1', unitPrice: l.unitPrice, discount: '' })) });
           state.docs.push({
@@ -3128,7 +3166,7 @@ export class FakeApi {
         if (seed) seed.held = false;
         return { status: 204, body: '' };
       }
-      if (id === 'rules' && method === 'GET') return this.foreign || this.quotesOn() ? json(this.foreignRules()) : notFound();
+      if (id === 'rules' && method === 'GET') return this.foreign || this.quotesOn() || this.docTypes ? json(this.foreignRules()) : notFound();
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
@@ -3143,6 +3181,12 @@ export class FakeApi {
         return { status: 200, contentType: 'application/zip', headers: { 'Content-Disposition': `attachment; filename="${filename}"`, 'X-Uniform-File-Documents': String(docs.length), 'X-Uniform-File-Records': String(records) }, body: 'PK qa' };
       }
       if (id === 'tax-authority') return this.taxAuthorityAnswer(e, profileId!, sub);
+      // MUT-2171: the owner's Document types switch; true or false is the person's, null returns it to the reading.
+      if (id === 'settings' && method === 'PATCH' && this.docTypes) {
+        const asked = ((body.documentTypes ?? {}) as Record<string, boolean | null>).DELIVERY_NOTE;
+        this.docTypes = asked === null || asked === undefined ? { offer: 'MORE', source: 'INFERRED' } : { offer: asked ? 'CHIP' : 'HIDDEN', source: 'PERSON' };
+        return json({ counters: [], documentTypeSettings: this.documentTypeSettings() });
+      }
       if (id === 'settings' && method === 'GET') {
         return json({ counters: ISSUED_DOC_TYPES.map((docType) => ({ docType, start: state.starts[docType] ?? 1, next: state.starts[docType] ?? 1, hasDocuments: false })) });
       }
@@ -3262,9 +3306,9 @@ export class FakeApi {
     };
     const withFacts = (raw: Record<string, Json>): Record<string, Json> => {
       const d = { ...stateOf(raw), ...raw };
-      const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : d.docType === 'QUOTE' ? `QT-${String(d.number).padStart(4, '0')}` : String(d.number);
+      const displayNumber = d.docType === 'DELIVERY_NOTE' ? `200-${String(d.number).padStart(4, '0')}` : d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : d.docType === 'QUOTE' ? `QT-${String(d.number).padStart(4, '0')}` : String(d.number);
       // MUT-1975: a quote owes nothing and carries its facts; a converted document names its quote.
-      const quoteFacts = d.docType === 'QUOTE' ? { settlement: null, settled: null, outstanding: null, dueDate: null, overdue: false, quote: this.quoteFactsOf(state, d) } : { quote: null };
+      const quoteFacts = d.docType === 'DELIVERY_NOTE' ? { settlement: null, settled: null, outstanding: null, dueDate: null, overdue: false, quote: null } : d.docType === 'QUOTE' ? { settlement: null, settled: null, outstanding: null, dueDate: null, overdue: false, quote: this.quoteFactsOf(state, d) } : { quote: null };
       const from = d.fromQuote as Record<string, Json> | undefined;
       const fromQuote = { fromQuote: from ? { id: from.id, number: from.number, displayNumber: from.displayNumber, mode: from.mode, percent: from.percent, covers: from.covers, outcome: from.outcome, note: from.note } : null };
       const validUntil = { validUntil: (d.validUntil as string | undefined) ?? null };
@@ -3314,11 +3358,13 @@ export class FakeApi {
       if (!d) return notFound();
       // MUT-1975 (N5): an open or partly converted quote is cancelled the same way; a converted one has nothing left.
       if (d.docType === 'QUOTE' && (this.quoteFactsOf(state, d) as { status: string }).status === 'CONVERTED') return json({ error: { code: 'CONFLICT', message: 'converted', details: { reason: 'QUOTE_CONVERTED' } } }, 409);
-      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
+      if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE' && d.docType !== 'DELIVERY_NOTE') return json({ error: { code: 'VALIDATION_FAILED', message: 'not a request', details: { reason: 'NOT_A_PAYMENT_REQUEST' } } }, 422);
       if (d.cancellation) return json({ error: { code: 'CONFLICT', message: 'cancelled', details: { reason: 'ALREADY_CANCELLED' } } }, 409);
       if (d.docType === 'PAYMENT_REQUEST' && (withFacts(d).paymentRequest as { linked: unknown[] }).linked.length > 0) return json({ error: { code: 'CONFLICT', message: 'has documents', details: { reason: 'PAYMENT_REQUEST_HAS_DOCUMENTS' } } }, 409);
       const number = state.docs.filter((x) => x.cancellation).length + 1;
       d.cancellation = { number, displayNumber: `CX-${String(number).padStart(4, '0')}`, cancelledAt: '2026-11-22T11:00:00.000Z', reason: ((e.body as Record<string, Json> | null)?.reason as string | null) ?? null };
+      // MUT-2171: a cancelled delivery note says so in its own facts (its number stays used).
+      if (d.docType === 'DELIVERY_NOTE') d.deliveryNote = { ...(d.deliveryNote as Record<string, Json>), status: 'CANCELLED', cancellation: d.cancellation as Json };
       return json(withFacts(d));
     }
     if (method === 'GET' && id && sub === 'convert-start') {
@@ -3441,7 +3487,7 @@ export class FakeApi {
       }
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
-      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
+      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0', ...(docType === 'QUOTE' ? { validUntil: (body.validUntil as string | undefined) ?? addDaysIso(String(body.documentDate), 30) } : {}), ...(docType === 'DELIVERY_NOTE' ? { exitTime: (body.exitTime as string | undefined) ?? null, deliveryNote: { pricesShown: ((body.lines ?? []) as Record<string, string>[]).some((l) => l.unitPrice !== undefined), status: 'ISSUED', cancellation: null } } : {}), ...(conversion ? { fromQuote: conversion } : {}) };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
     }
@@ -3742,6 +3788,16 @@ export class FakeApi {
     return this.extraFeatures.includes('quotes');
   }
 
+  /** MUT-2171: the delivery note's switch as the rules and the settings carry it (absent while the feature is off). */
+  /** MUT-2171: the types a business type issues: the quote while quotes are on, the delivery note unless its switch hides it. */
+  private issuesOf(base: string[]): string[] {
+    return [...base, ...(this.quotesOn() ? ['QUOTE'] : []), ...(this.docTypes && this.docTypes.offer !== 'HIDDEN' ? ['DELIVERY_NOTE'] : [])];
+  }
+
+  private documentTypeSettings() {
+    return this.docTypes ? [{ type: 'DELIVERY_NOTE', enabled: this.docTypes.offer !== 'HIDDEN', source: this.docTypes.source ?? 'INFERRED', offer: this.docTypes.offer }] : undefined;
+  }
+
   /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on (MUT-1975: or quotes are). */
   private foreignRules() {
     const foreign = Object.keys(this.foreign?.rates ?? {});
@@ -3754,15 +3810,16 @@ export class FakeApi {
         languages: { available: ['he', 'ar', 'en'], default: 'he' },
         taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
         vat: { perLineExemption: true },
-        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', ...(this.quotesOn() ? ['QUOTE'] : [])].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', hasValidUntil: type === 'QUOTE', needsCustomer: type !== 'RECEIPT' })),
+        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', ...(this.quotesOn() ? ['QUOTE'] : []), ...(this.docTypes && this.docTypes.offer !== 'HIDDEN' ? ['DELIVERY_NOTE'] : [])].map((type) => ({ type, vatBearing: type !== 'RECEIPT' && type !== 'DELIVERY_NOTE', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', hasValidUntil: type === 'QUOTE', needsCustomer: type !== 'RECEIPT', pricesOptional: type === 'DELIVERY_NOTE', hasUnit: type === 'DELIVERY_NOTE', hasExitTime: type === 'DELIVERY_NOTE' })),
         // MUT-1975 (ADR-627): while quotes are on, each business type issues them and converts them into its quoteTargets (the server's il/dealers.ts).
-        dealerTypes: this.quotesOn()
+        dealerTypes: this.quotesOn() || this.docTypes
           ? [
-              ...(['LICENSED', 'COMPANY', 'NONPROFIT'] as const).map((value) => ({ value, labelKey: `IL.${value}`, issues: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: false, defaultType: 'TAX_INVOICE', entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] }, quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] })),
-              { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
+              ...(['LICENSED', 'COMPANY', 'NONPROFIT'] as const).map((value) => ({ value, labelKey: `IL.${value}`, issues: this.issuesOf(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'PAYMENT_REQUEST']), exemptFromVat: false, defaultType: 'TAX_INVOICE', entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] }, quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] })),
+              { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: this.issuesOf(['RECEIPT', 'PAYMENT_REQUEST']), exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
             ]
           : [],
         clearance: null,
+        ...(this.docTypes ? { documentTypeSettings: this.documentTypeSettings() } : {}),
         vatTreatments: [
           { value: 'STANDARD', legendKey: null },
           { value: 'ZERO_RATED_EXPORT', legendKey: 'IL.ZERO_RATED_EXPORT' },
@@ -3798,10 +3855,10 @@ export class FakeApi {
   /** The server's preview math for the QA: lines at 18% VAT, prices before VAT unless the document says they include it. */
   private composeDoc(body: Record<string, Json>) {
     // MUT-1868: a client abroad is 0% export unless the document says VAT.
-    const exempt = body.docType === 'RECEIPT' || this.treatmentOf(body) === 'ZERO_RATED_EXPORT';
+    const exempt = body.docType === 'RECEIPT' || body.docType === 'DELIVERY_NOTE' || this.treatmentOf(body) === 'ZERO_RATED_EXPORT';
     const lines = ((body.lines ?? []) as Record<string, string>[]).map((l, index) => {
-      const net = Math.round(Number(l.quantity) * toMinor(l.unitPrice)) - (l.discount ? toMinor(l.discount) : 0);
-      return { index, description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount ?? '0.00', net: toDecimal(net), pricesIncludeVat: !!body.pricesIncludeVat, vatRateBasisPoints: exempt ? 0 : 1800, vat: '0.00' };
+      const net = Math.round(Number(l.quantity) * toMinor(l.unitPrice ?? '0')) - (l.discount ? toMinor(l.discount) : 0);
+      return { index, description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice ?? '0.00', unit: l.unit ?? null, discount: l.discount ?? '0.00', net: toDecimal(net), pricesIncludeVat: !!body.pricesIncludeVat, vatRateBasisPoints: exempt ? 0 : 1800, vat: '0.00' };
     });
     const sum = lines.reduce((acc, l) => acc + toMinor(l.net), 0);
     const net = body.pricesIncludeVat && !exempt ? Math.round(sum / 1.18) : sum;

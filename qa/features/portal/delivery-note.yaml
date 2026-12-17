@@ -1,0 +1,87 @@
+app: portal
+area: delivery-note
+title: The delivery note and the Document types switch (MUT-2171, epic MUT-2133)
+tier: secondary
+# MUT-2171 (epic MUT-2133, Basel's pick C, DELIVERY_NOTES): the delivery note as a chip, behind More types or gone by the server's
+# `offer`, the owner's Document types switch in Profile settings > Invoicing, the note's own body with the customer's last
+# note's lines, its document page, and its place in the lists. Not run yet: written with the build (sprint 2026-12-17); QA runs it
+# before the release.
+paths:
+  - src/hosted/components/issuing/DeliveryNoteFields.tsx
+  - src/hosted/components/IssueDocumentDrawer.tsx
+  - src/hosted/components/IssuedDocumentChips.tsx
+  - src/hosted/data/deliveryNote.ts
+  - src/hosted/data/documentTypes.ts
+  - src/hosted/pages/invoicing/DocumentTypesSection.tsx
+  - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+  - src/hosted/pages/views/issued/DeliveryNoteBlock.tsx
+  - src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx
+  - src/hosted/pages/views/issuedActions.ts
+  - src/hosted/pages/views/issuedStatus.ts
+  - src/hosted/pages/views/docTypeIcons.tsx
+  - src/hosted/components/DirectionalIcons.tsx
+features:
+  - id: switch-owner
+    title: The owner turns the Delivery notes switch off, and the issue drawer follows
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open Profile settings, Invoicing, on a business whose delivery notes are on
+      - Turn Delivery notes off
+      - Open Income and choose Issue document
+    expect:
+      - The group Document types holds one switch, Delivery notes, with no explainer line
+      - The switch shows off at once and stays off
+      - The drawer has no Delivery note chip and no More types
+  - id: offer-chip-more-hidden
+    title: The server's offer decides the chip, More types or nothing
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open Issue document on a business whose offer is behind More types
+      - Choose More types
+    expect:
+      - Before: the type chips end with a More types button outside the chip group
+      - After: More types is replaced by the Delivery note chip in its place, not selected, with focus on it
+  - id: issue-note
+    title: A delivery note is issued from its own body, with no VAT and no payment
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open Issue document and choose a client
+      - Choose Delivery note
+      - Write Awassi sheep, quantity 12, unit head, and choose Issue delivery note
+    expect:
+      - The body shows Address, Date, Exit time and Description, Quantity and Unit; no payment, due date or VAT
+      - The document page opens as Delivery note 200-0001 with its date and exit time and the Quantities fact 12 head
+  - id: prefill-last-note
+    title: A client's last delivery note starts the next one
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open Issue document and choose a client whose last document was a delivery note
+    expect:
+      - The Delivery note chip is chosen with the suggested mark
+      - The lines are the last note's lines and the Lines heading carries the suggested mark
+  - id: note-page-actions
+    title: A delivery note's page, its actions and its cancellation
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open a delivery note
+      - Open Actions and choose Cancel delivery note, then confirm
+    expect:
+      - The page shows the date and exit time, the customer's address and the quantities, never money
+      - Actions hold Send, Download, Issue a similar document and Cancel delivery note
+      - After the cancellation the page reads Cancelled
+  - id: lists-and-month
+    title: Delivery notes in the documents list and on the client's page
+    tier: secondary
+    tickets: [MUT-2171]
+    steps:
+      - Open the documents list of a business that issued delivery notes
+      - Choose the Delivery notes chip
+      - Open the client's page
+    expect:
+      - Note rows show their quantities where an amount would be
+      - The client's page opens with the line This month with the number of notes and their quantities per unit

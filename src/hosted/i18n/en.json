@@ -61,6 +61,12 @@
       "signIn": "Sign in",
       "dismiss": "Dismiss"
     },
+    "personalVisibility": {
+      "hide": "Hide Personal",
+      "show": "Show Personal",
+      "hidden": "Personal hidden",
+      "undo": "Undo"
+    },
     "profilePage": {
       "sections": {
         "details": "Details",
@@ -196,6 +202,9 @@
     "settings": {
       "title": "Settings",
       "language": "Language",
+      "landing": {
+        "title": "Logging starts in"
+      },
       "group": {
         "security": "Sign-in & security",
         "plan": "Plan",
@@ -4876,7 +4885,8 @@
         "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
-        "PAYMENT_REQUEST": "Transaction invoice"
+        "PAYMENT_REQUEST": "Transaction invoice",
+        "DELIVERY_NOTE": "Delivery note"
       },
       "taxAuthority": {
         "status": "When needed",
@@ -4916,6 +4926,41 @@
         "info": "MTB3A hides invoice issuing; you record here what your other program issues.",
         "infoLabel": "What does this mean?"
       }
+    },
+    "documentTypes": {
+      "section": "Document types",
+      "DELIVERY_NOTE": "Delivery notes",
+      "failed": "Couldn’t save. Try again."
+    },
+    "deliveryNote": {
+      "moreTypes": "More types",
+      "address": "Address",
+      "date": "Date",
+      "exitTime": "Exit time",
+      "quantity": "Quantity",
+      "quantityInvalid": "Enter a quantity above zero.",
+      "timeInvalid": "Enter a time as HH:mm.",
+      "unit": "Unit",
+      "unitDefault": "unit",
+      "unitHead": "head",
+      "unitKg": "kg",
+      "addPrices": "Add prices",
+      "removePrices": "Remove prices",
+      "total": "Total",
+      "fromLast": "From the last delivery note",
+      "linesFromLast": "Lines, from the last delivery note",
+      "numberMeta": "No. {n}",
+      "firstNumber": "First number",
+      "change": "Change",
+      "quantities": "Quantities",
+      "cancel": "Cancel delivery note",
+      "refused": "The delivery note wasn’t issued. Nothing changed.",
+      "monthLine": "This month: {notes} · {quantities}",
+      "notesCount": {
+        "one": "{count} note",
+        "other": "{count} notes"
+      },
+      "typePlural": "Delivery notes"
     },
     "issueFirst": {
       "issueDocument": "Issue document",
@@ -5093,7 +5138,8 @@
         "RECEIPT": "Receipt",
         "CREDIT_NOTE": "Credit note",
         "PAYMENT_REQUEST": "Transaction invoice",
-        "QUOTE": "Quote"
+        "QUOTE": "Quote",
+        "DELIVERY_NOTE": "Delivery note"
       },
       "client": "Client",
       "clientPlaceholder": "Search by name or number",
@@ -5180,6 +5226,11 @@
         "DATE_BEFORE_CREDIT_NOTE": "A refund can't be dated before its credit note.",
         "ORIGINAL_CHANGED": "A payment on this document changed while you were issuing. Try again.",
         "EXCEEDS_OUTSTANDING": "The receipt is more than the tax invoice still owes.",
+        "RECEIPT_ALREADY_DOCUMENTED": "A tax invoice already covers this receipt.",
+        "RECEIPT_PAYS_INVOICE": "This receipt pays an invoice. That invoice is its tax document.",
+        "RECEIPT_REVERSED": "The payment on this receipt was reversed.",
+        "AMOUNT_MISMATCH": "The amount must be the receipt's amount, or what is left on the transaction invoice.",
+        "REQUEST_SETTLED": "A tax invoice already closed this transaction invoice. Issue the receipt against the tax invoice.",
         "MATTER_REQUIRED": "Choose the matter.",
         "PROJECT_CUSTOMER_MISMATCH": "The matter belongs to another client.",
         "ISSUING_SETUP_INCOMPLETE": "Finish the invoicing setup before issuing.",
@@ -5470,6 +5521,7 @@
       "needs": { "title": "Needs you" },
       "issue": { "why": "A quote, invoice or receipt for a customer" },
       "recent": { "documents": "Recent documents", "customers": "Recent customers", "fromSupplier": "From a supplier" },
+      "month": { "title": "This month", "private": "Hidden so people near you don't see it" },
       "failed": "Couldn't load",
       "retry": "Try again",
       "toReview": {

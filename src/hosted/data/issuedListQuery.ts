@@ -8,7 +8,8 @@ export function listQueryOf(search: DocumentsListSearch, canSend: boolean, custo
     ...base,
     ...(search.month ? monthBounds(search.month) : {}),
     // MUT-1975: the Quotes chip is the type QUOTE (and a quote state); the payment chips never apply to a quote.
-    ...(search.quotes ? { docType: 'QUOTE' as const, ...(search.quoteState ? { quoteState: search.quoteState } : {}) } : search.state && (DOC_STATES as readonly string[]).includes(search.state) ? { state: search.state as (typeof DOC_STATES)[number] } : {}),
+    // MUT-2171: the Delivery notes chip is the type DELIVERY_NOTE; the payment chips never apply to a note either.
+    ...(search.notes ? { docType: 'DELIVERY_NOTE' as const } : search.quotes ? { docType: 'QUOTE' as const, ...(search.quoteState ? { quoteState: search.quoteState } : {}) } : search.state && (DOC_STATES as readonly string[]).includes(search.state) ? { state: search.state as (typeof DOC_STATES)[number] } : {}),
     ...(canSend && search.notSent ? { notSent: 'true' as const } : {}),
     ...(search.q ? { q: search.q } : {}),
     ...(search.sort ? { sort: search.sort } : {}),
@@ -34,5 +35,5 @@ export function menuMonths(months: readonly { month: string }[] | undefined, cho
 
 /** MUT-1975: the chips' counts: the list's filters without any chip (payment or Quotes), so every chip keeps its number. */
 export function countQueryOf(search: DocumentsListSearch, canSend: boolean, customerId: string | undefined, base: IssuedDocumentsQuery = {}): Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'> {
-  return countFiltersOf(listQueryOf({ ...search, quotes: undefined, quoteState: undefined }, canSend, customerId, base));
+  return countFiltersOf(listQueryOf({ ...search, quotes: undefined, quoteState: undefined, notes: undefined }, canSend, customerId, base));
 }

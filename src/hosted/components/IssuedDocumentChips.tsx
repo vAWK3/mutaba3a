@@ -26,9 +26,15 @@ export interface QuotesChip {
   onState: (next: QuoteState | undefined) => void;
 }
 
-export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disabled, onState, onNotSent, quotes }: { counts: IssuedCounts | undefined; state: DocState | undefined; notSent: boolean; showNotSent: boolean; disabled?: boolean; onState: (next: DocState | undefined) => void; onNotSent: (next: boolean) => void; quotes?: QuotesChip | undefined }) {
+/** MUT-2171: the Delivery notes chip; passed only once the business has issued a note (also when the switch is now off: old notes stay findable). */
+export interface NotesChip {
+  on: boolean;
+  onToggle: (on: boolean) => void;
+}
+
+export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disabled, onState, onNotSent, quotes, notes }: { counts: IssuedCounts | undefined; state: DocState | undefined; notSent: boolean; showNotSent: boolean; disabled?: boolean; onState: (next: DocState | undefined) => void; onNotSent: (next: boolean) => void; quotes?: QuotesChip | undefined; notes?: NotesChip | undefined }) {
   const { t } = useLanguage();
-  const current = quotes?.on ? 'quotes' : (state ?? 'all');
+  const current = notes?.on ? 'notes' : quotes?.on ? 'quotes' : (state ?? 'all');
   const quoteTotal = quotes?.counts ? QUOTE_STATES.reduce((sum, key) => sum + quotes.counts![key], 0) : null;
   return (
     <div className="hp-doc-chips" role="group" aria-label={t('hosted.issue.list.chip.group')} data-testid="issued-chips">
@@ -42,6 +48,11 @@ export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disab
         <button type="button" className="hp-doc-chip" aria-pressed={current === 'quotes'} disabled={disabled} onClick={() => quotes.onToggle(!quotes.on)} data-testid="issued-chip-quotes">
           {t('hosted.issue.list.chip.quotes')}
           {quoteTotal !== null && <bdi className="hp-doc-chip-count"> {quoteTotal}</bdi>}
+        </button>
+      )}
+      {notes && (
+        <button type="button" className="hp-doc-chip" aria-pressed={current === 'notes'} disabled={disabled} onClick={() => notes.onToggle(!notes.on)} data-testid="issued-chip-notes">
+          {t('hosted.deliveryNote.typePlural')}
         </button>
       )}
       {quotes?.on && (

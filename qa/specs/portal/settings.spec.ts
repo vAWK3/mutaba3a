@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, office, signedOutServer } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 
 /** MUT-1577 (ADR-49x): Settings. Written for QA to record; none of it has been run yet. */
@@ -94,5 +94,25 @@ test('At 375 px the list is the page and a group opens with a back link', { tag:
     await expect(list(page)).toBeHidden();
     await page.locator('.hp-settings-back').click();
     await expect(list(page)).toBeVisible();
+  });
+});
+
+/** MUT-2124 (ADR-638): written for QA to record; it has never been run (sprint 2026-12-17, no QA). */
+test('Logging starts in makes / open the chosen profile', { tag: '@portal.settings.settings-logging-starts-in' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const server = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Atelier Noor')] });
+  await server.open(page, `/p/${OFFICE_A}/settings/ways`);
+  const group = page.getByRole('radiogroup', { name: 'Logging starts in' });
+  await step('Open Settings, Ways to log, with two businesses', async () => {
+    await expect(group.getByRole('radio')).toHaveCount(2);
+  });
+  await step('Choose the second business under Logging starts in', async () => {
+    await group.getByRole('radio', { name: 'Atelier Noor' }).click();
+    await expect(group.getByRole('radio', { name: 'Atelier Noor' })).toBeChecked();
+  });
+  await step("Forget the browser's last profile and open /", async () => {
+    await page.evaluate(() => localStorage.removeItem('mutaba3a-portal-last-profile'));
+    await page.goto('/');
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}`));
   });
 });

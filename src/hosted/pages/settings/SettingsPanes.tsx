@@ -8,6 +8,7 @@ import { api, type HostedProfile, type Schemas } from '../../api/client';
 import { AppDownloadRows } from '../../components/AppDownloadRows';
 import { ConnectClaudeRowSub } from '../../components/ConnectClaudeDrawer';
 import { Wordmark } from '../../components/Brand';
+import { LoggingStartsInRows } from '../../components/LoggingStartsInRows';
 import { MalafatRows } from '../../components/MalafatPortal';
 import { ReceiptAiSwitchRow } from '../../components/ReceiptAiSwitchRow';
 import { UsageSwitchRow } from '../../components/UsageSwitchRow';
@@ -87,7 +88,7 @@ export function PrivacyPane() {
   );
 }
 
-/** Ways to log: receipts by email, Malafat, the phone apps. */
+/** Ways to log: where logging starts (MUT-2124), receipts by email, Malafat, the phone apps. */
 export function WaysPane({ profile }: { profile: HostedProfile | null }) {
   const t = useT();
   const drawers = useAccountDrawers();
@@ -95,6 +96,7 @@ export function WaysPane({ profile }: { profile: HostedProfile | null }) {
   const emailIn = useReceiptEmail(undefined, true);
   return (
     <>
+      <LoggingStartsInRows />
       {emailIn.data && (
         <RowGroup>
           <RowButton

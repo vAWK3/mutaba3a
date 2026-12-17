@@ -1,5 +1,5 @@
 import { CreditNoteIcon, IssuedReceiptIcon, TaxInvoiceIcon, TaxInvoiceReceiptIcon } from '../../../components/icons/generated';
-import { QuoteGlyph, TransactionInvoiceGlyph } from '../../components/DirectionalIcons';
+import { DeliveryNoteGlyph, QuoteGlyph, TransactionInvoiceGlyph } from '../../components/DirectionalIcons';
 import { useDirection } from '../../../lib/i18n/core';
 import { useTheme } from '../../../lib/theme';
 import type { IssuedDocType } from '../../api/client';
@@ -24,6 +24,9 @@ export function DocTypeIcon({ type }: { type: IssuedDocType }) {
       return <TransactionInvoiceGlyph className="hp-doc-icon" />;
     case 'QUOTE':
       return <QuoteGlyph className="hp-doc-icon" />;
+    // MUT-2171 (Claude Design, MUT-2133): the delivery note's own icon.
+    case 'DELIVERY_NOTE':
+      return <DeliveryNoteGlyph className="hp-doc-icon" />;
   }
 }
 

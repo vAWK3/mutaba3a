@@ -28,6 +28,7 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
   { id: 'usage', group: 'privacy' },
   { id: 'receiptAi', group: 'privacy' },
   { id: 'yourData', group: 'privacy', local: true },
+  { id: 'loggingStartsIn', group: 'ways' },
   { id: 'receiptsByEmail', group: 'ways' },
   { id: 'malafat', group: 'ways' },
   { id: 'phoneApps', group: 'ways' },

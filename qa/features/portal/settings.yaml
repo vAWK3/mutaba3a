@@ -10,6 +10,8 @@ paths:
   - src/hosted/components/InfoToggleHint.tsx
   - src/hosted/components/UsageSwitchRow.tsx
   - src/hosted/components/ReceiptAiSwitchRow.tsx
+  - src/hosted/components/LoggingStartsInRows.tsx
+  - src/hosted/session/landingProfile.ts
   - src/hosted/components/PhoneRemindersGroup.tsx
   - src/hosted/analytics/settingsAnalytics.ts
 features:
@@ -77,3 +79,14 @@ features:
       - Open Settings at 375 px and press Notifications, then the back link
     expect:
       - The group opens alone with a link named Settings, and the back link returns to the list
+  - id: settings-logging-starts-in
+    title: Choosing Logging starts in under Ways to log makes / open that profile with nothing remembered in the browser
+    tier: secondary
+    tickets: [MUT-2124]
+    steps:
+      - Open Settings, Ways to log, with two businesses
+      - Choose the second business under Logging starts in
+      - Forget the browser's last profile and open /
+    expect:
+      - The list names both profiles and the pick is checked once saved
+      - / opens the second business, not the first
