@@ -4,6 +4,7 @@ import * as pkijs from 'pkijs';
 import { der, toArrayBuffer } from './cms.js';
 import { fetchBinary, type BinaryGet, type BinaryPost, type BinaryReply } from './http.js';
 import { withOneRetry } from './retry.js';
+import { BUNDLED_TRUST_ANCHORS } from './trust-anchors.js';
 
 /**
  * MUT-855 (PAdES B-LT, design D4-D6): the revocation status of every certificate a signature leans on (the signer's
@@ -290,6 +291,8 @@ export interface RevocationSourceOptions {
   http: RevocationHttp;
   now?: () => Date;
   pause?: (ms: number) => Promise<void>;
+  /** Self-signed roots tried as an issuer after the chain, before caIssuers URLs (MUT-2101). Defaults to the bundled set. */
+  anchors?: readonly Uint8Array[];
 }
 
 /** D4-D6: OCSP first, CRL fallback, one retry per fetch, verified answers cached per certificate for up to an hour. */
@@ -297,9 +300,10 @@ export function revocationSource(options: RevocationSourceOptions): RevocationSo
   const now = options.now ?? (() => new Date());
   const cache = new Map<string, Cached>();
   const retry = <T>(attempt: () => Promise<T>) => withOneRetry(attempt, options.pause);
+  const anchors = (options.anchors ?? BUNDLED_TRUST_ANCHORS).map(certOf);
 
   async function issuerOf(cert: Cert, pool: Cert[]): Promise<Cert | null> {
-    const known = pool.find((p) => p !== cert && issued(p, cert));
+    const known = pool.find((p) => p !== cert && issued(p, cert)) ?? anchors.find((a) => issued(a, cert));
     if (known) return known;
     for (const url of caIssuersUrlsOf(cert.pki)) {
       try {
