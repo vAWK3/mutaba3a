@@ -5417,8 +5417,13 @@
       "waiting": {
         "title": "Waiting for you"
       },
-      "seeAll": "See all",
+      "seeAll": "Show all",
       "showAll": "Show all",
+      "needs": { "title": "Needs you" },
+      "issue": { "why": "A quote, invoice or receipt for a customer" },
+      "recent": { "documents": "Recent documents", "customers": "Recent customers", "fromSupplier": "From a supplier" },
+      "failed": "Couldn't load",
+      "retry": "Try again",
       "toReview": {
         "title": "To review",
         "seeAll": "See all documents to review",
@@ -5428,11 +5433,11 @@
         }
       },
       "overdue": {
-        "title": "Clients overdue",
-        "seeAll": "See all clients overdue",
+        "title": "Customers overdue",
+        "seeAll": "Show all customers overdue",
         "count": {
-          "one": "{count} client overdue",
-          "other": "{count} clients overdue"
+          "one": "{count} customer overdue",
+          "other": "{count} customers overdue"
         },
         "daysLate": {
           "one": "{count} day late",

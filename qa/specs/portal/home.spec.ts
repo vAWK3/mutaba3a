@@ -44,7 +44,7 @@ function world(seed: Partial<FakeApiSeed> = {}) {
 
 const addLane = (page: Page) => page.getByRole('region', { name: 'Add' });
 const toReview = (page: Page) => page.getByRole('region', { name: 'To review' });
-const overdue = (page: Page) => page.getByRole('region', { name: 'Clients overdue' });
+const overdue = (page: Page) => page.getByRole('region', { name: 'Customers overdue' });
 
 test('signed in, the portal opens on home: an Add lane beside what is waiting, and no totals', { tag: '@portal.home.waiting' }, async ({ page, step }) => {
   const api = world();
@@ -97,11 +97,11 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   });
 
-  await step('Open the most late client, then come back and choose See all under Clients overdue', async () => {
+  await step('Open the most late client, then come back and choose Show all under Customers overdue', async () => {
     await overdue(page).getByRole('link', { name: 'Client 2' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/clients/${C2}`));
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
-    await overdue(page).getByRole('link', { name: 'See all clients overdue' }).click();
+    await overdue(page).getByRole('link', { name: 'Show all customers overdue' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
@@ -441,5 +441,80 @@ test('Home\'s To review is four groups by what the row is, each with its newest 
     await page.getByRole('region', { name: 'Statements to review' }).getByRole('link', { name: 'Isracard 4821' }).click();
     await expect(page).toHaveURL(/view=statements/);
     await expect(page.getByRole('tab', { name: /Statements to review/, selected: true })).toBeVisible();
+  });
+});
+
+// MUT-2145 (epic MUT-2131, layout A): the business Home. Written, not yet run (sprint 2026-12-17; one QA pass runs before the release).
+const BUSINESS_WORLD = {
+  profiles: [office(OFFICE_A, 'Nour Studio')],
+  invoicing: 'ready' as const,
+  clients: 2,
+  clientNames: ['Northwind Labs', 'Orchard Co'],
+  extraFeatures: ['issue_first'],
+};
+const DOC = 'd0000001-0000-4000-8000-000000000000';
+
+test('A business owner issues from Home, sees what needs them, and opens a recent document or customer', { tag: '@portal.home.business' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    ...BUSINESS_WORLD,
+    home: {
+      documents: [{ id: DOC, kind: 'TAX_INVOICE', number: 'INV-1', customerName: 'Northwind Labs', issuedOn: '2026-12-10' }],
+      received: [{ id: 'e0000001-0000-4000-8000-000000000000', kind: 'BILL', party: 'Feed Supply', receivedOn: '2026-12-09' }],
+      customers: [{ id: C1, name: 'Northwind Labs', lastActivityOn: '2026-12-10' }],
+    },
+  });
+
+  await step('Open Home on a business that issues here', async () => {
+    await api.open(page, HOME);
+    await expect(page.getByRole('button', { name: 'Issue document' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Record without document' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add income' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+  });
+
+  await step('Read Recent documents and Recent customers', async () => {
+    const documents = page.getByRole('region', { name: 'Recent documents' });
+    await expect(documents.getByRole('link')).toHaveCount(2);
+    await expect(documents).toContainText('From a supplier');
+    await expect(page.getByRole('region', { name: 'Recent customers' }).getByRole('link', { name: /Northwind Labs/ })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText('₪');
+  });
+
+  await step('Open the issued document, then come back with Home and open the customer', async () => {
+    await page.getByRole('region', { name: 'Recent documents' }).getByRole('link', { name: /Northwind Labs/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/documents/issued/${DOC}`));
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByRole('region', { name: 'Recent customers' }).getByRole('link', { name: /Northwind Labs/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/clients/${C1}`));
+  });
+
+  await step('Choose Issue document', async () => {
+    await page.goto(HOME);
+    await page.getByRole('button', { name: 'Issue document' }).click();
+    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
+  });
+});
+
+test('A new business sees the actions and Needs you, with no empty box', { tag: '@portal.home.business-new' }, async ({ page, step }) => {
+  const api = new FakeApi({ ...BUSINESS_WORLD, home: {} });
+  await step('Open Home on a business with nothing yet', async () => {
+    await api.open(page, HOME);
+    await expect(page.getByRole('button', { name: 'Issue document' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Needs you' }).getByText('Nothing needs you right now.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Recent documents' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Recent customers' })).toHaveCount(0);
+  });
+});
+
+test('A section that fails is one row with Try again, and the rest of Home stays', { tag: '@portal.home.section-error' }, async ({ page, step }) => {
+  const api = new FakeApi({ ...BUSINESS_WORLD, home: { errorIn: ['documents'], customers: [{ id: C1, name: 'Northwind Labs', lastActivityOn: '2026-12-10' }] } });
+  await step('Open Home when the documents read fails', async () => {
+    await api.open(page, HOME);
+    const documents = page.getByRole('region', { name: 'Recent documents' });
+    await expect(documents.getByText("Couldn't load")).toBeVisible();
+    await expect(documents.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Recent customers' }).getByRole('link', { name: /Northwind Labs/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Issue document' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
   });
 });
