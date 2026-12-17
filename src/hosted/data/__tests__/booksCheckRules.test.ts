@@ -140,7 +140,7 @@ describe('what the page is', () => {
   const exactOne = () => finding({ rule: 'R1', action: 'DELETE_COPY' }, 99);
 
   it('counts per kind for a free plan', () => {
-    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, detail: 6 });
+    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, detail: 6 });
   });
 
   it('the banner says nothing for a batch still reading, not checked, or with nothing to say', () => {
@@ -209,8 +209,15 @@ describe('MUT-1422: the expense gaps', () => {
     expect(summaryOf([f])).toEqual({ fixAll: 0, need: 1 });
   });
 
-  it('R13 is dark: no button', () => {
-    expect(rowOf(finding({ rule: 'R13', confidence: 'SUGGESTED', action: 'ADD_CHEQUE_IMAGE' }, 13)).action).toEqual({ type: 'none' });
+  it('MUT-2117: R13 opens the cheques; R18 the statement; R19 the statement from its expense; R21 the cheques; R20 applies and names the account', () => {
+    expect(rowOf(finding({ rule: 'R13', confidence: 'SUGGESTED', action: 'ADD_CHEQUE_IMAGE', actionArgs: { chequeId: id(1) } }, 13)).action).toEqual({ type: 'cheque', labelKey: 'act.R13' });
+    expect(rowOf(finding({ rule: 'R18', confidence: 'SUGGESTED', action: 'REVIEW_STATEMENT_ROW', actionArgs: { readId: 'read-1', rowKey: 'k' } }, 18)).action).toEqual({ type: 'statement', labelKey: 'act.R18', readId: 'read-1' });
+    expect(rowOf(finding({ rule: 'R19', confidence: 'SUGGESTED', action: 'REVIEW_EXPENSE_STATEMENT', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 19), subjects).action).toEqual({ type: 'statement', labelKey: 'act.R19', readId: null });
+    expect(rowOf(finding({ rule: 'R21', confidence: 'SUGGESTED', action: 'REVIEW_CHEQUE', actionArgs: { chequeId: id(1) } }, 21)).action).toEqual({ type: 'cheque', labelKey: 'act.R21' });
+    const r20 = rowOf(finding({ rule: 'R20', confidence: 'SUGGESTED', action: 'SET_FIELD', actionArgs: { expenseId: E(1), field: 'paidWith', value: 'CARD', paymentAccountId: 'acc-1' }, expenseIds: [E(1)] }, 20), subjects);
+    expect(r20.action).toEqual({ type: 'apply', labelKey: 'act.R20', vars: { accountId: 'acc-1' } });
+    expect(r20.cause).toEqual({ key: 'R20', vars: { accountId: 'acc-1' } });
+    expect(r20.kind).toBe('recon');
   });
 
   it('the new groups come after the receipt groups and before the details, none of them in Fix all', () => {

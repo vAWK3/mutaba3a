@@ -15,7 +15,7 @@ import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
 import { applyAmountError } from '../../data/supplierCreditRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { CreditNotePanel } from './CreditNotePanel';
-import { useReviewFindings } from './ReviewFindings';
+import { useReviewFindings } from './useReviewFindings';
 import { DocumentKindChip } from './DocumentKindChip';
 import { useCreditNoteReview } from './useCreditNoteReview';
 

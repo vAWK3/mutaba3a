@@ -601,6 +601,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
       review_undo: ['portal', 'ios', 'android'],
+      review_suggestion_shown: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
       needs_receipt_month_waived: ['portal', 'ios', 'android'],

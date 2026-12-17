@@ -1737,6 +1737,28 @@
       "crumbLabel": "Breadcrumb"
     },
     "booksCheck": {
+      "onItem": {
+        "field": {
+          "amount": "Amount",
+          "paidWith": "Paid with",
+          "cheque": "Cheque"
+        },
+        "r20": "The statement says {account}",
+        "r20Fix": "Set to {account}",
+        "r19": "Not on the {month} statement · {account}",
+        "r18": "On the statement · no expense",
+        "r21": "Cheque · not on the bank statement",
+        "r13": "Cheque · no photo",
+        "r13Fix": "Add photo",
+        "openStatement": "Open statement",
+        "ignore": "Ignore",
+        "more": "+{count}",
+        "iconLabel": "{count} to check",
+        "toast": {
+          "updated": "Updated",
+          "ignored": "Ignored"
+        }
+      },
       "title": "Books check",
       "tab": "Books check",
       "tabCount": "Books check · {n}",
@@ -1760,7 +1782,8 @@
         "match": "Receipts for recorded expenses",
         "unfiled": "Receipt with no expense",
         "noreceipt": "Expense with no receipt",
-        "detail": "Details to fix"
+        "detail": "Details to fix",
+        "recon": "Statements"
       },
       "cause": {
         "R10": "No answer",
@@ -1783,7 +1806,12 @@
         "same": "Same amount",
         "close": "Close amount",
         "R9": "Business type not set",
-        "R16": "No payslip"
+        "R16": "No payslip",
+        "R13": "No photo",
+        "R18": "On the {month} statement · no expense",
+        "R19": "Not on its statement",
+        "R20": "The statement says {account}",
+        "R21": "Not on the bank statement"
       },
       "act": {
         "R17": "Open",
@@ -1802,7 +1830,12 @@
         "R7v": "Choose supplier",
         "R7vat": "Add VAT",
         "R9": "Set",
-        "R16": "Add payslip"
+        "R16": "Add payslip",
+        "R13": "Add photo",
+        "R18": "Open statement",
+        "R19": "Open statement",
+        "R20": "Set to {account}",
+        "R21": "Open"
       },
       "r8": {
         "here": "This profile",
@@ -1828,7 +1861,8 @@
         "all": "{n} fixed",
         "undone": "Undone",
         "dismissed": "Dismissed",
-        "undoPart": "Undid {a} of {b} · {c} changed since the check"
+        "undoPart": "Undid {a} of {b} · {c} changed since the check",
+        "R20": "Updated"
       },
       "changed": "Changed since the check",
       "running": "Checking…",

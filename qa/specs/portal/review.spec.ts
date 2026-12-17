@@ -127,3 +127,85 @@ test('A supplier credit note shows its chip, opens instead of confirming, and th
     await expect(row().getByRole('link', { name: 'Review' })).toBeVisible();
   });
 });
+
+/** MUT-2117 (epic MUT-1402, Basel's pick A): the Books check's findings on a To review item (BOOKS_RECONCILE_ENABLED on). */
+const CARD = 'Card ··4821';
+
+test('A suggestion sits under Paid with: the statement says the card', { tag: '@portal.review.suggestion-method' }, async ({ page, step }) => {
+  const api = new ReviewApi({ reconcile: true });
+  await step('Open To review and the item whose expense the statement shows on a card', async () => {
+    await api.open(page);
+    await expect(page.getByTestId('review-findings-mark')).toHaveCount(2);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[1]}` }).click();
+  });
+  await step('Under Paid with: the statement line with its fix', async () => {
+    const line = page.getByRole('dialog').getByTestId('review-finding-r20');
+    await expect(line).toContainText(`The statement says ${CARD}`);
+    await expect(line.getByRole('button', { name: `Set to ${CARD}` })).toBeVisible();
+  });
+});
+
+test('Set to the card applies at once with Undo, and Undo brings the line back', { tag: '@portal.review.suggestion-fix-undo' }, async ({ page, step }) => {
+  const api = new ReviewApi({ reconcile: true });
+  await step('Open the item and press Set to Card ··4821', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[1]}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: `Set to ${CARD}` }).click();
+    await expect.poll(() => api.calls('POST', /\/books-check\/findings\/[^/]+\/apply$/).length).toBe(1);
+  });
+  await step('The line is gone and the toast says Updated', async () => {
+    await expect(page.getByTestId('review-finding-r20')).toBeHidden();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Updated/);
+  });
+  await step('Undo brings the line back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.calls('POST', /\/books-check\/findings\/[^/]+\/undo$/).length).toBe(1);
+    await expect(page.getByTestId('review-finding-r20')).toBeVisible();
+  });
+});
+
+test('An item with nothing found shows no line and no mark', { tag: '@portal.review.suggestion-none' }, async ({ page, step }) => {
+  const api = new ReviewApi({ reconcile: true });
+  await step('Open the item the statement agrees with', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
+  });
+  await step('No suggestion line in the drawer', async () => {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByTestId('review-finding-r20')).toHaveCount(0);
+    await expect(page.getByRole('dialog').getByRole('note')).toHaveCount(0);
+  });
+  await step('Its row has no mark', async () => {
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: PARTIES[0] }).getByTestId('review-findings-mark')).toHaveCount(0);
+  });
+});
+
+test('A cheque item shows two lines under the cheque block: no photo and not on the bank statement', { tag: '@portal.review.suggestion-cheque' }, async ({ page, step }) => {
+  const api = new ReviewApi({ reconcile: true });
+  await step('Open the cheque item', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[2]}` }).click();
+  });
+  await step('Two lines: Add photo and Open statement', async () => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('review-finding-r13')).toContainText('Cheque · no photo');
+    await expect(dialog.getByTestId('review-finding-r13').getByRole('button', { name: 'Add photo' })).toBeVisible();
+    await expect(dialog.getByTestId('review-finding-r21')).toContainText('not on the bank statement');
+    await expect(dialog.getByTestId('review-finding-r21').getByRole('button', { name: 'Open statement' })).toBeVisible();
+  });
+});
+
+test('Ignore dismisses the finding the Books check holds too, with Undo', { tag: '@portal.review.suggestion-ignore-shared' }, async ({ page, step }) => {
+  const api = new ReviewApi({ reconcile: true });
+  await step('Open the item and press Ignore', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[1]}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Ignore' }).click();
+  });
+  await step('The Books check dismissal is called for the same finding and the line collapses', async () => {
+    await expect.poll(() => api.calls('POST', /\/books-check\/findings\/[^/]+\/dismiss$/).length).toBe(1);
+    await expect(page.getByTestId('review-finding-r20')).toBeHidden();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Ignored/);
+  });
+});
