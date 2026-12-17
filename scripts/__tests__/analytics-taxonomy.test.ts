@@ -376,6 +376,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.179.0': 'ef2efabca908009496638a6aafc977d1db3cd4b7ecc8a5e50cc19c1989a6de85',
   // MUT-2117 / MUT-2118 (epic MUT-1402): review_suggestion_shown (rule r13, r18-r21); books_check_finding_applied and _dismissed gain the rules r18-r21.
   '2.180.0': '4cc56a53608bd0a9bed469168f312722bba724d658ac5695a9a46608ceddff9d',
+  // MUT-2152 (epic MUT-2132): document_next_step_shown (from_type, to_type, others_count, business_type), document_next_step_taken (from_type, to_type, action, main, via) and document_chain_opened (from_type, to_type, position); portal, ios, android.
+  '2.181.0': '0362a03d0f9ecdc4b1e9ea8155a2a3076a582f62d50d0f088b8e411ad58ff216',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -581,6 +583,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
       issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-2152 (contract 2.181.0): a document's next step and linked documents.
+      document_next_step_shown: ['portal', 'ios', 'android'],
+      document_next_step_taken: ['portal', 'ios', 'android'],
+      document_chain_opened: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
       // MUT-1582 (contract 2.84.0): business customers and the send after issuing.

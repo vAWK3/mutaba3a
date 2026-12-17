@@ -1,6 +1,6 @@
 # MUT-2132 flow map: each document's legal next step (draft for the accountant)
 
-Status: **draft, planner's recommendation 2026-12-17; needs the accountant's review** before the `DOCUMENT_FLOW` flag goes on (MUT-2142 guardrail; recorded on MUT-1325). Built into the Israel pack as `DealerRule.nextSteps` so the portal and the phone read one table (`GET /v1/issuing/rules` and each document's `nextSteps`).
+Status: **draft, planner's recommendation 2026-12-17; needs the accountant's review** before the `DOCUMENT_FLOW` flag goes on (MUT-2142 guardrail; recorded on MUT-1325). Built into the Israel pack as `DealerRule.nextSteps` (pack 1.5.0, MUT-2152, ADR-637) so the portal and the phone read one table (`GET /v1/issuing/rules` and each document's `nextSteps`). **Built as written below, except the rows marked "not offered"** (MUT-2152 builder, 2026-12-17).
 
 Names per the glossary (ADR-567): 300 Transaction invoice / فاتورة صفقة / חשבונית עסקה; 305 Tax invoice; 320 Tax invoice/receipt; 330 Credit note; 400 Receipt; Quote. Quote action: **Issue from quote** (Basel 2026-12-17).
 
@@ -8,14 +8,14 @@ Names per the glossary (ADR-567): 300 Transaction invoice / فاتورة صفق�
 
 | Document, when | Main next step | Other steps | Starts with |
 |---|---|---|---|
-| Quote, open or partly issued | Issue from quote → the client's preferred target (preference TAX_INVOICE_FIRST → Tax invoice; PAYMENT_REQUEST_FIRST → Transaction invoice; ON_PAYMENT or none → Tax invoice/receipt) | the other `quoteTargets` (Tax invoice, Transaction invoice, Tax invoice/receipt); Cancel | client, lines or the share line (MUT-1975 `proposalOf`), the remaining amount |
+| Quote, open or partly issued | Issue from quote → the client's preferred target (preference TAX_INVOICE_FIRST → Tax invoice; PAYMENT_REQUEST_FIRST → Transaction invoice; ON_PAYMENT or none → Tax invoice/receipt) | the other `quoteTargets` (Tax invoice, Transaction invoice, Tax invoice/receipt). Cancel stays in the document's menu (not a document step) | client, lines or the share line (MUT-1975 `proposalOf`), the remaining amount |
 | Quote, issued in full / cancelled / expired with nothing issued | none | (expired: Issue from quote stays allowed, MUT-1975 answer 4: shown as an other step) | |
-| Transaction invoice (300), open | Record payment → Tax invoice/receipt for the amount paid | Tax invoice for the open amount (ADR-271: settled by the referring document); Cancel request | client, lines, open amount |
+| Transaction invoice (300), open | Record payment → Tax invoice/receipt for the amount paid | **Tax invoice for the open amount: not offered** (issuing links only a 320 or 400 to a 300, so the 300 would stay open and the 320 after it would report the VAT twice; needs an issuing change, question 2). Cancel request stays in the menu | client, lines, open amount |
 | Transaction invoice, settled or cancelled | none | | |
 | Tax invoice (305), something still to collect | Record payment → Receipt for the amount paid | Credit note | client, open amount |
 | Tax invoice, collected in full | none | (Credit note stays in the menu, not as a next step) | |
 | Tax invoice/receipt (320) | none | | |
-| Receipt (400) with no tax document, registered business | Tax invoice for the receipt's amount (§47: a service provider may issue the tax invoice after being paid; MUT-1414) | | client, amount, `fromEntry` the receipt's Received **— accountant to confirm** |
+| Receipt (400) with no tax document, registered business | **Not offered** (a tax invoice is issued only for an Owed; one for the receipt's Received would post the income a second time; needs an issuing change and question 1). Was: Tax invoice for the receipt's amount (§47; MUT-1414) | | |
 | Receipt against an invoice | none | | |
 | Credit note (330) | none | | |
 

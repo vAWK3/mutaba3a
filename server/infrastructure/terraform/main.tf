@@ -1289,6 +1289,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2152 (ADR-637): each document's next steps and linked documents; off = the fields are absent.
+        dynamic "env" {
+          for_each = var.document_flow ? { DOCUMENT_FLOW = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}
