@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
@@ -288,6 +290,24 @@ describe('business Home, recent documents and customers (MUT-2145)', () => {
     expect(link).toHaveAttribute('href', `${HOME}/clients/${C1}`);
     fireEvent.click(link);
     expect(trackPortal).toHaveBeenCalledWith('home_customer_opened', {});
+  });
+
+  it('keeps each name in the page direction and isolates only its text (right to left)', async () => {
+    portal({
+      read: () => ok(homeRead({ customers: { status: 'ok', items: [{ id: C1, name: 'Al-Quds Bakery', lastActivityOn: '2026-12-10' }] } })),
+    });
+    const section = await screen.findByRole('region', { name: 'Recent customers' });
+    const name = within(section).getByText('Al-Quds Bakery');
+    // dir="auto" on the block would align it by the name's own language; the block follows the page and a <bdi> holds the text.
+    expect(name.tagName).toBe('BDI');
+    expect(name.parentElement).toHaveClass('hp-home-recent-name');
+    expect(name.parentElement).not.toHaveAttribute('dir');
+  });
+
+  it('draws its section headings above the display faces the right-to-left heading rules set (theme.css)', () => {
+    const css = readFileSync(resolve(__dirname, '../../hosted.css'), 'utf8');
+    // `:lang(ar) h2` / `:lang(he) h2` (0,1,1) beat a bare class (0,1,0): the heading is scoped under .hp-home-page.
+    expect(css).toMatch(/\.hp-home-page \.hp-home-section-title \{[^}]*font-family: inherit/);
   });
 
   it('draws no amount anywhere on the page', async () => {

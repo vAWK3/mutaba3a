@@ -76,6 +76,18 @@ features:
     expect:
       - Recent documents is one row, "Couldn't load", with Try again
       - Recent customers lists the customers, and the lane and Needs you are as usual
+  - id: business-rtl
+    title: The business Home reads right to left, with names on the page's side and headings in the body face (MUT-2145)
+    tier: secondary
+    tickets: [MUT-2145]
+    paths:
+      - src/hosted/pages/home/business/RecentLists.tsx
+      - src/hosted/pages/home/business/NeedsYou.tsx
+    steps:
+      - Open Home on a business in Hebrew with documents and customers
+    expect:
+      - Each name in Recent documents and Recent customers is laid out right to left, whatever its own language
+      - Needs you and the Recent headings use the same face as the page's text, not the display face
   - id: review-groups
     title: Home's To review is four groups by what the row is (expenses, income, income or expense?, statements), each with its count, Show all and the newest two rows, and no amount (MUT-2135)
     tier: secondary

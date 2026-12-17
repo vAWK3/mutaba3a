@@ -495,6 +495,26 @@ test('A business owner issues from Home, sees what needs them, and opens a recen
   });
 });
 
+test('In Hebrew the business Home names start on the page side and its headings use the body face', { tag: '@portal.home.business-rtl' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    ...BUSINESS_WORLD,
+    home: { documents: [{ id: DOC, kind: 'TAX_INVOICE', number: 'INV-1', customerName: 'Northwind Labs', issuedOn: '2026-12-10' }], customers: [{ id: C1, name: 'Northwind Labs', lastActivityOn: '2026-12-10' }] },
+  });
+  await step('Open Home in Hebrew', async () => {
+    await api.open(page, HOME, 'he');
+    await expect(page.locator('.hp-home-recent-name').first()).toBeVisible();
+  });
+  await step('Read how the names and headings are set', async () => {
+    const names = await page.locator('.hp-home-recent-name').evaluateAll((els) => els.map((e) => getComputedStyle(e).direction));
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((d) => d === 'rtl')).toBe(true);
+    const body = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    const headings = await page.locator('.hp-home-section-title').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontFamily));
+    expect(headings.length).toBeGreaterThan(0);
+    expect(headings.every((f) => f === body)).toBe(true);
+  });
+});
+
 test('A new business sees the actions and Needs you, with no empty box', { tag: '@portal.home.business-new' }, async ({ page, step }) => {
   const api = new FakeApi({ ...BUSINESS_WORLD, home: {} });
   await step('Open Home on a business with nothing yet', async () => {
