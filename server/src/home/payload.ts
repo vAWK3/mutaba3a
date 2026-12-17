@@ -1,6 +1,7 @@
 import type { HomeContext } from './context.js';
 import { rankHome, type RankedHome } from './rank.js';
 import { homeAccountant, type HomeAccountant } from './sources/accountant.js';
+import { loadStatementSchedule, type StatementScheduleItem } from '../bank-statements/schedule-load.js';
 import { homeDocuments, type HomeDocument } from './sources/documents.js';
 import { businessDetailsCards, toIssueCards } from './sources/issuing.js';
 import { nudgeCards } from './sources/nudges.js';
@@ -33,6 +34,8 @@ export interface HomePayload {
   needsYou: { status: 'ok' | 'partial'; cards: RankedHome['cards']; overflow: RankedHome['overflow'] };
   documents: { status: 'ok' | 'error'; items: HomeDocument[] };
   accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
+  /** MUT-2088 (ADR-638): null where statements are off. */
+  statements: { status: 'ok' | 'error'; accounts: StatementScheduleItem[] } | null;
 }
 
 export interface HomeDeps {
@@ -70,10 +73,11 @@ export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<
     }
   };
 
-  const [cardResults, documents, accountant] = await Promise.all([
+  const [cardResults, documents, accountant, statements] = await Promise.all([
     Promise.all(Object.entries(sources).map(([name, source]) => guarded(name, () => source(ctx)))),
     guarded('documents', () => homeDocuments(ctx)),
     ctx.owner ? guarded('accountant', () => homeAccountant(ctx)) : Promise.resolve(null),
+    ctx.flags.statements ? guarded('statements', () => loadStatementSchedule(ctx.store, ctx.organization, ctx.now)) : Promise.resolve(null),
   ]);
 
   let candidates = cardResults.flatMap((r) => (r.ok ? r.value : []));
@@ -91,5 +95,6 @@ export async function buildHome(ctx: HomeContext, deps: HomeDeps = {}): Promise<
     needsYou: { status: partial ? 'partial' : 'ok', cards: ranked.cards, overflow: ranked.overflow },
     documents: documents.ok ? { status: 'ok', items: documents.value } : { status: 'error', items: [] },
     accountant: accountant === null ? null : accountant.ok ? { status: 'ok', ...accountant.value } : { status: 'error', state: null, unreadThreads: 0, openInquiries: 0, pendingRequests: 0, latest: null },
+    statements: statements === null ? null : statements.ok ? { status: 'ok', accounts: statements.value } : { status: 'error', accounts: [] },
   };
 }
