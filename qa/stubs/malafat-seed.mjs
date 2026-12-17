@@ -92,7 +92,7 @@ let orgKey = '';
 async function firm() {
   const org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
   const organizationId = org.json.id;
-  const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: values.issuing ? ['integration:write', 'customers:write', 'projects:write', 'firm:write'] : ['integration:write'] } });
+  const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: values.issuing ? ['integration:write', 'customers:write', 'projects:write'] : ['integration:write'] } });
   const auth = { authorization: `Bearer ${key.json.secret}` };
   try {
     await call('POST', '/v1/integration/bind', { headers: { ...auth, 'idempotency-key': `qa-bind-${OFFICE.tenant_id}` }, body: { provider: 'MALAFAT', externalTenantId: OFFICE.tenant_id, displayName: OFFICE.tenant_name } });
@@ -214,7 +214,7 @@ async function issuingSetup(organizationId, cookie, connected) {
   await call('PUT', '/v1/integration/step-up-key', { headers: org, body: { jwk } });
   mkdirSync(new URL('../.state/', import.meta.url), { recursive: true });
   writeFileSync(new URL('../.state/malafat-step-up-key.json', import.meta.url), JSON.stringify({ kid, privateJwk: pair.privateKey.export({ format: 'jwk' }), clientId: connected.clientId, tenant: OFFICE.tenant_id }, null, 2));
-  await call('PUT', '/v1/integration/brand-pack', { headers: org, body: brandPack(values.missing) });
+  // MUT-1883: the brand pack is retired (410); branding is MTB3A's own record, so nothing is pushed.
   writeFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), JSON.stringify({ orgKey, tenant: OFFICE.tenant_id }));
   // The invoicing items and the numbering answer, saved by the Partner from Malafat (delegated token + a fresh step-up each).
   const me = await call('GET', '/v1/me', { headers: { cookie } });
@@ -223,7 +223,10 @@ async function issuingSetup(organizationId, cookie, connected) {
     const assertion = signStepUp(pair.privateKey, kid, { iss: connected.clientId, aud: 'mtb3a-issuing', sub: me.json.user.id, tid: OFFICE.tenant_id, amr: ['otp'], auth_time: now - 60, iat: now, exp: now + 120, jti: randomUUID() });
     return { authorization: `Bearer ${connected.accessToken}`, 'x-mutaba3a-profile': organizationId, 'x-malafat-step-up': assertion };
   };
-  await call('PUT', '/v1/issuer', { headers: asPartner(), body: { vatId: '123456782', dealerType: 'COMPANY' } });
+  await call('PUT', '/v1/issuer', { headers: asPartner(), body: { vatId: '123456782', dealerType: 'COMPANY', legalName: 'Sader Law Office' } });
+  // MUT-1883: identity and branding are MTB3A's (a Malafat token is refused), so the Partner's own session saves them.
+  const brandHeaders = { ...PORTAL, cookie, 'x-mutaba3a-profile': organizationId };
+  await putIssuerAsSession(brandHeaders, issuerBody(values.missing === 'address'));
   if (values.missing !== 'numbering') await call('PUT', '/v1/issuing/numbering', { headers: asPartner(), body: { alreadyIssuing: false } });
   // One client with one matter, synced as Malafat syncs them.
   const customer = await call('POST', '/v1/customers', { headers: { ...org, ...idem('customer') }, body: { name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: 'qa-client-haddad' } } });
@@ -234,43 +237,66 @@ async function issuingSetup(organizationId, cookie, connected) {
   console.log(`[malafat-seed] issuing: firm ${organizationId} ready${values.missing ? ` except ${values.missing}` : ''}; Partner ${PEOPLE.linked.email}, Bookkeeper ${BOOKKEEPER.email}, Submitter ${PEOPLE.new.email} (all Sign in with Malafat); client Haddad, matter "Haddad v. State"; step-up key in qa/.state/malafat-step-up-key.json`);
 }
 
-/** The firm's brand pack as Malafat pushes it (no stamp), Malafat's links with the firm's host; `missing: 'address'` leaves the address out. */
-function brandPack(missing) {
-  const links = { brand: `${RETURN_HOST}/admin/settings/firm-branding?tab={tab}&focus={field}`, invoicing: `${RETURN_HOST}/admin/settings/invoicing?focus={field}` };
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  return {
-    version: new Date().toISOString(),
-    firmName: 'Sader Law Office',
-    address: missing === 'address' ? '' : 'Main St 1, Nazareth',
-    locales: missing === 'address' ? {} : { ar: { firmName: 'مكتب صادر للمحاماة', address: 'الشارع الرئيسي 1، الناصرة' }, he: { firmName: 'משרד עורכי דין סאדר', address: 'הרחוב הראשי 1, נצרת' } },
-    phone: '0501234567',
-    email: 'office@sader.law',
-    website: 'https://sader.law',
-    disclaimer: 'Thank you.',
-    letterheadStyle: 'modern',
-    logo: { png: png.toString('base64'), sha256: createHash('sha256').update(png).digest('hex') },
-    links,
-  };
+/** A session's save of the issuer carries the version it read (If-Match). */
+async function putIssuerAsSession(headers, body) {
+  const current = await call('GET', '/v1/issuer', { headers });
+  const version = current.json.version ?? current.json.issuerVersion ?? 0;
+  await call('PUT', '/v1/issuer', { headers: { ...headers, 'if-match': String(version) }, body });
+}
+
+/** The firm's issuer identity as the Partner saves it from Malafat (MUT-1883: the address is MTB3A's record now, saved by the Partner's token). */
+function issuerBody(withoutAddress) {
+  return { vatId: '123456782', dealerType: 'COMPANY', legalName: 'Sader Law Office', email: 'office@sader.law', phone: '0501234567', ...(withoutAddress ? {} : { address: 'Main St 1', city: 'Nazareth' }) };
 }
 
 /**
- * `--fix-server <port>` (the phone's issuing QA, MUT-728): stands in for Malafat's own settings page on an already seeded
- * database. POST /fix/address pushes the brand pack with the address (what the Partner does in Malafat), POST /reset/address
- * pushes it without again. Uses the organization key `--issuing` kept in qa/.state/malafat-org-key.json. Runs until stopped.
+ * `--fix-server <port>` (the phone's issuing QA, MUT-728, MUT-1883): stands in for Malafat's own settings page on an already seeded
+ * database. POST /fix/address completes the address the way the Partner does, POST /reset/address takes it away, POST /fix/numbering
+ * answers the numbering question. Each call signs the Partner in headlessly, takes a delegated token and a fresh step-up, as the
+ * seed does. Runs until stopped.
  */
 async function fixServer(port) {
   const { createServer } = await import('node:http');
   const { readFileSync } = await import('node:fs');
-  const { orgKey: key } = JSON.parse(readFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), 'utf8'));
-  const push = (missing) => call('PUT', '/v1/integration/brand-pack', { headers: { authorization: `Bearer ${key}` }, body: brandPack(missing) });
+  const { createPrivateKey } = await import('node:crypto');
+  const stepUp = JSON.parse(readFileSync(new URL('../.state/malafat-step-up-key.json', import.meta.url), 'utf8'));
+  const partnerSession = async () => {
+    const started = await fetch(`${API}/v1/auth/malafat/start?tenant=${TENANT_SLUG}&client=web`, { redirect: 'manual' });
+    const flowCookie = started.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const toStub = new URL(started.headers.get('location') ?? '', API).toString();
+    const back = await hop(await hop(toStub, { 'x-qa-person': 'linked' }));
+    const result = new URLSearchParams(new URL(back).hash.slice(1)).get('result');
+    const exchanged = await call('POST', '/v1/auth/malafat/exchange', { headers: { ...PORTAL, cookie: flowCookie }, body: { result } });
+    const profile = exchanged.json.me.profiles.find((p) => p.managedInMalafat);
+    return { cookie: sessionCookieOf(exchanged.res), profileId: profile.id };
+  };
+  const partner = async () => {
+    const { cookie, profileId } = await partnerSession();
+    const profile = { id: profileId };
+    const connected = await connectedApp(profile.id, cookie);
+    const me = await call('GET', '/v1/me', { headers: { cookie } });
+    const privateKey = createPrivateKey({ key: stepUp.privateJwk, format: 'jwk' });
+    return () => {
+      const now = Math.floor(Date.now() / 1000);
+      const assertion = signStepUp(privateKey, stepUp.kid, { iss: connected.clientId, aud: 'mtb3a-issuing', sub: me.json.user.id, tid: OFFICE.tenant_id, amr: ['otp'], auth_time: now - 60, iat: now, exp: now + 120, jti: randomUUID() });
+      return { authorization: `Bearer ${connected.accessToken}`, 'x-mutaba3a-profile': profile.id, 'x-malafat-step-up': assertion };
+    };
+  };
   createServer(async (req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     try {
-      if (req.method === 'POST' && req.url === '/fix/address') await push(undefined);
-      else if (req.method === 'POST' && req.url === '/reset/address') await push('address');
-      else if (req.url === '/health') {
+      if (req.url === '/health') {
         res.end('ok');
         return;
+      }
+      const action = req.method === 'POST' ? req.url : '';
+      if (action === '/fix/address' || action === '/reset/address') {
+        const { cookie, profileId } = await partnerSession();
+        const body = action === '/fix/address' ? issuerBody(false) : { ...issuerBody(true), address: '', city: '' };
+        await putIssuerAsSession({ ...PORTAL, cookie, 'x-mutaba3a-profile': profileId }, body);
+      } else if (action === '/fix/numbering') {
+        const asPartner = await partner();
+        await call('PUT', '/v1/issuing/numbering', { headers: asPartner(), body: { alreadyIssuing: false } });
       } else {
         res.statusCode = 404;
         res.end('not found');
