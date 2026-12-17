@@ -201,6 +201,9 @@
     "settings": {
       "title": "הגדרות",
       "language": "שפה",
+      "landing": {
+        "title": "הרישום מתחיל ב"
+      },
       "group": {
         "security": "כניסה ואבטחה",
         "plan": "מינוי",

@@ -982,6 +982,8 @@ export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
+  /** MUT-2124 (ADR-638): the person's preferences on /v1/me: the profile logging starts in, and (MUT-2125) hiding Personal. A key left out is unchanged. */
+  updateProfilePreferences: (body: Schemas['UpdateProfilePreferencesRequest']) => request<Schemas['ProfilePreferences']>('PATCH', '/v1/me', { body }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
   signOut: () => request<void>('DELETE', '/v1/sessions/current'),
   /** MUT-115: the person's passkeys, oldest first, and the most they may hold. */
