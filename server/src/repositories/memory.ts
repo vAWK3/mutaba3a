@@ -8893,6 +8893,7 @@ export class MemoryLedgerStore implements LedgerStore {
         id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
         mimeType: input.mimeType, sizeBytes: input.sizeBytes, status: 'PENDING', failReason: null, pagesTotal: null, pagesDone: 0, attempts: 0, leaseUntil: null,
         firstClaimedAt: null, windows: [], result: null, expiresAt: input.expiresAt, version: 1, createdAt: input.at, updatedAt: input.at,
+        paymentAccountId: input.paymentAccountId ?? null,
       };
       this.statementReadMap.set(record.id, record);
       return { kind: 'created', record: this.statementReadCopy(record) };
