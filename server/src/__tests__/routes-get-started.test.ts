@@ -152,6 +152,18 @@ describe('GET /v1/me/get-started (MUT-675)', () => {
     expect((await stepsOf(h, who)).accountant).toBe(false);
   });
 
+  it('the accountant step reads every profile the person owns: a co-owner (or a Malafat firm partner) sees the invite another owner sent', async () => {
+    const h = harness();
+    const creator = await person(h);
+    const partner = await person(h);
+    const profileId = await businessOf(h, creator);
+    const audit = { organizationId: profileId, actorType: 'ADMIN' as const, actorId: null, action: 'membership.owner_granted', entityType: 'membership', entityId: partner.userId, requestId: 'test' };
+    expect((await h.store.memberships.grantOwner(partner.userId, profileId, h.now(), 3, audit)).kind).toBe('granted');
+    expect((await stepsOf(h, partner)).accountant).toBe(false);
+    expect((await inviteAccountant(h, creator, profileId, 'hadi@firm.ps')).status).toBe(201);
+    expect((await stepsOf(h, partner)).accountant).toBe(true);
+  });
+
   it('an accountant with a grant gets no steps, even with their own business set up', async () => {
     const h = harness();
     const owner = await person(h);
