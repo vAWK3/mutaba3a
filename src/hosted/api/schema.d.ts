@@ -27667,7 +27667,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -27849,7 +27849,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28053,7 +28053,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28163,7 +28163,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                     mode: "FULL" | "PERCENT" | "AMOUNT";
                     percent?: string;
@@ -69843,7 +69843,7 @@ export interface components {
                 /** @enum {string|null} */
                 kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
             }[];
-            /** @description Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own. */
+            /** @description Needs receipt's rule: a document proves the payment unless it is a bill (חשבונית עסקה), a credit note or a tax invoice on its own. */
             proof: boolean;
             /** @description Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant's call. */
             vatDeductible: boolean;
@@ -73304,7 +73304,7 @@ export interface components {
             source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
          * @enum {string}
          */
         IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";

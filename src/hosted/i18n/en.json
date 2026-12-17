@@ -4873,8 +4873,8 @@
       "quote": {
         "notTax": "Not a tax document.",
         "validUntil": "Valid until",
-        "convert": "Convert",
-        "fromQuote": "From quote {number}",
+        "convert": "Issue from quote",
+        "fromQuote": "Issued from quote {number}",
         "remaining": "Remaining {amount}",
         "howMuch": "How much",
         "share": {
@@ -4882,7 +4882,7 @@
           "PERCENT": "Percent",
           "AMOUNT": "Amount"
         },
-        "remainingAfter": "Remaining after {amount}",
+        "remainingAfter": "Remaining after issue {amount}",
         "why": "Why did it change?",
         "outcome": {
           "AS_QUOTED": "As quoted",
@@ -4890,11 +4890,11 @@
           "COUNTER_OFFER": "Customer's counter-offer"
         },
         "note": "Note (optional)",
-        "conversions": "Conversions",
+        "conversions": "Issued documents",
         "returned": "Returned",
         "cancel": "Cancel quote…",
         "cancelTitle": "Cancel {number}?",
-        "cancelBody": "{number} is cancelled; the rest won't convert.",
+        "cancelBody": "{number} is cancelled; the rest won't be issued.",
         "cancelAction": "Cancel quote",
         "cancelled": "{number} cancelled",
         "edited": "Changed"
@@ -4903,8 +4903,8 @@
         "quoteChip": {
           "group": "Filter quotes",
           "open": "Open",
-          "partly": "Partly converted",
-          "converted": "Converted",
+          "partly": "Partly issued",
+          "converted": "Issued",
           "expired": "Expired",
           "cancelled": "Cancelled"
         },
@@ -5102,7 +5102,7 @@
       "refusals": {
         "VALID_UNTIL_INVALID": "Choose a date within a year of the quote's date.",
         "NOT_A_QUOTE": "This is not a quote.",
-        "QUOTE_FULLY_CONVERTED": "Fully converted.",
+        "QUOTE_FULLY_CONVERTED": "Fully issued.",
         "QUOTE_CANCELLED": "This quote is cancelled.",
         "QUOTE_TARGET_NOT_ALLOWED": "This type can't be issued from a quote.",
         "QUOTE_MISMATCH": "The quote changed. Open it again.",
@@ -5275,8 +5275,8 @@
       },
       "state": {
         "QUOTE_OPEN": "Until {date}",
-        "QUOTE_PARTLY": "{percent}% converted",
-        "QUOTE_CONVERTED": "Converted",
+        "QUOTE_PARTLY": "{percent}% issued",
+        "QUOTE_CONVERTED": "Issued",
         "QUOTE_EXPIRED": "Expired",
         "QUOTE_CANCELLED": "Cancelled",
         "UNPAID": "Unpaid",

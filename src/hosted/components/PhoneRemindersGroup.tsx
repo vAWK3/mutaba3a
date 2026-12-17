@@ -54,19 +54,22 @@ function TipsLevelRow({ prefs }: { prefs: ReminderPrefs }) {
   return (
     <>
       <InfoToggleHint line={t('hosted.settings.info.tips')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('tips')}>
-      <div className="hp-you-row hp-you-row--static hp-tips-level">
-        <span className="hp-you-row-text">
-          <span className="hp-you-row-label" id={labelId}>
-            {t('hosted.reminders.settings.tips')}
-          </span>
-        </span>
-        <SegmentedControl<TipsLevelName>
-          labelledBy={labelId}
-          value={shown}
-          onChange={choose}
-          options={TIPS_LEVELS.map((level) => ({ value: level, label: t(`hosted.reminders.settings.tipsLevel.${level}`), disabled: !online || update.isPending }))}
-        />
-      </div>
+        {(info) => (
+          <div className="hp-you-row hp-you-row--static hp-you-row--control hp-tips-level">
+            <span className="hp-you-row-text">
+              <span className="hp-you-row-label" id={labelId}>
+                {t('hosted.reminders.settings.tips')}
+              </span>
+            </span>
+            {info}
+            <SegmentedControl<TipsLevelName>
+              labelledBy={labelId}
+              value={shown}
+              onChange={choose}
+              options={TIPS_LEVELS.map((level) => ({ value: level, label: t(`hosted.reminders.settings.tipsLevel.${level}`), disabled: !online || update.isPending }))}
+            />
+          </div>
+        )}
       </InfoToggleHint>
       {!online && <p className="hp-you-row hp-you-row--note">{t('hosted.reminders.settings.offline')}</p>}
       {update.isError && (

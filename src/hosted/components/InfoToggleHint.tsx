@@ -6,7 +6,8 @@ import { Unfold } from './Unfold';
  * MUT-1578: an (i) beside a switch row and the one line it opens under the row (an inline disclosure, not a tooltip).
  * The (i) is its own 44 px button, separate from the switch; `aria-expanded` and `aria-controls` tie it to the line,
  * which is a `role="note"`. A second tap, Escape or a tap outside closes it. `onOpen` runs once per opening.
- * Children are the switch row (a `RowSwitch`); the pair sits in one box.
+ * Children are the switch row (a `RowSwitch`), with the (i) laid just before its switch; a row with a wider control takes
+ * the (i) as a function child and places it before that control itself.
  */
 export interface InfoToggleHintProps {
   /** The line the (i) opens. */
@@ -14,7 +15,7 @@ export interface InfoToggleHintProps {
   /** The (i)'s accessible name. */
   label: string;
   onOpen?: () => void;
-  children: ReactNode;
+  children: ReactNode | ((info: ReactNode) => ReactNode);
 }
 
 export function InfoToggleHint({ line, label, onOpen, children }: InfoToggleHintProps) {
@@ -42,14 +43,22 @@ export function InfoToggleHint({ line, label, onOpen, children }: InfoToggleHint
     setOpen((current) => !current);
   };
 
+  const info = (
+    <button type="button" className="hp-info-button press" aria-label={label} aria-expanded={open} aria-controls={lineId} onClick={toggle}>
+      <InfoIcon size={20} />
+    </button>
+  );
+
   return (
     <div className="hp-info-toggle" ref={root}>
-      <div className="hp-info-row">
-        {children}
-        <button type="button" className="hp-info-button press" aria-label={label} aria-expanded={open} aria-controls={lineId} onClick={toggle}>
-          <InfoIcon size={20} />
-        </button>
-      </div>
+      {typeof children === 'function' ? (
+        children(info)
+      ) : (
+        <div className="hp-info-row">
+          {children}
+          {info}
+        </div>
+      )}
       <Unfold open={open} id={lineId}>
         <p role="note" className="hp-info-line">
           {line}

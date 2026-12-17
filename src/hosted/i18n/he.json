@@ -5094,8 +5094,8 @@
       "quote": {
         "notTax": "אינו מסמך מס.",
         "validUntil": "בתוקף עד",
-        "convert": "המרה",
-        "fromQuote": "מהצעת מחיר {number}",
+        "convert": "הפקה מהצעת המחיר",
+        "fromQuote": "הופק מהצעת מחיר {number}",
         "remaining": "נותר {amount}",
         "howMuch": "כמה",
         "share": {
@@ -5103,7 +5103,7 @@
           "PERCENT": "אחוז",
           "AMOUNT": "סכום"
         },
-        "remainingAfter": "נותר אחרי ההמרה {amount}",
+        "remainingAfter": "נותר אחרי ההפקה {amount}",
         "why": "למה השתנה?",
         "outcome": {
           "AS_QUOTED": "כפי שהוצע",
@@ -5111,11 +5111,11 @@
           "COUNTER_OFFER": "הצעה נגדית של הלקוח"
         },
         "note": "הערה (לא חובה)",
-        "conversions": "המרות",
+        "conversions": "מסמכים שהופקו",
         "returned": "הוחזר",
         "cancel": "ביטול הצעת המחיר…",
         "cancelTitle": "לבטל את {number}?",
-        "cancelBody": "{number} תבוטל; היתרה לא תומר.",
+        "cancelBody": "{number} תבוטל; היתרה לא תופק.",
         "cancelAction": "ביטול הצעת המחיר",
         "cancelled": "{number} בוטלה",
         "edited": "שונה"
@@ -5124,8 +5124,8 @@
         "quoteChip": {
           "group": "סינון הצעות מחיר",
           "open": "פתוחות",
-          "partly": "הומרו חלקית",
-          "converted": "הומרו",
+          "partly": "הופקו חלקית",
+          "converted": "הופקו",
           "expired": "פג תוקפן",
           "cancelled": "בוטלו"
         },
@@ -5323,7 +5323,7 @@
       "refusals": {
         "VALID_UNTIL_INVALID": "בחרו תאריך עד שנה מתאריך ההצעה.",
         "NOT_A_QUOTE": "זו אינה הצעת מחיר.",
-        "QUOTE_FULLY_CONVERTED": "הומרה במלואה.",
+        "QUOTE_FULLY_CONVERTED": "הופקה במלואה.",
         "QUOTE_CANCELLED": "הצעת המחיר בוטלה.",
         "QUOTE_TARGET_NOT_ALLOWED": "אי אפשר להפיק סוג זה מהצעת מחיר.",
         "QUOTE_MISMATCH": "הצעת המחיר השתנתה. פתחו אותה מחדש.",
@@ -5496,8 +5496,8 @@
       },
       "state": {
         "QUOTE_OPEN": "עד {date}",
-        "QUOTE_PARTLY": "הומרו {percent}%",
-        "QUOTE_CONVERTED": "הומרה",
+        "QUOTE_PARTLY": "הופקו {percent}%",
+        "QUOTE_CONVERTED": "הופקה",
         "QUOTE_EXPIRED": "פג תוקף",
         "QUOTE_CANCELLED": "בוטלה",
         "UNPAID": "לא שולם",

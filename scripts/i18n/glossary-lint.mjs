@@ -127,6 +127,24 @@ export function lintFile(file, glossary, { pronouns = true } = {}) {
 }
 
 /**
+ * MUT-2153: a quote key never says Convert (تحويل and המרה already mean currency and bank transfer). The quote's action and
+ * states are Issue from quote, Partly issued and Issued. Wire values (CONVERTED, convert-start) are never strings of a dictionary.
+ */
+export const QUOTE_KEY = /(^|\.)(quote|quoteChip|QUOTE_[A-Z_]+)(\.|$)/u;
+const QUOTE_BANNED = {
+  en: /\bconver(?:t|ts|ted|ting|sion|sions)\b/iu,
+  ar: /تحويل|التحويل|حُوِّل|حُوِّلت|يُحوَّل|تُحوَّل/u,
+  he: new RegExp(`(?<![${HEB}])[והבכלמש]{0,2}(?:המרה|המרות|הומר\\S*|תומר\\S*|ממיר\\S*)(?![${HEB}])`, 'u'),
+};
+export function quoteKeyProblems(file) {
+  const lang = langOfFile(file);
+  if (!lang) return [];
+  return stringsOf(file)
+    .filter(([key, text]) => QUOTE_KEY.test(key) && QUOTE_BANNED[lang].test(text))
+    .map(([key, text]) => `${file}: ${key}: a quote never says Convert; use Issue from quote / Partly issued / Issued ("${text}")`);
+}
+
+/**
  * MUT-1433: Arabic says عميل for an accountant's client and زبون for a business's customer. In the portal dictionary the
  * accountant side is these key prefixes (plus Malafat's own words); everywhere else is the business's customer.
  */
@@ -185,14 +203,15 @@ function main(argv) {
   const hits = files.flatMap((f) => lintFile(f, glossary));
   const hard = hits.filter((h) => fail || failsHere(h.file, h.id));
   const vocabularyFails = fail || false;
+  const quoteFails = files.flatMap((f) => quoteKeyProblems(f));
   const soft = hits.filter((h) => !hard.includes(h));
   const arabic = path.join(ROOT, 'src/hosted/i18n/ar.json');
   const allVocabulary = fs.existsSync(arabic) ? arabicVocabularyProblems(arabic) : [];
-  const vocabulary = vocabularyFails ? allVocabulary : [];
+  const vocabulary = [...(vocabularyFails ? allVocabulary : []), ...quoteFails];
   if (json) {
     console.log(JSON.stringify({ scanned: files.length, fail: [...hard, ...vocabulary.map((message) => ({ message }))], report: [...soft, ...(vocabularyFails ? [] : allVocabulary.map((message) => ({ message })))] }, null, 2));
   } else {
-    console.log(`i18n:glossary scanned ${files.length} file(s): ${hard.length + vocabulary.length} failing, ${soft.length + (allVocabulary.length - vocabulary.length)} reported`);
+    console.log(`i18n:glossary scanned ${files.length} file(s): ${hard.length + vocabulary.length} failing, ${soft.length + (vocabularyFails ? 0 : allVocabulary.length)} reported`);
     if (soft.length) console.log(soft.map((h) => h.message).join('\n'));
     if (hard.length + vocabulary.length) console.error([...hard.map((h) => h.message), ...vocabulary].join('\n'));
   }

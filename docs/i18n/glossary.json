@@ -2926,17 +2926,34 @@
     "register": "common",
     "official": "none: product word",
     "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The line on an issued document."
+  },
+  {
+    "id": "issue-from-quote",
+    "en": "Issue from quote",
+    "ar": "إصدار من عرض السعر",
+    "he": "הפקה מהצעת המחיר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
       "en": [
-        "Convert",
-        "Converted"
+        "Convert"
       ],
       "ar": [
-        "تحويل",
-        "حُوِّل"
+        "تحويل"
       ],
       "he": [
-        "המרה",
-        "הומרה"
+        "המרה"
       ]
     },
     "avoid": {
@@ -2945,7 +2962,60 @@
       "he": []
     },
     "section": "Documents (official names: S1 to S5)",
-    "note": "The line on an issued document. Action and states are Question 2: convert words already mean currency and bank transfer."
+    "note": "The action on a quote (Basel, 2026-12-17). Convert words already mean currency and bank transfer, so they never appear on a quote key (the lint checks)."
+  },
+  {
+    "id": "partly-issued",
+    "en": "Partly issued",
+    "ar": "صدر جزئيًا",
+    "he": "הופקה חלקית",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Partly converted"
+      ],
+      "ar": [
+        "حُوِّل جزئيًا"
+      ],
+      "he": [
+        "הומרו חלקית"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "A quote with something left to issue. Hebrew filter chips take the plural: הופקו חלקית."
+  },
+  {
+    "id": "quote-issued",
+    "en": "Issued",
+    "ar": "صدر",
+    "he": "הופקה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Converted"
+      ],
+      "ar": [
+        "حُوِّل"
+      ],
+      "he": [
+        "הומרה",
+        "הומרו"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "A quote with nothing left to issue. Hebrew filter chips take the plural: הופקו."
   },
   {
     "id": "purchase-tax-invoice",

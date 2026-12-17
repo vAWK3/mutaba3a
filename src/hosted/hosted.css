@@ -1085,9 +1085,13 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-you-row--static, .hp-you-row--static:hover, .hp-you-row--note, .hp-you-row--note:hover { cursor: default; background: transparent; }
 .hp-you-row--note { color: var(--muted); }
 .hp-you-row-note { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-label); }
-/* MUT-1248: the Tips level, a four-part control in the row that held the switch; it wraps under the label when narrow. */
-.hp-tips-level { flex-wrap: wrap; }
-.hp-tips-level .segmented-control { margin-inline-start: auto; }
+/* A row that holds a control wider than a switch (a select, day toggles, a segmented control): the label keeps its width and
+   the control wraps under it when narrow, always at the row's end. */
+.hp-you-row--control { flex-wrap: wrap; }
+.hp-you-row--control > .hp-you-row-text { flex: 1 0 auto; max-width: 100%; }
+.hp-you-row--control > :last-child { margin-inline-start: auto; max-width: 100%; }
+.hp-you-row--control > .input { flex: none; width: auto; height: 44px; }
+/* MUT-1248: the Tips level, a four-part control in the row that held the switch. */
 .hp-tips-level .segmented-control-option { min-block-size: 44px; }
 .hp-tips-level .segmented-control-option[aria-disabled='true'] { opacity: .6; cursor: not-allowed; }
 .hp-you-switch { flex: none; position: relative; width: 36px; height: 22px; border-radius: var(--radius-pill); background: var(--surface-3); transition: background var(--duration-toggle) var(--ease-spring); }
@@ -3391,8 +3395,8 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 }
 
 /* MUT-1004: the daily check-in's days (a row of toggles) and its one calm Home offer */
-.hp-checkin-days { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
-.hp-checkin-days button { min-block-size: 44px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border, currentColor); background: transparent; }
+.hp-checkin-days { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.hp-checkin-days button { text-decoration: none; min-block-size: 44px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border, currentColor); background: transparent; }
 .hp-checkin-days button[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
 .hp-checkin-offer { padding: var(--space-4); }
 .hp-checkin-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
@@ -3669,13 +3673,18 @@ div.hp-msg-row-main { cursor: default; }
   .hp-unfold { grid-template-rows: 1fr; transition: opacity 150ms linear; }
   .hp-unfold[data-open='false'] { display: none; }
 }
-.hp-info-row { display: flex; align-items: center; }
+/* The (i) sits just before the control, so every switch in a box lines up at the row's end. */
+.hp-info-row { position: relative; display: flex; align-items: center; }
 .hp-info-row > .hp-you-row { flex: 1; min-width: 0; }
+.hp-info-row > .hp-you-row > .hp-you-row-text { margin-inline-end: 44px; }
+.hp-info-row > .hp-info-button { position: absolute; inset-block-start: calc(50% - 22px); inset-inline-end: calc(var(--space-3) + 36px + var(--space-1)); }
+.hp-you-row--control > .hp-info-button { margin-block: calc(-1 * var(--space-2)); }
 .hp-info-button { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius-pill); }
 .hp-info-button:hover, .hp-info-button[aria-expanded='true'] { color: var(--text); }
 .hp-info-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-info-line { margin: 0; padding: 0 var(--space-3) var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-info-toggle .hp-you-row + .hp-you-row { border-top: 0; }
+.hp-you-row + .hp-info-toggle, .hp-info-toggle + .hp-info-toggle, .hp-info-toggle + .hp-you-row { border-top: 1px solid var(--divider); }
 
 /* MUT-1578: transfer fields and Business details' Bank transfer group. */
 .hp-transfer-fields { display: grid; gap: var(--space-3); }
