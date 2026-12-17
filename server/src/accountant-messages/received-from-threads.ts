@@ -1,5 +1,6 @@
 import type { LedgerStore, ReceivedAccountantMessage } from '../repositories/ports.js';
 import type { ConversationMessageRow } from '../support/records.js';
+import { visibilityUserOf, visibleProfileIds } from '../profile-visibility.js';
 import { ownedOrganizationsOf } from '../support/threads.js';
 
 /**
@@ -11,7 +12,7 @@ import { ownedOrganizationsOf } from '../support/threads.js';
  * through the owner's deliveries (`legacyMessageId`). The accountant's own tests are stored nowhere since MUT-1715.
  * Contract step (MUT-1997): the three routes go.
  */
-export type ReaderStore = Pick<LedgerStore, 'support' | 'accountantMessages' | 'memberships'>;
+export type ReaderStore = Pick<LedgerStore, 'support' | 'accountantMessages' | 'memberships' | 'organizations' | 'users'>;
 
 function received(row: ConversationMessageRow, seenAt: Date | undefined, id = row.message.id): ReceivedAccountantMessage {
   return {
@@ -26,7 +27,8 @@ function received(row: ConversationMessageRow, seenAt: Date | undefined, id = ro
 }
 
 export async function listReceivedFromThreads(store: ReaderStore, input: { userId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]> {
-  const owned = await ownedOrganizationsOf(store, input.userId);
+  // MUT-2122: the list leaves out a hidden Personal's messages; opening one by id (resolve) stays as it was.
+  const owned = await visibleProfileIds(store, await visibilityUserOf(store, input.userId), await ownedOrganizationsOf(store, input.userId));
   const rows = await store.support.accountantMessagesOf({ organizationIds: owned, limit: input.limit, before: input.before });
   const reads = await store.support.readsOf(input.userId, [...new Set(rows.map((r) => r.thread.id))]);
   return rows.map((r) => received(r, reads.get(r.thread.id)));
@@ -57,9 +59,9 @@ export async function markReadFromThreads(store: ReaderStore, input: { userId: s
   return true;
 }
 
-/** The unread count /v1/me and the moments read: the accountants' messages after the person's reads, per profile. */
-export async function unreadFromThreads(store: Pick<LedgerStore, 'support' | 'memberships'>, userId: string): Promise<{ total: number; byProfile: Array<{ profileId: string; count: number }> }> {
-  const owned = await ownedOrganizationsOf(store, userId);
+/** The unread count /v1/me and the moments read: the accountants' messages after the person's reads, per profile. MUT-2122: a hidden Personal's are not counted. */
+export async function unreadFromThreads(store: Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users'>, userId: string): Promise<{ total: number; byProfile: Array<{ profileId: string; count: number }> }> {
+  const owned = await visibleProfileIds(store, await visibilityUserOf(store, userId), await ownedOrganizationsOf(store, userId));
   const byProfile = await store.support.unreadByProfile({ userId, organizationIds: owned, authorKinds: ['accountant'] });
   const rows = byProfile.map((r) => ({ profileId: r.organizationId, count: r.count }));
   return { total: rows.reduce((n, r) => n + r.count, 0), byProfile: rows };

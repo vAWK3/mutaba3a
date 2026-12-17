@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canHidePersonal, isVisibleProfile, resolveLandingProfile, type VisibilityEntry, type VisibilityUser } from '../profile-visibility.js';
+import { canHidePersonal, isVisibleProfile, resolveLandingProfile, visibleOnly, visibleProfileIds, type VisibilityEntry, type VisibilityUser } from '../profile-visibility.js';
 import type { MembershipRole, Organization } from '../repositories/ports.js';
 
 /** MUT-2121: the one "is this profile visible to the person" check and the landing-profile resolver. */
@@ -83,5 +83,36 @@ describe('resolveLandingProfile', () => {
   });
   it('returns null for a person with no profile', () => {
     expect(resolveLandingProfile(shown, [])).toBeNull();
+  });
+});
+
+describe('visibleOnly (MUT-2122)', () => {
+  const rows = [entry(shop), entry(personal), entry(studio)];
+  const of = (e: VisibilityEntry) => e.organization;
+  it('keeps every profile while Personal is shown', () => {
+    expect(visibleOnly(shown, rows, of)).toHaveLength(3);
+  });
+  it('drops the person\'s Personal when hidden', () => {
+    expect(visibleOnly(hidden, rows, of).map((e) => e.organization.id)).toEqual(['shop', 'studio']);
+  });
+  it('keeps a hidden Personal when it is all that is left', () => {
+    expect(visibleOnly(hidden, [entry(personal)], of)).toHaveLength(1);
+  });
+});
+
+describe('visibleProfileIds (MUT-2122)', () => {
+  const orgs = new Map([shop, personal, studio].map((o) => [o.id, o]));
+  const reads: string[] = [];
+  const store = { organizations: { getById: async (id: string) => (reads.push(id), orgs.get(id) ?? null) } } as never;
+  it('reads nothing while Personal is shown', async () => {
+    reads.length = 0;
+    expect(await visibleProfileIds(store, shown, ['shop', 'personal'])).toEqual(['shop', 'personal']);
+    expect(reads).toEqual([]);
+  });
+  it('drops the hidden Personal id', async () => {
+    expect(await visibleProfileIds(store, hidden, ['shop', 'personal', 'studio'])).toEqual(['shop', 'studio']);
+  });
+  it('keeps it when nothing else is left', async () => {
+    expect(await visibleProfileIds(store, hidden, ['personal'])).toEqual(['personal']);
   });
 });

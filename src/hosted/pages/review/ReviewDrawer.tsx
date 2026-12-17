@@ -18,6 +18,7 @@ import { CreditNotePanel } from './CreditNotePanel';
 import { useReviewFindings } from './useReviewFindings';
 import { DocumentKindChip } from './DocumentKindChip';
 import { useCreditNoteReview } from './useCreditNoteReview';
+import { visibleProfiles } from '../../data/visibleProfiles';
 
 /**
  * MUT-1630 (epic MUT-1402, MUT-1444 layout A refined): one To review item in a drawer over the list. Wide (1040) beside the
@@ -184,10 +185,10 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
                     {t(direction === 'IN' ? 'hosted.review.action.income' : 'hosted.review.action.expense')}
                   </Button>
                 ))}
-                {me.profiles.length > 1 && (
+                {visibleProfiles(me, me.profiles).length > 1 && (
                   <select className="hp-review-kind" value={item.profileId ?? ''} aria-label={t('hosted.review.route.profile')} onChange={(e) => e.target.value && e.target.value !== item.profileId && onRoute({ profileId: e.target.value })}>
                     {item.profileId === null && <option value="">{t('hosted.review.chip.PROFILE')}</option>}
-                    {me.profiles.map((p) => (
+                    {visibleProfiles(me, me.profiles).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>

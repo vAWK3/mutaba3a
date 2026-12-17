@@ -3125,3 +3125,9 @@ MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as 
 | `src/hosted/pages/review/ReviewFindings.tsx`, `useReviewFindings.tsx`, `src/hosted/data/reconcileFindings.ts`, `useAccountWord.ts` | Books check findings on a To review item (MUT-2117): `useReviewFindings` (`render(slot)`), `FindingLine`, `FindingsMark`; `linesOf`, `slotOf`, `fixOf`, `accountWordOf` ("Card ··4821"), `useAccountWord` |
 
 `data/taxIdentityRules.ts` `isBusinessProfile(profile)`: a business as the server counts it, a profile typed Business or an owner-less firm Malafat syncs (type null, `business: true`). The Business details gates (`businessDetailsOpen`, `businessAddressOpen`, `taxIdentityApplies`) and the profile page's kind label read it; never test `type === 'BUSINESS'` alone for a business gate.
+
+## Profile visibility helpers (MUT-2121, MUT-2122, ADR-638)
+| Where | What |
+|---|---|
+| `server/src/profile-visibility.ts` | `isVisibleProfile`, `visibleOnly(user, items, organizationOf)`, `visibleProfileIds(store, user, ids)` (reads profiles only while Personal is hidden), `visibilityUserOf(store, userId)`, `visibleVerdictProfilesOf(store, user)`. A hidden Personal that is all that is left stays in the set. Every aggregate asks these; nobody tests `personalHidden` by hand. |
+| `src/hosted/data/visibleProfiles.ts` | `isVisibleProfile(me, profile)`, `visibleProfiles(me, me.profiles)`: the portal's twin, for every list, pick and cross-profile read except the chip sheet and landing (MUT-2124, MUT-2125). Usage: `visibleProfiles(me, me.profiles).filter(...)`. Test: `data/__tests__/visibleProfiles.test.ts`. |

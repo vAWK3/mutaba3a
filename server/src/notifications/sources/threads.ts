@@ -1,6 +1,10 @@
+import { visibilityUserOf, visibleProfileIds } from '../../profile-visibility.js';
 import { ownedOrganizationsOf } from '../../support/threads.js';
 import { windowStart, type NotificationContext } from '../context.js';
 import { NOTIFICATION_LIMIT, type NotificationItem } from '../types.js';
+
+/** The profiles the person owns or co-owns, without a hidden Personal (MUT-2122): the bell lists and lights for these only. */
+const visibleOwnedOf = async (ctx: NotificationContext): Promise<string[]> => visibleProfileIds(ctx.store, await visibilityUserOf(ctx.store, ctx.userId), await ownedOrganizationsOf(ctx.store, ctx.userId));
 
 /**
  * Messages (an accountant's, newest per thread) and document inquiries (MUT-1561, unread ones) on the profiles the person
@@ -9,7 +13,7 @@ import { NOTIFICATION_LIMIT, type NotificationItem } from '../types.js';
  */
 export async function threadItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const { store, userId } = ctx;
-  const owned = await ownedOrganizationsOf(store, userId);
+  const owned = await visibleOwnedOf(ctx);
   if (owned.length === 0) return [];
   const since = windowStart(ctx.now).getTime();
   const [messageRows, inquiryRows] = await Promise.all([
@@ -58,7 +62,7 @@ export async function threadItems(ctx: NotificationContext): Promise<Notificatio
 
 /** Whether any owned profile has an unread accountant message or inquiry; one query per profile, run together. */
 export async function threadsUnread(ctx: NotificationContext): Promise<boolean> {
-  const owned = await ownedOrganizationsOf(ctx.store, ctx.userId);
+  const owned = await visibleOwnedOf(ctx);
   const rows = await Promise.all(owned.map((organizationId) => ctx.store.support.unreadThreadsOf({ userId: ctx.userId, organizationId, kinds: ['accountant', 'document_inquiry'], authorKinds: ['accountant'] })));
   return rows.some((r) => r.length > 0);
 }

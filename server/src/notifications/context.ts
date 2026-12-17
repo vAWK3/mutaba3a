@@ -1,3 +1,4 @@
+import { isVisibleProfile, visibilityUserOf } from '../profile-visibility.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { NOTIFICATION_WINDOW_DAYS } from './types.js';
 
@@ -14,9 +15,11 @@ export interface NotificationContext {
 
 export const windowStart = (now: Date): Date => new Date(now.getTime() - NOTIFICATION_WINDOW_DAYS * 86_400_000);
 
-/** A profile the person may see items for: a member's, or one an accountant has an ACTIVE grant on. */
+/** A profile the person may see items for: a member's, or one an accountant has an ACTIVE grant on. MUT-2122: never their own hidden Personal. */
 export async function profileNameFor(ctx: NotificationContext, profileId: string): Promise<string | null> {
   const [membership, grant] = await Promise.all([ctx.store.memberships.find(ctx.userId, profileId), ctx.store.accountantGrants.findActive(ctx.userId, profileId)]);
   if (!membership && !grant) return null;
-  return (await ctx.store.organizations.getById(profileId))?.name ?? null;
+  const organization = await ctx.store.organizations.getById(profileId);
+  if (!organization || !isVisibleProfile(await visibilityUserOf(ctx.store, ctx.userId), organization)) return null;
+  return organization.name;
 }
