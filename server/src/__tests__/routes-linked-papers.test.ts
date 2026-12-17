@@ -20,7 +20,7 @@ const keyOf = (url: string) => new URL(url).pathname.replace(/^\/+/, '').replace
 const FILE = { filename: 'note.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
 
 /**
- * MUT-2177 (epic MUT-2175, ADR-642): a bill's and an expense's `linked[]`, the paper link and unlink on a bill, the
+ * MUT-2177 (epic MUT-2175, ADR-643): a bill's and an expense's `linked[]`, the paper link and unlink on a bill, the
  * Matches ranking, the credit-note guard and the Needs receipt rule over HTTP, on the memory store; dark unless LINKED_PAPERS.
  */
 async function setup(linkedPapers = true, supplierCredits = true) {

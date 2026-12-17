@@ -22207,7 +22207,7 @@ export interface paths {
         };
         /**
          * To-review files that probably belong to this expense (MUT-2177)
-         * @description READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person's tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.464.0-mut2177.
+         * @description READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person's tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
          */
         get: {
             parameters: {
@@ -37221,11 +37221,13 @@ export interface paths {
         put?: never;
         /**
          * Upload a bank or card statement to be read into its transactions (MUT-791)
-         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
+         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
          */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    paymentAccountId?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -40185,7 +40187,7 @@ export interface paths {
         };
         /**
          * To-review files that probably belong to this bill (MUT-2177)
-         * @description The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.464.0-mut2177.
+         * @description The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
          */
         get: {
             parameters: {
@@ -40282,7 +40284,7 @@ export interface paths {
         put?: never;
         /**
          * Link a paper to a bill: file a To-review receipt on it (MUT-2177)
-         * @description A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past 10 files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.464.0-mut2177.
+         * @description A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past 10 files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.467.0-mut2177.
          */
         post: {
             parameters: {
@@ -40382,7 +40384,7 @@ export interface paths {
         post?: never;
         /**
          * Unlink a paper from a bill: the file goes back to To review (MUT-2177)
-         * @description The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.464.0-mut2177.
+         * @description The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.467.0-mut2177.
          */
         delete: {
             parameters: {
@@ -68405,6 +68407,18 @@ export interface components {
                 status: "ok" | "error";
                 items: components["schemas"]["HomeDocument"][];
             };
+            /** @description MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163. */
+            received: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeReceived"][];
+            };
+            /** @description MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163. */
+            customers: {
+                /** @enum {string} */
+                status: "ok" | "error";
+                items: components["schemas"]["HomeCustomer"][];
+            };
             accountant: components["schemas"]["HomeAccountant"];
             /** @description MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
             statements: {
@@ -68464,6 +68478,26 @@ export interface components {
              * @enum {string|null}
              */
             problem: "not_sent" | "failed" | "cancelled" | "awaiting_allocation" | null;
+        };
+        HomeReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string|null} */
+            kind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "ORDER" | "OTHER" | null;
+            /** @description The vendor the person approved, else the one the reader suggested. */
+            party: string | null;
+            /** Format: date */
+            receivedOn: string;
+        };
+        HomeCustomer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The day the customer was last added, invoiced or had income recorded.
+             */
+            lastActivityOn: string;
         };
         /** @description Owners and co-owners only; null for staff. */
         HomeAccountant: {
@@ -72442,7 +72476,7 @@ export interface components {
             } | null;
         };
         ExpenseDetail: components["schemas"]["Expense"] & {
-            /** @description MUT-2177 (ADR-642): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.464.0-mut2177. */
+            /** @description MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177. */
             linked?: components["schemas"]["LinkedItem"][];
             receipts: components["schemas"]["ExpenseReceipt"][];
             /** @description MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800. */
@@ -72460,7 +72494,7 @@ export interface components {
                 receiptId: string | null;
             }[];
         };
-        /** @description MUT-2177 (epic MUT-2175, ADR-642): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. Since 1.464.0-mut2177. */
+        /** @description MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. Since 1.467.0-mut2177. */
         LinkedItem: {
             /**
              * @description BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it.
@@ -72687,7 +72721,7 @@ export interface components {
         LinkMatches: {
             items: components["schemas"]["LinkMatch"][];
         };
-        /** @description MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. Since 1.464.0-mut2177. */
+        /** @description MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. Since 1.467.0-mut2177. */
         LinkMatch: {
             receipt: components["schemas"]["ExpenseReceipt"];
             /** @enum {string} */
@@ -73963,11 +73997,11 @@ export interface components {
                     };
                     /** @description MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975. */
                     quoteTargets: components["schemas"]["IssuedDocType"][];
-                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
+                    /** @description MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. `when` OPEN: while something is left to collect or issue; WITHOUT_TAX_DOCUMENT (MUT-2167): a receipt no tax invoice documents yet. `main` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own `nextSteps` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while `quotes` is on. Absent while `document_flow` is off. Since 1.461.0-mut2152. */
                     nextSteps?: {
                         from: components["schemas"]["IssuedDocType"];
                         /** @enum {string} */
-                        when: "OPEN";
+                        when: "OPEN" | "WITHOUT_TAX_DOCUMENT";
                         /** @enum {string} */
                         action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
                         to: components["schemas"]["IssuedDocType"];
@@ -74186,7 +74220,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).
+             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167.
              */
             appliesToDocumentId?: string;
             /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
@@ -74565,10 +74599,10 @@ export interface components {
              */
             state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
             /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice).
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount).
              * @enum {string}
              */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST";
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT";
             /** @description The document this chain was read for. */
             current: boolean;
         };
@@ -77538,7 +77572,7 @@ export interface components {
             receiptId?: string;
         };
         BillDetail: components["schemas"]["Bill"] & {
-            /** @description MUT-2177 (ADR-642): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.464.0-mut2177. */
+            /** @description MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177. */
             linked?: components["schemas"]["LinkedItem"][];
             /** @description Newest paid first, POSTED and REVERSED */
             payments: components["schemas"]["BillPaymentOnBill"][];

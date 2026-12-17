@@ -275,7 +275,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
-  // ---- MUT-2177 (epic MUT-2175, ADR-642): papers from outside MTB3A, linked to a bill ----
+  // ---- MUT-2177 (epic MUT-2175, ADR-643): papers from outside MTB3A, linked to a bill ----
 
   /** The paper routes exist only while LINKED_PAPERS is on. */
   function papersOn(c: Context<AppEnv>): void {
@@ -288,7 +288,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bills/{billId}/link-matches',
       tags: ['Bills'],
       summary: 'To-review files that probably belong to this bill (MUT-2177)',
-      description: 'The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person\'s tap. 404 while LINKED_PAPERS is off. Since 1.464.0-mut2177.',
+      description: 'The "Matches" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person\'s tap. 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.',
       security: PERSON,
       middleware: [requireScope('bills:read')] as const,
       request: { params: BillIdParamSchema },
@@ -309,7 +309,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bills/{billId}/papers',
       tags: ['Bills'],
       summary: 'Link a paper to a bill: file a To-review receipt on it (MUT-2177)',
-      description: `A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past ${MAX_RECEIPTS_PER_EXPENSE} files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.464.0-mut2177.`,
+      description: `A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past ${MAX_RECEIPTS_PER_EXPENSE} files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.467.0-mut2177.`,
       security: PERSON,
       middleware: [requireScope('bills:write')] as const,
       request: { params: BillIdParamSchema, body: jsonBody(LinkPaperRequestSchema) },
@@ -342,7 +342,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bills/{billId}/papers/{receiptId}',
       tags: ['Bills'],
       summary: 'Unlink a paper from a bill: the file goes back to To review (MUT-2177)',
-      description: 'The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.464.0-mut2177.',
+      description: 'The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.467.0-mut2177.',
       security: PERSON,
       middleware: [requireScope('bills:write')] as const,
       request: { params: BillIdParamSchema.merge(ReceiptIdParamSchema) },

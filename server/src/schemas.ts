@@ -21,7 +21,7 @@ import { DOCUMENTS_PREFERENCES } from './issuing/documents-due.js';
 import { ISSUED_STATE_FILTERS } from './issuing/document-states.js';
 import { QUOTE_STATE_FILTERS, QUOTE_STATUSES } from './issuing/quote.js';
 import { CHAIN_RELATIONS, CHAIN_STATES } from './issuing/document-flow.js';
-import { NEXT_STEP_ACTIONS } from './jurisdictions/pack.js';
+import { NEXT_STEP_ACTIONS, NEXT_STEP_WHENS } from './jurisdictions/pack.js';
 import { DEFAULT_ISSUED_SORT, ISSUED_SORTS } from './issuing/list-filter.js';
 import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
@@ -6186,7 +6186,7 @@ export const ExpenseReceiptSchema = z
   })
   .openapi('ExpenseReceipt');
 
-const LINKED_PAPERS_SINCE = 'Since 1.464.0-mut2177.';
+const LINKED_PAPERS_SINCE = 'Since 1.467.0-mut2177.';
 export const LinkedItemSchema = z
   .object({
     source: z.enum(['BILL_FILE', 'PAYMENT_RECEIPT', 'CREDIT', 'PAPER']).openapi({ description: 'BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it.' }),
@@ -6199,8 +6199,8 @@ export const LinkedItemSchema = z
     fileType: z.enum(['PDF', 'IMAGE']).nullable(),
     amount: AmountSchema.nullable().openapi({ description: 'The applied amount, on a CREDIT row only: a paper never carries money.' }),
   })
-  .openapi('LinkedItem', { description: `MUT-2177 (epic MUT-2175, ADR-642): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. ${LINKED_PAPERS_SINCE}` });
-const linkedField = LinkedItemSchema.array().max(50).optional().openapi({ description: `MUT-2177 (ADR-642): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in \`receipts\`). ${LINKED_PAPERS_SINCE}` });
+  .openapi('LinkedItem', { description: `MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. ${LINKED_PAPERS_SINCE}` });
+const linkedField = LinkedItemSchema.array().max(50).optional().openapi({ description: `MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in \`receipts\`). ${LINKED_PAPERS_SINCE}` });
 
 export const LinkPaperRequestSchema = z.object({ receiptId: uuid.openapi({ description: 'A READY To-review receipt of this profile.' }) }).strict().openapi('LinkPaperRequest');
 export const PaperLinkedSchema = z.object({ receipt: ExpenseReceiptSchema, linked: LinkedItemSchema.array().max(50) }).openapi('PaperLinked');
@@ -8024,9 +8024,9 @@ export const IssuingRulesSchema = z
               entryTypes: z.object({ owed: z.array(IssuedDocTypeSchema), received: z.array(IssuedDocTypeSchema) }).openapi({ description: 'What an entry already recorded may become: an Owed one, a Received one.' }),
               quoteTargets: z.array(IssuedDocTypeSchema).openapi({ description: 'MUT-1975 (ADR-627): what a quote of this business type converts into, in the order offered; empty while the `quotes` feature is off. Since 1.450.0-mut1975.' }),
               nextSteps: z
-                .array(z.object({ from: IssuedDocTypeSchema, when: z.enum(['OPEN']), action: z.enum(NEXT_STEP_ACTIONS), to: IssuedDocTypeSchema, main: z.union([z.literal(true), z.literal('BY_PREFERENCE')]).nullable() }))
+                .array(z.object({ from: IssuedDocTypeSchema, when: z.enum(NEXT_STEP_WHENS), action: z.enum(NEXT_STEP_ACTIONS), to: IssuedDocTypeSchema, main: z.union([z.literal(true), z.literal('BY_PREFERENCE')]).nullable() }))
                 .optional()
-                .openapi({ description: `MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. \`when\` OPEN: while something is left to collect or issue. \`main\` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own \`nextSteps\` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while \`quotes\` is on. Absent while \`document_flow\` is off. ${DOCUMENT_FLOW_SINCE}` }),
+                .openapi({ description: `MUT-2152 (ADR-637): the flow map: each document's legal next steps for this business type, in the order offered. \`when\` OPEN: while something is left to collect or issue; WITHOUT_TAX_DOCUMENT (MUT-2167): a receipt no tax invoice documents yet. \`main\` true: the main step; BY_PREFERENCE: main when its type is the one the client's documents preference names; null: an other step. Display only (each document's own \`nextSteps\` is what to offer; the server still refuses what the pack refuses). Issue from quote rows only while \`quotes\` is on. Absent while \`document_flow\` is off. ${DOCUMENT_FLOW_SINCE}` }),
             }),
           )
           .openapi({ description: 'The business types offered, in the order shown (a subset of the closed DealerType list).' }),
@@ -8232,7 +8232,7 @@ export const IssueDocumentRequestSchema = z
         description:
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
-    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).' }),
+    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt\'s client, currency and amount; it posts nothing (no Owed, no Received: the receipt\'s money is the income), links to the receipt\'s Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client\'s; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167.' }),
     payment: z
       .object({
         method: PaymentMethodSchema,
@@ -8557,7 +8557,7 @@ export const DocumentChainItemSchema = z
     displayNumber: z.string(),
     issuedAt: z.string().datetime(),
     state: z.enum(CHAIN_STATES).openapi({ description: 'OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).' }),
-    relation: z.enum(CHAIN_RELATIONS).openapi({ description: 'How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice).' }),
+    relation: z.enum(CHAIN_RELATIONS).openapi({ description: 'How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt\'s amount).' }),
     current: z.boolean().openapi({ description: 'The document this chain was read for.' }),
   })
   .openapi('DocumentChainItem');

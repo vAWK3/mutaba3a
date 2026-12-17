@@ -396,7 +396,7 @@ export const STORE_ACCESS: StoreAccess = {
   customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -1014,7 +1014,7 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },
     receiptIdsOf: { read: 'bills' },
-    // MUT-2177 (ADR-642): a paper is filed on, and taken off, a bill under the bills write.
+    // MUT-2177 (ADR-643): a paper is filed on, and taken off, a bill under the bills write.
     fileReceipt: { write: 'bills' },
     unfileReceipt: { write: 'bills' },
     allocationsOfBill: { read: 'bills' },

@@ -1,0 +1,139 @@
+import { useLanguage } from '../../../lib/i18n/core';
+import type { HostedProfile } from '../../api/client';
+import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/homeTodo';
+import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
+import type { ReceiptsAvailability } from '../../data/receiptQueries';
+import { useIsLocalMode } from '../../session/mode';
+import { useInboxWhileElsewhere } from '../../data/incomeInvoiceQueries';
+import { useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
+import { needsCountOf } from '../../data/needsReceiptCounts';
+import { useDocumentsDueCount } from '../../data/documentsDueQueries';
+import { issuesElsewhere, useInvoicingWorthAsking } from '../../data/issuingQueries';
+import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
+import { clientVatVisible } from '../client-books/vatPeriodRules';
+import { periodCardOf, rhythmAskDue } from './periodCardRules';
+import { usePeriodStatus } from '../../data/periodStatusQueries';
+import { useReviewCounts, useReviewInbox } from '../../data/reviewQueries';
+import { useBillsDue } from '../../data/billQueries';
+import { billsVisible, homeBillsDue } from '../../data/billRules';
+import { todayInZone } from '../../format/dates';
+import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
+import { monthNotClosed } from '../../data/closeRules';
+import { usePendingExpenses } from '../../data/approvalQueries';
+import { mayApproveExpenses } from '../../data/roleAccess';
+
+/**
+ * Everything that waits on Home, read once for both pages (MUT-2145): today's Waiting lane (personal profiles, signed out,
+ * a profile without the business Home) and the business Home's Needs you. Moved out of `WaitingLane` with its conditions
+ * unchanged, so no condition is copied; the pages only decide how it is drawn.
+ */
+export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailability, toReview: number) {
+  const { language } = useLanguage();
+  const summary = useOrganizationSummary(profile.id);
+  const names = useCustomerDirectory(profile.id);
+  const local = useIsLocalMode();
+  // MUT-1491: with To review on, one group stands for the receipts, invoice copies and statements that wait.
+  const reviewOn = useReviewInbox();
+  const reviewCounts = useReviewCounts(profile.id, reviewOn).data;
+  const reviewCount = reviewCounts?.total ?? 0;
+  const reviewing = !reviewOn && availability === 'on' ? toReview : 0;
+  const overdue = summary.data ? overdueClientCount(summary.data) : 0;
+  // MUT-660: null where invoicing is off (and on this device), so the group never shows there.
+  // MUT-1296: and never asked while the profile issues its invoices in another system.
+  const toIssueCount = useDocumentsDueCount(profile.id, useInvoicingWorthAsking(profile) && !issuesElsewhere(profile));
+  const toIssue = toIssueCount.data ?? 0;
+  // MUT-1296 (Q7): in To issue's place while on, the inbox's invoices to review, where the inbox serves the profile.
+  const elsewhereInbox = useInboxWhileElsewhere(profile);
+  const invoicesToReview = !reviewOn && elsewhereInbox.availability === 'on' ? (elsewhereInbox.toReview ?? 0) : 0;
+  // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
+  const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
+  // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
+  const status = usePeriodStatus(profile.id, !local && profile.type === 'BUSINESS' && profile.owned === true).data ?? null;
+  const periodCard = periodCardOf(status, todayInZone(profile.timezone), new Date(), language);
+  const rhythmAsk = rhythmAskDue(status);
+  // The period card is the VAT group grown: one or the other, never both.
+  const vatShown = periodCard === null && vat !== null && clientVatVisible(vat, new Date());
+  // MUT-309 (S9): bills overdue or due this week, on a firm profile that reads bills; never asked elsewhere.
+  const today = todayInZone(profile.timezone);
+  const billsDue = useBillsDue(profile.id, today, billsVisible(profile, local)).data ?? [];
+  const billsDueCount = homeBillsDue(billsDue, today, billsDue.length).length;
+  const billsShown = billsDueCount > 0;
+  // MUT-794: a statement waiting for Confirm, and entries from statements with no receipt; hidden at 0 and where statements are off.
+  const statements = useStatementsAvailability(profile.id);
+  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
+  const needsCount = needsCountOf(needs.data);
+  const needsItems = needs.data?.groups.flatMap((g) => g.items) ?? [];
+  const statementsShown = (!reviewOn && statements.toReview.length > 0) || needsCount > 0;
+  // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
+  const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  // MUT-1062: the books check's findings that need the person; a count, hidden at 0 and where the check is off.
+  const booksCheckCount = useBooksCheckCount(profile.id, useBooksCheckEnabled(profile)) ?? 0;
+  // MUT-312 (U6): the month waiting to be closed, for the people who close it.
+  const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
+
+  const pending = summary.isPending || availability === 'checking';
+  const calm =
+    reviewing === 0 &&
+    overdue === 0 &&
+    toIssue === 0 &&
+    !vatShown &&
+    !billsShown &&
+    periodCard === null &&
+    !rhythmAsk &&
+    toApprove === 0 &&
+    !notClosed &&
+    !statementsShown &&
+    booksCheckCount === 0 &&
+    invoicesToReview === 0 &&
+    reviewCount === 0;
+  return {
+    summary,
+    names,
+    reviewOn,
+    reviewCounts,
+    reviewCount,
+    reviewing,
+    overdue,
+    overdueList: summary.data ? overdueClients(summary.data, OVERDUE_SHOWN) : [],
+    toIssue,
+    invoicesToReview,
+    vat,
+    vatShown,
+    status,
+    periodCard,
+    rhythmAsk,
+    today,
+    billsDue,
+    billsShown,
+    billsDueCount,
+    statements,
+    needs,
+    needsCount,
+    needsItems,
+    toApprove,
+    booksCheckCount,
+    notClosed,
+    state: summary.isError ? ('error' as const) : pending ? ('pending' as const) : calm ? ('calm' as const) : ('groups' as const),
+  };
+}
+
+export type Waiting = ReturnType<typeof useWaiting>;
+
+/** How many entries the second box holds (the review groups are the first box). */
+export function otherLines(w: Waiting): number {
+  return [
+    w.toApprove > 0,
+    !!w.notClosed,
+    w.reviewing > 0,
+    !w.reviewOn && w.statements.toReview.length > 0,
+    w.booksCheckCount > 0,
+    w.needsCount > 0,
+    w.overdue > 0,
+    w.billsShown,
+    w.toIssue > 0,
+    w.invoicesToReview > 0,
+    w.vatShown && !!w.vat,
+    !!w.periodCard && !!w.status,
+    w.rhythmAsk,
+  ].filter(Boolean).length;
+}

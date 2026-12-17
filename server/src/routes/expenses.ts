@@ -263,14 +263,14 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     },
   );
 
-  // MUT-2177 (epic MUT-2175, ADR-642): the "Matches" group of the link picker. Linking itself is the existing file / refile.
+  // MUT-2177 (epic MUT-2175, ADR-643): the "Matches" group of the link picker. Linking itself is the existing file / refile.
   app.openapi(
     createRoute({
       method: 'get',
       path: '/v1/expenses/{expenseId}/link-matches',
       tags: ['Expenses'],
       summary: 'To-review files that probably belong to this expense (MUT-2177)',
-      description: 'READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person\'s tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.464.0-mut2177.',
+      description: 'READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person\'s tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ExpenseIdParamSchema },

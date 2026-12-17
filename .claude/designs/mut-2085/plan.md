@@ -23,13 +23,13 @@ Constants in one place, each commented: `DEFAULT_DAY = 1`, `LEARN_FROM_MONTHS = 
 | `ADDED` | a CONFIRMED read answers `lastDue` | `nextDue`, or the one after when `nextDue` is already answered |
 | `TO_CONFIRM` | a DONE or REVIEW read answers `lastDue`; carries its `readId` (newest) | `lastDue` |
 | `DUE` | no CONFIRMED read in 13 months | `lastDue` when it is today, else `nextDue` |
-| `DUE` | today < `lastDue + LATE_AFTER_DAYS` | `lastDue` |
+| `DUE` | today <= `lastDue + LATE_AFTER_DAYS` | `lastDue` |
 | `LATE` | otherwise | `lastDue` |
 
 An account that never had a statement is never late, and one left alone for 13 months stops being late.
 `lastAddedOn` = the newest CONFIRMED read's uploadedOn, or null.
 
-Basel's answer (option A, 2026-12-17, relayed by the board): late 5 days after the expected day, and the day is learned only from uploads in two different months. Due on the 10th: `DUE` from the 10th to the 14th, `LATE` from the 15th. ADR-640's wording belongs to MUT-2088's builder.
+Basel's answer (option A, 2026-12-17, relayed by the board): late only after 5 days (day 5 is still due), and the day is learned only from uploads in two different months. Due on the 10th: `DUE` from the 10th to the 15th, `LATE` from the 16th. ADR-640's wording belongs to MUT-2088's builder.
 
 ### Storage
 - Migration `<date>_mut2088_statement_day`: `payment_accounts."statementDay" SMALLINT NULL`, CHECK `BETWEEN 1 AND 28`; index `bank_statement_reads ("organizationId", "paymentAccountId", "createdAt")`. Additive, template `20261211100000_mut1639_payment_account_issuer`. Learned days are never stored.
@@ -53,7 +53,7 @@ Basel's answer (option A, 2026-12-17, relayed by the board): late 5 days after t
 1. Confirmed statements uploaded in fewer than 2 different months return day 1, `DEFAULT`; in 2 or more, the learned day, `LEARNED`. Several uploaded in one month count once.
 2. A chosen day returns `CHOSEN` and stays after more uploads; `null` goes back to learning; 0, 29 and 1.5 are refused (422 with the field).
 3. Archived accounts are absent from both reads.
-4. With no statement for that month, the account is `DUE` for the first 4 days after the expected day and `LATE` from the 5th; an account that never had one is `DUE`; an upload waiting to be confirmed is `TO_CONFIRM`.
+4. With no statement for that month, the account is `DUE` through day 5 after the expected day and `LATE` from day 6; an account that never had one is `DUE`; an upload waiting to be confirmed is `TO_CONFIRM`.
 5. Undoing or deleting a statement changes the answer on the next read.
 6. Statements off: the schedule is 404 and Home's `statements` is null, with no statement query made. Signed out: the route doesn't exist.
 7. Another profile's accounts and statements never count. Reads with no linked account teach nothing.
@@ -61,7 +61,7 @@ Basel's answer (option A, 2026-12-17, relayed by the board): late 5 days after t
 9. `openapi:check` passes; generated portal types are updated; no tail, label or day is logged.
 
 ### Tests (red first)
-- Pure: each expected-day example above; month ends; 31-day upload; DST and a non-Israeli timezone; due today; 4 and 5 days after; three uploads in one evening; early upload; catch-up of an old statement; half-month upload; no rows (`periodTo` null); changed day mid-cycle; year end.
+- Pure: each expected-day example above; month ends; 31-day upload; DST and a non-Israeli timezone; due today; 5 and 6 days after; three uploads in one evening; early upload; catch-up of an old statement; half-month upload; no rows (`periodTo` null); changed day mid-cycle; year end.
 - Store contract: `statementDay` round trip, CHECK, `scheduleReads` filter and scope.
 - Routes: PATCH, schedule, Home section, the roles (owner, co-owner, bookkeeper, submitter 403), flag off, failing source.
 - Root: local-mode migration 41 → 42, then the root suite (it imports server code).

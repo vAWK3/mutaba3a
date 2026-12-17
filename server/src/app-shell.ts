@@ -80,7 +80,7 @@ export interface ApiShellDependencies {
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain, and `document_flow` in /v1/me. Absent = off: the fields are absent. */
   documentFlow?: boolean;
-  /** MUT-2175 (LINKED_PAPERS, ADR-642): linked papers, and `linked_papers` in /v1/me. Absent = off. */
+  /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers, and `linked_papers` in /v1/me. Absent = off. */
   linkedPapers?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;

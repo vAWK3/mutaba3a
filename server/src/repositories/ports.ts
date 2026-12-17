@@ -1258,6 +1258,8 @@ export interface CustomerRepository {
   findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
   /** MUT-1726: the profile's oldest ACTIVE customer with exactly this name (the office links a client book by its legal name). */
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
+  /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
+  listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
 }
 
 export interface ProjectRepository {
@@ -8668,7 +8670,15 @@ export type IssueResult =
   /** MUT-1975: the quote is missing (or another profile's, or not a quote), cancelled, has nothing left, or moved since it was read (a FULL share). */
   | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
-  | { kind: 'quote_share_exceeds'; remainingMinor: bigint };
+  | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
+  /**
+   * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
+   * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
+   */
+  | { kind: 'original_refused'; reason: OriginalRefusal };
+
+/** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
+export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH';
 
 /** MUT-1975 (ADR-627): what a quote's status is derived from (quote.ts `quoteFacts`). */
 export interface QuoteRows {
@@ -9836,7 +9846,7 @@ export interface BillRepository {
   /** The live receipts filed to the bill. */
   receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
   /**
-   * MUT-2177 (ADR-642): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
+   * MUT-2177 (ADR-643): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
    * locks. The bill's money is untouched. At most `maxReceipts` READY files on a bill.
    */
   fileReceipt(organizationId: string, billId: string, receiptId: string, maxReceipts: number): Promise<FileOntoBillResult>;
@@ -10088,6 +10098,8 @@ export interface CreateBankStatementReadInput {
   sizeBytes: number;
   expiresAt: Date;
   at: Date;
+  /** MUT-2180: the live account the person pressed Add on; the job keeps it only when the statement prints no digits. */
+  paymentAccountId?: string | null;
 }
 
 export type CreateBankStatementReadResult =

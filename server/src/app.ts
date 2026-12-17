@@ -694,7 +694,7 @@ export interface AppDependencies {
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain. Absent = off: the fields are absent, /v1/me never names `document_flow`. */
   documentFlow?: boolean;
-  /** MUT-2175 (LINKED_PAPERS, ADR-642): linked papers (`linked[]`, `papers[]`, the link routes). Absent = off: the fields are absent, the routes answer 404, /v1/me never names `linked_papers`. */
+  /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers (`linked[]`, `papers[]`, the link routes). Absent = off: the fields are absent, the routes answer 404, /v1/me never names `linked_papers`. */
   linkedPapers?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
@@ -912,7 +912,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.464.0-mut2177';
+export const API_VERSION = '1.467.0-mut2177';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
