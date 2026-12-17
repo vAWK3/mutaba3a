@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
@@ -45,6 +45,11 @@ import { DocumentNotes } from './issued/DocumentNotes';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { stateLabel } from '../../components/stateLabel';
 import { quotesOn } from '../../data/quotes';
+import { LinkedDocuments } from './issued/LinkedDocuments';
+import { NextStep } from './issued/NextStep';
+import { stepStart, stepText, typeProp, type FlowStep } from './issued/documentFlow';
+import { useWideRail } from './issued/useWideRail';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { trackDocumentHistoryOpened } from '../../analytics/documentHistory';
 
 /**
@@ -249,6 +254,19 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       trackSendAfterIssueOpened();
     }
   }
+  // MUT-2142: the steps and the chain are the server's (DOCUMENT_FLOW); absent, the page is as it was. Counted once per view.
+  const flowShown = useRef('');
+  const wideRail = useWideRail();
+  const flowDoc = doc.data;
+  const flowMain = flowDoc?.nextSteps?.main ?? null;
+  const dealer = issuer.data?.dealerType?.toLowerCase();
+  useEffect(() => {
+    if (!flowDoc || !flowMain || !writable || issuesElsewhere(profile) || (dealer !== 'licensed' && dealer !== 'exempt' && dealer !== 'company' && dealer !== 'nonprofit')) return;
+    const key = `${flowDoc.id}|${flowMain.action}|${flowMain.docType}`;
+    if (flowShown.current === key) return;
+    flowShown.current = key;
+    void trackPortal('document_next_step_shown', { from_type: typeProp(flowDoc.docType), to_type: typeProp(flowMain.docType), others_count: flowDoc.nextSteps?.others.filter(Boolean).length ?? 0, business_type: dealer });
+  }, [flowDoc, flowMain, writable, profile, dealer]);
   const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
   const [seenState, setSeenState] = useState(stateKey);
   const [stateChanged, setStateChanged] = useState(false);
@@ -309,7 +327,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, canSend);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile) };
+    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile), flow: d.nextSteps !== undefined && writable && !issuesElsewhere(profile) };
     // MUT-1975: a conversion opens the issue drawer from convert-start; the client and the currency are the quote's.
     const openDocument = (id: string) => void navigate(embedded ? { to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, doc: id })) as never } : { to: `/p/${profile.id}/documents/issued/${id}` });
     const convertStart = (): IssueStart | null =>
@@ -322,6 +340,23 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         : null;
     const validDays = d.validUntil ? Math.round((Date.parse(`${d.validUntil}T00:00:00Z`) - Date.parse(`${d.documentDate}T00:00:00Z`)) / 86_400_000) : undefined;
     const mainId = mainActionOf(d, ctx);
+    const creditStart = (): IssueStart => ({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+    // MUT-2142: the server's steps. Send leads while the document has not gone out; the step then leads Actions. The page decides no step.
+    const steps = ctx.flow && ctx.canIssue ? d.nextSteps : undefined;
+    const mainStep: FlowStep | null = steps && mainId !== 'send' ? steps.main : null;
+    const menuSteps: FlowStep[] = steps ? [...(mainId === 'send' && steps.main ? [steps.main] : []), ...steps.others.filter((step): step is FlowStep => step !== null)] : [];
+    const takeStep = (step: FlowStep, main: boolean, via: 'bar' | 'menu') => {
+      void trackPortal('document_next_step_taken', { from_type: typeProp(d.docType), to_type: typeProp(step.docType), action: step.action.toLowerCase(), main, via });
+      const opening = stepStart(d, step, { t, from: via === 'bar' ? 'next_step' : 'document_menu', quoteStart: () => { const start = convertStart(); return start ? { ...start, validDays } : null; }, creditStart });
+      if (opening === 'record_payment') setPaying(true);
+      else if (opening) setDrawer(opening);
+    };
+    const stepLabelOf = (step: FlowStep) => stepText(step, t, formatDecimal(step.amount, step.currency as Currency, language));
+    const openLinked = (item: { id: string; docType: IssuedDocType }, position: number) => {
+      void trackPortal('document_chain_opened', { from_type: typeProp(d.docType), to_type: typeProp(item.docType), position });
+      openDocument(item.id);
+    };
+    const linked = ctx.flow ? <LinkedDocuments chain={d.chain} onOpen={openLinked} /> : null;
     const openHistory = (via: 'delivery' | 'row') => {
       if (!historyCounted.current) {
         historyCounted.current = true;
@@ -368,7 +403,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           setQuoteCancelOpen(true);
           return void window.requestAnimationFrame(() => document.getElementById('hp-quote-cancel-title')?.scrollIntoView?.({ block: 'nearest' }));
         case 'credit_note':
-          return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+          return setDrawer(creditStart());
         case 'cancel_request':
           setCancelOpen(true);
           return void window.requestAnimationFrame(() => document.getElementById('hp-issued-cancel-title')?.scrollIntoView({ block: 'nearest' }));
@@ -507,6 +542,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   </div>
                 )}
               </dl>
+              {steps?.main && <NextStep meta={stepLabelOf(steps.main).meta} />}
+              {wideRail && linked}
       {d.paymentRequest && (
         <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">
           <p data-testid="payment-request-covered">{t('hosted.issue.paymentRequest.covered', { covered: formatDecimal(d.paymentRequest.covered, cur, language), gross: formatDecimal(d.gross, cur, language) })}</p>
@@ -542,11 +579,19 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               </div>
             </>
           }
-          main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => onAction('view_pdf', false)} />}
+          main={
+            <>
+              <PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => onAction('view_pdf', false)} />
+              {!wideRail && linked && <div className="hp-linked-below">{linked}</div>}
+            </>
+          }
         />
         <IssuedActionBar
-          main={{ label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
-          actions={menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) }))}
+          main={mainStep ? { label: stepLabelOf(mainStep).label, onSelect: () => takeStep(mainStep, true, 'bar'), busy, disabled: !ctx.online } : { label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
+          actions={[
+            ...menuSteps.map((step, i) => ({ label: stepLabelOf(step).label, ...(stepLabelOf(step).meta ? { detail: stepLabelOf(step).meta! } : {}), onSelect: () => takeStep(step, false, 'menu'), disabled: !ctx.online, ...(i === menuSteps.length - 1 && menuOf(d, ctx).length > 0 ? { dividerAfter: true } : {}) })),
+            ...menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) })),
+          ]}
           statusRef={statusRef}
           chip={{ label: chipLabel, tone: status.chip.tone }}
           owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}

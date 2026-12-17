@@ -2494,7 +2494,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @media (max-width: 760px) { .hp-getstarted { margin-bottom: var(--space-3); } }
 .hp-home-waiting { display: flex; flex-direction: column; gap: var(--space-3); }
 .hp-home-group-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2-5); }
-.hp-home-group-head h2 { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
+.hp-home-group-head h2, .hp-home-group-head h3 { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
+.hp-home-group[data-bare] { border: 0; border-radius: 0; background: none; padding: 0; }
 .hp-home-count { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
 .hp-home-see-all { margin-inline-start: auto; color: var(--link); font-size: var(--text-label); font-weight: var(--weight-semibold); text-decoration: none; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
 .hp-home-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 112px; gap: var(--space-2-5); overflow-x: auto; overscroll-behavior-inline: contain; }
@@ -2505,6 +2506,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-home-people a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
 .hp-home-late { flex: none; color: var(--error); font-size: var(--text-label); }
 /* MUT-660: a count in a Home row that isn't a problem (To issue): secondary text, not rose. */
+.hp-home-sub { flex: none; color: var(--muted); font-size: var(--text-label); white-space: nowrap; }
 .hp-home-late-neutral { flex: none; color: var(--muted); font-size: var(--text-label); }
 .hp-home-calm { text-align: center; padding: var(--space-8) var(--space-4); color: var(--muted); }
 .hp-home-calm p { margin: 0; }
@@ -4047,3 +4049,15 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-issue-first-record { min-height: 2.75rem; padding-inline: var(--space-1); }
 .hp-issue-first-skeleton { display: inline-block; inline-size: 7rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--surface-2); }
 .hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* MUT-2142: a next step's second line in the Actions menu, and the divider after the steps. */
+.hp-menu-item-text { display: grid; gap: 2px; text-align: start; }
+.hp-menu-item-detail { font-size: var(--text-label); color: var(--muted); }
+.hp-menu-divider { border: 0; border-block-start: 1px solid var(--divider); margin: var(--space-1) 0; }
+/* MUT-2142: Next step and Linked documents in the document page's rail. */
+.hp-next-step { display: grid; gap: var(--space-1); }
+.hp-next-step h2 { margin: 0; font-size: var(--text-body); font-weight: 700; }
+.hp-next-step p { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-linked-title { text-decoration: line-through; }
+.hp-linked-row-tail { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-linked-below { margin-block-start: var(--space-4); }

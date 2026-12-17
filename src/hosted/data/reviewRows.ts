@@ -65,11 +65,28 @@ export function groupReview(items: readonly ReviewItem[]): ReviewGroups {
   return { question: items.filter((i) => actionOf(i) === 'direction'), rest: items.filter((i) => actionOf(i) !== 'direction') };
 }
 
-export const REVIEW_VIEWS = ['all', 'income', 'expenses'] as const;
+/** The review page's views. `unknown` and `statements` are Home's groups (MUT-2135) as link targets with their tab lit. */
+export const REVIEW_VIEWS = ['all', 'income', 'expenses', 'unknown', 'statements'] as const;
 export type ReviewView = (typeof REVIEW_VIEWS)[number];
 
-/** The server's `direction` filter for a view; `all` sends none. */
-export const directionOfView = (view: ReviewView): 'IN' | 'OUT' | undefined => (view === 'income' ? 'IN' : view === 'expenses' ? 'OUT' : undefined);
+/** The server's `direction` filter for a view; `all` and `statements` send none (a statement holds both directions). */
+export const directionOfView = (view: ReviewView): 'IN' | 'OUT' | 'UNKNOWN' | undefined => (view === 'income' ? 'IN' : view === 'expenses' ? 'OUT' : view === 'unknown' ? 'UNKNOWN' : undefined);
+
+/** The server's `kind` filter for a view: only Statements to review narrows by kind. */
+export const kindOfView = (view: ReviewView): 'STATEMENT' | undefined => (view === 'statements' ? 'STATEMENT' : undefined);
+
+/** MUT-2135: Home's four groups, by what the row is (`ux.md` 4.4), in the order they are drawn. A group's key is its view's name. */
+export const REVIEW_GROUPS = ['expenses', 'income', 'unknown', 'statements'] as const;
+export type ReviewGroupKey = (typeof REVIEW_GROUPS)[number];
+
+/**
+ * The count of each group from `/v1/review/counts`. Statements count in `total` only (they hold both directions), so they
+ * are what is left after the three direction groups (`review/sources/bank-statements.ts`). Never below 0.
+ */
+export function groupCounts(counts: { total: number; unknownDirection: number; byDirection: { IN: number; OUT: number } }): Record<ReviewGroupKey, number> {
+  const { IN, OUT } = counts.byDirection;
+  return { expenses: OUT, income: IN, unknown: counts.unknownDirection, statements: Math.max(0, counts.total - IN - OUT - counts.unknownDirection) };
+}
 
 /** The list in the order the page shows it (the direction question first), which is the drawer's walk. */
 export const orderReview = (items: readonly ReviewItem[]): ReviewItem[] => {

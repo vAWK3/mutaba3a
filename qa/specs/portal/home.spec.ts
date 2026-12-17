@@ -3,6 +3,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { RequestsStub } from '../../support/requestsStub';
 import { PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
+import { REVIEW, ReviewApi } from '../../support/reviewApi';
 import { FakeApi, category, currencyBlock, expense, libraryReceipt, payment, todayInJerusalem, type FakeApiSeed } from '../../support/portalApi';
 
 /**
@@ -411,5 +412,34 @@ test('Home never shows the VAT that might be missed', { tag: '@portal.home.no-va
     await expect(page.getByText(/might miss/i)).toHaveCount(0);
     await expect(page.getByTestId('vat-at-risk-line')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('₪779');
+  });
+});
+
+// MUT-2135 (epic MUT-2085): written, not yet run (sprint 2026-12-17; one QA pass runs before the release).
+test('Home\'s To review is four groups by what the row is, each with its newest rows and no amount', { tag: '@portal.home.review-groups' }, async ({ page, step }) => {
+  const api = new ReviewApi({ statement: true });
+  await step('Open Home', async () => {
+    await api.open(page, HOME);
+    await expect(page.getByRole('region', { name: 'Expenses to review' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Income or expense?' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Statements to review' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Income to review' })).toHaveCount(0);
+  });
+  await step('Read the rows: a name, the first missing word, the day, no amount', async () => {
+    const expenses = page.getByRole('region', { name: 'Expenses to review' });
+    await expect(expenses.getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('region', { name: 'Statements to review' }).getByText(/12 rows/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Expenses to review' })).not.toContainText('₪');
+  });
+  await step('Show all under Income or expense? opens To review on that tab', async () => {
+    await page.getByRole('region', { name: 'Income or expense?' }).getByRole('link', { name: 'Income or expense?' }).click();
+    await expect(page).toHaveURL(new RegExp(`${REVIEW}\\?view=unknown`));
+    await expect(page.getByRole('tab', { name: /Income or expense\?/, selected: true })).toBeVisible();
+  });
+  await step('A statement row opens To review on Statements to review', async () => {
+    await page.goto(HOME);
+    await page.getByRole('region', { name: 'Statements to review' }).getByRole('link', { name: 'Isracard 4821' }).click();
+    await expect(page).toHaveURL(/view=statements/);
+    await expect(page.getByRole('tab', { name: /Statements to review/, selected: true })).toBeVisible();
   });
 });

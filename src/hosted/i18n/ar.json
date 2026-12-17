@@ -5174,6 +5174,11 @@
     "issueFirst": {
       "issueDocument": "إصدار مستند",
       "recordWithoutDocument": "تسجيل بلا مستند",
+      "nextStep": "الخطوة التالية",
+      "linkedDocuments": "مستندات مرتبطة",
+      "issueForRecordedPayment": "إصدار للدفعة المسجّلة",
+      "issueType": "إصدار {type}",
+      "stepMeta": "{type} · {amount}",
       "suggestedName": "{type}، مقترح: {why}",
       "source": {
         "preference": "تفضيل الزبون",
@@ -5715,6 +5720,7 @@
         "title": "بانتظارك"
       },
       "seeAll": "عرض الكل",
+      "showAll": "عرض الكل",
       "toReview": {
         "title": "للمراجعة",
         "seeAll": "عرض كل المستندات التي تنتظر المراجعة",
@@ -9070,6 +9076,12 @@
           "expenses": "المصروفات"
         },
         "question": "دخل أم مصروف؟",
+        "groups": {
+          "expenses": "مصاريف للمراجعة",
+          "income": "دخل للمراجعة",
+          "unknown": "دخل أم مصروف؟",
+          "statements": "كشوف الحساب للمراجعة"
+        },
         "chip": {
           "reading": "قيد القراءة…",
           "failed": "تعذّرت القراءة",

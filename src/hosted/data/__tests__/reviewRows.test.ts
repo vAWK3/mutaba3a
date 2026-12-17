@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reviewItem } from '../../pages/__tests__/reviewFixtures';
-import { actionOf, afterConfirm, chipOf, directionOfView, groupReview, isConfirmable, orderReview, placeInWalk, reviewPathOf, walkTo } from '../reviewRows';
+import { actionOf, afterConfirm, chipOf, directionOfView, groupCounts, groupReview, kindOfView, isConfirmable, orderReview, placeInWalk, reviewPathOf, walkTo } from '../reviewRows';
 
 /** MUT-1491: the To review row model. */
 describe('To review rows', () => {
@@ -52,6 +52,21 @@ describe('To review rows', () => {
     expect(directionOfView('income')).toBe('IN');
     expect(directionOfView('expenses')).toBe('OUT');
     expect(directionOfView('all')).toBeUndefined();
+  });
+
+  it('MUT-2135: Income or expense? asks for UNKNOWN; Statements asks for the STATEMENT kind and no direction', () => {
+    expect(directionOfView('unknown')).toBe('UNKNOWN');
+    expect(directionOfView('statements')).toBeUndefined();
+    expect(kindOfView('statements')).toBe('STATEMENT');
+    expect(kindOfView('unknown')).toBeUndefined();
+    expect(kindOfView('all')).toBeUndefined();
+  });
+
+  it('MUT-2135: the four groups, statements being what the other three leave of the total', () => {
+    expect(groupCounts({ total: 10, unknownDirection: 2, byDirection: { IN: 3, OUT: 4 } })).toEqual({ expenses: 4, income: 3, unknown: 2, statements: 1 });
+    expect(groupCounts({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } })).toEqual({ expenses: 0, income: 0, unknown: 0, statements: 0 });
+    // a count that lags the others never shows a negative group
+    expect(groupCounts({ total: 3, unknownDirection: 1, byDirection: { IN: 2, OUT: 2 } }).statements).toBe(0);
   });
 });
 

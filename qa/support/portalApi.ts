@@ -870,6 +870,8 @@ export interface StubIssuedSeed {
   events?: StubEventSeed[];
   /** MUT-1909: the document's internal notes (GET …/notes), oldest first. */
   notes?: StubNoteSeed[];
+  /** MUT-2142 (DOCUMENT_FLOW): the document's `nextSteps` and `chain` as the server sends them; `$self` and `$doc:<index>` in an id name this document and the seeded one at that index. */
+  flow?: { nextSteps?: Record<string, Json>; chain?: Array<Record<string, Json>> };
 }
 
 /** MUT-1909: one entry of a seeded document's log. `by` is who did it: the viewer, a named colleague, or nobody (the system). */
@@ -3023,6 +3025,7 @@ export class FakeApi {
           customerId: d.customerId ?? null, customer: { name: d.customerName }, gross: d.gross, net: d.gross, allocationNumber: null, allocationSource: null,
           receivableId: null, originalId: null, paymentDetails: null, coreVersion: '1.0.0',
           settlement: settled, settled: settled === 'PAID' ? d.gross : '0.00', outstanding: settled === 'PAID' || settled === 'CANCELLED' ? (settled === 'PAID' ? '0.00' : null) : d.outstanding ?? d.gross,
+          ...(d.flow ? (JSON.parse(JSON.stringify(d.flow).replace(/\$self/g, id).replace(/\$doc:(\d+)/g, (_, n) => uid(0xd0, 500 + Number(n)))) as Record<string, Json>) : {}),
           dueDate: d.dueDate ?? null, overdue: d.overdue ?? false,
           delivery: { state: d.delivery ?? 'NOT_SENT', at: d.delivery && d.delivery !== 'NOT_SENT' ? `${d.documentDate}T11:00:00.000Z` : null, channel: d.delivery === 'SENT' || d.delivery === 'BOUNCED' ? 'EMAIL' : null, to: d.to ?? null, emailState: d.delivery === 'BOUNCED' ? 'BOUNCED' : null, sendCount: d.delivery && d.delivery !== 'NOT_SENT' ? 1 : 0 },
         });

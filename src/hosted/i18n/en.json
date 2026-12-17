@@ -4875,6 +4875,11 @@
     "issueFirst": {
       "issueDocument": "Issue document",
       "recordWithoutDocument": "Record without document",
+      "nextStep": "Next step",
+      "linkedDocuments": "Linked documents",
+      "issueForRecordedPayment": "Issue for the recorded payment",
+      "issueType": "Issue {type}",
+      "stepMeta": "{type} · {amount}",
       "suggestedName": "{type}, suggested: {why}",
       "source": {
         "preference": "Customer's preference",
@@ -5416,6 +5421,7 @@
         "title": "Waiting for you"
       },
       "seeAll": "See all",
+      "showAll": "Show all",
       "toReview": {
         "title": "To review",
         "seeAll": "See all documents to review",
@@ -8474,6 +8480,12 @@
           "expenses": "Expenses"
         },
         "question": "Income or expense?",
+        "groups": {
+          "expenses": "Expenses to review",
+          "income": "Income to review",
+          "unknown": "Income or expense?",
+          "statements": "Statements to review"
+        },
         "chip": {
           "reading": "Reading…",
           "failed": "Couldn't read",
