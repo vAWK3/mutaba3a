@@ -1,7 +1,7 @@
 import { addDays, addMonths, clampDay, compareIsoDates, daysBetween, localDateHourIn, monthOf, type IsoDate } from '../dates.js';
 
 /**
- * MUT-2088 (ADR-641, epic MUT-2085): when each card's or bank account's statement is expected, and whether it is in.
+ * MUT-2088 (ADR-640, epic MUT-2085): when each card's or bank account's statement is expected, and whether it is in.
  * Pure: the caller passes today, the profile's zone, the account and its reads; nothing is read or logged here.
  */
 
@@ -15,7 +15,7 @@ export const LEARN_WINDOW = 6;
 export const EARLY_DAYS = 7;
 /** An upload answers a day only when its period ends at most this many days before the upload. */
 export const STALE_DAYS = 45;
-/** A statement is LATE only once this many full days have passed after the expected day (Basel, 2026-12-17). */
+/** A statement is LATE from this many days after the expected day: due on the 10th, DUE the 10th to the 14th, LATE from the 15th (Basel, 2026-12-17). */
 export const LATE_AFTER_DAYS = 5;
 /** An account with no confirmed statement in this many months is DUE, not LATE: it was left alone. */
 export const HISTORY_MONTHS = 13;
@@ -125,6 +125,6 @@ export function statementScheduleOf(input: ScheduleInput): StatementSchedule {
   const historyStart = clampDay(addMonths(thisMonth, -HISTORY_MONTHS), Number(today.slice(8)));
   const recentlyAdded = confirmed.some((r) => compareIsoDates(r.uploadedOn, historyStart) >= 0);
   if (!recentlyAdded) return { ...base, state: 'DUE', dueOn: lastDue === today ? lastDue : nextDue, readId: null };
-  if (compareIsoDates(today, addDays(lastDue, LATE_AFTER_DAYS)) <= 0) return { ...base, state: 'DUE', dueOn: lastDue, readId: null };
+  if (compareIsoDates(today, addDays(lastDue, LATE_AFTER_DAYS)) < 0) return { ...base, state: 'DUE', dueOn: lastDue, readId: null };
   return { ...base, state: 'LATE', dueOn: lastDue, readId: null };
 }

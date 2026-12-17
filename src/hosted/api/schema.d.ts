@@ -68030,7 +68030,7 @@ export interface components {
                 items: components["schemas"]["HomeDocument"][];
             };
             accountant: components["schemas"]["HomeAccountant"];
-            /** @description MUT-2088 (ADR-641): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
+            /** @description MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088. */
             statements: {
                 /** @enum {string} */
                 status: "ok" | "error";
@@ -68114,7 +68114,7 @@ export interface components {
                 at: string;
             } | null;
         } | null;
-        /** @description MUT-2088 (ADR-641): one live card or bank account’s statement day and whether it is in. Dates only, never an amount. */
+        /** @description MUT-2088 (ADR-640): one live card or bank account’s statement day and whether it is in. Dates only, never an amount. */
         StatementScheduleItem: {
             /** Format: uuid */
             paymentAccountId: string;
@@ -72543,7 +72543,7 @@ export interface components {
             tail: string;
             /** @description MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639. */
             issuer?: string | null;
-            /** @description MUT-2088 (ADR-641): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088. */
+            /** @description MUT-2088 (ADR-640): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088. */
             statementDay?: number | null;
             /** @description BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given. */
             bankCode: string | null;
@@ -72606,7 +72606,7 @@ export interface components {
             label?: string | null;
             /** @description MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639. */
             issuer?: string | null;
-            /** @description MUT-2088 (ADR-641): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088. */
+            /** @description MUT-2088 (ADR-640): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088. */
             statementDay?: number | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
             bankCode?: string | null;

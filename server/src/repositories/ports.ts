@@ -6957,7 +6957,7 @@ export interface PaymentAccountRecord {
   isDefault: boolean;
   /** MUT-1639: CARD only, who issued the card; absent on a device's older records (reads none). */
   issuer?: string | null;
-  /** MUT-2088 (ADR-641): the day (1 to 28) the person chose for the statement; null or absent = learning. */
+  /** MUT-2088 (ADR-640): the day (1 to 28) the person chose for the statement; null or absent = learning. */
   statementDay?: number | null;
   /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
   bankName: string | null;
@@ -7032,7 +7032,7 @@ export interface UpdatePaymentAccountPatch {
   label?: string | null;
   /** MUT-1639: CARD only (the route checks). */
   issuer?: string | null;
-  /** MUT-2088 (ADR-641): 1 to 28 chooses the statement day; null goes back to learning. */
+  /** MUT-2088 (ADR-640): 1 to 28 chooses the statement day; null goes back to learning. */
   statementDay?: number | null;
   bankCode?: string | null;
   currency?: string | null;
@@ -10296,7 +10296,7 @@ export interface BankStatementReadRepository {
   /** MUT-793: the profile's stored reads, newest first, at most `limit` (the portal's Statements list and Home group). */
   listFor(organizationId: string, limit: number): Promise<BankStatementReadRecord[]>;
   /**
-   * MUT-2088 (ADR-641): what the statement schedule needs of the profile's reads, newest upload first, at most 500: only
+   * MUT-2088 (ADR-640): what the statement schedule needs of the profile's reads, newest upload first, at most 500: only
    * those linked to an account and DONE, REVIEW or CONFIRMED. Never the rows (`result`) or the file.
    */
   scheduleReads(organizationId: string): Promise<StatementScheduleReadRecord[]>;

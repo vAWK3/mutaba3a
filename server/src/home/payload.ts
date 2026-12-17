@@ -34,7 +34,7 @@ export interface HomePayload {
   needsYou: { status: 'ok' | 'partial'; cards: RankedHome['cards']; overflow: RankedHome['overflow'] };
   documents: { status: 'ok' | 'error'; items: HomeDocument[] };
   accountant: (HomeAccountant & { status: 'ok' }) | { status: 'error'; state: null; unreadThreads: 0; openInquiries: 0; pendingRequests: 0; latest: null } | null;
-  /** MUT-2088 (ADR-641): null where statements are off. */
+  /** MUT-2088 (ADR-640): null where statements are off. */
   statements: { status: 'ok' | 'error'; accounts: StatementScheduleItem[] } | null;
 }
 

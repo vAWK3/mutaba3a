@@ -41,10 +41,10 @@ Always-visible totals; In & out's own redesign (its link keeps working); the To 
 
 ## Risks
 - **Too much on one page.** The research's loudest complaint is crowded dashboards. Empty sections take no space and the alternatives are judged on what they leave out.
-- **A false "late".** A statement not yet published, or a person who uploads a day after their median, must not be scolded: see the decision in the inbox.
+- **A false "late".** A statement not yet published, or a person who uploads a day after their median, must not be scolded: late only 5 days after the expected day (Basel, 2026-12-17).
 - **Two queues that disagree.** The phone's Needs you comes from the server's Home read; the portal's Waiting from its own queries. v1 keeps the portal's groups (they cover more) and reads documents, customers and statements from the Home read.
 - **Overlap with MUT-2132** (running now): Home uses MUT-2141's `useIssueStart`; until `issue_first` is on, Home's Issue opens the drawer as the ✦ corner does.
 
 ## Open for Basel
 1. The pick A/B/C (MUT-2144), which also approves the words on it.
-2. When a statement counts as late, and what counts as "2 statements" (one decision, the server ticket is built as D3 is written until he answers).
+2. Answered 2026-12-17 (A): late 5 days after the expected day; the day is learned only from uploads in two different months.

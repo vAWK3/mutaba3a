@@ -93,7 +93,7 @@ export const HomePayloadSchema = z
     statements: z
       .object({ status: z.enum(['ok', 'error']), accounts: z.array(StatementScheduleItemSchema) })
       .nullable()
-      .openapi({ description: 'MUT-2088 (ADR-641): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088.' }),
+      .openapi({ description: 'MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088.' }),
   })
   .openapi('HomePayload');
 

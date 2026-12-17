@@ -5444,7 +5444,7 @@ components:
           required:
             - status
             - accounts
-          description: "MUT-2088 (ADR-641): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088."
+          description: "MUT-2088 (ADR-640): each live card or bank account with its expected statement day and state, ordered LATE, TO_CONFIRM, DUE, ADDED (the same rows as GET /v1/bank-statements/schedule). Null where statements are off (no statement query is made). Own 1.5 s budget: status error with no accounts. Dates only. Since 1.463.0-mut2088."
       required:
         - profileId
         - generatedAt
@@ -5717,7 +5717,7 @@ components:
         - dueOn
         - lastAddedOn
         - readId
-      description: "MUT-2088 (ADR-641): one live card or bank account’s statement day and whether it is in. Dates only, never an amount."
+      description: "MUT-2088 (ADR-640): one live card or bank account’s statement day and whether it is in. Dates only, never an amount."
     PaymentAccountKind:
       type: string
       enum:
@@ -17115,7 +17115,7 @@ components:
           nullable: true
           minimum: 1
           maximum: 28
-          description: "MUT-2088 (ADR-641): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088."
+          description: "MUT-2088 (ADR-640): the day of the month the person chose for this account’s statement; null while the server learns it from their confirmed statements. Since 1.463.0-mut2088."
         bankCode:
           type: string
           nullable: true
@@ -17256,7 +17256,7 @@ components:
           nullable: true
           minimum: 1
           maximum: 28
-          description: "MUT-2088 (ADR-641): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088."
+          description: "MUT-2088 (ADR-640): 1 to 28 chooses the statement day and stops learning; null goes back to learning. Else 422 naming `statementDay`. Since 1.463.0-mut2088."
         bankCode:
           type: string
           nullable: true

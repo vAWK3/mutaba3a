@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DAY, LATE_AFTER_DAYS, learnedDayOf, statementScheduleOf, type ScheduleInput, type ScheduleRead } from '../statement-schedule.js';
 
-/** MUT-2088 (ADR-641): the expected statement day and state of one payment account. Pure: no store, no clock. */
+/** MUT-2088 (ADR-640): the expected statement day and state of one payment account. Pure: no store, no clock. */
 const TZ = 'Asia/Jerusalem';
 let seq = 0;
 /** A read uploaded at local noon on `uploaded` (YYYY-MM-DD). */
@@ -80,13 +80,14 @@ describe('the state', () => {
   it('an account left alone for more than 13 months stops being late', () => {
     expect(run('2026-12-17', [confirmed('2025-09-10')], 5)).toMatchObject({ state: 'DUE' });
   });
-  it(`the expected day itself and up to day ${LATE_AFTER_DAYS} after it is DUE`, () => {
+  it(`the expected day itself and the four days after it are DUE`, () => {
     const reads = [confirmed('2026-10-14')];
     expect(run('2026-12-05', reads, 5)).toMatchObject({ state: 'DUE', dueOn: '2026-12-05' });
-    expect(run('2026-12-10', reads, 5)).toMatchObject({ state: 'DUE', dueOn: '2026-12-05' });
+    expect(run('2026-12-08', reads, 5)).toMatchObject({ state: 'DUE', dueOn: '2026-12-05' });
+    expect(run('2026-12-09', reads, 5)).toMatchObject({ state: 'DUE', dueOn: '2026-12-05' });
   });
-  it('day 6 after the expected day is LATE', () => {
-    expect(run('2026-12-11', [confirmed('2026-10-14')], 5)).toMatchObject({ state: 'LATE', dueOn: '2026-12-05' });
+  it('the 5th day after the expected day is LATE', () => {
+    expect(run('2026-12-10', [confirmed('2026-10-14')], 5)).toMatchObject({ state: 'LATE', dueOn: '2026-12-05' });
   });
   it('a statement for the month turns it ADDED, due next month', () => {
     const out = run('2026-12-17', [confirmed('2026-10-14'), confirmed('2026-12-03', '2026-11-30')], 1);

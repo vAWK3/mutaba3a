@@ -7,7 +7,7 @@ import { accountantHarness, businessOf, idem, json, person, read, type Accountan
 import { reroleMember } from './helpers/roles.js';
 
 /**
- * MUT-2088 (ADR-641, epic MUT-2085): GET /v1/bank-statements/schedule, PATCH statementDay and `statements` on the
+ * MUT-2088 (ADR-640, epic MUT-2085): GET /v1/bank-statements/schedule, PATCH statementDay and `statements` on the
  * business Home. The clock is set per test (Asia/Jerusalem profiles); reads are seeded straight into the memory store
  * so each test names the day, period and state it needs.
  */
@@ -110,14 +110,14 @@ describe('GET /v1/bank-statements/schedule', () => {
     expect((await read(await schedule(h, on))).accounts[0]).toMatchObject({ expectedDay: 3, source: 'CHOSEN' });
   });
 
-  it('day 5 after the expected day is DUE, day 6 is LATE; a statement waiting for Confirm is TO_CONFIRM', async () => {
+  it('the 4th day after the expected day is DUE, the 5th is LATE; a statement waiting for Confirm is TO_CONFIRM', async () => {
     const { h, on, profileId } = await setup();
     const card = await account(h, on, { kind: 'CARD', tail: '4417' });
     expect((await h.app.request(`/v1/payment-accounts/${card.id}`, json({ statementDay: 12 }, { ...on, 'if-match': '1' }, 'PATCH'))).status).toBe(200);
     await seedRead(h, profileId, { uploaded: '2026-10-13', accountId: card.id });
-    h.setNow(new Date('2026-12-17T09:00:00Z'));
+    h.setNow(new Date('2026-12-16T09:00:00Z'));
     expect((await read(await schedule(h, on))).accounts[0]).toMatchObject({ state: 'DUE', dueOn: '2026-12-12' });
-    h.setNow(new Date('2026-12-18T09:00:00Z'));
+    h.setNow(new Date('2026-12-17T09:00:00Z'));
     expect((await read(await schedule(h, on))).accounts[0]).toMatchObject({ state: 'LATE', dueOn: '2026-12-12' });
     const waiting = await seedRead(h, profileId, { status: 'DONE', uploaded: '2026-12-18', periodTo: '2026-12-11', accountId: card.id });
     expect((await read(await schedule(h, on))).accounts[0]).toMatchObject({ state: 'TO_CONFIRM', readId: waiting });
