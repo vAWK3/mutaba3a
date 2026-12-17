@@ -1223,6 +1223,26 @@ export interface StubHome {
   received?: Array<{ id: string; kind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'OTHER' | null; party: string | null; receivedOn: string }>;
   customers?: Array<{ id: string; name: string; lastActivityOn: string }>;
   errorIn?: Array<'documents' | 'received' | 'customers'>;
+  /**
+   * MUT-2090: statements are on, and the Home read's `statements` carries these accounts in the order given (the server's
+   * order; the stub never re-sorts). Each one also exists as a payment account. `GET /v1/bank-statements/reads` answers an
+   * empty list, an upload (POST) is logged with its `paymentAccountId`, and PATCH `statementDay` on an account makes it CHOSEN.
+   */
+  statements?: StubStatementAccount[];
+}
+
+/** MUT-2090: one row of the statement schedule as the server sends it (dates only, never an amount). */
+export interface StubStatementAccount {
+  id: string;
+  kind: 'CARD' | 'BANK';
+  label: string | null;
+  tail: string;
+  state: 'ADDED' | 'TO_CONFIRM' | 'DUE' | 'LATE';
+  dueOn: string;
+  expectedDay?: number;
+  source?: 'DEFAULT' | 'LEARNED' | 'CHOSEN';
+  lastAddedOn?: string | null;
+  readId?: string | null;
 }
 
 /** MUT-2084: a row of GET /v1/me/notifications as the QA fake serves it. */
@@ -1382,6 +1402,8 @@ export class FakeApi {
   private readonly extraFeatures: string[];
   private notifications: StubNotification[] | null;
   private home: StubHome | null;
+  /** MUT-2090: the statement schedule's rows, in the server's order. */
+  private schedule: StubStatementAccount[] = [];
   private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
@@ -1486,6 +1508,11 @@ export class FakeApi {
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
     this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, ...a }));
+    // MUT-2090: every account of the statement schedule is also a payment account
+    for (const a of seed.home?.statements ?? []) {
+      if (!this.accounts.some((x) => x.id === a.id)) this.accounts.push({ id: a.id, kind: a.kind, label: a.label, tail: a.tail, bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null } as never);
+    }
+    this.schedule = (seed.home?.statements ?? []).map((a) => ({ ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
       chequeIssued: (cheque, paid) => this.chequesFake?.recordIssued(cheque, paid),
@@ -2374,7 +2401,7 @@ export class FakeApi {
         received: section('received', this.home.received),
         customers: section('customers', this.home.customers),
         accountant: null,
-        statements: null,
+        statements: this.home.statements ? { status: 'ok', accounts: this.scheduleWire() } : null,
       });
     }
     if (this.reminders?.previous && resource === 'profiles' && sub === 'vat-periods' && action === 'done' && method === 'POST') {
@@ -2464,6 +2491,13 @@ export class FakeApi {
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
 
     // MUT-1472: payment accounts, the last 4 digits only.
+    // MUT-2090: statements on (a seeded schedule): the list, the schedule, an upload for an account, and the day of an account
+    if (this.home?.statements && resource === 'bank-statements') return this.statementScheduleAnswer(e, id, sub);
+    if (this.home?.statements && resource === 'payment-accounts' && e.method === 'PATCH' && id && (e.body as { statementDay?: number | null } | null)?.statementDay !== undefined) {
+      const day = (e.body as { statementDay: number | null }).statementDay;
+      const row = this.schedule.find((a) => a.id === id);
+      if (row) Object.assign(row, day === null ? { source: 'DEFAULT' as const } : { source: 'CHOSEN' as const, expectedDay: day });
+    }
     if (resource === 'payment-accounts') return this.paymentAccountAnswer(e, id);
 
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
@@ -4372,6 +4406,19 @@ export class FakeApi {
       .slice(0, limit)
       .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
     return json({ items, ranking: ranked ? 'context' : 'recent' });
+  }
+
+  private scheduleWire() {
+    return this.schedule.map((a) => ({ paymentAccountId: a.id, kind: a.kind, label: a.label, issuer: null, tail: a.tail, expectedDay: a.expectedDay ?? 10, source: a.source ?? 'DEFAULT', state: a.state, dueOn: a.dueOn, lastAddedOn: a.lastAddedOn ?? null, readId: a.readId ?? null }));
+  }
+
+  /** MUT-2090: `/v1/bank-statements/{reads,schedule}` while statements are on. */
+  private statementScheduleAnswer(e: Logged, id?: string, sub?: string) {
+    if (id === 'schedule' && e.method === 'GET') return json({ accounts: this.scheduleWire() });
+    if (id === 'reads' && !sub && e.method === 'GET') return json({ items: [] });
+    if (id === 'reads' && !sub && e.method === 'POST') return json({ id: 'a0000000-0000-4000-8000-0000000000f1', status: 'PENDING', version: 1, failReason: null, pagesTotal: null, pagesDone: 0, expiresAt: '2026-12-25T00:00:00.000Z', createdAt: STAMP, reading: null, targets: [] }, 202);
+    if (id === 'reads' && sub && e.method === 'GET') return json({ id: sub, status: 'PENDING', version: 1, failReason: null, pagesTotal: null, pagesDone: 0, expiresAt: '2026-12-25T00:00:00.000Z', createdAt: STAMP, reading: null, targets: [] });
+    return notFound();
   }
 
   private paymentAccountAnswer(e: Logged, id?: string) {

@@ -14,6 +14,9 @@ features:
     tickets: [MUT-657]
     paths:
       - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/home/add/AddLane.tsx
+      - src/hosted/pages/home/add/ReceiptsAction.tsx
+      - src/hosted/pages/home/add/IncomeAction.tsx
       - src/hosted/pages/home/HomeGroup.tsx
       - src/hosted/pages/home/ToReviewGroup.tsx
       - src/hosted/pages/home/OverdueGroup.tsx
@@ -26,7 +29,7 @@ features:
       - Open an overdue client, then come back and choose Show all under Customers overdue
     expect:
       - / lands on the first profile's home, titled Home, with Home lit first in the pill
-      - The Add lane has Drop receipts here, Add receipt and Add income; the Waiting lane has To review (2) as a strip of cards and Customers overdue (2) with the most late client first and "N days late"
+      - The Add lane has Drop receipts here, Add receipt (Choose file) and Add income; the Waiting lane has To review (2) as a strip of cards and Customers overdue (2) with the most late client first and "N days late"
       - No amount shows anywhere on the page (no totals on home)
       - A receipt card opens its review page; a client opens its page; See all opens Owed at /owed
   # MUT-2145 (epic MUT-2131, layout A "Lane and page"): the business Home. Written, not yet run: sprint 2026-12-17, one QA pass runs before the release.
@@ -95,6 +98,8 @@ features:
     # Written, not yet run: sprint 2026-12-17, one QA pass runs before the release.
     paths:
       - src/hosted/pages/home/ReviewGroup.tsx
+      - src/hosted/components/paymentAccounts/AccountName.tsx
+      - src/hosted/components/paymentAccounts/accountNaming.ts
       - src/hosted/pages/home/HomeGroup.tsx
       - src/hosted/data/reviewRows.ts
       - src/hosted/data/reviewQueries.ts
@@ -107,7 +112,30 @@ features:
       - The Waiting lane has Expenses to review (3), Income or expense? (1) and Statements to review (1); Income to review is not drawn
       - Each group shows its newest rows with the name, the first missing word and the day; no amount shows
       - Show all opens To review with Income or expense? lit and only that row listed
-      - A statement row opens To review on Statements to review
+      - A statement row opens To review on Statements to review; it names its account (Isracard •••• 4821) when it has one
+  - id: statements-due
+    title: The Add lane asks for a statement when it is due per account (Late only when the server says), takes the file for that account, and lets the person choose the statement day (MUT-2090)
+    tier: secondary
+    tickets: [MUT-2090]
+    # Written, run once on the dev server: sprint 2026-12-18, one QA pass runs before the release.
+    paths:
+      - src/hosted/pages/home/add/StatementsAction.tsx
+      - src/hosted/pages/home/add/StatementDay.tsx
+      - src/hosted/data/statementRows.ts
+      - src/hosted/data/statementScheduleQueries.ts
+      - src/hosted/components/paymentAccounts/AccountName.tsx
+      - src/hosted/components/paymentAccounts/accountNaming.ts
+      - src/hosted/components/paymentAccounts/PaymentAccountLine.tsx
+    steps:
+      - Open Home on a business with three accounts: one 6 days past its statement day, one 5 days past, one added last week
+      - Read the Add statement card
+      - Press the last account and choose day 15
+      - Press Add on the late account and pick a PDF
+    expect:
+      - The card lists the accounts as "Isracard •••• 4821" with its kind icon, in the server's order
+      - The sixth day after is marked Late; the fifth is only Due, with a tonal Add; the account added last week shows Next
+      - Choosing 15 sends PATCH statementDay 15 for that account and closes the day choice
+      - The PDF is sent to /v1/bank-statements/reads with that account in paymentAccountId
   - id: clear
     title: With nothing waiting, home says one calm sentence; the old ?currency= address still opens Owed (MUT-657)
     tier: secondary
@@ -123,13 +151,13 @@ features:
   - id: upload
     title: Drop or pick receipts on home; they land in To review with the gallery's rules and messages (MUT-657)
     tier: secondary
-    tickets: [MUT-657]
+    tickets: [MUT-657, MUT-2090]
     paths:
       - src/hosted/pages/home/ReceiptDropZone.tsx
       - src/hosted/data/useReceiptFiles.ts
     steps:
       - Open home on a profile with one receipt to review
-      - Pick a text file with Add receipt, then a PNG
+      - Pick a text file with Choose file, then a PNG
       - Drop a PDF on the drop zone
     expect:
       - The text file is refused with its name and the reason, and nothing is sent
