@@ -59,6 +59,13 @@ describe('kinds and meters', () => {
     expect(documentCapOf(stamp, { docType: 'TAX_INVOICE', appliesToDocumentId: null })).toBe(3);
   });
 
+  it('MUT-2143 (ADR-639, amended 2026-12-18): a delivery note counts toward the documents meter and cap like an invoice', () => {
+    expect(() => assertDetail('DOCUMENT_ISSUED', 'DELIVERY_NOTE')).not.toThrow();
+    expect(meterOf('DOCUMENT_ISSUED', 'DELIVERY_NOTE')).toBe('DOCUMENTS');
+    const stamp = { plan: 'starter' } as unknown as UsageStamp;
+    expect(documentCapOf(stamp, { docType: 'DELIVERY_NOTE', appliesToDocumentId: null })).toBe(3);
+  });
+
   it('meters scans and (MUT-1013) AI reads, and nothing else', () => {
     expect(meterOf('SCAN')).toBe('SCANS');
     expect(meterOf('AI_READ')).toBe('AI_READS');
