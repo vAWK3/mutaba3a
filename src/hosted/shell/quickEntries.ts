@@ -5,8 +5,8 @@
  *
  * Each tile opens the drawer that already records its thing. Issue document opens over the current page (the profile
  * layout's issue drawer, `?issueDocument=1`); the others open on the page that owns their drawer (`?newExpense=1`,
- * `?newIncome=received`, `?allocationCheck=1`) or that page itself (Invoices, Statements) until MUT-1941 / MUT-1942 give
- * them shell keys.
+ * `?newIncome=received`, `?allocationCheck=1`; Cheque in and Cheque out add `by=cheque` / `paidBy=cheque`, MUT-1942), the
+ * shell's Add invoices drawer (`?addInvoices=1`, MUT-1941) or that page itself (Statements).
  */
 
 /** In the order the grid shows them; the values are the analytics contract's (`more_item_opened.item`, `quick_entry_completed.item`). */
@@ -71,7 +71,7 @@ function shows(id: QuickEntryId, f: QuickEntryFacts): boolean {
   }
 }
 
-export type QuickEntryTarget = { overlay: 'issueDocument' } | { to: string; search: Record<string, string | boolean> };
+export type QuickEntryTarget = { overlay: 'issueDocument' | 'addInvoices' } | { to: string; search: Record<string, string | boolean> };
 
 /** Where a tile goes. `connected`: the profile is connected to the Tax Authority (the allocation check). */
 export function quickEntryTarget(profileId: string, id: QuickEntryId, connected = false): QuickEntryTarget {
@@ -80,10 +80,11 @@ export function quickEntryTarget(profileId: string, id: QuickEntryId, connected 
     case 'issue_document':
       return { overlay: 'issueDocument' };
     case 'invoice':
-      return { to: `${base}/owed/invoices`, search: {} };
+      return { overlay: 'addInvoices' };
     case 'cheque_in':
-      return { to: `${base}/owed`, search: { view: 'received', newIncome: 'received' } };
+      return { to: `${base}/owed`, search: { view: 'received', newIncome: 'received', by: 'cheque' } };
     case 'cheque_out':
+      return { to: `${base}/expenses`, search: { newExpense: true, paidBy: 'cheque' } };
     case 'expense':
       return { to: `${base}/expenses`, search: { newExpense: true } };
     case 'statement':
@@ -105,8 +106,7 @@ export function quickEntryOpen(id: QuickEntryId, pathname: string, search: Searc
     case 'issue_document':
       return Boolean(search.issueDocument);
     case 'invoice':
-      // MUT-1630: with To review the bare Invoices address lands on To review's Income
-      return on('/owed/invoices') || on('/review');
+      return Boolean(search.addInvoices);
     case 'cheque_in':
       return on('/owed') && Boolean(search.newIncome);
     case 'cheque_out':
