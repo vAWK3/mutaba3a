@@ -413,6 +413,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
+import { invoicesEarlierDocument, receiptInvoiceRefusal, receiptPaymentIds } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -3407,7 +3408,23 @@ export class MemoryLedgerStore implements LedgerStore {
     const linked = mode === 'link';
     const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
     let originalReceivable: ReceivableRecord | null = null;
-    if (originalId) {
+    /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
+    let documentsPaymentId: string | null = null;
+    if (originalId && invoicesEarlierDocument(input)) {
+      const receipt = docs.find((d) => d.id === originalId) ?? null;
+      const paymentIds = receipt ? receiptPaymentIds(receipt) : [];
+      const refusal = receiptInvoiceRefusal(
+        {
+          receipt,
+          moneyStands: paymentIds.length > 0 && paymentIds.every((id) => this.pays.get(id)?.status === 'POSTED'),
+          paysOwed: [...this.allocs.values()].some((a) => paymentIds.includes(a.paymentId) && !a.releasedAt),
+          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === originalId),
+        },
+        input,
+      );
+      if (refusal) return refusal;
+      documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
+    } else if (originalId) {
       // MUT-662: a 320 or 400 may apply a live payment request; a credit note credits a tax invoice or (MUT-643) an
       // invoice-receipt.
       const credits = (d: IssuedDocumentRecord) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT';
@@ -3451,7 +3468,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const plan = ledgerPlan(input, number);
     const id = randomUUID();
     let receivableId: string | null = null;
-    let paymentId: string | null = null;
+    let paymentId: string | null = documentsPaymentId;
     let creditId: string | null = null;
     if (plan.receivable && fromReceivable) {
       // I1-a: the recorded Owed becomes the document's, with the document's VAT split.

@@ -106,8 +106,8 @@ export const HomePayloadSchema = z
       overflow: z.record(z.string(), z.number().int().min(1)).openapi({ description: 'Per type, how many more there are than the cards show (the “All” link).' }),
     }),
     documents: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeDocumentSchema).max(5) }),
-    received: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeReceivedSchema).max(5) }).openapi({ description: 'MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.464.0-mut2163.' }),
-    customers: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeCustomerSchema).max(5) }).openapi({ description: 'MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.464.0-mut2163.' }),
+    received: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeReceivedSchema).max(5) }).openapi({ description: 'MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163.' }),
+    customers: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeCustomerSchema).max(5) }).openapi({ description: 'MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163.' }),
     accountant: HomeAccountantSchema.nullable().openapi({ description: 'Owners and co-owners only; null for staff.' }),
     statements: z
       .object({ status: z.enum(['ok', 'error']), accounts: z.array(StatementScheduleItemSchema) })
