@@ -1,5 +1,5 @@
 {
-  "version": "2.182.0",
+  "version": "2.183.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2014,6 +2014,24 @@
         "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document whose list it was." },
         "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document opened." },
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
+      }
+    },
+    "personal_hidden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person hid their Personal profile (the switch on its settings page), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "personal_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person showed their hidden Personal profile again (Show Personal, or the switch), once the server accepted it. Never a name or an id.",
+      "properties": {}
+    },
+    "default_profile_chosen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2121 (epic MUT-2120, contract 2.183.0): a person chose the profile logging starts in, once the server accepted it (a clearing is not sent). Never a name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["personal", "business"], "description": "Whether the chosen profile is the person's Personal profile or a business." },
+        "source": { "type": "enum", "values": ["settings", "first_entry", "invite"], "description": "Where the choice was made: Settings > Ways to record, the one-time question on the first expense or income (MUT-2134), or accepting a firm or owner invite." }
       }
     },
     "document_sent": {

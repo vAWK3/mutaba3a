@@ -827,6 +827,11 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { booksCheckWindow: window, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
+    setProfilePreferences: async (id, prefs, at) => {
+      const data = { ...(prefs.defaultProfileId !== undefined ? { defaultProfileId: prefs.defaultProfileId } : {}), ...(prefs.personalHidden !== undefined ? { personalHidden: prefs.personalHidden } : {}), updatedAt: at };
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setLocale: async (id, locale, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { locale, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -9886,6 +9891,8 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,
     booksCheckWindow: booksCheckWindowOf(row.booksCheckWindow),
+    defaultProfileId: row.defaultProfileId,
+    personalHidden: row.personalHidden,
     phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     mailPrefs: mailPrefsOf(row.mailPrefs),
