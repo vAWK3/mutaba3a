@@ -30,7 +30,7 @@ One line per account, in the server's order. **A statement is Late only once 5 f
 | State (server) | Line (en) | ar | he |
 |---|---|---|---|
 | LATE (day 6 after, and later) | Due {d} + chip Late | موعده {d} + متأخر | מועד: {d} + באיחור |
-| DUE, 1 to 4 days past | Due {d} (no chip) | موعده {d} | מועד: {d} |
+| DUE, 1 to 5 days past | Due {d} (no chip) | موعده {d} | מועד: {d} |
 | DUE, today | Due today | موعده اليوم | מועד: היום |
 | DUE, later; no statement yet | Next {d} | التالي {d} | הבא: {d} |
 | TO_CONFIRM | To review | للمراجعة | לבדיקה |
