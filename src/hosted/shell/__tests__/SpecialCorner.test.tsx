@@ -197,14 +197,30 @@ describe('the ✦ corner\'s Add tiles', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('Cheque in opens Add income on Received; Invoice opens the invoices', async () => {
+  it('Cheque in opens Add income on Received, on the Cheque method (MUT-1942)', async () => {
     const { user, router } = ownerPortal(`/p/${ORG_A}/expenses`);
     await user.click(await corner());
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Cheque in' }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed?view=received&newIncome=received`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed?view=received&newIncome=received&by=cheque`));
+    expect(await screen.findByTestId('cheque-drop')).toBeInTheDocument();
+    expect(within(screen.getByRole('radiogroup', { name: 'Method' })).getByRole('radio', { name: 'Cheque' })).toBeChecked();
+  });
+
+  it('Cheque out opens the new-expense drawer on Cheque (MUT-1942)', async () => {
+    const { user, router } = ownerPortal(`/p/${ORG_A}/owed`);
+    await user.click(await corner());
+    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Cheque out' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?newExpense=true&paidBy=cheque`));
+    expect(await screen.findByRole('button', { name: 'Cheque' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Invoice opens the Add invoices drawer over the page it was pressed on (MUT-1941)', async () => {
+    const { user, router } = ownerPortal(`/p/${ORG_A}/expenses`);
     await user.click(await corner());
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Invoice' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/owed\/invoices$|\/review$/));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?addInvoices=true`));
+    expect(await screen.findByTestId('invoice-drop')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/expenses`);
   });
 
   it('Issue a document opens the issue drawer over the page it was pressed on', async () => {

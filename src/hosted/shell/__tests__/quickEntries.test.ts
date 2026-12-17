@@ -26,11 +26,12 @@ describe('quickEntriesFor', () => {
 });
 
 describe('quickEntryTarget', () => {
-  it('opens Issue document over the page and the others on the page that owns their drawer', () => {
+  it('opens Issue document and Invoice over the page and the others on the page that owns their drawer', () => {
     expect(quickEntryTarget(P, 'issue_document')).toEqual({ overlay: 'issueDocument' });
-    expect(quickEntryTarget(P, 'invoice')).toEqual({ to: `/p/${P}/owed/invoices`, search: {} });
-    expect(quickEntryTarget(P, 'cheque_in')).toEqual({ to: `/p/${P}/owed`, search: { view: 'received', newIncome: 'received' } });
-    expect(quickEntryTarget(P, 'cheque_out')).toEqual({ to: `/p/${P}/expenses`, search: { newExpense: true } });
+    expect(quickEntryTarget(P, 'invoice')).toEqual({ overlay: 'addInvoices' });
+    // MUT-1942: the cheque tiles ask the same drawers for the Cheque method
+    expect(quickEntryTarget(P, 'cheque_in')).toEqual({ to: `/p/${P}/owed`, search: { view: 'received', newIncome: 'received', by: 'cheque' } });
+    expect(quickEntryTarget(P, 'cheque_out')).toEqual({ to: `/p/${P}/expenses`, search: { newExpense: true, paidBy: 'cheque' } });
     expect(quickEntryTarget(P, 'expense')).toEqual({ to: `/p/${P}/expenses`, search: { newExpense: true } });
     expect(quickEntryTarget(P, 'statement')).toEqual({ to: `/p/${P}/expenses/statements`, search: {} });
   });
@@ -48,7 +49,9 @@ describe('quickEntryOpen', () => {
     expect(quickEntryOpen('expense', `/p/${P}/expenses`, { newExpense: true })).toBe(true);
     expect(quickEntryOpen('expense', `/p/${P}/expenses`, {})).toBe(false);
     expect(quickEntryOpen('cheque_in', `/p/${P}/owed`, { view: 'received', newIncome: 'received' })).toBe(true);
-    expect(quickEntryOpen('invoice', `/p/${P}/review`, { view: 'income' })).toBe(true);
+    expect(quickEntryOpen('invoice', `/p/${P}/owed`, { addInvoices: true })).toBe(true);
+    expect(quickEntryOpen('invoice', `/p/${P}/owed`, {})).toBe(false);
+    expect(quickEntryOpen('invoice', `/p/${P}/owed/invoices`, {})).toBe(false);
     expect(quickEntryOpen('statement', `/p/${P}/expenses/statements/abc`, {})).toBe(true);
     expect(quickEntryOpen('statement', `/p/${P}/expenses`, {})).toBe(false);
   });

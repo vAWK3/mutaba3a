@@ -4,6 +4,7 @@ import type { HostedProfile } from '../api/client';
 import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
 import { CategoriesDrawer } from '../components/CategoriesDrawer';
+import { AddInvoicesDrawer } from '../components/invoices/AddInvoicesDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
 import { usePersonWritable, useWritableFor } from '../session/me';
@@ -51,6 +52,8 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   // MUT-1657 (ux R5): a profile's own things are sections of its settings page; their old drawer keys land there.
   const moved = active ? movedToProfilePage(state) : null;
   if (active && moved) return <Navigate to={profilePagePath(active.id, moved.profileId, moved.section)} replace />;
+  // MUT-1941: the ✦ corner's Invoice tile; opens nothing where the inbox is off for the profile.
+  if (state.addInvoices && active) return <AddInvoicesDrawer profile={active} onClose={drawers.close} />;
   if (state.businessDetails) return <BusinessDetailsDrawer profileId={state.businessDetails} onClose={drawers.close} />;
   if (state.schedule) return <ScheduleDrawer profileId={state.schedule} onClose={drawers.close} />;
   if (state.categories && active) {
