@@ -72,7 +72,7 @@ Document order is the order on screen, on every surface. Never reorder with CSS 
 | 0 | Page title Home (`h1`), no switch on business | `PageHeader` | 2145 |
 | 1 | Notices, Get started, full width above both columns | as shipped, `GetStartedCard` | none |
 | 2 | **Lane** (`section`, `h2` sr-only) | `.hp-home-lanes > .hp-home-add` | 2090 |
-| 2a | Lead: purpose line, then Issue document and Record without document | `Button` primary md + `.hp-link-button`; `IncomeAction.tsx` | 2090 |
+| 2a | Lead: purpose line, then Issue document and Record without document | `Button` primary md + `.hp-link-button`; `IncomeAction.tsx` | 2145 (issuing), 2090 (Add income) |
 | 2b | Add receipt: icon, title, purpose, drop zone with Choose file | `ReceiptsAction.tsx` on `ReceiptDropZone`, `Button` secondary | 2090 |
 | 2c | Add statement: icon, title, Show all when there are four or more, purpose, rows | `StatementsAction.tsx` | 2090 |
 | 2d | Reserved for MUT-2147, not rendered | | |
@@ -197,7 +197,7 @@ The party's name is one line with an ellipsis, `dir="auto"`. A document number n
 
 | Edge | What shows |
 |---|---|
-| Fetch over 400 ms | covers pulse (still under reduced motion) |
+| Fetch over 400 ms | covers stay still; the existing loading mark shows in the Show button |
 | Fails | "Couldn't load · Try again" in the covers' place |
 | Nothing this month | ₪0.00, after Show |
 | No income or expense ever | no section |
@@ -366,7 +366,8 @@ For his information: in the picture he picked from, the phone app's quick action
 | `[D? still: cover pattern]` | This month | MUT-2146, MUT-2166 | optional; plain bars stand alone |
 
 - One pair of icons serves both, 24 px grid, the set's 2 px stroke; symbols, so they never mirror.
-- If they aren't picked when a ticket starts, the rows also work without the slot: the name starts at the row's edge (RULES §4, "needs card icon, needs bank icon" in the handoff).
+- The two tickets wait for the picked icons. Only if Basel answers "Not needed" do the rows lose the slot, and the name starts at the row's edge.
+- Moments pass (2026-12-17): `card` and `bank` ordered (`state/claude-design/MUT-2131-business-home/`). The optional motion and pattern are **not** ordered: §4.7 is complete, and a texture would look like a number behind glass.
 - MUT-2135, MUT-2145, MUT-2165, MUT-2088, MUT-2163, MUT-2092: nothing needed.
 - Already in both sets: receipt, statement, visibility, visibility-off.
 - No asset: haptic (one light tap on Show, MUT-2166), no sound, no art for "Nothing needs you".
