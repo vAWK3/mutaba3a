@@ -31,9 +31,23 @@ export interface PaymentRequestFacts {
   cancellation: CancellationFacts | null;
 }
 
-/** The 320s and 400s that refer to a request (credit notes refer to their 320, not to the request). */
+/**
+ * The 320s and 400s that refer to a request (credit notes refer to their 320, not to the request), and MUT-2168 (ADR-642)
+ * the tax invoice (305) that bills its open amount: it covers the request, which is then settled (no 320 after it).
+ */
 export function referringToRequest(docType: IssuedDocType): boolean {
-  return docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT';
+  return docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT' || docType === 'TAX_INVOICE';
+}
+
+/**
+ * MUT-2168 (ADR-642): what a 320 or 400 may still cover of a request: its gross less what its live documents cover.
+ * Nothing left (a 305 billed the rest) is REQUEST_SETTLED; more than is left is EXCEEDS_OUTSTANDING.
+ */
+export function requestCoverRefusal(requestGrossMinor: bigint, coveredMinor: bigint, grossMinor: bigint): { kind: 'original_refused'; reason: 'REQUEST_SETTLED' } | { kind: 'exceeds_outstanding'; outstandingMinor: bigint } | null {
+  const remaining = requestGrossMinor - coveredMinor;
+  if (remaining <= 0n) return { kind: 'original_refused', reason: 'REQUEST_SETTLED' };
+  if (grossMinor > remaining) return { kind: 'exceeds_outstanding', outstandingMinor: remaining };
+  return null;
 }
 
 /** A referring document still stands: a 320 not fully cancelled by credit notes, or any receipt. */

@@ -1,3 +1,4 @@
+import { owedOf } from './receipt-invoice.js';
 import type { FromQuoteView, IssuedDocumentCancellationRecord, IssuedDocumentRecord, LedgerStore, QuoteConversionView } from '../repositories/ports.js';
 import { deliveryOf, sendCountOf, type Delivery } from './delivery.js';
 import type { PaymentRequestFacts } from './payment-request.js';
@@ -40,7 +41,8 @@ async function creditNotesOf(store: Pick<LedgerStore, 'issuing'>, organizationId
  */
 export async function deriveStates(store: Pick<LedgerStore, 'issuing' | 'receivables'>, organizationId: string, docs: readonly IssuedDocumentRecord[], today: string, customerId?: string): Promise<DerivedState[]> {
   if (docs.length === 0) return [];
-  const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && d.receivableId ? [d.receivableId] : []));
+  // MUT-2168: a 305 that bills a request's share reads the request's Owed.
+  const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && owedOf(d) ? [owedOf(d)!] : []));
   const hasInvoices = docs.some((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT');
   const customers = new Set(docs.map((d) => d.customerId));
   const noteScope = customerId ?? (customers.size === 1 ? ([...customers][0] ?? undefined) : undefined);
@@ -64,7 +66,7 @@ export async function deriveStates(store: Pick<LedgerStore, 'issuing' | 'receiva
       fromQuote: fromQuotes.get(d.id) ?? null,
       cancellation: cancellations.get(d.id) ?? null,
       quote: rows ? quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, rows.conversions, rows.cancellation, today) : null,
-      state: stateOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request, today),
+      state: stateOf(d, owedOf(d) ? (owedById.get(owedOf(d)!) ?? null) : null, creditNotes, request, today),
       delivery: deliveryOf(own),
       sendCount: sendCountOf(own),
     };

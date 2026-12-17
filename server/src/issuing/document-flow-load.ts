@@ -87,6 +87,11 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
     const parent = link ? graph.records.get(link.id) : undefined;
     nodes.set(d.id, { id: d.id, docType: d.docType, number: d.number, issuedAt: d.issuedAt, state: chainStateOf(d.docType, state.settlement, quote?.status ?? null), parent: link && parent ? { id: parent.id, docType: parent.docType, via: link.via } : null });
   }
+  // MUT-2168 (ADR-642): a transaction invoice a tax invoice closed reads ISSUED (its money is collected on the 305).
+  for (const n of nodes.values()) {
+    const request = n.parent && n.docType === 'TAX_INVOICE' && n.parent.docType === 'PAYMENT_REQUEST' ? nodes.get(n.parent.id) : undefined;
+    if (request && request.state !== 'CANCELLED') nodes.set(request.id, { ...request, state: 'ISSUED' });
+  }
   return new Map(start.map((d) => [d.id, chainOf(nodes, d.id)]));
 }
 
@@ -132,7 +137,7 @@ export async function documentFlowsOf(store: FlowStore, organization: FlowProfil
       d.id,
       {
         nextSteps: nextStepsOf({
-          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null, withoutTaxDocumentMinor: undocumented.get(d.id) ?? null },
+          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null, withoutTaxDocumentMinor: undocumented.get(d.id) ?? null, ownsOwed: d.docType !== 'TAX_INVOICE' || d.receivableId !== null },
           rule,
           preference: preferenceOf(inputs, d.customerId),
           due: items,
