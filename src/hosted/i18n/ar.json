@@ -5127,7 +5127,8 @@
         "TAX_INVOICE_RECEIPT": "فاتورة ضريبية/إيصال",
         "RECEIPT": "إيصال",
         "CREDIT_NOTE": "إشعار دائن",
-        "PAYMENT_REQUEST": "فاتورة صفقة"
+        "PAYMENT_REQUEST": "فاتورة صفقة",
+        "DELIVERY_NOTE": "سند تسليم"
       },
       "taxAuthority": {
         "status": "عند الحاجة",
@@ -5167,6 +5168,45 @@
         "info": "يُخفي متابعة إصدار الفواتير، وتسجّل هنا ما يُصدره برنامجك الآخر.",
         "infoLabel": "ما معنى هذا؟"
       }
+    },
+    "documentTypes": {
+      "section": "أنواع المستندات",
+      "DELIVERY_NOTE": "سندات التسليم",
+      "failed": "تعذّر الحفظ. حاول مجددًا."
+    },
+    "deliveryNote": {
+      "moreTypes": "أنواع أخرى",
+      "address": "العنوان",
+      "date": "التاريخ",
+      "exitTime": "ساعة الخروج",
+      "quantity": "الكمية",
+      "quantityInvalid": "أدخِل كمية أكبر من صفر.",
+      "timeInvalid": "أدخِل الوقت بصيغة HH:mm.",
+      "unit": "الوحدة",
+      "unitDefault": "وحدة",
+      "unitHead": "رأس",
+      "unitKg": "كغم",
+      "addPrices": "إضافة الأسعار",
+      "removePrices": "إزالة الأسعار",
+      "total": "المجموع",
+      "fromLast": "من آخر سند تسليم",
+      "linesFromLast": "البنود، من آخر سند تسليم",
+      "numberMeta": "رقم {n}",
+      "firstNumber": "الرقم الأول",
+      "change": "تغيير",
+      "quantities": "الكميات",
+      "cancel": "إلغاء سند التسليم",
+      "refused": "لم يصدر سند التسليم. لم يتغيّر شيء.",
+      "monthLine": "هذا الشهر: {notes} · {quantities}",
+      "notesCount": {
+        "zero": "{count} سند تسليم",
+        "one": "سند تسليم واحد",
+        "two": "سندا تسليم",
+        "few": "{count} سندات تسليم",
+        "many": "{count} سند تسليم",
+        "other": "{count} سند تسليم"
+      },
+      "typePlural": "سندات التسليم"
     },
     "issueFirst": {
       "issueDocument": "إصدار مستند",
@@ -5344,7 +5384,8 @@
         "RECEIPT": "إيصال",
         "CREDIT_NOTE": "إشعار دائن",
         "PAYMENT_REQUEST": "فاتورة صفقة",
-        "QUOTE": "عرض سعر"
+        "QUOTE": "عرض سعر",
+        "DELIVERY_NOTE": "سند تسليم"
       },
       "client": "الزبون",
       "clientPlaceholder": "ابحث بالاسم أو بالرقم",

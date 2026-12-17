@@ -5049,7 +5049,8 @@
         "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
         "CREDIT_NOTE": "חשבונית מס זיכוי",
-        "PAYMENT_REQUEST": "חשבונית עסקה"
+        "PAYMENT_REQUEST": "חשבונית עסקה",
+        "DELIVERY_NOTE": "תעודת משלוח"
       },
       "taxAuthority": {
         "status": "לפי הצורך",
@@ -5089,6 +5090,42 @@
         "info": "MTB3A מסתיר את הפקת החשבוניות; כאן רושמים את מה שהתוכנה האחרת מפיקה.",
         "infoLabel": "מה זה אומר?"
       }
+    },
+    "documentTypes": {
+      "section": "סוגי מסמכים",
+      "DELIVERY_NOTE": "תעודות משלוח",
+      "failed": "השמירה נכשלה. נסו שוב."
+    },
+    "deliveryNote": {
+      "moreTypes": "סוגים נוספים",
+      "address": "כתובת",
+      "date": "תאריך",
+      "exitTime": "שעת יציאה",
+      "quantity": "כמות",
+      "quantityInvalid": "הזינו כמות גדולה מאפס.",
+      "timeInvalid": "הזינו שעה בפורמט HH:mm.",
+      "unit": "יחידה",
+      "unitDefault": "יח׳",
+      "unitHead": "ראש",
+      "unitKg": "ק״ג",
+      "addPrices": "הוספת מחירים",
+      "removePrices": "הסרת מחירים",
+      "total": "סה״כ",
+      "fromLast": "מתעודת המשלוח האחרונה",
+      "linesFromLast": "שורות, מתעודת המשלוח האחרונה",
+      "numberMeta": "מס׳ {n}",
+      "firstNumber": "מספר ראשון",
+      "change": "שינוי",
+      "quantities": "כמויות",
+      "cancel": "ביטול תעודת המשלוח",
+      "refused": "תעודת המשלוח לא הופקה. שום דבר לא השתנה.",
+      "monthLine": "החודש: {notes} · {quantities}",
+      "notesCount": {
+        "two": "שתי תעודות",
+        "one": "תעודה אחת",
+        "other": "{count} תעודות"
+      },
+      "typePlural": "תעודות משלוח"
     },
     "issueFirst": {
       "issueDocument": "הפקת מסמך",
@@ -5266,7 +5303,8 @@
         "RECEIPT": "קבלה",
         "CREDIT_NOTE": "חשבונית מס זיכוי",
         "PAYMENT_REQUEST": "חשבונית עסקה",
-        "QUOTE": "הצעת מחיר"
+        "QUOTE": "הצעת מחיר",
+        "DELIVERY_NOTE": "תעודת משלוח"
       },
       "client": "לקוח",
       "clientPlaceholder": "חיפוש לפי שם או מספר",
