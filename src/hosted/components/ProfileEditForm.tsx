@@ -10,6 +10,7 @@ import type { HostedProfile, ProfileType, ProfileTypeChange, UpdateProfileReques
 import { trackPortal } from '../analytics/portalAnalytics';
 import { termDaysOf } from '../data/billRules';
 import { changedFields, isShared, ownsItsRecords, profileEditability } from '../data/profileRules';
+import { isBusinessProfile } from '../data/taxIdentityRules';
 import { fetchTypeChangePreview, useUpdateProfile } from '../data/profileQueries';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { ME_KEY, meQuery, useMe } from '../session/me';
@@ -50,7 +51,7 @@ export interface ProfileEditFormProps {
 const valuesOf = (profile: HostedProfile): EditProfileValues => ({
   name: profile.name,
   defaultCurrency: profile.defaultCurrency,
-  type: profile.type ?? 'PERSONAL',
+  type: profile.type ?? (isBusinessProfile(profile) ? 'BUSINESS' : 'PERSONAL'),
   ...(profile.type === 'BUSINESS' ? { billTermDays: String(termDaysOf(profile)) } : {}),
   ...(profile.type === 'BUSINESS' && profile.income.owedVatDefault != null ? { owedVatIncluded: profile.income.owedVatDefault } : {}),
 });

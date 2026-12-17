@@ -24,6 +24,7 @@ import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { taxIdentityMissing } from '../../data/taxDetailsGap';
+import { isBusinessProfile } from '../../data/taxIdentityRules';
 import { MissingMark } from '../../components/MissingMark';
 import { mayAskOnMalafatFirm, onMalafatFirm } from '../../data/malafatFirm';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
@@ -101,7 +102,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   if (section !== null && !ids.includes(section)) return <Navigate to={profilePagePath(work.id, edited.id)} search={kept as never} replace />;
 
   const valueOf = (id: ProfileSection): string | undefined => {
-    if (id === 'details') return `${t(edited.type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal')} · ${edited.defaultCurrency}`;
+    if (id === 'details') return `${t(isBusinessProfile(edited) ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal')} · ${edited.defaultCurrency}`;
     if (id === 'owners') return tp('hosted.profilePage.ownersCount', Math.max(edited.owners?.length ?? 1, 1));
     if (id === 'invoicing') return invoicing.value ? t(invoicing.value) : undefined;
     return undefined;

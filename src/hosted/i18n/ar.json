@@ -1627,7 +1627,7 @@
         "matterRequired": "اختر الملف.",
         "noMatters": "لا توجد ملفات لهذا الزبون. أضفه في Malafat.",
         "clientNotListed": "الزبون غير موجود؟ أضفه في Malafat.",
-        "item": {"firmName": "اسم المكتب", "address": "العنوان", "phone": "الهاتف", "email": "البريد الإلكتروني", "website": "الموقع", "logo": "الشعار", "signature": "التوقيع", "stamp": "الختم", "footer": "تذييل المستند", "vatId": "رقم الملف الضريبي أو الشركة", "dealerType": "نوع المشتغل", "bank": "بيانات البنك", "language": "لغة المستند", "numbering": "الترقيم", "taxAuthority": "سلطة الضرائب", "contact": "الهاتف أو البريد"}
+        "item": {"firmName": "اسم المكتب", "address": "العنوان", "phone": "الهاتف", "email": "البريد الإلكتروني", "website": "الموقع", "logo": "الشعار", "signature": "التوقيع", "stamp": "الختم", "footer": "تذييل المستند", "vatId": "رقم الملف الضريبي أو الشركة", "dealerType": "نوع المشتغل", "bank": "بيانات البنك", "language": "لغة المستند", "numbering": "الترقيم", "taxAuthority": "سلطة الضرائب", "contact": "الهاتف أو البريد", "taxIdentity": "التفاصيل الضريبية"}
     },
     "appDownload": {
       "platform": {

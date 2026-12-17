@@ -92,3 +92,23 @@ describe('markRepeatsName', () => {
     expect(markRepeatsName('Nal', 'Yours')).toBe(false);
   });
 });
+
+describe('a firm Malafat syncs has no owner and so no type (null, business: true)', () => {
+  const issuing: ProfileSectionGates = { ...open, issuing: true };
+  const firm = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') =>
+    profile({ type: null, business: true, owned: role === 'OWNER', role, managedInMalafat: true, writerOfRecord: 'MALAFAT' } as Partial<HostedProfile>);
+
+  it('opens Business details and Branding for its Partner, the way a typed business does', () => {
+    expect(rows(firm('OWNER'), issuing).slice(0, 3)).toEqual(['details', 'business', 'brand']);
+  });
+
+  it('opens Business details for its Bookkeeper, never for a Submitter', () => {
+    expect(rows(firm('BOOKKEEPER'), issuing)).toContain('business');
+    expect(rows(firm('SUBMITTER'), issuing)).not.toContain('business');
+  });
+
+  it('keeps Business details closed on a person’s built-in Personal profile (type null, business: false)', () => {
+    const builtIn = profile({ type: null, business: false, isPersonalDefault: true, owned: true } as Partial<HostedProfile>);
+    expect(rows(builtIn, issuing)).not.toContain('business');
+  });
+});

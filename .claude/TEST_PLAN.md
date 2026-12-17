@@ -6820,3 +6820,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2117: findings on a To review item
 - Unit: `reconcileFindings.test.ts` (slots, cap of 3 and "+N", hidden ids, R20 target, fixes, Levantine month), `booksCheckRules.test.ts` (R13, R18-R21 rows).
 - Release-QA: `portal.review.suggestion-method|fix-undo|none|cheque|ignore-shared` (stub `ReviewApi({ reconcile: true })`); `portal.books-check.reconcile-same-as-review` is manual (the server's identity is MUT-1804's unit test).
+
+## Business details on a Malafat firm (portal)
+- Unit: `taxIdentityRules.test.ts` (`isBusinessProfile` and the three gates), `profileSections.test.ts` (an owner-less firm opens Business details and Branding by role), `malafatItemCopy.test.ts` (item labels in ar/en/he).

@@ -1551,7 +1551,7 @@
         "matterRequired": "Choose the matter.",
         "noMatters": "No matters for this client. Add it in Malafat.",
         "clientNotListed": "Not listed? Add the client in Malafat.",
-        "item": {"firmName": "Firm name", "address": "Address", "phone": "Phone", "email": "Email", "website": "Website", "logo": "Logo", "signature": "Signature", "stamp": "Stamp", "footer": "Document footer", "vatId": "VAT file or company number", "dealerType": "Dealer type", "bank": "Bank details", "language": "Document language", "numbering": "Numbering", "taxAuthority": "Tax Authority", "contact": "Phone or email"}
+        "item": {"firmName": "Firm name", "address": "Address", "phone": "Phone", "email": "Email", "website": "Website", "logo": "Logo", "signature": "Signature", "stamp": "Stamp", "footer": "Document footer", "vatId": "VAT file or company number", "dealerType": "Dealer type", "bank": "Bank details", "language": "Document language", "numbering": "Numbering", "taxAuthority": "Tax Authority", "contact": "Phone or email", "taxIdentity": "Tax details"}
     },
     "appDownload": {
       "platform": {
