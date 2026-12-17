@@ -582,6 +582,13 @@ const envSchema = z.object({
    */
   QUOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2152 (epic MUT-2132, ADR-637): each document's next steps and its chain of linked documents (`nextSteps` and
+   * `chain` on GET /v1/issued-documents/{id} and with `include=flow` on the list, `dealerTypes[].nextSteps` on the rules,
+   * `document_flow` in /v1/me features). Off (the default) until the accountant has reviewed the flow map
+   * (`.claude/designs/mut-2132/flow-map.md`): the fields are absent.
+   */
+  DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

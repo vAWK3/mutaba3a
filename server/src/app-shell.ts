@@ -74,6 +74,8 @@ export interface ApiShellDependencies {
   supplierCredits?: boolean;
   /** MUT-1975 (QUOTES, ADR-627): quotes; off, issuing or converting one is 422 FEATURE_OFF and the rules hide it. Absent = off. */
   quotes?: boolean;
+  /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain, and `document_flow` in /v1/me. Absent = off: the fields are absent. */
+  documentFlow?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -183,6 +185,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('cheques', deps.cheques ?? false);
     c.set('supplierCredits', deps.supplierCredits ?? false);
     c.set('quotes', deps.quotes ?? false);
+    c.set('documentFlow', deps.documentFlow ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

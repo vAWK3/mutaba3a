@@ -39,6 +39,7 @@ import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type D
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
 import { deriveStates } from '../issuing/derive-states.js';
+import { documentFlowsOf } from '../issuing/document-flow-load.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
@@ -115,7 +116,7 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
-import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
+import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -1679,7 +1680,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       c.header('cache-control', 'private, max-age=300');
       // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
       // MUT-1975 (ADR-627): the quote shows only while QUOTES is on.
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization), c.get('quotes')), 200);
+      // MUT-2152 (ADR-637): the flow map shows only while DOCUMENT_FLOW is on.
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), undefined, await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow')), 200);
     },
   );
 
@@ -1839,7 +1841,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         return c.json({ items: [], nextCursor: null, count: cappedCount(q.state ? counts[q.state] : counts.all) }, 200);
       }
       const page = await store.issuing.list(organization.id, { ...filter, sort: q.sort }, { limit: q.limit, cursor: q.cursor ? decodeSortedCursor(q.cursor, q.sort) : null });
-      const [stated, paidBy] = await Promise.all([withState(c, organization, page.items, q.customerId), q.billing === 'true' ? store.issuing.paidByOf(organization.id, page.items) : null]);
+      const [stated, paidBy] = await Promise.all([withState(c, organization, page.items, q.customerId, q.include === 'flow'), q.billing === 'true' ? store.issuing.paidByOf(organization.id, page.items) : null]);
       // MUT-2069: with `billing`, each row names the receipts that paid it (one read for the page).
       const items = paidBy ? stated.map((item) => ({ ...item, paidBy: (paidBy.get(item.id) ?? []).map((p) => ({ ...p, displayNumber: documentNumberLabel(p.docType, p.number) })) })) : stated;
       return c.json({ items, nextCursor: page.nextCursor ? encodeSortedCursor(q.sort, page.nextCursor) : null }, 200);
@@ -1921,6 +1923,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       path: '/v1/issued-documents/{documentId}',
       tags: ['Issuing'],
       summary: 'One issued document',
+      description: 'MUT-2152 (ADR-637): while `document_flow` is on, it carries `nextSteps` (the legal next steps from the jurisdiction pack\'s flow map) and `chain` (its linked documents). Since 1.461.0-mut2152.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { params: IssuedDocumentIdParamSchema },
@@ -1930,7 +1933,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
-      return c.json((await withState(c, organization, [document]))[0]!, 200);
+      return c.json((await withState(c, organization, [document], undefined, true))[0]!, 200);
     },
   );
 
@@ -2031,10 +2034,17 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * MUT-664 (D22), MUT-662, MUT-1605, MUT-1641: every document read carries its state (`deriveStates`, the one
    * definition). M6: an accountant never sees the address or number a document was sent to.
    */
-  async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string) {
+  async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string, flow = false) {
     const hideRecipients = sessionAuth(c).access === 'accountant';
-    const derived = await deriveStates(store, organization.id, docs, todayFor(organization, c.get('now')()), customerId);
-    return derived.map(({ document, request, quote, fromQuote, state, delivery, sendCount }) => serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote));
+    const today = todayFor(organization, c.get('now')());
+    const derived = await deriveStates(store, organization.id, docs, today, customerId);
+    // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
+    const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
+    return derived.map(({ document, request, quote, fromQuote, state, delivery, sendCount }) => {
+      const read = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote);
+      const own = flows?.get(document.id);
+      return own ? { ...read, ...serializeDocumentFlow(own) } : read;
+    });
   }
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {

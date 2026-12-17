@@ -8,6 +8,7 @@ import { IL_PACK } from '../../il/index.js';
 import { FakeTaxAuthority } from '../../il/tax-authority/__tests__/fake-client.js';
 import { TokenBox } from '../../il/tax-authority/token-box.js';
 import { buildUniformFile, type UniformFileDocument } from '../../il/uniform-file/export.js';
+import type { NextStepRule } from '../../pack.js';
 import type { PackFixture } from './types.js';
 
 /**
@@ -20,6 +21,21 @@ const sha = (value: string | Uint8Array): string => createHash('sha256').update(
 const shekels = (n: number): bigint => BigInt(Math.round(n * 100));
 
 const ALL: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'QUOTE'];
+// MUT-2152 (ADR-637): the flow map, row by row (flow-map.md, the draft the accountant reviews).
+const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
+  { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE', main: 'BY_PREFERENCE' },
+  { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
+  { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'TAX_INVOICE_RECEIPT', main: 'BY_PREFERENCE' },
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
+  { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
+  { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
+];
+const EXEMPT_NEXT_STEPS: readonly NextStepRule[] = [
+  { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
+  { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'RECEIPT', main: 'BY_PREFERENCE' },
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
+];
+
 const registered = (value: DealerType) => ({
   value,
   labelKey: `IL.${value}`,
@@ -28,6 +44,7 @@ const registered = (value: DealerType) => ({
   defaultType: 'TAX_INVOICE' as const,
   entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'] as IssuedDocType[], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] as IssuedDocType[] },
   quoteTargets: ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] as IssuedDocType[],
+  nextSteps: REGISTERED_NEXT_STEPS,
 });
 
 const GOLDEN_LINES = [
@@ -106,7 +123,7 @@ async function connectAndRefuseNext(h: AccountantHarness, on: Record<string, str
 export const IL_FIXTURE: PackFixture = {
   country: 'IL',
   expected: {
-    identity: { country: 'IL', version: '1.4.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
+    identity: { country: 'IL', version: '1.5.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
     documentTypes: {
       TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
       TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },
@@ -125,7 +142,7 @@ export const IL_FIXTURE: PackFixture = {
     ],
     dealers: [
       registered('LICENSED'),
-      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'] },
+      { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: ['PAYMENT_REQUEST', 'RECEIPT'], nextSteps: EXEMPT_NEXT_STEPS },
       registered('COMPANY'),
       registered('NONPROFIT'),
     ],

@@ -1,5 +1,5 @@
 import type { DealerType, IssuedDocType } from '../../issuing/types.js';
-import type { DealerRule, JurisdictionPack } from '../pack.js';
+import type { DealerRule, JurisdictionPack, NextStepRule } from '../pack.js';
 import { dealerTypeOf } from '../../tax-identity/business-type.js';
 
 /**
@@ -18,6 +18,30 @@ const EVERYTHING: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 
 const REGISTERED_QUOTE_TARGETS: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];
 const EXEMPT_QUOTE_TARGETS: readonly IssuedDocType[] = ['PAYMENT_REQUEST', 'RECEIPT'];
 
+/**
+ * MUT-2152 (ADR-637): Israel's flow map, `.claude/designs/mut-2132/flow-map.md` (a draft until the accountant reviews it;
+ * DOCUMENT_FLOW stays off until then). A quote is issued into each of its targets, the one the client's documents
+ * preference names first. A transaction invoice (300) is settled by a tax invoice/receipt (320; an exempt dealer: a
+ * receipt) per payment, which refers to it (ADR-271). A tax invoice (305) is paid by receipts (400) that refer to it, and
+ * may be credited while money is still owed. A 320, a 400 and a credit note end their chain.
+ *
+ * Not offered (2026-12-17, the flow map's accountant questions 1 and 2): a tax invoice after a 300 (issuing links only a
+ * 320 or 400 to a 300, so an unlinked 305 would leave it open and its 320 would report the VAT twice), and a tax
+ * invoice after a registered business's receipt (a 305 is issued only for an Owed; one for a Received would post the
+ * income a second time).
+ */
+const quoteSteps = (targets: readonly IssuedDocType[]): NextStepRule[] => targets.map((to) => ({ from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to, main: 'BY_PREFERENCE' }));
+const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
+  ...quoteSteps(REGISTERED_QUOTE_TARGETS),
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
+  { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
+  { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
+];
+const EXEMPT_NEXT_STEPS: readonly NextStepRule[] = [
+  ...quoteSteps(EXEMPT_QUOTE_TARGETS),
+  { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
+];
+
 const registered = (value: DealerType): DealerRule => ({
   value,
   labelKey: `IL.${value}`,
@@ -26,11 +50,12 @@ const registered = (value: DealerType): DealerRule => ({
   defaultType: 'TAX_INVOICE',
   entryTypes: { owed: ['TAX_INVOICE', 'PAYMENT_REQUEST'], received: ['TAX_INVOICE_RECEIPT', 'RECEIPT'] },
   quoteTargets: REGISTERED_QUOTE_TARGETS,
+  nextSteps: REGISTERED_NEXT_STEPS,
 });
 
 export const IL_DEALER_TYPES: readonly DealerRule[] = [
   registered('LICENSED'),
-  { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: EXEMPT_QUOTE_TARGETS },
+  { value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] }, quoteTargets: EXEMPT_QUOTE_TARGETS, nextSteps: EXEMPT_NEXT_STEPS },
   registered('COMPANY'),
   registered('NONPROFIT'),
 ];
