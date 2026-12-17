@@ -380,6 +380,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.181.0': '11170cccdabf50b6a2af2ff8811906bd474af6a608020e096a15da903e39fc77',
   // MUT-2152 (epic MUT-2132): document_next_step_shown (from_type, to_type, others_count, business_type), document_next_step_taken (from_type, to_type, action, main, via) and document_chain_opened (from_type, to_type, position); portal, ios, android.
   '2.182.0': 'c6cc22a3e9331015ca740eed84eb14e7d59ed87a86a732d59a61a71b2f2f53bc',
+  // MUT-2121 (epic MUT-2120): personal_hidden, personal_shown and default_profile_chosen (kind, source); portal, ios, android.
+  '2.183.0': '2601153dfe4813c032b8fb5affb2e3388180f123bc8ecbc2741969e4cbd3ace7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -592,6 +594,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_next_step_shown: ['portal', 'ios', 'android'],
       document_next_step_taken: ['portal', 'ios', 'android'],
       document_chain_opened: ['portal', 'ios', 'android'],
+      // MUT-2121 (contract 2.183.0): the default profile and Hide Personal.
+      personal_hidden: ['portal', 'ios', 'android'],
+      personal_shown: ['portal', 'ios', 'android'],
+      default_profile_chosen: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
       // MUT-1582 (contract 2.84.0): business customers and the send after issuing.
