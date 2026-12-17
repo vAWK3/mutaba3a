@@ -1,4 +1,4 @@
-import { IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
+import { DeliveryNoteIcon, DeliveryNoteRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
 import type { IconProps } from '../../components/icons/generated/types';
 import { useDirection } from '../../lib/i18n/core';
 
@@ -17,4 +17,9 @@ export function TransactionInvoiceGlyph(props: IconProps) {
 
 export function SuggestedGlyph(props: IconProps) {
   return useDirection() === 'rtl' ? <SuggestedRtlIcon {...props} /> : <SuggestedIcon {...props} />;
+}
+
+/** MUT-2171 (Claude Design, MUT-2133): the delivery note's icon, with its own right-to-left drawing. */
+export function DeliveryNoteGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <DeliveryNoteRtlIcon {...props} /> : <DeliveryNoteIcon {...props} />;
 }

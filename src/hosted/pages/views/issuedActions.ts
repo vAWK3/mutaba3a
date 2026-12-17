@@ -4,7 +4,7 @@ import type { IssuedDocument } from '../../api/client';
  * MUT-1590 (ux.md §5): which action is the document page's one main button and what the Actions menu holds. Pure and
  * table-driven; the phone (MUT-1592) copies the same table and the same test cases.
  */
-export type ActionId = 'send' | 'send_again' | 'record_payment' | 'view_pdf' | 'download' | 'print' | 'similar' | 'credit_note' | 'cancel_request' | 'convert' | 'cancel_quote';
+export type ActionId = 'send' | 'send_again' | 'record_payment' | 'view_pdf' | 'download' | 'print' | 'similar' | 'credit_note' | 'cancel_request' | 'convert' | 'cancel_quote' | 'cancel_note';
 
 export interface ActionContext {
   /** The person may issue on this profile (an accountant's read-only grant: false). */
@@ -20,15 +20,17 @@ export interface ActionContext {
   canConvert: boolean;
   /** MUT-2142: the server sends the next steps (DOCUMENT_FLOW): Record payment, Issue from quote and the credit note are its steps, not items of ours. */
   flow?: boolean;
+  /** MUT-2171: the server still offers this document's type (its Document types switch is not off); false hides Issue a similar document. */
+  typeOffered?: boolean;
 }
 
-type Doc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'delivery' | 'paymentRequest' | 'quote'>;
+type Doc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'delivery' | 'paymentRequest' | 'quote'> & Partial<Pick<IssuedDocument, 'deliveryNote'>>;
 
 /** MUT-1975: a quote with something left to convert (open, partly converted or expired; never cancelled). */
 const convertible = (doc: Doc) => doc.docType === 'QUOTE' && doc.quote !== null && doc.quote.status !== 'CANCELLED' && doc.quote.status !== 'CONVERTED';
 
 const isOwed = (doc: Doc) => (doc.settlement === 'OPEN' || doc.settlement === 'PARTLY_PAID') && doc.outstanding !== null && doc.outstanding !== '0.00';
-const isCancelled = (doc: Doc) => doc.settlement === 'CANCELLED';
+const isCancelled = (doc: Doc) => doc.settlement === 'CANCELLED' || doc.deliveryNote?.status === 'CANCELLED';
 const notOut = (doc: Doc) => doc.delivery.state === 'NOT_SENT';
 
 /** First match wins. */
@@ -55,8 +57,10 @@ export function menuOf(doc: Doc, ctx: ActionContext): ActionId[] {
   items.push('view_pdf', 'download');
   if (ctx.canIssue) {
     items.push('print');
-    if (doc.docType !== 'CREDIT_NOTE') items.push('similar');
-    if (!ctx.flow && ctx.canCredit && doc.docType !== 'QUOTE') items.push('credit_note');
+    if (doc.docType !== 'CREDIT_NOTE' && ctx.typeOffered !== false) items.push('similar');
+    if (!ctx.flow && ctx.canCredit && doc.docType !== 'QUOTE' && doc.docType !== 'DELIVERY_NOTE') items.push('credit_note');
+    // MUT-2171: a delivery note is cancelled like a quote (its number stays used); the cancelled one has nothing left to do.
+    if (doc.docType === 'DELIVERY_NOTE' && !isCancelled(doc)) items.push('cancel_note');
     if (doc.paymentRequest && doc.paymentRequest.status !== 'CANCELLED' && doc.paymentRequest.status !== 'PAID') items.push('cancel_request');
     // N5: an open or partly converted quote may be cancelled (what is left no longer converts); a converted one has nothing left.
     if (convertible(doc)) items.push('cancel_quote');
@@ -65,4 +69,4 @@ export function menuOf(doc: Doc, ctx: ActionContext): ActionId[] {
 }
 
 /** What needs the server (disabled offline). Viewing the PDF needs it too, unless the pages are cached. */
-export const NEEDS_SERVER: readonly ActionId[] = ['send', 'send_again', 'record_payment', 'download', 'print', 'view_pdf', 'convert', 'cancel_quote'];
+export const NEEDS_SERVER: readonly ActionId[] = ['send', 'send_again', 'record_payment', 'download', 'print', 'view_pdf', 'convert', 'cancel_quote', 'cancel_note'];
