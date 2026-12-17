@@ -292,6 +292,7 @@ export type Bill = Schemas['Bill'];
 export type ReviewItem = Schemas['ReviewItem'];
 export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
 export type ReviewCounts = Schemas['ReviewCounts'];
+export type ProfileHome = Schemas['HomePayload'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
 /** MUT-1809 (epic MUT-1402, ADR-529): supplier credits set against bills and expenses. */
@@ -1707,6 +1708,8 @@ export const api = {
     request<Schemas['ExpenseReceipt']>('PATCH', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId, body: { documentKind }, ifMatchVersion: String(version) }),
   // To review (MUT-1489/1490/1491, epic MUT-1402): one list and one count over every intake source, in and out.
   review: (profileId: string, query: Query<'/v1/review'> = {}, signal?: AbortSignal) => request<Get<'/v1/review'>>('GET', '/v1/review', { profileId, query, signal }),
+  /** MUT-2145 (MUT-2163): the business Home's read. The route names the profile, so no profile header. */
+  profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
     request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),

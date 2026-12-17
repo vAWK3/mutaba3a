@@ -4455,6 +4455,7 @@ export class PrismaLedgerStore implements LedgerStore {
     getById: (organizationId, id) => this.prisma.customer.findFirst({ where: { id, organizationId } }),
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };
@@ -7306,6 +7307,7 @@ export class PrismaLedgerStore implements LedgerStore {
             data: {
               id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
               mimeType: input.mimeType, sizeBytes: input.sizeBytes, expiresAt: input.expiresAt, createdAt: input.at, updatedAt: input.at,
+              paymentAccountId: input.paymentAccountId ?? null,
             },
           });
           return { kind: 'created' as const, record: toStatementRead(row) };

@@ -7663,12 +7663,12 @@ export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type
 
 /** MUT-1975 (ADR-627): when the quote fields arrived. */
 const QUOTE_SINCE = 'Since 1.450.0-mut1975.';
-const DELIVERY_NOTE_SINCE = 'Since 1.465.0-mut2143.';
+const DELIVERY_NOTE_SINCE = 'Since 1.467.0-mut2143.';
 const DOCUMENT_FLOW_SINCE = 'Since 1.461.0-mut2152.';
 
 export const IssuedDocTypeSchema = z
   .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'])
-  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don\'t know.' });
+  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don\'t know.' });
 export const DealerTypeSchema = z.enum(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']).openapi('DealerType', { description: 'עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה' });
 export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('DocumentLanguage');
 

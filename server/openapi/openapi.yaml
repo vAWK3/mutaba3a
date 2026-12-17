@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.465.0-mut2143
+  version: 1.467.0-mut2143
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5426,6 +5426,40 @@ components:
           required:
             - status
             - items
+        received:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - error
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeReceived"
+              maxItems: 5
+          required:
+            - status
+            - items
+          description: "MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163."
+        customers:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ok
+                - error
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/HomeCustomer"
+              maxItems: 5
+          required:
+            - status
+            - items
+          description: "MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163."
         accountant:
           $ref: "#/components/schemas/HomeAccountant"
         statements:
@@ -5450,6 +5484,8 @@ components:
         - generatedAt
         - needsYou
         - documents
+        - received
+        - customers
         - accountant
         - statements
     HomeCard:
@@ -5593,6 +5629,54 @@ components:
         - customerName
         - issuedOn
         - problem
+    HomeReceived:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          nullable: true
+          enum:
+            - RECEIPT
+            - BILL
+            - TAX_INVOICE
+            - TAX_INVOICE_RECEIPT
+            - CARD_SLIP
+            - CREDIT_NOTE
+            - OTHER
+            - null
+        party:
+          type: string
+          nullable: true
+          description: The vendor the person approved, else the one the reader suggested.
+        receivedOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - id
+        - kind
+        - party
+        - receivedOn
+    HomeCustomer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        lastActivityOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day the customer was last added, invoiced or had income recorded.
+      required:
+        - id
+        - name
+        - lastActivityOn
     HomeAccountant:
       type: object
       nullable: true
@@ -19207,7 +19291,7 @@ components:
             - fromDocumentId
             - pricesShown
             - lines
-          description: "MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.465.0-mut2143."
+          description: "MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.467.0-mut2143."
       required:
         - docType
         - source
@@ -19222,7 +19306,7 @@ components:
         - PAYMENT_REQUEST
         - QUOTE
         - DELIVERY_NOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know."
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
     IssuingRules:
       type: object
       properties:
@@ -19318,13 +19402,13 @@ components:
                     type: boolean
                   pricesOptional:
                     type: boolean
-                    description: "MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.465.0-mut2143."
+                    description: "MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.467.0-mut2143."
                   hasUnit:
                     type: boolean
-                    description: "MUT-2143: each line asks for a unit of measure. Since 1.465.0-mut2143."
+                    description: "MUT-2143: each line asks for a unit of measure. Since 1.467.0-mut2143."
                   hasExitTime:
                     type: boolean
-                    description: "MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.465.0-mut2143."
+                    description: "MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.467.0-mut2143."
                 required:
                   - type
                   - vatBearing
@@ -19433,7 +19517,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/DocumentTypeSetting"
-              description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.465.0-mut2143."
+              description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.467.0-mut2143."
             vatTreatments:
               type: array
               items:
@@ -19492,7 +19576,7 @@ components:
         - enabled
         - source
         - offer
-      description: MUT-2143 (ADR-639). Since 1.465.0-mut2143.
+      description: MUT-2143 (ADR-639). Since 1.467.0-mut2143.
     IssuingSettings:
       type: object
       properties:
@@ -19509,7 +19593,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DocumentTypeSetting"
-          description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.465.0-mut2143."
+          description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.467.0-mut2143."
       required:
         - counters
     IssuingCounter:
@@ -19542,7 +19626,7 @@ components:
       required:
         - documentTypes
       additionalProperties: false
-      description: MUT-2143 (ADR-639). Since 1.465.0-mut2143.
+      description: MUT-2143 (ADR-639). Since 1.467.0-mut2143.
     StartingNumberRequest:
       type: object
       properties:
@@ -19615,7 +19699,7 @@ components:
               unit:
                 type: string
                 nullable: true
-                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.465.0-mut2143."
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.467.0-mut2143."
             required:
               - index
               - description
@@ -20137,7 +20221,7 @@ components:
         exitTime:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
-          description: "MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.465.0-mut2143."
+          description: "MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.467.0-mut2143."
         validUntil:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -20164,7 +20248,7 @@ components:
               unitPrice:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
-                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.465.0-mut2143."
+                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.467.0-mut2143."
               discount:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
@@ -20179,7 +20263,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 20
-                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.465.0-mut2143."
+                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.467.0-mut2143."
             required:
               - description
               - kind
@@ -20662,7 +20746,7 @@ components:
         - pricesShown
         - status
         - cancellation
-      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.465.0-mut2143."
+      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.467.0-mut2143."
     IssuedDelivery:
       type: object
       properties:
@@ -20893,7 +20977,7 @@ components:
               unit:
                 type: string
                 nullable: true
-                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.465.0-mut2143."
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.467.0-mut2143."
             required:
               - index
               - description
@@ -21064,7 +21148,7 @@ components:
         exitTime:
           type: string
           nullable: true
-          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.465.0-mut2143."
+          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.467.0-mut2143."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -61288,7 +61372,7 @@ paths:
       tags:
         - Issuing
       summary: Turn document types on or off for this business (MUT-2143)
-      description: "MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.465.0-mut2143."
+      description: "MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.467.0-mut2143."
       security:
         - session: []
         - deviceSession: []
@@ -61356,7 +61440,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
           name: docType
           in: path
       requestBody:
@@ -61542,7 +61626,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61765,7 +61849,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61925,7 +62009,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.465.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -67744,10 +67828,17 @@ paths:
       tags:
         - Bank statements
       summary: Upload a bank or card statement to be read into its transactions (MUT-791)
-      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
+      description: "The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there, unchanged. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Optional query `paymentAccountId` (MUT-2180): the live card or bank account the person pressed Add on. The digits the statement prints win; the account is used only when the statement prints none and is of the same kind. An unknown, archived or another profile’s account answers 422 on `paymentAccountId` before anything is stored or counted. Since 1.466.0-mut2180. Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them."
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: paymentAccountId
+          in: query
       requestBody:
         required: true
         content:

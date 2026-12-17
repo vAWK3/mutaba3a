@@ -25,12 +25,12 @@ Placeholders: `{d}` and `{a}` are dates from the locale formatter without a year
 
 ## 2. Statement rows
 
-One line per account, in the server's order. **A statement is Late only once 5 full days have passed after its expected day.** Days 1 to 4 print the plain Due line. The expected day is the person's own, or learned from confirmed uploads in two different months, else the 1st; no string says how it was found, and none says Late for any other case.
+One line per account, in the server's order. **A statement is Late only once 5 full days have passed after its expected day.** Days 0 to 5 print the plain Due line. The expected day is the person's own, or learned from confirmed uploads in two different months, else the 1st; no string says how it was found, and none says Late for any other case.
 
 | State (server) | Line (en) | ar | he |
 |---|---|---|---|
-| LATE (day 5 after, and later) | Due {d} + chip Late | موعده {d} + متأخر | מועד: {d} + באיחור |
-| DUE, 1 to 4 days past | Due {d} (no chip) | موعده {d} | מועד: {d} |
+| LATE (day 6 after, and later) | Due {d} + chip Late | موعده {d} + متأخر | מועד: {d} + באיחור |
+| DUE, 1 to 5 days past | Due {d} (no chip) | موعده {d} | מועד: {d} |
 | DUE, today | Due today | موعده اليوم | מועד: היום |
 | DUE, later; no statement yet | Next {d} | التالي {d} | הבא: {d} |
 | TO_CONFIRM | To review | للمراجعة | לבדיקה |
@@ -120,7 +120,7 @@ The rule: a place that names a list says what is in it; a chip or outcome that s
 1. **income.why.** "Cash or a transfer you received" put "received" in a string: the glossary's *Collected* row replaces "Received" for money in on a business profile, and the lint reports it. The new line names the source instead and uses the glossary's Bank transfer (تحويل بنكي / העברה בנקאית).
 2. **كشف alone.** The glossary replaces «كشف» without «حساب». `statement.day` and `review.statements` now say «كشف الحساب» / «كشوف الحساب» (the glossary's plural).
 3. **Accounts** are written "Visa •••• 4821" in every label (newer decision).
-4. **Late** only from the 5th full day after the expected day; days 1 to 4 use the plain Due line (newer decision). The row and screen-reader tables above encode it; no string mentions learning or a day count.
+4. **Late** only from day 6 after the expected day; the expected day and days 1 to 5 use the plain Due line (Basel, 2026-12-17: "late after 5 days still due"). The row and screen-reader tables above encode it; no string mentions learning or a day count.
 5. **Show all, Hebrew.** The glossary says הצגת הכל; `home.seeAll` ships הצגת הכול. The glossary wins; the screen ticket changes the shipped string.
 6. **Plurals** for rows (ICU, all Arabic forms; Hebrew one, two, other).
 7. **Phone places** and the Hebrew collision (section 5) are new; the deck did not cover them.

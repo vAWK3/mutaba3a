@@ -10,7 +10,7 @@ import { HOME_CARD_TYPES, HOME_NUDGE_TYPES, HOME_SUBJECT_KINDS, HOME_TARGET_ROUT
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ISSUED_DOC_TYPES } from '../issuing/types.js';
 import { canIssueOn, isBusinessProfile, ownsProfile } from '../personal-profile.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import { RECEIPT_DOCUMENT_KINDS, type LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 
 /**
@@ -61,6 +61,23 @@ const HomeDocumentSchema = z
   })
   .openapi('HomeDocument');
 
+const HomeReceivedSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: z.enum(RECEIPT_DOCUMENT_KINDS).nullable(),
+    party: z.string().nullable().openapi({ description: 'The vendor the person approved, else the one the reader suggested.' }),
+    receivedOn: isoDate,
+  })
+  .openapi('HomeReceived');
+
+const HomeCustomerSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    lastActivityOn: isoDate.openapi({ description: 'The day the customer was last added, invoiced or had income recorded.' }),
+  })
+  .openapi('HomeCustomer');
+
 const HomeAccountantSchema = z
   .object({
     status: z.enum(['ok', 'error']),
@@ -89,6 +106,8 @@ export const HomePayloadSchema = z
       overflow: z.record(z.string(), z.number().int().min(1)).openapi({ description: 'Per type, how many more there are than the cards show (the “All” link).' }),
     }),
     documents: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeDocumentSchema).max(5) }),
+    received: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeReceivedSchema).max(5) }).openapi({ description: 'MUT-2163: the newest filed receipts, newest upload first. Own 1.5 s budget. Never an amount. Since 1.465.0-mut2163.' }),
+    customers: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeCustomerSchema).max(5) }).openapi({ description: 'MUT-2163: up to five recent customers (newest added, invoiced or with income recorded), newest first; the name and a day only: no tax number, email, phone or amount. Documents count only where the caller can issue. Own 1.5 s budget. Since 1.465.0-mut2163.' }),
     accountant: HomeAccountantSchema.nullable().openapi({ description: 'Owners and co-owners only; null for staff.' }),
     statements: z
       .object({ status: z.enum(['ok', 'error']), accounts: z.array(StatementScheduleItemSchema) })
