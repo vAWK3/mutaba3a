@@ -6837,3 +6837,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Routes: `routes-document-flow.test.ts` (flag off: fields absent everywhere; quote → transaction invoice → tax invoice/receipt; part payment and credit; list `include=flow`; paid elsewhere agrees with To issue; exempt; accountant read; other profile 404).
 - Release-QA: API only; the user-visible flows are MUT-2142's `portal.document-flow.*` and MUT-2156's phone features.
 
+
+## MUT-2167: a tax invoice for a receipt (server, ADR-638)
+- `routes-receipt-tax-invoice.test.ts` (memory store): every money figure (period, organization, client summaries) equal before and after the 305; VAT once, on the 305's date, in the VAT summary, its rows and the books band; one 305 per receipt (409); amount, client, currency mismatches; a receipt paying a tax invoice or a transaction invoice refused; no client → 404; due date refused; flag off refused; exempt dealer refused and no step; flow step (main, receipt's gross) and chain `DOCUMENTS_RECEIPT`; rules row for registered only.
+- Store contract `store-contract-issued-states.ts`: a receipt then its 305 read PAID on both stores; the Prisma view parity test (`test:db`) covers the re-created `issued_document_states`.
+- Units: `ledger-plan` (posts nothing, no Owed number), `settlement` (PAID, outstanding 0), `document-flow` (row and relation), journal (income and VAT once, customer nets to zero, no base), pack contract (WITHOUT_TAX_DOCUMENT only from a receipt to a tax invoice).
+- QA: owed with MUT-2169 (portal) and MUT-2170 (phone), which open the issue drawer from the step.

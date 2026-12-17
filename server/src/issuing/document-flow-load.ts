@@ -14,6 +14,7 @@ import { deriveStates, type DerivedState } from './derive-states.js';
 import { CHAIN_LIMIT, chainOf, chainStateOf, nextStepsOf, type ChainItem, type ChainNode, type LinkVia, type NextSteps } from './document-flow.js';
 import { preferenceOf } from './documents-due.js';
 import { dueWithInputsOf } from './issuer-pack.js';
+import { receiptPaymentIds } from './receipt-invoice.js';
 
 /** The most links a chain walks from a document to its root, and from the root down (credit note → 320 → 300 → quote is 3). */
 export const CHAIN_DEPTH = 4;
@@ -23,7 +24,7 @@ export interface DocumentFlow {
   chain: ChainItem[];
 }
 
-type FlowStore = Pick<LedgerStore, 'issuing' | 'receivables' | 'features'>;
+type FlowStore = Pick<LedgerStore, 'issuing' | 'receivables' | 'features' | 'payments'>;
 type FlowProfile = Pick<Organization, 'id' | 'issuesInvoicesElsewhere' | 'ownerUserId' | 'personalOwnerUserId'>;
 
 interface Graph {
@@ -90,19 +91,48 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
 }
 
 /**
+ * MUT-2167 (ADR-638): of the page's receipts, those a tax invoice may still document (`receiptInvoiceRefusal`'s own
+ * rules, read in a fixed number of reads): with a client, paying no invoice, every Received posted and none allocated, and
+ * no tax invoice naming it. Answers each one's gross. The store asks again under the receipt's lock when the 305 is issued.
+ */
+async function receiptsWithoutTaxDocument(store: FlowStore, organizationId: string, documents: readonly IssuedDocumentRecord[]): Promise<Map<string, bigint>> {
+  const receipts = documents.filter((d) => d.docType === 'RECEIPT' && d.customerId && !d.originalId && receiptPaymentIds(d).length > 0);
+  if (receipts.length === 0) return new Map();
+  const paymentIds = [...new Set(receipts.flatMap(receiptPaymentIds))];
+  const [allocations, payments, linked] = await Promise.all([
+    store.payments.listAllocationsFor(organizationId, paymentIds),
+    Promise.all(paymentIds.map((id) => store.payments.getById(organizationId, id))),
+    store.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [], documentIds: receipts.map((d) => d.id) }),
+  ]);
+  const allocated = new Set(allocations.filter((a) => !a.releasedAt).map((a) => a.paymentId));
+  const posted = new Set(payments.filter((p) => p !== null && p.status === 'POSTED').map((p) => p!.id));
+  const documented = new Set(linked.filter((d) => d.docType === 'TAX_INVOICE' && d.originalId).map((d) => d.originalId!));
+  const out = new Map<string, bigint>();
+  for (const r of receipts) {
+    const ids = receiptPaymentIds(r);
+    if (!documented.has(r.id) && ids.every((id) => posted.has(id) && !allocated.has(id))) out.set(r.id, r.grossMinor);
+  }
+  return out;
+}
+
+/**
  * The next steps and the chain of each derived document. `quotesOn` is the QUOTES flag. A profile that issues its
  * invoices elsewhere, or has no business type yet, gets no step (its chains still read).
  */
 export async function documentFlowsOf(store: FlowStore, organization: FlowProfile, derived: readonly DerivedState[], options: { today: string; quotesOn: boolean }): Promise<Map<string, DocumentFlow>> {
   if (derived.length === 0) return new Map();
-  const [{ inputs, pack, items }, chains] = await Promise.all([dueWithInputsOf(store, organization), chainsOf(store, organization.id, derived.map((d) => d.document), options.today)]);
+  const [{ inputs, pack, items }, chains, undocumented] = await Promise.all([
+    dueWithInputsOf(store, organization),
+    chainsOf(store, organization.id, derived.map((d) => d.document), options.today),
+    receiptsWithoutTaxDocument(store, organization.id, derived.map((d) => d.document)),
+  ]);
   const rule = organization.issuesInvoicesElsewhere === true || !inputs.dealerType ? null : (pack.dealer.types.find((d) => d.value === inputs.dealerType) ?? null);
   return new Map(
     derived.map(({ document: d, state, quote }) => [
       d.id,
       {
         nextSteps: nextStepsOf({
-          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null },
+          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null, withoutTaxDocumentMinor: undocumented.get(d.id) ?? null },
           rule,
           preference: preferenceOf(inputs, d.customerId),
           due: items,

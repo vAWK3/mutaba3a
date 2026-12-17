@@ -29,6 +29,7 @@ const REGISTERED_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'PAYMENT_REQUEST', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'TAX_INVOICE_RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'RECORD_PAYMENT', to: 'RECEIPT', main: true },
   { from: 'TAX_INVOICE', when: 'OPEN', action: 'ISSUE', to: 'CREDIT_NOTE' },
+  { from: 'RECEIPT', when: 'WITHOUT_TAX_DOCUMENT', action: 'ISSUE', to: 'TAX_INVOICE', main: true },
 ];
 const EXEMPT_NEXT_STEPS: readonly NextStepRule[] = [
   { from: 'QUOTE', when: 'OPEN', action: 'ISSUE_FROM_QUOTE', to: 'PAYMENT_REQUEST', main: 'BY_PREFERENCE' },
@@ -123,7 +124,7 @@ async function connectAndRefuseNext(h: AccountantHarness, on: Record<string, str
 export const IL_FIXTURE: PackFixture = {
   country: 'IL',
   expected: {
-    identity: { country: 'IL', version: '1.5.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
+    identity: { country: 'IL', version: '1.6.0', timezone: 'Asia/Jerusalem', currency: { base: 'ILS', issuing: ['ILS'] }, retentionYears: 7 },
     documentTypes: {
       TAX_INVOICE: { code: 305, vatBearing: true, taxDocument: true, takesPayment: false, hasDueDate: true, hasValidUntil: false, needsCustomer: true },
       TAX_INVOICE_RECEIPT: { code: 320, vatBearing: true, taxDocument: true, takesPayment: true, hasDueDate: false, hasValidUntil: false, needsCustomer: true },

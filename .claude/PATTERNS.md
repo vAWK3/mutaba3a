@@ -3208,3 +3208,6 @@ A feature that wants Books check findings at the moment something is filed start
 ## A legal flow is pack data, derived on the server (MUT-2152, ADR-637)
 What a document leads to (its next legal step) is a row of the jurisdiction pack's flow map (`DealerRule.nextSteps`), checked by the pack contract, and turned into each document's `nextSteps` by one pure function (`issuing/document-flow.ts`). Clients never decide a step: they open the issue form from the Step's fields. Money already recorded is a step only through `documentsDue`, never a second rule. A new document kind (delivery notes, MUT-2143) adds rows, not code paths.
 
+
+## A tax document after the money: link, post nothing (MUT-2167, ADR-638)
+A tax invoice issued for money already documented by a receipt posts no ledger row: it carries `originalId` (the receipt) and `paymentId` (its Received), and its VAT is read from the document (`hasNoOwed`). One pure refusal (`receipt-invoice.ts`) is asked by both stores under the receipt's row lock and its Received's locks, so two racing issues can't both pass. Reuse it before adding a new posting path for "a document for money that is already in".

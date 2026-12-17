@@ -380,6 +380,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.181.0': '11170cccdabf50b6a2af2ff8811906bd474af6a608020e096a15da903e39fc77',
   // MUT-2152 (epic MUT-2132): document_next_step_shown (from_type, to_type, others_count, business_type), document_next_step_taken (from_type, to_type, action, main, via) and document_chain_opened (from_type, to_type, position); portal, ios, android.
   '2.182.0': 'c6cc22a3e9331015ca740eed84eb14e7d59ed87a86a732d59a61a71b2f2f53bc',
+  // MUT-2167 / MUT-2168 (epic MUT-2132, ADR-638): document_issued gains applies_to_type (receipt, transaction_invoice); the issue refusals gain amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented and request_settled.
+  '2.183.0': '3d6294e8bfda3382557c5c26b5bdc2ea20d144535af6ac5943733f1d117d19f6',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
