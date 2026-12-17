@@ -198,7 +198,7 @@ export function metaTable(k: LookKit): Node {
 
 /** Modern's figures strip: the meta and the grand total in equal tinted cells. */
 export function figuresStrip(k: LookKit): Node {
-  const cells = [...k.vm.meta, k.vm.grand].slice(-4);
+  const cells = [...k.vm.meta, ...(k.vm.grand ? [k.vm.grand] : [])].slice(-4);
   return {
     table: { widths: cells.map(() => '*'), body: [cells.map((m) => ({ stack: [k.label(m.label), k.num(m.value, { bold: true, fontSize: 11 })] }))] },
     rtl: k.rtl,
@@ -218,17 +218,21 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
   const l = vm.labels;
   const headColor = look.header === 'solid' ? p.white : p.ink;
   const th = (value: string, numeric: boolean) => k.text(value, { bold: true, fontSize: 8, color: headColor, ...(numeric ? { alignment: 'right' } : {}) });
-  const head = [th(l.colIndex, false), th(l.colDescription, false), th(l.colQty, true), th(l.colUnitPrice, true), th(`${l.colAmount} (₪)`, true)];
+  // MUT-2143 (ADR-639): a delivery note: # · description · qty · unit, and the price columns only when it has prices.
+  const unit = vm.delivery !== null;
+  const prices = !vm.delivery || vm.delivery.pricesShown;
+  const head = [th(l.colIndex, false), th(l.colDescription, false), th(l.colQty, true), ...(unit ? [th(l.colUnit, false)] : []), ...(prices ? [th(l.colUnitPrice, true), th(`${l.colAmount} (₪)`, true)] : [])];
   const body = vm.lines.map((line) => [
     k.num(line.index, { color: p.muted }),
     { stack: [k.text(line.description), ...(line.exempt ? [k.label(l.vatExemptLine)] : [])] },
     k.num(line.quantity, { alignment: 'right' }),
-    k.num(line.unitPrice, { alignment: 'right' }),
-    k.num(line.amount, { alignment: 'right' }),
+    ...(unit ? [k.text(line.unit)] : []),
+    ...(prices ? [k.num(line.unitPrice, { alignment: 'right' }), k.num(line.amount, { alignment: 'right' })] : []),
   ]);
   const padding = look.rows === 'airy' ? 6 : 5;
+  const widths = [18, '*', 40, ...(unit ? [56] : []), ...(prices ? [70, 78] : [])];
   return {
-    table: { headerRows: 1, dontBreakRows: true, widths: [18, '*', 40, 70, 78], body: [head, ...body] },
+    table: { headerRows: 1, dontBreakRows: true, widths, body: [head, ...body] },
     rtl: k.rtl,
     layout: {
       hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (look.rows === 'lines' && i > 1 && i < node.table.body.length ? 0.5 : look.rows === 'lines' && i === node.table.body.length ? 0.5 : 0),
@@ -247,8 +251,10 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
 export type TotalsLook = 'tint' | 'solid';
 
 /** The totals panel at the end side: net, VAT, the grand total emphasised with its currency. */
-export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node {
+export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node | null {
   const { vm, p } = k;
+  // MUT-2143: a delivery note without prices has no totals at all.
+  if (!vm.grand) return null;
   const rows = vm.totals.map((t) => [k.text(t.label), k.num(t.value, { alignment: k.end })]);
   const grandColor = look === 'solid' ? p.white : p.ink;
   const grand = [k.text(vm.grand.label, { bold: true, fontSize: 12, color: grandColor }), k.num(vm.grand.value, { bold: true, fontSize: 12.5, color: grandColor, alignment: k.end })];
@@ -357,7 +363,10 @@ export function signatureArea(k: LookKit, sig: PdfSignature): Node {
   if (image) parts.push({ width: SIGNATURE_WIDTH, height: SIGNATURE_FIT[1] + (sig.signerName ? 13 : 0), node: { stack: [image, ...(sig.signerName ? [k.text(sig.signerName, { bold: true, fontSize: 8.5, alignment: 'center', margin: [0, 2, 0, 0] })] : [])] } });
   const stamp = imageNode(sig.stamp, STAMP_FIT, { alignment: 'center' });
   if (stamp) parts.push({ width: STAMP_FIT[0], height: STAMP_FIT[1], node: stamp });
-  if (sig.handLine) parts.push({ width: HAND_WIDTH, height: 46, node: { stack: [{ canvas: [{ type: 'line', x1: 0, y1: 34, x2: HAND_WIDTH, y2: 34, lineWidth: 0.75, lineColor: p.ink }] }, k.label(sig.handLine.label, { alignment: 'center', margin: [0, 3, 0, 0] })] } });
+  const hand = (label: string) => ({ width: HAND_WIDTH, height: 46, node: { stack: [{ canvas: [{ type: 'line', x1: 0, y1: 34, x2: HAND_WIDTH, y2: 34, lineWidth: 0.75, lineColor: p.ink }] }, k.label(label, { alignment: 'center', margin: [0, 3, 0, 0] })] } });
+  if (sig.handLine) parts.push(hand(sig.handLine.label));
+  // MUT-2143: a delivery note's line for whoever receives the goods.
+  if (sig.receiverLine) parts.push(hand(sig.receiverLine.label));
   const MARK_HEIGHT = sig.digital.state === 'signed' && sig.digital.name ? 26 : 15;
   const tallest = Math.max(MARK_HEIGHT, ...parts.map((x) => x.height));
   const cells: Node[] = [

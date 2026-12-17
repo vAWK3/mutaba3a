@@ -27733,7 +27733,88 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Turn document types on or off for this business (MUT-2143)
+         * @description MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.468.0-mut2143.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssuingSettingsPatch"];
+                };
+            };
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuingSettings"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/issuing/starting-numbers/{docType}": {
@@ -27753,7 +27834,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                 };
                 cookie?: never;
@@ -27935,7 +28016,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28141,7 +28222,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
                     /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
@@ -28251,7 +28332,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know. */
+                    /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know. */
                     docType: components["schemas"]["IssuedDocType"];
                     mode: "FULL" | "PERCENT" | "AMOUNT";
                     percent?: string;
@@ -28521,8 +28602,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a payment request (MUT-662) or a quote (MUT-1975)
-         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
+         * Cancel a payment request (MUT-662), a quote (MUT-1975) or a delivery note (MUT-2143)
+         * @description D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST (`details.reasons` also names NOT_CANCELLABLE, since 1.450.0-mut1975). MUT-1975 (ADR-627, N5): a quote is cancelled the same way, open or partly converted: what is left no longer converts and its issued shares stay; 409 QUOTE_CONVERTED when nothing is left. MUT-2143 (ADR-639): a delivery note is cancelled the same way (its number stays used; `deliveryNote.status` CANCELLED). Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.
          */
         post: {
             parameters: {
@@ -68468,7 +68549,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            kind: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
             number: string;
             customerName: string | null;
             /** Format: date */
@@ -71355,7 +71436,7 @@ export interface components {
             /** @enum {string} */
             source: "ISSUED" | "EXTERNAL";
             /** @enum {string} */
-            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+            docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
             number: string;
             /** @description MUT-1975 (N2): the quote this document was issued from, and the percent of a percent share; absent otherwise. Since 1.450.0-mut1975. */
             fromQuote?: {
@@ -71695,7 +71776,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
                 number: number;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
@@ -71703,7 +71784,7 @@ export interface components {
             /** @description OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request). */
             offers: {
                 /** @enum {string} */
-                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+                docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
                 /** Format: uuid */
                 appliesToDocumentId: string | null;
                 skipCustomer: boolean;
@@ -73907,6 +73988,7 @@ export interface components {
                 RECEIPT?: number;
                 PAYMENT_REQUEST?: number;
                 QUOTE?: number;
+                DELIVERY_NOTE?: number;
             };
         };
         IssuingStyles: {
@@ -73933,12 +74015,31 @@ export interface components {
              * @enum {string}
              */
             source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
+            /** @description MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.468.0-mut2143. */
+            prefill?: {
+                /**
+                 * Format: uuid
+                 * @description The delivery note the lines come from.
+                 */
+                fromDocumentId: string;
+                /** @description That note carried prices: start with prices shown. */
+                pricesShown: boolean;
+                lines: {
+                    description: string;
+                    /** @enum {string} */
+                    kind: "GOODS" | "SERVICE";
+                    quantity: string;
+                    unit: string | null;
+                    /** @description Null when the note had no prices. */
+                    unitPrice: string | null;
+                }[];
+            } | null;
         };
         /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
          * @enum {string}
          */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
         /** @description MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743. */
         IssuingRules: {
             country: string;
@@ -73980,6 +74081,12 @@ export interface components {
                     /** @description MUT-1975: the form asks for a valid-until date (a quote). Since 1.450.0-mut1975. */
                     hasValidUntil: boolean;
                     needsCustomer: boolean;
+                    /** @description MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.468.0-mut2143. */
+                    pricesOptional: boolean;
+                    /** @description MUT-2143: each line asks for a unit of measure. Since 1.468.0-mut2143. */
+                    hasUnit: boolean;
+                    /** @description MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.468.0-mut2143. */
+                    hasExitTime: boolean;
                 }[];
                 /** @description The business types offered, in the order shown (a subset of the closed DealerType list). */
                 dealerTypes: {
@@ -74012,6 +74119,8 @@ export interface components {
                 clearance: {
                     kind: string;
                 } | null;
+                /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.468.0-mut2143. */
+                documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
                 /** @description MUT-1866 (ADR-544): the VAT treatments a VAT-bearing document may take, in the order shown, with the key of the legend it prints (`IL.ZERO_RATED_EXPORT`: section 30(a)(5)); STANDARD only while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866. */
                 vatTreatments: {
                     /** @enum {string} */
@@ -74020,6 +74129,22 @@ export interface components {
                 }[];
             } | null;
         };
+        /** @description MUT-2143 (ADR-639). Since 1.468.0-mut2143. */
+        DocumentTypeSetting: {
+            type: components["schemas"]["IssuedDocType"];
+            /** @description The switch: the business can issue this type. */
+            enabled: boolean;
+            /**
+             * @description PERSON: the owner set the switch (it wins for good). INFERRED: read from the business's own records.
+             * @enum {string}
+             */
+            source: "INFERRED" | "PERSON";
+            /**
+             * @description Where the issue form offers the type: CHIP (a goods signal: a GOODS line or a delivery note issued; or the person turned it on), MORE (behind More types: nothing read either way), HIDDEN (proven services: 5 or more documents, every line a service; or the person turned it off). HIDDEN is gone everywhere, and issuing it is 422 DOCUMENT_TYPE_OFF.
+             * @enum {string}
+             */
+            offer: "CHIP" | "MORE" | "HIDDEN";
+        };
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
             /**
@@ -74027,12 +74152,21 @@ export interface components {
              * @enum {string}
              */
             managedBy?: "MALAFAT";
+            /** @description MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.468.0-mut2143. */
+            documentTypeSettings?: components["schemas"]["DocumentTypeSetting"][];
         };
         IssuingCounter: {
             docType: components["schemas"]["IssuedDocType"];
             start: number;
             next: number;
             hasDocuments: boolean;
+        };
+        /** @description MUT-2143 (ADR-639). Since 1.468.0-mut2143. */
+        IssuingSettingsPatch: {
+            /** @description Per switchable type: true or false is the owner's choice, which wins for good; null returns it to what the records say; absent leaves it. */
+            documentTypes: {
+                DELIVERY_NOTE?: boolean | null;
+            };
         };
         StartingNumberRequest: {
             start: number;
@@ -74065,6 +74199,8 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
             }[];
             fx: components["schemas"]["IssuedFx"];
             /**
@@ -74325,6 +74461,8 @@ export interface components {
                 /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
                 note?: string | null;
             };
+            /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143. */
+            exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
             validUntil?: string;
             /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
@@ -74335,14 +74473,16 @@ export interface components {
                 kind: "GOODS" | "SERVICE";
                 /** @description Positive, up to 3 decimals, e.g. "40" or "1.5" */
                 quantity: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                unitPrice: string;
+                /** @description Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143. */
+                unitPrice?: string;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 discount?: string;
                 /** @description V1-a: overrides the document for this line */
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143. */
+                unit?: string;
             }[];
         };
         IssuePaymentLine: {
@@ -74524,6 +74664,21 @@ export interface components {
                 reason: string | null;
             } | null;
         } | null;
+        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
+        DeliveryNoteFacts: {
+            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
+            pricesShown: boolean;
+            /** @enum {string} */
+            status: "ISSUED" | "CANCELLED";
+            /** @description Null while it stands (and where a document is only issued, never read back). */
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
         IssuedDelivery: {
             /**
              * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
@@ -74635,6 +74790,8 @@ export interface components {
                 vatRateBasisPoints: number;
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
             }[];
             /** Format: uuid */
             id: string;
@@ -74724,6 +74881,9 @@ export interface components {
             /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
             validUntil: string | null;
             quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
+            exitTime: string | null;
+            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
             /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
             fromQuote: {
                 /** Format: uuid */

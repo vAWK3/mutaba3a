@@ -2897,13 +2897,13 @@
   {
     "id": "delivery-note",
     "en": "Delivery note",
-    "ar": "شهادة إرسال",
+    "ar": "سند تسليم",
     "he": "תעודת משלוח",
     "register": "common",
     "official": "uniform file code 200 https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf ; Kol Zchut ar «شهادة الإرسال»",
     "replaces": {
       "en": [],
-      "ar": [],
+      "ar": ["شهادة إرسال"],
       "he": []
     },
     "avoid": {
@@ -2912,7 +2912,7 @@
       "he": []
     },
     "section": "Documents (official names: S1 to S5)",
-    "note": "Not issued by MTB3A yet. The Arabic is Kol Zchut's literal form, unconfirmed as natural usage.",
+    "note": "Basel chose «سند تسليم» on 2026-12-18 (MUT-2143, ux.md §6.1): the market's word; «شهادة إرسال» (Kol Zchut's literal form) is replaced. Plural سندات التسليم. Issued behind DELIVERY_NOTES.",
     "arSource": {
       "tier": "T2",
       "needsBrowserCheck": false

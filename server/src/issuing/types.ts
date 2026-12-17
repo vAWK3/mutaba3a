@@ -3,12 +3,26 @@
  * is called by a tax authority (its code), whether it carries VAT and whether it is a tax document are the issuer's
  * jurisdiction pack's rules (`pack.documentTypes`).
  */
-export const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'] as const;
+export const ISSUED_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'] as const;
 export type IssuedDocType = (typeof ISSUED_DOC_TYPES)[number];
+
+/**
+ * MUT-2143 (ADR-639): the types that never stand for money: a quote (an offer) and a delivery note (goods handed over).
+ * They post no Owed or Received, freeze no shekel figures, have no settlement, count in no income, VAT, statement or
+ * plan cap, and never take a payment step. A delivery note is still statutory (code 200): the uniform file holds it with
+ * zero amounts.
+ */
+export type NoMoneyDocType = 'QUOTE' | 'DELIVERY_NOTE';
+export const NO_MONEY_DOC_TYPES: readonly NoMoneyDocType[] = ['QUOTE', 'DELIVERY_NOTE'];
+export const isNoMoneyDocType = (t: IssuedDocType): t is NoMoneyDocType => t === 'QUOTE' || t === 'DELIVERY_NOTE';
+/** MUT-2143: the types that stand for money (every type but a quote and a delivery note). */
+export const MONEY_DOC_TYPES = ISSUED_DOC_TYPES.filter((t): t is Exclude<IssuedDocType, NoMoneyDocType> => !isNoMoneyDocType(t));
 
 /**
  * MUT-1975 (ADR-627): the types a tax authority files (a code in the pack). A quote has no code: it is never in the
  * uniform file, the journal, PCN874, a VAT period or the period pack. Statutory consumers iterate these only.
+ * MUT-2143: a delivery note is statutory (code 200, in the uniform file with zero amounts) but carries no money, so the
+ * money-reading statutory outputs (the VAT report, the period pack, the journal) also skip `isNoMoneyDocType`.
  */
 export type StatutoryDocType = Exclude<IssuedDocType, 'QUOTE'>;
 export const STATUTORY_DOC_TYPES = ISSUED_DOC_TYPES.filter((t): t is StatutoryDocType => t !== 'QUOTE');
@@ -17,9 +31,9 @@ export const isStatutoryDocType = (t: IssuedDocType): t is StatutoryDocType => t
 /**
  * The order lists and files put document types in: ascending by the Israeli code (300, 305, 320, 330, 400), kept as a
  * core sort so no listing order depends on a country. `jurisdictions/__tests__/il-pack.contract.test.ts` fails if it
- * drifts from the Israel pack's codes. MUT-1975: a quote has no code and sorts last.
+ * drifts from the Israel pack's codes. MUT-1975: a quote has no code and sorts last. MUT-2143: a delivery note (200) first.
  */
-export const DOC_TYPE_RANK: Readonly<Record<IssuedDocType, number>> = { PAYMENT_REQUEST: 0, TAX_INVOICE: 1, TAX_INVOICE_RECEIPT: 2, CREDIT_NOTE: 3, RECEIPT: 4, QUOTE: 5 };
+export const DOC_TYPE_RANK: Readonly<Record<IssuedDocType, number>> = { DELIVERY_NOTE: 0, PAYMENT_REQUEST: 1, TAX_INVOICE: 2, TAX_INVOICE_RECEIPT: 3, CREDIT_NOTE: 4, RECEIPT: 5, QUOTE: 6 };
 
 /** LICENSED = עוסק מורשה, EXEMPT = עוסק פטור (issues receipts only), COMPANY = חברה, NONPROFIT = עמותה. */
 export const DEALER_TYPES = ['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT'] as const;
@@ -89,3 +103,5 @@ export type LineKind = (typeof LINE_KINDS)[number];
 
 export const MAX_LINES = 200;
 export const MAX_DESCRIPTION_LENGTH = 300;
+/** MUT-2143 (ADR-639): a delivery-note line's unit of measure, as typed (the column holds 32). */
+export const MAX_UNIT_LENGTH = 20;

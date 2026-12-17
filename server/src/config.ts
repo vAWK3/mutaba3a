@@ -595,6 +595,13 @@ const envSchema = z.object({
    */
   DOCUMENT_FLOW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2143 (epic MUT-2133, ADR-639): the delivery note (תעודת משלוח, code 200): the DELIVERY_NOTE type in the rules and
+   * the issue route, the document-type switches in GET/PATCH /v1/issuing/settings, `delivery_notes` in /v1/me features.
+   * Off (the default) until a phone release that knows the type is in the stores (the quotes precedent): the type is
+   * absent from the rules, issuing one is 422 FEATURE_OFF, and the settings carry no switches.
+   */
+  DELIVERY_NOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2177 / MUT-2176 (LINKED_PAPERS, epic MUT-2175, ADR-643): papers from outside MTB3A linked into a document's story
    * (`linked[]` on a bill and an expense, `papers[]` on an issued document, the link routes, `linked_papers` in /v1/me
    * features). Off (the default): the fields are absent and the link routes answer 404.

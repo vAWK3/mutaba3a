@@ -56,19 +56,24 @@ export function kit<V extends KitView>(vm: V, chain: readonly PdfFontFamily[]): 
 export function lineRows(k: Kit, opts: { withUnitPrice: boolean; header: Node; cell: Node }): Node[][] {
   const { vm } = k;
   const l = vm.labels;
+  // MUT-2143 (ADR-639): a delivery note adds its unit column and drops the money columns when it has no prices.
+  const unit = vm.delivery !== null;
+  const prices = !vm.delivery || vm.delivery.pricesShown;
   const head = [
     k.text(l.colIndex, opts.header),
     k.text(l.colDescription, opts.header),
     k.num(l.colQty, { ...opts.header, baseDirection: vm.rtl ? 'rtl' : 'ltr' }),
-    ...(opts.withUnitPrice ? [k.num(l.colUnitPrice, { ...opts.header, baseDirection: vm.rtl ? 'rtl' : 'ltr' })] : []),
-    k.num(l.colAmount, { ...opts.header, baseDirection: vm.rtl ? 'rtl' : 'ltr' }),
+    ...(unit ? [k.text(l.colUnit, opts.header)] : []),
+    ...(prices && opts.withUnitPrice ? [k.num(l.colUnitPrice, { ...opts.header, baseDirection: vm.rtl ? 'rtl' : 'ltr' })] : []),
+    ...(prices ? [k.num(l.colAmount, { ...opts.header, baseDirection: vm.rtl ? 'rtl' : 'ltr' })] : []),
   ];
   const rows = vm.lines.map((line) => [
     k.num(line.index, { ...opts.cell, alignment: k.start }),
     { stack: [k.text(line.description, opts.cell), ...(line.exempt ? [k.text(l.vatExemptLine, { ...opts.cell, fontSize: 8 })] : [])] },
     k.num(line.quantity, opts.cell),
-    ...(opts.withUnitPrice ? [k.num(line.unitPrice, opts.cell)] : []),
-    k.num(line.amount, opts.cell),
+    ...(unit ? [k.text(line.unit, opts.cell)] : []),
+    ...(prices && opts.withUnitPrice ? [k.num(line.unitPrice, opts.cell)] : []),
+    ...(prices ? [k.num(line.amount, opts.cell)] : []),
   ]);
   return [head, ...rows];
 }
@@ -95,7 +100,9 @@ function noticeBox(k: Kit): Node {
 }
 
 /** The document-level parts every style shares: page, fonts, direction, the draft watermark. */
-export function documentFrame(k: Kit, content: Node[], margins: [number, number, number, number], footerSize?: number): Node {
+export function documentFrame(k: Kit, parts: Array<Node | null>, margins: [number, number, number, number], footerSize?: number): Node {
+  // MUT-2143: a part a document doesn't have (a delivery note's totals without prices) is null and leaves no gap.
+  const content = parts.filter((n): n is Node => n !== null);
   return {
     pageSize: 'A4',
     pageMargins: margins,

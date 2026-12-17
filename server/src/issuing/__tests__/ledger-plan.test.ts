@@ -113,4 +113,10 @@ describe('MUT-1975: a quote posts nothing', () => {
     expect(ledgerPlan(quote, 7)).toEqual({ receivable: null, payments: [], credit: null });
     expect(postsNewOwed(quote)).toBe(false);
   });
+
+  it('MUT-2143: nor does a delivery note, priced or not', () => {
+    const note = { ...quote, docType: 'DELIVERY_NOTE', titlePrefix: 'תעודת משלוח' } as unknown as IssueDocumentInput;
+    expect(ledgerPlan(note, 3)).toEqual({ receivable: null, payments: [], credit: null });
+    expect(postsNewOwed(note)).toBe(false);
+  });
 });

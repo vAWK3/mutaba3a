@@ -29,6 +29,7 @@ import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.js';
+import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '../issuing/document-switches.js';
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -8269,6 +8270,8 @@ export interface IssuedDocumentLineRecord {
   vatMinor: bigint;
   /** MUT-667 (ADR-544): the line's net in the base currency on a foreign-currency document; null (or absent) otherwise. */
   netBaseMinor?: bigint | null;
+  /** MUT-2143 (ADR-639): a delivery-note line's unit of measure as typed; null (or absent) on every other line. */
+  unit?: string | null;
 }
 
 export interface IssuedPaymentDetails {
@@ -8408,6 +8411,8 @@ export interface IssuedDocumentRecord {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
+  exitTime?: string | null;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8489,6 +8494,8 @@ export interface IssueDocumentInput {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): a quote's valid-until date (the route defaults it); absent or null on every other type. */
   validUntil?: IsoDate | null;
+  /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
+  exitTime?: string | null;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
@@ -8880,6 +8887,14 @@ export interface IssuingRepository {
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
   offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-2143 (ADR-639): the person's own on/off per switchable document type; null when the profile has no issuer details. */
+  documentTypeSwitches(organizationId: string): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143: the person's changes (true or false: their choice; null: back to what is learned), applied under the row's lock. Null when the profile has no issuer details. */
+  setDocumentTypeSwitches(organizationId: string, changes: Partial<Record<SwitchableDocType, boolean | null>>, at: Date): Promise<DocumentTypeSwitches | null>;
+  /** MUT-2143 (pick C): what the business's own records say about the document types it needs (one cheap read). */
+  learnedSignals(organizationId: string): Promise<LearnedSignals>;
+  /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */
+  cancellationsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, IssuedDocumentCancellationRecord>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
