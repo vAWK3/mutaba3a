@@ -1109,6 +1109,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       type_kept: 'boolean',
       suggested_type: [...DOC_TYPES, 'none'],
       buyer_step: ['chosen', 'added', 'skipped', 'preset'],
+      // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
+      applies_to_type: ['receipt', 'transaction_invoice'],
     });
     expect(shape('issue_document_started').from).toContain('customer_page');
     expect(shape('issue_document_started').suggested_source).toEqual(['preference', 'last_to_client', 'last_by_business', 'profile_preference', 'default', 'none']);
